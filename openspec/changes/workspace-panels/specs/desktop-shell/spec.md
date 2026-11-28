@@ -10,26 +10,27 @@ The workspace SHALL provide left navigation, a central chat area, and a right co
 - **THEN** the central chat uses the available space and the other sidebar's state and current conversation remain unchanged
 
 #### Scenario: Open placeholder destination
-- **WHEN** a user selects an unfinished Wards or configuration navigation destination, or opens the right context panel
+- **WHEN** a user selects an unfinished Wards or configuration navigation destination
 - **THEN** the shell displays a named placeholder with its future purpose and an explicit not-implemented label
 - **AND** no tool, filesystem, or daemon operation occurs
 
+#### Scenario: Open the live context panel
+- **WHEN** a user opens the right context panel for a session
+- **THEN** it shows the active session's live context (chat-modes) and closing it changes nothing about the session's stream
+
 #### Scenario: Width states with rules
 - **WHEN** the window is wide enough to dock both panels and the user collapses the left sidebar
-- **THEN** it becomes an icon rail with named buttons and focus-accessible tooltips, the centre gains the difference, and the right panel keeps its width; hiding it removes the track while the header toggle remains
-- **AND** below the docking widths the panels open as overlays with an accessible close control and backdrop dismissal, as before
+- **THEN** it becomes an icon rail with named buttons and focus-accessible tooltips, the centre gains the difference, and the right panel's width stays at its own preference (it never grows because the left shrank)
+- **AND** hiding the left sidebar removes its track while the header toggle remains
+- **AND** below the docking widths the panels open as overlays with an accessible close control and backdrop dismissal, as before, and the desktop preferences are untouched
+
+#### Scenario: The centre keeps its floor at every width
+- **WHEN** the user drags the left sidebar to its maximum while the window is at the left docking width, or prefers both panels at their maximum while the window is at the two-panel docking width
+- **THEN** each panel's effective width is capped so the centre keeps at least its floor, and a capped panel returns to its preferred width once the window or the other panel allows it
 
 #### Scenario: Preferred width survives a small window
 - **WHEN** the user resizes a panel and later shrinks the window below the docking width, then widens it again
 - **THEN** the panel returns to the width the user chose; the viewport never overwrites the preference
-
-### Requirement: Daemon-independent local preview
-The shell SHALL start and function without a daemon or credentials. Runtime state SHALL stay in memory; mock surfaces SHALL NOT use browser persistence, telemetry, external assets, provider requests, daemon HTTP/SSE, or filesystem writes. Live daemon views (providers, model catalog, chat) SHALL degrade to visible connection states without fixture fallback, and fixture content SHALL be clearly identified as mock data. The shell itself SHALL never write browser storage (localStorage, sessionStorage, IndexedDB, application cookies); layout preferences, when the daemon is reachable, MAY be restored from daemon-owned configuration under the home directory (gated slice — until then the layout is in-memory only).
-
-#### Scenario: Offline preview
-- **WHEN** the built shell is served locally with no daemon and external network access blocked
-- **THEN** navigation, themes, settings, and the chat's daemon-connection state remain usable using only local static assets
-- **AND** reloading resets UI state and no localStorage, sessionStorage, IndexedDB, or application cookies have been written
 
 ## ADDED Requirements
 

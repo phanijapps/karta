@@ -31,3 +31,19 @@ Two read-only research lanes (zbot-reviewer on gpt-6.1-sol) + a web lane.
 ## Web lane — platform patterns
 
 Apple HIG sidebars (220–320pt, resizable, collapsible by toolbar button or View-menu command, persist collapsed state, no universal shortcut); inspector guidelines (contextual, trailing, user-shown/hidden); WinUI NavigationView (`Left`/`LeftCompact`/`LeftMinimal`/`Auto` by width — compact shows icons until opened, minimal overlays); VS Code (activity bar + primary/secondary sidebars + panel; ⌘B / ⌘⌥B / ⌘J; resizable sashes with remembered sizes); "a sidebar is a set of width states with rules for switching between them" (240–280px expanded default).
+
+## G1 — adversarial review of the plan (zbot-reviewer on gpt-6.1-sol, 2026-11-28): PLAN-NEEDS-FIXES → fixed in the plan
+
+| ID | Sev | Objection | Disposition |
+|---|---|---|---|
+| F1 | P1 | The sizing rules failed their guarantees: at 768 a 480px left left 288px to the centre; at 1280 collapsing the left grew the right past its preference. | **Fixed**: the sizing policy caps EACH panel by the window minus the other's EFFECTIVE width minus the floor; collapsing never grows the other past its preference; a capped panel returns to its preference when allowed; worked numbers in design.md and a unit-test task; a spec scenario "The centre keeps its floor at every width". |
+| F2 | P1 | The state model omitted transitions (hidden restoration, drawer precedence, breakpoint cleanup, three-valued aria). | **Fixed**: a transition table + the boolean `aria-expanded` mapping (D-U7). |
+| F3 | P1 | "Mounted-but-hidden" had no architecture across dock/drawer and fought the Modal lifecycle. | **Fixed by replacing it**: state lives above the view (layout store + the session entity's stream); the panel view keeps mounting/unmounting as today. |
+| F4 | P2 | The two timelines are two CONNECTIONS with an unbounded `seen` set; permanent mounting would have prolonged both. | **Fixed**: one shared session stream (one EventSource per active session); `seen` bounded; connection-count and collapse-during-stream tests. |
+| F5 | P2 | 48px still did not fit icon+gap+dot with current padding. | **Fixed**: a 24px icon box with the dot as an overlaid badge (38px inner ≥ 24); separators overlay the edge (no track). |
+| F6 | P2 | "Modified chords are safe" is not a shortcut policy. | **Fixed**: exact chords, `preventDefault`, guards (`defaultPrevented`, `isComposing`, `repeat`, open dialogs, editable targets), tests for draft/caret/selection and browser-default suppression. |
+| F7 | P2 | The right tab had two owners. | **Fixed**: `right.tab` is the user's global preference; effective = preference ?? session-type default. |
+| F8 | P2 | The delta recopied a stale scenario (the context panel as a placeholder). | **Fixed**: the placeholder scenario now names only unfinished destinations; a "live context panel" scenario added. |
+| F9 | P2 | Persistence was an endpoint sketch, not an acceptance contract. | **Fixed**: persistence removed from this change → the `ui-preferences` proposal. |
+| F10 | P2 | Slices/gate misleading ("no visible redesign"; audited-before-built; a "later change" task; a missing docs task; `task verify` only under persistence). | **Fixed**: slice 0 renamed ("small visible changes"), separator audit moved to slice 1, follow-ups listed outside the tasks, docs task 1.5 added, an unconditional closure task (reviewer + `task verify` + archive). |
+| — | decisions | Width priority, rail semantics, aria mapping, `inert` baseline (moot — dropped with mounted-but-hidden), discoverability, scope boundary. | D-U3, D-U4, D-U7 added; discoverability = tooltips on the toggles until native menus; scope = D-U1. |
