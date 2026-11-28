@@ -23,6 +23,12 @@ app → features → entities → shared
   `features/wards`).
 - Layers only import downward: `app` may import `features`; `shared` imports
   nothing above it.
+- The shell layout is app-owned: `app/layout.svelte.ts` (the runes store —
+  preferred panel modes/widths, the transient drawer, the measured viewport)
+  derives every effective width through `app/layout-rules.ts` (pure TS,
+  unit-tested by `pnpm test:unit`). Measure the viewport, never write a
+  measured width back into a preference; `shared/ui/SplitHandle.svelte`
+  knows nothing about the store (props + callbacks).
 - Feature folders: `chat-stream`, `timeline-tree`, `wards`, `config-editor`,
   `settings`. Entities: `session`, `agent`, `memory-fact`, `timeline-event`.
 
@@ -55,6 +61,13 @@ daemon, no per-feature API clients.
   per-agent shape (pills, slideout, Work nesting and turn boundary,
   Context roster); `run-legibility.spec.ts` keeps the legacy shape.
 
+- `pnpm test` runs the unit tests first (`node --test tests/unit/*.test.ts` —
+  plain TS under Node's type stripping: erasable syntax only, no parameter
+  properties/enums) and then Playwright (`playwright.config.ts` ignores
+  `tests/unit/`).
+- `tests/_live/workspace-shots.mjs` screenshots the shell (rail, resized
+  layout, drawers) against the dev server with route mocks — the
+  workspace-panels evidence; no run is started.
 - `tests/_live/karta-live.mjs` is NOT an e2e spec (Playwright ignores the
   name): it drives the REAL UI against the live daemon (New Research → a
   goal → the run to completion), records every SSE frame the page sees,

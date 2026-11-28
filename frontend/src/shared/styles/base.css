@@ -5,7 +5,8 @@ button { cursor: pointer; color: inherit; border: 0; background: none; }
 button:disabled { cursor: not-allowed; opacity: 0.55; }
 button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 2px solid var(--ds-color-focus); outline-offset: 3px; }
-button:hover:not(:disabled) { background-color: var(--ds-color-hover); }
+/* Hover styling only on hover-capable pointers (a tap would latch it). */
+@media (hover: hover) { button:hover:not(:disabled) { background-color: var(--ds-color-hover); } }
 button, input, select { border-radius: var(--ds-radius-control); }
 input, select, textarea { color: inherit; background: transparent; }
 input, select { border: 1px solid var(--ds-color-border); padding: var(--ds-space-2) var(--ds-space-3); min-height: 36px; width: 100%; }

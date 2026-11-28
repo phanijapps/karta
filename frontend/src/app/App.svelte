@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
-import { clearChat } from '../shared/api/client';
+  import { tick } from 'svelte';
+  import { clearChat } from '../shared/api/client';
   import { PanelLeft, PanelRight, Sun, Moon, Trash2 } from '@lucide/svelte';
   import Sidebar from './Sidebar.svelte';
   import ContextPanel from './ContextPanel.svelte';
@@ -9,13 +9,20 @@ import { clearChat } from '../shared/api/client';
   import Wards from '../features/wards/Wards.svelte';
   import Settings from '../features/settings/Settings.svelte';
   import Modal from '../shared/ui/Modal.svelte';
+  import SplitHandle from '../shared/ui/SplitHandle.svelte';
   import { createSessions } from '../entities/session/session.svelte';
+  import { createLayout } from './layout.svelte';
+  import { gridTracks } from './layout-rules';
   import ModelPicker from '../shared/ui/ModelPicker.svelte';
   const sessions = createSessions();
-  let width = $state(1440);
-  let leftExpanded = $state(true);
-  let rightExpanded = $state(false);
-  let drawer = $state<'left' | 'right' | null>(null);
+  // First paint at the right breakpoint: the viewport is read once
+  // synchronously (no SSR), then MEASURED by the ResizeObserver below.
+  const layout = createLayout();
+  layout.setViewport(window.innerWidth);
+  const tracks = $derived(gridTracks(layout.view));
+  const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+  const mod = isMac ? '⌘' : 'Ctrl+';
+  const shift = isMac ? '⇧⌘' : 'Ctrl+Shift+';
   let settings = $state(false);
   let confirmClear = $state(false);
   let view = $state<'chat' | 'schedules' | 'wards'>('chat');
@@ -23,45 +30,101 @@ import { clearChat } from '../shared/api/client';
   // first paint matches the user's scheme instead of flashing dark.
   let theme = $state<'light' | 'dark'>(matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   let main: HTMLElement;
-  const leftDocked = $derived(width >= 768);
-  const rightDocked = $derived(width >= 1280);
-  onMount(() => {
-    let previousWidth = window.innerWidth;
-    const resize = () => {
-      const next = window.innerWidth;
-      if ((previousWidth < 768) !== (next < 768) || (previousWidth < 1280) !== (next < 1280)) drawer = null;
-      width = next; previousWidth = next;
-    };
-    resize(); window.addEventListener('resize', resize);
-    return () => window.removeEventListener('resize', resize);
+  let workspace: HTMLElement;
+  let leftToggle: HTMLButtonElement;
+  let rightToggle: HTMLButtonElement;
+  // A separator drag suspends the grid's width transition (the panel
+  // must follow the pointer exactly).
+  let dragging = $state(false);
+  // The viewport is MEASURED on the stable workspace root (ResizeObserver
+  // in an effect, disconnected on teardown) and only ever feeds the
+  // derived widths — never the preferred state.
+  $effect(() => {
+    const root = workspace;
+    layout.setViewport(root.clientWidth);
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries.at(-1);
+      if (entry) layout.setViewport(entry.contentRect.width);
+    });
+    observer.observe(root);
+    return () => observer.disconnect();
   });
   $effect(() => { document.documentElement.dataset.theme = theme; });
-  function toggleLeft() { if (leftDocked) leftExpanded = !leftExpanded; else drawer = drawer === 'left' ? null : 'left'; }
-  function toggleRight() { if (rightDocked) rightExpanded = !rightExpanded; else drawer = drawer === 'right' ? null : 'right'; }
-  async function showChat() { drawer = null; view = 'chat'; await tick(); main.focus(); }
-  async function showSession(id: string) { drawer = null; view = 'chat'; await sessions.select(id); await tick(); main.focus(); }
-  async function showWard(ward: string) { drawer = null; view = 'chat'; await sessions.selectWard(ward); await tick(); main.focus(); }
-  async function showSchedules() { drawer = null; view = 'schedules'; await tick(); main.focus(); }
-  async function showWards() { drawer = null; view = 'wards'; await tick(); main.focus(); }
-  async function openSettings() { drawer = null; await tick(); settings = true; }
+  /** Focus recovery (design.md): when a user action collapses or closes
+   *  a docked panel that holds focus, focus moves to its header toggle
+   *  once the DOM has updated. The drawers restore it themselves. */
+  function recoverFocus(panelId: string, toggle: HTMLButtonElement, change: () => void) {
+    const inside = !!document.getElementById(panelId)?.contains(document.activeElement);
+    change();
+    if (inside) void tick().then(() => toggle.focus());
+  }
+  function onToggleLeft() { recoverFocus('left-sidebar', leftToggle, layout.toggleLeft); }
+  function onToggleRight() { recoverFocus('right-sidebar', rightToggle, layout.toggleRight); }
+  /** Shortcuts (design.md "Shortcuts", G1 F6): exact chords — ⌘/Ctrl+B
+   *  left expanded ↔ rail, ⇧⌘/Ctrl+Shift+B hide ↔ show, ⌘/Ctrl+J right
+   *  docked ↔ closed. Exactly ONE of ⌘/Ctrl (never both); skipped for an
+   *  event already handled, an IME composition, a held (repeated) key,
+   *  Alt chords, an open <dialog> (the drawers, Settings) or the clear
+   *  confirmation, or a rich-text editor (contenteditable owns its chords
+   *  — plain inputs and the composer do not: the composer's own
+   *  Enter/Escape handling has no chord). Otherwise preventDefault
+   *  (Ctrl+J is "downloads" in browsers). */
+  function onShortcut(event: KeyboardEvent) {
+    if (event.defaultPrevented || event.isComposing || event.repeat || event.altKey) return;
+    if (event.metaKey === event.ctrlKey) return; // neither, or both
+    if (confirmClear || document.querySelector('dialog[open]')) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.isContentEditable) return;
+    if (event.code === 'KeyB' && !event.shiftKey) { event.preventDefault(); onToggleLeft(); }
+    else if (event.code === 'KeyB' && event.shiftKey) { event.preventDefault(); recoverFocus('left-sidebar', leftToggle, layout.toggleLeftHidden); }
+    else if (event.code === 'KeyJ' && !event.shiftKey) { event.preventDefault(); onToggleRight(); }
+  }
+  async function showChat() { layout.drawer = null; view = 'chat'; await tick(); main.focus(); }
+  async function showSession(id: string) { layout.drawer = null; view = 'chat'; await sessions.select(id); await tick(); main.focus(); }
+  /** A ward row (expanded or rail): the rail expands, the entity opens
+   *  the ward and activates its last session. */
+  async function showWard(ward: string) {
+    if (layout.view.effLeft === 'rail') layout.expandLeft();
+    layout.drawer = null;
+    view = 'chat';
+    await sessions.selectWard(ward);
+    await tick();
+    main.focus();
+  }
+  async function showSchedules() { layout.drawer = null; view = 'schedules'; await tick(); main.focus(); }
+  async function showWards() { layout.drawer = null; view = 'wards'; await tick(); main.focus(); }
+  async function openSettings() { layout.drawer = null; await tick(); settings = true; }
 </script>
 
+<svelte:window onkeydown={onShortcut} />
 <a class="skip-link" href="#workspace">Skip to conversation</a>
-<div class="workspace" class:left-rail={!leftExpanded} class:right-open={rightExpanded}>
-  {#if leftDocked}<div class="left-panel" id="left-sidebar"><Sidebar {sessions} rail={!leftExpanded} ontoggle={toggleLeft} onselect={showSession} onselectWard={showWard} onsettings={openSettings} onschedules={showSchedules} onwards={showWards} /></div>{/if}
+<div class="workspace" bind:this={workspace!} class:dragging style:grid-template-columns={tracks}>
+  {#if layout.view.effLeft === 'expanded' || layout.view.effLeft === 'rail'}
+    <div class="left-panel" id="left-sidebar">
+      <Sidebar {sessions} rail={layout.view.effLeft === 'rail'} resizable={layout.view.effLeft === 'expanded'} width={layout.view.leftW} onresize={layout.setLeftWidth} ontoggle={onToggleLeft} onselect={showSession} onselectWard={showWard} onsettings={openSettings} onschedules={showSchedules} onwards={showWards} />
+      {#if layout.view.effLeft === 'expanded'}
+        <SplitHandle side="left" label="Resize left sidebar" controls="left-sidebar" value={layout.view.leftW} min={layout.view.leftRange[0]} max={layout.view.leftRange[1]} onchange={layout.setLeftWidth} onreset={layout.resetLeftWidth} ondrag={(d) => (dragging = d)} />
+      {/if}
+    </div>
+  {/if}
   <div class="main-column">
     <header class="workspace-header">
-      <button class="icon-button" onclick={toggleLeft} aria-label="Toggle left sidebar" aria-expanded={leftDocked ? leftExpanded : drawer === 'left'} aria-controls={leftDocked || drawer === 'left' ? 'left-sidebar' : undefined}><PanelLeft size={20} strokeWidth={1.5} /></button>
+      <button class="icon-button" bind:this={leftToggle!} onclick={onToggleLeft} aria-label="Toggle left sidebar" title={`Toggle left sidebar (${mod}B · ${shift}B hides)`} aria-expanded={layout.leftExpanded} aria-controls={layout.view.effLeft !== 'closed' ? 'left-sidebar' : undefined}><PanelLeft size={20} strokeWidth={1.5} /></button>
       <div class="header-model"><ModelPicker id="header-model" label="Header model" bind:value={sessions.model} /></div>
-      <div class="header-actions"><button class="icon-button" onclick={() => (confirmClear = true)} aria-label="Clear conversation" title="Clear conversation (deletes all messages)"><Trash2 size={18} strokeWidth={1.6} /></button><button class="icon-button" onclick={() => theme = theme === 'dark' ? 'light' : 'dark'} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>{#if theme === 'dark'}<Sun size={18} />{:else}<Moon size={18} />{/if}</button><button class="icon-button" onclick={toggleRight} aria-label="Toggle right sidebar" aria-expanded={rightDocked ? rightExpanded : drawer === 'right'} aria-controls={rightDocked && rightExpanded || drawer === 'right' ? 'right-sidebar' : undefined}><PanelRight size={20} strokeWidth={1.5} /></button></div>
+      <div class="header-actions"><button class="icon-button" onclick={() => (confirmClear = true)} aria-label="Clear conversation" title="Clear conversation (deletes all messages)"><Trash2 size={18} strokeWidth={1.6} /></button><button class="icon-button" onclick={() => theme = theme === 'dark' ? 'light' : 'dark'} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>{#if theme === 'dark'}<Sun size={18} />{:else}<Moon size={18} />{/if}</button><button class="icon-button" bind:this={rightToggle!} onclick={onToggleRight} aria-label="Toggle right sidebar" title={`Toggle right sidebar (${mod}J)`} aria-expanded={layout.rightExpanded} aria-controls={layout.view.effRight !== 'closed' ? 'right-sidebar' : undefined}><PanelRight size={20} strokeWidth={1.5} /></button></div>
     </header>
     <main id="workspace" bind:this={main!} tabindex="-1">
-      {#if view === 'schedules'}<Schedules onopenSession={() => { view = 'chat'; }} />{:else if view === 'wards'}<Wards />{:else}<Chat {sessions} onresearch={() => { if (rightDocked) rightExpanded = true; }} />{/if}
+      {#if view === 'schedules'}<Schedules onopenSession={() => { view = 'chat'; }} />{:else if view === 'wards'}<Wards />{:else}<Chat {sessions} onresearch={layout.openRight} />{/if}
     </main>
   </div>
-  {#if rightDocked && rightExpanded}<div class="right-panel" id="right-sidebar"><ContextPanel {sessions} onclose={() => rightExpanded = false} /></div>{/if}
+  {#if layout.view.effRight === 'docked'}
+    <div class="right-panel" id="right-sidebar">
+      <ContextPanel {sessions} {layout} resizable onclose={onToggleRight} />
+      <SplitHandle side="right" label="Resize right context panel" controls="right-sidebar" value={layout.view.rightW} min={layout.view.rightRange[0]} max={layout.view.rightRange[1]} onchange={layout.setRightWidth} onreset={layout.resetRightWidth} ondrag={(d) => (dragging = d)} />
+    </div>
+  {/if}
 </div>
-{#if drawer === 'left'}<Modal label="Workspace navigation" kind="left" onclose={() => drawer = null}><div id="left-sidebar" class="drawer-content"><Sidebar {sessions} ontoggle={() => drawer = null} onselect={showSession} onselectWard={showWard} onsettings={openSettings} onschedules={showSchedules} onwards={showWards} /></div></Modal>{:else if drawer === 'right'}<Modal label="Session context" kind="right" onclose={() => drawer = null}><div id="right-sidebar" class="drawer-content"><ContextPanel {sessions} onclose={() => drawer = null} /></div></Modal>{/if}
+{#if layout.drawer === 'left'}<Modal label="Workspace navigation" kind="left" onclose={() => (layout.drawer = null)}><div id="left-sidebar" class="drawer-content"><Sidebar {sessions} ontoggle={() => (layout.drawer = null)} onselect={showSession} onselectWard={showWard} onsettings={openSettings} onschedules={showSchedules} onwards={showWards} /></div></Modal>{:else if layout.drawer === 'right'}<Modal label="Session context" kind="right" onclose={() => (layout.drawer = null)}><div id="right-sidebar" class="drawer-content"><ContextPanel {sessions} {layout} onclose={() => (layout.drawer = null)} /></div></Modal>{/if}
 {#if confirmClear}
   <div class="form-backdrop" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) confirmClear = false; }}>
     <div class="confirm-card" role="alertdialog" aria-label="Clear conversation">
@@ -77,19 +140,19 @@ import { clearChat } from '../shared/api/client';
 {#if settings}<Settings onclose={() => settings = false} />{/if}
 
 <style>
-  .workspace { height: 100dvh; display: grid; grid-template-columns: 260px minmax(0, 1fr); background: var(--ds-color-background); color: var(--ds-color-text); }
-  .workspace.left-rail { grid-template-columns: 44px minmax(0, 1fr); }
-  .workspace.right-open { grid-template-columns: 260px minmax(0, 1fr) 300px; }
-  .workspace.left-rail.right-open { grid-template-columns: 44px minmax(0, 1fr) 300px; }
+  /* The tracks come from the layout store (inline): 260/48/0 left, 320/0 right, the centre minmax(0, 1fr). */
+  .workspace { height: 100dvh; display: grid; background: var(--ds-color-background); color: var(--ds-color-text); }
+  @media (prefers-reduced-motion: no-preference) { .workspace:not(.dragging) { transition: grid-template-columns 160ms ease-out; } }
+  .workspace.dragging { cursor: col-resize; user-select: none; }
   .left-panel, .right-panel, .main-column { min-width: 0; min-height: 0; }
+  .left-panel, .right-panel { position: relative; }
   .main-column { display: flex; flex-direction: column; }
   .workspace-header { display: flex; align-items: center; gap: var(--ds-space-2); height: 56px; flex-shrink: 0; padding: 0 var(--ds-space-4); }
   .header-model { display: flex; align-items: center; gap: var(--ds-space-1); min-width: 0; }
   .header-actions { margin-left: auto; display: flex; gap: var(--ds-space-1); }
   main { flex: 1; min-height: 0; outline: none; }
   .drawer-content { height: 100%; }
-  @media (min-width: 768px) and (max-width: 1279px) { .workspace.right-open { grid-template-columns: 260px minmax(0, 1fr); } .workspace.left-rail.right-open { grid-template-columns: 44px minmax(0, 1fr); } }
-  @media (max-width: 767px) { .workspace, .workspace.left-rail, .workspace.right-open, .workspace.left-rail.right-open { grid-template-columns: minmax(0, 1fr); } .workspace-header { padding: 0 var(--ds-space-2); } }
+  @media (max-width: 767px) { .workspace-header { padding: 0 var(--ds-space-2); } }
 
   .form-backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.45); display: grid; place-items: center; z-index: 10; }
   .confirm-card { background: var(--ds-color-background); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-dialog); padding: var(--ds-space-6); width: min(24rem, 90vw); display: grid; gap: var(--ds-space-4); }

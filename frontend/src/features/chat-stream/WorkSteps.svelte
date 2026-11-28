@@ -10,10 +10,15 @@
   import type { ChatMessage } from '../../shared/api/client';
   import { isDelegationTool, delegationTarget } from './delegation';
 
-  let { messages, liveTurnId = undefined }: { messages: ChatMessage[]; liveTurnId?: string } = $props();
-
-  let open = $state<Set<string>>(new Set());
-  let expandedOnce = new Set<string>(); // live steps auto-open once, then user-driven
+  // `open` is the set of expanded step keys and `autoOpened` the live
+  // steps already auto-opened once. Both bindable: the layout store owns
+  // them when the Work tab is hosted by the right panel, so they survive
+  // the panel's unmount (workspace-panels G1 F3) — a live step the user
+  // collapsed stays collapsed after a remount.
+  let {
+    messages, liveTurnId = undefined,
+    open = $bindable(new Set<string>()), autoOpened = $bindable(new Set<string>()),
+  }: { messages: ChatMessage[]; liveTurnId?: string; open?: Set<string>; autoOpened?: Set<string> } = $props();
 
   const steps = $derived.by<Step[]>(() => buildSteps(messages, liveTurnId));
 
@@ -21,12 +26,12 @@
   // step the user opened themselves.
   $effect(() => {
     for (const s of steps) {
-      if (s.live && !expandedOnce.has(s.key)) {
-        expandedOnce.add(s.key);
+      if (s.live && !autoOpened.has(s.key)) {
+        autoOpened = new Set([...autoOpened, s.key]);
         open = new Set([...open, s.key]);
       }
       // A live step that ENDED and was auto-opened: tidy it.
-      if (!s.live && expandedOnce.has(s.key) && open.has(s.key) && s.key === lastLiveKey) {
+      if (!s.live && autoOpened.has(s.key) && open.has(s.key) && s.key === lastLiveKey) {
         const next = new Set(open);
         next.delete(s.key);
         open = next;
@@ -105,7 +110,7 @@
           {#if s.agent && s.agent !== 'root'}<span class="agent" title="The agent that took this step">· {s.agent}</span>{/if}
         </span>
         <span class="step-meta">
-          {#if s.live}<span class="pulse" aria-label="working"></span>{:else if isMerge}<span class="count">{count(s)} calls</span>{/if}
+          {#if s.live}<span class="pulse" role="img" aria-label="working"></span>{:else if isMerge}<span class="count">{count(s)} calls</span>{/if}
           {#if hint && !s.live}<span class="hint" class:err={hint.includes('error')}>{hint}</span>{/if}
           {#if hasDetail || s.children.length > 0}<ChevronDown size={12} class={open.has(s.key) ? 'chev-open' : 'chev'} aria-hidden="true" />{/if}
         </span>
@@ -188,8 +193,8 @@
   /* Error hint: the danger color as a BORDER on a neutral pill — red text
      on a red tint failed AA in the light theme. */
   .hint.err { color: var(--ds-color-text, #eee); border: 1px solid var(--ds-color-danger, #e5484d); background: var(--ds-color-hover, #2a2a2a); }
-  .pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--accent, var(--ds-color-primary, #6366f1)); animation: pulse 1.2s ease-in-out infinite; }
-  @keyframes pulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+  /* A live step's marker is STATIC (WCAG 2.2.2): the step row's "working" label carries the status. */
+  .pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--accent, var(--ds-color-primary, #6366f1)); flex-shrink: 0; }
   .step-detail { margin: .1rem 0 .35rem 1.4rem; padding: .35rem .6rem; border-left: 1px solid var(--ds-color-border, #333); display: grid; gap: .35rem; }
   .narration { margin: 0; font-size: .74rem; color: var(--ds-color-muted, #888); }
   .step-text .agent { font-size: .68rem; color: var(--ds-color-primary, #3b82f6); margin-left: .3rem; white-space: nowrap; }

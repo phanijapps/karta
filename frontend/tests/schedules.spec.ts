@@ -30,7 +30,7 @@ test('schedules page lists the roster with cadence and next fire', async ({ page
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'Schedules' }).click();
-  const list = page.getByLabel('Schedules');
+  const list = page.getByRole('list', { name: 'Schedules' });
   await expect(list).toBeVisible();
   await expect(list).toContainText('digest');
   await expect(list).toContainText('Every day');

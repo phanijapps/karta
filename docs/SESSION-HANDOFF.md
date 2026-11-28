@@ -1,134 +1,132 @@
-# Session Handoff — Karta, 2026-11-28 (next: workspace-panels slice 0)
+# Session Handoff — Karta, 2026-11-28 (next: ui-preferences, then rail-peek / desktop)
 
-> Written at the end of the 2026-11-27/28 session. Everything the next
-> session needs to continue cold. Delete after reading. Decision records:
-> `docs/architecture/run-quality-research.md` (§8 = the context budget
-> as landed), `docs/architecture/intent-analysis-enhancement-plan.md` (the
+> Written at the end of the 2026-11-28 session that implemented and
+> archived `workspace-panels`. Everything the next session needs to continue
+> cold. Delete after reading. Decision records:
+> `docs/architecture/run-quality-research.md` (§8 = the context budget as
+> landed), `docs/architecture/intent-analysis-enhancement-plan.md` (the
 > analyst: S1 done, S2–S4 open), `run-legibility-plan.md` (shipped).
 
 ## 1. Where everything stands
 
-**One active OpenSpec change — `workspace-panels`** (proposed, decisions
-D-U1…D-U7 all taken as recommended, implementation NOT started). Ten
-changes archived since the 11-26 handoff, all `task verify`-green, all
-pushed: `origin/feature/provider-plane-and-model-catalog` at `05c4ac5`+.
+**No active OpenSpec change.** Eleven changes archived since the 11-26
+handoff; `workspace-panels` is the newest
+(`openspec/changes/archive/2026-11-28-workspace-panels/` — proposal, design,
+tasks, findings G1–G5, signoff with the gate history, four evidence
+screenshots). `origin/feature/provider-plane-and-model-catalog` is at
+`6dd7638` + this session's commit (NOT pushed — the operator pushes).
 
-What this session shipped (two changes, both archived and live-verified):
-- **`engine-adk-spine`** — the engine runs on the Eino ADK middleware
-  spine (`engine_loop: adk` is the default; `legacy` stays selectable for
-  one soak cycle): tool-result caps (12 KB, original bytes offloaded under
-  a per-run `os.Root`, `karta_read_file` byte ranges), skills on demand
-  (`karta_skill`), in-run compaction through the NEW kernel policy
-  `internal/compaction` behind `domain.Compactor`, `reasoning_effort` per
-  agent, delegation as one task tool per agent (`delegate_<agent>`), children
-  on the spine. Research record §8 has the measurement protocol + the live
-  numbers (a 91 KB read cost the next step +3.1k instead of +23k).
-- **`hook-runner`** — `internal/hooks` runs `~/.zbot/hooks/*.yaml` by the
-  exit-code contract (0 allow / 2 block / other or timeout warn); every seam
-  fires (Pre/PostToolUse in THE tool-call seam on both run paths,
-  SessionStart/End, SubagentStop, PreCompact via the compaction bridge);
-  every decision a durable `hook_decision` event. Operator reference:
-  `docs/development/hooks.md`. The operator's `~/.zbot/hooks/` is empty.
-
-`task verify` is green on the tip (30 backend packages under -race, 109
-e2e). The dev stack is RUNNING (backend :8787 via air, frontend :9245 via
-vite) — stop it before `task verify` (§4).
+What this session shipped — **`workspace-panels`** (frontend only, no
+contract change):
+- **The layout model** — `app/layout-rules.ts` (pure sizing arithmetic,
+  11 unit tests under `node --test`) + `app/layout.svelte.ts` (the runes
+  store: preferred modes/widths, the transient drawer, the measured
+  viewport, the transition table). Left: expanded 200–480 · rail 48 (wards
+  only, overlaid running badge, hoverable tooltips) · hidden; right: docked
+  280–560 · closed; drawers below 768/1280. Separators
+  (`shared/ui/SplitHandle.svelte`, APG splitter) + click-only resize menus
+  (`shared/ui/ResizeMenu.svelte`, WCAG 2.5.7). Shortcuts ⌘/Ctrl+B,
+  ⇧⌘/Ctrl+Shift+B, ⌘/Ctrl+J (exact chords). Focus recovery to the header
+  toggles. A11y debt cleared (static indicators everywhere, APG tabs,
+  truthful rail; a pre-existing invisible "Collapse left sidebar" button
+  fixed — its `collapse` class was a Tailwind utility).
+- **One shared session stream** owned by `entities/session` (Chat and the
+  Context panel are views): the timeline bounds its dedupe
+  (`shared/sse/recent-ids.ts`), buffers each connection's replay and
+  publishes at a quiet boundary (≤ 2 s), and feeds every frame to the
+  entity (`onFrame`), which applies terminal analysis decisions ordered by
+  event time; the state snapshot is watermarked by its request time less a
+  500 ms grace. **One accepted limitation with a contract-first follow-up**
+  (signoff §6): the state response does not name its terminal event
+  (`SessionState.intent_analysis_event = { id, execution_id, timestamp }`
+  would close it). Ten reviewer rounds proved the contract is the place.
+- Tests: `pnpm test` = 15 unit + 138 Playwright (29 in
+  `tests/workspace-panels.spec.ts`, incl. a fake-`EventSource` harness that
+  drives replayed/live frames and held state responses). Docs:
+  `docs/architecture/frontend-shell.md`, `docs/product/product-context.md`,
+  `frontend/AGENTS.md` updated to the live shell.
 
 ## 2. Operator decisions (binding)
 
-Product/engine (unchanged from the 11-26 handoff, plus this session's):
-analyst = one validated decision; sub-agents share the root's tool plane;
-nested delegation off behind `delegation.max_depth` (1); the nudge opt-in
-per agent; honesty contract upgrades unmodified copies; **D1–D9** of
-engine-adk-spine (per-agent tools, legacy one soak cycle, scoped skills,
-cheap summarizer — SET in config.yaml: `compaction.summarizer:
-ollama/glm-5.3-flash:cloud`, per-agent effort, plantask out, model
-routing = sibling change after S2 with Ollama cloud-first).
-
-UI — **workspace-panels D-U1…D-U7, all recommended, DECIDED 2026-11-28**:
-scope = slices 0–1 + closure in this change (persistence → its own
-`ui-preferences` proposal, contract-first; hover-peek → `rail-peek` after a
-soak; Wails chrome → the `desktop/` change); shortcuts ⌘/Ctrl+B (left
-expanded↔rail), ⇧⌘/Ctrl+Shift+B (hide/show), ⌘/Ctrl+J (right); sizing
-policy: each panel's effective width = preference capped by window − other
-panel's effective width − centre floor 360, defaults 260/48/320, ranges
-200–480 / 280–560, collapsing never grows the other past its preference;
-rail = wards only, a ward icon expands + opens (`selectWard`), the dot is
-an overlaid badge on a 24px icon box; static live dots; ONE shared session
-stream owned by the session entity (Chat + Context are views), global tab
-preference (effective = preference ?? session-type default), the panel view
-still unmounts when closed; `aria-expanded` = expanded or drawer-open.
+Product/engine unchanged (analyst = one validated decision; sub-agents share
+the root's tool plane; nested delegation off; the nudge opt-in; honesty
+contract upgrades unmodified copies; D1–D9 of engine-adk-spine;
+`compaction.summarizer: ollama/glm-5.3-flash:cloud` set).
+UI — **workspace-panels D-U1…D-U7 as implemented**: slices 0–1 only;
+persistence → `ui-preferences` (contract-first), hover-peek → `rail-peek`
+after a soak, Wails chrome → the `desktop/` change; the shortcuts and the
+sizing policy as in design.md; rail = wards only; static live dots; one
+shared stream; global tab preference; `aria-expanded` = expanded or drawer.
 
 ## 3. Open items (prioritized)
 
-1. **Implement `workspace-panels`** — start at task 1.1 (the layout store
-   with the derived rules on the worked numbers), then 1.2 a11y, 1.3 focus,
-   1.4 the shared stream, 1.5 docs → phase gate (sol) → slice 1 (separators,
-   states, shortcuts) → closure (reviewer, `task verify`, archive). The
-   design has the transition table, the sizing policy and the e2e contracts
-   to keep; `findings.md` has the two research lanes + the adversarial
-   review (G1) with every disposition.
-2. **Then**: `ui-preferences` (daemon-owned `~/.zbot/config/ui.yaml`,
-   `GET/PUT /api/ui/preferences`, contract-first, `CONTRACT_CHANGE=1`;
-   re-word the desktop-shell offline scenario to "the SHELL writes no
-   browser storage"); `rail-peek`; the `desktop/` Wails shell change.
-3. **Soak on `adk`, then delete the legacy loop** (removes `runLoop`,
-   `buildMessages`' legacy half, `engine_loop`, the `LoopLegacy` suite
-   fixture; closes F-26 — key models on provider+model+token+BaseURL). A
-   from-scratch measurement (fresh topic, new ward) before that is optional.
-4. **S2 `intent-contract-v2`**, then the routing sibling (D7–D9).
-5. Small: the receipts regex false positive (`clock.now ✗ not on disk`);
-   the operator's `research-agent.example.md` still says `tools: []` (= no
-   tools) — fix by hand; runs append to the canonical page + `log.md` but
-   not `plan.md`/`spec.md`; the duplicate report storage; the summarizer's
-   usage not booked (engine-adk-spine G4 F8).
+1. **`ui-preferences`** — daemon-owned layout persistence (`~/.zbot/config/
+   ui.yaml`, `GET/PUT /api/ui/preferences`, contract-first,
+   `CONTRACT_CHANGE=1`); re-word the desktop-shell offline scenario to "the
+   SHELL writes no browser storage". The layout store's preferred state is
+   the thing to persist (`layout.left/right`).
+2. **The decision-identity contract follow-up** (workspace-panels signoff
+   §6): `SessionState.intent_analysis_event = { id, execution_id,
+   timestamp }`; then the client compares identities directly and the
+   500 ms grace disappears (`entities/session/session.svelte.ts`,
+   `loadAnalysis` + the `onFrame` effect). Tiny contract addition,
+   `CONTRACT_CHANGE=1`.
+3. **`rail-peek`**, then the **`desktop/`** Wails shell change.
+4. Small: the chat's analysis chip clips at the 360 px centre floor
+   (chat-surface follow-up); the 6 px separator's WCAG 2.5.8 status is not
+   machine-checked (axe tags exclude 2.2); the `task verify` backend budget
+   gate (rule 4.3, 30 s) is load-flaky on this box (31.3–30.2 s under
+   ambient load; the Go suite is untouched) — re-run on a quiet box or
+   revisit the machine-qualified constant.
+5. Then: soak on `adk`, delete the legacy loop (closes F-26); S2
+   `intent-contract-v2`, the routing sibling (D7–D9); the receipts regex
+   false positive; the operator's `research-agent.example.md` `tools: []`.
 
 ## 4. House rules (learned the hard way, again)
 
-- `task verify` with the dev stack STOPPED — and `pgrep -f "vite.js"`
-  matches YOUR OWN shell (exit 143). Use the bracket trick:
-  `for p in $(pgrep -f "[a]ir -c|[t]mp/air/zbotd|[v]ite.js"); do kill $p; done`
-  Restart: `cd backend && setsid nohup env CGO_ENABLED=1 ~/go/bin/air -c
-  .air.toml > /tmp/air.log 2>&1 < /dev/null &` and `cd frontend && setsid
-  nohup pnpm dev > /tmp/vite.log 2>&1 < /dev/null &`. `task` is
-  `~/go/bin/task` (the gates script calls bare `task` — PATH it).
+- `task verify` with the dev stack STOPPED (`for p in $(pgrep -f "[a]ir -c|
+  [t]mp/air/zbotd|[v]ite.js"); do kill $p; done`; `task` is `~/go/bin/task`).
+  The backend budget gate is machine-qualified and load-sensitive. Restart:
+  `cd backend && setsid nohup env CGO_ENABLED=1 ~/go/bin/air -c .air.toml
+  > /tmp/air.log 2>&1 < /dev/null &` and `cd frontend && setsid nohup pnpm
+  dev > /tmp/vite.log 2>&1 < /dev/null &`. **The stack is STOPPED now.**
 - `backend/zbotd` is a TRACKED 40 MB build artifact: never commit a rebuild.
 - **Stage explicitly** — never `git add -A`. Push when the operator says.
-- Contract-first: `CONTRACT_CHANGE=1` after a contract edit; YAML plain
-  scalars cannot contain `: `; regenerate + commit before verify.
-- Reviewers are read-only, no git: diffs to `/tmp/*.diff`, cite current
-  files. Gates: terra (backend) + sol (frontend); the final pass is the
-  DEFINITION-OF-DONE pass — expect it to catch open tasks and stale wording.
-  Expect 3–5 passes on a new seam; fix with a test per finding.
-- Parallel research lanes: a ```js workflow block + `runs.all([...])`,
-  children read-only (`zbot-reviewer`); a child may `contact_supervisor`
-  for a binding-rule conflict (one did: browser storage vs `~/.zbot`) —
-  answer it, don't let it guess.
-- `openspec archive -y` once printed only the status — rerun if the
-  "archived as" line is missing; then audit the synced specs' `### Requirement`/
-  `#### Scenario` headers (MODIFIED deltas keep every original scenario;
-  the validator refuses to drop one — copy it in, body edits are fine).
-- The eino ADK facts (engine/eino/AGENTS.md): a tool endpoint error FAILS
-  the run; a tool-less inventory degrades to a single call (the placeholder);
-  a tool-free completion IS terminal (the nudge is a continuation run);
-  the compiled node's tools are name slots — execute against the live plane.
-- Hooks: the environment is inherited (an `api_key_env` credential is
-  readable by a hook) — operator trust, documented.
-- Live verification: `frontend/tests/_live/karta-live.mjs` (a real run;
-  `OUT=`, `GOAL=`) and `karta-shots.mjs` (screenshots) — they cost tokens
-  on the default model (`zai/glm-5.3-flash`).
+- Frontend: `pnpm test` runs `node --test tests/unit/*.test.ts` first —
+  erasable TypeScript only (no parameter properties/enums; Node's type
+  stripping). Playwright matches routes in REVERSE registration order (the
+  catch-all goes FIRST). Never give a class a Tailwind utility's name
+  (`collapse`, `hidden`, `container`…) — Tailwind 4 scans class attributes.
+  Reading an object `$derived` (`layout.view`) through an effect's callback
+  re-runs the effect on ANY change of that object — `untrack` the callback.
+  Measure a separator's box only after the 160 ms width transition settled
+  (poll the width). A route-mocked SSE body ends → the EventSource
+  RECONNECTS after ~3 s (the route is served again) — use it to deliver a
+  second batch, or the fake-`EventSource` harness for full control.
+- Reviewers are read-only, no git, no command runner: diffs to
+  `/tmp/*.diff`, cite current files, and SUPPLY command output when asked.
+  Gates: terra (backend/state) + sol (frontend); the final DoD pass catches
+  stale wording, counts, dead code and docs that contradict the code —
+  expect 2–3 passes. A reviewer chain that keeps finding deeper races is a
+  signal that the fix belongs in the contract — decide, record, stop.
+- `openspec archive -y` prints the "archived as" line; then audit the synced
+  specs' `### Requirement`/`#### Scenario` headers (MODIFIED deltas keep
+  every original scenario).
+- Live verification: `frontend/tests/_live/karta-live.mjs` (real run; costs
+  tokens) and `karta-shots.mjs`; `workspace-shots.mjs` (mocked, no run) for
+  the shell's evidence screenshots.
 
 ## 5. Key files
 
 ```
-openspec/changes/workspace-panels/{proposal,design (transition table, sizing policy, D-U1–D-U7),tasks,findings (lanes A/B + G1)}.md
-frontend/src/app/{App,Sidebar,ContextPanel}.svelte   # the shell (grid 260/44/300; breakpoints 768/1280)
-frontend/src/entities/session/session.svelte.ts      # activeId, expandedWard, selectWard (expand + activate)
-frontend/src/shared/sse/timeline.svelte.ts           # the timeline FACTORY (one EventSource per call; `seen` unbounded)
-frontend/src/shared/ui/Modal.svelte                  # the drawers' lifecycle (trap, Escape, focus return)
-frontend/tests/shell.spec.ts, sessions.spec.ts, branding.spec.ts, run-legibility.spec.ts, delegation-tools.spec.ts  # the DOM contracts
+openspec/changes/archive/2026-11-28-workspace-panels/{proposal,design,tasks,findings,signoff}.md + evidence/*.png
+frontend/src/app/{layout-rules.ts,layout.svelte.ts,App,Sidebar,ContextPanel}.svelte/.ts   # the shell
+frontend/src/shared/ui/{SplitHandle,ResizeMenu}.svelte, sizing.ts                          # the resize primitives
+frontend/src/entities/session/session.svelte.ts   # the shared timeline + decision ordering (beginRun/analysisEpoch/analysisAt)
+frontend/src/shared/sse/{timeline.svelte.ts,recent-ids.ts}   # bounded dedupe, replay buffer, onFrame
+frontend/tests/{workspace-panels.spec.ts,unit/*.test.ts}; frontend/tests/_live/workspace-shots.mjs
+docs/architecture/frontend-shell.md; docs/product/product-context.md; frontend/AGENTS.md
 backend/internal/engine/eino/{adkrun,hooks,contextbudget,mw_*}.go; backend/internal/compaction; backend/internal/hooks
-openspec/changes/archive/2026-11-27-{engine-adk-spine,hook-runner}/   # signoff.md, findings.md in each
 docs/development/hooks.md; docs/architecture/run-quality-research.md §8
 ```
 
@@ -136,38 +134,18 @@ docs/development/hooks.md; docs/architecture/run-quality-research.md §8
 
 ```
 Read docs/SESSION-HANDOFF.md first — it has everything from the last
-session: what shipped (the ADK spine + the hook runner), the binding
-decisions (incl. the UI decisions D-U1…D-U7, all taken), the open items,
-the house rules, and the file map.
+session: what shipped (workspace-panels — the layout model, the panels,
+the shared session stream), the binding decisions, the open items, the
+house rules, and the file map.
 
-Then read the active change openspec/changes/workspace-panels/ in full:
-proposal.md, design.md (the layout model, the transition table, the sizing
-policy with the worked numbers, the decisions), tasks.md (slice 0 → 1 →
-closure), findings.md (research lanes A/B with file:line evidence and the
-adversarial review G1 — every objection already disposed), and the
-desktop-shell spec delta. Then the code it touches: frontend/src/app/
-{App,Sidebar,ContextPanel}.svelte, frontend/src/entities/session/
-session.svelte.ts, frontend/src/shared/sse/timeline.svelte.ts,
-frontend/src/shared/ui/Modal.svelte, frontend/tests/shell.spec.ts, and
-frontend/AGENTS.md + .agents/skills/svelte5-fsd-frontend/SKILL.md (Svelte 5
-runes, FSD). Load the better-accessibility, better-layout and better-ui
-skills before writing UI.
+Then propose `ui-preferences` (openspec propose): daemon-owned layout
+persistence — ~/.zbot/config/ui.yaml, GET/PUT /api/ui/preferences,
+contract-first (CONTRACT_CHANGE=1, task codegen), persisting the layout
+store's preferred state (frontend/src/app/layout.svelte.ts); re-word the
+desktop-shell offline scenario to "the SHELL writes no browser storage".
+Fold in the decision-identity follow-up (SessionState.intent_analysis_event)
+if the operator agrees to one contract pass for both.
 
-Implement workspace-panels under the playbook, starting at task 1.1 (the
-app-owned layout store with the derived rules — unit-test the worked
-numbers: 768 with left 480 → 408; 1280 with 480/560 → 360/560; the rail
-never grows the right past its preference), then 1.2 a11y (static live
-dots, APG tabs, truthful rail, rail 48 with the overlaid badge), 1.3 focus
-recovery, 1.4 ONE shared session stream owned by the session entity
-(Chat and Context become views; connection-count and
-collapse-during-stream tests), 1.5 docs → phase gate (gpt-6.1-sol) →
-slice 1 (overlaid SplitHandle with pointer + keyboard, the width states
-and transition table, shortcuts with the policy in the design) → closure
-(final zbot-reviewer, task verify with the dev stack stopped, archive with
-the scenario audit). Keep every e2e DOM/ARIA contract listed in
-findings.md; add the missing internal-collapse test; screenshots of the
-rail, a resized layout and a drawer go in findings.md.
-
-Decisions are already taken (design.md "Decisions"); do not re-ask them.
-Stage files explicitly — never `git add -A`. Push only when I say.
+Decisions already taken (workspace-panels design.md "Decisions") are not
+re-asked. Stage files explicitly — never `git add -A`. Push only when I say.
 ```

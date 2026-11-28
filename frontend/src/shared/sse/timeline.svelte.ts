@@ -1,10 +1,13 @@
 // The centralized SSE Timeline Tree store (runes-based, per the
 // frontend constitution): one EventSource per active session over
 // GET /api/sessions/{id}/events — durable replay first, then the live
-// tail. The research chat renders the live work stream from this;
-// every event carries a stable id (reconnect replay dedupes).
+// tail. The SESSION ENTITY owns the one stream per active session
+// (workspace-panels G1 F4): Chat and the right panel are views over it,
+// so closing the panel changes nothing about the connection. Every event
+// carries a stable id (reconnect replay dedupes).
 import type { components } from "../api/schema";
 import type { IntentAnalysisPayload } from "../api/client";
+import { RecentIds } from "./recent-ids";
 
 /** The contract's TimelineEventKind (regenerated) — the closed set the
  * daemon streams; re-exported for consumers that want it. */
@@ -25,12 +28,34 @@ export type TimelineEvent = {
   intentAnalysis?: IntentAnalysisPayload | Record<string, unknown>;
   ward?: WardEventPayload;
   delegation?: DelegationPayload;
+  /** The event's own time (the contract's `timestamp`: the row's created_at
+   *  on replay, the event's time live) — the ordering fact for decisions,
+   *  independent of when a frame arrives. */
+  timestamp?: string;
+  /** Informational estimate: true while the connection's replay window is
+   *  open (frames right after `open`, until they fall quiet), false for the
+   *  live tail. A heuristic, not provenance — nothing orders by it. */
+  replayed?: boolean;
   receivedAt: number;
 };
 
 // Live-view bound: the transcript is the durable truth; the stream is
-// a bounded volatile view.
+// a bounded volatile view. The dedupe set is bounded too: the last 1000
+// ids (the view holds 200; every connection's replay is collected fresh
+// — see onopen — so older ids never need to be remembered).
 const MAX_EVENTS = 200;
+const MAX_SEEN_IDS = 1000;
+// A (re)connection opens with the daemon's durable replay from the first
+// event, paged and flushed in bursts, then the live tail. The DISPLAY view
+// is rebuilt from the replay: frames are collected in a buffer and
+// published once they go quiet for REPLAY_QUIET_MS (the end of the
+// replay), or at the latest after REPLAY_MAX_MS — a stream whose frames
+// never fall quiet still publishes and continues live. Consumers never
+// see an empty view or the OLDEST history flash by during a reconnect.
+// Consumers that must see EVERY frame (Chat's analysis handling) use
+// onFrame(), which is fed before any display bound applies.
+const REPLAY_QUIET_MS = 150;
+const REPLAY_MAX_MS = 2000;
 
 export function sessionEventsUrl(sessionId: string): string {
   return `/api/sessions/${encodeURIComponent(sessionId)}/events`;
@@ -41,11 +66,35 @@ export function createTimeline() {
   let connected = $state(false);
   let source: EventSource | null = null;
   let generation = 0;
-  const seen = new Set<string>();
+  let replaying = false;
+  let replay: TimelineEvent[] = [];
+  let replayStartedAt = 0;
+  let quietTimer: ReturnType<typeof setTimeout> | null = null;
+  const seen = new RecentIds(MAX_SEEN_IDS);
+  const frameListeners = new Set<(ev: TimelineEvent) => void>();
 
+  function endReplay() {
+    quietTimer = null;
+    replaying = false;
+    // The replayed view = the LAST MAX_EVENTS replayed frames.
+    events = replay.slice(-MAX_EVENTS);
+    replay = [];
+  }
+  function scheduleReplayEnd() {
+    if (quietTimer !== null) clearTimeout(quietTimer);
+    const remaining = REPLAY_MAX_MS - (Date.now() - replayStartedAt);
+    quietTimer = setTimeout(endReplay, Math.max(0, Math.min(REPLAY_QUIET_MS, remaining)));
+  }
   function push(ev: TimelineEvent) {
-    if (seen.has(ev.id)) return; // reconnect replay dedupe
-    seen.add(ev.id);
+    if (!seen.add(ev.id)) return; // reconnect replay dedupe
+    ev.replayed = replaying; // tagged before consumers see it
+    // Every consumer sees every new frame, before any display bound.
+    for (const listener of frameListeners) listener(ev);
+    if (replaying) {
+      replay.push(ev);
+      scheduleReplayEnd();
+      return;
+    }
     events = [...events, ev];
     if (events.length > MAX_EVENTS) {
       events = events.slice(events.length - MAX_EVENTS);
@@ -65,6 +114,7 @@ export function createTimeline() {
           id?: string;
           kind?: string;
           text?: string;
+          timestamp?: unknown;
           agent?: string;
           execution_id?: string;
           intent_analysis?: IntentAnalysisPayload;
@@ -80,6 +130,7 @@ export function createTimeline() {
           intentAnalysis: raw.intent_analysis,
           ward: raw.ward,
           delegation: raw.delegation,
+          timestamp: typeof raw.timestamp === "string" ? raw.timestamp : undefined,
           receivedAt: Date.now(),
         });
       } catch {
@@ -105,7 +156,17 @@ export function createTimeline() {
     ];
     for (const k of kinds) es.addEventListener(k, handle(k) as EventListener);
     es.onopen = () => {
-      if (mine === generation) connected = true;
+      if (mine !== generation) return;
+      // Every (re)connection starts with the durable replay from the
+      // first event: collect it fresh (a bounded `seen` could not tell a
+      // long session's oldest replayed events from new ones) and publish
+      // it once the frames go quiet — until then the previous view stays.
+      replaying = true;
+      replay = [];
+      replayStartedAt = Date.now();
+      seen.clear();
+      scheduleReplayEnd();
+      connected = true;
     };
     es.onerror = () => {
       // EventSource auto-reconnects; a dead daemon just pauses the view.
@@ -117,6 +178,12 @@ export function createTimeline() {
   function close() {
     generation++;
     connected = false;
+    replaying = false;
+    replay = [];
+    if (quietTimer !== null) {
+      clearTimeout(quietTimer);
+      quietTimer = null;
+    }
     if (source) {
       source.close();
       source = null;
@@ -125,9 +192,20 @@ export function createTimeline() {
     seen.clear();
   }
 
+  /** Observe every NEW frame (after dedupe), independent of the display
+   *  bound — for consumers whose correctness must not depend on the
+   *  200-frame view (Chat's terminal-analysis handling). Returns an off
+   *  function. Listeners are not called for frames that arrived before
+   *  they subscribed (a replay re-delivers those, deduped by id). */
+  function onFrame(listener: (ev: TimelineEvent) => void): () => void {
+    frameListeners.add(listener);
+    return () => { frameListeners.delete(listener); };
+  }
+
   return {
     connect,
     close,
+    onFrame,
     get events() {
       return events;
     },

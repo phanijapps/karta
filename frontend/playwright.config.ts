@@ -2,6 +2,8 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests',
+  // tests/unit/ runs under node:test (pnpm test runs it first).
+  testIgnore: '**/unit/**',
   fullyParallel: true,
   workers: 2,
   reporter: 'list',

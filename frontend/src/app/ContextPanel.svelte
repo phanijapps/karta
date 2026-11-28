@@ -5,34 +5,52 @@
   import WorkSteps from '../features/chat-stream/WorkSteps.svelte';
   import { openDelegationTracker, parseCalls, taskGist } from '../features/chat-stream/steps';
   import { isDelegationTool, delegationTarget } from '../features/chat-stream/delegation';
-  import { createTimeline } from '../shared/sse/timeline.svelte';
+  import type { Timeline } from '../shared/sse/timeline.svelte';
   import { analysisText, fmtTokens, isAnalysisKind } from '../entities/timeline-event/analysisText';
   import { fmtDuration } from '../entities/timeline-event/duration';
+  import { PANEL_TABS, RIGHT, type PanelTab } from './layout-rules';
+  import type { Layout } from './layout.svelte';
+  import ResizeMenu from '../shared/ui/ResizeMenu.svelte';
+  import { RESIZE_STEP } from '../shared/ui/sizing';
 
   // FSD note: the app layer composes features — importing the step view
   // here is app → features (allowed), not a cross-feature import.
-  let { sessions, onclose }: { sessions: Sessions; onclose: () => void } = $props();
+  let { sessions, layout, resizable = false, onclose }: {
+    sessions: Sessions; layout: Layout;
+    /** Docked: the header offers the resize menu (the single-pointer alternative to dragging the separator). */
+    resizable?: boolean; onclose: () => void;
+  } = $props();
 
   // Tabs: Work (the tool history — the live one, default for research)
-  // and Context (ward, skills, agents).
-  type Tab = 'work' | 'context';
-  let tab = $state<Tab>('work');
-  // Switching to a research session lands on Work; chat has none.
-  $effect(() => {
-    tab = sessions.isResearch ? 'work' : 'context';
-  });
+  // and Context (ward, skills, agents). The user's tab choice is a GLOBAL
+  // preference in the layout store (G1 F7); the effective tab is the
+  // preference, else the session-type default.
+  const tab = $derived<PanelTab>(layout.tabFor(sessions.isResearch));
+  function selectTab(next: PanelTab) {
+    layout.right.tab = next;
+  }
+  const tabEls: Record<PanelTab, HTMLButtonElement | undefined> = {} as Record<PanelTab, HTMLButtonElement | undefined>;
+  /** APG tabs: ←/→ wrap, Home/End jump; activation follows focus. */
+  function onTabKey(event: KeyboardEvent) {
+    const idx = PANEL_TABS.indexOf(tab);
+    let next: PanelTab | null = null;
+    if (event.key === 'ArrowRight') next = PANEL_TABS[(idx + 1) % PANEL_TABS.length];
+    else if (event.key === 'ArrowLeft') next = PANEL_TABS[(idx - 1 + PANEL_TABS.length) % PANEL_TABS.length];
+    else if (event.key === 'Home') next = PANEL_TABS[0];
+    else if (event.key === 'End') next = PANEL_TABS[PANEL_TABS.length - 1];
+    if (!next) return;
+    event.preventDefault();
+    selectTab(next);
+    tabEls[next]?.focus();
+  }
   const running = $derived(sessions.isRunning(sessions.activeId));
   // The session's Timeline (SSE with durable replay): the Work tab
   // renders ward transitions (📁 entered / created / switched) —
   // hosting changes are events, not transcript rows, so they live only
-  // here. The stream stays connected after a run completes (the replay
-  // keeps the transitions visible; it only drops on session switch).
-  const live = createTimeline();
-  $effect(() => {
-    const id = sessions.activeId;
-    live.connect(id);
-    return () => live.close();
-  });
+  // here. ONE stream per active session, owned by the session entity and
+  // shared with Chat (design G1 F4): closing this panel changes nothing
+  // about the connection, reopening loses nothing.
+  const live = $derived<Timeline>(sessions.timeline);
   const wardLines = $derived.by(() => {
     const out: { id: string; text: string }[] = [];
     for (const ev of live.events) {
@@ -206,7 +224,7 @@
     out.push(`${'  '.repeat(depth)}${n.kind === 'directory' ? '▸' : '·'} ${label}`);
     for (const child of n.children ?? []) layoutLines(child, depth + 1, out);
   }
-  const layout = $derived.by(() => {
+  const wardLayout = $derived.by(() => {
     if (!wardDetail?.layout) return [];
     const out: string[] = [];
     layoutLines(wardDetail.layout, 0, out);
@@ -216,26 +234,49 @@
 
 <aside class="context" aria-label="Session context">
   <header>
-    <div class="tabs" role="tablist" aria-label="Session panel">
-      <button role="tab" aria-selected={tab === 'work'} class:active={tab === 'work'} onclick={() => (tab = 'work')}>
-        <ListTree size={13} aria-hidden="true" /> Work
-        {#if running}<span class="live-dot" aria-label="run in progress"></span>{/if}
-      </button>
-      <button role="tab" aria-selected={tab === 'context'} class:active={tab === 'context'} onclick={() => (tab = 'context')}>Context</button>
+    <!-- svelte-ignore a11y_interactive_supports_focus -->
+    <!-- (the tablist itself is not focusable: the tabs carry a roving tabindex) -->
+    <div class="tabs" role="tablist" aria-label="Session panel" onkeydown={onTabKey}>
+      {#each PANEL_TABS as t (t)}
+        <button
+          role="tab"
+          id={`right-tab-${t}`}
+          aria-controls={`right-panel-${t}`}
+          aria-selected={tab === t}
+          tabindex={tab === t ? 0 : -1}
+          class:active={tab === t}
+          bind:this={tabEls[t]}
+          onclick={() => selectTab(t)}
+        >
+          {#if t === 'work'}
+            <ListTree size={13} aria-hidden="true" /> Work
+            {#if running}<span class="live-dot" role="img" aria-label="working"></span>{/if}
+          {:else}
+            Context
+          {/if}
+        </button>
+      {/each}
     </div>
-    <button class="icon-button" onclick={onclose} aria-label="Close right sidebar"><X size={18} /></button>
+    <div class="header-actions">
+      {#if resizable}
+        <ResizeMenu label="Resize right context panel" onnarrower={() => layout.setRightWidth(layout.view.rightW - RESIZE_STEP)} onwider={() => layout.setRightWidth(layout.view.rightW + RESIZE_STEP)} onreset={layout.resetRightWidth} />
+      {/if}
+      <button class="icon-button" onclick={onclose} aria-label="Close right sidebar"><X size={18} /></button>
+    </div>
   </header>
   {#if tab === 'work'}
     <!-- The tool history: every turn's steps (friendly verbs, folded
-         detail), grouped under the user message that started them. -->
-    <div class="context-body work" role="tabpanel" aria-label="Work" tabindex="0">
+         detail), grouped under the user message that started them. The
+         expanded-step keys live in the layout store (right above this
+         view), so a remount loses nothing. -->
+    <div class="context-body work" id="right-panel-work" role="tabpanel" aria-label="Work" tabindex="0">
       {#if sessions.messages.length === 0 && !running}
         <p class="muted small">No work yet — send a research question and the steps appear here as the run works.</p>
       {:else}
         {#each workTurns as turn (turn.key)}
           <section class="work-turn" aria-label="Turn">
             {#if turn.user}<p class="turn-user" title={turn.user.content}>{turn.user.content}</p>{/if}
-            <WorkSteps messages={turn.rows} liveTurnId={turn.live ? liveTurnId : undefined} />
+            <WorkSteps messages={turn.rows} liveTurnId={turn.live ? liveTurnId : undefined} bind:open={layout.right.expandedSteps} bind:autoOpened={layout.right.autoOpened} />
           </section>
         {/each}
         {#if analysisLines.length}
@@ -290,7 +331,7 @@
       {/if}
     </div>
   {:else}
-  <div class="context-body" role="tabpanel" aria-label="Context" tabindex="0">
+  <div class="context-body" id="right-panel-context" role="tabpanel" aria-label="Context" tabindex="0">
     {#if ward}
       <section class="ctx-section" aria-label="Active ward">
         <p class="ctx-title"><FolderOpen size={12} aria-hidden="true" /> Active Ward</p>
@@ -314,9 +355,9 @@
             {#if wardDetail.canonical_title}
               <p class="canonical">{wardDetail.canonical_title}</p>
             {/if}
-            {#if layout.length}
+            {#if wardLayout.length}
               <div class="ward-files" aria-label="Ward layout">
-                {#each layout as line}
+                {#each wardLayout as line}
                   <code>{line}</code>
                 {/each}
               </div>
@@ -366,8 +407,9 @@
   .tabs { display: flex; gap: var(--ds-space-1); }
   .tabs [role="tab"] { display: inline-flex; align-items: center; gap: .3rem; padding: var(--ds-space-2); font-size: var(--ds-font-nav); min-height: 32px; color: var(--ds-color-muted); border-radius: 6px; }
   .tabs [role="tab"].active { color: var(--ds-color-text); background: var(--ds-color-hover); }
-  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ds-color-success, #22c55e); animation: pulse 1.2s ease-in-out infinite; }
-  @keyframes pulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+  .tabs [role="tab"]:focus-visible { outline-offset: -2px; }
+  /* A running session: a STATIC marker (WCAG 2.2.2); completion is announced by the live regions. */
+  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ds-color-success, #22c55e); flex-shrink: 0; }
   .context-body.work { padding: var(--ds-space-3); gap: var(--ds-space-4); }
   .work-turn { display: grid; gap: .25rem; }
   .delegation-card { display: grid; grid-template-columns: max-content 1fr max-content; gap: .15rem .6rem; align-items: baseline; padding: .4rem .6rem; margin: .2rem 0; border: 1px solid color-mix(in oklab, var(--ds-color-primary, #3b82f6) 45%, transparent); border-radius: 8px; background: var(--ds-color-surface, #1e1e1e); font-size: .78rem; }
@@ -388,7 +430,8 @@
   .ward-line { display: flex; align-items: center; gap: .35rem; margin: 0; font-size: .76rem; color: var(--ds-color-success, #22c55e); }
   .turn-user { margin: 0 0 .15rem; font-size: .72rem; color: var(--ds-color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 2px solid var(--ds-color-primary, #6366f1); padding-left: .4rem; }
   header { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: var(--ds-space-2) var(--ds-space-3); border-bottom: 1px solid var(--ds-color-border); }
-  .context-body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--ds-space-4); display: flex; flex-direction: column; gap: var(--ds-space-6); color: var(--ds-color-muted); font-size: var(--ds-font-control); line-height: 1.7; }
+  .header-actions { display: inline-flex; align-items: center; gap: var(--ds-space-1); }
+  .context-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--ds-space-4); display: flex; flex-direction: column; gap: var(--ds-space-6); color: var(--ds-color-muted); font-size: var(--ds-font-control); line-height: 1.7; }
   .ctx-section { display: grid; gap: var(--ds-space-2); align-content: start; }
   .ctx-title { display: flex; align-items: center; gap: var(--ds-space-2); margin: 0; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--ds-color-muted); }
   .ward-card { border: 1px solid color-mix(in oklch, var(--ds-color-success, #22c55e) 25%, transparent); border-radius: 10px; padding: var(--ds-space-3); background: var(--ds-color-surface, #1e1e1e); display: grid; gap: var(--ds-space-2); }

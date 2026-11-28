@@ -16,6 +16,8 @@ import {
   type SessionExecution,
   type SessionView,
 } from '../../shared/api/client';
+import { createTimeline, type Timeline } from '../../shared/sse/timeline.svelte';
+import { isTerminalAnalysisKind } from '../timeline-event/analysisText';
 
 /** One UNIQUE ward row: the ward plus its sessions (recency-ordered —
  * index 0 is the last executed). The warden (ward-<name>) is tagged. */
@@ -109,6 +111,61 @@ export function createSessions() {
   });
   const isResearch = $derived.by(() => active?.type === 'research');
   const activeWard = $derived.by(() => active?.ward ?? '');
+  // The active session's Timeline stream — ONE EventSource per active
+  // research session, owned here above the views (workspace-panels G1
+  // F4): Chat's live narration and the right panel's Work tab read the
+  // same stream, so closing the panel keeps the connection and
+  // reopening loses nothing. Chat sessions never connect (no work to
+  // stream); the stream drops on session switch and unmount.
+  const timeline: Timeline = createTimeline();
+  $effect(() => {
+    const id = activeId;
+    if (!isResearch) {
+      timeline.close();
+      return;
+    }
+    timeline.connect(id);
+    return () => timeline.close();
+  });
+  // Terminal analysis frames are consumed HERE, above the views: the
+  // stream outlives Chat, so a decision that lands while another view is
+  // open is applied all the same, and no view keeps a growing dedupe set
+  // (the timeline dedupes each connection). `analysis` is the newest known
+  // decision; `analysisEpoch` counts THIS run's decisions — the moment one
+  // lands, a pending chip can clear. The run is the one a view started in
+  // THIS session (`beginRun`); a run of another session never counts.
+  //
+  // Ordering is by EVENT TIME against `analysisAt`, the stamp of the newest
+  // decision known — a frame applies only when stamped at or after it (a
+  // reconnect re-delivers history, possibly a partial replay; whether a
+  // frame is old is a fact of its stamp, not of its arrival, and no
+  // replay/live boundary on the wire is needed). The one decision without a
+  // stamp is the state surface's: a snapshot taken at the request is at
+  // least as new as every event persisted before it, so it yields to a
+  // decision stamped within a grace of the request (or after it) and
+  // otherwise sets the watermark just below the request. The grace covers
+  // the daemon's stamped-before-persisted window, which is in-process
+  // (finishAnalysis → emit → insert, milliseconds); two decisions never
+  // land within it (one analysis per run). Naming the snapshot's terminal
+  // event in the contract would remove even that assumption (recorded as
+  // a follow-up).
+  let run: { session: string; at: number } | null = null;
+  let analysisAt = 0;
+  let analysisEpoch = $state(0);
+  const SNAPSHOT_GRACE_MS = 500;
+  $effect(() => timeline.onFrame((ev) => {
+    if (!isTerminalAnalysisKind(ev.kind) || !ev.intentAnalysis) return;
+    const at = ev.timestamp ? Date.parse(ev.timestamp) : NaN;
+    if (run !== null && run.session === activeId && (Number.isNaN(at) || at >= run.at)) analysisEpoch++;
+    if (!Number.isNaN(at) && at < analysisAt) return; // an older decision than the one known
+    analysis = ev.intentAnalysis as SessionAnalysis;
+    if (!Number.isNaN(at)) analysisAt = at;
+  }));
+  /** A send started in the ACTIVE session: terminal frames stamped before
+   *  this moment (or from another session) are previous runs' decisions. */
+  function beginRun() {
+    run = { session: activeId, at: Date.now() };
+  }
 
   async function loadRoster() {
     let all: SessionView[] | null = null;
@@ -189,19 +246,25 @@ export function createSessions() {
     }
   }
 
-  /** Refresh the active session's analysis from the state surface. */
+  /** Refresh the active session's analysis from the state surface (a
+   *  snapshot taken at the request: at least as new as every event before
+   *  it; yields to a decision stamped after the request). */
   async function loadAnalysis(sessionId: string) {
     const mine = ++analysisGeneration;
     const mineState = ++stateGeneration;
+    const requestedAt = Date.now();
     const state = await getSessionState(sessionId);
     if (sessionId !== activeId) return; // switched away
     if (mineState !== stateGeneration) return; // a newer state response won (no stale totals)
-    // The cost always applies (a live analysis event cannot invalidate
-    // it); the analysis itself yields to a live event that landed while
-    // this fetch was in flight.
-    executions = state?.executions ?? [];
-    if (mine !== analysisGeneration) return; // a live analysis won
-    analysis = state?.intent_analysis ?? null;
+    if (state === null) return; // a FAILED request is not a snapshot: keep what is known
+    // The cost always applies (a live analysis event cannot invalidate it).
+    executions = state.executions ?? [];
+    if (mine !== analysisGeneration) return; // an external apply won (applyLiveAnalysis)
+    // Yield to a decision already applied that is at least as new as this
+    // snapshot's — stamped about the request time or after it.
+    if (analysisAt >= requestedAt - SNAPSHOT_GRACE_MS) return;
+    analysis = state.intent_analysis ?? null;
+    analysisAt = requestedAt - SNAPSHOT_GRACE_MS;
   }
 
   /** Switch the active session (loads its transcript on first visit). */
@@ -210,6 +273,8 @@ export function createSessions() {
     activeId = sessionId;
     sendError = '';
     analysis = null;
+    analysisAt = 0;
+    run = null; // the previous session's run is not this one's
     executions = [];
     analysisGeneration++; // pending state fetches for the old session are stale
     if (!(sessionId in transcripts)) {
@@ -324,7 +389,10 @@ export function createSessions() {
     get rosterError() { return rosterError; },
     get analysis() { return analysis; },
     get executions() { return executions; },
+    get timeline() { return timeline; },
     applyLiveAnalysis,
+    beginRun,
+    get analysisEpoch() { return analysisEpoch; },
     get expandedWard() { return expandedWard; },
     isRunning(id: string) {
       return sessions.some((s) => s.id === id && s.run === 'running');

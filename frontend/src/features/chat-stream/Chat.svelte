@@ -1,11 +1,10 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { ArrowUp, Brain, Sparkles, Microscope, FolderOpen, RefreshCw, Info, X, Users } from '@lucide/svelte';
   import { sendChatMessage, streamChatMessage, continueSession } from '../../shared/api/client';
-  import { costText, fmtTokens, isTerminalAnalysisKind } from '../../entities/timeline-event/analysisText';
+  import { costText, fmtTokens } from '../../entities/timeline-event/analysisText';
   import DelegationSlideout from './DelegationSlideout.svelte';
   import { delegationGroups, openDelegationTracker, parseCalls, type DelegationGroup } from './steps';
-  import { createTimeline } from '../../shared/sse/timeline.svelte';
   import { renderMarkdown } from '../../shared/markdown/render';
   import type { Sessions } from '../../entities/session/session.svelte';
   import type { ChatMessage, IntentAnalysisPayload } from '../../shared/api/client';
@@ -29,7 +28,10 @@
   let sendSessionId = $state('');
   // The live work stream (research runs): the session's Timeline SSE —
   // steps, tool calls, delegations, the analysis the moment it lands.
-  const timeline = createTimeline();
+  // ONE stream per active session, owned by the session entity and
+  // shared with the right panel (workspace-panels G1 F4): this view only
+  // reads it.
+  const timeline = $derived(sessions.timeline);
   // One-shot load (cursor changes inside load() must not retrigger).
   let loaded = $state(false);
   $effect(() => {
@@ -58,40 +60,28 @@
   // Live analysis: the terminal SSE analysis_* events render the card
   // the moment the decision lands (mid-run), not at completion. The
   // started event only feeds the work stream.
-  // Each event is handled once: a replayed OLD terminal event must not
-  // release the pending state of a NEW run (the effect re-runs on every
-  // push and re-iterates the whole list).
-  const handledAnalysis = new Set<string>();
-  // Pending from send start until this run's terminal analysis lands —
-  // the chip shows "Analyzing…" instead of the previous decision.
+  // Live analysis: the session entity applies every terminal analysis
+  // frame from the session's stream (it outlives this view) and counts
+  // THIS run's decisions in `analysisEpoch`. Pending from send start until
+  // one lands — the chip shows "Analyzing…" instead of the previous
+  // decision. A session switch or a remount clears the pending state.
   let analysisPending = $state(false);
+  // A session switch drops the previous session's stream (the entity
+  // reconnects for the new one) — nothing of ours is pending at open.
   $effect(() => {
-    for (const ev of timeline.events) {
-      if (handledAnalysis.has(ev.id)) continue;
-      handledAnalysis.add(ev.id);
-      if (isTerminalAnalysisKind(ev.kind) && ev.intentAnalysis) {
-        analysisPending = false;
-        sessions.applyLiveAnalysis(ev.intentAnalysis as Record<string, unknown>);
-      }
-    }
-  });
-  // Research sessions hold the stream from the moment they open: the
-  // durable replay of PREVIOUS runs is handled now, before any send — so
-  // a send-time reconnect cannot mistake a replayed old terminal event
-  // for this run's decision (the handled set skips it). Session switch /
-  // unmount drops the stream; chat sessions never connect.
-  $effect(() => {
-    const id = sessions.activeId;
-    const research = sessions.isResearch;
-    if (!research) return () => timeline.close();
-    analysisPending = false; // nothing of ours is pending at open
-    timeline.connect(id);
-    return () => timeline.close();
+    sessions.activeId;
+    sessions.isResearch;
+    sessions.analysisEpoch; // this run's decision landed
+    analysisPending = false;
   });
   // Research sessions show their work in the right sidebar: open it
-  // (once, on wide screens) when a research session becomes active.
+  // (on wide screens) every time a research session becomes active (the
+  // session id and the type are tracked). The callback is UNTRACKED: the
+  // effect never re-runs because the layout the callback reads changed
+  // (closing the panel while a research session is active stays closed).
   $effect(() => {
-    if (sessions.isResearch) onresearch?.();
+    sessions.activeId; // every research session activation, not just the type flip
+    if (sessions.isResearch) untrack(() => onresearch?.());
   });
   const canSend = $derived(draft.trim() !== '' && !sending);
   const isResearch = $derived(sessions.isResearch);
@@ -201,6 +191,7 @@
     sessions.sendError = '';
     const sessionId = sessions.activeId;
     sendSessionId = sessionId;
+    sessions.beginRun(); // terminal frames stamped before now are previous runs' decisions
     draft = ''; // clear at send start — a multi-minute run never holds the text
     try {
       let result: Awaited<ReturnType<typeof sendChatMessage>>;
@@ -605,11 +596,10 @@
   .thinking.live summary .dots i { width: 4px; height: 4px; }
   .thinking p { margin: .3rem 0 0; padding: .4rem .6rem; border-left: 2px solid var(--ds-color-border, #333); font-size: .78rem; }
   .stream-text { white-space: pre-wrap; }
+  /* The working dots are STATIC (WCAG 2.2.2, workspace-panels): a run can
+   * last minutes; the status is announced by the live regions instead. */
   .dots { display: inline-flex; gap: 4px; }
-  .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--ds-color-muted, #888); animation: pulse 1.2s ease-in-out infinite; }
-  .dots i:nth-child(2) { animation-delay: .15s; }
-  .dots i:nth-child(3) { animation-delay: .3s; }
-  @keyframes pulse { 0%, 80%, 100% { opacity: .3; } 40% { opacity: 1; } }
+  .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--ds-color-muted, #888); }
   .thinking summary { cursor: pointer; display: inline-flex; gap: .35rem; align-items: center; list-style: none; }
   /* Task Analysis: compact chip + (i) popover (fed by session state) */
   .analysis-chip-row { display: flex; justify-self: start; max-width: min(48rem, 90%); }

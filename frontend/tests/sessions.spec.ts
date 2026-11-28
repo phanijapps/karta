@@ -493,13 +493,20 @@ test('a second run in an analyzed session shows Analyzing… instead of the stal
   });
   // The stream (open since the session opened) carries the OLD terminal
   // event and, once the run starts, the NEW run's started event — never
-  // the new decision.
+  // the new decision. The mocked response ends, so the EventSource
+  // reconnects (~3 s) and the route serves the second batch: the test
+  // WAITS for that delivery — the replayed OLD terminal event must not
+  // release the pending state (workspace-panels G3 F5).
   await page.route((url) => url.pathname === '/api/sessions/r-stock/events', (route) => {
     const frames = [
-      'event: analysis_completed\ndata: ' + JSON.stringify({ id: 'old', kind: 'analysis_completed', text: 't', intent_analysis: { status: 'analyzed', primary_intent: 'comparative-research', complexity: 'M', step_budget: 8, approach: 'graph' } }),
+      'event: analysis_completed\ndata: ' + JSON.stringify({ id: 'old', kind: 'analysis_completed', text: 't', timestamp: NOW, intent_analysis: { status: 'analyzed', primary_intent: 'comparative-research', complexity: 'M', step_budget: 8, approach: 'graph' } }),
     ];
     if (sendStarted) {
-      frames.push('event: analysis_started\ndata: ' + JSON.stringify({ id: 'new', kind: 'analysis_started', text: 's', intent_analysis: { status: 'started', model: 'zai/glm-5.3-flash' } }));
+      frames.push('event: analysis_started\ndata: ' + JSON.stringify({ id: 'new', kind: 'analysis_started', text: 's', timestamp: new Date().toISOString(), intent_analysis: { status: 'started', model: 'zai/glm-5.3-flash' } }));
+      // A visible marker of the second delivery: the thread's live narration
+      // shows the latest agent_step — seeing it proves the replay was
+      // published and processed, so the chip assertion below is meaningful.
+      frames.push('event: agent_step\ndata: ' + JSON.stringify({ id: 'new-step', kind: 'agent_step', text: 'second delivery landed', timestamp: new Date().toISOString() }));
     }
     return route.fulfill({ status: 200, contentType: 'text/event-stream', body: frames.join('\n\n') + '\n\n' });
   });
@@ -509,6 +516,9 @@ test('a second run in an analyzed session shows Analyzing… instead of the stal
   await page.getByLabel('Research question').fill('second run');
   await page.getByLabel('Research question').press('Enter');
   // The stale decision hides behind the pending state for the whole run.
+  await expect(page.locator('.analysis-chip')).toContainText('Analyzing');
+  await expect(page.locator('.analysis-chip')).not.toContainText('comparative-research');
+  await expect(page.getByLabel('Assistant is working')).toContainText('second delivery landed', { timeout: 10_000 }); // the replay landed mid-run and was processed
   await expect(page.locator('.analysis-chip')).toContainText('Analyzing');
   await expect(page.locator('.analysis-chip')).not.toContainText('comparative-research');
 });

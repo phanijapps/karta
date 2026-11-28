@@ -113,7 +113,9 @@ test('sidebars, placeholders, responsive transitions and keyboard dismissal', as
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
-  await expect(page.getByRole('heading', { name: 'A place for context' })).toHaveCount(0);
+  // Closed means absent: no complementary landmark, and the header toggle says so.
+  await expect(page.getByRole('complementary', { name: 'Session context' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Toggle right sidebar' })).toHaveAttribute('aria-expanded', 'false');
 });
 
 for (const theme of ['dark', 'light'] as const) {

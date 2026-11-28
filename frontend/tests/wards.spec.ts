@@ -43,7 +43,7 @@ test('wards page lists the roster with lint states and canonical titles', async 
   );
   await page.goto('/');
   await page.getByRole('button', { name: 'Wards' }).click();
-  const list = page.getByLabel('Wards');
+  const list = page.getByRole('list', { name: 'Wards' });
   await expect(list).toBeVisible();
   const clean = list.locator('li', { hasText: 'amdfinancials' });
   await expect(clean.getByText('clean', { exact: true })).toBeVisible();
@@ -184,7 +184,7 @@ test('list failure shows an error with retry, not an empty vault', async ({ page
   await expect(page.getByText('No wards yet')).toHaveCount(0);
   failing = false;
   await page.getByRole('button', { name: 'Retry' }).click();
-  await expect(page.getByLabel('Wards')).toContainText('recovered');
+  await expect(page.getByRole('list', { name: 'Wards' })).toContainText('recovered');
 });
 
 test('detail failure shows an error with retry, not endless loading', async ({ page }) => {
