@@ -205,17 +205,23 @@ docs/development/hooks.md; docs/architecture/run-quality-research.md §8
 
 ```
 Read docs/SESSION-HANDOFF.md first — it has everything from the last
-session: what shipped (workspace-panels — the layout model, the panels,
-the shared session stream), the binding decisions, the open items, the
-house rules, and the file map.
+session: what shipped (three changes: workspace-panels — the layout model,
+the panels, the shared session stream; workspace-themes — the measured
+token system, five themes, Settings → Appearance; ui-preferences — the
+daemon-owned layout/appearance file behind GET/PUT /api/ui/preferences with
+the clock-free (epoch, seq) write order, plus SessionState.intent_analysis_event),
+the binding decisions, the open items, the house rules, and the file map.
 
-Then propose `rail-peek` (openspec propose): a hover/focus flyout from
-the 48px ward rail (click and keyboard equivalents — the rail's ward icon
-already expands + opens), after a soak on slice 1. Before that, decide the
-backend budget gate (rule 4.3, 30 s): raise it by 1–2 s with a note for
-`internal/uiprefs`, or fold the package — see signoff §4 of
-openspec/changes/archive/2026-11-28-ui-preferences/.
+First: decide the backend budget gate (rule 4.3, 30 s) — it is at its edge
+because `internal/uiprefs` adds ~1 s of -race package floor (signoff §4 of
+openspec/changes/archive/2026-11-28-ui-preferences/): raise it by 1–2 s
+with a note in scripts/backend-gates.sh, or fold the package.
 
-Decisions already taken (workspace-panels design.md "Decisions") are not
+Then propose `rail-peek` (openspec propose): a hover/focus flyout from the
+48px ward rail (click and keyboard equivalents — the rail's ward icon
+already expands + opens), after a soak on slice 1.
+
+Decisions already taken (workspace-panels D-U1…D-U7, workspace-themes
+D-T1–D-T6, ui-preferences D-P1–D-P6 with the D-P1 amendment) are not
 re-asked. Stage files explicitly — never `git add -A`. Push only when I say.
 ```
