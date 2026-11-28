@@ -89,7 +89,8 @@ shared stream; global tab preference; `aria-expanded` = expanded or drawer.
   The backend budget gate is machine-qualified and load-sensitive. Restart:
   `cd backend && setsid nohup env CGO_ENABLED=1 ~/go/bin/air -c .air.toml
   > /tmp/air.log 2>&1 < /dev/null &` and `cd frontend && setsid nohup pnpm
-  dev > /tmp/vite.log 2>&1 < /dev/null &`. **The stack is STOPPED now.**
+  dev > /tmp/vite.log 2>&1 < /dev/null &`. **The stack is RUNNING now**
+  (zbotd :8787 via air, vite :9245) — stop it before `task verify`.
 - `backend/zbotd` is a TRACKED 40 MB build artifact: never commit a rebuild.
 - **Stage explicitly** — never `git add -A`. Push when the operator says.
 - Frontend: `pnpm test` runs `node --test tests/unit/*.test.ts` first —
