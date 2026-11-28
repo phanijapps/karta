@@ -1,4 +1,4 @@
-# Session Handoff — Karta, 2026-11-28 (evening) — rail-peek PROPOSED, awaiting D-R1–D-R7 + apply
+# Session Handoff — Karta, 2026-11-28 (evening) — TWO changes PROPOSED: rail-peek (D-R1–D-R7) + client-conformance (D-C1–D-C6), both awaiting decisions + apply
 
 > Written at the end of the short session that followed the 2026-11-28
 > handoff: the budget gate was decided and landed, and `rail-peek` was
@@ -10,13 +10,18 @@
 
 ## 1. Where everything stands
 
-**One active OpenSpec change — `rail-peek`, PROPOSED, nothing implemented**
-(`openspec/changes/rail-peek/`: proposal, design, specs/desktop-shell delta
-— 3 ADDED requirements, tasks, findings G1). `openspec validate rail-peek
---strict` → valid. Decisions **D-R1–D-R7 are recommended, not yet taken**
-(design.md "Decisions"; tasks.md 0.1). `origin/feature/provider-plane-and-
-model-catalog` is at `6dd7638` + 14 unpushed commits (NOT pushed — the
-operator pushes). The dev stack is RUNNING (never stopped this session).
+**Two active OpenSpec changes, both PROPOSED, nothing implemented.**
+(1) `rail-peek` (`openspec/changes/rail-peek/`: proposal, design, specs/
+desktop-shell delta — 3 ADDED requirements, tasks, findings G1);
+`validate --strict` valid; **D-R1–D-R7 recommended, not yet taken**
+(design.md "Decisions"; tasks.md 0.1). (2) `client-conformance`
+(`openspec/changes/client-conformance/`: proposal, design, two deltas —
+api-contract ADDED "Preferences endpoints" (7 scenarios), desktop-shell
+MODIFIED — tasks, findings G1); `validate --strict` valid; **D-C1–D-C6
+recommended, not yet taken** (design.md "Decisions"; tasks.md 0.1).
+`origin/feature/provider-plane-and-model-catalog` is at `6dd7638` + 17
+unpushed commits (NOT pushed — the operator pushes). The dev stack is
+RUNNING (never stopped this session).
 The operator's own uncommitted edits — `.gitignore` (ignores
 `AGENTS.local.md`) and the `AGENTS.local.md` pointer line in `AGENTS.md` —
 were left unstaged on purpose.
@@ -78,13 +83,26 @@ width `LEFT.default`; code cut = reducer + `WardPeek.svelte` + the shared
 snippet + Sidebar wiring. Also the operator's call: **33 s** instead of 32
 if the budget gate still flakes on a quiet box (one constant; the ledger
 already records the data).
+**Pending: client-conformance D-C1–D-C6 as recommended** (design.md) —
+the Go client as its own generated package `internal/apiclient`
+(LOC-excluded by path; drift-gated); the client rule over the WHOLE
+module (plugin zone included; `_test.go` included; `backend/AGENTS.md`'s
+composition-root sentences amended); the prefs boundary specified as the
+handler behaves + "No agent surface", gated by the import grep AND the
+literals grep; the second-client rule in `backend/AGENTS.md`; rule 5.5 as
+three path-anchored greps; the constitution enumerations (`ui.yaml`,
+`ui.epoch`, `schedules/`).
 
 ## 3. Open items (prioritized)
 
-1. **Take D-R1–D-R7 (or amend), record them in tasks.md 0.1 + design.md,
-   then `openspec apply rail-peek`** — tasks 1.1 → 5.2; the final gate
+1. **Take D-R1–D-R7 and D-C1–D-C6 (or amend), record them (tasks.md 0.1
+   + design.md of each), then `openspec apply <change>`** — either order.
+   `client-conformance` is small (one generated package, three gate
+   greps, docs) and should land BEFORE the CLI: its rule 5.5b is what the
+   CLI's first commit meets. `rail-peek`: tasks 1.1 → 5.2; final gate
    (reviewer sol, `task verify` with the stack stopped, archive + scenario
-   audit — ADDED only, nothing lost).
+   audit — ADDED only, nothing lost). `client-conformance`: tasks 1.1 →
+   5.2; no `CONTRACT_CHANGE`; the audit table (2.3) covers TWO specs.
 2. Then the **`desktop/`** Wails shell change (window geometry, native
    menu commands for the toggles, drag regions behind `shared/platform`).
 3. Small, carried: the chat's analysis chip clips at the 360 px centre
@@ -132,6 +150,26 @@ already records the data).
 - **The rail exists only at ≥ 768 CSS px** (`LEFT.dockAt`): the 320 px /
   200 % reflow cases have no rail (`#left-sidebar` count 0); the peek's
   only narrow case is the 768 px window.
+- **A new generated Go package needs three things** (client-conformance
+  G1): rule 1.1's exclusion BY PATH (`backend-gates.sh:79` covers only
+  `apigen`), `gen_hash` + a `[[ -f ]]` check (`2>/dev/null` hashes a
+  missing file as nothing), and `go-rules.md` 1.1/5.3 naming it.
+  oapi-codegen `client: true` WORKS on this contract (probe: 15,145
+  lines, 80 `Client` methods, stdlib + `oapi-codegen/runtime` only;
+  compiles + vets in the module).
+- **The dependency graph has a plugin zone OUTSIDE `internal/`** —
+  `backend/chitta` (the LadybugDB under `~/.zbot/data/chitta/`) and
+  `distiller`. Any "clients are contract-only" rule must match the whole
+  module (`"zbot/backend/`), never `internal/` alone, or a CLI importing
+  `chitta` bypasses the daemon and passes.
+- **Spec deltas assert only what the handler does.** G1 found two
+  over-assertions in a daemon scenario drafted from memory: the theme
+  slug is a PATTERN (catalog membership is the shell's fallback, D-P3),
+  and PUT never reads the counter. Check the handler line by line
+  (`ui_preferences_handlers.go`, `uiprefs.go`) before writing a scenario
+  about it. `backend/AGENTS.md:53, :60–61` still say `cmd/zbot` wires
+  everything — client-conformance task 3.4 amends them; until then, the
+  file contradicts rule 5.5b-to-be.
 - Frontend: colours are a three-tier system — primitives ONLY in
   `shared/styles/themes.ts`, roles in components, text on `*-text` roles
   (`tests/unit/no-literal-colours.test.ts`). `pnpm test` runs
@@ -152,7 +190,9 @@ already records the data).
 ## 5. Key files
 
 ```
-openspec/changes/rail-peek/{proposal,design,tasks,findings}.md + specs/desktop-shell/spec.md   # ACTIVE
+openspec/changes/rail-peek/{proposal,design,tasks,findings}.md + specs/desktop-shell/spec.md   # ACTIVE (1)
+openspec/changes/client-conformance/{proposal,design,tasks,findings}.md + specs/{api-contract,desktop-shell}/spec.md   # ACTIVE (2)
+backend/internal/server/apigen/oapi-codegen.yaml; Taskfile.yml codegen; scripts/backend-gates.sh (1.1 :79, 5.1 :125–134, gen_hash :163)   # the seams client-conformance touches
 scripts/backend-gates.sh (--budget ledger); docs/development/go-rules.md 4.3                   # the gate, 32 s
 frontend/src/app/Sidebar.svelte (rail tooltip machinery :42–124, ward row :177–190, children :203–227)
 frontend/src/app/{layout-rules,layout.svelte,preferences.svelte,appearance}.ts; frontend/src/app/WardPeek.svelte  # the last one: to be created
@@ -168,23 +208,31 @@ backend/internal/engine/eino/{adkrun,hooks,contextbudget,mw_*}.go; backend/inter
 ```
 Read docs/SESSION-HANDOFF.md first — it has everything from the last
 session: the budget gate DECIDED and landed (30 → 32 s, measured; NOT
-uiprefs — the gate runs without -race; go-rules 4.3 synced), and
-`rail-peek` PROPOSED and reviewed (openspec/changes/rail-peek — proposal,
-design with the interaction table as a pure reducer, a 3-requirement
-desktop-shell delta, tasks, findings G1), plus the binding decisions, the
-open items, the house rules, and the file map.
+uiprefs — the gate runs without -race; go-rules 4.3 synced), and TWO
+changes PROPOSED and reviewed (G1 each): `rail-peek` (openspec/changes/
+rail-peek — the hover/→ flyout from the ward rail; the interaction table
+as a pure reducer) and `client-conformance` (openspec/changes/
+client-conformance — the generated Go client, the prefs behavior moved
+into api-contract, gates for the edges, the second-client rule), plus
+the binding decisions, the open items, the house rules, the file map.
 
-First: take the rail-peek decisions D-R1–D-R7 (design.md "Decisions") as
-recommended or amend them; record them in tasks.md 0.1 and design.md.
-Then `openspec apply rail-peek` and work tasks 1.1 → 5.2 in order (the
-reducer and its unit tests first; the tooltip spec gets page.clock with
-its assertions unchanged; prove transience through the page-side stub
-counters). Final gate: zbot-reviewer, `task verify` with the dev stack
-stopped, archive + scenario audit.
+First: take BOTH decision sets as recommended or amend them — rail-peek
+D-R1–D-R7 and client-conformance D-C1–D-C6 (each design.md "Decisions");
+record them in tasks.md 0.1 and design.md. Apply client-conformance first
+(small; the CLI's first commit meets its rule), then rail-peek — or the
+other order; `openspec apply <change>` and work tasks 1.1 → 5.2 in order
+(rail-peek: the reducer + unit tests first, the tooltip spec gets
+page.clock with its assertions unchanged, prove transience through the
+page-side stub counters; client-conformance: no CONTRACT_CHANGE, the
+audit table covers two specs). Final gate per change: zbot-reviewer,
+`task verify` with the dev stack stopped, archive + scenario audit.
 
 Decisions already taken (D-U1…D-U7, D-T1…D-T6, D-P1–D-P6 + the D-P1
-amendment) are not re-asked. If the budget gate still flakes on a quiet
-box, 33 s is my call — otherwise shed fixed cost, don't raise again.
+amendment) are not re-asked. The CLI change comes AFTER
+client-conformance; its FIRST task is the client conformance suite
+(`client.ts`'s MutationFailure / ModelsFailureReason derivations are its
+first inputs). If the budget gate still flakes on a quiet box, 33 s is
+my call — otherwise shed fixed cost, don't raise again.
 Stage files explicitly — never `git add -A`; my .gitignore/AGENTS.md edits
 are mine to commit. Push only when I say.
 ```
