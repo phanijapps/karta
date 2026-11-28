@@ -1,144 +1,173 @@
-# Session Handoff — Karta, 2026-11-27 (next: soak, measure, then S2 + routing)
+# Session Handoff — Karta, 2026-11-28 (next: workspace-panels slice 0)
 
-> Written at the end of the 2026-11-26/27 session. Everything the next
+> Written at the end of the 2026-11-27/28 session. Everything the next
 > session needs to continue cold. Delete after reading. Decision records:
-> `docs/architecture/run-quality-research.md` (§8 = what landed for Q2b),
-> `docs/architecture/intent-analysis-enhancement-plan.md` (the analyst, S1
-> done; S2–S4 open), `run-legibility-plan.md` (shipped). The archived
-> change: `openspec/changes/archive/2026-11-27-engine-adk-spine/` (proposal,
-> design with decisions D1–D9, findings G1–G8 + the measurements, signoff.md,
-> decisions.html).
+> `docs/architecture/run-quality-research.md` (§8 = the context budget
+> as landed), `docs/architecture/intent-analysis-enhancement-plan.md` (the
+> analyst: S1 done, S2–S4 open), `run-legibility-plan.md` (shipped).
 
 ## 1. Where everything stands
 
-**The engine runs on the Eino ADK spine** (`engine_loop: adk` is the
-default; `engine_loop: legacy` keeps the hand-rolled loop selectable for
-one soak cycle, after which a follow-up change deletes it). Five commits
-on `feature/provider-plane-and-model-catalog` since the last handoff:
-proposal (D1–D9) → slice 0 (the spine swap, revertible) → slice 1 (the
-context budget) → slice 2 (delegation on the spine) → live verification.
-Every slice gated by `zbot-reviewer` on gpt-6.1-terra (backend) and
-gpt-6.1-sol (frontend); findings G1–G8 in the change's findings.md.
+**One active OpenSpec change — `workspace-panels`** (proposed, decisions
+D-U1…D-U7 all taken as recommended, implementation NOT started). Ten
+changes archived since the 11-26 handoff, all `task verify`-green, all
+pushed: `origin/feature/provider-plane-and-model-catalog` at `05c4ac5`+.
 
-What the spine gives a run today (all test-pinned, all observable):
-- **Tool-result caps** (`reduction`, 12 KB): head + tail preview + a path;
-  original bytes offloaded under a per-run `os.Root`, re-read in byte
-  ranges via `karta_read_file`. Delegation fold-backs and skills exempt.
-- **Skills on demand** (`karta_skill`): the analyst's recommendations load
-  when called; nil analysis = no tool; `tools: []` = no engine extras.
-- **In-run compaction**: the NEW kernel policy `internal/compaction`
-  behind `domain.Compactor` (the constitution's Compaction Rule), bridged
-  by `mw_compaction.go`; one durable `compaction_triggered` event per pass.
-- **Reasoning effort** per agent (`reasoning_effort: low|medium|high|none`)
-  on every model call; the builder seed declares `low`.
-- **Delegation**: one task tool per agent (`delegate_<agent>` {task}), the
-  dispatch name still callable as an alias; children run on the spine with
-  every lever above; `delegation.max_depth = 1` is still the hold.
-- **Live-verified** through the real UI (Playwright, headless Chromium):
-  `frontend/tests/_live/karta-live.mjs` — a research run with one
-  delegation in 17 s, 64.2k prompt tokens, 0 console errors, every frame
-  attributed. Screenshots in the change's signoff.md.
+What this session shipped (two changes, both archived and live-verified):
+- **`engine-adk-spine`** — the engine runs on the Eino ADK middleware
+  spine (`engine_loop: adk` is the default; `legacy` stays selectable for
+  one soak cycle): tool-result caps (12 KB, original bytes offloaded under
+  a per-run `os.Root`, `karta_read_file` byte ranges), skills on demand
+  (`karta_skill`), in-run compaction through the NEW kernel policy
+  `internal/compaction` behind `domain.Compactor`, `reasoning_effort` per
+  agent, delegation as one task tool per agent (`delegate_<agent>`), children
+  on the spine. Research record §8 has the measurement protocol + the live
+  numbers (a 91 KB read cost the next step +3.1k instead of +23k).
+- **`hook-runner`** — `internal/hooks` runs `~/.zbot/hooks/*.yaml` by the
+  exit-code contract (0 allow / 2 block / other or timeout warn); every seam
+  fires (Pre/PostToolUse in THE tool-call seam on both run paths,
+  SessionStart/End, SubagentStop, PreCompact via the compaction bridge);
+  every decision a durable `hook_decision` event. Operator reference:
+  `docs/development/hooks.md`. The operator's `~/.zbot/hooks/` is empty.
 
-`task verify` is green (10 steps: gates, codegen no drift, lint 0, 29
-backend packages under -race, budget, LadybugDB suite, build, 109 e2e).
-The dev stack is STOPPED (start: see house rules).
+`task verify` is green on the tip (30 backend packages under -race, 109
+e2e). The dev stack is RUNNING (backend :8787 via air, frontend :9245 via
+vite) — stop it before `task verify` (§4).
 
-## 2. Operator decisions (binding; D1–D9 in the change's design.md)
+## 2. Operator decisions (binding)
 
-1–7 as before (analyst = one validated decision; sub-agents share the root's
-tool plane; nested delegation off behind `delegation.max_depth`; the nudge
-opt-in per agent; honesty contract upgrades unmodified copies; the review
-playbook). New in this change:
-8. **D1 per-agent delegation tools** (`delegate_<agent>`), the dispatch name
-   as an alias. **D2** legacy loop selectable for one soak cycle, then
-   deleted. **D3** skills scoped to the analyst's picks, all when none.
-   **D4** a cheap summarizer by default — ships EMPTY (the run's own
-   model); SET `compaction.summarizer: ollama/glm-5.3-flash:cloud` in
-   config.yaml. **D5** `reasoning_effort` per agent; builder `low`;
-   summarizer `none` deferred to the per-model verification. **D6**
-   plantask out (S2). **D7–D9** model routing as part of intent = a sibling
-   change after S2 (`intent-model-routing`): explicit config wins → the
-   analyst assigns (`model_assignments {root, agents{}, reason}`,
-   host-validated: known id, tool-capable, reachable) → today's default;
-   **Ollama cloud-first** (`providers[].prefer_tier`), local only when the
-   run is local or cloud is down; the selected model beats the analyst for
-   the root. The deck: `openspec/changes/archive/2026-11-27-engine-adk-spine/decisions.html`.
+Product/engine (unchanged from the 11-26 handoff, plus this session's):
+analyst = one validated decision; sub-agents share the root's tool plane;
+nested delegation off behind `delegation.max_depth` (1); the nudge opt-in
+per agent; honesty contract upgrades unmodified copies; **D1–D9** of
+engine-adk-spine (per-agent tools, legacy one soak cycle, scoped skills,
+cheap summarizer — SET in config.yaml: `compaction.summarizer:
+ollama/glm-5.3-flash:cloud`, per-agent effort, plantask out, model
+routing = sibling change after S2 with Ollama cloud-first).
+
+UI — **workspace-panels D-U1…D-U7, all recommended, DECIDED 2026-11-28**:
+scope = slices 0–1 + closure in this change (persistence → its own
+`ui-preferences` proposal, contract-first; hover-peek → `rail-peek` after a
+soak; Wails chrome → the `desktop/` change); shortcuts ⌘/Ctrl+B (left
+expanded↔rail), ⇧⌘/Ctrl+Shift+B (hide/show), ⌘/Ctrl+J (right); sizing
+policy: each panel's effective width = preference capped by window − other
+panel's effective width − centre floor 360, defaults 260/48/320, ranges
+200–480 / 280–560, collapsing never grows the other past its preference;
+rail = wards only, a ward icon expands + opens (`selectWard`), the dot is
+an overlaid badge on a 24px icon box; static live dots; ONE shared session
+stream owned by the session entity (Chat + Context are views), global tab
+preference (effective = preference ?? session-type default), the panel view
+still unmounts when closed; `aria-expanded` = expanded or drawer-open.
 
 ## 3. Open items (prioritized)
 
-1. **2.5 — Measure** (operator): the per-model `reasoning_effort` check on
-   Ollama cloud (docs: ≥ 0.31 honors it on `/v1`; 0.34.2 installed; `none`
-   turns thinking off) and the solar re-measurement —
-   `cd frontend && GOAL="<the solar goal>" node tests/_live/karta-live.mjs`,
-   compare against `run-quality-research.md` §3a using §8's protocol.
-2. **Soak, then delete the legacy loop**: after clean runs on `adk`, a
-   follow-up change removes `runLoop`, `buildMessages`' legacy half, the
-   `engine_loop` knob and the `LoopLegacy` suite fixture; closes F-26 for
-   good (the ADK path keys models on provider+model+token; add BaseURL).
-3. ~~Hook runner~~ — DONE (`hook-runner`, archived `2026-11-27-hook-runner`):
-   `internal/hooks` runs manifests by the exit-code contract; every seam
-   fires (Pre/PostToolUse on both run paths, SessionStart/End, SubagentStop,
-   PreCompact via the bridge); every decision a `hook_decision` event;
-   operator reference `docs/development/hooks.md`. `~/.zbot/hooks/` is
-   empty — the operator's manifests are the next step.
-4. **S2 — `intent-contract-v2`** (plan §3.1/§3.3): v2 fields, versioned
-   parsing, bounds in code, the advisory packet, `plan_step_started/done`
-   (plantask as the emitter if it fits). Then the routing sibling (D7–D9).
-5. Small (handoff §4 carried): receipts regex false positive — seen live as
-   `clock.now ✗ not on disk` (require a slash OR a known extension after a
-   write verb); the operator's `research-agent.example.md` still has
-   `tools: []` (= NO tools) — fix by hand; runs append to the canonical
-   page + `log.md` but not `plan.md`/`spec.md`; the duplicate report
-   storage; the summarizer's usage is not booked on the execution (G4 F8).
+1. **Implement `workspace-panels`** — start at task 1.1 (the layout store
+   with the derived rules on the worked numbers), then 1.2 a11y, 1.3 focus,
+   1.4 the shared stream, 1.5 docs → phase gate (sol) → slice 1 (separators,
+   states, shortcuts) → closure (reviewer, `task verify`, archive). The
+   design has the transition table, the sizing policy and the e2e contracts
+   to keep; `findings.md` has the two research lanes + the adversarial
+   review (G1) with every disposition.
+2. **Then**: `ui-preferences` (daemon-owned `~/.zbot/config/ui.yaml`,
+   `GET/PUT /api/ui/preferences`, contract-first, `CONTRACT_CHANGE=1`;
+   re-word the desktop-shell offline scenario to "the SHELL writes no
+   browser storage"); `rail-peek`; the `desktop/` Wails shell change.
+3. **Soak on `adk`, then delete the legacy loop** (removes `runLoop`,
+   `buildMessages`' legacy half, `engine_loop`, the `LoopLegacy` suite
+   fixture; closes F-26 — key models on provider+model+token+BaseURL). A
+   from-scratch measurement (fresh topic, new ward) before that is optional.
+4. **S2 `intent-contract-v2`**, then the routing sibling (D7–D9).
+5. Small: the receipts regex false positive (`clock.now ✗ not on disk`);
+   the operator's `research-agent.example.md` still says `tools: []` (= no
+   tools) — fix by hand; runs append to the canonical page + `log.md` but
+   not `plan.md`/`spec.md`; the duplicate report storage; the summarizer's
+   usage not booked (engine-adk-spine G4 F8).
 
 ## 4. House rules (learned the hard way, again)
 
-- `task verify` with the dev stack STOPPED — but `pgrep -f "vite.js"`
-  matches YOUR OWN shell's command line and kills it (exit 143, this
-  session). Use the bracket trick so the pattern cannot match itself:
-
-  ```
-  for p in $(pgrep -f "[a]ir -c|[t]mp/air/zbotd|[v]ite.js"); do kill $p; done
-  ```
-
+- `task verify` with the dev stack STOPPED — and `pgrep -f "vite.js"`
+  matches YOUR OWN shell (exit 143). Use the bracket trick:
+  `for p in $(pgrep -f "[a]ir -c|[t]mp/air/zbotd|[v]ite.js"); do kill $p; done`
   Restart: `cd backend && setsid nohup env CGO_ENABLED=1 ~/go/bin/air -c
   .air.toml > /tmp/air.log 2>&1 < /dev/null &` and `cd frontend && setsid
-  nohup pnpm dev > /tmp/vite.log 2>&1 < /dev/null &`; `task` is
-  `~/go/bin/task` (the gates script calls bare `task` — put `~/go/bin` on
-  PATH).
-- `backend/zbotd` is a TRACKED 40 MB build artifact: never commit a rebuild
-  (`git checkout <base> -- backend/zbotd`). `task verify`'s build did not
-  touch it this session; `go build ./cmd/...` does.
-- **Stage explicitly** — never `git add -A`.
+  nohup pnpm dev > /tmp/vite.log 2>&1 < /dev/null &`. `task` is
+  `~/go/bin/task` (the gates script calls bare `task` — PATH it).
+- `backend/zbotd` is a TRACKED 40 MB build artifact: never commit a rebuild.
+- **Stage explicitly** — never `git add -A`. Push when the operator says.
 - Contract-first: `CONTRACT_CHANGE=1` after a contract edit; YAML plain
   scalars cannot contain `: `; regenerate + commit before verify.
-- Reviewers are read-only and cannot run git: write the diff to
-  `/tmp/*.diff`; cite current files for line numbers. Phase gates: terra
-  (backend) + sol (frontend); the final pass is the DEFINITION-OF-DONE pass
-  — expect it to catch open tasks and stale wording, not just code.
-- `openspec archive -y` once printed only the status without archiving —
-  run it again if the "archived as" line is missing; then audit the synced
-  specs' `### Requirement`/`#### Scenario` headers.
-- The eino ADK facts that bit (all in `engine/eino/AGENTS.md`): a tool
-  endpoint error FAILS the run (convert to model-facing text); a tool-less
-  inventory degrades to a single call (the placeholder keeps the ReAct
-  path); a tool-free completion IS terminal (the nudge is a continuation
-  run); the compiled node's tools are name slots — execute against the
-  live plane; `tools: []` must also exclude engine extras.
-- Seeds upgrade only byte-identical copies (now also the builder's
-  `reasoning_effort: low`, marker `.agent-seeds-effort`).
+- Reviewers are read-only, no git: diffs to `/tmp/*.diff`, cite current
+  files. Gates: terra (backend) + sol (frontend); the final pass is the
+  DEFINITION-OF-DONE pass — expect it to catch open tasks and stale wording.
+  Expect 3–5 passes on a new seam; fix with a test per finding.
+- Parallel research lanes: a ```js workflow block + `runs.all([...])`,
+  children read-only (`zbot-reviewer`); a child may `contact_supervisor`
+  for a binding-rule conflict (one did: browser storage vs `~/.zbot`) —
+  answer it, don't let it guess.
+- `openspec archive -y` once printed only the status — rerun if the
+  "archived as" line is missing; then audit the synced specs' `### Requirement`/
+  `#### Scenario` headers (MODIFIED deltas keep every original scenario;
+  the validator refuses to drop one — copy it in, body edits are fine).
+- The eino ADK facts (engine/eino/AGENTS.md): a tool endpoint error FAILS
+  the run; a tool-less inventory degrades to a single call (the placeholder);
+  a tool-free completion IS terminal (the nudge is a continuation run);
+  the compiled node's tools are name slots — execute against the live plane.
+- Hooks: the environment is inherited (an `api_key_env` credential is
+  readable by a hook) — operator trust, documented.
+- Live verification: `frontend/tests/_live/karta-live.mjs` (a real run;
+  `OUT=`, `GOAL=`) and `karta-shots.mjs` (screenshots) — they cost tokens
+  on the default model (`zai/glm-5.3-flash`).
 
 ## 5. Key files
 
 ```
-backend/internal/engine/eino/{adkrun, runsetup, runstate, einotool,
-  mw_budget, mw_persistence, mw_compaction, mw_usage, contextbudget,
-  delegation, runhelpers, messages, run, adapter}.go  # the spine (+ legacy loop)
-backend/internal/compaction/compaction.go            # the kernel policy (domain.Compactor)
-backend/internal/engine/contracttest/                # the conformance suite (both paths)
-backend/internal/config/{context_budget, defaults}.go; backend/cmd/zbotd/main.go (wiring)
-frontend/src/features/chat-stream/delegation.ts      # the delegate_ prefix rule
-frontend/tests/delegation-tools.spec.ts; frontend/tests/_live/karta-live.mjs
-openspec/changes/archive/2026-11-27-engine-adk-spine/{design.md (D1–D9, mapping), findings.md (G1–G8 + measurements), signoff.md}
-openspec/changes/archive/2026-11-27-hook-runner/{design.md, findings.md (G1–G5 + live check), signoff.md}; docs/development/hooks.md
+openspec/changes/workspace-panels/{proposal,design (transition table, sizing policy, D-U1–D-U7),tasks,findings (lanes A/B + G1)}.md
+frontend/src/app/{App,Sidebar,ContextPanel}.svelte   # the shell (grid 260/44/300; breakpoints 768/1280)
+frontend/src/entities/session/session.svelte.ts      # activeId, expandedWard, selectWard (expand + activate)
+frontend/src/shared/sse/timeline.svelte.ts           # the timeline FACTORY (one EventSource per call; `seen` unbounded)
+frontend/src/shared/ui/Modal.svelte                  # the drawers' lifecycle (trap, Escape, focus return)
+frontend/tests/shell.spec.ts, sessions.spec.ts, branding.spec.ts, run-legibility.spec.ts, delegation-tools.spec.ts  # the DOM contracts
+backend/internal/engine/eino/{adkrun,hooks,contextbudget,mw_*}.go; backend/internal/compaction; backend/internal/hooks
+openspec/changes/archive/2026-11-27-{engine-adk-spine,hook-runner}/   # signoff.md, findings.md in each
+docs/development/hooks.md; docs/architecture/run-quality-research.md §8
+```
+
+## 6. Starter prompt (paste into the new session)
+
+```
+Read docs/SESSION-HANDOFF.md first — it has everything from the last
+session: what shipped (the ADK spine + the hook runner), the binding
+decisions (incl. the UI decisions D-U1…D-U7, all taken), the open items,
+the house rules, and the file map.
+
+Then read the active change openspec/changes/workspace-panels/ in full:
+proposal.md, design.md (the layout model, the transition table, the sizing
+policy with the worked numbers, the decisions), tasks.md (slice 0 → 1 →
+closure), findings.md (research lanes A/B with file:line evidence and the
+adversarial review G1 — every objection already disposed), and the
+desktop-shell spec delta. Then the code it touches: frontend/src/app/
+{App,Sidebar,ContextPanel}.svelte, frontend/src/entities/session/
+session.svelte.ts, frontend/src/shared/sse/timeline.svelte.ts,
+frontend/src/shared/ui/Modal.svelte, frontend/tests/shell.spec.ts, and
+frontend/AGENTS.md + .agents/skills/svelte5-fsd-frontend/SKILL.md (Svelte 5
+runes, FSD). Load the better-accessibility, better-layout and better-ui
+skills before writing UI.
+
+Implement workspace-panels under the playbook, starting at task 1.1 (the
+app-owned layout store with the derived rules — unit-test the worked
+numbers: 768 with left 480 → 408; 1280 with 480/560 → 360/560; the rail
+never grows the right past its preference), then 1.2 a11y (static live
+dots, APG tabs, truthful rail, rail 48 with the overlaid badge), 1.3 focus
+recovery, 1.4 ONE shared session stream owned by the session entity
+(Chat and Context become views; connection-count and
+collapse-during-stream tests), 1.5 docs → phase gate (gpt-6.1-sol) →
+slice 1 (overlaid SplitHandle with pointer + keyboard, the width states
+and transition table, shortcuts with the policy in the design) → closure
+(final zbot-reviewer, task verify with the dev stack stopped, archive with
+the scenario audit). Keep every e2e DOM/ARIA contract listed in
+findings.md; add the missing internal-collapse test; screenshots of the
+rail, a resized layout and a drawer go in findings.md.
+
+Decisions are already taken (design.md "Decisions"); do not re-ask them.
+Stage files explicitly — never `git add -A`. Push only when I say.
 ```

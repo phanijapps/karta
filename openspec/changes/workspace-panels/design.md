@@ -185,7 +185,7 @@ absence — fix the assertion.
 5. **Scope creep** — persistence, hover-peek and Wails chrome are separate
    proposals; this change ends at slice 1 + docs + the final gate.
 
-## Decisions (defaults taken; say otherwise to change)
+## Decisions — all taken as recommended (operator, 2026-11-28: "I am good with all recommended changes")
 
 - **D-U1** — scope: this change = slices 0–1 (model, a11y, panels,
   shortcuts); persistence → `ui-preferences` (contract-first), hover-peek →

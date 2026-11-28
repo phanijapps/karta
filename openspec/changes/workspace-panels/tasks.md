@@ -2,9 +2,14 @@
 
 ## 0. Decisions (operator) — D-U1…D-U7 in design.md
 
-- [ ] 0.1 Confirm scope (persistence / hover-peek / Wails as separate
-  proposals), the chords, the sizing policy, rail semantics, static dot,
-  the shared session stream, the aria mapping.
+- [x] 0.1 Decided (operator, 2026-11-28): all of D-U1…D-U7 as recommended —
+  scope = slices 0–1 + closure (persistence → `ui-preferences`, hover-peek →
+  `rail-peek`, Wails → the `desktop/` change); ⌘/Ctrl+B, ⇧⌘/Ctrl+Shift+B,
+  ⌘/Ctrl+J; the per-panel sizing policy (floor 360; 260/48/320;
+  200–480 / 280–560; never grow past preference); rail = wards, ward icon
+  expands + opens, overlaid dot badge; static live dot; one shared session
+  stream, global tab preference, the panel view still unmounts; the
+  `aria-expanded` mapping of the transition table.
 
 ## 1. Slice 0 — layout model + a11y debt (small visible changes only)
 
