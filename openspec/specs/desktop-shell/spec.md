@@ -76,21 +76,19 @@ Settings and narrow-screen sidebar overlays SHALL have names, managed focus, Esc
 
 #### Scenario: Theme preview
 - **WHEN** the user switches themes
-- **THEN** workspace, settings, placeholders, and interactive states use the selected theme without a network request or persistent write
+- **THEN** workspace, settings, placeholders, and interactive states use the selected theme immediately, with no browser write (the daemon remembers the choice under the user's home when present)
 
 #### Scenario: System appearance
 - **WHEN** the scheme is set to System and the operating system preference changes
 - **THEN** the resolved light or dark variant follows it, and an explicit Light or Dark choice stays fixed
 
 ### Requirement: Daemon-independent local preview
-
-The shell SHALL start and function without a daemon or credentials. Runtime state SHALL stay in memory; mock surfaces SHALL NOT use browser persistence, telemetry, external assets, provider requests, daemon HTTP/SSE, or filesystem writes. Live daemon views (providers, model catalog, chat) SHALL degrade to visible connection states without fixture fallback, and fixture content SHALL be clearly identified as mock data.
+The built shell SHALL run from local static assets with no daemon and no external network: navigation, themes, settings, and the chat's daemon-connection state remain usable. The SHELL writes no browser storage; remembering preferences is the daemon's job, under the user's home, when a daemon is present.
 
 #### Scenario: Offline preview
-
 - **WHEN** the built shell is served locally with no daemon and external network access blocked
 - **THEN** navigation, themes, settings, and the chat's daemon-connection state remain usable using only local static assets
-- **AND** reloading resets UI state and no localStorage, sessionStorage, IndexedDB, or application cookies have been written
+- **AND** reloading resets UI state to the defaults and no localStorage, sessionStorage, IndexedDB, or application cookies have been written
 
 ### Requirement: Panels are resizable with keyboard parity
 Each docked panel SHALL have a separator on its inner edge: pointer drag and keyboard (arrow keys, Home/End, a reset) resize it within bounds, the centre keeps a minimum width, and the separator exposes its role, orientation, controlled panel and current value.
@@ -122,7 +120,7 @@ A running indicator SHALL be a static marker whose status is exposed to assistiv
 - **THEN** its indicator stays static and is announced as working, and the completion is announced when it lands
 
 ### Requirement: A theme applies everywhere without persistence
-A theme SHALL be selected from Settings and applied to every surface without a network request or persistent write until a daemon-owned preference exists. Every colour SHALL come from a three-tier token system — primitive ramps per theme, semantic roles written once per scheme, component tokens referencing roles only — and no surface SHALL carry a literal colour.
+A theme SHALL be selected from Settings and applied to every surface. Every colour SHALL come from a three-tier token system — primitive ramps per theme, semantic roles written once per scheme, component tokens referencing roles only — and no surface SHALL carry a literal colour.
 
 #### Scenario: Every surface follows the theme
 - **WHEN** the user selects a theme
@@ -141,3 +139,22 @@ Settings SHALL offer an Appearance section with a theme picker that is a radio g
 #### Scenario: Pick a theme by keyboard
 - **WHEN** a keyboard user moves through the theme cards and selects one
 - **THEN** the selected card reports checked, the whole shell changes at once, and the scheme control offers System, Light and Dark with the current one checked
+
+### Requirement: The daemon remembers the workspace layout and appearance
+The daemon SHALL own the shell's preferred layout and appearance in one file under the user's home behind a typed GET/PUT contract, validate what it stores, write it atomically, and treat a missing or unparseable file as "no preferences". The shell SHALL apply stored preferences on start when the daemon answers, save the preferred state on user action (never a measured width), and keep working on defaults when the daemon does not answer.
+
+#### Scenario: Reload restores the workspace
+- **WHEN** the user changes a panel's mode or width, the tab, the theme or the scheme, and later reloads with the daemon running
+- **THEN** the shell starts with those preferences and the derived layout follows from them
+
+#### Scenario: Offline keeps the defaults
+- **WHEN** the daemon does not answer
+- **THEN** the shell starts and works on its defaults, preferences changed while offline are dropped silently, and no browser storage is written
+
+#### Scenario: A broken file never blocks startup
+- **WHEN** the preferences file is missing or cannot be parsed
+- **THEN** the daemon reports no preferences, the shell uses its defaults, and the next save replaces the file atomically
+
+#### Scenario: An action that races the load is kept
+- **WHEN** the user toggles a panel before the stored preferences have arrived
+- **THEN** the arriving preferences do not undo that toggle

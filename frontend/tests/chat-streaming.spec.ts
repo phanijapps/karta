@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './helpers';
 
 // Streamed chat (POST /api/chat/send → SSE). Route-mocked: the full SSE
 // body arrives in one fulfill — progressive per-event flushing is proven

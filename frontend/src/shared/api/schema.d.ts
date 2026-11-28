@@ -972,6 +972,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ui/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The shell's stored layout and appearance preferences, with the write epoch reserved for this page (absent file = no preferences) */
+        get: operations["getUiPreferences"];
+        /** Replace the shell's layout and appearance preferences (written atomically; accepted only if (epoch, seq) beats the last accepted write) */
+        put: operations["putUiPreferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/intent-analysis": {
         parameters: {
             query?: never;
@@ -1283,6 +1301,7 @@ export interface components {
         SessionState: {
             session: components["schemas"]["Session"];
             intent_analysis?: components["schemas"]["IntentAnalysisPayload"];
+            intent_analysis_event?: components["schemas"]["IntentAnalysisEvent"];
             /** @description The session's execution rows (root, the intent analyst, every delegated child) with their token usage — the run's cost, readable without a new endpoint. */
             executions?: components["schemas"]["SessionExecution"][];
         };
@@ -1381,6 +1400,38 @@ export interface components {
             deadline_seconds?: number;
             /** @description Completion attempts including correction retries (default 3). */
             max_attempts?: number;
+        };
+        /** @description The daemon-owned `~/.zbot/config/ui.yaml` — the shell's PREFERRED layout and appearance, never a measured width. Every layout/appearance field is optional; absent means the shell's default. Replaced wholesale by PUT. Write ORDER is clock-free — `epoch` is a monotonic number the daemon reserves for a page when it loads (GET), `seq` is that page's strictly increasing write number (PUT); the daemon accepts a PUT only when (epoch, seq) is greater than the last accepted pair, so a newer page always outranks an older one and a page's own writes keep their order — whatever the clock does. Explicit `null` is accepted only for `right_tab`. */
+        UiPreferences: {
+            /** @description GET — the epoch reserved for the calling page; PUT — that page's reserved epoch (required) */
+            epoch?: number;
+            /** @description PUT — the page's strictly increasing write number (required); absent on GET */
+            seq?: number;
+            layout?: {
+                /** @enum {string} */
+                left_mode?: "expanded" | "rail" | "hidden";
+                left_width?: number;
+                /** @enum {string} */
+                left_last_shown?: "expanded" | "rail";
+                /** @enum {string} */
+                right_mode?: "docked" | "closed";
+                right_width?: number;
+                /** @enum {string|null} */
+                right_tab?: "work" | "context" | null;
+            };
+            appearance?: {
+                /** @description A theme slug the shell's registry knows; an unknown slug falls back to the default theme */
+                theme?: string;
+                /** @enum {string} */
+                scheme?: "system" | "light" | "dark";
+            };
+        };
+        /** @description The terminal analysis event the state's `intent_analysis` came from — its durable identity, so a client orders decisions by identity rather than by arrival time. */
+        IntentAnalysisEvent: {
+            id: components["schemas"]["Id"];
+            execution_id: string;
+            /** Format: date-time */
+            timestamp: string;
         };
         /** @description The read-only derivation from the selected model. */
         IntentAnalysisEffective: {
@@ -3562,6 +3613,89 @@ export interface operations {
             };
             /** @description Unknown provider or empty model */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getUiPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored preferences and the reserved `epoch`; every layout/appearance field absent means the shell's default */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UiPreferences"];
+                };
+            };
+            /** @description io_error — the epoch counter is unreadable or malformed (never a silent reset), or could not be written */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putUiPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UiPreferences"] & {
+                    epoch: number;
+                    seq: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The stored document */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UiPreferences"];
+                };
+            };
+            /** @description A field outside its range or vocabulary, or `epoch`/`seq` missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description stale_write — (epoch, seq) is not greater than the last accepted write */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description io_error — the document could not be written */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

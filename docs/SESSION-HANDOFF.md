@@ -1,7 +1,7 @@
-# Session Handoff — Karta, 2026-11-28 (next: ui-preferences, then rail-peek / desktop)
+# Session Handoff — Karta, 2026-11-28 (next: rail-peek, then the desktop/ change)
 
 > Written at the end of the 2026-11-28 session that implemented and
-> archived `workspace-panels` AND `workspace-themes`. Everything the next session needs to continue
+> archived `workspace-panels`, `workspace-themes` AND `ui-preferences`. Everything the next session needs to continue
 > cold. Delete after reading. Decision records:
 > `docs/architecture/run-quality-research.md` (§8 = the context budget as
 > landed), `docs/architecture/intent-analysis-enhancement-plan.md` (the
@@ -9,12 +9,13 @@
 
 ## 1. Where everything stands
 
-**No active OpenSpec change.** Twelve changes archived since the 11-26
-handoff; the two newest are `workspace-panels` and `workspace-themes`
-(`openspec/changes/archive/2026-11-28-{workspace-panels,workspace-themes}/`
-— proposal, design, tasks, findings with the gate rounds, signoff, evidence
-screenshots). `origin/feature/provider-plane-and-model-catalog` is at
-`6dd7638` + this session's commits (NOT pushed — the operator pushes).
+**No active OpenSpec change.** Thirteen changes archived since the 11-26
+handoff; the three newest are `workspace-panels`, `workspace-themes` and
+`ui-preferences`
+(`openspec/changes/archive/2026-11-28-{workspace-panels,workspace-themes,ui-preferences}/`
+— proposal, design, tasks, findings with the gate rounds, signoff).
+`origin/feature/provider-plane-and-model-catalog` is at `6dd7638` + this
+session's commits (NOT pushed — the operator pushes).
 
 What this session shipped — **`workspace-panels`** (frontend only, no
 contract change):
@@ -73,41 +74,69 @@ What this session also shipped — **`workspace-themes`** (frontend only):
   screenshots in the archived change. Specs that relied on Providers being
   the default Settings section now click it.
 
+What this session also shipped — **`ui-preferences`** (contract + daemon +
+shell):
+- **The daemon remembers the shell**: `~/.zbot/config/ui.yaml` (the
+  preferred layout + appearance, atomic, 0600) + `~/.zbot/config/ui.epoch`
+  (the write-order counter) behind `GET/PUT /api/ui/preferences` (contract
+  `UiPreferences`; `CONTRACT_CHANGE=1`; Go `internal/uiprefs` + a handler
+  pair; TS from the generated operation body). Write order is CLOCK-FREE
+  (nine reviewer rounds proved no wall-clock stamp can define "last write"):
+  GET reserves the page a monotonic `epoch`, PUT carries `(epoch, seq)`, the
+  daemon accepts only a greater pair (409 `stale_write`) — a page's own
+  writes keep their order (the pagehide flush beats an older PUT the daemon
+  already received) and a page loaded later always outranks an older page.
+  GET never writes the document (hand edits and broken files survive reads;
+  a malformed counter is a 500, never a silent reset). `SessionState.
+  intent_analysis_event` landed in the same pass — decisions order by
+  identity then nanosecond event time, no grace (the workspace-panels
+  residual is closed).
+- **The shell** (`app/preferences.svelte.ts`): loads once (explicit
+  `touched` sets — a toggle returned to its default is still the user's),
+  saves the PREFERRED state on change — trailing 400 ms debounce, coalesced
+  behind a PUT in flight, undone changes never sent, a reversal behind a PUT
+  still sent (also by the pagehide keepalive flush), failed PUTs silent,
+  offline nothing attempted. Operator doc:
+  `docs/development/ui-preferences.md`.
+- Tests: 50 unit, 165 Playwright (11 in `tests/ui-preferences.spec.ts`).
+  **Harness rule**: `tests/helpers.ts` gives every spec a hermetic
+  preferences daemon — the keepalive PUT is stubbed INSIDE the page
+  (Chromium's post-pagehide keepalive fetches bypass every network-level
+  route) — after the suite wrote test residue into the operator's real
+  `ui.yaml` through the dev proxy.
+
 ## 2. Operator decisions (binding)
 
 Product/engine unchanged (analyst = one validated decision; sub-agents share
 the root's tool plane; nested delegation off; the nudge opt-in; honesty
 contract upgrades unmodified copies; D1–D9 of engine-adk-spine;
 `compaction.summarizer: ollama/glm-5.3-flash:cloud` set).
-UI — **workspace-panels D-U1…D-U7 as implemented**: slices 0–1 only;
-persistence → `ui-preferences` (contract-first), hover-peek → `rail-peek`
-after a soak, Wails chrome → the `desktop/` change; the shortcuts and the
-sizing policy as in design.md; rail = wards only; static live dots; one
-shared stream; global tab preference; `aria-expanded` = expanded or drawer.
+UI — **workspace-panels D-U1…D-U7 as implemented** (persistence now landed
+as `ui-preferences`; hover-peek → `rail-peek` after a soak; Wails chrome →
+the `desktop/` change; the shortcuts and the sizing policy as in design.md;
+rail = wards only; static live dots; one shared stream; global tab
+preference; `aria-expanded` = expanded or drawer), **workspace-themes
+D-T1–D-T6** (Graphite default + Violet/Amber/Teal/High Contrast; three-tier
+tokens; Appearance first; shared status colours; D-T3 materialised as the
+registry + `resolved()` — recorded as an amendment), **ui-preferences
+D-P1–D-P6 with D-P1 amended**: the clock-free `(epoch, seq)` write order
+(design.md "Amendment at implementation") — "last write wins" is defined by
+the daemon's reservation counter, never a clock.
 
 ## 3. Open items (prioritized)
 
-1. **`ui-preferences`** — daemon-owned persistence of `{ layout, appearance:
-   { theme, scheme } }` (`~/.zbot/config/ui.yaml`, `GET/PUT
-   /api/ui/preferences`, contract-first, `CONTRACT_CHANGE=1`); re-word the
-   desktop-shell offline scenario to "the SHELL writes no browser storage".
-   The stores' preferred state is the thing to persist (`layout.left/right`
-   in `app/layout.svelte.ts`; `appearance.theme/scheme` in
-   `app/appearance.svelte.ts` — the store already has the shape).
-2. **The decision-identity contract follow-up** (workspace-panels signoff
-   §6): `SessionState.intent_analysis_event = { id, execution_id,
-   timestamp }`; then the client compares identities directly and the
-   500 ms grace disappears (`entities/session/session.svelte.ts`,
-   `loadAnalysis` + the `onFrame` effect). Tiny contract addition,
-   `CONTRACT_CHANGE=1`.
-3. **`rail-peek`**, then the **`desktop/`** Wails shell change.
-4. Small: the chat's analysis chip clips at the 360 px centre floor
+1. **`rail-peek`** (hover/focus flyout from the rail, click + keyboard
+   equivalents), then the **`desktop/`** Wails shell change.
+2. **The `task verify` backend budget gate (rule 4.3, 30 s) is at its edge
+   and the operator owns the call**: `internal/uiprefs` adds ~1 s of
+   `-race` package floor (29.4 s on a quiet box, 30.1–30.8 s under ambient
+   load). Raise the constant by 1–2 s with a note in
+   `scripts/backend-gates.sh` (the ledger's pattern), or fold `uiprefs`
+   into an existing package. Three signoffs now record this.
+3. Small: the chat's analysis chip clips at the 360 px centre floor
    (chat-surface follow-up); the 6 px separator's WCAG 2.5.8 status is not
-   machine-checked (axe tags exclude 2.2); the `task verify` backend budget
-   gate (rule 4.3, 30 s) is load-flaky on this box (31.3–30.2 s under
-   ambient load; the Go suite is untouched) — re-run on a quiet box or
-   revisit the machine-qualified constant.
-5. Then: soak on `adk`, delete the legacy loop (closes F-26); S2
+   machine-checked (axe tags exclude 2.2).
+4. Then: soak on `adk`, delete the legacy loop (closes F-26); S2
    `intent-contract-v2`, the routing sibling (D7–D9); the receipts regex
    false positive; the operator's `research-agent.example.md` `tools: []`.
 
@@ -162,6 +191,7 @@ openspec/changes/archive/2026-11-28-workspace-panels/{proposal,design,tasks,find
 frontend/src/app/{layout-rules.ts,layout.svelte.ts,App,Sidebar,ContextPanel}.svelte/.ts   # the shell
 frontend/src/shared/ui/{SplitHandle,ResizeMenu}.svelte, sizing.ts                          # the resize primitives
 frontend/src/shared/styles/{tokens.css,palette.ts,themes.ts}; frontend/src/app/appearance.svelte.ts   # the theme system
+frontend/src/app/preferences.svelte.ts; backend/internal/uiprefs; backend/internal/server/ui_preferences_handlers.go; frontend/tests/helpers.ts; docs/development/ui-preferences.md   # the daemon-owned preferences
 frontend/src/features/settings/Appearance.svelte; frontend/tests/workspace-themes.spec.ts; tests/unit/{palette,no-literal-colours,tokens-fallback}.test.ts
 frontend/src/entities/session/session.svelte.ts   # the shared timeline + decision ordering (beginRun/analysisEpoch/analysisAt)
 frontend/src/shared/sse/{timeline.svelte.ts,recent-ids.ts}   # bounded dedupe, replay buffer, onFrame
@@ -179,15 +209,12 @@ session: what shipped (workspace-panels — the layout model, the panels,
 the shared session stream), the binding decisions, the open items, the
 house rules, and the file map.
 
-Then propose `ui-preferences` (openspec propose): daemon-owned
-persistence of the layout AND appearance preferences —
-~/.zbot/config/ui.yaml, GET/PUT /api/ui/preferences, contract-first
-(CONTRACT_CHANGE=1, task codegen), persisting the layout store's preferred
-state (frontend/src/app/layout.svelte.ts) and the appearance store's
-theme/scheme (frontend/src/app/appearance.svelte.ts); re-word the
-desktop-shell offline scenario to "the SHELL writes no browser storage".
-Fold in the decision-identity follow-up (SessionState.intent_analysis_event)
-if the operator agrees to one contract pass for both.
+Then propose `rail-peek` (openspec propose): a hover/focus flyout from
+the 48px ward rail (click and keyboard equivalents — the rail's ward icon
+already expands + opens), after a soak on slice 1. Before that, decide the
+backend budget gate (rule 4.3, 30 s): raise it by 1–2 s with a note for
+`internal/uiprefs`, or fold the package — see signoff §4 of
+openspec/changes/archive/2026-11-28-ui-preferences/.
 
 Decisions already taken (workspace-panels design.md "Decisions") are not
 re-asked. Stage files explicitly — never `git add -A`. Push only when I say.

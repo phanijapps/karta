@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './helpers';
 
 // The Intent Analysis card (Settings → Advanced) is live: a provider/model
 // picker fed by the catalog, a READ-ONLY derivation from the selected

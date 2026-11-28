@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './helpers';
 
 // The session model (add-chat-modes): the sidebar IS the navigator —
 // Chat / Ward Bots / Research groups, [+ New Research], session

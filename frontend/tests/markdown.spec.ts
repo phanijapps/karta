@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers';
 // Markdown rendering in assistant bubbles: headers/bold/lists/links/
 // code/tables render as HTML; the content is SANITIZED (scripts, event
 // handlers, javascript: URLs, remote images never survive); user

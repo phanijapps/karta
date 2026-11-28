@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './helpers';
 
 // Route-mocked marketplace plane: zero network, named per task 4.4.
 

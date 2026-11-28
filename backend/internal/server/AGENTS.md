@@ -53,6 +53,20 @@ mcpclient; never imports clients, engine, or UI code.
   The archive-preview route is the ONE multipart exemption from the
   JSON-mutation rule, protected instead by trusted-Host plus Origin
   enforcement; every other route keeps the JSON rule.
+- Shell preferences (ui_preferences_handlers.go over internal/uiprefs):
+  `GET /api/ui/preferences` reads `config/ui.yaml` fresh and reserves the
+  calling page the next write `epoch` (the counter file `config/ui.epoch`;
+  a missing or unparseable document yields no stored fields, only the
+  epoch — logged, never an error; an unreadable or malformed counter is a
+  500, never a silent reset; the document is never written on a read, and
+  the whole GET runs under `uiPrefsMu`); `PUT` reads ONE JSON
+  value (64 KiB cap, `json.Valid`, no unknown keys, explicit null only for
+  `right_tab`), requires `(epoch, seq)`, validates (400 `invalid_body`
+  naming the field), accepts only a pair greater than the last accepted
+  write (409 `stale_write`) inside `uiPrefsMu`, saves atomically and
+  returns the stored document with the accepted pair. Full-replace; the
+  write order is clock-free (see uiprefs/AGENTS.md). `SetUiPrefsDir`
+  points it at a home root for tests.
 - Guard (guard.go): on the default loopback bind, EVERY request must
   carry a trusted Host — loopback IP, `localhost`, or absent —
   rejecting DNS-rebound hostnames before they reach env-bearing reads

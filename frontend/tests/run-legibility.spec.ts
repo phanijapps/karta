@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './helpers';
 
 // The shell's base routes (models, the chat default model) — the same
 // stubs sessions.spec.ts uses, inlined (test files cannot import each

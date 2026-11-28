@@ -417,6 +417,12 @@ func TestSessionState(t *testing.T) {
 	if ia["primary_intent"] != "second-intent" {
 		t.Fatalf("latest terminal analysis must win: %v", ia)
 	}
+	// The decision's durable identity rides along (ui-preferences D-P5).
+	if iae, _ := body["intent_analysis_event"].(map[string]any); iae["id"] != "evt-test-second-intent" || iae["execution_id"] != "" {
+		t.Fatalf("intent_analysis_event must name the latest terminal row: %v", body["intent_analysis_event"])
+	} else if _, err := time.Parse(time.RFC3339Nano, iae["timestamp"].(string)); err != nil {
+		t.Fatalf("intent_analysis_event.timestamp: %v", err)
+	}
 	if ia["tokens_in"] != float64(900) {
 		t.Fatalf("cost fields ride the state block: %v", ia)
 	}

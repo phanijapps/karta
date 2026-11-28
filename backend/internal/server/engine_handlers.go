@@ -463,6 +463,16 @@ func (s *Server) GetSessionState(w http.ResponseWriter, r *http.Request, session
 		}
 		if err := json.Unmarshal([]byte(ev.Payload), &persisted); err == nil && persisted.IntentAnalysis != nil {
 			state.IntentAnalysis = persisted.IntentAnalysis
+			// The decision's durable identity rides along (ui-preferences
+			// D-P5): a client orders decisions by it — event id, the
+			// analyst's execution, the event's own time — instead of by
+			// arrival time. A row whose time does not parse yields no
+			// identity (the client falls back to time ordering).
+			if at, err := time.Parse(time.RFC3339Nano, ev.CreatedAt); err == nil {
+				state.IntentAnalysisEvent = &apigen.IntentAnalysisEvent{
+					Id: apigen.Id(ev.ID), ExecutionId: ev.ExecutionID, Timestamp: at,
+				}
+			}
 		}
 	}
 	writeJSON(w, http.StatusOK, state)

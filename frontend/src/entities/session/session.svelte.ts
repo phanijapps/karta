@@ -18,6 +18,7 @@ import {
 } from '../../shared/api/client';
 import { createTimeline, type Timeline } from '../../shared/sse/timeline.svelte';
 import { isTerminalAnalysisKind } from '../timeline-event/analysisText';
+import { parseStamp, stampAfter, stampBefore, type Stamp } from '../timeline-event/stamps';
 
 /** One UNIQUE ward row: the ward plus its sessions (recency-ordered —
  * index 0 is the last executed). The warden (ward-<name>) is tagged. */
@@ -135,36 +136,39 @@ export function createSessions() {
   // lands, a pending chip can clear. The run is the one a view started in
   // THIS session (`beginRun`); a run of another session never counts.
   //
-  // Ordering is by EVENT TIME against `analysisAt`, the stamp of the newest
-  // decision known — a frame applies only when stamped at or after it (a
-  // reconnect re-delivers history, possibly a partial replay; whether a
-  // frame is old is a fact of its stamp, not of its arrival, and no
-  // replay/live boundary on the wire is needed). The one decision without a
-  // stamp is the state surface's: a snapshot taken at the request is at
-  // least as new as every event persisted before it, so it yields to a
-  // decision stamped within a grace of the request (or after it) and
-  // otherwise sets the watermark just below the request. The grace covers
-  // the daemon's stamped-before-persisted window, which is in-process
-  // (finishAnalysis → emit → insert, milliseconds); two decisions never
-  // land within it (one analysis per run). Naming the snapshot's terminal
-  // event in the contract would remove even that assumption (recorded as
-  // a follow-up).
-  let run: { session: string; at: number } | null = null;
-  let analysisAt = 0;
+  // Ordering is by IDENTITY first, then by EVENT TIME (ui-preferences
+  // D-P5): the state snapshot names the terminal event its decision came
+  // from (`SessionState.intent_analysis_event`), so a frame from THAT
+  // execution is the snapshot's own decision (skipped — already shown),
+  // and every other frame is ordered by its stamp against `analysisAt`,
+  // the stamp of the newest decision known — the snapshot's event or the
+  // newest applied frame. A frame applies only when stamped at or after
+  // it (a reconnect re-delivers history, possibly a partial replay; whether
+  // a frame is old is a fact of its stamp, not of its arrival, and no
+  // replay/live boundary on the wire is needed). A snapshot yields to a
+  // decision already applied that is NEWER than the snapshot's own event
+  // (one that landed while it was in flight). No request-time watermark,
+  // no grace: the daemon stamps an event before it persists it, and the
+  // snapshot's event time is exactly the boundary. A snapshot without the
+  // identity (an older daemon) falls back to watermarking at the request.
+  // Stamps carry the daemon's nanosecond precision (timeline-event/stamps).
+  let run: { session: string; at: Stamp } | null = null;
+  let analysisAt: Stamp | null = null; // the newest decision known
+  let snapshotExecution: string | null = null;
   let analysisEpoch = $state(0);
-  const SNAPSHOT_GRACE_MS = 500;
   $effect(() => timeline.onFrame((ev) => {
     if (!isTerminalAnalysisKind(ev.kind) || !ev.intentAnalysis) return;
-    const at = ev.timestamp ? Date.parse(ev.timestamp) : NaN;
-    if (run !== null && run.session === activeId && (Number.isNaN(at) || at >= run.at)) analysisEpoch++;
-    if (!Number.isNaN(at) && at < analysisAt) return; // an older decision than the one known
+    const at = parseStamp(ev.timestamp);
+    if (run !== null && run.session === activeId && (at === null || !stampBefore(at, run.at))) analysisEpoch++;
+    if (snapshotExecution !== null && ev.executionId === snapshotExecution) return; // the snapshot's own decision, already shown
+    if (at && analysisAt && stampBefore(at, analysisAt)) return; // an older decision than the one known
     analysis = ev.intentAnalysis as SessionAnalysis;
-    if (!Number.isNaN(at)) analysisAt = at;
+    if (at) analysisAt = at;
   }));
   /** A send started in the ACTIVE session: terminal frames stamped before
    *  this moment (or from another session) are previous runs' decisions. */
   function beginRun() {
-    run = { session: activeId, at: Date.now() };
+    run = { session: activeId, at: { ms: Date.now(), ns: 0 } };
   }
 
   async function loadRoster() {
@@ -247,12 +251,11 @@ export function createSessions() {
   }
 
   /** Refresh the active session's analysis from the state surface (a
-   *  snapshot taken at the request: at least as new as every event before
-   *  it; yields to a decision stamped after the request). */
+   *  snapshot that names its terminal event). */
   async function loadAnalysis(sessionId: string) {
     const mine = ++analysisGeneration;
     const mineState = ++stateGeneration;
-    const requestedAt = Date.now();
+    const requestedAt = Date.now(); // the fallback watermark when a snapshot names no event
     const state = await getSessionState(sessionId);
     if (sessionId !== activeId) return; // switched away
     if (mineState !== stateGeneration) return; // a newer state response won (no stale totals)
@@ -260,11 +263,14 @@ export function createSessions() {
     // The cost always applies (a live analysis event cannot invalidate it).
     executions = state.executions ?? [];
     if (mine !== analysisGeneration) return; // an external apply won (applyLiveAnalysis)
-    // Yield to a decision already applied that is at least as new as this
-    // snapshot's — stamped about the request time or after it.
-    if (analysisAt >= requestedAt - SNAPSHOT_GRACE_MS) return;
+    const event = state.intent_analysis_event;
+    const snapshotAt = event?.timestamp ? parseStamp(event.timestamp) : { ms: requestedAt, ns: 0 };
+    if (!snapshotAt) return;
+    // Yield to a decision already applied that is NEWER than the snapshot's own event.
+    if (analysisAt && stampAfter(analysisAt, snapshotAt)) return;
     analysis = state.intent_analysis ?? null;
-    analysisAt = requestedAt - SNAPSHOT_GRACE_MS;
+    analysisAt = snapshotAt;
+    snapshotExecution = event?.execution_id || null;
   }
 
   /** Switch the active session (loads its transcript on first visit). */
@@ -273,7 +279,8 @@ export function createSessions() {
     activeId = sessionId;
     sendError = '';
     analysis = null;
-    analysisAt = 0;
+    analysisAt = null;
+    snapshotExecution = null;
     run = null; // the previous session's run is not this one's
     executions = [];
     analysisGeneration++; // pending state fetches for the old session are stale

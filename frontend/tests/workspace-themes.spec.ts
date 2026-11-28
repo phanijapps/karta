@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from './helpers';
 import AxeBuilder from '@axe-core/playwright';
 import { resolved, THEMES, type Scheme, type ThemeId } from '../src/shared/styles/themes.ts';
 
@@ -219,8 +219,9 @@ test('System follows the OS live; Light or Dark stays fixed; the header toggle m
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'graphite');
   await expect(dialog.getByRole('radio', { name: 'System', exact: true })).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('html')).toHaveAttribute('data-scheme', 'dark'); // System, and the OS is dark right now
-  // In memory only: a NON-default choice, then a reload, returns to Graphite + System
-  // (ui-preferences persists it later); System follows the OS again after the reload.
+  // With no stored preferences (the shared mock answers an empty document): a
+  // NON-default choice, then a reload, returns to Graphite + System; System
+  // follows the OS again after the reload (ui-preferences covers persistence).
   await themeRadio(dialog, 'violet').click();
   await dialog.getByRole('radio', { name: 'Light', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'violet');

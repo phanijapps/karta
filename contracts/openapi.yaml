@@ -1482,6 +1482,68 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /api/ui/preferences:
+    get:
+      operationId: getUiPreferences
+      summary: The shell's stored layout and appearance preferences, with the write epoch reserved for this page (absent file = no preferences)
+      responses:
+        "200":
+          description: The stored preferences and the reserved `epoch`; every layout/appearance field absent means the shell's default
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiPreferences'
+        "500":
+          description: io_error — the epoch counter is unreadable or malformed (never a silent reset), or could not be written
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: putUiPreferences
+      summary: Replace the shell's layout and appearance preferences (written atomically; accepted only if (epoch, seq) beats the last accepted write)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/UiPreferences'
+                - type: object
+                  required: [epoch, seq]
+                  properties:
+                    epoch:
+                      type: integer
+                      minimum: 1
+                    seq:
+                      type: integer
+                      minimum: 1
+      responses:
+        "200":
+          description: The stored document
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiPreferences'
+        "400":
+          description: A field outside its range or vocabulary, or `epoch`/`seq` missing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "409":
+          description: stale_write — (epoch, seq) is not greater than the last accepted write
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: io_error — the document could not be written
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /api/intent-analysis:
     get:
       operationId: getIntentAnalysis
@@ -2240,6 +2302,8 @@ components:
           $ref: '#/components/schemas/Session'
         intent_analysis:
           $ref: '#/components/schemas/IntentAnalysisPayload'
+        intent_analysis_event:
+          $ref: '#/components/schemas/IntentAnalysisEvent'
         executions:
           type: array
           maxItems: 256
@@ -2468,6 +2532,82 @@ components:
           maximum: 5
           description: Completion attempts including correction retries
             (default 3).
+
+    UiPreferences:
+      type: object
+      additionalProperties: false
+      description: The daemon-owned `~/.zbot/config/ui.yaml` — the shell's
+        PREFERRED layout and appearance, never a measured width. Every
+        layout/appearance field is optional; absent means the shell's
+        default. Replaced wholesale by PUT. Write ORDER is clock-free —
+        `epoch` is a monotonic number the daemon reserves for a page when
+        it loads (GET), `seq` is that page's strictly increasing write
+        number (PUT); the daemon accepts a PUT only when (epoch, seq) is
+        greater than the last accepted pair, so a newer page always
+        outranks an older one and a page's own writes keep their order —
+        whatever the clock does. Explicit `null` is accepted only for
+        `right_tab`.
+      properties:
+        epoch:
+          type: integer
+          minimum: 1
+          description: GET — the epoch reserved for the calling page; PUT — that page's reserved epoch (required)
+        seq:
+          type: integer
+          minimum: 1
+          description: PUT — the page's strictly increasing write number (required); absent on GET
+        layout:
+          type: object
+          additionalProperties: false
+          properties:
+            left_mode:
+              type: string
+              enum: [expanded, rail, hidden]
+            left_width:
+              type: integer
+              minimum: 200
+              maximum: 480
+            left_last_shown:
+              type: string
+              enum: [expanded, rail]
+            right_mode:
+              type: string
+              enum: [docked, closed]
+            right_width:
+              type: integer
+              minimum: 280
+              maximum: 560
+            right_tab:
+              type: [string, "null"]
+              enum: [work, context, null]
+        appearance:
+          type: object
+          additionalProperties: false
+          properties:
+            theme:
+              type: string
+              pattern: '^[a-z][a-z0-9-]{0,40}$'
+              description: A theme slug the shell's registry knows; an unknown slug falls back to the default theme
+            scheme:
+              type: string
+              enum: [system, light, dark]
+
+    IntentAnalysisEvent:
+      type: object
+      additionalProperties: false
+      description: The terminal analysis event the state's `intent_analysis`
+        came from — its durable identity, so a client orders decisions by
+        identity rather than by arrival time.
+      required: [id, execution_id, timestamp]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        execution_id:
+          type: string
+          maxLength: 128
+        timestamp:
+          type: string
+          format: date-time
 
     IntentAnalysisEffective:
       type: object

@@ -939,6 +939,46 @@ export function commitSkillArchive(
   } satisfies SkillCommitRequest);
 }
 
+// --- Shell preferences (ui-preferences) ---
+// The daemon-owned layout + appearance (contract UiPreferences); every
+// field optional — absent = the shell's default. Both return null when
+// the daemon does not answer or the file is unreadable: a preference is a
+// convenience, never data, so the shell runs on its defaults in silence.
+
+export type UiPreferences = components["schemas"]["UiPreferences"];
+/** What PUT takes: the document with `epoch` and `seq` REQUIRED (the
+ *  contract's PUT request body — the generated operation type, not the GET
+ *  shape; the daemon accepts a write only when the pair beats the last one). */
+export type UiPreferencesPut = operations["putUiPreferences"]["requestBody"]["content"]["application/json"];
+
+export async function getUiPreferences(): Promise<UiPreferences | null> {
+  try {
+    return (await getJSON("/api/ui/preferences")) as UiPreferences;
+  } catch {
+    return null;
+  }
+}
+
+export async function putUiPreferences(
+  body: UiPreferencesPut,
+  keepalive = false,
+  signal?: AbortSignal,
+): Promise<UiPreferences | null> {
+  try {
+    const res = await fetch(`${BASE}/api/ui/preferences`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      keepalive, // the pagehide flush outlives the page
+      signal,
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as UiPreferences;
+  } catch {
+    return null;
+  }
+}
+
 // --- Distillation settings (Settings → Advanced) ---
 
 export type DistillationSettings = {

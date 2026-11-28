@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './helpers';
 
 // The chat surface loads /api/chat/messages on mount; every test stubs it.
 async function mockChat(page: import('@playwright/test').Page, messages: unknown[] = []) {

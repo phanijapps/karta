@@ -27,7 +27,7 @@
   // preference, else the session-type default.
   const tab = $derived<PanelTab>(layout.tabFor(sessions.isResearch));
   function selectTab(next: PanelTab) {
-    layout.right.tab = next;
+    layout.setRightTab(next);
   }
   const tabEls: Record<PanelTab, HTMLButtonElement | undefined> = {} as Record<PanelTab, HTMLButtonElement | undefined>;
   /** APG tabs: ←/→ wrap, Home/End jump; activation follows focus. */

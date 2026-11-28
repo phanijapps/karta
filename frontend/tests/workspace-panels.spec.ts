@@ -1,4 +1,4 @@
-import { test, expect, type Page, type JSHandle } from '@playwright/test';
+import { test, expect, type Page, type JSHandle } from './helpers';
 import AxeBuilder from '@axe-core/playwright';
 
 // workspace-panels: the layout store's derived rules in the DOM, the
@@ -1202,22 +1202,24 @@ const opened = (handle: JSHandle<FakeStream>) => expect.poll(() => handle.evalua
 
 const analystExec = (id: string) => ({ id, agent: 'intent-analyst', role: 'analyst', status: 'completed', tokens_in: 0, tokens_out: 0, started_at: NOW });
 
-test('decision ordering by event time: the snapshot yields to a decision stamped about its request and watermarks everything older; replayed older decisions are rejected whatever their execution', async ({ page }) => {
+test('decision ordering by identity and event time: the snapshot names its event; a decision newer than it lands and the snapshot yields; older replayed decisions are rejected; the snapshot\'s own frame is skipped', async ({ page }) => {
   await mockBase(page);
   await mockSessions(page);
   await mockTranscripts(page);
   await installFakeStreams(page);
   const decision = (id: string, intent: string, timestamp: string, exec: string) => ({ id, text: 't', timestamp, execution_id: exec, intent_analysis: { status: 'analyzed', primary_intent: intent, complexity: 'S', step_budget: 4, approach: 'simple' } });
   // A's state: its latest decision. B (r-cloud): the state response is HELD
-  // until the test releases it; it lists two analyst executions and carries
-  // the second's decision.
+  // until the test releases it; it lists two analyst executions, carries
+  // the second's decision AND names its event (exec-b-1, stamped 5 s
+  // before the request — a decision stamped AFTER that but before the
+  // request is NEWER than the snapshot's, whatever the request time).
   let releaseB!: () => void;
   let requestedB = 0;
   await page.route((url) => url.pathname === '/api/sessions/r-stock/state', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: 'r-stock', type: 'research' }, executions: [analystExec('exec-a-1')], intent_analysis: { status: 'analyzed', primary_intent: 'a-old', complexity: 'S', step_budget: 4, approach: 'simple' } }) }));
   await page.route((url) => url.pathname === '/api/sessions/r-cloud/state', async (route) => {
     requestedB = Date.now();
     await new Promise<void>((resolve) => { releaseB = resolve; });
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: 'r-cloud', type: 'research' }, executions: [analystExec('exec-b-older'), analystExec('exec-b-1')], intent_analysis: { status: 'analyzed', primary_intent: 'b-snapshot', complexity: 'S', step_budget: 4, approach: 'simple' } }) });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: 'r-cloud', type: 'research' }, executions: [analystExec('exec-b-older'), analystExec('exec-b-1')], intent_analysis: { status: 'analyzed', primary_intent: 'b-snapshot', complexity: 'S', step_budget: 4, approach: 'simple' }, intent_analysis_event: { id: 'evt-b-1', execution_id: 'exec-b-1', timestamp: new Date(requestedB - 5000).toISOString() } }) });
   });
   await page.route((url) => url.pathname === '/api/chat/messages', (route) => {
     if (route.request().method() === 'GET') return route.fallback();
@@ -1240,7 +1242,8 @@ test('decision ordering by event time: the snapshot yields to a decision stamped
   await expect.poll(() => requestedB).toBeGreaterThan(0);
   const cloudStream = await fakeFor(page, 'r-cloud');
   await opened(cloudStream);
-  await emitFrame(cloudStream, 'analysis_completed', decision('f-raced', 'b-raced', new Date(requestedB - 100).toISOString(), 'exec-b-raced'));
+  // Stamped 2 s before the request — well outside any grace — yet newer than the snapshot's own event (5 s before): it lands, by identity + time, not by a request-time grace.
+  await emitFrame(cloudStream, 'analysis_completed', decision('f-raced', 'b-raced', new Date(requestedB - 2000).toISOString(), 'exec-b-raced'));
   await expect(page.locator('.analysis-chip')).toContainText('b-raced');
   releaseB();
   // Proof that the held snapshot was CONSUMED: its execution rows reach the
@@ -1267,7 +1270,7 @@ test('decision ordering by event time: the snapshot yields to a decision stamped
   await emitFrame(cloudStream, 'analysis_completed', decision('f-older-2', 'b-older', new Date(requestedB - 100).toISOString(), 'exec-b-older'));
   await page.waitForTimeout(100);
   await expect(page.locator('.analysis-chip')).toContainText('b-new');
-  // The snapshot's own decision, replayed: older than b-new by event time → rejected; a decision stamped later applies.
+  // The snapshot's own decision, replayed (same execution): skipped by identity, whatever its stamp; a decision stamped later applies.
   await emitFrame(cloudStream, 'analysis_completed', decision('f-b1', 'b-snapshot', new Date(requestedB - 1000).toISOString(), 'exec-b-1'));
   await expect(page.locator('.analysis-chip')).toContainText('b-new');
   await emitFrame(cloudStream, 'analysis_completed', decision('f-latest', 'b-latest', new Date(requestedB + 5_000).toISOString(), 'exec-b-latest'));
@@ -1297,6 +1300,29 @@ test('an older analyst execution omitted from the bounded execution list (the da
   await page.waitForTimeout(250);
   await expect(page.locator('.analysis-chip')).toContainText('b-snapshot');
   await expect(page.locator('.analysis-chip')).not.toContainText('b-ancient');
+});
+
+test('decision ordering keeps the daemon\'s nanosecond precision: within one millisecond, a newer decision lands and an older replay is rejected', async ({ page }) => {
+  await mockBase(page);
+  await mockSessions(page);
+  await mockTranscripts(page);
+  await installFakeStreams(page);
+  const decision = (id: string, intent: string, timestamp: string, exec: string) => ({ id, text: 't', timestamp, execution_id: exec, intent_analysis: { status: 'analyzed', primary_intent: intent, complexity: 'S', step_budget: 4, approach: 'simple' } });
+  // B's snapshot names its event at .123456000; everything below happens within that millisecond.
+  await page.route((url) => url.pathname === '/api/sessions/r-stock/state', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: 'r-stock', type: 'research' }, executions: [] }) }));
+  await page.route((url) => url.pathname === '/api/sessions/r-cloud/state', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: 'r-cloud', type: 'research' }, executions: [], intent_analysis: { status: 'analyzed', primary_intent: 'b-snap', complexity: 'S', step_budget: 4, approach: 'simple' }, intent_analysis_event: { id: 'evt-b-1', execution_id: 'exec-b-1', timestamp: '2026-11-24T10:00:00.123456000Z' } }) }));
+  await openStock(page);
+  await navRow(page, /Cloud Pricing/).click();
+  await expect(page.locator('.analysis-chip')).toContainText('b-snap');
+  const cloudStream = await fakeFor(page, 'r-cloud');
+  await opened(cloudStream);
+  await page.waitForTimeout(250); // past the replay window: live frames now
+  await emitFrame(cloudStream, 'analysis_completed', decision('f-newer', 'b-newer', '2026-11-24T10:00:00.123456789Z', 'exec-b-newer'));
+  await expect(page.locator('.analysis-chip')).toContainText('b-newer'); // same millisecond, 789 ns later → newer → lands
+  await emitFrame(cloudStream, 'analysis_completed', decision('f-older', 'b-older', '2026-11-24T10:00:00.123456788Z', 'exec-b-older'));
+  await page.waitForTimeout(150);
+  await expect(page.locator('.analysis-chip')).toContainText('b-newer'); // 1 ns older than the applied decision → rejected
+  await expect(page.locator('.analysis-chip')).not.toContainText('b-older');
 });
 
 test('decision ordering fallback by time (frames without an execution id): the snapshot yields to a decision stamped about its request and replaces an older one', async ({ page }) => {

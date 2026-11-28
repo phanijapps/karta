@@ -63,6 +63,9 @@ type Server struct {
 	intentTester    IntentTester
 	intentEnabled   bool
 	intentConfigDir string
+	// uiPrefsDir locates config/ui.yaml (the shell's preferences); unset =
+	// ZBOT_HOME / ~/.zbot (the distillation pattern).
+	uiPrefsDir string
 }
 
 // SetWardDropper wires the engine's host-reset for leave-ward.

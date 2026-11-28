@@ -13,6 +13,7 @@
   import { createSessions } from '../entities/session/session.svelte';
   import { createLayout } from './layout.svelte';
   import { createAppearance } from './appearance.svelte';
+  import { createPreferences } from './preferences.svelte';
   import { gridTracks } from './layout-rules';
   import ModelPicker from '../shared/ui/ModelPicker.svelte';
   const sessions = createSessions();
@@ -30,6 +31,9 @@
   // Browser-only SPA (no SSR): the appearance store reads the OS scheme
   // synchronously so the first paint matches it instead of flashing.
   const appearance = createAppearance();
+  // The daemon remembers the preferred layout + appearance (ui-preferences):
+  // loads once at start, saves on change. Nothing to bind — its effects run.
+  createPreferences(layout, appearance);
   let main: HTMLElement;
   let workspace: HTMLElement;
   let leftToggle: HTMLButtonElement;

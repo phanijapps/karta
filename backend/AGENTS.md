@@ -43,7 +43,7 @@ The tree has two zones (the add-chitta change made this explicit):
 
 ```
 domain                    (pure types & interfaces ONLY — zero internal imports)
-  → config, registry, eventbus
+  → config, registry, eventbus, uiprefs (a leaf: stdlib + yaml only)
     → compaction, hooks, tools, wards
       → server, channels
 
@@ -91,6 +91,15 @@ name their owning follow-up, never left as silent comments.
   zero imports from other internal packages.
 - The registry (`internal/registry/`) loads `~/.zbot/config/**` plus the top-level skills/hooks roots with `fsnotify`
   hot-reload; zero hardcoded agents, prompts, skills, hooks, or MCPs.
+- Shell preferences (`internal/uiprefs`): `~/.zbot/config/ui.yaml` — the
+  layout and appearance the user chose, behind `GET/PUT /api/ui/preferences`
+  (contract `UiPreferences`). Missing or unparseable = no preferences
+  (never an error for the shell); validated by field; written atomically;
+  write order is clock-free — GET reserves the page an `epoch` (the counter
+  file `config/ui.epoch`; the document is never written on a read), PUT
+  carries `(epoch, seq)` and is 409 `stale_write` unless the pair beats the
+  last accepted write (order within and across one shell's pages — not an
+  ETag).
 - Hook execution (`internal/hooks.Runner`, implementing `domain.HookRunner`)
   follows the exit-code contract: the manifest's `command` runs through
   `sh -c` in the manifest's directory with the `HookEvent` as JSON on stdin;

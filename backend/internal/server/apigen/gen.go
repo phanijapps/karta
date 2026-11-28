@@ -1167,6 +1167,105 @@ func (e TimelineEventKind) Valid() bool {
 	}
 }
 
+// Defines values for UiPreferencesAppearanceScheme.
+const (
+	UiPreferencesAppearanceSchemeDark   UiPreferencesAppearanceScheme = "dark"
+	UiPreferencesAppearanceSchemeLight  UiPreferencesAppearanceScheme = "light"
+	UiPreferencesAppearanceSchemeSystem UiPreferencesAppearanceScheme = "system"
+)
+
+// Valid indicates whether the value is a known member of the UiPreferencesAppearanceScheme enum.
+func (e UiPreferencesAppearanceScheme) Valid() bool {
+	switch e {
+	case UiPreferencesAppearanceSchemeDark:
+		return true
+	case UiPreferencesAppearanceSchemeLight:
+		return true
+	case UiPreferencesAppearanceSchemeSystem:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UiPreferencesLayoutLeftLastShown.
+const (
+	UiPreferencesLayoutLeftLastShownExpanded UiPreferencesLayoutLeftLastShown = "expanded"
+	UiPreferencesLayoutLeftLastShownRail     UiPreferencesLayoutLeftLastShown = "rail"
+)
+
+// Valid indicates whether the value is a known member of the UiPreferencesLayoutLeftLastShown enum.
+func (e UiPreferencesLayoutLeftLastShown) Valid() bool {
+	switch e {
+	case UiPreferencesLayoutLeftLastShownExpanded:
+		return true
+	case UiPreferencesLayoutLeftLastShownRail:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UiPreferencesLayoutLeftMode.
+const (
+	UiPreferencesLayoutLeftModeExpanded UiPreferencesLayoutLeftMode = "expanded"
+	UiPreferencesLayoutLeftModeHidden   UiPreferencesLayoutLeftMode = "hidden"
+	UiPreferencesLayoutLeftModeRail     UiPreferencesLayoutLeftMode = "rail"
+)
+
+// Valid indicates whether the value is a known member of the UiPreferencesLayoutLeftMode enum.
+func (e UiPreferencesLayoutLeftMode) Valid() bool {
+	switch e {
+	case UiPreferencesLayoutLeftModeExpanded:
+		return true
+	case UiPreferencesLayoutLeftModeHidden:
+		return true
+	case UiPreferencesLayoutLeftModeRail:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UiPreferencesLayoutRightMode.
+const (
+	UiPreferencesLayoutRightModeClosed UiPreferencesLayoutRightMode = "closed"
+	UiPreferencesLayoutRightModeDocked UiPreferencesLayoutRightMode = "docked"
+)
+
+// Valid indicates whether the value is a known member of the UiPreferencesLayoutRightMode enum.
+func (e UiPreferencesLayoutRightMode) Valid() bool {
+	switch e {
+	case UiPreferencesLayoutRightModeClosed:
+		return true
+	case UiPreferencesLayoutRightModeDocked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UiPreferencesLayoutRightTab.
+const (
+	UiPreferencesLayoutRightTabContext     UiPreferencesLayoutRightTab = "context"
+	UiPreferencesLayoutRightTabLessThannil UiPreferencesLayoutRightTab = "<nil>"
+	UiPreferencesLayoutRightTabWork        UiPreferencesLayoutRightTab = "work"
+)
+
+// Valid indicates whether the value is a known member of the UiPreferencesLayoutRightTab enum.
+func (e UiPreferencesLayoutRightTab) Valid() bool {
+	switch e {
+	case UiPreferencesLayoutRightTabContext:
+		return true
+	case UiPreferencesLayoutRightTabLessThannil:
+		return true
+	case UiPreferencesLayoutRightTabWork:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WardLintStatus.
 const (
 	WardLintStatusClean      WardLintStatus = "clean"
@@ -1257,6 +1356,105 @@ func (e WardSummaryLintStatus) Valid() bool {
 	case WardSummaryLintStatusClean:
 		return true
 	case WardSummaryLintStatusViolations:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PutUiPreferencesJSONBodyAppearanceScheme.
+const (
+	PutUiPreferencesJSONBodyAppearanceSchemeDark   PutUiPreferencesJSONBodyAppearanceScheme = "dark"
+	PutUiPreferencesJSONBodyAppearanceSchemeLight  PutUiPreferencesJSONBodyAppearanceScheme = "light"
+	PutUiPreferencesJSONBodyAppearanceSchemeSystem PutUiPreferencesJSONBodyAppearanceScheme = "system"
+)
+
+// Valid indicates whether the value is a known member of the PutUiPreferencesJSONBodyAppearanceScheme enum.
+func (e PutUiPreferencesJSONBodyAppearanceScheme) Valid() bool {
+	switch e {
+	case PutUiPreferencesJSONBodyAppearanceSchemeDark:
+		return true
+	case PutUiPreferencesJSONBodyAppearanceSchemeLight:
+		return true
+	case PutUiPreferencesJSONBodyAppearanceSchemeSystem:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PutUiPreferencesJSONBodyLayoutLeftLastShown.
+const (
+	PutUiPreferencesJSONBodyLayoutLeftLastShownExpanded PutUiPreferencesJSONBodyLayoutLeftLastShown = "expanded"
+	PutUiPreferencesJSONBodyLayoutLeftLastShownRail     PutUiPreferencesJSONBodyLayoutLeftLastShown = "rail"
+)
+
+// Valid indicates whether the value is a known member of the PutUiPreferencesJSONBodyLayoutLeftLastShown enum.
+func (e PutUiPreferencesJSONBodyLayoutLeftLastShown) Valid() bool {
+	switch e {
+	case PutUiPreferencesJSONBodyLayoutLeftLastShownExpanded:
+		return true
+	case PutUiPreferencesJSONBodyLayoutLeftLastShownRail:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PutUiPreferencesJSONBodyLayoutLeftMode.
+const (
+	PutUiPreferencesJSONBodyLayoutLeftModeExpanded PutUiPreferencesJSONBodyLayoutLeftMode = "expanded"
+	PutUiPreferencesJSONBodyLayoutLeftModeHidden   PutUiPreferencesJSONBodyLayoutLeftMode = "hidden"
+	PutUiPreferencesJSONBodyLayoutLeftModeRail     PutUiPreferencesJSONBodyLayoutLeftMode = "rail"
+)
+
+// Valid indicates whether the value is a known member of the PutUiPreferencesJSONBodyLayoutLeftMode enum.
+func (e PutUiPreferencesJSONBodyLayoutLeftMode) Valid() bool {
+	switch e {
+	case PutUiPreferencesJSONBodyLayoutLeftModeExpanded:
+		return true
+	case PutUiPreferencesJSONBodyLayoutLeftModeHidden:
+		return true
+	case PutUiPreferencesJSONBodyLayoutLeftModeRail:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PutUiPreferencesJSONBodyLayoutRightMode.
+const (
+	PutUiPreferencesJSONBodyLayoutRightModeClosed PutUiPreferencesJSONBodyLayoutRightMode = "closed"
+	PutUiPreferencesJSONBodyLayoutRightModeDocked PutUiPreferencesJSONBodyLayoutRightMode = "docked"
+)
+
+// Valid indicates whether the value is a known member of the PutUiPreferencesJSONBodyLayoutRightMode enum.
+func (e PutUiPreferencesJSONBodyLayoutRightMode) Valid() bool {
+	switch e {
+	case PutUiPreferencesJSONBodyLayoutRightModeClosed:
+		return true
+	case PutUiPreferencesJSONBodyLayoutRightModeDocked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PutUiPreferencesJSONBodyLayoutRightTab.
+const (
+	PutUiPreferencesJSONBodyLayoutRightTabContext     PutUiPreferencesJSONBodyLayoutRightTab = "context"
+	PutUiPreferencesJSONBodyLayoutRightTabLessThannil PutUiPreferencesJSONBodyLayoutRightTab = "<nil>"
+	PutUiPreferencesJSONBodyLayoutRightTabWork        PutUiPreferencesJSONBodyLayoutRightTab = "work"
+)
+
+// Valid indicates whether the value is a known member of the PutUiPreferencesJSONBodyLayoutRightTab enum.
+func (e PutUiPreferencesJSONBodyLayoutRightTab) Valid() bool {
+	switch e {
+	case PutUiPreferencesJSONBodyLayoutRightTabContext:
+		return true
+	case PutUiPreferencesJSONBodyLayoutRightTabLessThannil:
+		return true
+	case PutUiPreferencesJSONBodyLayoutRightTabWork:
 		return true
 	default:
 		return false
@@ -1507,6 +1705,13 @@ type IntentAnalysisEffective struct {
 
 // IntentAnalysisEffectiveWindowSource defines model for IntentAnalysisEffective.WindowSource.
 type IntentAnalysisEffectiveWindowSource string
+
+// IntentAnalysisEvent The terminal analysis event the state's `intent_analysis` came from — its durable identity, so a client orders decisions by identity rather than by arrival time.
+type IntentAnalysisEvent struct {
+	ExecutionId string    `json:"execution_id"`
+	Id          Id        `json:"id"`
+	Timestamp   time.Time `json:"timestamp"`
+}
 
 // IntentAnalysisPayload One pre-execution intent analysis outcome for a root goal run — started (the call is in flight), analyzed (with the contract summary and its cost), bypassed (trivial goal or disabled), or failed (non-fatal; the run proceeds).
 type IntentAnalysisPayload struct {
@@ -2131,7 +2336,10 @@ type SessionState struct {
 
 	// IntentAnalysis One pre-execution intent analysis outcome for a root goal run — started (the call is in flight), analyzed (with the contract summary and its cost), bypassed (trivial goal or disabled), or failed (non-fatal; the run proceeds).
 	IntentAnalysis *IntentAnalysisPayload `json:"intent_analysis,omitempty"`
-	Session        Session                `json:"session"`
+
+	// IntentAnalysisEvent The terminal analysis event the state's `intent_analysis` came from — its durable identity, so a client orders decisions by identity rather than by arrival time.
+	IntentAnalysisEvent *IntentAnalysisEvent `json:"intent_analysis_event,omitempty"`
+	Session             Session              `json:"session"`
 }
 
 // SessionStatus defines model for SessionStatus.
@@ -2364,6 +2572,45 @@ type ToolCallPayload struct {
 	Tool       string                  `json:"tool"`
 }
 
+// UiPreferences The daemon-owned `~/.zbot/config/ui.yaml` — the shell's PREFERRED layout and appearance, never a measured width. Every layout/appearance field is optional; absent means the shell's default. Replaced wholesale by PUT. Write ORDER is clock-free — `epoch` is a monotonic number the daemon reserves for a page when it loads (GET), `seq` is that page's strictly increasing write number (PUT); the daemon accepts a PUT only when (epoch, seq) is greater than the last accepted pair, so a newer page always outranks an older one and a page's own writes keep their order — whatever the clock does. Explicit `null` is accepted only for `right_tab`.
+type UiPreferences struct {
+	Appearance *struct {
+		Scheme *UiPreferencesAppearanceScheme `json:"scheme,omitempty"`
+
+		// Theme A theme slug the shell's registry knows; an unknown slug falls back to the default theme
+		Theme *string `json:"theme,omitempty"`
+	} `json:"appearance,omitempty"`
+
+	// Epoch GET — the epoch reserved for the calling page; PUT — that page's reserved epoch (required)
+	Epoch  *int `json:"epoch,omitempty"`
+	Layout *struct {
+		LeftLastShown *UiPreferencesLayoutLeftLastShown `json:"left_last_shown,omitempty"`
+		LeftMode      *UiPreferencesLayoutLeftMode      `json:"left_mode,omitempty"`
+		LeftWidth     *int                              `json:"left_width,omitempty"`
+		RightMode     *UiPreferencesLayoutRightMode     `json:"right_mode,omitempty"`
+		RightTab      *UiPreferencesLayoutRightTab      `json:"right_tab,omitempty"`
+		RightWidth    *int                              `json:"right_width,omitempty"`
+	} `json:"layout,omitempty"`
+
+	// Seq PUT — the page's strictly increasing write number (required); absent on GET
+	Seq *int `json:"seq,omitempty"`
+}
+
+// UiPreferencesAppearanceScheme defines model for UiPreferences.Appearance.Scheme.
+type UiPreferencesAppearanceScheme string
+
+// UiPreferencesLayoutLeftLastShown defines model for UiPreferences.Layout.LeftLastShown.
+type UiPreferencesLayoutLeftLastShown string
+
+// UiPreferencesLayoutLeftMode defines model for UiPreferences.Layout.LeftMode.
+type UiPreferencesLayoutLeftMode string
+
+// UiPreferencesLayoutRightMode defines model for UiPreferences.Layout.RightMode.
+type UiPreferencesLayoutRightMode string
+
+// UiPreferencesLayoutRightTab defines model for UiPreferences.Layout.RightTab.
+type UiPreferencesLayoutRightTab string
+
 // UserInput defines model for UserInput.
 type UserInput struct {
 	Text string `json:"text"`
@@ -2560,6 +2807,41 @@ type SearchSkillMarketplaceParams struct {
 	Q string `form:"q" json:"q"`
 }
 
+// PutUiPreferencesJSONBody defines parameters for PutUiPreferences.
+type PutUiPreferencesJSONBody struct {
+	Appearance *struct {
+		Scheme *PutUiPreferencesJSONBodyAppearanceScheme `json:"scheme,omitempty"`
+
+		// Theme A theme slug the shell's registry knows; an unknown slug falls back to the default theme
+		Theme *string `json:"theme,omitempty"`
+	} `json:"appearance,omitempty"`
+	Epoch  int `json:"epoch"`
+	Layout *struct {
+		LeftLastShown *PutUiPreferencesJSONBodyLayoutLeftLastShown `json:"left_last_shown,omitempty"`
+		LeftMode      *PutUiPreferencesJSONBodyLayoutLeftMode      `json:"left_mode,omitempty"`
+		LeftWidth     *int                                         `json:"left_width,omitempty"`
+		RightMode     *PutUiPreferencesJSONBodyLayoutRightMode     `json:"right_mode,omitempty"`
+		RightTab      *PutUiPreferencesJSONBodyLayoutRightTab      `json:"right_tab,omitempty"`
+		RightWidth    *int                                         `json:"right_width,omitempty"`
+	} `json:"layout,omitempty"`
+	Seq int `json:"seq"`
+}
+
+// PutUiPreferencesJSONBodyAppearanceScheme defines parameters for PutUiPreferences.
+type PutUiPreferencesJSONBodyAppearanceScheme string
+
+// PutUiPreferencesJSONBodyLayoutLeftLastShown defines parameters for PutUiPreferences.
+type PutUiPreferencesJSONBodyLayoutLeftLastShown string
+
+// PutUiPreferencesJSONBodyLayoutLeftMode defines parameters for PutUiPreferences.
+type PutUiPreferencesJSONBodyLayoutLeftMode string
+
+// PutUiPreferencesJSONBodyLayoutRightMode defines parameters for PutUiPreferences.
+type PutUiPreferencesJSONBodyLayoutRightMode string
+
+// PutUiPreferencesJSONBodyLayoutRightTab defines parameters for PutUiPreferences.
+type PutUiPreferencesJSONBodyLayoutRightTab string
+
 // OpenAiChatCompletion200JSONResponseBody defines parameters for OpenAiChatCompletion.
 type OpenAiChatCompletion200JSONResponseBody struct {
 	union json.RawMessage
@@ -2630,6 +2912,9 @@ type PreviewSkillSourceJSONRequestBody = SkillSourceInput
 
 // UpdateSkillJSONRequestBody defines body for UpdateSkill for application/json ContentType.
 type UpdateSkillJSONRequestBody = SkillUpdate
+
+// PutUiPreferencesJSONRequestBody defines body for PutUiPreferences for application/json ContentType.
+type PutUiPreferencesJSONRequestBody PutUiPreferencesJSONBody
 
 // OpenAiChatCompletionJSONRequestBody defines body for OpenAiChatCompletion for application/json ContentType.
 type OpenAiChatCompletionJSONRequestBody = OpenAiCompletionRequest
@@ -2842,6 +3127,12 @@ type ServerInterface interface {
 	// UpdateSkill Edit a skill (full replace; rename supported)
 	// (PATCH /api/skills/{name})
 	UpdateSkill(w http.ResponseWriter, r *http.Request, name SkillName)
+	// GetUiPreferences The shell's stored layout and appearance preferences, with the write epoch reserved for this page (absent file = no preferences)
+	// (GET /api/ui/preferences)
+	GetUiPreferences(w http.ResponseWriter, r *http.Request)
+	// PutUiPreferences Replace the shell's layout and appearance preferences (written atomically; accepted only if (epoch, seq) beats the last accepted write)
+	// (PUT /api/ui/preferences)
+	PutUiPreferences(w http.ResponseWriter, r *http.Request)
 	// ListWards List vault wards
 	// (GET /api/wards)
 	ListWards(w http.ResponseWriter, r *http.Request)
@@ -3151,6 +3442,18 @@ func (_ Unimplemented) GetSkill(w http.ResponseWriter, r *http.Request, name Ski
 // UpdateSkill Edit a skill (full replace; rename supported)
 // (PATCH /api/skills/{name})
 func (_ Unimplemented) UpdateSkill(w http.ResponseWriter, r *http.Request, name SkillName) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetUiPreferences The shell's stored layout and appearance preferences, with the write epoch reserved for this page (absent file = no preferences)
+// (GET /api/ui/preferences)
+func (_ Unimplemented) GetUiPreferences(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutUiPreferences Replace the shell's layout and appearance preferences (written atomically; accepted only if (epoch, seq) beats the last accepted write)
+// (PUT /api/ui/preferences)
+func (_ Unimplemented) PutUiPreferences(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4226,6 +4529,34 @@ func (siw *ServerInterfaceWrapper) UpdateSkill(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// GetUiPreferences operation middleware
+func (siw *ServerInterfaceWrapper) GetUiPreferences(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUiPreferences(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutUiPreferences operation middleware
+func (siw *ServerInterfaceWrapper) PutUiPreferences(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutUiPreferences(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListWards operation middleware
 func (siw *ServerInterfaceWrapper) ListWards(w http.ResponseWriter, r *http.Request) {
 
@@ -4599,6 +4930,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/distillation", wrapper.PutDistillation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/ui/preferences", wrapper.GetUiPreferences)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/ui/preferences", wrapper.PutUiPreferences)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/intent-analysis", wrapper.GetIntentAnalysis)

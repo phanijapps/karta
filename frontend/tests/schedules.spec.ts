@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './helpers';
 
 // The Schedules main-area surface: sidebar row between Wards and
 // Configuration; CRUD with daemon-validated expressions.

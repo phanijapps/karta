@@ -25,6 +25,11 @@ import {
 } from './layout-rules';
 
 export type { Drawer, LeftMode, PanelTab, RightMode, ShownMode } from './layout-rules';
+/** The persisted (preferred) layout — the contract's `layout` block, camelCased. */
+export type LayoutSnapshot = {
+  leftMode: LeftMode; leftWidth: number; leftLastShown: ShownMode;
+  rightMode: RightMode; rightWidth: number; rightTab: PanelTab | null;
+};
 
 export function createLayout() {
   // Preferred (user action only).
@@ -69,11 +74,25 @@ export function createLayout() {
     });
   });
 
+  // Fields changed by the user or the app since this store was created —
+  // the load's restore() never writes these, whatever their current value
+  // (a field returned to its default by a second action is still touched).
+  const touched = new Set<keyof LayoutSnapshot>();
   /** Every left-mode change goes through here so lastShown tracks the
    *  last SHOWN mode (what "show" restores). */
   function setLeftMode(mode: LeftMode) {
     if (mode !== 'hidden') left.lastShown = mode;
     left.mode = mode;
+    touched.add('leftMode');
+    touched.add('leftLastShown');
+  }
+  function setRightMode(mode: RightMode) {
+    right.mode = mode;
+    touched.add('rightMode');
+  }
+  function setRightTab(tab: PanelTab | null) {
+    right.tab = tab;
+    touched.add('rightTab');
   }
 
   // --- Transitions (design.md table) -----------------------------------
@@ -110,27 +129,29 @@ export function createLayout() {
       drawer = drawer === 'right' ? null : 'right';
       return;
     }
-    right.mode = right.mode === 'docked' ? 'closed' : 'docked';
+    setRightMode(right.mode === 'docked' ? 'closed' : 'docked');
   }
   /** Opening a research session docks the right panel on wide windows
    *  (today's behaviour); narrow windows leave the drawer to the user. */
   function openRight() {
-    if (view.wideR) right.mode = 'docked';
+    if (view.wideR) setRightMode('docked');
   }
 
   // --- Resizing (separators) ---------------------------------------------
 
   function setLeftWidth(w: number) {
     left.width = clampLeftWidth(w);
+    touched.add('leftWidth');
   }
   function setRightWidth(w: number) {
     right.width = clampRightWidth(w);
+    touched.add('rightWidth');
   }
   function resetLeftWidth() {
-    left.width = LEFT.default;
+    setLeftWidth(LEFT.default);
   }
   function resetRightWidth() {
-    right.width = RIGHT.default;
+    setRightWidth(RIGHT.default);
   }
 
   // --- Viewport -----------------------------------------------------------
@@ -141,9 +162,47 @@ export function createLayout() {
     if (Number.isFinite(w) && w > 0 && w !== viewportW) viewportW = Math.round(w);
   }
 
+  // --- Persistence (ui-preferences) -----------------------------------
+  // The PREFERRED state is what the daemon remembers; the measured
+  // viewport and the derived widths never leave the store.
+  const snapshot = $derived.by<LayoutSnapshot>(() => ({
+    leftMode: left.mode, leftWidth: left.width, leftLastShown: left.lastShown,
+    rightMode: right.mode, rightWidth: right.width, rightTab: right.tab,
+  }));
+  /** The stored fields over this store's defaults (a full snapshot). */
+  function normalized(stored: Partial<LayoutSnapshot> | undefined): LayoutSnapshot {
+    return {
+      leftMode: stored?.leftMode ?? 'expanded',
+      leftWidth: typeof stored?.leftWidth === 'number' ? clampLeftWidth(stored.leftWidth) : LEFT.default,
+      leftLastShown: stored?.leftLastShown ?? 'expanded',
+      rightMode: stored?.rightMode ?? 'closed',
+      rightWidth: typeof stored?.rightWidth === 'number' ? clampRightWidth(stored.rightWidth) : RIGHT.default,
+      rightTab: stored?.rightTab ?? null,
+    };
+  }
+  /** Apply stored preferences ONCE at start. Only UNTOUCHED fields: one
+   *  the user (or the app — a research session docking the right panel)
+   *  already changed keeps its current value, even if a second action
+   *  returned it to the default. The writes here are the store's own
+   *  setters minus the touched mark, so restoring never counts as a touch. */
+  function restore(stored: Partial<LayoutSnapshot> | undefined): void {
+    const want = normalized(stored);
+    if (!touched.has('leftMode')) {
+      left.mode = want.leftMode;
+      if (!touched.has('leftLastShown')) left.lastShown = want.leftLastShown;
+    }
+    if (!touched.has('leftWidth')) left.width = want.leftWidth;
+    if (!touched.has('rightMode')) right.mode = want.rightMode;
+    if (!touched.has('rightWidth')) right.width = want.rightWidth;
+    if (!touched.has('rightTab')) right.tab = want.rightTab;
+  }
+
   return {
     left,
     right,
+    get snapshot() { return snapshot; },
+    normalized,
+    restore,
     get view() {
       return view;
     },
@@ -164,6 +223,8 @@ export function createLayout() {
     toggleLeftHidden,
     collapseLeft,
     expandLeft,
+    setRightMode,
+    setRightTab,
     toggleRight,
     openRight,
     setLeftWidth,

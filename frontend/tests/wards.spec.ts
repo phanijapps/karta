@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './helpers';
 
 // The Wards main-area surface: sidebar row (replacing the old Code Wards
 // placeholder), roster cards with lint states, detail panel, and the
