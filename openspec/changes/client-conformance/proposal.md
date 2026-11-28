@@ -42,30 +42,45 @@ boundary that lived in code and in a design doc nobody re-reads.
   `gen_hash`), with one hand-written file (its `AGENTS.md`) and one
   test proving the client drives a handler. The CLI's only import from
   the backend module.
-- **Specs placed where the behavior lives** — `api-contract` gains "The
-  daemon remembers the shell's preferences": GET/PUT semantics, the
-  clock-free write order, 409 `stale_write`, validation (400
-  `invalid_body`), a malformed counter is a 500 (never a silent reset),
-  and **no agent surface** (the preferences are reachable only through
-  the endpoint pair; no tool reads or writes them). `desktop-shell`'s
-  requirement is trimmed to the shell's half (apply on start, save on
-  action, defaults when offline, a racing action is kept) and points at
-  `api-contract` for the daemon's. No `contracts/openapi.yaml` change.
+- **Specs placed where the behavior lives** — `api-contract` gains
+  "Preferences endpoints": GET reserves an epoch and never writes the
+  document, PUT accepted only on a greater `(epoch, seq)` else 409
+  `stale_write`, what a PUT refuses (strict decoding; validation
+  precedes the order check; an unknown but well-formed theme slug is
+  STORED — catalog membership is the shell's fallback), an unreadable,
+  malformed or unwritable counter is a 500 (never a silent reset; PUTs
+  never read the counter), and **no agent surface** (the preferences are
+  reachable only through the endpoint pair; no tool reads or writes
+  them). `desktop-shell`'s requirement is trimmed to the shell's half
+  (apply on start, save on action, defaults when offline, a racing action
+  is kept) and points at `api-contract` for the daemon's. No
+  `contracts/openapi.yaml` change.
 - **Gates for the edges** — `backend-gates.sh` rule 5.5: (a) `uiprefs`
-  is imported only by `internal/server` (its tests included; everyone
-  else — the agent's zone especially — never); (b) every `cmd/<name>`
-  other than `zbotd` imports `zbot/backend/internal/` only through
-  `internal/apiclient` (forward-looking: vacuous until `cmd/zbot`
-  exists, then the CLI's whole rule). Rule 5.3 names the Go client.
+  is imported only by `internal/server` (`cmd/zbotd` included in the
+  ban — the graph says so), and the literals `ui.yaml` / `ui.epoch`
+  appear in no Go file outside `internal/{uiprefs,server}` — the
+  mechanical proxy for "no agent surface"; (b) every `cmd/<name>` other
+  than `zbotd` imports the backend module only through
+  `internal/apiclient` (its own subtree aside) — **the plugin zone
+  (`chitta`, `distiller`) included**, since they own data under
+  `~/.zbot/` too and would otherwise bypass the daemon while passing.
+  Forward-looking: vacuous until `cmd/zbot` exists, then the CLI's whole
+  rule. Rule 5.3 names the Go client; rule 1.1's generated-code
+  exclusion covers `internal/apiclient/` by path (15,145 generated
+  lines — measured by a probe).
 - **The rules written down where they bite** — `backend/AGENTS.md`:
   "Clients are contract-only" (the generated client, SSE from the
   response body, lifecycle commands exec the daemon, never a file under
-  `~/.zbot/`) and **the second-client test** ("anything a second client
-  would have to re-derive from raw events to match the UI is a contract
-  gap — fix the contract, never copy the derivation"); `go-rules.md`
-  5.3/5.5 with rationale; the root `AGENTS.md` rule 1 enumerates
-  `config/ui.yaml` and `config/ui.epoch` (the constitution sync the
-  ui-preferences change missed).
+  `~/.zbot/`; a CLI test cannot start `internal/server` in-process — the
+  rule covers `_test.go` too) and **the second-client test** ("anything a
+  second client would have to re-derive from raw events to match the UI
+  is a contract gap — fix the contract, never copy the derivation");
+  its composition-root sentences ("`cmd/zbot` wires everything… imports
+  `server` and below") are amended in the same file, or the rule lands
+  contradicting itself. `go-rules.md` 1.1/5.3/5.5 with rationale; the root
+  `AGENTS.md` rule 1 enumerates `config/ui.yaml`, `config/ui.epoch` and
+  `config/schedules/` (all daemon-written; the sync ui-preferences
+  missed).
 - **Out of scope** (their own changes): the client conformance suite (the
   CLI change's first task — every adapter passes the same scenarios);
   unifying the two generated Go packages into one; A2A/A2C adapters;
@@ -90,9 +105,11 @@ _None._
 
 Backend codegen (a new generated package; no hand-written Go except its
 `AGENTS.md` and one test), `Taskfile.yml` (`codegen`), `scripts/
-backend-gates.sh` (rule 5.5; `gen_hash`), `docs/development/go-rules.md`
-(5.3, 5.5), `backend/AGENTS.md`, the root `AGENTS.md` (rule 1),
-`docs/development/ui-preferences.md` ("who reads the file"). No contract
+backend-gates.sh` (rules 1.1 and 5.5; `gen_hash` + a missing-file check),
+`docs/development/go-rules.md` (1.1, 5.3, 5.5), `backend/AGENTS.md`, the
+root `AGENTS.md` (rule 1), `docs/development/ui-preferences.md` ("who
+reads the file"). `.golangci.yml` only if lint flags the generated
+client (exclude by path, as `apigen` is not excluded today and passes). No contract
 change — `contracts/openapi.yaml` untouched, `CONTRACT_CHANGE` not
 declared; the drift gate covers the new generated file. Final gate:
 zbot-reviewer (terra), `task verify` with the dev stack stopped, archive

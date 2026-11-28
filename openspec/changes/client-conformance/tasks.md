@@ -3,104 +3,134 @@
 ## 0. Decisions (operator) — D-C1…D-C6 in design.md
 
 - [ ] 0.1 Decided (operator): D-C1…D-C6 as recommended, or amended here —
-  the Go client as its own generated package `internal/apiclient`; the
-  client rule for `cmd/*` (gated); the prefs boundary specified (api-contract
-  "No agent surface") and gated (uiprefs a server-only leaf); the
-  second-client rule in `backend/AGENTS.md`; rule 5.5 as two greps; the
-  root constitution enumeration. Verify: the taken wording recorded here
-  and in design.md ("Decisions — taken").
+  the Go client as its own generated package `internal/apiclient`
+  (LOC-excluded by path); the client rule over the WHOLE module (plugin
+  zone included; `_test.go` included; the composition-root sentences
+  amended); the prefs boundary specified as the handler behaves and gated
+  by two greps (import + literals); the second-client rule in
+  `backend/AGENTS.md`; rule 5.5 as three greps; the constitution
+  enumerations (ui.yaml, ui.epoch, schedules). Verify: the taken wording
+  recorded here and in design.md ("Decisions — taken").
 
 ## 1. The generated Go client
 
 - [ ] 1.1 `backend/internal/apiclient/oapi-codegen.yaml` (`package:
   apiclient`, `models: true`, `client: true`, output
   `internal/apiclient/gen.go`); a second `go tool oapi-codegen` step in
-  `Taskfile.yml` `codegen` after the server generation; `gen_hash()` in
-  `scripts/backend-gates.sh` lists `internal/apiclient/gen.go`. Verify:
-  `task codegen` regenerates both files with zero diff on a second run;
-  `go build ./...` and `go vet ./...` clean; the drift gate still passes
-  (`PATH=$HOME/go/bin:$PATH task gates:backend`).
+  `Taskfile.yml` `codegen` after the server generation. Verify: `task
+  codegen` regenerates both files with zero diff on a second run; the
+  output is the probe's shape (~15k lines, 80 `Client` methods); `go
+  build ./...` and `go vet ./...` clean.
 - [ ] 1.2 `backend/internal/apiclient/gen_test.go`: an `httptest` server
   serving the health response and one preferences GET/PUT pair; the
-  generated `Client` is driven against it (typed params/body, decoded
-  response, a 409 surfaced as the typed error). Proves the plumbing
-  without importing `internal/server`, and satisfies rule 4.1's test
-  floor. Verify: `go test ./internal/apiclient/` green under `-race`.
+  generated `Client` driven against it (typed params/body, decoded
+  response, a 409 surfaced as the typed error). No import of
+  `internal/server`. Satisfies rule 4.1's floor. Verify: `go test
+  ./internal/apiclient/` green under `-race`.
 - [ ] 1.3 `backend/internal/apiclient/AGENTS.md` — the package's one
   hand-written file: generated from `contracts/openapi.yaml` by `task
   codegen`; never hand-edit `gen.go`; the client every `cmd/` but `zbotd`
-  uses; SSE bodies are read by the caller. Verify: rule 5.2 gate OK; the
-  reviewer's content check (responsibility / boundaries / entrypoints).
+  uses; SSE bodies are read by the caller; the base URL is the caller's.
+  Verify: rule 5.2 gate OK; the reviewer's content check.
 
 ## 2. Specs placed where the behavior lives
 
-- [ ] 2.1 `api-contract` ADDED "The daemon remembers the shell's
-  preferences" with its seven scenarios (design.md D-C3; the delta as
-  drafted in `specs/api-contract/spec.md`), each grounded in the shipped
-  handler (`internal/server/ui_preferences_handlers.go`, `internal/uiprefs`)
-  — any wording the handler does not match is corrected HERE, in the
-  delta, before apply. Verify: `openspec validate client-conformance
-  --strict`.
+- [ ] 2.1 `api-contract` ADDED "Preferences endpoints" with its seven
+  scenarios as drafted in `specs/api-contract/spec.md` — each line
+  checked against `internal/server/ui_preferences_handlers.go` and
+  `internal/uiprefs/uiprefs.go` (G1 already corrected two: the slug is a
+  PATTERN and an unknown well-formed slug is stored; PUTs never read the
+  counter). Any remaining mismatch is corrected in the delta, never
+  papered over. Verify: `openspec validate client-conformance --strict`.
 - [ ] 2.2 `desktop-shell` MODIFIED: same header; the shell's half only;
   three scenarios verbatim, "A broken file never blocks startup"
   re-worded to the shell's view; the pointer to `api-contract`. Verify:
   `openspec validate client-conformance --strict`.
 - [ ] 2.3 The audit table for the archive (in findings.md): each of the
   four original `desktop-shell` scenarios → kept verbatim / re-worded;
-  each daemon behavior (epoch reservation, never-write-on-read, 409,
-  no clock, 400 naming the field, missing/unparseable file, malformed
-  counter, no agent surface) → its `api-contract` scenario. Verify: the
-  table has no "lost" row before `openspec archive`.
+  each daemon behavior (epoch reservation, the document never written on
+  a read, 409, no clock, what a PUT refuses incl. validation-before-
+  order, missing/unparseable file, unreadable/malformed/unwritable
+  counter, no agent surface) → its `api-contract` scenario; catalog
+  membership → the shell's fallback (D-P3), not a daemon check. Verify:
+  the table has no "lost" row before `openspec archive`.
 
 ## 3. Gates and rules
 
-- [ ] 3.1 `scripts/backend-gates.sh` rule 5.5a: `internal/uiprefs` is
-  imported only under `internal/server/` (grep over `--include='*.go'`
-  for `"zbot/backend/internal/uiprefs"`, excluding `internal/server/` and
-  the package itself → `note`). Verify: the gate passes on the tree; the
-  negative test — a temporary import from `internal/tools` fails with the
-  note, reverted — recorded in findings.md.
-- [ ] 3.2 Rule 5.5b: every `backend/cmd/<name>` other than `zbotd` imports
-  `zbot/backend/internal/` only via `"zbot/backend/internal/apiclient"`
-  (grep each cmd's `*.go` for `"zbot/backend/internal/` and filter).
-  Verify: passes today (only `zbotd`); the negative test — a temporary
-  `cmd/zz-probe/main.go` importing `internal/config` fails, reverted —
+- [ ] 3.1 `scripts/backend-gates.sh` rule 5.5a (path-anchored, cwd
+  `backend/`): `grep -rln --include='*.go' '"zbot/backend/internal/uiprefs"' .`
+  minus `^\./internal/(server|uiprefs)/` → `note` (so `cmd/zbotd` and
+  every agent-zone package are banned too — the graph says server only);
+  rule 5.5a′: the literals `"ui.yaml"` and `"ui.epoch"` in `--include=
+  '*.go'` outside `^\./internal/(server|uiprefs)/` → `note` (the proxy
+  for "no agent surface"). Verify: the gate passes on the tree; two
+  negative tests (a stray import from `internal/tools`; a literal in
+  `internal/engine`) fail with the notes, reverted — recorded in
+  findings.md.
+- [ ] 3.2 Rule 5.5b: for each `backend/cmd/<name>` other than `zbotd`,
+  `grep -rn --include='*.go' -E '^\s*([A-Za-z_][A-Za-z0-9_]*\s+)?"zbot/backend/'`
+  minus `"zbot/backend/internal/apiclient"` and the cmd's own subtree
+  `"zbot/backend/cmd/<name>["/]` → `note` with file:line. `_test.go` is
+  in scope by design (a CLI test uses `httptest` or a dev daemon).
+  Verify: passes today (only `zbotd`); three negative tests via a
+  temporary `cmd/zz-probe/main.go` importing `internal/config`,
+  `internal/server`, and `zbot/backend/chitta` each fail, reverted —
   recorded in findings.md.
-- [ ] 3.3 `docs/development/go-rules.md`: 5.3 names the Go client
-  ("apigen + apiclient + frontend client"); new 5.5 — "Edges are gated:
-  prefs are a server-only leaf; clients are contract-only" with its
-  *Why* and **[gate]** (the script lines). Verify: the rules doc reads
-  rationale + enforcement for 5.3 and 5.5; `task gates:backend` OK.
-- [ ] 3.4 `backend/AGENTS.md`: under the dependency graph, "uiprefs is a
-  leaf imported only by `server` — gated (5.5a)"; a new "Clients are
-  contract-only" section (the `cmd/` rule, SSE from the response body,
-  lifecycle commands exec the daemon, never a file under `~/.zbot/`) and
-  "The second-client test" (design.md D-C4 wording). Verify: the
-  reviewer's content check; a CLI author can find both in `backend/AGENTS.md`.
+- [ ] 3.3 `scripts/backend-gates.sh`: rule 1.1's exclusion gains
+  `! -path './internal/apiclient/*'` (by path, never `-name gen.go`);
+  `gen_hash()` keeps its three files AND `[[ -f internal/apiclient/
+  gen.go ]] || note "rule 5.3: internal/apiclient/gen.go missing — run
+  task codegen"` runs before it. `docs/development/go-rules.md`: 1.1
+  names both generated dirs; 5.3 names "apigen + apiclient + frontend
+  client"; new 5.5 — "Edges are gated: preferences are a server-only
+  leaf and nowhere else in Go; clients are contract-only over the whole
+  module" — with its *Why* and **[gate]** (the three greps; `_test.go`
+  in scope). Verify: `PATH=$HOME/go/bin:$PATH task gates:backend` OK;
+  the rules doc reads rationale + enforcement for 1.1, 5.3, 5.5.
+- [ ] 3.4 `backend/AGENTS.md`: amend `:53` ("cmd/zbotd → server + plugins
+  (composition root)"; "cmd/<client> → internal/apiclient only (rule
+  5.5b)") and `:60–61` ("`cmd/zbotd` wires everything…; every other
+  `cmd/` imports the module only through `internal/apiclient`, tests
+  included"); add `apiclient` (generated leaf: stdlib +
+  oapi-codegen/runtime) to the ASCII graph; under the graph, "uiprefs is
+  a leaf imported only by `server`, and its file names appear nowhere
+  else — gated (5.5a)"; a new "Clients are contract-only" section (the
+  `cmd/` rule, SSE from the response body, lifecycle commands exec the
+  daemon, never a file under `~/.zbot/`, a CLI test cannot start
+  `internal/server` in-process) and "The second-client test" (design.md
+  D-C4 wording, naming `client.ts`'s existing derivations as the
+  conformance suite's first inputs). Verify: the file no longer says
+  `cmd/zbot` imports `server`; the reviewer's content check.
 - [ ] 3.5 Root `AGENTS.md` rule 1: the enumeration gains
-  `~/.zbot/config/ui.yaml` and `config/ui.epoch` (the daemon-owned shell
-  preferences behind `GET/PUT /api/ui/preferences`; no agent reads them).
-  Verify: the constitution names every file the daemon writes under
-  `config/`; `git diff` shows only that sentence.
+  `~/.zbot/config/ui.yaml`, `config/ui.epoch` (the daemon-owned shell
+  preferences behind `GET/PUT /api/ui/preferences`; no agent reads them)
+  and `config/schedules/` (daemon-written via the registry and
+  `POST /api/schedules`). Verify: `git diff` shows only that sentence;
+  every daemon-written path under `config/` is named
+  (`config/resolve.go:15` is the list to check against).
 
 ## 4. Docs
 
 - [ ] 4.1 `docs/development/ui-preferences.md`: a "Who reads the file"
   section — the daemon (the endpoint pair), every client through the
-  contract (the CLI to come), never the agent (no tool; gated). Verify:
-  it agrees with 3.4/3.5 and the `api-contract` requirement.
+  contract (the CLI to come), never the agent (no tool; gated two ways);
+  note that PUT never reads the counter and an unknown well-formed theme
+  slug is stored. Verify: it agrees with 2.1, 3.4 and 3.5.
 
 ## 5. Final gate (integration only)
 
-- [ ] 5.1 `task test:backend` (`-race`), `task lint:backend`,
+- [ ] 5.1 `task test:backend` (`-race`), `task lint:backend` (exclude
+  `internal/apiclient` by path in `.golangci.yml` ONLY if flagged),
   `task gates:backend` (PATH with `~/go/bin`), zbot-reviewer (terra)
   over the diff to `/tmp/*.diff` with command output supplied; every
   P0/P1 fixed, P2s dispositioned in findings.md. Verify: the gate rounds
   recorded in findings.md.
-- [ ] 5.2 `task verify` with the dev stack stopped (restart after) and
-  **no** `CONTRACT_CHANGE` (the contract file is untouched); the budget
-  gate at its 32 s line. Verify: green, or the exception recorded in
-  signoff.md.
+- [ ] 5.2 Precondition: `git status --porcelain -- contracts/ backend/
+  internal/server/apigen/ frontend/src/shared/api/` is clean (the gate's
+  own note warns of pre-existing uncommitted contract work). Then
+  `task verify` with the dev stack stopped (restart after) and **no**
+  `CONTRACT_CHANGE`; the budget gate at its 32 s line. Verify: green, or
+  the exception recorded in signoff.md.
 
 ## Workflow follow-up
 
@@ -108,7 +138,8 @@
   `### Requirement`/`#### Scenario` headers against the table in 2.3;
   `openspec validate --specs`.
 - Then the CLI change: its FIRST task is the client conformance suite
-  (every adapter passes the same scenarios through its own transport),
-  built on `internal/apiclient` under rule 5.5b.
+  (every adapter passes the same scenarios through its own transport;
+  `client.ts`'s `MutationFailure` / `ModelsFailureReason` derivations are
+  its first inputs), built on `internal/apiclient` under rule 5.5b.
 - Update `docs/SESSION-HANDOFF.md`. Stage explicitly; push only when the
   operator says.
