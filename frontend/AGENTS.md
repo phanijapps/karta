@@ -23,6 +23,17 @@ app → features → entities → shared
   `features/wards`).
 - Layers only import downward: `app` may import `features`; `shared` imports
   nothing above it.
+- Colours are a three-tier token system. Primitives (OKLCH ramps) live ONLY
+  in `shared/styles/themes.ts` — the registry; a unit test measures every
+  theme × scheme against WCAG AA (High Contrast 7:1) and `tokens.css` is
+  the static Graphite fallback kept equal to it. Components reference
+  semantic roles (`--ds-color-*`) or component tokens that reference
+  roles; never primitives, never literals
+  (`tests/unit/no-literal-colours.test.ts` fails the suite on one). A new
+  colour is a new ROLE in the registry, not a value in a component.
+- The look is app-owned: `app/appearance.svelte.ts` (theme + scheme) writes
+  the registry onto `<html>`; Settings → Appearance is a feature that
+  receives the store's fields as props (features never import app).
 - The shell layout is app-owned: `app/layout.svelte.ts` (the runes store —
   preferred panel modes/widths, the transient drawer, the measured viewport)
   derives every effective width through `app/layout-rules.ts` (pure TS,

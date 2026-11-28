@@ -31,7 +31,10 @@ async function openSettings(page: Page) {
   await mockChat(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  return page.getByRole('dialog', { name: 'Settings', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
+  // Appearance is the default section (workspace-themes); these specs are about Providers.
+  await dialog.getByRole('button', { name: 'Providers', exact: true }).click();
+  return dialog;
 }
 
 test('lists providers with origins, credential status, and no secret values', async ({ page }) => {

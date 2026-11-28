@@ -1,33 +1,50 @@
 @import 'tailwindcss';
 
+/* Karta's design tokens — three tiers (workspace-themes design.md):
+ *   1. PRIMITIVES  — OKLCH ramps, defined ONLY in shared/styles/themes.ts
+ *                   (one neutral ramp and one accent per theme, the shared
+ *                   status ramps). Nothing else references them.
+ *   2. SEMANTICS   — the --ds-color-* / --ds-shadow-* roles below. The
+ *                   registry maps roles to primitives per theme × scheme;
+ *                   the appearance store (app/appearance.svelte.ts) writes
+ *                   that map onto <html> before first paint for ANY theme.
+ *                   The blocks here are Graphite's map — the static
+ *                   first-paint fallback, kept equal to resolved() by
+ *                   tests/unit/tokens-fallback.test.ts.
+ *   3. COMPONENT   — tokens scoped to a component's root that reference
+ *                   roles only (Chat's --accent, the bubble's --bubble-bg).
+ * Components reference roles; never primitives, never literals
+ * (tests/unit/no-literal-colours.test.ts).
+ */
 :root {
-  --neutral-white: #fff;
-  --neutral-98: oklch(0.98 0 0);
-  --neutral-94: oklch(0.94 0 0);
-  --neutral-77: oklch(0.77 0 0);
-  --neutral-69: oklch(0.69 0 0);
-  --neutral-51: oklch(0.51 0 0);
-  --neutral-32: oklch(0.32 0 0);
-  --neutral-27: oklch(0.27 0 0);
-  --neutral-24: oklch(0.24 0 0);
-  --neutral-20: oklch(0.20 0 0);
-  --neutral-16: oklch(0.16 0 0);
-  --ds-color-background: var(--neutral-white);
-  --ds-color-sidebar: var(--neutral-98);
-  --ds-color-surface: var(--neutral-white);
-  --ds-color-hover: var(--neutral-94);
-  --ds-color-text: var(--neutral-20);
-  --ds-color-muted: var(--neutral-51);
-  --ds-color-border: var(--neutral-94);
-  --ds-color-bubble: var(--neutral-98);
-  --ds-color-focus: #2563eb;
-  --ds-color-field: var(--neutral-98);
-  --ds-color-primary: var(--neutral-20);
-  --ds-color-primary-hover: var(--neutral-32);
-  --ds-color-on-primary: var(--neutral-white);
-  --ds-color-danger: oklch(0.55 0.19 27);
-  --ds-color-danger-soft: oklch(0.96 0.02 27);
+  --ds-color-background: oklch(1 0 0);
+  --ds-color-sidebar: oklch(0.98 0 0);
+  --ds-color-surface: oklch(1 0 0);
+  --ds-color-hover: oklch(0.94 0 0);
+  --ds-color-field: oklch(0.98 0 0);
+  --ds-color-border: oklch(0.94 0 0);
+  --ds-color-border-strong: oklch(0.58 0 0);
+  --ds-color-muted: oklch(0.51 0 0);
+  --ds-color-text: oklch(0.2 0 0);
+  --ds-color-primary: oklch(0.2 0 0);
+  --ds-color-primary-hover: oklch(0.32 0 0);
+  --ds-color-on-primary: oklch(1 0 0);
+  --ds-color-bubble: oklch(0.98 0 0);
   --ds-color-success: oklch(0.6 0.14 152);
+  --ds-color-success-text: oklch(0.48 0.13 152);
+  --ds-color-danger: oklch(0.55 0.19 27);
+  --ds-color-danger-text: oklch(0.5 0.19 27);
+  --ds-color-danger-soft: oklch(0.96 0.02 27);
+  --ds-color-on-danger: oklch(1 0 0);
+  --ds-color-focus: #2563eb;
+  --ds-color-overlay: rgb(0 0 0 / 0.5);
+  --ds-shadow-popover: 0 8px 24px rgb(0 0 0 / 0.18);
+  --ds-shadow-tooltip: 0 4px 12px rgb(0 0 0 / 0.12);
+  --ds-color-accent: oklch(0.2 0 0);
+  --ds-color-accent-hover: oklch(0.32 0 0);
+  --ds-color-accent-soft: oklch(0.94 0 0);
+  --ds-color-accent-text: oklch(0.2 0 0);
+  --ds-color-on-accent: oklch(1 0 0);
   --ds-radius-control: 0.5rem;
   --ds-radius-pill: 999px;
   --ds-radius-composer: 1.5rem;
@@ -45,22 +62,34 @@
   --ds-space-8: 2rem;
   color-scheme: light;
 }
-[data-theme='dark'] {
-  --ds-color-background: var(--neutral-20);
-  --ds-color-sidebar: var(--neutral-16);
-  --ds-color-surface: var(--neutral-24);
-  --ds-color-hover: var(--neutral-27);
-  --ds-color-text: var(--neutral-98);
-  --ds-color-muted: var(--neutral-77);
-  --ds-color-border: var(--neutral-32);
-  --ds-color-bubble: var(--neutral-27);
-  --ds-color-focus: #93c5fd;
-  --ds-color-field: var(--neutral-16);
-  --ds-color-primary: var(--neutral-98);
-  --ds-color-primary-hover: var(--neutral-white);
-  --ds-color-on-primary: var(--neutral-20);
-  --ds-color-danger: oklch(0.7 0.16 27);
-  --ds-color-danger-soft: oklch(0.3 0.06 27);
+[data-scheme='dark'] {
+  --ds-color-background: oklch(0.2 0 0);
+  --ds-color-sidebar: oklch(0.16 0 0);
+  --ds-color-surface: oklch(0.24 0 0);
+  --ds-color-hover: oklch(0.27 0 0);
+  --ds-color-field: oklch(0.16 0 0);
+  --ds-color-border: oklch(0.32 0 0);
+  --ds-color-border-strong: oklch(0.7 0 0);
+  --ds-color-muted: oklch(0.77 0 0);
+  --ds-color-text: oklch(0.98 0 0);
+  --ds-color-primary: oklch(0.98 0 0);
+  --ds-color-primary-hover: oklch(1 0 0);
+  --ds-color-on-primary: oklch(0.2 0 0);
+  --ds-color-bubble: oklch(0.27 0 0);
   --ds-color-success: oklch(0.75 0.15 152);
+  --ds-color-success-text: oklch(0.75 0.15 152);
+  --ds-color-danger: oklch(0.7 0.16 27);
+  --ds-color-danger-text: oklch(0.7 0.16 27);
+  --ds-color-danger-soft: oklch(0.3 0.06 27);
+  --ds-color-on-danger: oklch(0.2 0 0);
+  --ds-color-focus: #93c5fd;
+  --ds-color-overlay: rgb(0 0 0 / 0.7);
+  --ds-shadow-popover: 0 8px 24px rgb(0 0 0 / 0.6);
+  --ds-shadow-tooltip: 0 4px 12px rgb(0 0 0 / 0.5);
+  --ds-color-accent: oklch(0.98 0 0);
+  --ds-color-accent-hover: oklch(1 0 0);
+  --ds-color-accent-soft: oklch(0.27 0 0);
+  --ds-color-accent-text: oklch(0.98 0 0);
+  --ds-color-on-accent: oklch(0.2 0 0);
   color-scheme: dark;
 }

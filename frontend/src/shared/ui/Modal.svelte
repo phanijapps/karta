@@ -27,7 +27,7 @@
 
 <style>
   dialog { padding: 0; color: var(--ds-color-text); background: var(--ds-color-background); border: 1px solid var(--ds-color-border); max-width: none; max-height: none; overflow: hidden; }
-  dialog::backdrop { background: #0008; }
+  dialog::backdrop { background: var(--ds-color-overlay); }
   .settings { width: calc(100vw - 4rem); height: calc(100dvh - 4rem); margin: auto; border-radius: var(--ds-radius-dialog); }
   .modal-body { height: 100%; min-height: 0; }
   .left, .right { width: min(300px, calc(100vw - 2rem)); height: 100dvh; margin: 0; }

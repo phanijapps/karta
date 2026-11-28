@@ -1,7 +1,7 @@
 # Session Handoff — Karta, 2026-11-28 (next: ui-preferences, then rail-peek / desktop)
 
 > Written at the end of the 2026-11-28 session that implemented and
-> archived `workspace-panels`. Everything the next session needs to continue
+> archived `workspace-panels` AND `workspace-themes`. Everything the next session needs to continue
 > cold. Delete after reading. Decision records:
 > `docs/architecture/run-quality-research.md` (§8 = the context budget as
 > landed), `docs/architecture/intent-analysis-enhancement-plan.md` (the
@@ -9,12 +9,12 @@
 
 ## 1. Where everything stands
 
-**No active OpenSpec change.** Eleven changes archived since the 11-26
-handoff; `workspace-panels` is the newest
-(`openspec/changes/archive/2026-11-28-workspace-panels/` — proposal, design,
-tasks, findings G1–G5, signoff with the gate history, four evidence
+**No active OpenSpec change.** Twelve changes archived since the 11-26
+handoff; the two newest are `workspace-panels` and `workspace-themes`
+(`openspec/changes/archive/2026-11-28-{workspace-panels,workspace-themes}/`
+— proposal, design, tasks, findings with the gate rounds, signoff, evidence
 screenshots). `origin/feature/provider-plane-and-model-catalog` is at
-`6dd7638` + this session's commit (NOT pushed — the operator pushes).
+`6dd7638` + this session's commits (NOT pushed — the operator pushes).
 
 What this session shipped — **`workspace-panels`** (frontend only, no
 contract change):
@@ -46,6 +46,33 @@ contract change):
   `docs/architecture/frontend-shell.md`, `docs/product/product-context.md`,
   `frontend/AGENTS.md` updated to the live shell.
 
+What this session also shipped — **`workspace-themes`** (frontend only):
+- **A measured three-tier token system** — `shared/styles/palette.ts`
+  (OKLCH maths, WCAG contrast, colour identity) + `shared/styles/themes.ts`
+  (the registry: Graphite default, Violet, Amber, Teal, High Contrast;
+  neutral ramp + accent per theme, shared status ramps; `resolved()` maps
+  roles per theme × scheme; D-T6: primary = ink for Graphite/HC, the accent
+  otherwise). `tokens.css` = Graphite's resolved map for first paint,
+  kept equal to the registry by a test. **Every literal colour is gone**
+  (180 → roles; `tests/unit/no-literal-colours.test.ts` fails the suite on
+  hex/`rgb()`/`oklch()`/named colours outside the three tier-1 files).
+  `palette.test.ts` measures every semantic pair per theme × scheme (AA;
+  HC 7:1; accents ≥ 15° from the status hues). Text uses `*-text` roles;
+  graphic roles are for glyphs/borders/fills only.
+- **Appearance** — `app/appearance.svelte.ts` (theme + System/Light/Dark;
+  writes the registry onto `<html>` before paint; `meta[theme-color]`);
+  Settings → Appearance is the FIRST section (an APG radio-group picker with
+  live swatches, all four arrows, Home/End, instant apply, reset); the
+  header sun/moon flips the shown variant and makes it explicit. **In
+  memory until `ui-preferences`.**
+- Tests: `pnpm test` = 47 unit + 153 Playwright (15 in
+  `tests/workspace-themes.spec.ts`: the axe matrix audits SEVEN states per
+  theme × scheme — Settings on Appearance, Providers/MCP unreachable, a
+  `.form-error`, the populated shell, hovered controls — plus System/
+  toggle/reset/theme-color/reload and 320 px/200 %). Evidence: 20
+  screenshots in the archived change. Specs that relied on Providers being
+  the default Settings section now click it.
+
 ## 2. Operator decisions (binding)
 
 Product/engine unchanged (analyst = one validated decision; sub-agents share
@@ -60,11 +87,13 @@ shared stream; global tab preference; `aria-expanded` = expanded or drawer.
 
 ## 3. Open items (prioritized)
 
-1. **`ui-preferences`** — daemon-owned layout persistence (`~/.zbot/config/
-   ui.yaml`, `GET/PUT /api/ui/preferences`, contract-first,
-   `CONTRACT_CHANGE=1`); re-word the desktop-shell offline scenario to "the
-   SHELL writes no browser storage". The layout store's preferred state is
-   the thing to persist (`layout.left/right`).
+1. **`ui-preferences`** — daemon-owned persistence of `{ layout, appearance:
+   { theme, scheme } }` (`~/.zbot/config/ui.yaml`, `GET/PUT
+   /api/ui/preferences`, contract-first, `CONTRACT_CHANGE=1`); re-word the
+   desktop-shell offline scenario to "the SHELL writes no browser storage".
+   The stores' preferred state is the thing to persist (`layout.left/right`
+   in `app/layout.svelte.ts`; `appearance.theme/scheme` in
+   `app/appearance.svelte.ts` — the store already has the shape).
 2. **The decision-identity contract follow-up** (workspace-panels signoff
    §6): `SessionState.intent_analysis_event = { id, execution_id,
    timestamp }`; then the client compares identities directly and the
@@ -89,11 +118,20 @@ shared stream; global tab preference; `aria-expanded` = expanded or drawer.
   The backend budget gate is machine-qualified and load-sensitive. Restart:
   `cd backend && setsid nohup env CGO_ENABLED=1 ~/go/bin/air -c .air.toml
   > /tmp/air.log 2>&1 < /dev/null &` and `cd frontend && setsid nohup pnpm
-  dev > /tmp/vite.log 2>&1 < /dev/null &`. **The stack is RUNNING now**
-  (zbotd :8787 via air, vite :9245) — stop it before `task verify`.
+  dev > /tmp/vite.log 2>&1 < /dev/null &`. **The stack is STOPPED now**
+  (stopped for `task verify`).
 - `backend/zbotd` is a TRACKED 40 MB build artifact: never commit a rebuild.
 - **Stage explicitly** — never `git add -A`. Push when the operator says.
-- Frontend: `pnpm test` runs `node --test tests/unit/*.test.ts` first —
+- Frontend: colours are a three-tier system — primitives ONLY in
+  `shared/styles/themes.ts`, roles (`--ds-color-*`) in components, text on
+  `*-text` roles; `tests/unit/no-literal-colours.test.ts` fails the suite
+  on any literal (hex, rgb(), oklch(), named colours in values). A new
+  colour is a new ROLE in the registry (+ a measured pair in
+  `palette.test.ts`), never a value in a component. Playwright specs must
+  mock the ward roster (`/api/wards`, `/api/sessions`) themselves — a spec
+  that leans on the running daemon passes locally and fails under
+  `task verify` (stack stopped).
+- `pnpm test` runs `node --test tests/unit/*.test.ts` first —
   erasable TypeScript only (no parameter properties/enums; Node's type
   stripping). Playwright matches routes in REVERSE registration order (the
   catch-all goes FIRST). Never give a class a Tailwind utility's name
@@ -123,6 +161,8 @@ shared stream; global tab preference; `aria-expanded` = expanded or drawer.
 openspec/changes/archive/2026-11-28-workspace-panels/{proposal,design,tasks,findings,signoff}.md + evidence/*.png
 frontend/src/app/{layout-rules.ts,layout.svelte.ts,App,Sidebar,ContextPanel}.svelte/.ts   # the shell
 frontend/src/shared/ui/{SplitHandle,ResizeMenu}.svelte, sizing.ts                          # the resize primitives
+frontend/src/shared/styles/{tokens.css,palette.ts,themes.ts}; frontend/src/app/appearance.svelte.ts   # the theme system
+frontend/src/features/settings/Appearance.svelte; frontend/tests/workspace-themes.spec.ts; tests/unit/{palette,no-literal-colours,tokens-fallback}.test.ts
 frontend/src/entities/session/session.svelte.ts   # the shared timeline + decision ordering (beginRun/analysisEpoch/analysisAt)
 frontend/src/shared/sse/{timeline.svelte.ts,recent-ids.ts}   # bounded dedupe, replay buffer, onFrame
 frontend/tests/{workspace-panels.spec.ts,unit/*.test.ts}; frontend/tests/_live/workspace-shots.mjs
@@ -139,10 +179,12 @@ session: what shipped (workspace-panels — the layout model, the panels,
 the shared session stream), the binding decisions, the open items, the
 house rules, and the file map.
 
-Then propose `ui-preferences` (openspec propose): daemon-owned layout
-persistence — ~/.zbot/config/ui.yaml, GET/PUT /api/ui/preferences,
-contract-first (CONTRACT_CHANGE=1, task codegen), persisting the layout
-store's preferred state (frontend/src/app/layout.svelte.ts); re-word the
+Then propose `ui-preferences` (openspec propose): daemon-owned
+persistence of the layout AND appearance preferences —
+~/.zbot/config/ui.yaml, GET/PUT /api/ui/preferences, contract-first
+(CONTRACT_CHANGE=1, task codegen), persisting the layout store's preferred
+state (frontend/src/app/layout.svelte.ts) and the appearance store's
+theme/scheme (frontend/src/app/appearance.svelte.ts); re-word the
 desktop-shell offline scenario to "the SHELL writes no browser storage".
 Fold in the decision-identity follow-up (SessionState.intent_analysis_event)
 if the operator agrees to one contract pass for both.

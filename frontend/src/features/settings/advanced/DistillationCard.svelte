@@ -100,8 +100,8 @@
       <p class="muted">No models available. Configure a provider and refresh its catalog in the Providers section.</p>
     {/if}
     <p class="muted" style="font-size:var(--ds-font-nav)">Prompt managed in <code>~/.zbot/config/distillation.json</code></p>
-    {#if error}<p class="muted" role="alert" style="color:var(--ds-color-danger)">{error}</p>{/if}
-    {#if saved}<p class="muted" role="status" style="color:var(--ds-color-success)">Saved — the next distillation pass uses these settings.</p>{/if}
+    {#if error}<p class="muted" role="alert" style="color:var(--ds-color-danger-text)">{error}</p>{/if}
+    {#if saved}<p class="muted" role="status" style="color:var(--ds-color-success-text)">Saved — the next distillation pass uses these settings.</p>{/if}
     <div class="actions">
       <button class="primary" onclick={() => void save()} disabled={saving || !provider || !model || (!dirty && !saved)}>Save changes</button>
       {#if dirty}<button class="secondary" onclick={() => void load()}>Discard</button>{/if}

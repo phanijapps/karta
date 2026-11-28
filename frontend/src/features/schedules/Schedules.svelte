@@ -175,22 +175,22 @@
   .page-head h1 { margin: 0; font-size: 1.4rem; }
   .empty { text-align: center; padding: 3rem 1rem; display: grid; gap: .5rem; justify-items: center; }
   .sched-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
-  .sched-card { border: 1px solid var(--border, #333); border-radius: 10px; padding: .9rem 1rem; display: grid; gap: .45rem; position: relative; }
+  .sched-card { border: 1px solid var(--ds-color-border); border-radius: 10px; padding: .9rem 1rem; display: grid; gap: .45rem; position: relative; }
   .sched-head { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
-  .expr { font-size: .78rem; padding: .1rem .45rem; border-radius: 6px; background: var(--bg-inset, #1c1c1c); }
+  .expr { font-size: .78rem; padding: .1rem .45rem; border-radius: 6px; background: var(--ds-color-field); }
   .goal { margin: 0; }
   .sched-meta { display: flex; gap: 1.5rem; flex-wrap: wrap; margin: 0; font-size: .85rem; }
   .sched-meta div { display: grid; gap: .1rem; }
-  .sched-meta dt { color: var(--tx-muted, #888); font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; }
+  .sched-meta dt { color: var(--ds-color-muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; }
   .sched-meta dd { margin: 0; }
   .sched-actions { position: absolute; top: .6rem; right: .7rem; display: flex; gap: .25rem; }
-  .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: grid; place-items: center; z-index: 50; }
-  .modal { background: var(--bg-panel, #1a1a1a); border: 1px solid var(--border, #333); border-radius: 12px; padding: 1.25rem 1.5rem; width: min(34rem, 92vw); max-height: 88vh; overflow-y: auto; display: grid; gap: .75rem; }
+  .modal-backdrop { position: fixed; inset: 0; background: var(--ds-color-overlay); display: grid; place-items: center; z-index: 50; }
+  .modal { background: var(--ds-color-surface); border: 1px solid var(--ds-color-border); border-radius: 12px; padding: 1.25rem 1.5rem; width: min(34rem, 92vw); max-height: 88vh; overflow-y: auto; display: grid; gap: .75rem; }
   .modal h2 { margin: 0; font-size: 1.1rem; }
   .modal form { display: grid; gap: .6rem; }
   .modal label { display: grid; gap: .25rem; font-size: .85rem; }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
   .help { font-size: .75rem; margin: -.3rem 0 0; }
-  .form-error { display: flex; gap: .4rem; align-items: center; color: var(--tx-danger, #e5484d); margin: 0; font-size: .85rem; }
+  .form-error { display: flex; gap: .4rem; align-items: center; color: var(--ds-color-danger-text); margin: 0; font-size: .85rem; }
   .form-actions { display: flex; justify-content: flex-end; gap: .5rem; }
 </style>

@@ -68,6 +68,7 @@ test('settings refresh action updates the catalog the picker reads', async ({ pa
   await expect(page.getByRole('combobox', { name: 'Header model' })).toContainText('old-model');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
+  await dialog.getByRole('button', { name: 'Providers', exact: true }).click(); // Appearance is the default section
   await dialog.getByRole('button', { name: 'Refresh models' }).click();
   await page.getByRole('heading', { name: /Connection OK — models \(1\)/ }).waitFor();
   await page.keyboard.press('Escape');
@@ -108,6 +109,7 @@ test('stale selection clears when a refresh removes the model', async ({ page })
   const header = page.getByRole('combobox', { name: 'Header model' });
   await header.selectOption('ollama/old-model');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Providers', exact: true }).click();
   await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Refresh models' }).click();
   await page.keyboard.press('Escape');
   // The removed model's selection clears to the placeholder, not a
@@ -130,6 +132,7 @@ test('refresh typed failure renders guidance and keeps the catalog', async ({ pa
   await page.goto('/');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
+  await dialog.getByRole('button', { name: 'Providers', exact: true }).click(); // Appearance is the default section
   await dialog.getByRole('button', { name: 'Refresh models' }).click();
   await expect(dialog.getByRole('heading', { name: 'Connection failed' })).toBeVisible();
   await expect(dialog.getByText(/Could not reach the provider/)).toBeVisible();

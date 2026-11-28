@@ -281,8 +281,8 @@
    * inset accent stripe instead (opaque, contrast-safe). */
   .session.active { background: var(--ds-color-hover); box-shadow: inset 2px 0 0 var(--ds-color-primary); }
   .icon { position: relative; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0; background: var(--ds-color-hover); border: 1px solid var(--ds-color-border); color: var(--ds-color-muted); }
-  .icon.ward { color: var(--ds-color-success, #22c55e); border-color: color-mix(in oklch, var(--ds-color-success, #22c55e) 25%, transparent); }
-  .icon.research { color: var(--ds-color-primary, #6366f1); border-color: color-mix(in oklch, var(--ds-color-primary, #6366f1) 25%, transparent); }
+  .icon.ward { color: var(--ds-color-success); border-color: color-mix(in oklch, var(--ds-color-success) 25%, transparent); }
+  .icon.research { color: var(--ds-color-accent); border-color: color-mix(in oklch, var(--ds-color-accent) 25%, transparent); }
   .meta { display: grid; gap: 1px; min-width: 0; flex: 1; }
   .name { font-size: 0.82rem; font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .sub { font-size: 0.68rem; color: var(--ds-color-muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -290,12 +290,12 @@
   .ward-row .chev { flex-shrink: 0; color: var(--ds-color-muted); font-size: .7rem; }
   /* A running ward: a STATIC marker (WCAG 2.2.2) — nothing blinks; the
    * name "working" is the status for assistive technology. */
-  .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ds-color-success, #22c55e); flex-shrink: 0; }
+  .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ds-color-success); flex-shrink: 0; }
   .ward-sessions { display: grid; gap: 2px; margin: 0 0 .15rem 1.05rem; padding: 0 0 0 .35rem; list-style: none; border-left: 1px solid var(--ds-color-border); }
   .session.child { min-height: 32px; padding: .25rem .5rem; }
   .session.child .name { font-size: .78rem; }
   .session.child .sub { font-size: .62rem; }
-  .new-research { display: inline-flex; align-items: center; justify-content: center; gap: var(--ds-space-2); margin: var(--ds-space-2); padding: var(--ds-space-2); min-height: 36px; border-radius: 8px; border: 1px solid color-mix(in oklch, var(--ds-color-primary, #6366f1) 50%, transparent); background: color-mix(in oklch, var(--ds-color-primary, #6366f1) 12%, transparent); color: var(--ds-color-primary, #6366f1); font-size: 0.8rem; font-weight: 500; cursor: pointer; }
+  .new-research { display: inline-flex; align-items: center; justify-content: center; gap: var(--ds-space-2); margin: var(--ds-space-2); padding: var(--ds-space-2); min-height: 36px; border-radius: 8px; border: 1px solid var(--ds-color-accent); background: var(--ds-color-accent-soft); color: var(--ds-color-accent-text); font-size: 0.8rem; font-weight: 500; cursor: pointer; }
   .nav-footer { display: grid; gap: var(--ds-space-1); padding-top: var(--ds-space-2); border-top: 1px solid var(--ds-color-border); }
   .nav-row { display: flex; align-items: center; gap: var(--ds-space-3); padding: var(--ds-space-2); width: 100%; text-align: left; min-height: 36px; font-weight: 500; color: var(--ds-color-muted); }
   .nav-row span, .session .meta { flex: 1; }
@@ -303,7 +303,7 @@
   @media (hover: hover) {
     .session:hover { background: var(--ds-color-hover); }
     .nav-row:hover { background: var(--ds-color-hover); color: var(--ds-color-text); }
-    .new-research:hover { background: var(--ds-color-primary, #6366f1); color: var(--ds-color-on-primary, #fff); }
+    .new-research:hover { background: var(--ds-color-accent); color: var(--ds-color-on-accent); }
   }
   .new-research:disabled { opacity: 0.5; cursor: wait; }
 
@@ -319,5 +319,5 @@
   .rail .icon { width: 24px; height: 24px; border-radius: 6px; }
   .rail .live-dot.badge { position: absolute; right: -3px; bottom: -3px; width: 8px; height: 8px; border: 2px solid var(--ds-color-sidebar); }
   /* The rail tooltip: fixed (the list scrolls and clips); hoverable but never focusable. */
-  .rail-tip { position: fixed; transform: translateY(-50%); z-index: 20; cursor: default; max-width: min(20rem, 60vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--ds-color-border); background: var(--ds-color-surface); color: var(--ds-color-text); font-size: 0.75rem; box-shadow: 0 4px 12px rgb(0 0 0 / .18); }
+  .rail-tip { position: fixed; transform: translateY(-50%); z-index: 20; cursor: default; max-width: min(20rem, 60vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--ds-color-border); background: var(--ds-color-surface); color: var(--ds-color-text); font-size: 0.75rem; box-shadow: var(--ds-shadow-tooltip); }
 </style>

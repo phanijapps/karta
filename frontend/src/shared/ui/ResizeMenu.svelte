@@ -47,6 +47,6 @@
 
 <style>
   .resize-menu { position: relative; display: inline-flex; }
-  .resize-pop { position: absolute; top: calc(100% + 4px); right: 0; z-index: 20; display: grid; min-width: 9rem; padding: 4px; border: 1px solid var(--ds-color-border); border-radius: 8px; background: var(--ds-color-surface); color: var(--ds-color-text); box-shadow: 0 8px 24px rgb(0 0 0 / .25); }
+  .resize-pop { position: absolute; top: calc(100% + 4px); right: 0; z-index: 20; display: grid; min-width: 9rem; padding: 4px; border: 1px solid var(--ds-color-border); border-radius: 8px; background: var(--ds-color-surface); color: var(--ds-color-text); box-shadow: var(--ds-shadow-popover); }
   .resize-pop button { text-align: left; padding: 6px 10px; min-height: 32px; border-radius: 6px; font-size: 0.8125rem; white-space: nowrap; }
 </style>

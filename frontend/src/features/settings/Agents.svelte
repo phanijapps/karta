@@ -60,12 +60,12 @@ You research assigned tasks…</code></pre>
   .empty { text-align: center; padding: 2rem 1rem; display: grid; gap: .5rem; justify-items: center; }
   .empty pre { text-align: left; max-width: 32rem; overflow-x: auto; }
   .agent-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
-  .agent-card { border: 1px solid var(--border, #333); border-radius: 10px; padding: .9rem 1rem; display: grid; gap: .4rem; }
+  .agent-card { border: 1px solid var(--ds-color-border); border-radius: 10px; padding: .9rem 1rem; display: grid; gap: .4rem; }
   .agent-head { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
-  .badge { font-size: .72rem; padding: .1rem .5rem; border-radius: 99px; border: 1px solid var(--border, #333); color: var(--tx-muted, #888); }
+  .badge { font-size: .72rem; padding: .1rem .5rem; border-radius: 99px; border: 1px solid var(--ds-color-border); color: var(--ds-color-muted); }
   .agent-meta { display: flex; gap: 1.5rem; flex-wrap: wrap; margin: 0; font-size: .85rem; }
   .agent-meta div { display: grid; gap: .1rem; }
-  .agent-meta dt { color: var(--tx-muted, #888); font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; }
+  .agent-meta dt { color: var(--ds-color-muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; }
   .agent-meta dd { margin: 0; }
-  .source { display: inline-flex; gap: .35rem; align-items: center; font-size: .75rem; color: var(--tx-muted, #888); margin: 0; }
+  .source { display: inline-flex; gap: .35rem; align-items: center; font-size: .75rem; color: var(--ds-color-muted); margin: 0; }
 </style>

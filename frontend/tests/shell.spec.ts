@@ -59,7 +59,9 @@ test('settings sections, drafts, reset, dismissal and keyboard trap', async ({ p
   await page.goto('/');
   const dialog = await settings(page);
   await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Appearance', exact: true })).toBeVisible(); // the default section
   // Providers is a live read-only view; drafts live in the fixture sections.
+  await dialog.getByRole('button', { name: 'Providers', exact: true }).click();
   await expect(page.getByText('Daemon unreachable.')).toBeVisible();
   await dialog.getByRole('button', { name: 'Advanced', exact: true }).click();
   const draftField = page.getByRole('textbox', { name: 'Server address' });
@@ -120,8 +122,8 @@ test('sidebars, placeholders, responsive transitions and keyboard dismissal', as
 
 for (const theme of ['dark', 'light'] as const) {
   test(`accessibility and visible targets in ${theme} theme`, async ({ page }) => {
-    // Deterministic offline daemon: Settings opens on the live Providers
-    // section, which must not depend on anything running locally.
+    // Settings opens on Appearance (static); the shell audit then also
+    // opens Settings — nothing in either may depend on a running daemon.
     await page.route((url) => url.pathname.startsWith('/api/'), (route) => route.abort());
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
     await mockChat(page);

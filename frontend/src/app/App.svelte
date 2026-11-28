@@ -12,6 +12,7 @@
   import SplitHandle from '../shared/ui/SplitHandle.svelte';
   import { createSessions } from '../entities/session/session.svelte';
   import { createLayout } from './layout.svelte';
+  import { createAppearance } from './appearance.svelte';
   import { gridTracks } from './layout-rules';
   import ModelPicker from '../shared/ui/ModelPicker.svelte';
   const sessions = createSessions();
@@ -26,9 +27,9 @@
   let settings = $state(false);
   let confirmClear = $state(false);
   let view = $state<'chat' | 'schedules' | 'wards'>('chat');
-  // Browser-only SPA (no SSR): read the preference synchronously so the
-  // first paint matches the user's scheme instead of flashing dark.
-  let theme = $state<'light' | 'dark'>(matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  // Browser-only SPA (no SSR): the appearance store reads the OS scheme
+  // synchronously so the first paint matches it instead of flashing.
+  const appearance = createAppearance();
   let main: HTMLElement;
   let workspace: HTMLElement;
   let leftToggle: HTMLButtonElement;
@@ -49,7 +50,6 @@
     observer.observe(root);
     return () => observer.disconnect();
   });
-  $effect(() => { document.documentElement.dataset.theme = theme; });
   /** Focus recovery (design.md): when a user action collapses or closes
    *  a docked panel that holds focus, focus moves to its header toggle
    *  once the DOM has updated. The drawers restore it themselves. */
@@ -111,7 +111,7 @@
     <header class="workspace-header">
       <button class="icon-button" bind:this={leftToggle!} onclick={onToggleLeft} aria-label="Toggle left sidebar" title={`Toggle left sidebar (${mod}B · ${shift}B hides)`} aria-expanded={layout.leftExpanded} aria-controls={layout.view.effLeft !== 'closed' ? 'left-sidebar' : undefined}><PanelLeft size={20} strokeWidth={1.5} /></button>
       <div class="header-model"><ModelPicker id="header-model" label="Header model" bind:value={sessions.model} /></div>
-      <div class="header-actions"><button class="icon-button" onclick={() => (confirmClear = true)} aria-label="Clear conversation" title="Clear conversation (deletes all messages)"><Trash2 size={18} strokeWidth={1.6} /></button><button class="icon-button" onclick={() => theme = theme === 'dark' ? 'light' : 'dark'} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>{#if theme === 'dark'}<Sun size={18} />{:else}<Moon size={18} />{/if}</button><button class="icon-button" bind:this={rightToggle!} onclick={onToggleRight} aria-label="Toggle right sidebar" title={`Toggle right sidebar (${mod}J)`} aria-expanded={layout.rightExpanded} aria-controls={layout.view.effRight !== 'closed' ? 'right-sidebar' : undefined}><PanelRight size={20} strokeWidth={1.5} /></button></div>
+      <div class="header-actions"><button class="icon-button" onclick={() => (confirmClear = true)} aria-label="Clear conversation" title="Clear conversation (deletes all messages)"><Trash2 size={18} strokeWidth={1.6} /></button><button class="icon-button" onclick={appearance.toggleScheme} aria-label={appearance.resolved === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>{#if appearance.resolved === 'dark'}<Sun size={18} />{:else}<Moon size={18} />{/if}</button><button class="icon-button" bind:this={rightToggle!} onclick={onToggleRight} aria-label="Toggle right sidebar" title={`Toggle right sidebar (${mod}J)`} aria-expanded={layout.rightExpanded} aria-controls={layout.view.effRight !== 'closed' ? 'right-sidebar' : undefined}><PanelRight size={20} strokeWidth={1.5} /></button></div>
     </header>
     <main id="workspace" bind:this={main!} tabindex="-1">
       {#if view === 'schedules'}<Schedules onopenSession={() => { view = 'chat'; }} />{:else if view === 'wards'}<Wards />{:else}<Chat {sessions} onresearch={layout.openRight} />{/if}
@@ -137,7 +137,7 @@
     </div>
   </div>
 {/if}
-{#if settings}<Settings onclose={() => settings = false} />{/if}
+{#if settings}<Settings {appearance} onclose={() => settings = false} />{/if}
 
 <style>
   /* The tracks come from the layout store (inline): 260/48/0 left, 320/0 right, the centre minmax(0, 1fr). */
@@ -154,11 +154,11 @@
   .drawer-content { height: 100%; }
   @media (max-width: 767px) { .workspace-header { padding: 0 var(--ds-space-2); } }
 
-  .form-backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.45); display: grid; place-items: center; z-index: 10; }
+  .form-backdrop { position: fixed; inset: 0; background: var(--ds-color-overlay); display: grid; place-items: center; z-index: 10; }
   .confirm-card { background: var(--ds-color-background); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-dialog); padding: var(--ds-space-6); width: min(24rem, 90vw); display: grid; gap: var(--ds-space-4); }
   .confirm-card h3 { font-size: 1.05rem; font-weight: 600; }
   .confirm-actions { display: flex; justify-content: flex-end; gap: var(--ds-space-2); }
   .confirm-actions button { padding: var(--ds-space-2) var(--ds-space-4); min-height: 36px; border-radius: var(--ds-radius-control); font-size: var(--ds-font-nav); cursor: pointer; }
   .cancel { border: 1px solid var(--ds-color-border); background: var(--ds-color-background); color: var(--ds-color-text); }
-  .danger { border: 1px solid #b3261e55; background: #b3261e; color: white; }
+  .danger { border: 1px solid var(--ds-color-danger-text); background: var(--ds-color-danger-text); color: var(--ds-color-on-danger); }
 </style>

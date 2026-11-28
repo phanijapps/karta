@@ -166,16 +166,16 @@
   .ward-open:hover, .ward-open:focus-visible { background: var(--ds-color-field); }
   .badge { display: inline-flex; align-items: center; gap: .25rem; font-size: .72rem; padding: .12rem .5rem; border-radius: 999px; border: 1px solid var(--ds-color-border); }
   .badge.archetype { text-transform: lowercase; }
-  .badge.lint-clean { color: var(--ds-color-success); }
-  .badge.lint-dirty { color: var(--ds-color-danger); }
+  .badge.lint-clean { color: var(--ds-color-success-text); }
+  .badge.lint-dirty { color: var(--ds-color-danger-text); }
   .canonical { display: inline-flex; align-items: center; gap: .3rem; color: var(--ds-color-muted); font-size: .85rem; margin-left: auto; }
   .ward-detail { border-top: 1px solid var(--ds-color-border); padding: .8rem 1rem 1rem; display: grid; gap: .5rem; }
   .ward-detail h3 { margin: .2rem 0 0; font-size: .85rem; text-transform: uppercase; letter-spacing: .04em; color: var(--ds-color-muted); }
   .findings { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; font-size: .85rem; }
   .findings li { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
   .findings code { font-size: .78rem; background: var(--ds-color-field); padding: .05rem .35rem; border-radius: 5px; }
-  .badge.finding { color: var(--ds-color-danger); }
-  .lint-ok { display: flex; align-items: center; gap: .35rem; color: var(--ds-color-success); }
+  .badge.finding { color: var(--ds-color-danger-text); }
+  .lint-ok { display: flex; align-items: center; gap: .35rem; color: var(--ds-color-success-text); }
   .layout { margin: 0; padding: .6rem .75rem; background: var(--ds-color-field); border-radius: 8px; font-size: .8rem; overflow-x: auto; }
   .small { font-size: .78rem; }
   .vault-path { margin: 0; }

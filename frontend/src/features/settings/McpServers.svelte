@@ -563,27 +563,27 @@
   small { display: block; font-size: 0.75rem; color: var(--ds-color-muted); }
   .pills { display: flex; gap: var(--ds-space-1); }
   .pill { font-size: 0.6875rem; font-weight: 500; color: var(--ds-color-muted); background: var(--ds-color-hover); border-radius: var(--ds-radius-pill); padding: 3px var(--ds-space-2); }
-  .pill.off { color: var(--ds-color-danger); background: var(--ds-color-danger-soft); }
+  .pill.off { color: var(--ds-color-danger-text); background: var(--ds-color-danger-soft); }
   .probe { display: grid; gap: var(--ds-space-2); border-top: 1px solid var(--ds-color-border); padding-top: var(--ds-space-4); }
   .probe-row { display: flex; align-items: center; gap: var(--ds-space-2); flex-wrap: wrap; font-size: 0.8125rem; }
   .probe-row p { width: 100%; margin: 0; font-size: 0.8125rem; }
   .status-dot { width: 8px; height: 8px; border-radius: var(--ds-radius-pill); background: var(--ds-color-muted); }
   .probe-row[data-status='ok'] .status-dot { background: var(--ds-color-success); }
   .probe-row[data-status='failed'] .status-dot { background: var(--ds-color-danger); }
-  .fail-reason { color: var(--ds-color-danger); font-weight: 500; font-size: 0.75rem; }
+  .fail-reason { color: var(--ds-color-danger-text); font-weight: 500; font-size: 0.75rem; }
   .tool-list { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); list-style: none; padding: 0; margin: 0; }
   .tool-list li { display: inline-flex; align-items: baseline; gap: var(--ds-space-2); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-control); padding: var(--ds-space-1) var(--ds-space-3); font-size: 0.8125rem; }
   .tool-list code { overflow-wrap: anywhere; }
   .tool-desc { color: var(--ds-color-muted); font-size: 0.75rem; }
 
   /* Dialog (add/edit) — the Providers modal pattern. */
-  .form-backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.45); display: grid; place-items: center; z-index: 5; padding: var(--ds-space-4); }
+  .form-backdrop { position: fixed; inset: 0; background: var(--ds-color-overlay); display: grid; place-items: center; z-index: 5; padding: var(--ds-space-4); }
   .dialog-card { background: var(--ds-color-background); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-dialog); padding: var(--ds-space-6); width: min(34rem, 100%); max-height: 90vh; overflow-y: auto; display: grid; gap: var(--ds-space-4); }
   .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-4); }
   .dialog-head h3 { font-size: 1.0625rem; font-weight: 600; }
   .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ds-space-1); background: var(--ds-color-field); border-radius: var(--ds-radius-control); padding: var(--ds-space-1); }
   .mode-switch button { padding: var(--ds-space-2); border-radius: calc(var(--ds-radius-control) - 2px); font-size: var(--ds-font-nav); font-weight: 500; color: var(--ds-color-muted); }
-  .mode-switch button.active { background: var(--ds-color-surface); color: var(--ds-color-text); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+  .mode-switch button.active { background: var(--ds-color-surface); color: var(--ds-color-text); box-shadow: var(--ds-shadow-tooltip); }
   .dialog-body { display: grid; gap: var(--ds-space-4); }
   .dialog-body label { font-size: 0.8125rem; color: var(--ds-color-muted); font-weight: 500; gap: var(--ds-space-2); }
   .dialog-body fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: var(--ds-space-2); }

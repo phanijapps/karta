@@ -195,8 +195,8 @@
       Advanced fields ({advanced() || 'reasoning_effort, deadline_seconds, max_attempts'}) live in <code>~/.zbot/config/intent-analysis.json</code>.
     </p>
 
-    {#if error}<p class="muted" role="alert" style="color:var(--ds-color-danger)">{error}</p>{/if}
-    {#if saved}<p class="muted" role="status" style="color:var(--ds-color-success)">Saved — the next research run analyzes with this model unless a ward's orchestrator model overrides it.</p>{/if}
+    {#if error}<p class="muted" role="alert" style="color:var(--ds-color-danger-text)">{error}</p>{/if}
+    {#if saved}<p class="muted" role="status" style="color:var(--ds-color-success-text)">Saved — the next research run analyzes with this model unless a ward's orchestrator model overrides it.</p>{/if}
     <div class="actions">
       <button class="primary" onclick={() => void save()} disabled={saving || !selected || (!dirty && !saved)}>Save changes</button>
       {#if dirty}<button class="secondary" onclick={() => void load()}>Discard</button>{/if}
@@ -281,8 +281,8 @@
   .test-title { display: flex; align-items: center; gap: var(--ds-space-2); margin: 0 0 var(--ds-space-1); font-size: 0.875rem; }
   .test-goal { display: flex; flex-direction: column; gap: var(--ds-space-1); margin: var(--ds-space-2) 0; font-size: 0.8125rem; color: var(--ds-color-muted); font-weight: 500; }
   .test-result { margin-top: var(--ds-space-3); }
-  .test-status { font-weight: 600; margin: 0 0 var(--ds-space-2); color: var(--ds-color-success); }
-  .test-status.failed { color: var(--ds-color-danger); }
+  .test-status { font-weight: 600; margin: 0 0 var(--ds-space-2); color: var(--ds-color-success-text); }
+  .test-status.failed { color: var(--ds-color-danger-text); }
   .test-meta { display: grid; grid-template-columns: max-content 1fr; gap: var(--ds-space-1) var(--ds-space-4); margin: 0; font-size: 0.8125rem; }
   .test-meta dt { color: var(--ds-color-muted); }
   .test-meta dd { margin: 0; }

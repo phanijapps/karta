@@ -67,16 +67,15 @@ backdrop), `shadow`, `on-accent-muted`.
 semantics only. Svelte-scoped styles get theirs on the component root.
 
 **Registry + generator (D-T3):** `shared/styles/themes.ts` holds the
-themes — `{ id, label, neutral: { hue, chroma }, accent: { hue, chroma } }`
-— and `palette.ts` derives each ramp in OKLCH (one hue end to end,
-vividness peaking mid-ramp, finer steps at the light end) and maps roles per
-scheme. `applyAppearance(root, theme, scheme)` writes the `--t-*` values on
-`document.documentElement` and sets `data-theme`/`data-scheme` (the CSS
-keeps Graphite's primitives inline in `:root` as the first-paint defaults).
-One source of truth, no generated file to drift, and the SAME module feeds
-the unit tests. (Alternative, not recommended: a `pnpm tokens:gen` step that
-emits `[data-theme='x'] { … }` blocks from the registry — correct, but a
-build artefact to keep in sync.)
+themes — `{ id, label, neutral: { hue, chroma }, accent: … }` — and maps
+roles per scheme; `palette.ts` holds the OKLCH maths (ramp steps at fixed
+lightness with the theme's hue and chroma held end to end, sRGB conversion,
+contrast). `applyColours(root, theme, scheme)` writes the resolved `--ds-*`
+values on `document.documentElement`; the appearance store sets
+`data-theme`/`data-scheme` (the CSS keeps Graphite's resolved map inline in
+`:root` as the first-paint default). One source of truth, no generated file
+to drift, and the SAME module feeds the unit tests. See "Amendment at
+implementation" below for how the tiers are materialised.
 
 **The set (D-T2), worked numbers** (OKLCH L C H; the generator computes the
 steps; these are the anchors the contrast test pins):
@@ -138,6 +137,27 @@ becomes `var(--x)` (tokens always exist); `rgb(0 0 0 / .45)` → `overlay`;
 `#0008` → `overlay`; `#b3261e` → `danger`; `#fff` → `on-primary`/`text`.
 A grep gate lands in `tests/unit/` (or the backend-gates-style script): no
 literal colour outside `tokens.css`/`themes.ts`.
+
+## Amendment at implementation (D-T3, recorded 2026-11-28)
+
+The three tiers landed with a different materialisation than the sketch
+above, same properties:
+
+- **Tier 1, primitives** are the OKLCH anchors in `shared/styles/themes.ts`
+  — the neutral ramp's lightness steps, each theme's accent anchors, the
+  shared status ramps — not CSS custom properties (`--t-*` was dropped).
+- **Tier 2, semantics** is `resolved()`'s role map in the same module (the
+  single source): `applyColours` writes the resolved concrete `--ds-*`
+  values onto `<html>`. Putting the aliases in CSS as `var(--t-*)` would
+  have made TWO sources (the CSS alias block and the TS role map); the
+  implemented model has one, and `tokens.css` is a first-paint copy of
+  Graphite's resolved map, kept equal to the registry by
+  `tests/unit/tokens-fallback.test.ts` (channels + alpha, shadows as
+  strings).
+- **Tier 3, components** reference roles only; the gate test enforces it.
+
+What D-T3 asked for holds: one source of truth, testable under `node --test`,
+Graphite inline for first paint, no generated CSS file.
 
 ## Risks
 

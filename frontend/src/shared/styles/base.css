@@ -9,7 +9,7 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 @media (hover: hover) { button:hover:not(:disabled) { background-color: var(--ds-color-hover); } }
 button, input, select { border-radius: var(--ds-radius-control); }
 input, select, textarea { color: inherit; background: transparent; }
-input, select { border: 1px solid var(--ds-color-border); padding: var(--ds-space-2) var(--ds-space-3); min-height: 36px; width: 100%; }
+input, select { border: 1px solid var(--ds-color-border-strong); padding: var(--ds-space-2) var(--ds-space-3); min-height: 36px; width: 100%; }
 select option { background: var(--ds-color-surface); }
 label { display: grid; gap: var(--ds-space-2); }
 h1, h2, h3, p { margin: 0; }
@@ -26,7 +26,7 @@ svg { flex-shrink: 0; }
    app-shell classes (the sidebar's `primary` nav container, composer
    inputs, shell badges) are untouched. */
 .settings-content input, .settings-content select, .settings-content textarea {
-  background: var(--ds-color-field); border: 1px solid transparent;
+  background: var(--ds-color-field); border: 1px solid var(--ds-color-border-strong);
   padding: var(--ds-space-2) var(--ds-space-3); min-height: 36px; width: 100%;
 }
 .settings-content textarea { min-height: 0; resize: vertical; line-height: 1.6; }
@@ -46,9 +46,9 @@ svg { flex-shrink: 0; }
 .settings-content .primary:hover:not(:disabled) { background: var(--ds-color-primary-hover); }
 .settings-content .secondary { background: var(--ds-color-surface); border: 1px solid var(--ds-color-border); color: var(--ds-color-text); }
 .settings-content .secondary:hover:not(:disabled) { background: var(--ds-color-hover); }
-.settings-content .danger { background: transparent; border: 1px solid var(--ds-color-border); color: var(--ds-color-danger); }
+.settings-content .danger { background: transparent; border: 1px solid var(--ds-color-border-strong); color: var(--ds-color-danger-text); }
 .settings-content .danger:hover:not(:disabled) { background: var(--ds-color-danger-soft); border-color: transparent; }
-.settings-content .form-error { color: var(--ds-color-danger); font-size: 0.8125rem; }
+.settings-content .form-error { color: var(--ds-color-danger-text); font-size: 0.8125rem; }
 
 /* Small toggle switch (Open WebUI-style) — the native checkbox stays
    the labeled control; the track is presentational. */
@@ -100,8 +100,8 @@ svg { flex-shrink: 0; }
   padding: 0 var(--ds-space-4) var(--ds-space-4);
   border-top: 1px solid var(--ds-color-border);
 }
-.settings-content .badge.ok { color: var(--ds-color-success); background: transparent; border-color: var(--ds-color-success); }
-.settings-content .badge.warn { color: var(--ds-color-danger); background: var(--ds-color-danger-soft); border-color: transparent; }
+.settings-content .badge.ok { color: var(--ds-color-success-text); background: transparent; border-color: var(--ds-color-success); }
+.settings-content .badge.warn { color: var(--ds-color-danger-text); background: var(--ds-color-danger-soft); border-color: transparent; }
 .settings-content .kv {
   display: grid; grid-template-columns: minmax(140px, auto) 1fr;
   gap: var(--ds-space-2) var(--ds-space-6); font-size: var(--ds-font-control);
