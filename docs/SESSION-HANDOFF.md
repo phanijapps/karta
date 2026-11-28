@@ -1,7 +1,8 @@
-# Session Handoff — Karta, 2026-11-28 (next: rail-peek, then the desktop/ change)
+# Session Handoff — Karta, 2026-11-28 (evening) — rail-peek PROPOSED, awaiting D-R1–D-R7 + apply
 
-> Written at the end of the 2026-11-28 session that implemented and
-> archived `workspace-panels`, `workspace-themes` AND `ui-preferences`. Everything the next session needs to continue
+> Written at the end of the short session that followed the 2026-11-28
+> handoff: the budget gate was decided and landed, and `rail-peek` was
+> proposed and reviewed. Everything the next session needs to continue
 > cold. Delete after reading. Decision records:
 > `docs/architecture/run-quality-research.md` (§8 = the context budget as
 > landed), `docs/architecture/intent-analysis-enhancement-plan.md` (the
@@ -9,219 +10,181 @@
 
 ## 1. Where everything stands
 
-**No active OpenSpec change.** Thirteen changes archived since the 11-26
-handoff; the three newest are `workspace-panels`, `workspace-themes` and
-`ui-preferences`
-(`openspec/changes/archive/2026-11-28-{workspace-panels,workspace-themes,ui-preferences}/`
-— proposal, design, tasks, findings with the gate rounds, signoff).
-`origin/feature/provider-plane-and-model-catalog` is at `6dd7638` + this
-session's commits (NOT pushed — the operator pushes).
+**One active OpenSpec change — `rail-peek`, PROPOSED, nothing implemented**
+(`openspec/changes/rail-peek/`: proposal, design, specs/desktop-shell delta
+— 3 ADDED requirements, tasks, findings G1). `openspec validate rail-peek
+--strict` → valid. Decisions **D-R1–D-R7 are recommended, not yet taken**
+(design.md "Decisions"; tasks.md 0.1). `origin/feature/provider-plane-and-
+model-catalog` is at `6dd7638` + 14 unpushed commits (NOT pushed — the
+operator pushes). The dev stack is RUNNING (never stopped this session).
+The operator's own uncommitted edits — `.gitignore` (ignores
+`AGENTS.local.md`) and the `AGENTS.local.md` pointer line in `AGENTS.md` —
+were left unstaged on purpose.
 
-What this session shipped — **`workspace-panels`** (frontend only, no
-contract change):
-- **The layout model** — `app/layout-rules.ts` (pure sizing arithmetic,
-  11 unit tests under `node --test`) + `app/layout.svelte.ts` (the runes
-  store: preferred modes/widths, the transient drawer, the measured
-  viewport, the transition table). Left: expanded 200–480 · rail 48 (wards
-  only, overlaid running badge, hoverable tooltips) · hidden; right: docked
-  280–560 · closed; drawers below 768/1280. Separators
-  (`shared/ui/SplitHandle.svelte`, APG splitter) + click-only resize menus
-  (`shared/ui/ResizeMenu.svelte`, WCAG 2.5.7). Shortcuts ⌘/Ctrl+B,
-  ⇧⌘/Ctrl+Shift+B, ⌘/Ctrl+J (exact chords). Focus recovery to the header
-  toggles. A11y debt cleared (static indicators everywhere, APG tabs,
-  truthful rail; a pre-existing invisible "Collapse left sidebar" button
-  fixed — its `collapse` class was a Tailwind utility).
-- **One shared session stream** owned by `entities/session` (Chat and the
-  Context panel are views): the timeline bounds its dedupe
-  (`shared/sse/recent-ids.ts`), buffers each connection's replay and
-  publishes at a quiet boundary (≤ 2 s), and feeds every frame to the
-  entity (`onFrame`), which applies terminal analysis decisions ordered by
-  event time; the state snapshot is watermarked by its request time less a
-  500 ms grace. **One accepted limitation with a contract-first follow-up**
-  (signoff §6): the state response does not name its terminal event
-  (`SessionState.intent_analysis_event = { id, execution_id, timestamp }`
-  would close it). Ten reviewer rounds proved the contract is the place.
-- Tests: `pnpm test` = 15 unit + 138 Playwright (29 in
-  `tests/workspace-panels.spec.ts`, incl. a fake-`EventSource` harness that
-  drives replayed/live frames and held state responses). Docs:
-  `docs/architecture/frontend-shell.md`, `docs/product/product-context.md`,
-  `frontend/AGENTS.md` updated to the live shell.
+What this session landed:
 
-What this session also shipped — **`workspace-themes`** (frontend only):
-- **A measured three-tier token system** — `shared/styles/palette.ts`
-  (OKLCH maths, WCAG contrast, colour identity) + `shared/styles/themes.ts`
-  (the registry: Graphite default, Violet, Amber, Teal, High Contrast;
-  neutral ramp + accent per theme, shared status ramps; `resolved()` maps
-  roles per theme × scheme; D-T6: primary = ink for Graphite/HC, the accent
-  otherwise). `tokens.css` = Graphite's resolved map for first paint,
-  kept equal to the registry by a test. **Every literal colour is gone**
-  (180 → roles; `tests/unit/no-literal-colours.test.ts` fails the suite on
-  hex/`rgb()`/`oklch()`/named colours outside the three tier-1 files).
-  `palette.test.ts` measures every semantic pair per theme × scheme (AA;
-  HC 7:1; accents ≥ 15° from the status hues). Text uses `*-text` roles;
-  graphic roles are for glyphs/borders/fills only.
-- **Appearance** — `app/appearance.svelte.ts` (theme + System/Light/Dark;
-  writes the registry onto `<html>` before paint; `meta[theme-color]`);
-  Settings → Appearance is the FIRST section (an APG radio-group picker with
-  live swatches, all four arrows, Home/End, instant apply, reset); the
-  header sun/moon flips the shown variant and makes it explicit. **In
-  memory until `ui-preferences`.**
-- Tests: `pnpm test` = 47 unit + 153 Playwright (15 in
-  `tests/workspace-themes.spec.ts`: the axe matrix audits SEVEN states per
-  theme × scheme — Settings on Appearance, Providers/MCP unreachable, a
-  `.form-error`, the populated shell, hovered controls — plus System/
-  toggle/reset/theme-color/reload and 320 px/200 %). Evidence: 20
-  screenshots in the archived change. Specs that relied on Providers being
-  the default Settings section now click it.
-
-What this session also shipped — **`ui-preferences`** (contract + daemon +
-shell):
-- **The daemon remembers the shell**: `~/.zbot/config/ui.yaml` (the
-  preferred layout + appearance, atomic, 0600) + `~/.zbot/config/ui.epoch`
-  (the write-order counter) behind `GET/PUT /api/ui/preferences` (contract
-  `UiPreferences`; `CONTRACT_CHANGE=1`; Go `internal/uiprefs` + a handler
-  pair; TS from the generated operation body). Write order is CLOCK-FREE
-  (nine reviewer rounds proved no wall-clock stamp can define "last write"):
-  GET reserves the page a monotonic `epoch`, PUT carries `(epoch, seq)`, the
-  daemon accepts only a greater pair (409 `stale_write`) — a page's own
-  writes keep their order (the pagehide flush beats an older PUT the daemon
-  already received) and a page loaded later always outranks an older page.
-  GET never writes the document (hand edits and broken files survive reads;
-  a malformed counter is a 500, never a silent reset). `SessionState.
-  intent_analysis_event` landed in the same pass — decisions order by
-  identity then nanosecond event time, no grace (the workspace-panels
-  residual is closed).
-- **The shell** (`app/preferences.svelte.ts`): loads once (explicit
-  `touched` sets — a toggle returned to its default is still the user's),
-  saves the PREFERRED state on change — trailing 400 ms debounce, coalesced
-  behind a PUT in flight, undone changes never sent, a reversal behind a PUT
-  still sent (also by the pagehide keepalive flush), failed PUTs silent,
-  offline nothing attempted. Operator doc:
-  `docs/development/ui-preferences.md`.
-- Tests: 50 unit, 165 Playwright (11 in `tests/ui-preferences.spec.ts`).
-  **Harness rule**: `tests/helpers.ts` gives every spec a hermetic
-  preferences daemon — the keepalive PUT is stubbed INSIDE the page
-  (Chromium's post-pagehide keepalive fetches bypass every network-level
-  route) — after the suite wrote test residue into the operator's real
-  `ui.yaml` through the dev proxy.
+- **The backend budget gate (rule 4.3) — DECIDED, 30 → 32 s** (`f93ebd1`).
+  Measured, not guessed: three warm runs 30.9 / 30.1 / 29.1 s (two FAILED
+  the 30 s line) with the stack idle; **`internal/uiprefs` costs this gate
+  14 ms** (0.014 s without `-race`, 1.035 s with) — and the gate runs
+  `go test` WITHOUT `-race`, so the previous handoff's "~1 s -race package
+  floor" diagnosis was wrong for this gate. What moved the number: the
+  suites that landed after the 30 s line — hook-runner (`internal/hook`
+  **1.063 s**, measured; a package the 28→30 raise never saw),
+  ui-preferences's handler tests (~0.2 s, its signoff), engine-adk-spine
+  — on a box with ±1 s variance (seven runs that day: 29.1–31.1 s).
+  `scripts/backend-gates.sh` carries the ledger (the lost 20→25 line
+  restored; the 30→32 entry names what moved the number; headroom 0.9 s
+  over the day's max; the next move if a quiet-box run exceeds 32 is
+  shedding fixed cost — `provider` 4.9 / `mcpclient` 4.8–5.4 / `wardtool`
+  4.2 s — not another raise). `docs/development/go-rules.md` 4.3 was
+  stale at **≤ 25 s** — synced to 32 and now states the gate's no-`-race`
+  condition (rule 3.1's race run is unbudgeted). Verified after the final
+  edit: `task budget:backend` OK (30.3 s), `task gates:backend` OK, codegen
+  zero drift.
+- **`rail-peek` — the proposal** (`55d3876`): a non-modal flyout from the
+  48 px ward rail, opened by **hover intent (400 ms)** or **→ from the
+  focused icon**; content = the expanded sidebar's own ward rows through a
+  shared `{#snippet}` + "Open in sidebar" (an empty ward: "Start its
+  warden" first); a row activates that session and **the rail stays a
+  rail**; transient by construction (no store, no `ui.yaml` write, no
+  request to open/close); APG: a hover with focusable content is a dialog
+  popup, never a tooltip — `aria-haspopup="dialog"`, `role="dialog"`, no
+  `aria-expanded` (D-U4's "never claims expanded" stands), no trap; the
+  text tooltip yields while open and **Escape dismisses both**; the
+  interaction table is a pure reducer (`app/rail-peek-rules.ts`,
+  `node --test` row by row); placement needs no measurement
+  (`peekPlace`). HTML `interestfor` rejected (Chrome 149 only — the Wails
+  WebViews). **Adversarial review G1 (zbot-reviewer)**: no P0, three P1
+  plan defects fixed before apply (Escape popped the tooltip back; "the 29
+  tests stay as written" was a timing bet → the tooltip spec steps time
+  with `page.clock`, assertions unchanged; the transience proof was
+  vacuous → assert the page-side stub counters) and 18 P2s dispositioned
+  in findings.md.
 
 ## 2. Operator decisions (binding)
 
-Product/engine unchanged (analyst = one validated decision; sub-agents share
-the root's tool plane; nested delegation off; the nudge opt-in; honesty
-contract upgrades unmodified copies; D1–D9 of engine-adk-spine;
-`compaction.summarizer: ollama/glm-5.3-flash:cloud` set).
-UI — **workspace-panels D-U1…D-U7 as implemented** (persistence now landed
-as `ui-preferences`; hover-peek → `rail-peek` after a soak; Wails chrome →
-the `desktop/` change; the shortcuts and the sizing policy as in design.md;
-rail = wards only; static live dots; one shared stream; global tab
-preference; `aria-expanded` = expanded or drawer), **workspace-themes
-D-T1–D-T6** (Graphite default + Violet/Amber/Teal/High Contrast; three-tier
-tokens; Appearance first; shared status colours; D-T3 materialised as the
-registry + `resolved()` — recorded as an amendment), **ui-preferences
-D-P1–D-P6 with D-P1 amended**: the clock-free `(epoch, seq)` write order
-(design.md "Amendment at implementation") — "last write wins" is defined by
-the daemon's reservation counter, never a clock.
+Unchanged: product/engine (analyst = one validated decision; sub-agents
+share the root's tool plane; nested delegation off; the nudge opt-in;
+honest-contract upgrades; D1–D9 of engine-adk-spine; `compaction.
+summarizer: ollama/glm-5.3-flash:cloud`); workspace-panels D-U1…D-U7;
+workspace-themes D-T1…D-T6; ui-preferences D-P1–D-P6 with the D-P1
+amendment (the clock-free `(epoch, seq)` write order).
+**Pending: rail-peek D-R1–D-R7 as recommended** (design.md) — scope =
+ward icons only; 400 ms hover intent + →, focus alone = tooltip; content
+= the expanded block + Open in sidebar; semantics as above; transient;
+placement right of the icon, hang-from-top / bottom-anchor under 160 px,
+width `LEFT.default`; code cut = reducer + `WardPeek.svelte` + the shared
+snippet + Sidebar wiring. Also the operator's call: **33 s** instead of 32
+if the budget gate still flakes on a quiet box (one constant; the ledger
+already records the data).
 
 ## 3. Open items (prioritized)
 
-1. **`rail-peek`** (hover/focus flyout from the rail, click + keyboard
-   equivalents), then the **`desktop/`** Wails shell change.
-2. **The `task verify` backend budget gate (rule 4.3, 30 s) is at its edge
-   and the operator owns the call**: `internal/uiprefs` adds ~1 s of
-   `-race` package floor (29.4 s on a quiet box, 30.1–30.8 s under ambient
-   load). Raise the constant by 1–2 s with a note in
-   `scripts/backend-gates.sh` (the ledger's pattern), or fold `uiprefs`
-   into an existing package. Three signoffs now record this.
-3. Small: the chat's analysis chip clips at the 360 px centre floor
-   (chat-surface follow-up); the 6 px separator's WCAG 2.5.8 status is not
-   machine-checked (axe tags exclude 2.2).
+1. **Take D-R1–D-R7 (or amend), record them in tasks.md 0.1 + design.md,
+   then `openspec apply rail-peek`** — tasks 1.1 → 5.2; the final gate
+   (reviewer sol, `task verify` with the stack stopped, archive + scenario
+   audit — ADDED only, nothing lost).
+2. Then the **`desktop/`** Wails shell change (window geometry, native
+   menu commands for the toggles, drag regions behind `shared/platform`).
+3. Small, carried: the chat's analysis chip clips at the 360 px centre
+   floor (chat-surface follow-up); the 6 px separator's WCAG 2.5.8 status
+   is not machine-checked (axe tags exclude 2.2); the budget gate's 0.9 s
+   headroom (see §1).
 4. Then: soak on `adk`, delete the legacy loop (closes F-26); S2
    `intent-contract-v2`, the routing sibling (D7–D9); the receipts regex
    false positive; the operator's `research-agent.example.md` `tools: []`.
 
 ## 4. House rules (learned the hard way, again)
 
-- `task verify` with the dev stack STOPPED (`for p in $(pgrep -f "[a]ir -c|
-  [t]mp/air/zbotd|[v]ite.js"); do kill $p; done`; `task` is `~/go/bin/task`).
-  The backend budget gate is machine-qualified and load-sensitive. Restart:
-  `cd backend && setsid nohup env CGO_ENABLED=1 ~/go/bin/air -c .air.toml
-  > /tmp/air.log 2>&1 < /dev/null &` and `cd frontend && setsid nohup pnpm
-  dev > /tmp/vite.log 2>&1 < /dev/null &`. **The stack is RUNNING now** (restarted after verify)
-  (stopped for `task verify`).
-- `backend/zbotd` is a TRACKED 40 MB build artifact: never commit a rebuild.
-- **Stage explicitly** — never `git add -A`. Push when the operator says.
+- **The budget gate runs WITHOUT `-race`** (`go test -count=1 ./...`);
+  `task test:backend` has `-race` and is unbudgeted. Attribute drift with
+  a per-package run — `go test -count=1 ./... | awk '/^ok/ {…}'` — never
+  from a signoff's guess. Its "ambient load" is the desktop (chrome,
+  ChatGPT, kwin), not the idle dev stack: a measurement with the stack
+  running is representative; `task verify` still runs with the stack
+  STOPPED (`for p in $(pgrep -f "[a]ir -c|[t]mp/air/zbotd|[v]ite.js"); do
+  kill $p; done`; restart: `cd backend && setsid nohup env CGO_ENABLED=1
+  ~/go/bin/air -c .air.toml > /tmp/air.log 2>&1 < /dev/null &` and
+  `cd frontend && setsid nohup pnpm dev > /tmp/vite.log 2>&1 < /dev/null &`).
+- **`scripts/backend-gates.sh` rule 5.3 calls bare `task`** — `~/go/bin`
+  must be on PATH or it fails with "task codegen itself failed" while
+  `task codegen` run by hand is fine (a false alarm; `PATH=$HOME/go/bin:
+  $PATH ~/go/bin/task gates:backend`).
+- **`openspec validate <name> --strict`** takes the name positionally (not
+  `--change`); strict fails on requirement text > 500 chars — move edge
+  cases into scenarios. Reviewers (`.pi/agents/zbot-reviewer.md`) are
+  read-only with NO shell: write diffs to `/tmp/*.diff`, cite current
+  files, and SUPPLY the command output they ask for (G1 asked for the
+  per-package timings and the post-edit budget runs).
+- **Playwright harness**: `tests/helpers.ts` stubs every
+  `/api/ui/preferences` PUT INSIDE the page (`window.__prefPuts`,
+  `window.__keepalivePuts`) — asserting the context route's `puts` is
+  empty is vacuous; assert the page-side counters. `page.clock.install()`
+  + `clock.runFor(ms)` steps timers deterministically — a paused clock
+  never fires a grace the test waits for. Playwright matches routes in
+  REVERSE registration order; specs mock `/api/wards`, `/api/sessions`
+  themselves (a spec leaning on the running daemon fails under verify).
+- **WKWebView (the Wails macOS shell) does not focus buttons on click** —
+  a transient surface's `focusout` must ignore `relatedTarget === null`
+  or it unmounts the button before its `click` fires; Chromium (the test
+  engine) cannot catch it — enforce by a reducer unit case.
+- **The rail exists only at ≥ 768 CSS px** (`LEFT.dockAt`): the 320 px /
+  200 % reflow cases have no rail (`#left-sidebar` count 0); the peek's
+  only narrow case is the 768 px window.
 - Frontend: colours are a three-tier system — primitives ONLY in
-  `shared/styles/themes.ts`, roles (`--ds-color-*`) in components, text on
-  `*-text` roles; `tests/unit/no-literal-colours.test.ts` fails the suite
-  on any literal (hex, rgb(), oklch(), named colours in values). A new
-  colour is a new ROLE in the registry (+ a measured pair in
-  `palette.test.ts`), never a value in a component. Playwright specs must
-  mock the ward roster (`/api/wards`, `/api/sessions`) themselves — a spec
-  that leans on the running daemon passes locally and fails under
-  `task verify` (stack stopped).
-- `pnpm test` runs `node --test tests/unit/*.test.ts` first —
-  erasable TypeScript only (no parameter properties/enums; Node's type
-  stripping). Playwright matches routes in REVERSE registration order (the
-  catch-all goes FIRST). Never give a class a Tailwind utility's name
-  (`collapse`, `hidden`, `container`…) — Tailwind 4 scans class attributes.
-  Reading an object `$derived` (`layout.view`) through an effect's callback
-  re-runs the effect on ANY change of that object — `untrack` the callback.
-  Measure a separator's box only after the 160 ms width transition settled
-  (poll the width). A route-mocked SSE body ends → the EventSource
-  RECONNECTS after ~3 s (the route is served again) — use it to deliver a
-  second batch, or the fake-`EventSource` harness for full control.
-- Reviewers are read-only, no git, no command runner: diffs to
-  `/tmp/*.diff`, cite current files, and SUPPLY command output when asked.
-  Gates: terra (backend/state) + sol (frontend); the final DoD pass catches
-  stale wording, counts, dead code and docs that contradict the code —
-  expect 2–3 passes. A reviewer chain that keeps finding deeper races is a
-  signal that the fix belongs in the contract — decide, record, stop.
-- `openspec archive -y` prints the "archived as" line; then audit the synced
-  specs' `### Requirement`/`#### Scenario` headers (MODIFIED deltas keep
-  every original scenario).
+  `shared/styles/themes.ts`, roles in components, text on `*-text` roles
+  (`tests/unit/no-literal-colours.test.ts`). `pnpm test` runs
+  `node --test tests/unit/*.test.ts` first (erasable TS only). Never give
+  a class a Tailwind utility's name. `untrack` an effect's callback that
+  reads an object `$derived`. Measure a separator's box after the 160 ms
+  transition. A route-mocked SSE body ends → the EventSource reconnects
+  after ~3 s; the fake-`EventSource` harness gives full control.
+- `backend/zbotd` is a TRACKED 40 MB build artifact: never commit a
+  rebuild. **Stage explicitly** — never `git add -A`. Push when the
+  operator says. Gates: terra (backend/state) + sol (frontend); the final
+  DoD pass catches stale wording and counts — expect 2–3 passes. A
+  reviewer chain that keeps finding deeper races is a signal the fix
+  belongs in the contract — decide, record, stop.
 - Live verification: `frontend/tests/_live/karta-live.mjs` (real run; costs
-  tokens) and `karta-shots.mjs`; `workspace-shots.mjs` (mocked, no run) for
-  the shell's evidence screenshots.
+  tokens), `karta-shots.mjs`, `workspace-shots.mjs` (mocked, no run).
 
 ## 5. Key files
 
 ```
-openspec/changes/archive/2026-11-28-workspace-panels/{proposal,design,tasks,findings,signoff}.md + evidence/*.png
-frontend/src/app/{layout-rules.ts,layout.svelte.ts,App,Sidebar,ContextPanel}.svelte/.ts   # the shell
-frontend/src/shared/ui/{SplitHandle,ResizeMenu}.svelte, sizing.ts                          # the resize primitives
-frontend/src/shared/styles/{tokens.css,palette.ts,themes.ts}; frontend/src/app/appearance.svelte.ts   # the theme system
-frontend/src/app/preferences.svelte.ts; backend/internal/uiprefs; backend/internal/server/ui_preferences_handlers.go; frontend/tests/helpers.ts; docs/development/ui-preferences.md   # the daemon-owned preferences
-frontend/src/features/settings/Appearance.svelte; frontend/tests/workspace-themes.spec.ts; tests/unit/{palette,no-literal-colours,tokens-fallback}.test.ts
-frontend/src/entities/session/session.svelte.ts   # the shared timeline + decision ordering (beginRun/analysisEpoch/analysisAt)
-frontend/src/shared/sse/{timeline.svelte.ts,recent-ids.ts}   # bounded dedupe, replay buffer, onFrame
-frontend/tests/{workspace-panels.spec.ts,unit/*.test.ts}; frontend/tests/_live/workspace-shots.mjs
+openspec/changes/rail-peek/{proposal,design,tasks,findings}.md + specs/desktop-shell/spec.md   # ACTIVE
+scripts/backend-gates.sh (--budget ledger); docs/development/go-rules.md 4.3                   # the gate, 32 s
+frontend/src/app/Sidebar.svelte (rail tooltip machinery :42–124, ward row :177–190, children :203–227)
+frontend/src/app/{layout-rules,layout.svelte,preferences.svelte,appearance}.ts; frontend/src/app/WardPeek.svelte  # the last one: to be created
+frontend/src/entities/session/session.svelte.ts (WardGroup :25–32, selectWard :300–316); frontend/tests/{helpers.ts,workspace-panels.spec.ts}
+openspec/changes/archive/2026-11-28-{workspace-panels,workspace-themes,ui-preferences}/          # the three shipped changes
+frontend/src/shared/styles/{tokens.css,palette.ts,themes.ts}; frontend/src/shared/ui/{SplitHandle,ResizeMenu}.svelte
 docs/architecture/frontend-shell.md; docs/product/product-context.md; frontend/AGENTS.md
-backend/internal/engine/eino/{adkrun,hooks,contextbudget,mw_*}.go; backend/internal/compaction; backend/internal/hooks
-docs/development/hooks.md; docs/architecture/run-quality-research.md §8
+backend/internal/engine/eino/{adkrun,hooks,contextbudget,mw_*}.go; backend/internal/compaction; backend/internal/hooks; backend/internal/uiprefs
 ```
 
 ## 6. Starter prompt (paste into the new session)
 
 ```
 Read docs/SESSION-HANDOFF.md first — it has everything from the last
-session: what shipped (three changes: workspace-panels — the layout model,
-the panels, the shared session stream; workspace-themes — the measured
-token system, five themes, Settings → Appearance; ui-preferences — the
-daemon-owned layout/appearance file behind GET/PUT /api/ui/preferences with
-the clock-free (epoch, seq) write order, plus SessionState.intent_analysis_event),
-the binding decisions, the open items, the house rules, and the file map.
+session: the budget gate DECIDED and landed (30 → 32 s, measured; NOT
+uiprefs — the gate runs without -race; go-rules 4.3 synced), and
+`rail-peek` PROPOSED and reviewed (openspec/changes/rail-peek — proposal,
+design with the interaction table as a pure reducer, a 3-requirement
+desktop-shell delta, tasks, findings G1), plus the binding decisions, the
+open items, the house rules, and the file map.
 
-First: decide the backend budget gate (rule 4.3, 30 s) — it is at its edge
-because `internal/uiprefs` adds ~1 s of -race package floor (signoff §4 of
-openspec/changes/archive/2026-11-28-ui-preferences/): raise it by 1–2 s
-with a note in scripts/backend-gates.sh, or fold the package.
+First: take the rail-peek decisions D-R1–D-R7 (design.md "Decisions") as
+recommended or amend them; record them in tasks.md 0.1 and design.md.
+Then `openspec apply rail-peek` and work tasks 1.1 → 5.2 in order (the
+reducer and its unit tests first; the tooltip spec gets page.clock with
+its assertions unchanged; prove transience through the page-side stub
+counters). Final gate: zbot-reviewer, `task verify` with the dev stack
+stopped, archive + scenario audit.
 
-Then propose `rail-peek` (openspec propose): a hover/focus flyout from the
-48px ward rail (click and keyboard equivalents — the rail's ward icon
-already expands + opens), after a soak on slice 1.
-
-Decisions already taken (workspace-panels D-U1…D-U7, workspace-themes
-D-T1–D-T6, ui-preferences D-P1–D-P6 with the D-P1 amendment) are not
-re-asked. Stage files explicitly — never `git add -A`. Push only when I say.
+Decisions already taken (D-U1…D-U7, D-T1…D-T6, D-P1–D-P6 + the D-P1
+amendment) are not re-asked. If the budget gate still flakes on a quiet
+box, 33 s is my call — otherwise shed fixed cost, don't raise again.
+Stage files explicitly — never `git add -A`; my .gitignore/AGENTS.md edits
+are mine to commit. Push only when I say.
 ```
