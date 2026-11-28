@@ -111,9 +111,19 @@ reviewer-only rules than that is aspiration).
    sanctioned harness pattern.
 
 4.3 The full backend suite has a warm-run wall-clock budget with a machine
-   qualifier (measured on this dev box: **≤ 25s** per-package sum — raised from 20s when add-chat-streaming added ~2s of tests and run variance (19.8–21.2s) made the old line flaky; budgets track measured reality, not aspiration; packages
-   over 5s are flagged and justified); budgets come from measurement, never
-   aspiration. **[gate]** (`task budget:backend` — runs the suite, parses
+   qualifier (measured on this dev box, **without -race** — rule 3.1's race
+   run is unbudgeted: **≤ 32s** per-package sum — the
+   ledger of raises lives with the constant in `scripts/backend-gates.sh`:
+   20→25 add-chat-streaming, 25→28 add-chat-modes, 28→30
+   ward-v2/harden-mcp/add-ward-hosting, 30→32 engine-adk-spine/hook-runner/
+   ui-preferences (the suites that landed after the 30s line put it ~1–3s
+   over the 28.2s baseline on a box with ±1s run variance: 30.9 / 30.1 /
+   29.1s in three consecutive warm runs, the first two over the line;
+   seven runs that day spanned 29.1–31.1s);
+   every raise followed a measurement, and the note names what moved the
+   number — a budget attributed to the wrong package hides the real
+   drift; packages over 5s are flagged and justified); budgets come from
+   measurement, never aspiration. **[gate]** (`task budget:backend` — runs the suite, parses
    timings, fails over budget; reports go version + hostname)
    *Why:* the suite is run after every task; a slow suite is a skipped suite.
 

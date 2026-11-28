@@ -13,7 +13,29 @@ cd "$(dirname "$0")/../backend"
 # Optional mode: --budget runs the suite and enforces rule 4.3's
 # measured warm-run budget (machine-qualified; constants below).
 if [[ "${1:-}" == "--budget" ]]; then
-  TOTAL_BUDGET=30   # seconds, warm run, this dev box (go-rules.md 4.3). Raised 25→28 with add-chat-modes (mode-branch tests ~2s); 28→30 with ward-v2/harden-mcp/add-ward-hosting (REAL-process tests: shell group-kill poll, spawned stdio MCP servers, symlink containment — ~2.5s of wall time that cannot shrink without losing the proofs). Observed 28.2s + variance headroom. Still gates regressions hard.
+  # Seconds, warm run, this dev box, WITHOUT -race (go-rules.md 4.3; rule 3.1's
+  # race run is unbudgeted). The ledger of raises:
+  #   20→25 add-chat-streaming (~2s of chat-stream tests; 19.8–21.2s variance
+  #     made the 20s line flaky);
+  #   25→28 add-chat-modes (mode-branch tests ~2s);
+  #   28→30 ward-v2/harden-mcp/add-ward-hosting (REAL-process tests: shell
+  #     group-kill poll, spawned stdio MCP servers, symlink containment —
+  #     ~2.5s that cannot shrink without losing the proofs; observed 28.2s);
+  #   30→32 engine-adk-spine + hook-runner + ui-preferences (2026-11-28): the
+  #     suites that landed after the 30s line — hook-runner (internal/hook
+  #     1.06s, measured; a package the 28→30 raise never saw),
+  #     ui-preferences's handler tests (~0.2s, its signoff), engine-adk-spine —
+  #     put the suite ~1–3s over the 28.2s baseline on a box with ±1s run
+  #     variance: 30.9 / 30.1 / 29.1s in three consecutive warm runs, the
+  #     first two over the line (seven runs that day spanned 29.1–31.1s).
+  #     NOT uiprefs: it costs this gate 14ms (1.035s with -race, 0.014s
+  #     without). mcpclient sits at 4.8–5.4s (the spawned-server proofs
+  #     justified above). Headroom is 0.9s over the observed max — less
+  #     than the 28→30 raise's 1.8s, which still failed twice: a quiet-box
+  #     run over 32 means the next move is shedding fixed cost (the three
+  #     ~4–5s packages), not another raise. A change that adds ≥0.9s
+  #     still fails.
+  TOTAL_BUDGET=32
   PER_PKG=5         # seconds; over this a package is flagged
   start=$(date +%s)
   out=$(CGO_ENABLED=1 go test -count=1 ./... 2>&1)
