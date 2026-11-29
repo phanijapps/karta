@@ -14,7 +14,7 @@
 `openspec/changes/archive/2026-11-29-memory-recall-embeddings/` (before
 it: `rename-khosha-alaya`, `rename-chitta-khosha`, `tui-observe`, the
 three parity changes). `origin/feature/provider-plane-and-model-catalog`
-is at `6dd7638` + **69 unpushed commits** (NOT pushed — the operator
+is at `6dd7638` + **67 unpushed commits** (NOT pushed — the operator
 pushes). The dev stack is RUNNING on the renamed daemon with the producer
 ON. `openspec validate --specs` 38/38.
 
@@ -402,5 +402,5 @@ Decisions already taken (D-U…, D-T…, D-P…, D-R…, D-C…, D-L…, D-M…,
 D-G…, D-N…, D-W…, D-T1–T6, D-K1–K8, D-A1–A8, D-MR1–3, D-E1–8) are not
 re-asked. Watch the budget gate: 28.7–28.9 s of 32 warm now; never raise
 the line; 33 s is my call. Stage files explicitly — never `git add -A`.
-Push only when I say (69 commits are waiting).
+Push only when I say (67 commits are waiting).
 ```
