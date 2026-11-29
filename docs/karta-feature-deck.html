@@ -138,7 +138,7 @@ OS keyring              <span class="c">provider credential VALUES only — neve
       <h3>Rules the whole system obeys</h3>
       <ul>
         <li><b>Contract-first</b>: the OpenAPI file is the single source of truth; Go server types and the TS client are generated from it (<code>task codegen</code>, zero drift).</li>
-        <li><b>Channel-agnostic core</>: no package under <code>backend/internal/</code> knows the UI, the CLI or the TUI.</li>
+        <li><b>Channel-agnostic core</b>: no package under <code>backend/internal/</code> knows the UI, the CLI or the TUI.</li>
         <li><b>Eventbus</b>: every agent step, delegation, tool call, hook decision and compaction emits a timeline event that persists and streams to every client.</li>
         <li><b>Loopback only</b>: the daemon binds <code>127.0.0.1</code>; an exposed bind without a token refuses mutations.</li>
       </ul>
