@@ -88,6 +88,34 @@ never an error. Tuning lives in `alaya.recall.*` config; the golden
 harness (`alaya/internal/recalleval`, `task test:alaya:recall`)
 gates recall-affecting changes with nDCG@10/MRR@10 floors.
 
+## The knowledge ontology (knowledge-ontology)
+
+- **Types are data**: `OntologyType` (id "kind:key", key, name,
+  definition, aliases, parent_key, status proposed|accepted|retired,
+  origin seed|legacy|proposal|user, revision) and `TypeProposal` (one per
+  type per session — the evidence); schema v5 in `ladybug/ontology_store.go`
+  + `ontology_write.go`. Never a table per learned type.
+- **The rules live in the service** (`ontology.go`, `ontology_proposals.go`):
+  typed writes resolve an accepted type by key, name or alias and refuse
+  anything else with the accepted list; refinement is narrow (an accepted
+  ancestor narrows to the named accepted descendant — never a sibling,
+  never bulk); proposals are evaluated with READS only (snake_case name,
+  bounded definition, accepted same-kind parent, acyclic, depth ≤ 3,
+  unique within the kind); a vote per distinct session matching name +
+  parent + definition; the third matching vote promotes within the
+  accepted cap (128; 64 pending); the operator's accept/retire carry
+  typed refusals (`*OntologyRefusal`).
+- **The distiller's single transaction** (`apply.go` + the driver's
+  `ApplyDistillation`): `prepareDistillation` does everything with reads
+  (an undeclared type is a `*domain.UndeclaredTypes` BEFORE any write;
+  observations prepared with an overlay of the entities about to exist),
+  the batch carries the registry writes, and the driver commits votes →
+  entities → observations → relationships (a dangling endpoint fails the
+  batch) → the marker, whole or not at all; ONE outcome event.
+- **Seeds**: the seven entity roots and ten relation roots with
+  definitions (`ontologyRoots`); legacy names register verbatim as
+  retired entries (frequency is not approval).
+
 ## The embedding producer (memory-recall-embeddings)
 
 - **Two artifacts under the home, fetched once by `zbotd --setup`** (the
