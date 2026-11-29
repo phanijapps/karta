@@ -90,9 +90,9 @@ func (d *Distiller) extract(ctx context.Context, settings Settings, prompt, inpu
 	if len(out.Relationships) > 20 {
 		out.Relationships = out.Relationships[:20]
 	}
-	if len(out.ProposedTypes) > domain.MaxProposalsPerSession {
-		out.ProposedTypes = out.ProposedTypes[:domain.MaxProposalsPerSession]
-	}
+	// ProposedTypes is NOT sliced: the service evaluates at most
+	// MaxProposalsPerSession and reports every excess one by name (G2b —
+	// a silent slice here hid the fourth from the operator)
 	return &out, nil
 }
 

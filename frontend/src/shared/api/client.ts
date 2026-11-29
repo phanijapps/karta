@@ -1066,24 +1066,53 @@ export class KnowledgeTypeRefused extends Error {
   }
 }
 
+// A daemon that requires its token: 401 (a configured token, none sent)
+// or 403 `token_required` (an exposed bind without one). The web client
+// sends no bearer by design — the card says so.
+export class KnowledgeTypeTokenRequired extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+
 // The decision runs through the shared transport (callOperation: BASE,
-// network → message, typed body); a 409 is the typed refusal, thrown.
-export async function decideKnowledgeType(id: string, body: { expected_revision: number; action: "accept" | "retire" }): Promise<KnowledgeType> {
-  const res = await callOperation(
+// network → message, typed body). Every answer is VALIDATED before it is
+// shown as success: a 200 must be a type row (an `id` of the right kind),
+// a 409 must carry a `code`, a 401/403 is the token refusal, anything
+// else is the daemon's message with its status.
+export type KnowledgeTypeDecisionResult =
+  | { ok: true; type: KnowledgeType }
+  | { ok: false; error: Error };
+
+export async function decideKnowledgeType(id: string, body: { expected_revision: number; action: "accept" | "retire" }): Promise<KnowledgeTypeDecisionResult> {
+  const res = await callOperation<KnowledgeType | Error>(
     "decideKnowledgeType",
     KNOWLEDGE_TYPE_ROUTE.replace("{id}", encodeURIComponent(id)),
     { method: "PATCH", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body) },
     (r, errBody) => {
-      if (r.ok) return errBody as KnowledgeType; // the updated row
-      const err = errBody as { message?: string } | null;
-      if (r.status === 409) return new KnowledgeTypeRefused(errBody as KnowledgeTypeConflict) as unknown as KnowledgeType;
-      if (r.status === 401 || r.status === 403) return new ApiError("http", err?.message ?? `daemon answered ${r.status}`, r.status) as unknown as KnowledgeType;
-      return null;
+      const err = isRecord(errBody) ? errBody : null;
+      if (r.ok) {
+        const id = (errBody as Partial<KnowledgeType> | null)?.id;
+        return typeof id === "string" && /^(entity|relation):/.test(id)
+          ? (errBody as KnowledgeType)
+          : new ApiError("http", "the daemon's answer was not a type", r.status);
+      }
+      if (r.status === 409) {
+        return typeof err?.code === "string"
+          ? (new KnowledgeTypeRefused(errBody as KnowledgeTypeConflict) as unknown as Error)
+          : new ApiError("http", err?.message as string ?? `the daemon refused (${r.status}) without a reason`, r.status);
+      }
+      if (r.status === 401 || (r.status === 403 && err?.code === "token_required")) {
+        return new KnowledgeTypeTokenRequired((err?.message as string) ?? `daemon answered ${r.status}`, r.status);
+      }
+      return new ApiError("http", (err?.message as string) ?? `daemon answered ${r.status}`, r.status);
     },
   );
-  if (res instanceof KnowledgeTypeRefused || res instanceof ApiError) throw res;
-  if ("ok" in res) throw new ApiError("http", res.error);
-  return res;
+  if (res instanceof Error) return { ok: false, error: res };
+  if ("ok" in res) return { ok: false, error: new ApiError("http", res.error) };
+  return { ok: true, type: res };
 }
 
 // --- Intent analysis settings (Settings → Advanced → Intent Analysis) ---

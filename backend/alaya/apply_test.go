@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
+	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -310,6 +312,28 @@ func TestThirdVoteAssignsThePromotedType(t *testing.T) {
 	if ty := lookup(s, "entity:editor"); ty.Usage != 2 { // Emacs (the crossing batch) + Neovim (narrowed); Vim keeps the parent
 		t.Fatalf("usage counts every entity on the type: %+v", ty)
 	}
+	// the precise type survives the neighborhood projection (G2b P2-1) — on both drivers
+	if _, err := s.ApplyDistillation(ctx, "sess-rel", DistillationExtraction{Relationships: []DistillationRelationship{{From: "Emacs", To: "Neovim", Type: "uses"}}}, hostFor("sess-rel")); err != nil {
+		t.Fatal(err)
+	}
+	emacs, _, _ := s.storeSnapshot().ResolveEntity(ctx, "emacs")
+	sg, err := s.storeSnapshot().Neighborhood(ctx, emacs.ID, 1, nil, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := false
+	for _, e := range sg.Nodes {
+		if e.ID == emacs.ID {
+			continue
+		}
+		seen = true
+		if e.OntologyType != "editor" || e.Type != "tool" {
+			t.Fatalf("a neighbor carries its precise type: %+v", e)
+		}
+	}
+	if !seen {
+		t.Fatalf("the neighborhood has the neighbor: %+v", sg)
+	}
 }
 
 // G2 P1-3: the safeguards — a refused proposal with no ancestor omits its
@@ -365,6 +389,115 @@ func TestApplyDistillationSafeguards(t *testing.T) {
 		if !hasLine(out.Proposals, want) {
 			t.Fatalf("every skipped relationship is reported (missing %q): %v", want, out.Proposals)
 		}
+	}
+	// G2b: an omitted entity that ALREADY exists keeps its row and gets no
+	// new link from the batch — its mention and relationship are dropped and reported
+	if _, err := s.ApplyDistillation(ctx, "sess-g", DistillationExtraction{Entities: []DistillationEntity{{Name: "Gizmo", Type: "tool"}}}, hostFor("sess-g")); err != nil {
+		t.Fatal(err)
+	}
+	gizmo, _, _ := s.storeSnapshot().ResolveEntity(ctx, "gizmo")
+	x = DistillationExtraction{ProposedTypes: []ProposedType{{Kind: "entity", Name: "widget", Definition: "A widget.", Parent: "software"}},
+		Entities:      []DistillationEntity{{Name: "Gizmo", Type: "widget"}, {Name: "Alice", Type: "person"}},
+		Observations:  []domain.Observation{{Kind: domain.MemoryKindFact, Content: "Alice uses the gizmo", Entities: []string{"Gizmo"}}},
+		Relationships: []DistillationRelationship{{From: "Alice", To: "Gizmo", Type: "uses"}}}
+	out, err = s.ApplyDistillation(ctx, "sess-g2", x, hostFor("sess-g2"))
+	if err != nil {
+		t.Fatalf("the batch commits without the omitted entity's links: %v", err)
+	}
+	for _, want := range []string{"entity Gizmo: omitted", "an endpoint is omitted", "mention(s) of an entity omitted"} {
+		if !hasLine(out.Proposals, want) {
+			t.Fatalf("the omitted entity's dropped links are reported (missing %q): %v", want, out.Proposals)
+		}
+	}
+	if len(out.Relationships) != 0 {
+		t.Fatalf("no relationship to an omitted entity: %+v", out.Relationships)
+	}
+	if after, _, _ := s.storeSnapshot().ResolveEntity(ctx, "gizmo"); after.MentionCount != gizmo.MentionCount {
+		t.Fatalf("the omitted entity's row is untouched: %+v", after)
+	}
+	rec, _, _, _ := s.storeSnapshot().FindActiveByContent(ctx, "user", domain.MemoryKindFact, "alice uses the gizmo")
+	if rec.ID == "" || slices.Contains(rec.Entities, gizmo.ID) || len(rec.Entities) != 1 { // Alice stays linked; the omitted entity does not
+		t.Fatalf("the record links Alice but not the omitted entity: %+v (gizmo %s)", rec, gizmo.ID)
+	}
+}
+
+// G2b: a batch PREPARED before a type's retirement cannot commit with it —
+// the driver rechecks every assignment (new rows too) after the batch's
+// own promotions; the commit fails and writes nothing.
+func TestPreparedBatchRefusedAfterRetirement(t *testing.T) {
+	s, _ := newTestSystemWithBus(t)
+	ctx := context.Background()
+	applyProps(s, "sess-a", ProposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"})
+	if _, err := s.DecideOntologyType(ctx, "entity:editor", domain.DecisionAccept, 1, "test"); err != nil {
+		t.Fatal(err)
+	}
+	batch, _, _, err := s.prepareDistillation(ctx, "sess-b", DistillationExtraction{Entities: []DistillationEntity{{Name: "Vim", Type: "editor"}}}, hostFor("sess-b"))
+	if err != nil || len(batch.Entities) != 1 {
+		t.Fatalf("prepared: %v %+v", err, batch.Entities)
+	}
+	// the operator retires the type after preparation — straight on the driver
+	if err := s.store.SetOntologyStatus(ctx, "entity:editor", domain.TypeRetired, domain.OriginUser, "test"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.store.ApplyDistillation(ctx, batch); err == nil {
+		t.Fatal("a batch prepared before the retirement must be refused at commit")
+	}
+	if _, found, _ := s.store.ResolveEntity(ctx, "vim"); found {
+		t.Fatal("nothing of the refused batch persists")
+	}
+}
+
+// G2b: the proposal cap is enforced at ONE boundary — the service refuses
+// every proposal beyond the third by name, writes no vote for it, and its
+// dependents are omitted and reported; the distiller no longer slices.
+func TestProposalCapIsEnforcedByTheService(t *testing.T) {
+	s, _ := newTestSystemWithBus(t)
+	ctx := context.Background()
+	x := DistillationExtraction{ProposedTypes: []ProposedType{
+		{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"},
+		{Kind: "entity", Name: "ide", Definition: "An IDE.", Parent: "tool"},
+		{Kind: "entity", Name: "terminal", Definition: "A terminal.", Parent: "tool"},
+		{Kind: "entity", Name: "fourth_thing", Definition: "One too many.", Parent: "tool"},
+	}, Entities: []DistillationEntity{{Name: "Vim", Type: "editor"}, {Name: "Fourth", Type: "fourth_thing"}}}
+	out, err := s.ApplyDistillation(ctx, "sess-c", x, hostFor("sess-c"))
+	if err != nil {
+		t.Fatalf("the batch commits with the first three: %v", err)
+	}
+	if !hasLine(out.Proposals, "fourth_thing|entity: beyond the cap of 3 proposals") || !hasLine(out.Proposals, "entity Fourth: omitted") {
+		t.Fatalf("the fourth is refused by name and its dependents omitted: %v", out.Proposals)
+	}
+	if ty, props, _ := s.GetOntologyType(ctx, "entity:fourth_thing"); ty.ID != "" || len(props) != 0 {
+		t.Fatalf("no row, no vote for the fourth: %+v %v", ty, props)
+	}
+	if out.Votes != 3 {
+		t.Fatalf("exactly three votes: %d", out.Votes)
+	}
+	if _, found, _ := s.store.ResolveEntity(ctx, "vim"); !found {
+		t.Fatal("the first three proposals' entities commit")
+	}
+}
+
+// G2b: a failed CROSSING vote leaks nothing — the fake's copy-on-write
+// covers the promoted type row too (status, revision, support unchanged).
+func TestFailedCrossingVotePreservesTheType(t *testing.T) {
+	if os.Getenv("ALAYA_DRIVER") == "ladybug" {
+		t.Skip("the step injections need the fake driver")
+	}
+	s, _ := newTestSystemWithBus(t)
+	ctx := context.Background()
+	p := ProposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"}
+	applyProps(s, "sess-1", p)
+	applyProps(s, "sess-2", p)
+	before, props, _ := s.GetOntologyType(ctx, "entity:editor")
+	x := DistillationExtraction{ProposedTypes: []ProposedType{p}, Entities: []DistillationEntity{{Name: "Vim", Type: "editor"}},
+		Observations: []domain.Observation{{Kind: domain.MemoryKindFact, Content: "Vim is an editor", Entities: []string{"Vim"}}}}
+	s.store.(*fakeDriver).failAt = "observations"
+	if _, err := s.ApplyDistillation(ctx, "sess-3", x, hostFor("sess-3")); err == nil {
+		t.Fatal("the batch must fail at the observation step")
+	}
+	after, propsAfter, _ := s.GetOntologyType(ctx, "entity:editor")
+	if after.Status != before.Status || after.Revision != before.Revision || after.Support != before.Support || len(propsAfter) != len(props) {
+		t.Fatalf("the crossing vote's promotion leaked through the rollback: before %+v (%d props) after %+v (%d props)", before, len(props), after, len(propsAfter))
 	}
 }
 
@@ -465,8 +598,7 @@ func TestRollbackPreservesSeededState(t *testing.T) {
 // the success event carries the COMMITTED ids and the provenance.
 func TestSuccessEventCarriesCommittedIDs(t *testing.T) {
 	s, bus := newTestSystemWithBus(t)
-	out, err := s.ApplyDistillation(context.Background(), "sess-ok", extractionFixture(), hostFor("sess-ok"))
-	if err != nil {
+	if _, err := s.ApplyDistillation(context.Background(), "sess-ok", extractionFixture(), hostFor("sess-ok")); err != nil {
 		t.Fatal(err)
 	}
 	ev := lastToolEvent(bus)
@@ -474,15 +606,41 @@ func TestSuccessEventCarriesCommittedIDs(t *testing.T) {
 	if p.Outcome != "success" || p.Tool != "apply_distillation" || p.Provenance.SessionID != "sess-ok" {
 		t.Fatalf("payload: %+v", p)
 	}
-	for _, id := range out.Affected {
-		if !containsStr(p.AffectedIDs, id) {
-			t.Fatalf("the committed id %s must be in the event: %v", id, p.AffectedIDs)
+	// the ids are read back from the store independently, not echoed from the outcome
+	ctx := context.Background()
+	drv := s.storeSnapshot()
+	var wantIDs []string
+	for _, name := range []string{"neovim", "acme", "alice"} {
+		if e, found, err := drv.ResolveEntity(ctx, name); err != nil || !found {
+			t.Fatalf("%s committed: %v %v", name, found, err)
+		} else {
+			wantIDs = append(wantIDs, e.ID)
 		}
 	}
-	if len(p.AffectedIDs) != len(out.Affected) {
-		t.Fatalf("the event carries exactly the committed ids: %v vs %v", p.AffectedIDs, out.Affected)
+	for _, c := range []string{"alice uses neovim at acme", "prefers modal editing"} {
+		if rec, status, found, err := drv.FindActiveByContent(ctx, "user", domain.MemoryKind(c2kind[c]), c); err != nil || !found {
+			t.Fatalf("%q committed: %v %v %v", c, found, status, err)
+		} else {
+			wantIDs = append(wantIDs, rec.ID)
+		}
+	}
+	alice, _, _ := drv.ResolveEntity(ctx, "alice")
+	if sg, err := drv.Neighborhood(ctx, alice.ID, 1, nil, 10); err != nil {
+		t.Fatal(err)
+	} else {
+		for _, e := range sg.Edges {
+			wantIDs = append(wantIDs, e.ID) // the committed relationships too
+		}
+	}
+	got := append([]string(nil), p.AffectedIDs...)
+	sort.Strings(got)
+	sort.Strings(wantIDs)
+	if strings.Join(got, ",") != strings.Join(wantIDs, ",") {
+		t.Fatalf("the event carries exactly the committed record and entity ids:\ngot  %v\nwant %v", got, wantIDs)
 	}
 }
+
+var c2kind = map[string]domain.MemoryKind{"alice uses neovim at acme": domain.MemoryKindFact, "prefers modal editing": domain.MemoryKindPreference}
 
 func hasLine(lines []string, want string) bool {
 	for _, l := range lines {

@@ -99,15 +99,45 @@ test('@scenario:knowledge.types a refused decision explains itself', async ({ pa
   await expect(card.getByRole('alert')).toContainText('a seed root cannot be retired'); // the daemon's reason, verbatim
 });
 
-test('@scenario:knowledge.types a daemon that requires a token says so', async ({ page }) => {
-  // the web client sends no bearer: the daemon's 401 is explained, not shown as a bare status
+for (const [what, status, body, hint] of [
+  ['a configured token (401)', 401, { code: 'unauthorized', message: 'missing or wrong bearer token (server.api_token)' }, 'requires its API token for registry changes'],
+  ['an exposed bind without a token (403 token_required)', 403, { code: 'token_required', message: 'an exposed daemon needs server.api_token' }, 'reachable beyond this computer without an API token'],
+] as const) {
+  test(`@scenario:knowledge.types a daemon that requires a token says so — ${what}`, async ({ page }) => {
+    // the web client sends no bearer by design: the daemon's refusal is explained, never a bare status
+    const card = await openCard(page, [type({}), editor], undefined);
+    await page.route((url) => url.pathname.startsWith('/api/knowledge/types/') && url.pathname !== '/api/knowledge/types', (route) =>
+      route.request().method() === 'PATCH'
+        ? route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
+        : route.fallback(),
+    );
+    await card.getByRole('button', { name: 'Accept', exact: true }).first().click();
+    await card.getByRole('button', { name: 'Confirm' }).click();
+    await expect(card.getByRole('alert')).toContainText(hint);
+    await expect(card.getByRole('status')).toHaveCount(0); // nothing is shown as accepted
+  });
+}
+
+test('@scenario:knowledge.types a malformed answer is never shown as success', async ({ page }) => {
+  // a 200 that is not a type row, and a 409 without a code: both are errors with the daemon's words
   const card = await openCard(page, [type({}), editor], undefined);
   await page.route((url) => url.pathname.startsWith('/api/knowledge/types/') && url.pathname !== '/api/knowledge/types', (route) =>
     route.request().method() === 'PATCH'
-      ? route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ code: 'unauthorized', message: 'missing or wrong bearer token (server.api_token)' }) })
+      ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) })
       : route.fallback(),
   );
   await card.getByRole('button', { name: 'Accept', exact: true }).first().click();
   await card.getByRole('button', { name: 'Confirm' }).click();
-  await expect(card.getByRole('alert')).toContainText('requires its API token for registry changes');
+  await expect(card.getByRole('alert')).toContainText("the daemon's answer was not a type");
+  await expect(card.getByRole('status')).toHaveCount(0);
+  await page.unrouteAll({ behavior: 'wait' });
+  await page.route((url) => url.pathname.startsWith('/api/knowledge/types/') && url.pathname !== '/api/knowledge/types', (route) =>
+    route.request().method() === 'PATCH'
+      ? route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ message: 'nope' }) })
+      : route.fallback(),
+  );
+  await card.getByRole('button', { name: 'Accept', exact: true }).first().click();
+  await card.getByRole('button', { name: 'Confirm' }).click();
+  await expect(card.getByRole('alert')).toContainText('nope');
+  await expect(card.getByRole('alert')).not.toContainText('unreachable');
 });

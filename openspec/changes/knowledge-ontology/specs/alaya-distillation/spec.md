@@ -44,9 +44,21 @@ Each session's distilled output SHALL commit as ONE transaction: the registry vo
 - **WHEN** a storage failure occurs partway through a session's batch
 - **THEN** no observation, entity, relationship, vote or marker from that session persists and the session remains unprocessed — on the fake driver with a seeded entity, record and relationship, their prior values survive every injected step
 
+#### Scenario: A batch prepared before a retirement is refused at commit
+- **WHEN** a batch is prepared with an entity typed with a type that is retired before the batch commits
+- **THEN** the driver refuses the commit (new rows are rechecked after the batch's own promotions too), nothing of the batch persists, and the session stays retryable
+
 #### Scenario: A failed attempt stays retryable
 - **WHEN** a session's first attempt fails (malformed output) and a later pass produces valid output
 - **THEN** the batch commits and the success marker replaces the failed-attempt marker (only success and dead-letter are terminal)
+
+#### Scenario: An omitted entity receives no link from the batch
+- **WHEN** an extraction types an already-stored entity with a refused proposal that has no accepted ancestor
+- **THEN** the entity's row is untouched, its mentions and relationships in this batch are dropped and reported, and the batch commits
+
+#### Scenario: The fourth proposal is refused by name
+- **WHEN** a model proposes four types in one session
+- **THEN** the first three are evaluated, the fourth is refused with the cap named (no vote, no row), its entities are omitted and reported, and the worker's log carries both lines
 
 #### Scenario: A relationship with an unresolved name is skipped, not dropped
 - **WHEN** the extraction names a relationship whose endpoint is not a declared entity of the extraction, or a malformed verb, or the same entity twice
@@ -77,6 +89,10 @@ A proposal SHALL count as one vote per distinct session only when its normalized
 #### Scenario: The crossing vote assigns the promoted type
 - **WHEN** the third matching session's extraction types entities with the type it promotes
 - **THEN** those entities carry the promoted precise type, and a fresh mention in that batch narrows an existing entity to it
+
+#### Scenario: Re-acceptance keeps the hierarchy and the alias space
+- **WHEN** the operator accepts a type whose parent is retired, or a legacy name that collides with an accepted type's key or alias
+- **THEN** the decision is refused with the blocker named and nothing changes
 
 #### Scenario: A relation proposal is refused
 - **WHEN** an extraction proposes a type with `kind: relation`

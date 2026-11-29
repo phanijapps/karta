@@ -126,6 +126,13 @@ func (d *Driver) upsertEntityLocked(ctx context.Context, e domain.EntityUpsert, 
 		}
 		return existing, nil
 	}
+	// a NEW row's type must be accepted NOW (after this batch's promotions;
+	// a batch prepared before a retirement cannot create with it — G2b)
+	if _, found, err := d.resolveOntologyTypeLocked(ctx, domain.KindEntity, string(precise)); err != nil {
+		return domain.Entity{}, err
+	} else if !found {
+		return domain.Entity{}, domain.NewAlayaError(domain.ErrInvalidInput, "type %q is no longer accepted", precise)
+	}
 	conf := 0.5
 	if e.Confidence != nil {
 		conf = domain.Clamp01(*e.Confidence)

@@ -1,5 +1,5 @@
 // The registry's writes (knowledge-ontology D-O1): votes, a type's first
-// row, status decisions, rename — each under the driver's lock, with the
+// row, status decisions — each under the driver's lock, with the
 // *Locked variants for the distiller's single transaction (withTx holds
 // the lock; the body uses only those).
 package ladybug
@@ -74,31 +74,6 @@ func (d *Driver) SetOntologyStatusLocked(ctx context.Context, id string, status 
 		    t.revision = t.revision + 1, t.updated_at = timestamp($now)`,
 		map[string]any{"id": id, "status": string(status), "origin": string(origin), "decided_by": decidedBy,
 			"now": time.Now().UTC().Format(time.RFC3339Nano)})
-}
-
-// RenameOntologyType renames a type's canonical name against an expected
-// revision; the old name becomes an alias; the key never changes.
-// (Slice 3 exposes it; the driver keeps it ready.)
-func (d *Driver) RenameOntologyType(ctx context.Context, id, newName string, expectedRevision int64, decidedBy string) error {
-	return d.withTx(ctx, func() error {
-		rows, err := d.queryRowsLocked(ctx, "MATCH (t:OntologyType {id: $id}) RETURN t.name AS name, t.aliases AS aliases, t.revision AS revision", map[string]any{"id": id})
-		if err != nil {
-			return err
-		}
-		if len(rows) == 0 {
-			return domain.NewAlayaError(domain.ErrNotFound, "ontology type %q does not exist", id)
-		}
-		if asInt64(rows[0]["revision"]) != expectedRevision {
-			return domain.NewAlayaError(domain.ErrConflict, "ontology type %q is at revision %d, not %d", id, asInt64(rows[0]["revision"]), expectedRevision)
-		}
-		aliases := appendUniqueStr(asStrings(rows[0]["aliases"]), asString(rows[0]["name"]))
-		return d.execLocked(ctx, `
-			MATCH (t:OntologyType {id: $id})
-			SET t.name = $name, t.aliases = $aliases, t.decided_by = $decided_by, t.decided_at = timestamp($now),
-			    t.revision = t.revision + 1, t.updated_at = timestamp($now)`,
-			map[string]any{"id": id, "name": newName, "aliases": nonEmpty(aliases), "decided_by": decidedBy,
-				"now": time.Now().UTC().Format(time.RFC3339Nano)})
-	})
 }
 
 // queryRowsLocked is queryRows for a transaction's body (withTx holds the
@@ -216,6 +191,14 @@ func (d *Driver) MarkDistilledLocked(ctx context.Context, sessionID string, atte
 		return domain.NewAlayaError(domain.ErrUnavailable, "meta write: %v", err)
 	}
 	return nil
+}
+
+// Distilled reports a session's marker under the driver lock (the
+// service's preparation, outside any transaction).
+func (d *Driver) Distilled(ctx context.Context, sessionID string) (bool, int, bool, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.DistilledLocked(ctx, sessionID)
 }
 
 // DistilledLocked reports a session's marker for a transaction body:

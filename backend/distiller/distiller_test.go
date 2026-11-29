@@ -3,6 +3,7 @@ package distiller
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -328,5 +329,43 @@ func TestProposalFlowsThrough(t *testing.T) {
 	ty, _, _ := sys.GetOntologyType(context.Background(), "entity:editor")
 	if ty.Status != domain.TypeProposed || ty.Support != 1 {
 		t.Fatalf("the proposal is one vote: %+v", ty)
+	}
+}
+
+// G2b: four model proposals — the service evaluates three and refuses the
+// fourth by name (no vote, no row), the worker logs the account, and the
+// fourth proposal's entity is omitted, reported — never silently sliced.
+func TestFourthProposalIsRefusedAndLogged(t *testing.T) {
+	raw := `{"observations":[],"entities":[{"name":"Vim","type":"editor"},{"name":"Fourth","type":"fourth_thing"}],
+	  "relationships":[],"proposed_types":[{"kind":"entity","name":"editor","definition":"A text editor.","parent":"tool"},
+	  {"kind":"entity","name":"ide","definition":"An IDE.","parent":"tool"},
+	  {"kind":"entity","name":"terminal","definition":"A terminal.","parent":"tool"},
+	  {"kind":"entity","name":"fourth_thing","definition":"One too many.","parent":"tool"}]}`
+	llm := &scriptedLLM{responses: []string{raw}}
+	sess := Session{ID: "s4th", ExecutionID: "e4th", Finished: true, Messages: []SessionMessage{{Role: "user", Content: "Editors."}}}
+	d, sys, _ := newDistillerForTest(t, llm, []Session{sess})
+	var lines []string
+	d.log = func(format string, args ...any) { lines = append(lines, fmt.Sprintf(format, args...)) }
+	d.Pass(context.Background())
+	ctx := context.Background()
+	for _, id := range []string{"entity:editor", "entity:ide", "entity:terminal"} {
+		if ty, _, _ := sys.GetOntologyType(ctx, id); ty.Status != domain.TypeProposed || ty.Support != 1 {
+			t.Fatalf("%s is one vote: %+v", id, ty)
+		}
+	}
+	if ty, props, _ := sys.GetOntologyType(ctx, "entity:fourth_thing"); ty.ID != "" || len(props) != 0 {
+		t.Fatalf("the fourth has no row and no vote: %+v %v", ty, props)
+	}
+	if page, _ := sys.FindEntities(ctx, domain.EntitySearchRequest{Prefix: "fourth", Limit: 5}); len(page.Items) != 0 {
+		t.Fatalf("the fourth proposal's entity is omitted: %+v", page.Items)
+	}
+	if page, _ := sys.FindEntities(ctx, domain.EntitySearchRequest{Prefix: "vim", Limit: 5}); len(page.Items) != 1 {
+		t.Fatalf("the evaluated proposals' entities commit: %+v", page.Items)
+	}
+	joined := strings.Join(lines, "\n")
+	for _, want := range []string{"fourth_thing|entity: beyond the cap of 3 proposals", "entity Fourth: omitted"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("the operator log carries %q:\n%s", want, joined)
+		}
 	}
 }

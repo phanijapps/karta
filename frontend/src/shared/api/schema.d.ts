@@ -66,14 +66,18 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Accept a proposed type, or retire one
+         * Accept a proposed or retired type, or retire one
          * @description An operator's decision, against the type's current revision.
-         *     `accept` turns a proposal into an accepted type (immediately,
-         *     after validation — the registry's accepted cap applies); `retire`
-         *     blocks new assignments and keeps historical reads. Guarded like
-         *     every mutation — and, when `server.api_token` is set, the token
-         *     is required as a bearer (the shutdown pattern): the registry is
-         *     the operator's to change. Refusals are typed 409s.
+         *     `accept` turns a proposal — or a retired/legacy name the operator
+         *     has reviewed — into an accepted type (immediately, after
+         *     validation: the registry's accepted cap, an accepted ancestor
+         *     chain, no key/name/alias collision; the registry's cap applies);
+         *     `retire` blocks new assignments and keeps historical reads.
+         *     Guarded like every mutation — and, when `server.api_token` is
+         *     set, the token is required as a bearer (the shutdown pattern);
+         *     a daemon bound beyond the loopback with NO token refuses the
+         *     decision outright (`token_required`, as the shutdown endpoint
+         *     does). Refusals are typed 409s.
          */
         patch: operations["decideKnowledgeType"];
         trace?: never;
@@ -2392,6 +2396,15 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            /** @description An exposed bind without a token (`token_required`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             404: components["responses"]["NotFound"];
             /** @description A typed refusal. */
             409: {

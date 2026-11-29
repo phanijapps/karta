@@ -2,6 +2,7 @@ package alaya
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -110,6 +111,14 @@ func (s *System) DecideOntologyType(ctx context.Context, id string, decision dom
 		// the legacy definition promises exactly this ("accept it")
 		if t.Status != domain.TypeProposed && t.Status != domain.TypeRetired {
 			return domain.OntologyType{}, domain.NewAlayaError(domain.ErrInvalidInput, "only a proposed or retired type can be accepted (it is %s)", t.Status)
+		}
+		// the hierarchy must hold after the decision: every ancestor of a
+		// non-root accepted (G2b: retire child, retire parent, re-accept
+		// child would orphan it), and no accepted type of the same kind may
+		// already carry this key, name or an alias (a verbatim legacy key
+		// such as `org` must not shadow the seed alias `org`)
+		if err := s.checkAcceptableLocked(ctx, drv, &t); err != nil {
+			return domain.OntologyType{}, err
 		}
 		if n, err := drv.CountOntologyTypes(ctx, domain.TypeAccepted); err != nil {
 			return domain.OntologyType{}, err
@@ -266,4 +275,47 @@ func (s *System) OntologyAncestors(ctx context.Context, id string) ([]string, er
 		return nil, closedErr
 	}
 	return drv.OntologyAncestors(ctx, id)
+}
+
+// checkAcceptableLocked is what acceptance adds to validation: an accepted
+// ancestor chain for a non-root, and no key/name/alias collision with an
+// accepted type of the same kind (an ErrInvalidInput names the blocker).
+func (s *System) checkAcceptableLocked(ctx context.Context, drv driver, t *domain.OntologyType) error {
+	if t.ParentKey != "" {
+		chain, err := drv.OntologyAncestors(ctx, t.ID)
+		if err != nil {
+			return err
+		}
+		for _, anc := range chain {
+			if anc == t.ID {
+				continue
+			}
+			a, _, found, err := drv.GetOntologyType(ctx, anc)
+			if err != nil {
+				return err
+			}
+			if !found || a.Status != domain.TypeAccepted {
+				return domain.NewAlayaError(domain.ErrInvalidInput, "cannot accept %s: its ancestor %s is not accepted (accept %s first)", t.ID, anc, anc)
+			}
+		}
+	}
+	names := map[string]string{t.Key: t.ID}
+	for _, al := range t.Aliases {
+		names[normalizeTypeName(al)] = t.ID
+	}
+	page, err := drv.ListOntologyTypes(ctx, string(t.Kind), string(domain.TypeAccepted), 1000, "")
+	if err != nil {
+		return err
+	}
+	for _, o := range page.Items {
+		if o.ID == t.ID {
+			continue
+		}
+		for n := range names {
+			if o.Key == n || slices.Contains(o.Aliases, n) {
+				return domain.NewAlayaError(domain.ErrInvalidInput, "cannot accept %s: %q is already the key or alias of accepted %s", t.ID, n, o.ID)
+			}
+		}
+	}
+	return nil
 }

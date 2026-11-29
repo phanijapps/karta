@@ -3744,30 +3744,38 @@ type ClientInterface interface {
 	// Corresponds with GET /api/knowledge/types/{id} (the `GetKnowledgeType` operationId).
 	GetKnowledgeType(ctx context.Context, id KnowledgeTypeId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// DecideKnowledgeTypeWithBody Accept a proposed type, or retire one
+	// DecideKnowledgeTypeWithBody Accept a proposed or retired type, or retire one
 	//
 	// An operator's decision, against the type's current revision.
-	// `accept` turns a proposal into an accepted type (immediately,
-	// after validation — the registry's accepted cap applies); `retire`
-	// blocks new assignments and keeps historical reads. Guarded like
-	// every mutation — and, when `server.api_token` is set, the token
-	// is required as a bearer (the shutdown pattern): the registry is
-	// the operator's to change. Refusals are typed 409s.
+	// `accept` turns a proposal — or a retired/legacy name the operator
+	// has reviewed — into an accepted type (immediately, after
+	// validation: the registry's accepted cap, an accepted ancestor
+	// chain, no key/name/alias collision; the registry's cap applies);
+	// `retire` blocks new assignments and keeps historical reads.
+	// Guarded like every mutation — and, when `server.api_token` is
+	// set, the token is required as a bearer (the shutdown pattern);
+	// a daemon bound beyond the loopback with NO token refuses the
+	// decision outright (`token_required`, as the shutdown endpoint
+	// does). Refusals are typed 409s.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PATCH /api/knowledge/types/{id} (the `DecideKnowledgeType` operationId).
 	DecideKnowledgeTypeWithBody(ctx context.Context, id KnowledgeTypeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// DecideKnowledgeType Accept a proposed type, or retire one
+	// DecideKnowledgeType Accept a proposed or retired type, or retire one
 	//
 	// An operator's decision, against the type's current revision.
-	// `accept` turns a proposal into an accepted type (immediately,
-	// after validation — the registry's accepted cap applies); `retire`
-	// blocks new assignments and keeps historical reads. Guarded like
-	// every mutation — and, when `server.api_token` is set, the token
-	// is required as a bearer (the shutdown pattern): the registry is
-	// the operator's to change. Refusals are typed 409s.
+	// `accept` turns a proposal — or a retired/legacy name the operator
+	// has reviewed — into an accepted type (immediately, after
+	// validation: the registry's accepted cap, an accepted ancestor
+	// chain, no key/name/alias collision; the registry's cap applies);
+	// `retire` blocks new assignments and keeps historical reads.
+	// Guarded like every mutation — and, when `server.api_token` is
+	// set, the token is required as a bearer (the shutdown pattern);
+	// a daemon bound beyond the loopback with NO token refuses the
+	// decision outright (`token_required`, as the shutdown endpoint
+	// does). Refusals are typed 409s.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -4934,15 +4942,19 @@ func (c *Client) GetKnowledgeType(ctx context.Context, id KnowledgeTypeId, reqEd
 	return c.Client.Do(req)
 }
 
-// DecideKnowledgeTypeWithBody Accept a proposed type, or retire one
+// DecideKnowledgeTypeWithBody Accept a proposed or retired type, or retire one
 //
 // An operator's decision, against the type's current revision.
-// `accept` turns a proposal into an accepted type (immediately,
-// after validation — the registry's accepted cap applies); `retire`
-// blocks new assignments and keeps historical reads. Guarded like
-// every mutation — and, when `server.api_token` is set, the token
-// is required as a bearer (the shutdown pattern): the registry is
-// the operator's to change. Refusals are typed 409s.
+// `accept` turns a proposal — or a retired/legacy name the operator
+// has reviewed — into an accepted type (immediately, after
+// validation: the registry's accepted cap, an accepted ancestor
+// chain, no key/name/alias collision; the registry's cap applies);
+// `retire` blocks new assignments and keeps historical reads.
+// Guarded like every mutation — and, when `server.api_token` is
+// set, the token is required as a bearer (the shutdown pattern);
+// a daemon bound beyond the loopback with NO token refuses the
+// decision outright (`token_required`, as the shutdown endpoint
+// does). Refusals are typed 409s.
 //
 // Takes any type of body and a specified content type.
 //
@@ -4959,15 +4971,19 @@ func (c *Client) DecideKnowledgeTypeWithBody(ctx context.Context, id KnowledgeTy
 	return c.Client.Do(req)
 }
 
-// DecideKnowledgeType Accept a proposed type, or retire one
+// DecideKnowledgeType Accept a proposed or retired type, or retire one
 //
 // An operator's decision, against the type's current revision.
-// `accept` turns a proposal into an accepted type (immediately,
-// after validation — the registry's accepted cap applies); `retire`
-// blocks new assignments and keeps historical reads. Guarded like
-// every mutation — and, when `server.api_token` is set, the token
-// is required as a bearer (the shutdown pattern): the registry is
-// the operator's to change. Refusals are typed 409s.
+// `accept` turns a proposal — or a retired/legacy name the operator
+// has reviewed — into an accepted type (immediately, after
+// validation: the registry's accepted cap, an accepted ancestor
+// chain, no key/name/alias collision; the registry's cap applies);
+// `retire` blocks new assignments and keeps historical reads.
+// Guarded like every mutation — and, when `server.api_token` is
+// set, the token is required as a bearer (the shutdown pattern);
+// a daemon bound beyond the loopback with NO token refuses the
+// decision outright (`token_required`, as the shutdown endpoint
+// does). Refusals are typed 409s.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -8941,30 +8957,38 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/knowledge/types/{id} (the `GetKnowledgeType` operationId).
 	GetKnowledgeTypeWithResponse(ctx context.Context, id KnowledgeTypeId, reqEditors ...RequestEditorFn) (*GetKnowledgeTypeResponse, error)
 
-	// DecideKnowledgeTypeWithBodyWithResponse Accept a proposed type, or retire one
+	// DecideKnowledgeTypeWithBodyWithResponse Accept a proposed or retired type, or retire one
 	//
 	// An operator's decision, against the type's current revision.
-	// `accept` turns a proposal into an accepted type (immediately,
-	// after validation — the registry's accepted cap applies); `retire`
-	// blocks new assignments and keeps historical reads. Guarded like
-	// every mutation — and, when `server.api_token` is set, the token
-	// is required as a bearer (the shutdown pattern): the registry is
-	// the operator's to change. Refusals are typed 409s.
+	// `accept` turns a proposal — or a retired/legacy name the operator
+	// has reviewed — into an accepted type (immediately, after
+	// validation: the registry's accepted cap, an accepted ancestor
+	// chain, no key/name/alias collision; the registry's cap applies);
+	// `retire` blocks new assignments and keeps historical reads.
+	// Guarded like every mutation — and, when `server.api_token` is
+	// set, the token is required as a bearer (the shutdown pattern);
+	// a daemon bound beyond the loopback with NO token refuses the
+	// decision outright (`token_required`, as the shutdown endpoint
+	// does). Refusals are typed 409s.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /api/knowledge/types/{id} (the `DecideKnowledgeType` operationId).
 	DecideKnowledgeTypeWithBodyWithResponse(ctx context.Context, id KnowledgeTypeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideKnowledgeTypeResponse, error)
 
-	// DecideKnowledgeTypeWithResponse Accept a proposed type, or retire one
+	// DecideKnowledgeTypeWithResponse Accept a proposed or retired type, or retire one
 	//
 	// An operator's decision, against the type's current revision.
-	// `accept` turns a proposal into an accepted type (immediately,
-	// after validation — the registry's accepted cap applies); `retire`
-	// blocks new assignments and keeps historical reads. Guarded like
-	// every mutation — and, when `server.api_token` is set, the token
-	// is required as a bearer (the shutdown pattern): the registry is
-	// the operator's to change. Refusals are typed 409s.
+	// `accept` turns a proposal — or a retired/legacy name the operator
+	// has reviewed — into an accepted type (immediately, after
+	// validation: the registry's accepted cap, an accepted ancestor
+	// chain, no key/name/alias collision; the registry's cap applies);
+	// `retire` blocks new assignments and keeps historical reads.
+	// Guarded like every mutation — and, when `server.api_token` is
+	// set, the token is required as a bearer (the shutdown pattern);
+	// a daemon bound beyond the loopback with NO token refuses the
+	// decision outright (`token_required`, as the shutdown endpoint
+	// does). Refusals are typed 409s.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -10477,6 +10501,8 @@ type DecideKnowledgeTypeResponse struct {
 	JSON400 *BadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
 	// JSON409 the response for an HTTP 409 `application/json` response
@@ -10496,6 +10522,11 @@ func (r DecideKnowledgeTypeResponse) GetJSON400() *BadRequest {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r DecideKnowledgeTypeResponse) GetJSON401() *Unauthorized {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DecideKnowledgeTypeResponse) GetJSON403() *Error {
+	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
@@ -13267,15 +13298,19 @@ func (c *ClientWithResponses) GetKnowledgeTypeWithResponse(ctx context.Context, 
 	return ParseGetKnowledgeTypeResponse(rsp)
 }
 
-// DecideKnowledgeTypeWithBodyWithResponse Accept a proposed type, or retire one
+// DecideKnowledgeTypeWithBodyWithResponse Accept a proposed or retired type, or retire one
 //
 // An operator's decision, against the type's current revision.
-// `accept` turns a proposal into an accepted type (immediately,
-// after validation — the registry's accepted cap applies); `retire`
-// blocks new assignments and keeps historical reads. Guarded like
-// every mutation — and, when `server.api_token` is set, the token
-// is required as a bearer (the shutdown pattern): the registry is
-// the operator's to change. Refusals are typed 409s.
+// `accept` turns a proposal — or a retired/legacy name the operator
+// has reviewed — into an accepted type (immediately, after
+// validation: the registry's accepted cap, an accepted ancestor
+// chain, no key/name/alias collision; the registry's cap applies);
+// `retire` blocks new assignments and keeps historical reads.
+// Guarded like every mutation — and, when `server.api_token` is
+// set, the token is required as a bearer (the shutdown pattern);
+// a daemon bound beyond the loopback with NO token refuses the
+// decision outright (`token_required`, as the shutdown endpoint
+// does). Refusals are typed 409s.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -13288,15 +13323,19 @@ func (c *ClientWithResponses) DecideKnowledgeTypeWithBodyWithResponse(ctx contex
 	return ParseDecideKnowledgeTypeResponse(rsp)
 }
 
-// DecideKnowledgeTypeWithResponse Accept a proposed type, or retire one
+// DecideKnowledgeTypeWithResponse Accept a proposed or retired type, or retire one
 //
 // An operator's decision, against the type's current revision.
-// `accept` turns a proposal into an accepted type (immediately,
-// after validation — the registry's accepted cap applies); `retire`
-// blocks new assignments and keeps historical reads. Guarded like
-// every mutation — and, when `server.api_token` is set, the token
-// is required as a bearer (the shutdown pattern): the registry is
-// the operator's to change. Refusals are typed 409s.
+// `accept` turns a proposal — or a retired/legacy name the operator
+// has reviewed — into an accepted type (immediately, after
+// validation: the registry's accepted cap, an accepted ancestor
+// chain, no key/name/alias collision; the registry's cap applies);
+// `retire` blocks new assignments and keeps historical reads.
+// Guarded like every mutation — and, when `server.api_token` is
+// set, the token is required as a bearer (the shutdown pattern);
+// a daemon bound beyond the loopback with NO token refuses the
+// decision outright (`token_required`, as the shutdown endpoint
+// does). Refusals are typed 409s.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -15004,6 +15043,13 @@ func ParseDecideKnowledgeTypeResponse(rsp *http.Response) (*DecideKnowledgeTypeR
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFound

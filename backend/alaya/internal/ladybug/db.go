@@ -159,6 +159,16 @@ func (d *Driver) initSchema(embeddingDim int) error {
 			return err
 		}
 	}
+	// A database from a NEWER daemon is refused HERE, before any schema DDL,
+	// the dimension write or the ontology step — numerically ("10" must not
+	// sort below "5"); an unparseable marker reads as the oldest (G2 P1-6).
+	ver, hasVer, err := d.versionAtOpen()
+	if err != nil {
+		return err
+	}
+	if hasVer && schemaNumber(ver) > schemaNumber(schemaVersion) {
+		return domain.NewAlayaError(domain.ErrUnavailable, "database is at schema version %s, newer than this daemon's %s", ver, schemaVersion)
+	}
 	schema, err := schemaFS.ReadFile("schema.cypher")
 	if err != nil {
 		return domain.NewAlayaError(domain.ErrUnavailable, "read schema: %v", err)
@@ -209,10 +219,6 @@ func (d *Driver) initSchema(embeddingDim int) error {
 	// v1 database runs it after the meta rename, so its markers are
 	// already in AlayaMeta; the migration writes its version marker
 	// there too. v2 and v3 differ only in the meta table's name.)
-	ver, hasVer, err := d.meta("schema_version")
-	if err != nil {
-		return err
-	}
 	if hasVer && ver == "1" {
 		if err := d.migrateV1toV2(embeddingDim); err != nil {
 			return err
@@ -222,10 +228,6 @@ func (d *Driver) initSchema(embeddingDim int) error {
 	// name already stored — idempotent MERGEs, no row rewritten
 	// (knowledge-ontology D-O2/D-O3). A fresh database seeds; an older one
 	// seeds and registers; a current one finds everything present.
-	// A database from a NEWER daemon is refused (never silently "upgraded").
-	if hasVer && schemaNumber(ver) > schemaNumber(schemaVersion) { // numerically: "10" must not sort below "5"
-		return domain.NewAlayaError(domain.ErrUnavailable, "database is at schema version %s, newer than this daemon's %s", ver, schemaVersion)
-	}
 	recreated, err := d.ensureOntologyShape()
 	if err != nil {
 		return err
@@ -756,6 +758,33 @@ func decodeCursor(c string) (time.Time, string, bool) {
 // the migration test) and operational maintenance.
 func (d *Driver) DebugQuery(cypher string, args map[string]any) ([]map[string]any, error) {
 	return d.queryRows(context.Background(), cypher, args)
+}
+
+// versionAtOpen reads the recorded schema version before any schema step;
+// a database without the meta table yet has no version (a fresh one).
+func (d *Driver) versionAtOpen() (string, bool, error) {
+	res, err := d.conn.Query(`MATCH (m:AlayaMeta {key: 'schema_version'}) RETURN m.value AS value`)
+	if err != nil {
+		if strings.Contains(err.Error(), "does not exist") {
+			return "", false, nil
+		}
+		return "", false, domain.NewAlayaError(domain.ErrUnavailable, "version read: %v", err)
+	}
+	defer res.Close()
+	if !res.HasNext() {
+		return "", false, nil
+	}
+	tuple, err := res.Next()
+	if err != nil {
+		return "", false, domain.NewAlayaError(domain.ErrUnavailable, "version next: %v", err)
+	}
+	defer tuple.Close()
+	v, err := tuple.GetAsMap()
+	if err != nil {
+		return "", false, domain.NewAlayaError(domain.ErrUnavailable, "version map: %v", err)
+	}
+	s, _ := v["value"].(string)
+	return s, true, nil
 }
 
 // schemaNumber is the version marker as a number (an unparseable marker

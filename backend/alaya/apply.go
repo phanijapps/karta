@@ -123,7 +123,7 @@ func (s *System) prepareDistillationLocked(ctx context.Context, session string, 
 		return domain.DistillationBatch{}, nil, nil, closedErr
 	}
 	batch := domain.DistillationBatch{Session: session}
-	if marked, attempts, dead, err := drv.DistilledLocked(ctx, session); err != nil {
+	if marked, attempts, dead, err := drv.Distilled(ctx, session); err != nil { // the driver lock, before the transaction
 		return batch, nil, nil, err
 	} else if marked && (attempts == 0 || dead) {
 		return batch, nil, nil, domain.NewAlayaError(domain.ErrConflict, "session %s is already distilled", session)
@@ -167,6 +167,17 @@ func (s *System) prepareDistillationLocked(ctx context.Context, session string, 
 	}
 	if len(undeclared) > 0 {
 		return batch, nil, nil, &domain.UndeclaredTypes{Names: undeclared, Accepted: accepted}
+	}
+	// an omitted entity that already exists keeps its row — but nothing in
+	// this batch may link TO it: its id is known here, dropped from every
+	// mention and relationship below (G2b)
+	omittedIDs := map[string]bool{}
+	for name := range omitted {
+		if e, found, err := drv.ResolveEntity(ctx, name); err != nil {
+			return batch, nil, nil, err
+		} else if found {
+			omittedIDs[e.ID] = true
+		}
 	}
 	// 3. the entities, with refinement against what exists
 	pending := map[string]string{} // normalized name → the id a new entity will have
@@ -216,6 +227,9 @@ func (s *System) prepareDistillationLocked(ctx context.Context, session string, 
 		}
 		results = append(results, res)
 		if op != nil {
+			if n := dropOmittedMentions(op, omittedIDs); n > 0 {
+				report["observation "+obsID(op)] = proposalOutcome{Refusal: fmt.Sprintf("skipped: %d mention(s) of an entity omitted from this batch", n)}
+			}
 			batch.Observations = append(batch.Observations, *op)
 		}
 	}
@@ -230,6 +244,8 @@ func (s *System) prepareDistillationLocked(ctx context.Context, session string, 
 			return batch, nil, nil, err
 		}
 		switch {
+		case omitted[r.From] || omitted[r.To]:
+			report["relationship "+r.From+"->"+r.To+" ("+r.Type+")"] = proposalOutcome{Refusal: "skipped: an endpoint is omitted from this batch (its proposed type was refused with no accepted ancestor)"}
 		case !validRelType(r.Type):
 			report["relationship "+r.From+"->"+r.To+" ("+r.Type+")"] = proposalOutcome{Refusal: "skipped: " + r.Type + " is not a snake_case verb"}
 		case from == "" || to == "":
@@ -374,4 +390,38 @@ func (s *System) emitOutcome(ctx context.Context, host domain.AlayaHostContext, 
 func EntityIDForName(norm string) string {
 	sum := sha256.Sum256([]byte(norm))
 	return "ent_" + hex.EncodeToString(sum[:])[:20]
+}
+
+// dropOmittedMentions removes the omitted entities' ids from a prepared
+// observation op (a new record's entity list, a merge's additions) and
+// returns how many it dropped.
+func dropOmittedMentions(op *domain.ObservationOp, omittedIDs map[string]bool) int {
+	if len(omittedIDs) == 0 {
+		return 0
+	}
+	n := 0
+	keep := func(ids []string) []string {
+		out := ids[:0:0]
+		for _, id := range ids {
+			if omittedIDs[id] {
+				n++
+				continue
+			}
+			out = append(out, id)
+		}
+		return out
+	}
+	if op.Create != nil {
+		op.Create.Entities = keep(op.Create.Entities)
+	}
+	op.AddEntities = keep(op.AddEntities)
+	return n
+}
+
+// obsID names the record a prepared op touches (for its report line).
+func obsID(op *domain.ObservationOp) string {
+	if op.Create != nil {
+		return op.Create.ID
+	}
+	return op.MergeID
 }

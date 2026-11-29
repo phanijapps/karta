@@ -85,7 +85,14 @@ func (f *fakeDriver) GetOntologyType(ctx context.Context, id string) (domain.Ont
 			props = append(props, *p)
 		}
 	}
-	sort.SliceStable(props, func(i, j int) bool { return props[i].CreatedAt.Before(props[j].CreatedAt) }) // stable: insertion order for equal stamps
+	// the same total order as the real driver: created_at, then session_id
+	// (the map's iteration order is random — never relied upon)
+	sort.Slice(props, func(i, j int) bool {
+		if !props[i].CreatedAt.Equal(props[j].CreatedAt) {
+			return props[i].CreatedAt.Before(props[j].CreatedAt)
+		}
+		return props[i].SessionID < props[j].SessionID
+	})
 	return cp, props, true, nil
 }
 
@@ -240,7 +247,9 @@ func (f *fakeDriver) setOntologyStatusLocked(id string, status domain.OntologySt
 		return domain.NewAlayaError(domain.ErrUnavailable, "ontology type %q does not exist", id)
 	}
 	now := time.Now().UTC()
-	t.Status, t.Origin, t.DecidedBy, t.DecidedAt, t.Revision, t.UpdatedAt = status, origin, decidedBy, &now, t.Revision+1, now
+	cp := *t // copy-on-write: a snapshot's pointer keeps the pre-batch row (a failed crossing vote must not leak the promotion)
+	cp.Status, cp.Origin, cp.DecidedBy, cp.DecidedAt, cp.Revision, cp.UpdatedAt = status, origin, decidedBy, &now, t.Revision+1, now
+	o.types[id] = &cp
 	return nil
 }
 
@@ -288,6 +297,12 @@ func (f *fakeDriver) MarkDistilledLocked(ctx context.Context, sessionID string, 
 
 // DistilledLocked reports a session's marker for a transaction body
 // (the caller holds f.mu).
+func (f *fakeDriver) Distilled(ctx context.Context, sessionID string) (bool, int, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.DistilledLocked(ctx, sessionID)
+}
+
 func (f *fakeDriver) DistilledLocked(ctx context.Context, sessionID string) (bool, int, bool, error) {
 	m, ok := f.markers[sessionID]
 	if !ok {

@@ -79,6 +79,9 @@ type driver interface {
 	SetOntologyStatusLocked(ctx context.Context, id string, status domain.OntologyStatus, origin domain.OntologyOrigin, decidedBy string) error
 	MarkDistilledLocked(ctx context.Context, sessionID string, attempts int, deadLetter bool) error
 	DistilledLocked(ctx context.Context, sessionID string) (bool, int, bool, error)
+	// Distilled is the driver-locking marker read for preparation (before
+	// the transaction); the transaction rechecks through DistilledLocked.
+	Distilled(ctx context.Context, sessionID string) (bool, int, bool, error)
 	// ApplyDistillation commits a session's batch whole or not at all
 	// (knowledge-ontology D-O9).
 	ApplyDistillation(ctx context.Context, b domain.DistillationBatch) (domain.DistillationOutcome, error)

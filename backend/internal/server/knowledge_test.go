@@ -3,11 +3,11 @@ package server
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	c "zbot/backend/internal/apiclient"
 
 	"zbot/backend/internal/domain"
 	"zbot/backend/internal/server/apigen"
@@ -182,22 +182,26 @@ func decide(t *testing.T, url, body string) (int, map[string]any) {
 // endpoint's protection (G2 P1-7): a registry change is never
 // unauthenticated on a bind beyond the loopback.
 func TestKnowledgeTypesDecisionOnAnExposedBindWithoutAToken(t *testing.T) {
+	ctx := context.Background()
 	SetExposedBind(true)
 	t.Cleanup(func() { SetExposedBind(false) })
 	srv := &Server{version: "test"}
 	srv.SetOntologyService(&fakeOntology{types: map[string]domain.OntologyType{"entity:editor": {ID: "entity:editor", Revision: 1}}})
 	hs := httptest.NewServer(srv.Routes())
 	t.Cleanup(hs.Close)
-	req, _ := http.NewRequest("PATCH", hs.URL+"/api/knowledge/types/entity:editor", strings.NewReader(`{"expected_revision":1,"action":"accept"}`))
-	req.Header.Set("Content-Type", "application/json")
-	req.Host = "example.com" // an exposed bind is reachable by name
-	res, err := http.DefaultClient.Do(req)
+	// through the GENERATED client: the contract's 403 is the Error body
+	client, err := c.NewClientWithResponses(hs.URL)
 	if err != nil {
 		t.Fatal(err)
 	}
-	body, _ := io.ReadAll(res.Body)
-	_ = res.Body.Close()
-	if res.StatusCode != http.StatusForbidden || !strings.Contains(string(body), "token_required") {
-		t.Fatalf("an exposed bind without a token: %d %s", res.StatusCode, body)
+	r, err := client.DecideKnowledgeTypeWithResponse(ctx, "entity:editor", c.KnowledgeTypeDecision{ExpectedRevision: 1, Action: c.KnowledgeTypeDecisionAction("accept")}, func(_ context.Context, req *http.Request) error {
+		req.Host = "example.com" // an exposed bind is reachable by name
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.JSON403 == nil || r.JSON403.Code != "token_required" || !strings.Contains(r.JSON403.Message, "api_token") {
+		t.Fatalf("the contract's 403 (token_required) through the generated client: %+v (%d)", r.JSON403, r.StatusCode())
 	}
 }

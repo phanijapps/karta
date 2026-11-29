@@ -169,7 +169,9 @@ clean code, explainable is important", 2026-11-30)
   `GET /api/knowledge/types/{id}`, and `PATCH /api/knowledge/types/{id}`
   with `expected_revision` and one action — `accept` (a proposal, or a
   retired/legacy name after review) or
-  `retire` (rename moves to slice 3). The server takes a narrow
+  `retire` (rename moves to slice 3); the contract's summary and
+  description say so, and document the 403 (`token_required`) on an
+  exposed bind without a token (G2b). The server takes a narrow
   `OntologyService` interface injected from `cmd/zbotd` (the plugin
   boundary holds); the mutation guard is not authentication, so the
   decision follows the shutdown pattern: the `api_token` bearer when one

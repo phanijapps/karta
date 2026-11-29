@@ -61,86 +61,13 @@ func rowToEntity(row map[string]any) domain.Entity {
 // an existing entity a non-empty ontologyType replaces the stored one —
 // the service decides whether that is a refinement (knowledge-ontology
 // D-O4 / G1 P1-4: never a sibling, never bulk).
+// UpsertEntityByName is the agent path's typed upsert: one implementation
+// with the distiller's (upsertEntityLocked, under the driver lock) — the
+// precise type must be accepted, aliases resolve, a repeat bumps.
 func (d *Driver) UpsertEntityByName(ctx context.Context, name string, root, ontologyType domain.EntityType, aliases []string, confidence *float64, now time.Time) (domain.Entity, error) {
-	entityType := root
-	if entityType == "" {
-		entityType = domain.EntityOther
-	}
-	if ontologyType == "" {
-		ontologyType = entityType
-	}
-	norm := textutil.NormalizeText(name)
-	existing, ok, err := d.ResolveEntity(ctx, norm)
-	if err != nil {
-		return domain.Entity{}, err
-	}
-	if ok {
-		for _, a := range aliases {
-			an := textutil.NormalizeText(a)
-			if an != "" && an != norm {
-				existing.Aliases = appendUniqueStr(existing.Aliases, an)
-			}
-		}
-		existing.MentionCount++
-		existing.LastMentionedAt = &now
-		// Only SET aliases when non-empty (the engine cannot bind empty
-		// LIST values — review round 2: aliasless repeats failed here).
-		sets := "e.mention_count = $mc, e.last_mentioned_at = $lm"
-		args := map[string]any{"id": existing.ID, "mc": existing.MentionCount, "lm": now}
-		if len(existing.Aliases) > 0 {
-			sets += ", e.aliases = $aliases"
-			args["aliases"] = existing.Aliases
-		}
-		if ontologyType != "" && ontologyType != existing.OntologyType {
-			sets += ", e.ontology_type = $ot"
-			args["ot"] = string(ontologyType)
-			existing.OntologyType = ontologyType
-		}
-		if err := d.exec(ctx, "MATCH (e:Entity {id: $id}) SET "+sets, args); err != nil {
-			return domain.Entity{}, err
-		}
-		return existing, nil
-	}
-	conf := 0.5
-	if confidence != nil {
-		conf = domain.Clamp01(*confidence)
-	}
-	// Ladybug INTERNAL_ID strings are not stable across restarts; the
-	// driver derives a deterministic, collision-safe id from a hash of
-	// the normalized name (any name maps to exactly one id).
-	id := "ent_" + hashHex(norm, 20)
-	var al []string
-	for _, a := range aliases {
-		an := textutil.NormalizeText(a)
-		if an != "" && an != norm {
-			al = appendUniqueStr(al, an)
-		}
-	}
-	if len(al) == 0 {
-		al = nil // Ladybug cannot bind empty LIST values
-	}
-	if err := d.exec(ctx, `
-		CREATE (e:Entity {
-			id: $id, type: $type, ontology_type: $ot, name: $name, normalized_name: $norm,
-			confidence: $confidence,
-			mention_count: 1, last_mentioned_at: $lm
-		})`, map[string]any{
-		"id": id, "type": string(entityType), "ot": string(ontologyType), "name": name, "norm": norm,
-		"confidence": conf, "lm": now,
-	}); err != nil {
-		return domain.Entity{}, err
-	}
-	// Ladybug cannot bind empty LIST values: SET aliases only when non-empty.
-	if len(al) > 0 {
-		if err := d.exec(ctx, "MATCH (e:Entity {id: $id}) SET e.aliases = $aliases",
-			map[string]any{"id": id, "aliases": al}); err != nil {
-			return domain.Entity{}, err
-		}
-	}
-	return domain.Entity{
-		ID: id, Type: entityType, OntologyType: ontologyType, Name: name, NormalizedName: norm,
-		Aliases: al, Confidence: conf, MentionCount: 1, LastMentionedAt: &now,
-	}, nil
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.upsertEntityLocked(ctx, domain.EntityUpsert{Name: name, Type: root, OntologyType: ontologyType, Aliases: aliases, Confidence: confidence}, now)
 }
 
 func (d *Driver) entityByNorm(ctx context.Context, norm string) (domain.Entity, bool, error) {

@@ -2,11 +2,11 @@
   import { Network } from '@lucide/svelte';
   import CapabilityCard from './CapabilityCard.svelte';
   import {
-    ApiError,
     listKnowledgeTypes,
     getKnowledgeType,
     decideKnowledgeType,
     KnowledgeTypeRefused,
+    KnowledgeTypeTokenRequired,
     type KnowledgeType,
     type KnowledgeTypeKind,
     type KnowledgeTypeStatus,
@@ -87,7 +87,8 @@
     error = '';
     notice = '';
     try {
-      await decideKnowledgeType(t.id, { expected_revision: t.revision, action });
+      const res = await decideKnowledgeType(t.id, { expected_revision: t.revision, action });
+      if (!res.ok) throw res.error;
       notice = action === 'accept' ? `Accepted ${t.name}.` : `Retired ${t.name} — no new assignments; existing ones still read.`;
       await load();
     } catch (e) {
@@ -102,10 +103,12 @@
         const refused = `Refused (${e.code}): ${e.message}${next[e.code] ?? ''}`;
         await load(); // the list reflects the daemon's truth (a stale revision reloads)…
         error = refused; // …and THEN the reason is shown — load() clears the line
-      } else if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
+      } else if (e instanceof KnowledgeTypeTokenRequired) {
         // the web client sends no bearer (the shared transport has no token path):
         // a daemon that requires one says so — the hint names the way out
-        error = 'This daemon requires its API token for registry changes, and the web client does not send one — decide from a daemon without a token.';
+        error = e.status === 403
+          ? 'This daemon is reachable beyond this computer without an API token, so it refuses registry changes — set server.api_token and decide from the CLI, or use a loopback daemon.'
+          : 'This daemon requires its API token for registry changes, and the web client does not send one — decide from a daemon without a token.';
       } else {
         error = e instanceof Error ? e.message : 'The decision failed';
       }

@@ -22,7 +22,7 @@ The daemon SHALL expose `GET /api/knowledge/types` (kind/status filters, a page)
 
 #### Scenario: An exposed daemon without a token refuses the decision
 - **WHEN** the daemon binds beyond the loopback with no API token and a decision arrives
-- **THEN** it is refused with `token_required`, as the shutdown endpoint refuses
+- **THEN** it answers 403 with `token_required` (the contract's 403 Error body, exercised through the generated client), as the shutdown endpoint refuses
 
 #### Scenario: A retired legacy name is accepted after review
 - **WHEN** the operator accepts a retired legacy type with its current revision

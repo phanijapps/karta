@@ -274,6 +274,46 @@ func TestOntologyDecisionsAreTyped(t *testing.T) {
 	}
 }
 
+// G2b: re-acceptance keeps the hierarchy and the alias space — a child
+// whose parent is retired is refused, and a legacy key that shadows a
+// seed alias is refused; both name the blocker.
+func TestReacceptanceKeepsTheHierarchy(t *testing.T) {
+	s := newTestSystem(t)
+	ctx := context.Background()
+	applyProps(s, "sess-a", ProposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"})
+	_, _ = s.DecideOntologyType(ctx, "entity:editor", domain.DecisionAccept, 1, "test")
+	applyProps(s, "sess-b", ProposedType{Kind: "entity", Name: "modal_editor", Definition: "A modal editor.", Parent: "editor"})
+	_, _ = s.DecideOntologyType(ctx, "entity:modal_editor", domain.DecisionAccept, 1, "test")
+	_, _ = s.DecideOntologyType(ctx, "entity:modal_editor", domain.DecisionRetire, lookup(s, "entity:modal_editor").Revision, "test")
+	_, _ = s.DecideOntologyType(ctx, "entity:editor", domain.DecisionRetire, lookup(s, "entity:editor").Revision, "test")
+	// the child cannot come back while its parent is retired
+	_, err := s.DecideOntologyType(ctx, "entity:modal_editor", domain.DecisionAccept, lookup(s, "entity:modal_editor").Revision, "test")
+	if err == nil || !strings.Contains(err.Error(), "ancestor entity:editor is not accepted") {
+		t.Fatalf("a child of a retired parent is refused: %v", err)
+	}
+	// the parent comes back first, then the child
+	if _, err := s.DecideOntologyType(ctx, "entity:editor", domain.DecisionAccept, lookup(s, "entity:editor").Revision, "test"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DecideOntologyType(ctx, "entity:modal_editor", domain.DecisionAccept, lookup(s, "entity:modal_editor").Revision, "test"); err != nil {
+		t.Fatalf("with its parent accepted, the child returns: %v", err)
+	}
+	// a verbatim legacy key `org` would shadow the seed alias `org`
+	// a legacy row as the migration writes it (retired, legacy) — through the interface, on either driver
+	if err := s.store.InsertProposedType(ctx, domain.OntologyType{ID: "entity:org", Kind: domain.KindEntity, Key: "org", Definition: "A group.", ParentKey: "other"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.store.SetOntologyStatus(ctx, "entity:org", domain.TypeRetired, domain.OriginLegacy, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DecideOntologyType(ctx, "entity:org", domain.DecisionAccept, lookup(s, "entity:org").Revision, "test"); err == nil || !strings.Contains(err.Error(), "already the key or alias of accepted entity:organization") {
+		t.Fatalf("an alias collision with a seed is refused: %v", err)
+	}
+	if ty := lookup(s, "entity:org"); ty.Status != domain.TypeRetired {
+		t.Fatalf("nothing changed: %+v", ty)
+	}
+}
+
 func TestOntologyRefinementIsNarrow(t *testing.T) {
 	s := newTestSystem(t)
 	ctx := context.Background()

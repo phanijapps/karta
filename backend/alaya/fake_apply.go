@@ -262,6 +262,12 @@ func (f *fakeDriver) upsertEntityLocked(ctx context.Context, e domain.EntityUpse
 		f.entities[id] = &cp
 		return cp, nil
 	}
+	// a NEW row's type must be accepted NOW (after this batch's promotions — G2b)
+	if _, found, err := f.resolveOntologyTypeLocked(domain.KindEntity, string(precise)); err != nil {
+		return domain.Entity{}, err
+	} else if !found {
+		return domain.Entity{}, domain.NewAlayaError(domain.ErrInvalidInput, "type %q is no longer accepted", precise)
+	}
 	id := EntityIDForName(norm) // deterministic, like the real driver
 	conf := 0.5
 	if e.Confidence != nil {

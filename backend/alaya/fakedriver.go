@@ -375,52 +375,12 @@ func (f *fakeDriver) SetEmbeddings(ctx context.Context, embeddings []domain.Reco
 	return nil
 }
 
+// UpsertEntityByName is the agent path's typed upsert: one implementation
+// with the distiller's (upsertEntityLocked), like the real driver.
 func (f *fakeDriver) UpsertEntityByName(ctx context.Context, name string, root, ontologyType domain.EntityType, aliases []string, confidence *float64, now time.Time) (domain.Entity, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	norm := textutil.NormalizeText(name)
-	entityType := root
-	if entityType == "" {
-		entityType = domain.EntityOther
-	}
-	if ontologyType == "" {
-		ontologyType = entityType
-	}
-	if id, ok := f.byNormalName[norm]; ok {
-		e := f.entities[id]
-		for _, a := range aliases {
-			an := textutil.NormalizeText(a)
-			if an != "" {
-				f.byNormalName[an] = id
-				e.Aliases = appendUnique(e.Aliases, an)
-			}
-		}
-		e.MentionCount++
-		e.LastMentionedAt = &now
-		if ontologyType != "" {
-			e.OntologyType = ontologyType
-		}
-		return *e, nil
-	}
-	id := EntityIDForName(norm) // deterministic, like the real driver (the batch overlay depends on it)
-	conf := 0.5
-	if confidence != nil {
-		conf = domain.Clamp01(*confidence)
-	}
-	e := &domain.Entity{
-		ID: id, Type: entityType, OntologyType: ontologyType, Name: strings.TrimSpace(name), NormalizedName: norm,
-		Confidence: conf, MentionCount: 1, LastMentionedAt: &now,
-	}
-	for _, a := range aliases {
-		an := textutil.NormalizeText(a)
-		if an != "" && an != norm {
-			f.byNormalName[an] = id
-			e.Aliases = appendUnique(e.Aliases, an)
-		}
-	}
-	f.entities[id] = e
-	f.byNormalName[norm] = id
-	return *e, nil
+	return f.upsertEntityLocked(ctx, domain.EntityUpsert{Name: name, Type: root, OntologyType: ontologyType, Aliases: aliases, Confidence: confidence}, now)
 }
 
 func (f *fakeDriver) ResolveEntity(ctx context.Context, ref string) (domain.Entity, bool, error) {

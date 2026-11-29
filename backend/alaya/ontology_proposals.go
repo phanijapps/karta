@@ -66,12 +66,18 @@ func (s *System) applyProposalsLocked(ctx context.Context, drv driver, session s
 	batch := domain.DistillationBatch{}
 	ov := registryOverlay{created: map[string]domain.OntologyType{}, accepted: map[string]bool{}, votes: map[string]int{}}
 	seen := map[string]bool{}
+	evaluated := 0
 	for _, p := range proposals {
 		key := normalizeTypeName(p.Name) + "|" + strings.ToLower(strings.TrimSpace(p.Kind))
 		if seen[key] {
 			continue // the same proposal twice in one extraction is one vote
 		}
 		seen[key] = true
+		if evaluated >= domain.MaxProposalsPerSession { // the cap is enforced HERE, once: refused, no vote written
+			report[key] = proposalOutcome{Refusal: fmt.Sprintf("beyond the cap of %d proposals per session — not evaluated", domain.MaxProposalsPerSession), Omit: true}
+			continue
+		}
+		evaluated++
 		out, verdicts, newType, promote := s.evaluateProposal(ctx, drv, session, host, p, &ov)
 		report[key] = out
 		for _, v := range verdicts {

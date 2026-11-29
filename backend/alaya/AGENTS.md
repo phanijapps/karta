@@ -109,12 +109,20 @@ gates recall-affecting changes with nDCG@10/MRR@10 floors.
   `ApplyDistillation`): `s.mu` is held through preparation AND the driver
   commit (the event is published after the unlock — no decision can move
   the registry underneath a batch). `prepareDistillationLocked` does
-  everything with reads (an undeclared type is a `*domain.UndeclaredTypes`
+  everything with reads — the marker through the driver-locking `Distilled`
+  (the transaction rechecks through `DistilledLocked`); the proposal cap
+  is enforced here (the fourth and later proposals are refused by name,
+  no vote written); an omitted entity that already exists gets no link
+  from the batch (mentions and relationships dropped, reported) (an undeclared type is a `*domain.UndeclaredTypes`
   BEFORE any write; observations prepared with an overlay of the entities
   about to exist); the batch carries the registry writes; the driver
   commits votes → accepted types → entities → observations →
   relationships → the marker in ONE transaction (a dangling endpoint
-  fails the batch and the real driver rolls back). Every refused, capped,
+  fails the batch and the real driver rolls back); every entity
+  assignment — new rows too — is rechecked after the batch's own
+  promotions, so a batch prepared before a retirement is refused at
+  commit. `UpsertEntityByName` (the agent path) and the batch share
+  `upsertEntityLocked`: one upsert implementation. Every refused, capped,
   omitted or skipped item is reported in the outcome's `Proposals` lines
   and the worker logs them; `affected_ids` are the committed record and
   entity ids plus the relationship type labels. ONE outcome event.
@@ -124,8 +132,9 @@ gates recall-affecting changes with nDCG@10/MRR@10 floors.
   boundary (slice 3).
 - **Decisions** (`ontology.go`): accept applies to a `proposed` type or a
   retired/legacy name the operator has reviewed (the legacy definition
-  promises it); retire to an accepted non-seed type without live
-  children. The accepted-cap block is persisted as a proposal row with
+  promises it) — after revalidating the result: every ancestor accepted,
+  no key/name/alias collision with an accepted type of the same kind;
+  retire to an accepted non-seed type without live children. The accepted-cap block is persisted as a proposal row with
   `session_id = accepted_limit` — sticky, so a later vote cannot
   auto-promote a blocked candidate; the operator decides.
 - **Seeds**: the seven entity roots and ten relation roots with

@@ -5,9 +5,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	lbug "github.com/LadybugDB/go-ladybug"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -79,15 +82,29 @@ func TestOntologyV5(t *testing.T) {
 		if err := d.exec(ctx, "MATCH (t:OntologyType) DETACH DELETE t", nil); err != nil { // pretend the registry never existed
 			t.Fatal(err)
 		}
+		if err := d.exec(ctx, "MATCH (t:TypeProposal) DETACH DELETE t", nil); err != nil {
+			t.Fatal(err)
+		}
+		if err := d.queryDirect("ALTER TABLE Entity DROP ontology_type"); err != nil { // and the precise-type column
+			t.Fatal(err)
+		}
 		if err := d.setMeta("schema_version", "4"); err != nil { // and the database is at v4
 			t.Fatal(err)
 		}
 		_ = d.Close()
+		before, err := graphDigest(ctx, dir) // every preserved field, hashed
+		if err != nil {
+			t.Fatal(err)
+		}
 		d, err = Open(dir, 0)
 		if err != nil {
 			t.Fatalf("reopen: %v", err)
 		}
 		defer func() { _ = d.Close() }()
+		after, err := graphDigest(ctx, dir)
+		if err != nil || before.digest == "" || before.digest != after.digest {
+			t.Fatalf("the v4 → v5 migration changed preserved data: %v\nbefore %s %v\nafter  %s %v", err, before.digest, before.tables, after.digest, after.tables)
+		}
 		for key, kind := range map[string]domain.OntologyKind{"widget": domain.KindEntity, "custom_verb": domain.KindRelation} {
 			ty, _, found, err := d.GetOntologyType(ctx, string(kind)+":"+key)
 			if err != nil || !found || ty.Status != domain.TypeRetired || ty.Origin != domain.OriginLegacy || ty.Kind != kind || ty.Definition == "" {
@@ -162,6 +179,13 @@ func TestOntologyOperatorCopy(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		// the starting shape: a recorded v4 (the real migration) or the
+		// intermediate v5 (the dev stack's shape, recreated) — nothing else
+		if v, ok, err := rd.meta("schema_version"); err != nil || !ok || (v != "4" && v != "5") {
+			t.Fatalf("the copy must be a v4 or v5 database (got %q, %v)", v, err)
+		} else {
+			t.Logf("the copy is at schema version %s", v)
+		}
 		hist, _ := rd.LegacyTypeHistogram(ctx)
 		for _, kind := range []domain.OntologyKind{domain.KindEntity, domain.KindRelation} {
 			for name, n := range hist[kind] {
@@ -190,15 +214,26 @@ func TestOntologyOperatorCopy(t *testing.T) {
 		} else if strings.Join(inv, ",") != strings.Join(inventory, ",") {
 			t.Fatalf("the second open changed the registry:\n%s\n%s", strings.Join(inventory, "\n"), strings.Join(inv, "\n"))
 		}
-		// every stored name is registered, kind-qualified
+		// every stored name is registered, kind-qualified; each expected
+		// legacy id checked directly: retired, legacy, the review sentence
 		for kind, names := range before.types {
-			for name := range names {
+			for name, n := range names {
+				if !domain.EntityType(name).Valid() { // the key shape, both kinds
+					t.Logf("stored %s label %q ×%d is not a valid name — left on its rows, not registered (G1 P1-1)", kind, name, n)
+					continue
+				}
 				ty, _, found, err := d.GetOntologyType(ctx, string(kind)+":"+name)
 				if err != nil || !found {
 					t.Fatalf("stored %s type %q is not registered (found=%v err=%v)", kind, name, found, err)
 				}
 				if ty.Kind != kind {
 					t.Fatalf("stored %s type %q registered under %s", kind, name, ty.Kind)
+				}
+				if !seedKey(kind, name) && (ty.Status != domain.TypeRetired || ty.Origin != domain.OriginLegacy || ty.Definition != legacyDefinition) {
+					t.Fatalf("stored %s label %q must be a retired legacy entry with the review sentence: %+v", kind, name, ty)
+				}
+				if seedKey(kind, name) && (ty.Status != domain.TypeAccepted || ty.Origin != domain.OriginSeed) {
+					t.Fatalf("seed %s %q must stay an accepted seed: %+v", kind, name, ty)
 				}
 			}
 		}
@@ -247,7 +282,7 @@ func TestOntologyOperatorCopy(t *testing.T) {
 func legacyRelationLabels(types map[domain.OntologyKind]map[string]int) int {
 	n := 0
 	for name := range types[domain.KindRelation] {
-		if !seedKey(domain.KindRelation, name) {
+		if domain.EntityType(name).Valid() && !seedKey(domain.KindRelation, name) {
 			n++
 		}
 	}
@@ -257,7 +292,7 @@ func legacyRelationLabels(types map[domain.OntologyKind]map[string]int) int {
 func legacyEntityLabels(types map[domain.OntologyKind]map[string]int) int {
 	n := 0
 	for name := range types[domain.KindEntity] {
-		if !seedKey(domain.KindEntity, name) {
+		if domain.EntityType(name).Valid() && !seedKey(domain.KindEntity, name) {
 			n++
 		}
 	}
@@ -303,51 +338,83 @@ func copyDir(src, dst string) error {
 func TestOntologyVersionGuardAndIntermediateShape(t *testing.T) {
 	requireLadybug(t)
 	dir := t.TempDir()
-	d, err := Open(dir, 0)
+	// a RAW newer database: only the meta table, version 10 — no Memory
+	// table, no dimension recorded, no registry
+	raw, err := openDriver(dir, 384, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := d.setMeta("schema_version", "10"); err != nil {
-		t.Fatal(err)
-	}
-	_ = d.Close()
-	if _, err := Open(dir, 0); err == nil || !strings.Contains(err.Error(), "newer than this daemon's") {
-		t.Fatalf("a newer schema is refused: %v", err)
-	}
-	// the intermediate shape: OntologyType keyed by `key`, no `id` column —
-	// built with the RAW driver (no schema step), version back to 5
-	d, err = openDriver(dir, 384, true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := d.setMeta("schema_version", "5"); err != nil {
-		t.Fatal(err)
-	}
-	for _, stmt := range []string{"DROP TABLE TypeProposal", "DROP TABLE OntologyType",
-		"CREATE NODE TABLE OntologyType(key STRING PRIMARY KEY, kind STRING, name STRING, definition STRING, aliases STRING[], parent_key STRING, status STRING, origin STRING, decided_by STRING, decided_at TIMESTAMP, revision INT64, created_at TIMESTAMP, updated_at TIMESTAMP)"} {
-		if err := d.queryDirect(stmt); err != nil {
+	for _, stmt := range []string{
+		"CREATE NODE TABLE AlayaMeta(key STRING PRIMARY KEY, value STRING)",
+		"CREATE (:AlayaMeta {key: 'schema_version', value: '10'})",
+	} {
+		if err := raw.queryDirect(stmt); err != nil {
 			t.Fatal(err)
 		}
 	}
-	_ = d.Close()
-	d3, err := Open(dir, 0)
+	_ = raw.Close()
+	if d, err := Open(dir, 384); err == nil || !strings.Contains(err.Error(), "newer than this daemon's") {
+		t.Fatalf("a newer schema is refused: %v", err)
+	} else {
+		_ = d
+	}
+	// …and NOTHING was written before the refusal: no Memory table, no
+	// dimension, the version untouched
+	raw, err = openDriver(dir, 384, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := raw.queryDirect("MATCH (m:Memory) RETURN count(m)"); err == nil || !strings.Contains(err.Error(), "does not exist") {
+		t.Fatalf("the schema DDL must not have run on a newer database: %v", err)
+	}
+	if v, ok, err := raw.meta(embeddingDimKey); err != nil || ok {
+		t.Fatalf("the dimension must not have been written: %q %v %v", v, ok, err)
+	}
+	if v, ok, _ := raw.meta("schema_version"); !ok || v != "10" {
+		t.Fatalf("the version must be untouched: %q %v", v, ok)
+	}
+	// the intermediate shape: OntologyType keyed by `key`, no `id` column —
+	// built with the RAW driver (no schema step), version back to 5
+	if err := raw.queryDirect("DROP TABLE AlayaMeta"); err != nil {
+		t.Fatal(err)
+	}
+	if err := raw.queryDirect("CREATE NODE TABLE AlayaMeta(key STRING PRIMARY KEY, value STRING)"); err != nil {
+		t.Fatal(err)
+	}
+	if err := raw.queryDirect("CREATE (:AlayaMeta {key: 'schema_version', value: '5'})"); err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		"CREATE NODE TABLE OntologyType(key STRING PRIMARY KEY, kind STRING, name STRING, definition STRING, aliases STRING[], parent_key STRING, status STRING, origin STRING, decided_by STRING, decided_at TIMESTAMP, revision INT64, created_at TIMESTAMP, updated_at TIMESTAMP)",
+		"CREATE (:OntologyType {key: 'entity:tool', kind: 'entity', name: 'tool', definition: 'old', aliases: [], parent_key: '', status: 'accepted', origin: 'seed', revision: 1})",
+	} {
+		if err := raw.queryDirect(stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = raw.Close()
+	d3, err := Open(dir, 384)
 	if err != nil {
 		t.Fatalf("open with the intermediate shape: %v", err)
 	}
 	defer func() { _ = d3.Close() }()
-	if ty, _, found, _ := d3.GetOntologyType(context.Background(), "entity:tool"); !found || ty.Definition == "" {
+	// recreated (not merged): the seed's definition, the `id` identity
+	if ty, _, found, _ := d3.GetOntologyType(context.Background(), "entity:tool"); !found || ty.Definition == "" || ty.Definition == "old" || ty.ID != "entity:tool" {
 		t.Fatalf("the registry was recreated and seeded: %+v %v", ty, found)
 	}
 }
 
+// graphSummary is every preserved field of a database, hashed — the copy
+// proof compares it across a migration. Excluded, and only these: the
+// two fields the migration writes (`Entity.ontology_type`,
+// `AlayaMeta.schema_version`) and the registry tables it creates.
 type graphSummary struct {
 	records, entities, relationships, contributions, markers int
 	types                                                    map[domain.OntologyKind]map[string]int
 	digest                                                   string
+	tables                                                   []string
 }
 
-// graphDigest opens the database RAW (no schema step, no migration) and
-// digests every row's fields in a stable order.
 func graphDigest(ctx context.Context, dir string) (graphSummary, error) {
 	d, err := openDriver(dir, 384, true)
 	if err != nil {
@@ -356,71 +423,102 @@ func graphDigest(ctx context.Context, dir string) (graphSummary, error) {
 	defer func() { _ = d.Close() }()
 	s := graphSummary{types: map[domain.OntologyKind]map[string]int{}}
 	var parts []string
-	count := func(q string) (int, error) {
+	// hashRows hashes whole nodes/edges: sorted keys, every value, sorted by id.
+	hashRows := func(q, alias string, drop []string, skipRow func(m map[string]any) bool) ([]map[string]any, error) {
 		rows, err := d.queryRows(ctx, q, nil)
 		if err != nil {
-			return 0, err
+			return nil, err
 		}
-		return int(asInt64(rows[0]["n"])), nil
+		out := make([]map[string]any, 0, len(rows))
+		for _, r := range rows {
+			var m map[string]any
+			switch v := r[alias].(type) { // a whole node/edge comes back typed; a map literal as a map
+			case lbug.Node:
+				m = v.Properties
+			case lbug.Relationship:
+				m = v.Properties
+			case map[string]any:
+				m = v
+			default:
+				return nil, fmt.Errorf("%s: unexpected row type %T", alias, r[alias])
+			}
+			if len(m) == 0 {
+				return nil, fmt.Errorf("%s: empty properties", alias)
+			}
+			if skipRow != nil && skipRow(m) {
+				continue
+			}
+			keys := make([]string, 0, len(m))
+			for k := range m {
+				if slices.Contains(drop, k) {
+					continue
+				}
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			kv := make([]string, 0, len(keys))
+			for _, k := range keys {
+				kv = append(kv, k+"="+fmt.Sprint(m[k]))
+			}
+			parts = append(parts, alias+"|"+strings.Join(kv, "|"))
+			out = append(out, m)
+		}
+		return out, nil
 	}
-	if s.records, err = count("MATCH (m:Memory) RETURN count(m) AS n"); err != nil {
-		return s, err
-	}
-	if s.entities, err = count("MATCH (e:Entity) RETURN count(e) AS n"); err != nil {
-		return s, err
-	}
-	if s.relationships, err = count("MATCH ()-[r:Relates]->() RETURN count(r) AS n"); err != nil {
-		return s, err
-	}
-	if s.contributions, err = count("MATCH (c:Contribution) RETURN count(c) AS n"); err != nil {
-		return s, err
-	}
-	if s.markers, err = count("MATCH (m:AlayaMeta) WHERE m.key STARTS WITH 'distilled:' RETURN count(m) AS n"); err != nil {
-		return s, err
-	}
-	// markers (attempts, dead-letter) and contributions are part of the digest
-	mrows, merr := d.queryRows(ctx, "MATCH (m:AlayaMeta) RETURN m.key AS key, m.value AS value ORDER BY m.key", nil)
-	if merr != nil {
-		return s, merr
-	}
-	for _, r := range mrows {
-		parts = append(parts, "META|"+asString(r["key"])+"|"+asString(r["value"]))
-	}
-	crows, cerr := d.queryRows(ctx, "MATCH (c:Contribution) RETURN c.id AS id ORDER BY c.id", nil)
-	if cerr != nil {
-		return s, cerr
-	}
-	for _, r := range crows {
-		parts = append(parts, "C|"+asString(r["id"]))
-	}
-	rows, err := d.queryRows(ctx, "MATCH (e:Entity) RETURN e.id AS id, e.type AS type, e.name AS name, e.normalized_name AS nn, e.aliases AS al, e.confidence AS c, e.mention_count AS mc ORDER BY e.id", nil)
+	mem, err := hashRows("MATCH (m:Memory) RETURN m AS mem ORDER BY m.id", "mem", nil, nil)
 	if err != nil {
 		return s, err
 	}
-	for _, r := range rows {
-		parts = append(parts, "E|"+asString(r["id"])+"|"+asString(r["type"])+"|"+asString(r["name"])+"|"+asString(r["nn"])+"|"+strings.Join(asStrings(r["al"]), ",")+"|"+fmt.Sprint(asFloat(r["c"]))+"|"+fmt.Sprint(asInt64(r["mc"])))
+	s.records = len(mem)
+	ent, err := hashRows("MATCH (e:Entity) RETURN e AS ent ORDER BY e.id", "ent", []string{"ontology_type"}, nil)
+	if err != nil {
+		return s, err
+	}
+	s.entities = len(ent)
+	for _, e := range ent {
 		if s.types[domain.KindEntity] == nil {
 			s.types[domain.KindEntity] = map[string]int{}
 		}
-		s.types[domain.KindEntity][asString(r["type"])]++
+		s.types[domain.KindEntity][asString(e["type"])]++
 	}
-	rows, err = d.queryRows(ctx, "MATCH ()-[r:Relates]->() RETURN r.id AS id, r.type AS type, r.confidence AS c ORDER BY r.id", nil)
+	// edges with both endpoints
+	rel, err := hashRows("MATCH (a:Entity)-[r:Relates]->(b:Entity) RETURN {id: r.id, type: r.type, confidence: r.confidence, source: r.source, session_id: r.session_id, execution_id: r.execution_id, agent_id: r.agent_id, created_at: r.created_at, from: a.id, to: b.id} AS rel ORDER BY r.id", "rel", nil, nil)
 	if err != nil {
 		return s, err
 	}
-	for _, r := range rows {
-		parts = append(parts, "R|"+asString(r["id"])+"|"+asString(r["type"])+"|"+fmt.Sprint(asFloat(r["c"])))
+	s.relationships = len(rel)
+	for _, r := range rel {
 		if s.types[domain.KindRelation] == nil {
 			s.types[domain.KindRelation] = map[string]int{}
 		}
 		s.types[domain.KindRelation][asString(r["type"])]++
 	}
-	rows, err = d.queryRows(ctx, "MATCH (m:Memory) RETURN m.id AS id, m.kind AS kind, m.content AS content, m.confidence AS c, m.status AS status ORDER BY m.id", nil)
+	con, err := hashRows("MATCH (c:Contribution) RETURN c AS con ORDER BY c.id", "con", nil, nil)
 	if err != nil {
 		return s, err
 	}
-	for _, r := range rows {
-		parts = append(parts, "M|"+asString(r["id"])+"|"+asString(r["kind"])+"|"+asString(r["content"])+"|"+fmt.Sprint(asFloat(r["c"]))+"|"+asString(r["status"]))
+	s.contributions = len(con)
+	meta, err := hashRows("MATCH (m:AlayaMeta) RETURN m AS meta ORDER BY m.key", "meta", nil, func(m map[string]any) bool { return m["key"] == "schema_version" }) // the one intended write
+	if err != nil {
+		return s, err
+	}
+	for _, m := range meta {
+		if strings.HasPrefix(asString(m["key"]), "distilled:") {
+			s.markers++
+		}
+	}
+	if len(meta) == 0 {
+		return s, fmt.Errorf("no AlayaMeta rows read")
+	}
+	// one digest per table, then the whole: a mismatch names its table
+	perTable := map[string][]string{}
+	for _, p := range parts {
+		tbl := strings.SplitN(p, "|", 2)[0]
+		perTable[tbl] = append(perTable[tbl], p)
+	}
+	for _, tbl := range []string{"mem", "ent", "rel", "con", "meta"} {
+		h := sha256.Sum256([]byte(strings.Join(perTable[tbl], "\n")))
+		s.tables = append(s.tables, tbl+":"+hex.EncodeToString(h[:])[:12]+":"+strconv.Itoa(len(perTable[tbl])))
 	}
 	sum := sha256.Sum256([]byte(strings.Join(parts, "\n")))
 	s.digest = hex.EncodeToString(sum[:])

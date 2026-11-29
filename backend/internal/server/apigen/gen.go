@@ -3490,7 +3490,7 @@ type ServerInterface interface {
 	// GetKnowledgeType One ontology type with its proposals (the evidence)
 	// (GET /api/knowledge/types/{id})
 	GetKnowledgeType(w http.ResponseWriter, r *http.Request, id KnowledgeTypeId)
-	// DecideKnowledgeType Accept a proposed type, or retire one
+	// DecideKnowledgeType Accept a proposed or retired type, or retire one
 	// (PATCH /api/knowledge/types/{id})
 	DecideKnowledgeType(w http.ResponseWriter, r *http.Request, id KnowledgeTypeId)
 	// ListMcps List registered MCP servers
@@ -3718,7 +3718,7 @@ func (_ Unimplemented) GetKnowledgeType(w http.ResponseWriter, r *http.Request, 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// DecideKnowledgeType Accept a proposed type, or retire one
+// DecideKnowledgeType Accept a proposed or retired type, or retire one
 // (PATCH /api/knowledge/types/{id})
 func (_ Unimplemented) DecideKnowledgeType(w http.ResponseWriter, r *http.Request, id KnowledgeTypeId) {
 	w.WriteHeader(http.StatusNotImplemented)
