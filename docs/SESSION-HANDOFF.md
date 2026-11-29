@@ -213,7 +213,7 @@ openspec/changes/archive/2026-11-28-{contract-parity,daemon-parity-2,web-replay-
 backend/internal/apiclient/sse/sse.go; backend/internal/apiconformance/daemon.go (BuildDaemon, StartDaemon, Stop)
 contracts/conformance-scenarios.json (16 scenarios / 3 gaps); contracts/openapi.yaml (replay_done, before_seq, is_warden, ChatExchangeFailure, ProviderMutationErrorCode, admin shutdown)
 docs/development/{cli.md (the TUI section),go-rules.md (1.1, 4.3, 5.5, 5.6)}; backend/AGENTS.md
-openspec/specs/{cli (6 req),desktop-shell (16 req),api-contract (30 req)}/spec.md   # counts from `openspec validate --specs`
+openspec/specs/{cli (6 req),desktop-shell (16 req),api-contract (32 req)}/spec.md   # counts from `openspec validate --specs`
 Taskfile.yml (test:conformance: apiconformance + cmd/zbot + cmd/zbot/tui, -race, dir: backend); scripts/backend-gates.sh
 openspec/changes/archive/2026-11-28-{cli-foundation,cli-lifecycle,rail-peek,client-conformance}/
 ```
