@@ -2,6 +2,8 @@ package alaya
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"os"
 	"strings"
@@ -233,4 +235,18 @@ func TestApplyDistillationRollsBackOnTheRealDriver(t *testing.T) {
 	if _, _, found, _ := drv.GetOntologyType(ctx, "entity:editor"); found {
 		t.Fatal("a vote survived the rollback")
 	}
+}
+
+// The entity-id formula is pinned by a vector shared with the driver's
+// test (ladybug/hash_test.go): the batch overlay must name the id the
+// driver will assign.
+func TestEntityIDForNameVector(t *testing.T) {
+	if got, want := EntityIDForName("neovim"), "ent_"+sha256Hex20("neovim"); got != want {
+		t.Fatalf("EntityIDForName = %s (want %s)", got, want)
+	}
+}
+
+func sha256Hex20(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:])[:20]
 }

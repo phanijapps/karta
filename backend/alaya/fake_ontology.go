@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"zbot/backend/alaya/internal/ladybug"
 	"zbot/backend/internal/domain"
 	"zbot/backend/internal/textutil"
 )
@@ -21,7 +22,7 @@ type fakeOntology struct {
 func newFakeOntology() *fakeOntology {
 	o := &fakeOntology{types: map[string]*domain.OntologyType{}, proposals: map[string]*domain.TypeProposal{}}
 	now := time.Now().UTC()
-	for _, t := range ontologyRoots {
+	for _, t := range ladybug.SeedTypes() { // the one seed list
 		cp := t
 		cp.ID = string(t.Kind) + ":" + t.Key
 		cp.Status, cp.Origin, cp.DecidedBy, cp.Revision = domain.TypeAccepted, domain.OriginSeed, "seed", 1
@@ -29,27 +30,6 @@ func newFakeOntology() *fakeOntology {
 		o.types[cp.ID] = &cp
 	}
 	return o
-}
-
-// ontologyRoots mirrors the driver's seed (the same definitions).
-var ontologyRoots = []domain.OntologyType{
-	{Kind: domain.KindEntity, Key: "person", Name: "person", Definition: "A human being."},
-	{Kind: domain.KindEntity, Key: "project", Name: "project", Definition: "A sustained piece of work with a goal — a codebase, a document, a plan."},
-	{Kind: domain.KindEntity, Key: "tool", Name: "tool", Definition: "Software or an instrument used to do work."},
-	{Kind: domain.KindEntity, Key: "organization", Name: "organization", Definition: "A company, team, institution or other group.", Aliases: []string{"org"}},
-	{Kind: domain.KindEntity, Key: "place", Name: "place", Definition: "A location — a city, a country, a building.", Aliases: []string{"location"}},
-	{Kind: domain.KindEntity, Key: "concept", Name: "concept", Definition: "An idea, a technology, a topic or a field."},
-	{Kind: domain.KindEntity, Key: "other", Name: "other", Definition: "Deliberately unclassified: a file, an event, an artifact, a role."},
-	{Kind: domain.KindRelation, Key: "member_of", Name: "member_of", Definition: "X is a member of the group Y."},
-	{Kind: domain.KindRelation, Key: "author_of", Name: "author_of", Definition: "X created Y — a work, a commit, a document."},
-	{Kind: domain.KindRelation, Key: "located_in", Name: "located_in", Definition: "X is physically or administratively in Y."},
-	{Kind: domain.KindRelation, Key: "part_of", Name: "part_of", Definition: "X is a component of Y."},
-	{Kind: domain.KindRelation, Key: "uses", Name: "uses", Definition: "X uses Y as a tool or a dependency."},
-	{Kind: domain.KindRelation, Key: "created", Name: "created", Definition: "X brought Y into existence."},
-	{Kind: domain.KindRelation, Key: "prefers", Name: "prefers", Definition: "X favors Y over the alternatives."},
-	{Kind: domain.KindRelation, Key: "works_on", Name: "works_on", Definition: "X actively works on Y."},
-	{Kind: domain.KindRelation, Key: "owns", Name: "owns", Definition: "X possesses, or is responsible for, Y."},
-	{Kind: domain.KindRelation, Key: "related_to", Name: "related_to", Definition: "An association with no more specific accepted relation."},
 }
 
 func (f *fakeDriver) ListOntologyTypes(ctx context.Context, kind, status string, limit int, cursor string) (domain.OntologyTypePage, error) {

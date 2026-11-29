@@ -26,8 +26,8 @@ reviewer-only rules than that is aspiration).
    (`third_party/`), test files, declared test doubles (currently
    `alaya/fakedriver.go`), and the `tools/` one-shot mains.
    *Grandfather list (live in `scripts/backend-gates.sh`):*
-   `alaya/internal/ladybug/db.go` (733 — F-17 ctx-threading will reshape it; the v4 migration call, the v1 index-drop tolerance and float32 in `asFloat` added 23, the migration body lives in `legacy_meta.go`),
-   `alaya/internal/ladybug/memory_store.go` (699 — same; the vector index's ORDER BY/sort and the pending count added 33),
+   `alaya/internal/ladybug/db.go` (759 — F-17 ctx-threading will reshape it; the migration calls, the index-drop tolerance, float32 in `asFloat` and the v5 registry step added 49; the bodies live in `legacy_meta.go` and `ontology_store.go`),
+   `alaya/internal/ladybug/memory_store.go` (706 — same; the vector index sort, the pending count and the locked observation apply added 40),
    `internal/domain/memory.go` (546 — purity-guarded contracts+helpers).
 
 1.2 No `util`/`common`/`helpers`/`misc` packages or files; a file's name

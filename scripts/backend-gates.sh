@@ -61,8 +61,8 @@ note() { echo "GATE FAIL: $*" >&2; fail=1; }
 # and the tools/ one-shot mains (documented in the rule).
 LOC_BUDGET=500
 GRANDFATHER=(
-  "alaya/internal/ladybug/db.go"           # 733 — F-17 ctx-threading will reshape it (+23: the v4 migration call, the v1 index-drop tolerance, float32 in asFloat)
-  "alaya/internal/ladybug/memory_store.go" # 699 — same (+33: the vector index ORDER BY/sort and the pending count, memory-recall-embeddings)
+  "alaya/internal/ladybug/db.go"           # 759 — F-17 ctx-threading will reshape it (+49: the v4 migration call, the v1 index-drop tolerance, float32 in asFloat, the v5 registry step and the newer-schema guard)
+  "alaya/internal/ladybug/memory_store.go" # 706 — same (+40: the vector index ORDER BY/sort, the pending count, the locked observation apply for the distiller batch)
   "internal/domain/memory.go"               # 546 — purity-guarded contracts+helpers
 )
 is_grandfathered() {

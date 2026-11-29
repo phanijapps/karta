@@ -37,6 +37,14 @@ var ontologyRoots = []domain.OntologyType{
 	{Kind: domain.KindRelation, Key: "related_to", Name: "related_to", Definition: "An association with no more specific accepted relation."},
 }
 
+// SeedTypes returns the seed — the ONE list (the fake driver seeds from
+// it too, so the two drivers cannot drift).
+func SeedTypes() []domain.OntologyType {
+	out := make([]domain.OntologyType, 0, len(ontologyRoots))
+	out = append(out, ontologyRoots...)
+	return out
+}
+
 // ontologyID is the storage identity, "kind:key": an entity type and a
 // relation type may share a name, so the key alone does not identify.
 func ontologyID(kind domain.OntologyKind, key string) string { return string(kind) + ":" + key }
