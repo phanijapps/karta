@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+	"zbot/backend/internal/domain"
 )
 
 // The migration tests need the real driver: opt-in like the alaya E2E
@@ -302,5 +304,67 @@ func TestNewerSchemaUnderALegacyNameIsRefusedUntouched(t *testing.T) {
 	}
 	if err := raw.queryDirect("MATCH (m:Memory) RETURN count(m)"); err == nil || !strings.Contains(err.Error(), "does not exist") {
 		t.Fatalf("no schema DDL before the refusal: %v", err)
+	}
+}
+
+// A STALE legacy marker (5 under the legacy name, 4 in the current table
+// — the v4 shape) must not suppress the v4 → v5 step: the highest marker
+// refuses newer databases only; the migration follows the marker that
+// survives the carry (knowledge-ontology G2d P1-1).
+func TestStaleLegacyMarkerDoesNotSkipTheMigration(t *testing.T) {
+	requireLadybug(t)
+	dir := t.TempDir()
+	ctx := context.Background()
+	d, err := Open(dir, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.UpsertEntityByName(ctx, "neovim", domain.EntityTool, domain.EntityTool, nil, nil, time.Now().UTC()); err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{"DROP TABLE TypeProposal", "DROP TABLE OntologyType", "ALTER TABLE Entity DROP ontology_type"} { // the v4 shape
+		if err := d.queryDirect(stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := d.setMeta("schema_version", "4"); err != nil {
+		t.Fatal(err)
+	}
+	_ = d.Close()
+	raw, err := openDriver(dir, 0, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		"CREATE NODE TABLE KhoshaMeta(key STRING PRIMARY KEY, value STRING)",
+		"CREATE (:KhoshaMeta {key: 'schema_version', value: '5'})", // stale: newer than the real shape
+		`CREATE (:KhoshaMeta {key: 'distilled:s9', value: '{"attempts":1,"dead":false}'})`,
+	} {
+		if err := raw.queryDirect(stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = raw.Close()
+	d, err = Open(dir, 0)
+	if err != nil {
+		t.Fatalf("open with a stale legacy marker: %v", err)
+	}
+	defer func() { _ = d.Close() }()
+	// the v4 → v5 step RAN: seeded registry, the column backfilled, the marker carried, stamped 5
+	if ty, _, found, _ := d.GetOntologyType(ctx, "entity:tool"); !found || ty.Definition == "" {
+		t.Fatalf("the registry was seeded: %+v %v", ty, found)
+	}
+	rows, err := d.queryRows(ctx, "MATCH (e:Entity {normalized_name: 'neovim'}) RETURN e.ontology_type AS ot", nil)
+	if err != nil || len(rows) != 1 || asString(rows[0]["ot"]) != "tool" {
+		t.Fatalf("ontology_type backfilled from the root: %v %v", rows, err)
+	}
+	if v, ok, _ := d.meta("schema_version"); !ok || v != "5" {
+		t.Fatalf("stamped 5: %q %v", v, ok)
+	}
+	if m, ok, _ := d.meta("distilled:s9"); !ok || !strings.Contains(m, `"attempts":1`) {
+		t.Fatalf("the legacy marker row was carried: %q %v", m, ok)
+	}
+	if err := d.queryDirect("MATCH (m:KhoshaMeta) RETURN count(m)"); err == nil || !strings.Contains(err.Error(), "does not exist") {
+		t.Fatalf("the legacy table was carried and dropped: %v", err)
 	}
 }

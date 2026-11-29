@@ -30,6 +30,13 @@ extensions, transaction discipline).
   the legacy names — read-only) and refuses a database from a newer daemon
   numerically: nothing is renamed, carried, created or written on it
   (`ontology_test.go`, the raw v10 fixtures; knowledge-ontology G2c).
+  The HIGHEST marker refuses; the migration step then follows the marker
+  that SURVIVED the carry (the current table's) — a stale legacy marker
+  must not skip a required step (`TestStaleLegacyMarkerDoesNotSkipTheMigration`).
+- **A second connection may read an older snapshot than a live writer**:
+  a raw connection opened while another driver holds the database open
+  did not see that driver's latest write. Proof and test helpers close
+  the writer before reading through another connection (`ontology_test.go`).
 - **The vector index ranks by `ORDER BY distance`** (`VectorSearch`):
   `QUERY_VECTOR_INDEX` returns rows in insertion order with correct
   distances — without the sort the vector lane ranked by insertion

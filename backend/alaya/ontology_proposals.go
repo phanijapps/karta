@@ -29,6 +29,7 @@ type proposalOutcome struct {
 	Notes   []string            // quota notes (accepted_limit / pending_limit)
 	Usable  domain.OntologyType // what the dependents carry: the type when accepted, else its accepted parent
 	Omit    bool                // no verified accepted ancestor: the dependents are omitted, not typed other
+	Capped  bool                // beyond the per-session proposal cap: not evaluated (counted structurally, never from prose)
 }
 
 // acceptedLimitSession is the sentinel session of a persisted cap block: a
@@ -74,7 +75,7 @@ func (s *System) applyProposalsLocked(ctx context.Context, drv driver, session s
 		}
 		seen[key] = true
 		if evaluated >= domain.MaxProposalsPerSession { // the cap is enforced HERE, once: refused, no vote written
-			report[key] = proposalOutcome{Refusal: fmt.Sprintf("beyond the cap of %d proposals per session — not evaluated", domain.MaxProposalsPerSession), Omit: true}
+			report[key] = proposalOutcome{Refusal: fmt.Sprintf("beyond the cap of %d proposals per session — not evaluated", domain.MaxProposalsPerSession), Omit: true, Capped: true}
 			continue
 		}
 		evaluated++

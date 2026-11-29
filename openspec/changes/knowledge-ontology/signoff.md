@@ -64,6 +64,11 @@
   precise types/affected ids on secondary reads; clean code + honest
   docs/checkboxes (the legacy definition now promises only what the
   service does — and the service accepts a retired name).
+- G2d (confirmation on the G2c fold-in, gpt-6.2-sol): 1 P1 / 3 P2 →
+  folded: the highest marker refuses, the SURVIVING marker selects the
+  migration (a stale legacy marker could have skipped the v5 step on a v4
+  shape); collision parity with the resolver; a structured cap verdict;
+  the remaining proof gaps.
 - G2c (confirmation on the G2b fold-in, gpt-6.2-sol): 5 P1 / 3 P2 → all
   folded in with tests: the refusal before the legacy rename (read from
   every meta table); the v4 fixture as the v4 SHAPE; the omitted entity

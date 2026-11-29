@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"zbot/backend/internal/textutil"
 
 	"zbot/backend/internal/domain"
 )
@@ -303,10 +304,7 @@ func (s *System) checkAcceptableLocked(ctx context.Context, drv driver, t *domai
 			}
 		}
 	}
-	names := map[string]string{normalizeTypeName(t.Key): t.ID}
-	for _, al := range t.Aliases {
-		names[normalizeTypeName(al)] = t.ID
-	}
+	names := typeRefs(t.Key, t.Name, t.Aliases)
 	page, err := drv.ListOntologyTypes(ctx, string(t.Kind), string(domain.TypeAccepted), 1000, "")
 	if err != nil {
 		return err
@@ -315,21 +313,25 @@ func (s *System) checkAcceptableLocked(ctx context.Context, drv driver, t *domai
 		if o.ID == t.ID {
 			continue
 		}
-		for n := range names {
-			if normalizeTypeName(o.Key) == n || slices.Contains(normalizedAliases(o.Aliases), n) { // the resolver's fields: canonical key and aliases, same normalization
+		for _, n := range names {
+			if slices.Contains(typeRefs(o.Key, o.Name, o.Aliases), n) { // the resolver's rule: key, canonical name, aliases — same normalization
 				return &OntologyRefusal{Code: ReasonNameCollision, CurrentRevision: t.Revision,
-					Message: "cannot accept " + t.ID + ": " + strconv.Quote(n) + " is already the key or alias of accepted " + o.ID}
+					Message: "cannot accept " + t.ID + ": " + strconv.Quote(n) + " is already the key, name or alias of accepted " + o.ID}
 			}
 		}
 	}
 	return nil
 }
 
-// normalizedAliases is the resolver's view of a type's aliases.
-func normalizedAliases(aliases []string) []string {
-	out := make([]string, 0, len(aliases))
+// typeRefs is the resolver's view of a type: its key, canonical name and
+// aliases, each normalized and lower-cased exactly as ResolveOntologyType
+// compares (one matching rule, shared with the drivers).
+func typeRefs(key, name string, aliases []string) []string {
+	out := []string{typeRef(key), typeRef(name)}
 	for _, a := range aliases {
-		out = append(out, normalizeTypeName(a))
+		out = append(out, typeRef(a))
 	}
 	return out
 }
+
+func typeRef(s string) string { return strings.ToLower(textutil.NormalizeText(s)) }

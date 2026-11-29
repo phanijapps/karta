@@ -226,6 +226,9 @@ clean code, explainable is important", 2026-11-30)
   read from EVERY meta table that exists (a pre-rename database keeps it
   under its legacy name) BEFORE the legacy rename/carry, the DDL or any
   write: nothing is merged or dropped on a newer database (G2c P1-1); the
+  HIGHEST marker refuses, and the migration step then follows the marker
+  that SURVIVED the carry — a stale legacy marker never skips a required
+  step (G2d P1-1); the
   proof's digest is full-field and mutation-sensitive, and the v4 fixture
   is the v4 SHAPE (registry tables and the column dropped). The 32 s
   budget holds: fake-driver policy tests, fake-model distiller tests,

@@ -310,7 +310,7 @@ func TestReacceptanceKeepsTheHierarchy(t *testing.T) {
 		t.Fatal(err)
 	}
 	rr = nil
-	if _, err := s.DecideOntologyType(ctx, "entity:org", domain.DecisionAccept, lookup(s, "entity:org").Revision, "test"); !errors.As(err, &rr) || rr.Code != ReasonNameCollision || !strings.Contains(err.Error(), "already the key or alias of accepted entity:organization") {
+	if _, err := s.DecideOntologyType(ctx, "entity:org", domain.DecisionAccept, lookup(s, "entity:org").Revision, "test"); !errors.As(err, &rr) || rr.Code != ReasonNameCollision || !strings.Contains(err.Error(), "already the key, name or alias of accepted entity:organization") {
 		t.Fatalf("an alias collision with a seed is refused with the typed code: %v", err)
 	}
 	// the collision check covers the KEY as the resolver sees it: a legacy row

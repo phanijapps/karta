@@ -156,4 +156,25 @@ test('@scenario:knowledge.types a malformed answer is never shown as success', a
   await card.getByRole('button', { name: 'Confirm' }).click();
   await expect(card.getByRole('alert')).toContainText('nope');
   await expect(card.getByRole('alert')).not.toContainText('unreachable');
+  // a complete, valid row for ANOTHER type is not the decided type
+  await page.unrouteAll({ behavior: 'wait' });
+  await page.route((url) => url.pathname.startsWith('/api/knowledge/types/') && url.pathname !== '/api/knowledge/types', (route) =>
+    route.request().method() === 'PATCH'
+      ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(type({ id: 'entity:other_one', key: 'other_one', name: 'other_one', status: 'accepted' })) })
+      : route.fallback(),
+  );
+  await card.getByRole('button', { name: 'Accept', exact: true }).first().click();
+  await card.getByRole('button', { name: 'Confirm' }).click();
+  await expect(card.getByRole('alert')).toContainText("the daemon's answer was not the type decided on");
+  // an UNKNOWN 409 code is the daemon's message, never a typed refusal
+  await page.unrouteAll({ behavior: 'wait' });
+  await page.route((url) => url.pathname.startsWith('/api/knowledge/types/') && url.pathname !== '/api/knowledge/types', (route) =>
+    route.request().method() === 'PATCH'
+      ? route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'something_new', message: 'a reason from a newer daemon' }) })
+      : route.fallback(),
+  );
+  await card.getByRole('button', { name: 'Accept', exact: true }).first().click();
+  await card.getByRole('button', { name: 'Confirm' }).click();
+  await expect(card.getByRole('alert')).toContainText('a reason from a newer daemon');
+  await expect(card.getByRole('alert')).not.toContainText('Refused (');
 });

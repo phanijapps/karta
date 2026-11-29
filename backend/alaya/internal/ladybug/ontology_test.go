@@ -288,13 +288,35 @@ func TestOntologyOperatorCopy(t *testing.T) {
 		t.Fatalf("ontology_type must be backfilled from the root everywhere: %v %v", rows, err)
 	}
 	t.Logf("records=%d entities=%d relationships=%d contributions=%d markers=%d digest=%s", before.records, before.entities, before.relationships, before.contributions, before.markers, before.digest[:16])
-	// the digest is SENSITIVE: one changed record field on the clone must move it
-	if err := d.queryDirect("MATCH (m:Memory) WITH m LIMIT 1 SET m.content = m.content + ' '"); err != nil {
-		t.Fatal(err)
+	// the digest is SENSITIVE, and the probes run through RAW connections
+	// (a second connection may read an older snapshot than a live writer):
+	// one changed record field must move it, and a LIST pair the old
+	// `fmt.Sprint` + "|" encoding could not tell apart must move it too
+	_ = d.Close()
+	rawMut := func(stmt string) {
+		rm, err := openDriver(clone, 384, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = rm.Close() }()
+		if err := rm.queryDirect(stmt); err != nil {
+			t.Fatal(err)
+		}
 	}
+	rawMut("MATCH (m:Memory) WITH m LIMIT 1 SET m.content = m.content + ' '")
 	mutated, err := graphDigest(ctx, clone)
 	if err != nil || mutated.digest == after.digest {
 		t.Fatalf("one changed field must change the digest: %v", err)
+	}
+	rawMut("CREATE (:Entity {id: 'ent_probe', type: 'other', name: 'probe', normalized_name: 'probe', aliases: ['x', 'y'], confidence: 0.5, mention_count: 1})")
+	listA, err := graphDigest(ctx, clone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rawMut("MATCH (e:Entity {id: 'ent_probe'}) SET e.aliases = ['x|y']")
+	listB, err := graphDigest(ctx, clone)
+	if err != nil || listA.digest == "" || listA.digest == listB.digest {
+		t.Fatalf("['x','y'] and ['x|y'] must hash differently: %v", err)
 	}
 }
 

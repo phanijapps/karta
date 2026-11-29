@@ -434,11 +434,12 @@ func obsID(op *domain.ObservationOp) string {
 	return op.MergeID
 }
 
-// cappedProposals counts the distinct proposals the cap refused.
+// cappedProposals counts the distinct proposals the cap refused (a
+// structured verdict — a refusal that merely mentions the cap never counts).
 func (s *System) cappedProposals(report proposalReport) int {
 	n := 0
 	for _, out := range report {
-		if strings.Contains(out.Refusal, "beyond the cap of") {
+		if out.Capped {
 			n++
 		}
 	}

@@ -459,9 +459,11 @@ func TestProposalCapIsEnforcedByTheService(t *testing.T) {
 	ctx := context.Background()
 	x := DistillationExtraction{ProposedTypes: []ProposedType{
 		{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"},
+		{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"}, // a duplicate: one vote, never counted twice
 		{Kind: "entity", Name: "ide", Definition: "An IDE.", Parent: "tool"},
 		{Kind: "entity", Name: "terminal", Definition: "A terminal.", Parent: "tool"},
 		{Kind: "entity", Name: "fourth_thing", Definition: "One too many.", Parent: "tool"},
+		{Kind: "entity", Name: "fifth_thing", Definition: "Also one too many.", Parent: "tool"},
 	}, Entities: []DistillationEntity{{Name: "Vim", Type: "editor"}, {Name: "Fourth", Type: "fourth_thing"}}}
 	out, err := s.ApplyDistillation(ctx, "sess-c", x, hostFor("sess-c"))
 	if err != nil {
@@ -475,6 +477,16 @@ func TestProposalCapIsEnforcedByTheService(t *testing.T) {
 	}
 	if out.Votes != 3 {
 		t.Fatalf("exactly three votes: %d", out.Votes)
+	}
+	// the aggregate counts the two DISTINCT capped entries — not the raw length (6) nor the duplicate
+	if !hasLine(out.Proposals, "proposed_types: 2 dropped (the cap is 3 per session)") {
+		t.Fatalf("the aggregate names the distinct entries refused: %v", out.Proposals)
+	}
+	// a refusal that merely MENTIONS the cap never counts (a parent whose text contains the phrase)
+	x = DistillationExtraction{ProposedTypes: []ProposedType{{Kind: "entity", Name: "widget", Definition: "A widget.", Parent: "beyond the cap of 3"}}}
+	out, err = s.ApplyDistillation(ctx, "sess-c2", x, hostFor("sess-c2"))
+	if err != nil || hasLine(out.Proposals, "dropped (the cap is") {
+		t.Fatalf("prose is not a cap verdict: %v %v", err, out.Proposals)
 	}
 	if _, found, _ := s.store.ResolveEntity(ctx, "vim"); !found {
 		t.Fatal("the first three proposals' entities commit")
