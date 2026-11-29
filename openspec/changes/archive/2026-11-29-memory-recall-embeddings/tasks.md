@@ -26,5 +26,5 @@
 
 ## 6. Gates
 
-- [ ] 6.1 Lint, gates, the reviews (G1 plan, G2 DoD) folded; findings.md.
-- [ ] 6.2 `task verify` (stack stopped, restarted after); `task test:alaya:recall:real` on this machine after `zbot daemon setup`; signoff.md; archive; the handoff.
+- [x] 6.1 Lint, gates, the reviews (G1 plan, G2 DoD) folded; findings.md.
+- [x] 6.2 `task verify` (stack stopped, restarted after) exit 0, budget 28.9 s; `task test:alaya:recall:real` on this machine: vector nDCG@10 0.938, core 0.877; signoff.md; archive; the handoff.
