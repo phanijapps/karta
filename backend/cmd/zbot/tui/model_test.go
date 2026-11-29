@@ -131,7 +131,7 @@ func TestComposerSendsAndStreams(t *testing.T) {
 	m.Update(rosterMsg{list: api.list})
 	m.Update(modelMsg{model: "ollama/m"})
 	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("hi")})
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter}) // selects r-plain (cursor 0)
+	m.Update(tea.KeyMsg{Type: tea.KeyEnter}) // selects cursor 0: the default chat
 	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("i")})
 	if m.focus != focusComposer {
 		t.Fatalf("i must focus the composer (focus %v)", m.focus)
@@ -158,13 +158,13 @@ func TestComposerSendsAndStreams(t *testing.T) {
 		frame("chat_exchange", `{"messages":[{"role":"user","content":"hello"},{"role":"assistant","content":"the answer"}],"end_cursor":2}`),
 	}
 	// the Cmd's goroutine would Send; drive the model directly with the same messages
-	m.Update(sendFramesMsg{session: "r-plain", frames: api.chat[:2]})
+	m.Update(sendFramesMsg{session: m.selected, frames: api.chat[:2]})
 	view := m.View()
 	if !strings.Contains(view, "thinkingthe answer") {
 		t.Fatalf("deltas must stream into the pending line:\n%s", view)
 	}
-	m.Update(sendFramesMsg{session: "r-plain", frames: api.chat[2:]})
-	m.Update(sendDoneMsg{session: "r-plain"})
+	m.Update(sendFramesMsg{session: m.selected, frames: api.chat[2:]})
+	m.Update(sendDoneMsg{session: m.selected})
 	view = m.View()
 	if !strings.Contains(view, "▸ the answer") || m.sending {
 		t.Fatalf("the exchange must settle the line:\n%s", view)
@@ -175,8 +175,8 @@ func TestComposerSendsAndStreams(t *testing.T) {
 	m.focus = focusComposer
 	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("x")})
 	_ = m.key(tea.KeyMsg{Type: tea.KeyEnter})
-	m.Update(sendFramesMsg{session: "r-plain", frames: api.chat})
-	m.Update(sendDoneMsg{session: "r-plain"})
+	m.Update(sendFramesMsg{session: m.selected, frames: api.chat})
+	m.Update(sendDoneMsg{session: m.selected})
 	view = m.View()
 	if !strings.Contains(view, "provider_unavailable: no such model") {
 		t.Fatalf("a typed failure must render inline:\n%s", view)
@@ -185,7 +185,7 @@ func TestComposerSendsAndStreams(t *testing.T) {
 	m.focus = focusComposer
 	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("y")})
 	_ = m.key(tea.KeyMsg{Type: tea.KeyEnter})
-	m.Update(sendDoneMsg{session: "r-plain", err: errors.New("409 conflict: the session is busy")})
+	m.Update(sendDoneMsg{session: m.selected, err: errors.New("409 conflict: the session is busy")})
 	if m.sending || !strings.Contains(m.View(), "✗ 409 conflict: the session is busy") {
 		t.Fatalf("a pre-stream failure must render inline:\n%s", m.View())
 	}
@@ -194,19 +194,24 @@ func TestComposerSendsAndStreams(t *testing.T) {
 	_ = m.key(tea.KeyMsg{Type: tea.KeyEnter})
 	m.focus = focusList
 	m.cursor = 1
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter}) // open default mid-send
-	m.Update(sendFramesMsg{session: "r-plain", frames: []sse.Frame{frame("chat_delta", `{"kind":"content","text":"leak"}`)}})
-	m.Update(sendDoneMsg{session: "r-plain", err: errors.New("boom")})
+	m.Update(tea.KeyMsg{Type: tea.KeyEnter})                                                                                  // open another thread mid-send
+	m.Update(sendFramesMsg{session: "default", frames: []sse.Frame{frame("chat_delta", `{"kind":"content","text":"leak"}`)}}) // the send's session, not the open one
+	m.Update(sendDoneMsg{session: "default", err: errors.New("boom")})
 	if strings.Contains(m.View(), "leak") || strings.Contains(m.View(), "boom") || m.sending {
 		t.Fatalf("the send's frames must not leak into another thread:\n%s", m.View())
 	}
 	// a stream error names its thread
-	m.Update(streamErrMsg{id: "default", err: errors.New("eof")})
+	other := m.selected
+	m.Update(streamErrMsg{id: other, err: errors.New("eof")})
 	if m.status != "stream: eof" {
 		t.Fatalf("status = %q", m.status)
 	}
-	// the stream's end clears the live flag
-	m.Update(framesMsg{id: "default", done: true})
+	// a stream error for a thread that is not open is ignored; the stream's end clears the live flag
+	m.Update(streamErrMsg{id: "default", err: errors.New("ignored")})
+	if m.status != "stream: eof" {
+		t.Fatalf("a closed thread's error must be ignored: %q", m.status)
+	}
+	m.Update(framesMsg{id: other, done: true})
 	if m.live || m.status != "stream ended" {
 		t.Fatalf("live=%v status=%q", m.live, m.status)
 	}
@@ -250,9 +255,10 @@ func TestMarksPathsAndTrim(t *testing.T) {
 	}
 	// a live frame after the draft is kept by the settle
 	m.applyFrame(frame("agent_step", `{"id":"l1","kind":"agent_step","text":"after"}`))
+	p := m.pending
 	m.applyFrame(frame("chat_exchange", `{"messages":[{"role":"assistant","content":"settled"}]}`))
-	if len(m.lines) != m.pending+2 || m.lines[m.pending].text != "settled" || m.lines[m.pending+1].text != "after" {
-		t.Fatalf("the settle must replace only the draft: %+v", m.lines[m.pending:])
+	if len(m.lines) != p+2 || m.lines[p].text != "settled" || m.lines[p+1].text != "after" || m.pending != -1 {
+		t.Fatalf("the settle must replace only the draft: %+v", m.lines[p:])
 	}
 	// the trim corrects the pending index by the number dropped
 	for i := 0; i < maxLines+10; i++ {

@@ -133,25 +133,31 @@ func (m *Model) finishAssistant(data string) {
 	if err := json.Unmarshal([]byte(data), &ex); err != nil {
 		return
 	}
-	if m.pending >= 0 && m.pending < len(m.lines) {
-		// remove ONLY the streamed draft: live frames may have landed after it
-		m.lines = append(m.lines[:m.pending], m.lines[m.pending+1:]...)
-	}
-	m.pending = -1
+	// The exchange replaces the streamed draft IN PLACE: live frames that
+	// landed after it (the events stream runs alongside) keep their order.
+	var settled []line
 	if ex.Error != nil {
-		m.lines = append(m.lines, line{mark: "✗", text: ex.Error.Code + ": " + ex.Error.Message, dim: true})
+		settled = append(settled, line{mark: "✗", text: ex.Error.Code + ": " + ex.Error.Message, dim: true})
 	} else {
 		// The exchange is the durable truth for the ASSISTANT rows; the user's
 		// row already stands above (its own line, written at send time).
 		for _, msg := range ex.Messages {
 			switch msg.Role {
 			case "assistant":
-				m.lines = append(m.lines, line{mark: "▸", text: firstLine(msg.Content)})
+				settled = append(settled, line{mark: "▸", text: firstLine(msg.Content)})
 			case "tool":
-				m.lines = append(m.lines, line{mark: "⚙", text: firstLine(msg.Content), dim: true})
+				settled = append(settled, line{mark: "⚙", text: firstLine(msg.Content), dim: true})
 			}
 		}
 	}
+	if m.pending >= 0 && m.pending < len(m.lines) {
+		rest := append([]line(nil), m.lines[m.pending+1:]...)
+		m.lines = append(m.lines[:m.pending], settled...)
+		m.lines = append(m.lines, rest...)
+	} else {
+		m.lines = append(m.lines, settled...)
+	}
+	m.pending = -1
 	m.trim()
 }
 

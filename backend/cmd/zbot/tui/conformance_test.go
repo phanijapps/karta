@@ -22,13 +22,6 @@ import (
 // frame (count 0) → live; the composer on the fresh session → the
 // streaming path's terminal exchange carrying the typed provider error
 // (the fixture has no provider, so no live frame producer).
-func TestMain(m *testing.M) {
-	if os.Getenv("ZBOT_CONFORMANCE") != "1" {
-		println("tui: set ZBOT_CONFORMANCE=1 to run against a real daemon (task test:conformance)")
-		os.Exit(0)
-	}
-	os.Exit(m.Run())
-}
 
 // realAPI adapts the generated client + sse to the TUI's seam (what the
 // CLI's genAPI does; mirrored here because package main is unreachable).
@@ -107,6 +100,9 @@ func stream(ctx context.Context, res *http.Response, cancel context.CancelFunc) 
 }
 
 func TestModelAgainstTheThrowawayDaemon(t *testing.T) {
+	if os.Getenv("ZBOT_CONFORMANCE") != "1" { // the suite's opt-in (cmd/zbot's conformance tests use the same variable)
+		t.Skip("set ZBOT_CONFORMANCE=1 to run against a real daemon (task test:conformance)")
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	d := apiconformance.StartDaemon(ctx, t)
