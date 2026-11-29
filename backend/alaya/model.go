@@ -19,9 +19,7 @@ func ArtifactFor(model string) (string, error) {
 	switch model {
 	case "", config.DefaultAlayaEmbeddingModel:
 		return "fast-bge-small-en-v1.5", nil
-	case "BAAI/bge-base-en-v1.5":
-		return "fast-bge-base-en-v1.5", nil
-	default:
+	default: // BAAI/bge-base-en-v1.5 has no recorded source (G2 P2-9): an honest no_model, not a cold_cache that setup cannot warm
 		return "", domain.NewAlayaError(domain.ErrInvalidInput,
 			"embedding model %q has no fastembed artifact mapping", model)
 	}

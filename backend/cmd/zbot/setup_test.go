@@ -43,6 +43,25 @@ func TestDaemonSetupRunsTheDaemonChild(t *testing.T) {
 	}
 }
 
+// The documented bare command (no --home): the daemon resolves its own
+// home; the child gets --setup and nothing else (G2 P1-1 — the start
+// guard used to refuse it).
+func TestDaemonSetupWithoutAHomeRunsTheChild(t *testing.T) {
+	bin := writeFakeZbotd(t, `echo "fake setup args: $*"; echo "ZBOT_HOME=[$ZBOT_HOME]"`)
+	root := rootCmd(func() API { return &fakeAPI{} })
+	var out bytes.Buffer
+	root.SetOut(&out)
+	root.SetErr(&out)
+	t.Setenv("ZBOT_HOME", "") // nothing set: the child sees no home
+	root.SetArgs([]string{"daemon", "setup", "--daemon", bin})
+	if err := root.Execute(); err != nil {
+		t.Fatalf("setup without --home: %v (out %q)", err, out.String())
+	}
+	if !strings.Contains(out.String(), "fake setup args: --setup\n") || !strings.Contains(out.String(), "ZBOT_HOME=[]") {
+		t.Fatalf("the child must get --setup only: %q", out.String())
+	}
+}
+
 func TestDaemonSetupPropagatesTheChildStatus(t *testing.T) {
 	bin := writeFakeZbotd(t, `echo "boom" >&2; exit 3`)
 	root := rootCmd(func() API { return &fakeAPI{} })

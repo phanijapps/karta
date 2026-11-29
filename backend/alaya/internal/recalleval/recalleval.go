@@ -253,16 +253,14 @@ func runCases(suite *Suite, embedder alaya.Embedder, enforceVector, withVector b
 	}
 	defer func() { _ = sys.Close() }()
 	sys.ConfigureRecall(domain.DefaultRecallSettings())
-	// Deterministic embedder keeps the run reproducible. NOTE (F-30):
-	// the golden floors are currently VECTOR-INSENSITIVE (BM25 dominates;
-	// TestGoldenFloorsAreVectorInsensitive pins this) — the lane provably
-	// runs (TestVectorLaneParticipates) but does not yet move the floors;
-	// recalibration is the follow-up.
+	// The embedder is the run's choice: the deterministic fake by default,
+	// the real model under ALAYA_RECALL_REAL=1 (memory-recall-embeddings;
+	// F-30 — "the lane runs but never ranks" — is closed: the index's
+	// rows are ordered by distance now).
 	sys.SetEmbedder(embedder)
 	_, isFake := embedder.(*deterministicEmbedder)
 	ctx := context.Background() // ctx-ok: eval-harness root (test infrastructure)
 	host := domain.AlayaHostContext{Source: domain.SourceAgent, SessionID: "eval", AgentID: "eval"}
-	_ = isFake
 
 	// Embed everything seeded (the vector lane needs stored vectors).
 	// Done after seeding via the trusted seam below.

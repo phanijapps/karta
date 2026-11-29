@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"runtime"
 	"sync"
 	"time"
 
@@ -29,6 +30,9 @@ func wireEmbeddingProducer(ctx context.Context, cfg config.Config, home string, 
 		// a fresh or partially set-up home: the canonical "run setup" code
 		status.Reason = alaya.EmbeddingsColdCache
 		logf("zbotd: alaya embedding producer off (cold cache — run `zbot daemon setup`; keyword+graph recall)")
+	case alaya.ORTLibraryPath(home) == "":
+		status.Reason = alaya.EmbeddingsInitFailed
+		logf("zbotd: alaya embedding producer off (the ONNX runtime is not provisioned for %s/%s by the setup — install onnxruntime on the loader path)", runtime.GOOS, runtime.GOARCH)
 	case !alaya.ORTInstalled(home):
 		status.Reason = alaya.EmbeddingsInitFailed
 		logf("zbotd: alaya embedding producer off (no ONNX runtime under the home — run `zbot daemon setup`)")

@@ -20,10 +20,10 @@ A recall evaluation harness SHALL run a golden fixture set (queries with expecte
 
 ### Requirement: The model cache must be complete
 
-The producer's cache SHALL count as warm only when the configured model's artifact is complete — its `model.onnx` present and non-empty. An incomplete artifact SHALL be treated as cold: the producer stays off, the daemon says so at start and in health, and the setup command removes it before fetching again.
+The producer's cache SHALL count as warm only when the configured model's artifact is complete — every file the embedding library opens present and non-empty (the ONNX model and its four tokenizer/configuration files). An incomplete artifact SHALL be treated as cold: the producer stays off, the daemon says so at start and in health, and the setup command removes it before fetching again.
 
 #### Scenario: A partial download is cold
-- **WHEN** the artifact directory exists without a complete `model.onnx`
+- **WHEN** the artifact directory exists without one of those files complete
 - **THEN** the producer stays off and the setup command fetches the model again
 
 ### Requirement: The backfill drains and stops cleanly

@@ -117,14 +117,9 @@ func startOptsFrom(cmd *cobra.Command) (startOpts, error) {
 	if err != nil {
 		return startOpts{}, usageError{err}
 	}
-	if bin == "" {
-		p, err := exec.LookPath("zbotd")
-		if err != nil {
-			return startOpts{}, fmt.Errorf("zbotd not found on PATH: %w (pass --daemon PATH — %s)", err, buildHint)
-		}
-		bin = p
-	} else if _, err := os.Stat(bin); err != nil {
-		return startOpts{}, fmt.Errorf("--daemon %s: %w — %s", bin, err, buildHint)
+	bin, err = resolveDaemonBin(bin)
+	if err != nil {
+		return startOpts{}, err
 	}
 	return startOpts{home: home, bin: bin, address: addr, foreground: fg, timeout: timeout}, nil
 }

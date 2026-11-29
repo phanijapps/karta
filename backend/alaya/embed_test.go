@@ -143,8 +143,8 @@ func (c *countingPassages) Close() error { return nil }
 
 // The shutdown handshake (D-E5): Close during a batch in flight waits
 // for it, the batch's last write lands against the still-open store, no
-// goroutine touches a closed driver, and the embedder's model is
-// released. Run under -race.
+// goroutine touches a closed driver, and the embedder's model is NOT
+// released (a recall may still be embedding). Run under -race.
 func TestCloseWaitsForTheBatchInFlight(t *testing.T) {
 	s := newTestSystem(t)
 	mustDispatch(t, s, ToolRemember, `{"observations":[{"kind":"fact","content":"in flight"}]}`, agentHost())
@@ -251,7 +251,47 @@ func TestPoisonRecordDoesNotStallTheDrain(t *testing.T) {
 	if n := mustPending(s); n != 1 {
 		t.Fatalf("only the poison record stays pending: %d", n)
 	}
+	// the worker keeps ticking on its cadence: after maxRecordAttempts the
+	// poison record is skipped (no session per tick forever), and the
+	// next start would retry it
+	s.StopEmbedWorker() // the first worker (1 h cadence) makes room
+	emb2 := &poisonCountingEmbedder{}
+	s.SetEmbedder(emb2)
+	s.StartEmbedWorker(emb2, 5*time.Millisecond, nil)
+	// each tick costs two EmbedPassages calls (the batch, then one-by-one)
+	deadline = time.Now().Add(2 * time.Second)
+	for emb2.batchCalls() < 2*maxRecordAttempts {
+		if time.Now().After(deadline) {
+			t.Fatalf("the worker must retry the poison record up to %d times (batches %d)", maxRecordAttempts, emb2.batchCalls())
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+	time.Sleep(50 * time.Millisecond) // several more cadences
+	if got := emb2.batchCalls(); got != 2*maxRecordAttempts {
+		t.Fatalf("after %d failures the poison record must be skipped until the next start (batch calls: %d)", maxRecordAttempts, got)
+	}
 }
+
+type poisonCountingEmbedder struct{ calls atomic.Int32 }
+
+func (p *poisonCountingEmbedder) batchCalls() int { return int(p.calls.Load()) }
+func (p *poisonCountingEmbedder) EmbedQuery(ctx context.Context, q string) ([]float64, error) {
+	return embedToken(q, 0), nil
+}
+func (p *poisonCountingEmbedder) EmbedPassages(ctx context.Context, texts []string) ([][]float64, error) {
+	p.calls.Add(1)
+	for _, t := range texts {
+		if strings.Contains(t, "POISON") {
+			return nil, errors.New("the model rejects this text")
+		}
+	}
+	out := make([][]float64, 0, len(texts))
+	for _, t := range texts {
+		out = append(out, embedToken(t, 1))
+	}
+	return out, nil
+}
+func (p *poisonCountingEmbedder) Close() error { return nil }
 
 type poisonEmbedder struct{}
 
@@ -285,8 +325,10 @@ func withFakeFetch(t *testing.T, fetch func(url string) ([]byte, error), embedde
 	t.Cleanup(func() { httpGet, newFastEmbedder, modelSources = oldGet, oldNew, oldSrc })
 }
 
-func pinFixture(files map[string][]byte) {
+func pinFixture(t *testing.T, files map[string][]byte) {
+	t.Helper()
 	saved := modelSources
+	t.Cleanup(func() { modelSources = saved }) // G2 P2-11: restore the real table even without withFakeFetch
 	modelSources = map[string]map[string]modelFile{}
 	for k, v := range saved {
 		modelSources[k] = v
@@ -304,7 +346,7 @@ func TestFetchModelStagesThenMoves(t *testing.T) {
 		good[f] = []byte("fixture:" + f)
 	}
 	t.Run("complete", func(t *testing.T) {
-		pinFixture(good)
+		pinFixture(t, good)
 		var urls []string
 		withFakeFetch(t, func(url string) ([]byte, error) {
 			urls = append(urls, url)
@@ -342,7 +384,7 @@ func TestFetchModelStagesThenMoves(t *testing.T) {
 		}
 	})
 	t.Run("a digest mismatch leaves nothing", func(t *testing.T) {
-		pinFixture(good)
+		pinFixture(t, good)
 		withFakeFetch(t, func(url string) ([]byte, error) {
 			if filepath.Base(url) == "model_optimized.onnx" {
 				return []byte("tampered"), nil
@@ -358,7 +400,7 @@ func TestFetchModelStagesThenMoves(t *testing.T) {
 		}
 	})
 	t.Run("a failed smoke leaves nothing", func(t *testing.T) {
-		pinFixture(good)
+		pinFixture(t, good)
 		withFakeFetch(t, func(url string) ([]byte, error) { return good[filepath.Base(url)], nil }, &smokeEmbedder{err: errors.New("corrupt")})
 		cache := t.TempDir()
 		if _, err := FetchModel(context.Background(), config.DefaultAlayaEmbeddingModel, cache); err == nil || !strings.Contains(err.Error(), "smoke") {

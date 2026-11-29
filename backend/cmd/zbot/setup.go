@@ -38,11 +38,52 @@ func newDaemonSetupCmd() *cobra.Command {
 		Short: "Run the daemon's one-time setup (the embedding model and its runtime, fetched once under its home — the daemon itself never downloads)",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			opts, err := startOptsFrom(cmd)
+			opts, err := setupOptsFrom(cmd)
 			if err != nil {
 				return err
 			}
 			return runSetupChild(cmd, opts)
 		},
 	}
+}
+
+// setupOptsFrom is `daemon setup`'s slice of the options: the home (if
+// given — the daemon resolves its own otherwise) and the binary. No
+// detached-mode guard (setup never detaches, writes no log), no address,
+// no timeout (G2 P1-1: the start guard refused the documented bare
+// `zbot daemon setup`).
+func setupOptsFrom(cmd *cobra.Command) (startOpts, error) {
+	home, err := flagString(cmd, "home")
+	if err != nil {
+		return startOpts{}, usageError{err}
+	}
+	bin, err := flagString(cmd, "daemon")
+	if err != nil {
+		return startOpts{}, usageError{err}
+	}
+	home, err = normalizeHome(home)
+	if err != nil {
+		return startOpts{}, usageError{err}
+	}
+	bin, err = resolveDaemonBin(bin)
+	if err != nil {
+		return startOpts{}, err
+	}
+	return startOpts{home: home, bin: bin, foreground: true}, nil
+}
+
+// resolveDaemonBin finds the daemon binary: --daemon PATH, else zbotd on
+// PATH.
+func resolveDaemonBin(bin string) (string, error) {
+	if bin == "" {
+		p, err := exec.LookPath("zbotd")
+		if err != nil {
+			return "", fmt.Errorf("zbotd not found on PATH: %w (pass --daemon PATH — %s)", err, buildHint)
+		}
+		return p, nil
+	}
+	if _, err := os.Stat(bin); err != nil {
+		return "", fmt.Errorf("--daemon %s: %w — %s", bin, err, buildHint)
+	}
+	return bin, nil
 }

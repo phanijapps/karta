@@ -6,7 +6,7 @@
 
 ## 2. Backend — the producer
 
-- [x] 2.1 `alaya/embed.go`: `EmbedModelCacheWarm(model, cacheDir)` checks the artifact's `model.onnx`; `ArtifactFor(model)` shared with `NewFastEmbedder`; `RemoveIncompleteArtifact`; the worker's first tick at once and the bounded drain; `PendingEmbeddings(ctx)` count (D-E3, D-E4).
+- [x] 2.1 `alaya/model.go` + `ort.go`: `EmbedModelCacheWarm(model, cacheDir)` checks the five files fastembed opens (G1 P0); `ArtifactFor(model)` shared with `NewFastEmbedder`; `RemoveIncompleteArtifact`; `FetchModel` (staged, digests, smoke, moved) and `FetchORT` (NuGet, two digests); the worker's first tick at once, the bounded drain, the poison fallback with bounded retries (D-E3, D-E4).
 - [x] 2.2 `alaya/store.go`: the shutdown handshake — a WaitGroup, `Close` waits, the tick's driver snapshot under `s.mu`, `SetEmbedder`/`SetReranker` and the recall reads under `s.mu` (D-E5).
 - [x] 2.3 `cmd/zbotd/main.go`: the status (`on` with model+pending, or `off` with the reason: cold cache / init failure), passed to `server.New`; the start-up log line carries the model and the pending count; `server.GetHealth` renders `memory` when the provider is set.
 - [x] 2.4 `zbotd --setup` (setup.go: the runtime from NuGet and the model from Hugging Face, digest-pinned, staged, smoke-embedded; G1 P0) and `cmd/zbot`: `daemon setup` spawns it with `daemon start`'s spec and returns its status, `daemon status` appends the memory line (D-E1); `task setup:alaya` runs `go run ./cmd/zbotd --setup`; `tools/embed-setup` deleted.
@@ -17,7 +17,7 @@
 
 ## 4. Web
 
-- [x] 4.1 `RuntimeInfoCard.svelte`: the memory embeddings row from `/healthz` through the generated client; the command hint when off; a Playwright test with `/healthz` stubbed on and off.
+- [x] 4.1 `EmbeddingsCard.svelte` (a NEW "Semantic recall" card in Advanced — the enumerated preview rows stay as they were, G1 P2): the state from `/healthz` through the typed `getHealth()`; the command hint when off; "unknown" for an older daemon; 3 Playwright tests with `/healthz` stubbed on, off and absent.
 
 ## 5. Tests and docs
 

@@ -36,7 +36,7 @@ func TestGoldenFloors(t *testing.T) {
 	// over the fake vectors the fake-mode score is 0.820 — the pin leaves
 	// that room; the REAL model scores 0.877.
 	if res.NDCG10 < 0.80 {
-		t.Fatalf("golden nDCG@10 regressed: %.3f (pin >= 0.82)", res.NDCG10)
+		t.Fatalf("golden nDCG@10 regressed: %.3f (pin >= 0.80)", res.NDCG10)
 	}
 	if res.MRR10 < 0.75 {
 		t.Fatalf("golden MRR@10 regressed: %.3f (pin >= 0.75)", res.MRR10)

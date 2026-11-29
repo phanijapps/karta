@@ -88,9 +88,15 @@ stays); the TUI; entity embeddings; ontology and distillation (slices 2–3).
   once; a tick that returned a full batch is followed by the next tick
   immediately (a bounded drain: at most 64 consecutive ticks, then the
   cadence), and the 30 s cadence resumes. Batch size stays 32 per tick
-  (one ONNX call per tick; fastembed's internal batch is 16). `pending` is
-  a count query (`MATCH (m:Memory) WHERE m.embedding IS NULL`), cached for
-  health at most 5 s.
+  (one ONNX call per tick; fastembed's internal batch is 16). A batch the
+  model rejects falls back to one-by-one embedding and the drain
+  CONTINUES past it (a short return ended the drain on every poison batch
+  — G2 P2-1); a record that fails 3 times is skipped until the next start
+  (no session per tick forever). `pending` is a count query
+  (`MATCH (m:Memory) WHERE m.embedding IS NULL`), cached for health at
+  most 5 s. Queries are embedded through `Embed` with the BGE instruction
+  alone — not `QueryEmbed`, which prepends "query: " on top of it (G2
+  P2-13; the floors are identical either way).
 - **D-E5 The shutdown handshake.** `Close` nils the store and sets
   `closed` first (a new tick stops at its snapshot), then stops the
   worker and WAITS for the batch in flight while the driver is still
@@ -134,8 +140,12 @@ stays); the TUI; entity embeddings; ontology and distillation (slices 2–3).
   (the real model ranks it first); the fake-mode pin 0.82 → 0.80; the
   real model's core nDCG@10 is 0.877 (was 0.829).
 - **D-E7 Nothing changes for the agent.** No tool, prompt or event changes;
-  the producer is a background job (its log line at start becomes
-  "active" with the model and the pending count).
+  the producer is a background indexer, not a tool call: it writes
+  embeddings through the trusted seam (`SetEmbeddings`), never through
+  Dispatch, so it emits no `AlayaToolInvoked`-class event (rule 4 covers
+  agent steps, tool calls, hooks and compactions; a per-batch event would
+  be noise) — its observable surface is health's `memory.embeddings`,
+  the start-up log line and the drain's `pending` count.
 
 ## Risks
 

@@ -66,11 +66,18 @@ func (f *fastEmbedder) EmbedQuery(ctx context.Context, query string) ([]float64,
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	vec, err := f.model.QueryEmbed(BGEQueryPrefix + query)
+	// Embed, not QueryEmbed: the latter prepends "query: " on top of the
+	// BGE instruction — two prefixes; the model card wants the instruction
+	// alone (G2 P2-13). Passage inputs take none.
+	vec, err := f.model.Embed([]string{BGEQueryPrefix + query}, 1)
 	if err != nil {
 		return nil, domain.NewAlayaError(domain.ErrUnavailable, "query embed: %v", err)
 	}
-	return f32to64(vec), nil
+	if len(vec) != 1 {
+		return nil, domain.NewAlayaError(domain.ErrUnavailable, "query embed: %d vectors for one query", len(vec))
+	}
+	vec32 := vec[0]
+	return f32to64(vec32), nil
 }
 
 func (f *fastEmbedder) EmbedPassages(ctx context.Context, texts []string) ([][]float64, error) {
@@ -105,10 +112,11 @@ func boolPtr(b bool) *bool { return &b }
 // at start before the cadence takes over (64 × 32 = 2,048 records per
 // drain; a larger backlog continues on the cadence).
 const (
-	embedBatch       = 32
-	maxDrainTicks    = 64
-	defaultTickEvery = 30 * time.Second
-	embedTickTimeout = 5 * time.Minute
+	embedBatch        = 32
+	maxDrainTicks     = 64
+	maxRecordAttempts = 3
+	defaultTickEvery  = 30 * time.Second
+	embedTickTimeout  = 5 * time.Minute
 )
 
 // embedWorker is the background batch producer: finds records lacking
@@ -125,6 +133,11 @@ type embedWorker struct {
 	stop     chan struct{}
 	done     chan struct{}
 	log      func(format string, args ...any)
+	// failed counts a record's embedding failures; a record that keeps
+	// failing (the model rejects its text) is skipped after
+	// maxRecordAttempts until the next start, so one poison record never
+	// costs a session per tick forever (G2 P2-1).
+	failed map[string]int
 }
 
 // StartEmbedWorker launches the background producer (one per System).
@@ -136,7 +149,7 @@ func (s *System) StartEmbedWorker(e Embedder, interval time.Duration, log func(s
 	if interval <= 0 {
 		interval = defaultTickEvery
 	}
-	w := &embedWorker{sys: s, embedder: e, interval: interval, stop: make(chan struct{}), done: make(chan struct{})}
+	w := &embedWorker{sys: s, embedder: e, interval: interval, stop: make(chan struct{}), done: make(chan struct{}), failed: map[string]int{}}
 	if log == nil {
 		log = func(string, ...any) {}
 	}
@@ -202,6 +215,16 @@ func (w *embedWorker) tick() bool {
 		w.log("alaya embedder: scan: %v", err)
 		return false
 	}
+	// drop the records that have failed too often since this start
+	kept := ids[:0]
+	keptTexts := texts[:0]
+	for i, id := range ids {
+		if w.failed[id] < maxRecordAttempts {
+			kept = append(kept, id)
+			keptTexts = append(keptTexts, texts[i])
+		}
+	}
+	ids, texts = kept, keptTexts
 	if len(ids) == 0 {
 		return false
 	}
@@ -239,7 +262,12 @@ func (w *embedWorker) tickOneByOne(ctx context.Context, drv driver, ids, texts [
 	for i, id := range ids {
 		vecs, err := w.embedder.EmbedPassages(ctx, texts[i:i+1])
 		if err != nil || len(vecs) != 1 {
-			w.log("alaya embedder: record %s: %v", id, err)
+			w.failed[id]++
+			if w.failed[id] >= maxRecordAttempts {
+				w.log("alaya embedder: record %s failed %d times — skipped until the next start: %v", id, w.failed[id], err)
+			} else {
+				w.log("alaya embedder: record %s: %v", id, err)
+			}
 			continue
 		}
 		if err := drv.SetEmbeddings(ctx, []domain.RecordEmbedding{{RecordID: id, Embedding: vecs[0]}}); err != nil {
@@ -248,7 +276,9 @@ func (w *embedWorker) tickOneByOne(ctx context.Context, drv driver, ids, texts [
 		}
 		written++
 	}
-	return written == embedBatch
+	// the batch was full before the fallback: the drain continues past it
+	// (G2 P2-1 — a short return here ended the drain on every poison batch)
+	return len(ids) == embedBatch
 }
 
 // PendingEmbeddings counts records still lacking an embedding.
