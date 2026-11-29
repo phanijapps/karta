@@ -100,9 +100,9 @@ environment as belt-and-braces. A daemon installed away from the
 checkout needs `alaya.extension_dir` in its `config.yaml` — the absolute
 path of the directory holding `libfts.lbug_extension` and
 `libvector.lbug_extension` (relative is a load error). The embedding model
-cache now lives at `<home>/data/cache/fastembed` (never `~/.cache`):
-after upgrading, run `task setup:alaya` once more (`embed-setup --home`
-for another home). The tokenizer library creates its cache directory at
+cache lives at `<home>/data/cache/fastembed` and the ONNX runtime at
+`<home>/data/cache/onnxruntime` (never `~/.cache`): run `zbot daemon
+setup` once per home (`--home <dir>` for another home). The tokenizer library creates its cache directory at
 its own init; `daemon start` pins it under the home through
 `GO_TOKENIZER` — a directly launched `zbotd` still creates an empty
 `~/.cache/tokenizer` (a third-party side effect; nothing is written
