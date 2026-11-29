@@ -33,23 +33,33 @@ specs, and nothing proves a second client matches the first.
   frontend unit test fails on an id without a `@scenario:<id>` tag in a
   Playwright title (and on a tag naming no id). **Parity gaps** — what
   the web client derives today that a second client would have to copy —
-  are listed under `gaps:` with the proposed contract fix (first inputs:
-  `client.ts`'s `ModelsFailureReason`, `MutationFailure`; the absence of
-  a daemon shutdown endpoint).
-- **`cmd/zbot`** — Cobra root `zbot [--address URL] [--home DIR]`:
-  `daemon start [--foreground]` / `daemon status` (lifecycle: exec the
-  daemon binary, read none of its files), `health`, `sessions list`,
-  `sessions show <id>`, `sessions watch <id>` (one line per streamed
-  event, replay then live, until the stream ends or Ctrl-C), `wards
-  list`, `prefs get`. Plain-text output; exit 0 / 1 (contract `Error`) /
-  2 (usage). Formatting only — no derivation.
+  are listed under `gaps:` with the proposed contract fix — eleven after
+  the G1 review re-diagnosed them: the sync chat send's 502 is a
+  `ChatExchange` the contract calls `ProviderFailure`; the provider
+  mutation error codes are untyped; the warden marker is an id
+  convention; replay/live seam dedupe, the replay marker, analysis
+  precedence, the transcript's missing tail, the sessions "opaque" cursor
+  that is an offset, the events endpoint's 404-that-is-200, no shutdown
+  endpoint, `--home` ignored by two server files, cwd-relative extension
+  discovery, the tokenizer cache outside the home. The fixture is a
+  MEASURED recipe (a probe brought a fresh home up in ≈0.7 s and stopped
+  it cleanly); its seven facts are in design D-L2.
+- **`cmd/zbot`** — Cobra root `zbot [--address URL]`: `health`,
+  `sessions list`, `sessions show <id>`, `sessions watch <id>` (one line
+  per streamed event, replay then live, until the stream ends or Ctrl-C),
+  `wards list`, `prefs get`. Plain-text output; exit 0 / 1 (contract
+  `Error`) / 2 (usage). Formatting only — no derivation. **Lifecycle
+  (`daemon start|status`) is its own slice** (`cli-lifecycle`): the G1
+  review found two P1s in it — the daemon ignores `--home` for two of its
+  files, and a detached child with piped stderr dies of SIGPIPE — and
+  nothing in the suite needs it.
 - **Rule 5.5b's allow-list becomes a tuple**: `internal/apiclient`
   subtree (any file — the client and its SSE decoder) and
   `internal/apiconformance` (`_test.go` only — the CLI's tests run the
   suite).
-- **Out of scope** (their own slices): the Bubbletea TUI; `sessions
-  send`; `prefs set`; `daemon stop` (no contract endpoint — a gap entry);
-  the contract changes the gap list proposes.
+- **Out of scope** (their own slices): lifecycle (`cli-lifecycle`); the
+  Bubbletea TUI; `sessions send`; `prefs set`; `daemon stop`; the
+  contract changes the gap list proposes.
 
 ## Capabilities
 
@@ -65,9 +75,11 @@ _None._
 
 ## Impact
 
-Backend only: `internal/apiconformance`, `internal/apiclient/sse`,
-`cmd/zbot` (+ `AGENTS.md`), `Taskfile.yml` (`test:conformance`),
-`scripts/backend-gates.sh` (5.5b), `docs/development/go-rules.md` (5.5),
+Backend only: `internal/apiconformance` (non-test `daemon.go` /
+`driver.go` + tests + AGENTS.md), `internal/apiclient/sse`, `cmd/zbot`
+(+ `AGENTS.md`), `Taskfile.yml` (`test:conformance`),
+`scripts/backend-gates.sh` (1.1's exclusion narrowed to `gen.go`; 5.5b),
+`docs/development/go-rules.md` (1.1, 5.5),
 `backend/AGENTS.md`, `docs/development/cli.md` (operator),
 `docs/product/product-context.md`; frontend: the coverage unit test and
 `@scenario:` tags on existing Playwright titles. New dependency:
