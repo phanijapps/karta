@@ -38,6 +38,9 @@ type OntologyRefusal struct {
 
 func (r *OntologyRefusal) Error() string { return r.Code + ": " + r.Message }
 
+// Refusal is the server's seam: the typed code and the current revision.
+func (r *OntologyRefusal) Refusal() (string, int64) { return r.Code, r.CurrentRevision }
+
 // ListTypes is OntologyService's listing (the server's seam).
 func (s *System) ListTypes(ctx context.Context, kind, status string, limit int, cursor string) (domain.OntologyTypePage, error) {
 	return s.ListOntologyTypes(ctx, kind, status, limit, cursor)
