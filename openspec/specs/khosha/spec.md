@@ -1,4 +1,4 @@
-# chitta Specification
+# khosha Specification
 
 ## Purpose
 
@@ -9,24 +9,24 @@ session database.
 
 ## Requirements
 
-### Requirement: Dedicated chitta database
+### Requirement: Dedicated khosha database
 
-The chitta capability SHALL persist BOTH domains — memory records and
+The khosha capability SHALL persist BOTH domains — memory records and
 the knowledge graph — in ONE dedicated local LadybugDB database rooted
-at `<data-dir>/chitta/` (default `~/.zbot/data/chitta/`), including the
-cross-domain links between them. Chitta data SHALL NOT be written
-anywhere outside `<data-dir>/chitta/` — in particular not into the
-conversations database (`zbot.db`), which chitta never reads or writes.
+at `<data-dir>/khosha/` (default `~/.zbot/data/khosha/`), including the
+cross-domain links between them. Khosha data SHALL NOT be written
+anywhere outside `<data-dir>/khosha/` — in particular not into the
+conversations database (`zbot.db`), which khosha never reads or writes.
 The database SHALL record its embedding dimension at creation and fail
 subsequent opens with a typed `unavailable` error on dimension
 mismatch, never silently re-index.
 
-#### Scenario: Fresh start creates only the chitta database
-- **WHEN** the daemon starts for the first time with chitta enabled
-- **THEN** the chitta database is initialized under `<data-dir>/chitta/` and the session database file set is unchanged apart from normal session tables
+#### Scenario: Fresh start creates only the khosha database
+- **WHEN** the daemon starts for the first time with khosha enabled
+- **THEN** the khosha database is initialized under `<data-dir>/khosha/` and the session database file set is unchanged apart from normal session tables
 
 #### Scenario: Memory survives daemon restarts
-- **WHEN** a memory record is saved, the daemon restarts, and the same chitta database is reopened
+- **WHEN** a memory record is saved, the daemon restarts, and the same khosha database is reopened
 - **THEN** the record is retrievable with its content and metadata intact
 
 ### Requirement: Durable memory records
@@ -48,7 +48,7 @@ by kind, tags, session, and time range, and SHALL paginate deterministically.
 ### Requirement: Hybrid recall
 
 The system SHALL answer recall queries with a single ranked result list
-produced by the chitta-recall pipeline: the native full-text lane always
+produced by the khosha-recall pipeline: the native full-text lane always
 available, the native vector lane engaging when the host supplies a query
 embedding and records carry embeddings, and the graph lane matching
 entities referenced by the query. The result ordering SHALL be
@@ -94,20 +94,20 @@ SHALL return empty results, not errors.
 - **WHEN** an entity has alias "Postgres" and a prefix search for "postg" is issued
 - **THEN** the entity is found via its alias
 
-### Requirement: Chitta work is observable
+### Requirement: Khosha work is observable
 
-Every tool invocation SHALL publish one `ChittaToolInvoked` structured
+Every tool invocation SHALL publish one `KhoshaToolInvoked` structured
 event to the eventbus identifying the tool, outcome, error code on
 failure, affected record or entity ids, host provenance, and a
 timestamp. Trusted host operations that bypass the tool surface (future
 distiller or embedding writes via the seam) SHALL publish events with
-equivalent fields per their own change's spec — no chitta operation
+equivalent fields per their own change's spec — no khosha operation
 SHALL silently skip publication. Publication is best-effort per the
 eventbus contract; a failed publication SHALL NOT fail the operation.
 
 #### Scenario: Saving a memory publishes an event
 - **WHEN** a subscriber is attached to the eventbus and a memory record is saved through `memory_remember`
-- **THEN** the subscriber receives a `ChittaToolInvoked` event naming the tool, the record, and its provenance
+- **THEN** the subscriber receives a `KhoshaToolInvoked` event naming the tool, the record, and its provenance
 
 #### Scenario: Graph mutation publishes an event
 - **WHEN** an entity is upserted through the knowledge graph
@@ -115,9 +115,9 @@ eventbus contract; a failed publication SHALL NOT fail the operation.
 
 ### Requirement: Provider selection via configuration
 
-The daemon SHALL select its chitta provider from user configuration,
+The daemon SHALL select its khosha provider from user configuration,
 defaulting to the built-in local provider (embedded database under
-`<data-dir>/chitta/`). Configuration load or provider construction with
+`<data-dir>/khosha/`). Configuration load or provider construction with
 an unknown or uninitializable provider SHALL fail with a typed,
 actionable error naming the provider — never a silent fallback. (Daemon
 lifecycle wiring — constructing the provider at daemon startup — lands
@@ -125,18 +125,18 @@ with the first consumer change; until then the guarantee is enforced at
 configuration load and provider construction.)
 
 #### Scenario: Default is the local provider
-- **WHEN** configuration is loaded with no chitta section and the provider is constructed
-- **THEN** the local provider is active and the chitta database initializes under `<data-dir>/chitta/`
+- **WHEN** configuration is loaded with no khosha section and the provider is constructed
+- **THEN** the local provider is active and the khosha database initializes under `<data-dir>/khosha/`
 
 #### Scenario: Unknown provider fails loudly
 - **WHEN** configuration names a provider that is not known to the daemon
-- **THEN** provider construction fails with a typed error naming the configured provider and no chitta data is written
+- **THEN** provider construction fails with a typed error naming the configured provider and no khosha data is written
 
 ### Requirement: Embedding model is advanced configuration
 
 The embedding model and dimension SHALL be configurable only via the
-advanced configuration file (`chitta.embedding.model`,
-`chitta.embedding.dim`), defaulting to `BAAI/bge-small-en-v1.5` at 384
+advanced configuration file (`khosha.embedding.model`,
+`khosha.embedding.dim`), defaulting to `BAAI/bge-small-en-v1.5` at 384
 dimensions. A replacement model with a different dimension MAY be
 configured with an explicit dimension; the settings surface SHALL NOT
 expose either knob as user-editable until reindex support exists, and a

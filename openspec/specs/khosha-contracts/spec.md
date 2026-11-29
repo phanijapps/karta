@@ -1,8 +1,8 @@
-# chitta-contracts Specification
+# khosha-contracts Specification
 
 ## Purpose
 
-The transfer objects and wire rules every chitta participant exchanges —
+The transfer objects and wire rules every khosha participant exchanges —
 tools, the domain seam, storage providers, and future MCP adapters — so the
 same shapes flow unchanged across in-process calls and process boundaries.
 
@@ -107,17 +107,17 @@ be `ignored_superseded` and the revision chain remains authoritative.
 
 ### Requirement: Distilled-only write paths
 
-Chitta SHALL accept writes through exactly two paths: the agent/user
+Khosha SHALL accept writes through exactly two paths: the agent/user
 tool surface, and trusted host operations on the seam. Conversation
-storage SHALL NOT write chitta directly: conversation content reaches
-chitta only as distilled artifacts (observations, entities,
+storage SHALL NOT write khosha directly: conversation content reaches
+khosha only as distilled artifacts (observations, entities,
 relationships) from the distillation job, carrying `source: distiller`
 provenance naming the originating session and execution. Raw
-transcripts SHALL NOT be persisted in chitta.
+transcripts SHALL NOT be persisted in khosha.
 
 #### Scenario: Session end alone writes nothing
 - **WHEN** a session ends and the distillation job has not run
-- **THEN** chitta contains no record of that session's content
+- **THEN** khosha contains no record of that session's content
 
 #### Scenario: Distilled records carry distiller provenance
 - **WHEN** the distillation job persists an observation derived from session S, execution E

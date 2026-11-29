@@ -60,7 +60,7 @@ system prompt.
 After the static sections, machinery SHALL append dynamic sections at
 run time: goal runs carry `## Task Analysis` (intent middleware) and
 `## Skills` (provisioned skill bodies); goal runs recall `## Context`
-from BOTH chitta domains (memory records and knowledge graph, fused).
+from BOTH khosha domains (memory records and knowledge graph, fused).
 Chat carries the static sections only in this change (its `## Context`
 recall is a recorded follow-up). Slice 3 reserves an `## Active Ward`
 section (the ward's own constitution).

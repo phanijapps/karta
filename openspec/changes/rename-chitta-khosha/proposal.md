@@ -1,0 +1,57 @@
+# Proposal: rename-chitta-khosha
+
+## Why
+
+The operator renamed the memory + knowledge capability from **Chitta** to
+**Khosha** (2026-11-30: "just change the branding of it … call it
+'khosha' and go recommended"). The old name is not only a package name:
+it is on the wire (`chitta_tool_invoked`), in `config.yaml` (`chitta:`),
+on disk (`~/.zbot/data/chitta/`, the `ChittaMeta` table), in the task
+names and env vars the team runs, in five spec capabilities, in the
+constitution's storage rule and in the product truth's pillar list. A
+rename that stops at the Go identifiers leaves the old name everywhere a
+user, a client or a config file meets it.
+
+## What Changes
+
+- **Go**: `backend/chitta` → `backend/khosha` (with `internal/ladybug`
+  and `internal/recalleval`); every identifier `Chitta*` → `Khosha*`
+  (`NewKhoshaError`, `KhoshaHostContext`, `KhoshaConfig`, …); importers
+  follow (9 files in `cmd/`, `internal/`, `distiller/`, `tools/`).
+- **Contract** (CONTRACT_CHANGE=1): the timeline kind
+  `chitta_tool_invoked` → `khosha_tool_invoked`, the payload property
+  and the schema `ChittaToolInvokedPayload` → `KhoshaToolInvokedPayload`;
+  every generated client regenerated (two Go trees, the TS client); the
+  web timeline and the TUI follow. Persisted timeline rows with the old
+  kind are renamed by a guarded store migration (`user_version` 1 → 2).
+- **Config**: the `chitta:` section becomes `khosha:` (no alias — the
+  strict loader names the rename when it meets the old key).
+- **Disk**: `<data-dir>/khosha/`; a one-time rename of `<data-dir>/chitta`
+  when the new path is absent and the old one exists; graph schema v3
+  renames the `ChittaMeta` table to `KhoshaMeta` (rows copied, markers
+  carried — never a re-distill).
+- **Tooling**: `setup:khosha`, `test:khosha:ladybug`, `test:khosha:recall`,
+  `KHOSHA_DRIVER`; `.air.toml`, `scripts/backend-gates.sh`,
+  `openspec/config.yaml`, `.pi/agents` follow.
+- **Truth**: the spec capabilities `chitta*` → `khosha*`; the
+  constitution's storage rule, `docs/product/product-context.md`'s pillar
+  ("Khosha — local-first memory & learning"), every AGENTS.md, the
+  development docs. Archived changes keep their historical names.
+
+## Capabilities
+
+- `khosha` (renamed from `chitta`) — the database root, the event name,
+  the legacy rename.
+- `khosha-tools` (renamed from `chitta-tools`) — the observable event.
+- `config-plane` — the section key and the extension directory key.
+- `domain-model`, `system-prompt` — prose only (renamed in place).
+
+## Impact
+
+- Code: ~952 mentions in ~94 non-archive files; `git mv` keeps history.
+- Contract: `contracts/openapi.yaml` + `task codegen` (zero drift).
+- Data: two idempotent migrations (SQLite `timeline_events`, the
+  LadybugDB meta table) and one directory rename; the operator's
+  databases carry memory and markers forward untouched.
+- Not touched: LadybugDB, `~/.lbdb`, the `memory_*` / `knowledge_*` tool
+  names, every `zbot*` identifier, the archived changes.
