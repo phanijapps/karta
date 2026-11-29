@@ -71,6 +71,8 @@ type Server struct {
 	// shutdown is the daemon's stop (SetShutdown): the admin endpoint's
 	// acknowledgement triggers it after the response flushes.
 	shutdown func()
+	// ontology feeds the knowledge types surface (nil = 503).
+	ontology OntologyService
 	// home is the daemon's resolved home (SetHome, from the composition
 	// root): every home-derived path the server writes resolves under it —
 	// ui.yaml, ui.epoch, distillation.json, the intent settings — so the

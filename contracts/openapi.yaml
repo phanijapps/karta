@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: z-Bot Daemon API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     The local-first HTTP/SSE contract between the zbotd daemon and its
     clients (web UI, Wails desktop shell, Bubbletea CLI, future channels).
@@ -31,6 +31,100 @@ paths:
               schema:
                 $ref: '#/components/schemas/Health'
 
+  /api/knowledge/types:
+    get:
+      operationId: listKnowledgeTypes
+      summary: The ontology registry — its types with definitions, parents, status, support and usage
+      description: |
+        The knowledge ontology as data (knowledge-ontology): entity and
+        relation types, each with the sentence that explains it, its
+        aliases, its parent, who proposed or decided it, how many distinct
+        sessions support it and how many entities or relationships carry
+        it. Read-only; the same page the agent's `knowledge_schema` tool
+        returns.
+      parameters:
+        - name: kind
+          in: query
+          schema: { type: string, enum: [entity, relation] }
+        - name: status
+          in: query
+          schema: { type: string, enum: [proposed, accepted, retired] }
+        - name: limit
+          in: query
+          description: Page size (default 100, max 500).
+          schema: { type: integer, minimum: 1, maximum: 500 }
+        - name: cursor
+          in: query
+          description: The `next_cursor` of a previous page.
+          schema: { type: string }
+      responses:
+        '200':
+          description: One page of the registry, ordered by kind, name, id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeTypePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /api/knowledge/types/{id}:
+    get:
+      operationId: getKnowledgeType
+      summary: One ontology type with its proposals (the evidence)
+      description: |
+        The type — definition, aliases, parent, status, support, usage,
+        decision — and every proposal recorded for it, each with its
+        session and whether it was a valid vote or a refused one.
+      parameters:
+        - $ref: '#/components/parameters/KnowledgeTypeId'
+      responses:
+        '200':
+          description: The type.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeTypeDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: decideKnowledgeType
+      summary: Accept a proposed type, or retire one
+      description: |
+        An operator's decision, against the type's current revision.
+        `accept` turns a proposal into an accepted type (immediately,
+        after validation — the registry's accepted cap applies); `retire`
+        blocks new assignments and keeps historical reads. Guarded like
+        every mutation — and, when `server.api_token` is set, the token
+        is required as a bearer (the shutdown pattern): the registry is
+        the operator's to change. Refusals are typed 409s.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/KnowledgeTypeId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeTypeDecision'
+      responses:
+        '200':
+          description: The type after the decision (its revision moved).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeType'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: A typed refusal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeTypeConflict'
   /api/admin/shutdown:
     post:
       operationId: shutdownDaemon
@@ -1554,7 +1648,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/UiPreferences'
         "500":
-          description: io_error — the epoch counter is unreadable or malformed (never a silent reset), or could not be written
+          description: "io_error — the epoch counter is unreadable or malformed (never a silent reset), or could not be written"
           content:
             application/json:
               schema:
@@ -1592,7 +1686,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         "409":
-          description: stale_write — (epoch, seq) is not greater than the last accepted write
+          description: "stale_write — (epoch, seq) is not greater than the last accepted write"
           content:
             application/json:
               schema:
@@ -1685,6 +1779,12 @@ components:
         token keeps the loopback posture — and an exposed bind refuses
         the stop until a token is set.
   parameters:
+    KnowledgeTypeId:
+      name: id
+      in: path
+      required: true
+      description: "The type's id (kind:key), e.g. entity:tool."
+      schema: { type: string }
     SessionId:
       name: sessionId
       in: path
@@ -1840,6 +1940,138 @@ components:
           format: int64
           minimum: 0
 
+    KnowledgeTypePage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/KnowledgeType'
+        next_cursor:
+          type: string
+          description: Present when more types follow.
+    KnowledgeType:
+      type: object
+      additionalProperties: false
+      required: [id, kind, key, name, definition, aliases, parent_key, status, origin, support, usage, revision, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          description: "The type id, kind:key — the identity and the route id."
+        kind:
+          $ref: '#/components/schemas/KnowledgeTypeKind'
+        key:
+          type: string
+          description: Immutable snake_case key, unique within the kind.
+        name:
+          type: string
+          description: The canonical name (editable; a rename keeps the key).
+        definition:
+          type: string
+          description: One sentence; empty never — legacy entries carry a review sentence.
+        aliases:
+          type: array
+          items: { type: string }
+        parent_key:
+          type: string
+          description: The parent's key (empty for a root).
+        status:
+          $ref: '#/components/schemas/KnowledgeTypeStatus'
+        origin:
+          $ref: '#/components/schemas/KnowledgeTypeOrigin'
+        support:
+          type: integer
+          format: int64
+          description: Distinct sessions whose valid proposals match name, parent and definition.
+        usage:
+          type: integer
+          format: int64
+          description: Entities or relationships typed with it.
+        decided_by:
+          type: string
+        decided_at:
+          type: string
+          format: date-time
+        revision:
+          type: integer
+          format: int64
+          description: Moves with every decision; a decision names the revision it saw.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    KnowledgeTypeDetail:
+      type: object
+      additionalProperties: false
+      required: [type, proposals]
+      properties:
+        type:
+          $ref: '#/components/schemas/KnowledgeType'
+        proposals:
+          type: array
+          items:
+            $ref: '#/components/schemas/TypeProposal'
+    TypeProposal:
+      type: object
+      additionalProperties: false
+      required: [type_id, session_id, definition, parent_key, valid, created_at]
+      properties:
+        type_id:
+          type: string
+        session_id:
+          type: string
+        definition:
+          type: string
+        parent_key:
+          type: string
+        valid:
+          type: boolean
+          description: "A valid vote (false: refused or conflicting — recorded, never counted)."
+        reason:
+          type: string
+          description: Why it was refused or did not count.
+        created_at:
+          type: string
+          format: date-time
+    KnowledgeTypeKind:
+      type: string
+      enum: [entity, relation]
+    KnowledgeTypeStatus:
+      type: string
+      enum: [proposed, accepted, retired]
+    KnowledgeTypeOrigin:
+      type: string
+      enum: [seed, legacy, proposal, user]
+    KnowledgeTypeDecision:
+      type: object
+      additionalProperties: false
+      required: [expected_revision, action]
+      properties:
+        expected_revision:
+          type: integer
+          format: int64
+          description: The revision the client saw; a stale one is a 409 `stale_revision`.
+        action:
+          type: string
+          enum: [accept, retire]
+    KnowledgeTypeConflict:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum: [stale_revision, protected_root, live_children, accepted_limit]
+        current_revision:
+          type: integer
+          format: int64
+          description: "With `stale_revision`: the type's current revision."
+        message:
+          type: string
     ShutdownAccepted:
       type: object
       additionalProperties: false

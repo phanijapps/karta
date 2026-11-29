@@ -1,6 +1,7 @@
 <script lang="ts">
   import DistillationCard from './DistillationCard.svelte';
   import EmbeddingsCard from './EmbeddingsCard.svelte';
+  import KnowledgeTypesCard from './KnowledgeTypesCard.svelte';
   import IntentAnalysisCard from './IntentAnalysisCard.svelte';
   import RuntimeInfoCard from './RuntimeInfoCard.svelte';
 </script>
@@ -14,6 +15,7 @@
 <IntentAnalysisCard />
 <DistillationCard />
 <EmbeddingsCard />
+<KnowledgeTypesCard />
 
 <p class="group-label">System</p>
 <RuntimeInfoCard />

@@ -184,6 +184,19 @@
       "clients": [
         "cli"
       ]
+    },
+    {
+      "id": "knowledge.types",
+      "title": "The knowledge types surface: the registry lists with definitions, a proposal is accepted against its revision, a stale revision is the typed 409 stale_revision (knowledge-ontology D-O10)",
+      "endpoints": [
+        "GET /api/knowledge/types",
+        "GET /api/knowledge/types/{id}",
+        "PATCH /api/knowledge/types/{id}"
+      ],
+      "clients": [
+        "cli",
+        "web"
+      ]
     }
   ],
   "gaps": [

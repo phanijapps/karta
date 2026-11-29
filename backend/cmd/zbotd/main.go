@@ -308,6 +308,7 @@ func run(ctx context.Context, homeFlag string) error {
 	daemonSrv := server.New(provStore, providers.NewClient(), catalog, chatSvc, runEngine, bus, db, reg, mcpclient.GoSDKProber{}, sched, wardVault, version)
 	// health's memory.embeddings (memory-recall-embeddings D-E1).
 	daemonSrv.SetMemoryStatus(memoryStatusProvider(alayaSys, embedStatus))
+	daemonSrv.SetOntologyService(alayaSys) // the knowledge types surface (knowledge-ontology D-O10)
 	// The OpenAI-compatible channel's optional bearer guard
 	// (server.api_token; empty = loopback posture).
 	daemonSrv.SetHome(home) // --home reaches every file the server writes (daemon-parity-2 D-N1)

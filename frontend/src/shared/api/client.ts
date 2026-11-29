@@ -1028,6 +1028,59 @@ export async function getHealth(): Promise<Health> {
   return res.json();
 }
 
+// --- Knowledge types (Settings → Advanced → Knowledge types; the ontology registry) ---
+// Types alias the generated schemas (contract-checked, never hand-rolled).
+export type KnowledgeType = components["schemas"]["KnowledgeType"];
+export type KnowledgeTypePage = components["schemas"]["KnowledgeTypePage"];
+export type KnowledgeTypeDetail = components["schemas"]["KnowledgeTypeDetail"];
+export type TypeProposal = components["schemas"]["TypeProposal"];
+export type KnowledgeTypeKind = components["schemas"]["KnowledgeTypeKind"];
+export type KnowledgeTypeStatus = components["schemas"]["KnowledgeTypeStatus"];
+export type KnowledgeTypeConflict = components["schemas"]["KnowledgeTypeConflict"];
+
+export async function listKnowledgeTypes(params: { kind?: KnowledgeTypeKind; status?: KnowledgeTypeStatus; limit?: number; cursor?: string } = {}): Promise<KnowledgeTypePage> {
+  const q = new URLSearchParams();
+  if (params.kind) q.set("kind", params.kind);
+  if (params.status) q.set("status", params.status);
+  if (params.limit) q.set("limit", String(params.limit));
+  if (params.cursor) q.set("cursor", params.cursor);
+  const res = await fetch(`/api/knowledge/types?${q.toString()}`);
+  if (!res.ok) throw new Error(`knowledge types GET: ${res.status}`);
+  return res.json();
+}
+
+export async function getKnowledgeType(id: string): Promise<KnowledgeTypeDetail> {
+  const res = await fetch(`/api/knowledge/types/${encodeURIComponent(id)}`);
+  if (!res.ok) throw new Error(`knowledge type GET: ${res.status}`);
+  return res.json();
+}
+
+// A typed refusal (409) carries its code and, for a stale revision, the
+// current one — surfaced to the user, never swallowed.
+export class KnowledgeTypeRefused extends Error {
+  code: KnowledgeTypeConflict["code"];
+  currentRevision?: number;
+  constructor(c: KnowledgeTypeConflict) {
+    super(c.message);
+    this.code = c.code;
+    this.currentRevision = c.current_revision ?? undefined;
+  }
+}
+
+export async function decideKnowledgeType(id: string, body: { expected_revision: number; action: "accept" | "retire" }): Promise<KnowledgeType> {
+  const res = await fetch(`/api/knowledge/types/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    if (res.status === 409 && err.code) throw new KnowledgeTypeRefused(err as KnowledgeTypeConflict);
+    throw new Error(err.message ?? `knowledge type PATCH: ${res.status}`);
+  }
+  return res.json();
+}
+
 // --- Intent analysis settings (Settings → Advanced → Intent Analysis) ---
 // Types alias the generated schemas (contract-checked, never hand-rolled).
 export type IntentAnalysisSettings = components["schemas"]["IntentAnalysisSettings"];

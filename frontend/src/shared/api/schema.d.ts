@@ -21,6 +21,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/knowledge/types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The ontology registry — its types with definitions, parents, status, support and usage
+         * @description The knowledge ontology as data (knowledge-ontology): entity and
+         *     relation types, each with the sentence that explains it, its
+         *     aliases, its parent, who proposed or decided it, how many distinct
+         *     sessions support it and how many entities or relationships carry
+         *     it. Read-only; the same page the agent's `knowledge_schema` tool
+         *     returns.
+         */
+        get: operations["listKnowledgeTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/knowledge/types/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One ontology type with its proposals (the evidence)
+         * @description The type — definition, aliases, parent, status, support, usage,
+         *     decision — and every proposal recorded for it, each with its
+         *     session and whether it was a valid vote or a refused one.
+         */
+        get: operations["getKnowledgeType"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Accept a proposed type, or retire one
+         * @description An operator's decision, against the type's current revision.
+         *     `accept` turns a proposal into an accepted type (immediately,
+         *     after validation — the registry's accepted cap applies); `retire`
+         *     blocks new assignments and keeps historical reads. Guarded like
+         *     every mutation — and, when `server.api_token` is set, the token
+         *     is required as a bearer (the shutdown pattern): the registry is
+         *     the operator's to change. Refusals are typed 409s.
+         */
+        patch: operations["decideKnowledgeType"];
+        trace?: never;
+    };
     "/api/admin/shutdown": {
         parameters: {
             query?: never;
@@ -1094,6 +1151,90 @@ export interface components {
             /** Format: int64 */
             pending: number;
         };
+        KnowledgeTypePage: {
+            items: components["schemas"]["KnowledgeType"][];
+            /** @description Present when more types follow. */
+            next_cursor?: string;
+        };
+        KnowledgeType: {
+            /** @description The type id, kind:key — the identity and the route id. */
+            id: string;
+            kind: components["schemas"]["KnowledgeTypeKind"];
+            /** @description Immutable snake_case key, unique within the kind. */
+            key: string;
+            /** @description The canonical name (editable; a rename keeps the key). */
+            name: string;
+            /** @description One sentence; empty never — legacy entries carry a review sentence. */
+            definition: string;
+            aliases: string[];
+            /** @description The parent's key (empty for a root). */
+            parent_key: string;
+            status: components["schemas"]["KnowledgeTypeStatus"];
+            origin: components["schemas"]["KnowledgeTypeOrigin"];
+            /**
+             * Format: int64
+             * @description Distinct sessions whose valid proposals match name, parent and definition.
+             */
+            support: number;
+            /**
+             * Format: int64
+             * @description Entities or relationships typed with it.
+             */
+            usage: number;
+            decided_by?: string;
+            /** Format: date-time */
+            decided_at?: string;
+            /**
+             * Format: int64
+             * @description Moves with every decision; a decision names the revision it saw.
+             */
+            revision: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        KnowledgeTypeDetail: {
+            type: components["schemas"]["KnowledgeType"];
+            proposals: components["schemas"]["TypeProposal"][];
+        };
+        TypeProposal: {
+            type_id: string;
+            session_id: string;
+            definition: string;
+            parent_key: string;
+            /** @description A valid vote (false: refused or conflicting — recorded, never counted). */
+            valid: boolean;
+            /** @description Why it was refused or did not count. */
+            reason?: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        /** @enum {string} */
+        KnowledgeTypeKind: "entity" | "relation";
+        /** @enum {string} */
+        KnowledgeTypeStatus: "proposed" | "accepted" | "retired";
+        /** @enum {string} */
+        KnowledgeTypeOrigin: "seed" | "legacy" | "proposal" | "user";
+        KnowledgeTypeDecision: {
+            /**
+             * Format: int64
+             * @description The revision the client saw; a stale one is a 409 `stale_revision`.
+             */
+            expected_revision: number;
+            /** @enum {string} */
+            action: "accept" | "retire";
+        };
+        KnowledgeTypeConflict: {
+            /** @enum {string} */
+            code: "stale_revision" | "protected_root" | "live_children" | "accepted_limit";
+            /**
+             * Format: int64
+             * @description With `stale_revision`: the type's current revision.
+             */
+            current_revision?: number;
+            message: string;
+        };
         ShutdownAccepted: {
             /** @enum {string} */
             status: "stopping";
@@ -2133,6 +2274,8 @@ export interface components {
         };
     };
     parameters: {
+        /** @description The type's id (kind:key), e.g. entity:tool. */
+        KnowledgeTypeId: string;
         SessionId: components["schemas"]["Id"];
         /** @description The configured provider's name. */
         ProviderName: components["schemas"]["Id"];
@@ -2166,6 +2309,97 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    listKnowledgeTypes: {
+        parameters: {
+            query?: {
+                kind?: "entity" | "relation";
+                status?: "proposed" | "accepted" | "retired";
+                /** @description Page size (default 100, max 500). */
+                limit?: number;
+                /** @description The `next_cursor` of a previous page. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of the registry, ordered by kind, name, id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeTypePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+        };
+    };
+    getKnowledgeType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The type's id (kind:key), e.g. entity:tool. */
+                id: components["parameters"]["KnowledgeTypeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The type. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeTypeDetail"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    decideKnowledgeType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The type's id (kind:key), e.g. entity:tool. */
+                id: components["parameters"]["KnowledgeTypeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeTypeDecision"];
+            };
+        };
+        responses: {
+            /** @description The type after the decision (its revision moved). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeType"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description A typed refusal. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeTypeConflict"];
                 };
             };
         };

@@ -27,6 +27,7 @@ type Scenario struct {
 var Scenarios = []Scenario{
 	{"health", scenarioHealth},
 	{"health.memory-embeddings", scenarioHealthMemory},
+	{"knowledge.types", scenarioKnowledgeTypes},
 	{"wards.list", scenarioWardsList},
 	{"sessions.list", scenarioSessionsList},
 	{"sessions.create", scenarioSessionsCreate},
@@ -72,6 +73,53 @@ func scenarioHealthMemory(ctx context.Context, d *Driver) error {
 	e := r.JSON200.Memory.Embeddings
 	if e.Producer != "off" || e.Reason != "cold_cache" || e.Model == "" || e.Pending < 0 {
 		return fmt.Errorf("memory.embeddings = %+v", e)
+	}
+	return nil
+}
+
+// scenarioKnowledgeTypes (knowledge-ontology D-O10): the registry lists
+// its seed roots with definitions; a proposal is created by the trusted
+// path (three matching sessions through a scripted apply are the real
+// route — here the daemon's own registry has the roots, so the decision
+// is exercised on a proposal the scenario can make: none exists in a
+// fresh home, so the scenario asserts the list, the detail, a 404, the
+// protected-root 409 and the stale-revision 409 — the decision path
+// without needing a proposal).
+func scenarioKnowledgeTypes(ctx context.Context, d *Driver) error {
+	kind := c.ListKnowledgeTypesParamsKindEntity
+	r, err := d.Client.ListKnowledgeTypesWithResponse(ctx, &c.ListKnowledgeTypesParams{Kind: &kind})
+	if err != nil {
+		return fmt.Errorf("%w", err)
+	}
+	if r.JSON200 == nil || len(r.JSON200.Items) != 7 {
+		return fmt.Errorf("entity roots = %+v", r.JSON200)
+	}
+	for _, t := range r.JSON200.Items {
+		if t.Definition == "" || t.Key == "" || t.Id != "entity:"+t.Key || t.Status != c.KnowledgeTypeStatusAccepted {
+			return fmt.Errorf("seed root %+v", t)
+		}
+	}
+	g, err := d.Client.GetKnowledgeTypeWithResponse(ctx, "entity:tool")
+	if err != nil || g.JSON200 == nil || g.JSON200.Type.Definition == "" {
+		return fmt.Errorf("detail: %+v (%w)", g, err)
+	}
+	if n, err := d.Client.GetKnowledgeTypeWithResponse(ctx, "entity:nope"); err != nil || n.JSON404 == nil {
+		return fmt.Errorf("unknown type must be 404: %+v (%w)", n, err)
+	}
+	// a seed root cannot be retired: the typed 409
+	p, err := d.Client.DecideKnowledgeTypeWithResponse(ctx, "entity:tool", c.KnowledgeTypeDecision{ExpectedRevision: 1, Action: c.KnowledgeTypeDecisionAction("retire")})
+	if err != nil || p.JSON409 == nil || p.JSON409.Code != c.KnowledgeTypeConflictCode("protected_root") {
+		return fmt.Errorf("protected root: %+v (%w)", p, err)
+	}
+	// a stale revision: the typed 409 with the current one
+	p, err = d.Client.DecideKnowledgeTypeWithResponse(ctx, "entity:tool", c.KnowledgeTypeDecision{ExpectedRevision: 99, Action: c.KnowledgeTypeDecisionAction("retire")})
+	if err != nil || p.JSON409 == nil || p.JSON409.Code != c.KnowledgeTypeConflictCode("stale_revision") || p.JSON409.CurrentRevision == nil || *p.JSON409.CurrentRevision != 1 {
+		return fmt.Errorf("stale revision: %+v (%w)", p, err)
+	}
+	// relations are listed too (the vocabulary the distiller has been using)
+	rk := c.ListKnowledgeTypesParamsKindRelation
+	if rr, err := d.Client.ListKnowledgeTypesWithResponse(ctx, &c.ListKnowledgeTypesParams{Kind: &rk}); err != nil || rr.JSON200 == nil || len(rr.JSON200.Items) != 10 {
+		return fmt.Errorf("relation roots: %+v (%w)", rr, err)
 	}
 	return nil
 }

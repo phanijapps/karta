@@ -384,6 +384,111 @@ func (e IntentAnalysisTestResultWindowSource) Valid() bool {
 	}
 }
 
+// Defines values for KnowledgeTypeConflictCode.
+const (
+	AcceptedLimit KnowledgeTypeConflictCode = "accepted_limit"
+	LiveChildren  KnowledgeTypeConflictCode = "live_children"
+	ProtectedRoot KnowledgeTypeConflictCode = "protected_root"
+	StaleRevision KnowledgeTypeConflictCode = "stale_revision"
+)
+
+// Valid indicates whether the value is a known member of the KnowledgeTypeConflictCode enum.
+func (e KnowledgeTypeConflictCode) Valid() bool {
+	switch e {
+	case AcceptedLimit:
+		return true
+	case LiveChildren:
+		return true
+	case ProtectedRoot:
+		return true
+	case StaleRevision:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KnowledgeTypeDecisionAction.
+const (
+	Accept KnowledgeTypeDecisionAction = "accept"
+	Retire KnowledgeTypeDecisionAction = "retire"
+)
+
+// Valid indicates whether the value is a known member of the KnowledgeTypeDecisionAction enum.
+func (e KnowledgeTypeDecisionAction) Valid() bool {
+	switch e {
+	case Accept:
+		return true
+	case Retire:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KnowledgeTypeKind.
+const (
+	KnowledgeTypeKindEntity   KnowledgeTypeKind = "entity"
+	KnowledgeTypeKindRelation KnowledgeTypeKind = "relation"
+)
+
+// Valid indicates whether the value is a known member of the KnowledgeTypeKind enum.
+func (e KnowledgeTypeKind) Valid() bool {
+	switch e {
+	case KnowledgeTypeKindEntity:
+		return true
+	case KnowledgeTypeKindRelation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KnowledgeTypeOrigin.
+const (
+	KnowledgeTypeOriginLegacy   KnowledgeTypeOrigin = "legacy"
+	KnowledgeTypeOriginProposal KnowledgeTypeOrigin = "proposal"
+	KnowledgeTypeOriginSeed     KnowledgeTypeOrigin = "seed"
+	KnowledgeTypeOriginUser     KnowledgeTypeOrigin = "user"
+)
+
+// Valid indicates whether the value is a known member of the KnowledgeTypeOrigin enum.
+func (e KnowledgeTypeOrigin) Valid() bool {
+	switch e {
+	case KnowledgeTypeOriginLegacy:
+		return true
+	case KnowledgeTypeOriginProposal:
+		return true
+	case KnowledgeTypeOriginSeed:
+		return true
+	case KnowledgeTypeOriginUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KnowledgeTypeStatus.
+const (
+	KnowledgeTypeStatusAccepted KnowledgeTypeStatus = "accepted"
+	KnowledgeTypeStatusProposed KnowledgeTypeStatus = "proposed"
+	KnowledgeTypeStatusRetired  KnowledgeTypeStatus = "retired"
+)
+
+// Valid indicates whether the value is a known member of the KnowledgeTypeStatus enum.
+func (e KnowledgeTypeStatus) Valid() bool {
+	switch e {
+	case KnowledgeTypeStatusAccepted:
+		return true
+	case KnowledgeTypeStatusProposed:
+		return true
+	case KnowledgeTypeStatusRetired:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for McpTransportsKind.
 const (
 	McpTransportsKindHttp  McpTransportsKind = "http"
@@ -1464,6 +1569,45 @@ func (e WardSummaryLintStatus) Valid() bool {
 	}
 }
 
+// Defines values for ListKnowledgeTypesParamsKind.
+const (
+	ListKnowledgeTypesParamsKindEntity   ListKnowledgeTypesParamsKind = "entity"
+	ListKnowledgeTypesParamsKindRelation ListKnowledgeTypesParamsKind = "relation"
+)
+
+// Valid indicates whether the value is a known member of the ListKnowledgeTypesParamsKind enum.
+func (e ListKnowledgeTypesParamsKind) Valid() bool {
+	switch e {
+	case ListKnowledgeTypesParamsKindEntity:
+		return true
+	case ListKnowledgeTypesParamsKindRelation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListKnowledgeTypesParamsStatus.
+const (
+	ListKnowledgeTypesParamsStatusAccepted ListKnowledgeTypesParamsStatus = "accepted"
+	ListKnowledgeTypesParamsStatusProposed ListKnowledgeTypesParamsStatus = "proposed"
+	ListKnowledgeTypesParamsStatusRetired  ListKnowledgeTypesParamsStatus = "retired"
+)
+
+// Valid indicates whether the value is a known member of the ListKnowledgeTypesParamsStatus enum.
+func (e ListKnowledgeTypesParamsStatus) Valid() bool {
+	switch e {
+	case ListKnowledgeTypesParamsStatusAccepted:
+		return true
+	case ListKnowledgeTypesParamsStatusProposed:
+		return true
+	case ListKnowledgeTypesParamsStatusRetired:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PutUiPreferencesJSONBodyAppearanceScheme.
 const (
 	PutUiPreferencesJSONBodyAppearanceSchemeDark   PutUiPreferencesJSONBodyAppearanceScheme = "dark"
@@ -1957,6 +2101,88 @@ type IntentAnalysisTestResultStatus string
 
 // IntentAnalysisTestResultWindowSource defines model for IntentAnalysisTestResult.WindowSource.
 type IntentAnalysisTestResultWindowSource string
+
+// KnowledgeType defines model for KnowledgeType.
+type KnowledgeType struct {
+	Aliases   []string   `json:"aliases"`
+	CreatedAt time.Time  `json:"created_at"`
+	DecidedAt *time.Time `json:"decided_at,omitempty"`
+	DecidedBy *string    `json:"decided_by,omitempty"`
+
+	// Definition One sentence; empty never — legacy entries carry a review sentence.
+	Definition string `json:"definition"`
+
+	// Id The type id, kind:key — the identity and the route id.
+	Id string `json:"id"`
+
+	// Key Immutable snake_case key, unique within the kind.
+	Key  string            `json:"key"`
+	Kind KnowledgeTypeKind `json:"kind"`
+
+	// Name The canonical name (editable; a rename keeps the key).
+	Name   string              `json:"name"`
+	Origin KnowledgeTypeOrigin `json:"origin"`
+
+	// ParentKey The parent's key (empty for a root).
+	ParentKey string `json:"parent_key"`
+
+	// Revision Moves with every decision; a decision names the revision it saw.
+	Revision int64               `json:"revision"`
+	Status   KnowledgeTypeStatus `json:"status"`
+
+	// Support Distinct sessions whose valid proposals match name, parent and definition.
+	Support   int64     `json:"support"`
+	UpdatedAt time.Time `json:"updated_at"`
+
+	// Usage Entities or relationships typed with it.
+	Usage int64 `json:"usage"`
+}
+
+// KnowledgeTypeConflict defines model for KnowledgeTypeConflict.
+type KnowledgeTypeConflict struct {
+	Code KnowledgeTypeConflictCode `json:"code"`
+
+	// CurrentRevision With `stale_revision`: the type's current revision.
+	CurrentRevision *int64 `json:"current_revision,omitempty"`
+	Message         string `json:"message"`
+}
+
+// KnowledgeTypeConflictCode defines model for KnowledgeTypeConflict.Code.
+type KnowledgeTypeConflictCode string
+
+// KnowledgeTypeDecision defines model for KnowledgeTypeDecision.
+type KnowledgeTypeDecision struct {
+	Action KnowledgeTypeDecisionAction `json:"action"`
+
+	// ExpectedRevision The revision the client saw; a stale one is a 409 `stale_revision`.
+	ExpectedRevision int64 `json:"expected_revision"`
+}
+
+// KnowledgeTypeDecisionAction defines model for KnowledgeTypeDecision.Action.
+type KnowledgeTypeDecisionAction string
+
+// KnowledgeTypeDetail defines model for KnowledgeTypeDetail.
+type KnowledgeTypeDetail struct {
+	Proposals []TypeProposal `json:"proposals"`
+	Type      KnowledgeType  `json:"type"`
+}
+
+// KnowledgeTypeKind defines model for KnowledgeTypeKind.
+type KnowledgeTypeKind string
+
+// KnowledgeTypeOrigin defines model for KnowledgeTypeOrigin.
+type KnowledgeTypeOrigin string
+
+// KnowledgeTypePage defines model for KnowledgeTypePage.
+type KnowledgeTypePage struct {
+	Items []KnowledgeType `json:"items"`
+
+	// NextCursor Present when more types follow.
+	NextCursor *string `json:"next_cursor,omitempty"`
+}
+
+// KnowledgeTypeStatus defines model for KnowledgeTypeStatus.
+type KnowledgeTypeStatus string
 
 // Mcp defines model for Mcp.
 type Mcp struct {
@@ -2748,6 +2974,21 @@ type ToolCallPayload struct {
 	Tool       string                  `json:"tool"`
 }
 
+// TypeProposal defines model for TypeProposal.
+type TypeProposal struct {
+	CreatedAt  time.Time `json:"created_at"`
+	Definition string    `json:"definition"`
+	ParentKey  string    `json:"parent_key"`
+
+	// Reason Why it was refused or did not count.
+	Reason    *string `json:"reason,omitempty"`
+	SessionId string  `json:"session_id"`
+	TypeId    string  `json:"type_id"`
+
+	// Valid A valid vote (false: refused or conflicting — recorded, never counted).
+	Valid bool `json:"valid"`
+}
+
 // UiPreferences The daemon-owned `~/.zbot/config/ui.yaml` — the shell's PREFERRED layout and appearance, never a measured width. Every layout/appearance field is optional; absent means the shell's default. Replaced wholesale by PUT. Write ORDER is clock-free — `epoch` is a monotonic number the daemon reserves for a page when it loads (GET), `seq` is that page's strictly increasing write number (PUT); the daemon accepts a PUT only when (epoch, seq) is greater than the last accepted pair, so a newer page always outranks an older one and a page's own writes keep their order — whatever the clock does. Explicit `null` is accepted only for `right_tab`.
 type UiPreferences struct {
 	Appearance *struct {
@@ -2912,6 +3153,9 @@ type WardSummary struct {
 // WardSummaryLintStatus defines model for WardSummary.LintStatus.
 type WardSummaryLintStatus string
 
+// KnowledgeTypeId defines model for KnowledgeTypeId.
+type KnowledgeTypeId = string
+
 // McpName defines model for McpName.
 type McpName = Id
 
@@ -2973,6 +3217,24 @@ type SyncChatMessagesParams struct {
 	// Limit Maximum rows per page (1-500).
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// ListKnowledgeTypesParams defines parameters for ListKnowledgeTypes.
+type ListKnowledgeTypesParams struct {
+	Kind   *ListKnowledgeTypesParamsKind   `form:"kind,omitempty" json:"kind,omitempty"`
+	Status *ListKnowledgeTypesParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// Limit Page size (default 100, max 500).
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `next_cursor` of a previous page.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListKnowledgeTypesParamsKind defines parameters for ListKnowledgeTypes.
+type ListKnowledgeTypesParamsKind string
+
+// ListKnowledgeTypesParamsStatus defines parameters for ListKnowledgeTypes.
+type ListKnowledgeTypesParamsStatus string
 
 // ListSessionsParams defines parameters for ListSessions.
 type ListSessionsParams struct {
@@ -3064,6 +3326,9 @@ type PutIntentAnalysisJSONRequestBody = IntentAnalysisSettings
 
 // TestIntentAnalysisJSONRequestBody defines body for TestIntentAnalysis for application/json ContentType.
 type TestIntentAnalysisJSONRequestBody = IntentAnalysisTestRequest
+
+// DecideKnowledgeTypeJSONRequestBody defines body for DecideKnowledgeType for application/json ContentType.
+type DecideKnowledgeTypeJSONRequestBody = KnowledgeTypeDecision
 
 // CreateMcpJSONRequestBody defines body for CreateMcp for application/json ContentType.
 type CreateMcpJSONRequestBody = McpCreate
@@ -3219,6 +3484,15 @@ type ServerInterface interface {
 	// TestIntentAnalysis Run one real analysis for a goal and report its decision and cost
 	// (POST /api/intent-analysis/test)
 	TestIntentAnalysis(w http.ResponseWriter, r *http.Request)
+	// ListKnowledgeTypes The ontology registry — its types with definitions, parents, status, support and usage
+	// (GET /api/knowledge/types)
+	ListKnowledgeTypes(w http.ResponseWriter, r *http.Request, params ListKnowledgeTypesParams)
+	// GetKnowledgeType One ontology type with its proposals (the evidence)
+	// (GET /api/knowledge/types/{id})
+	GetKnowledgeType(w http.ResponseWriter, r *http.Request, id KnowledgeTypeId)
+	// DecideKnowledgeType Accept a proposed type, or retire one
+	// (PATCH /api/knowledge/types/{id})
+	DecideKnowledgeType(w http.ResponseWriter, r *http.Request, id KnowledgeTypeId)
 	// ListMcps List registered MCP servers
 	// (GET /api/mcps)
 	ListMcps(w http.ResponseWriter, r *http.Request)
@@ -3429,6 +3703,24 @@ func (_ Unimplemented) PutIntentAnalysis(w http.ResponseWriter, r *http.Request)
 // TestIntentAnalysis Run one real analysis for a goal and report its decision and cost
 // (POST /api/intent-analysis/test)
 func (_ Unimplemented) TestIntentAnalysis(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListKnowledgeTypes The ontology registry — its types with definitions, parents, status, support and usage
+// (GET /api/knowledge/types)
+func (_ Unimplemented) ListKnowledgeTypes(w http.ResponseWriter, r *http.Request, params ListKnowledgeTypesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetKnowledgeType One ontology type with its proposals (the evidence)
+// (GET /api/knowledge/types/{id})
+func (_ Unimplemented) GetKnowledgeType(w http.ResponseWriter, r *http.Request, id KnowledgeTypeId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DecideKnowledgeType Accept a proposed type, or retire one
+// (PATCH /api/knowledge/types/{id})
+func (_ Unimplemented) DecideKnowledgeType(w http.ResponseWriter, r *http.Request, id KnowledgeTypeId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -3947,6 +4239,130 @@ func (siw *ServerInterfaceWrapper) TestIntentAnalysis(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.TestIntentAnalysis(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListKnowledgeTypes operation middleware
+func (siw *ServerInterfaceWrapper) ListKnowledgeTypes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListKnowledgeTypesParams
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListKnowledgeTypes(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetKnowledgeType operation middleware
+func (siw *ServerInterfaceWrapper) GetKnowledgeType(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id KnowledgeTypeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetKnowledgeType(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DecideKnowledgeType operation middleware
+func (siw *ServerInterfaceWrapper) DecideKnowledgeType(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id KnowledgeTypeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecideKnowledgeType(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5016,6 +5432,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/healthz", wrapper.GetHealth)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/knowledge/types", wrapper.ListKnowledgeTypes)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/knowledge/types/{id}", wrapper.GetKnowledgeType)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/knowledge/types/{id}", wrapper.DecideKnowledgeType)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/admin/shutdown", wrapper.ShutdownDaemon)

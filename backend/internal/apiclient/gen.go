@@ -387,6 +387,111 @@ func (e IntentAnalysisTestResultWindowSource) Valid() bool {
 	}
 }
 
+// Defines values for KnowledgeTypeConflictCode.
+const (
+	AcceptedLimit KnowledgeTypeConflictCode = "accepted_limit"
+	LiveChildren  KnowledgeTypeConflictCode = "live_children"
+	ProtectedRoot KnowledgeTypeConflictCode = "protected_root"
+	StaleRevision KnowledgeTypeConflictCode = "stale_revision"
+)
+
+// Valid indicates whether the value is a known member of the KnowledgeTypeConflictCode enum.
+func (e KnowledgeTypeConflictCode) Valid() bool {
+	switch e {
+	case AcceptedLimit:
+		return true
+	case LiveChildren:
+		return true
+	case ProtectedRoot:
+		return true
+	case StaleRevision:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KnowledgeTypeDecisionAction.
+const (
+	Accept KnowledgeTypeDecisionAction = "accept"
+	Retire KnowledgeTypeDecisionAction = "retire"
+)
+
+// Valid indicates whether the value is a known member of the KnowledgeTypeDecisionAction enum.
+func (e KnowledgeTypeDecisionAction) Valid() bool {
+	switch e {
+	case Accept:
+		return true
+	case Retire:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KnowledgeTypeKind.
+const (
+	KnowledgeTypeKindEntity   KnowledgeTypeKind = "entity"
+	KnowledgeTypeKindRelation KnowledgeTypeKind = "relation"
+)
+
+// Valid indicates whether the value is a known member of the KnowledgeTypeKind enum.
+func (e KnowledgeTypeKind) Valid() bool {
+	switch e {
+	case KnowledgeTypeKindEntity:
+		return true
+	case KnowledgeTypeKindRelation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KnowledgeTypeOrigin.
+const (
+	KnowledgeTypeOriginLegacy   KnowledgeTypeOrigin = "legacy"
+	KnowledgeTypeOriginProposal KnowledgeTypeOrigin = "proposal"
+	KnowledgeTypeOriginSeed     KnowledgeTypeOrigin = "seed"
+	KnowledgeTypeOriginUser     KnowledgeTypeOrigin = "user"
+)
+
+// Valid indicates whether the value is a known member of the KnowledgeTypeOrigin enum.
+func (e KnowledgeTypeOrigin) Valid() bool {
+	switch e {
+	case KnowledgeTypeOriginLegacy:
+		return true
+	case KnowledgeTypeOriginProposal:
+		return true
+	case KnowledgeTypeOriginSeed:
+		return true
+	case KnowledgeTypeOriginUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KnowledgeTypeStatus.
+const (
+	KnowledgeTypeStatusAccepted KnowledgeTypeStatus = "accepted"
+	KnowledgeTypeStatusProposed KnowledgeTypeStatus = "proposed"
+	KnowledgeTypeStatusRetired  KnowledgeTypeStatus = "retired"
+)
+
+// Valid indicates whether the value is a known member of the KnowledgeTypeStatus enum.
+func (e KnowledgeTypeStatus) Valid() bool {
+	switch e {
+	case KnowledgeTypeStatusAccepted:
+		return true
+	case KnowledgeTypeStatusProposed:
+		return true
+	case KnowledgeTypeStatusRetired:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for McpTransportsKind.
 const (
 	McpTransportsKindHttp  McpTransportsKind = "http"
@@ -1467,6 +1572,45 @@ func (e WardSummaryLintStatus) Valid() bool {
 	}
 }
 
+// Defines values for ListKnowledgeTypesParamsKind.
+const (
+	ListKnowledgeTypesParamsKindEntity   ListKnowledgeTypesParamsKind = "entity"
+	ListKnowledgeTypesParamsKindRelation ListKnowledgeTypesParamsKind = "relation"
+)
+
+// Valid indicates whether the value is a known member of the ListKnowledgeTypesParamsKind enum.
+func (e ListKnowledgeTypesParamsKind) Valid() bool {
+	switch e {
+	case ListKnowledgeTypesParamsKindEntity:
+		return true
+	case ListKnowledgeTypesParamsKindRelation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListKnowledgeTypesParamsStatus.
+const (
+	ListKnowledgeTypesParamsStatusAccepted ListKnowledgeTypesParamsStatus = "accepted"
+	ListKnowledgeTypesParamsStatusProposed ListKnowledgeTypesParamsStatus = "proposed"
+	ListKnowledgeTypesParamsStatusRetired  ListKnowledgeTypesParamsStatus = "retired"
+)
+
+// Valid indicates whether the value is a known member of the ListKnowledgeTypesParamsStatus enum.
+func (e ListKnowledgeTypesParamsStatus) Valid() bool {
+	switch e {
+	case ListKnowledgeTypesParamsStatusAccepted:
+		return true
+	case ListKnowledgeTypesParamsStatusProposed:
+		return true
+	case ListKnowledgeTypesParamsStatusRetired:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PutUiPreferencesJSONBodyAppearanceScheme.
 const (
 	PutUiPreferencesJSONBodyAppearanceSchemeDark   PutUiPreferencesJSONBodyAppearanceScheme = "dark"
@@ -1960,6 +2104,88 @@ type IntentAnalysisTestResultStatus string
 
 // IntentAnalysisTestResultWindowSource defines model for IntentAnalysisTestResult.WindowSource.
 type IntentAnalysisTestResultWindowSource string
+
+// KnowledgeType defines model for KnowledgeType.
+type KnowledgeType struct {
+	Aliases   []string   `json:"aliases"`
+	CreatedAt time.Time  `json:"created_at"`
+	DecidedAt *time.Time `json:"decided_at,omitempty"`
+	DecidedBy *string    `json:"decided_by,omitempty"`
+
+	// Definition One sentence; empty never — legacy entries carry a review sentence.
+	Definition string `json:"definition"`
+
+	// Id The type id, kind:key — the identity and the route id.
+	Id string `json:"id"`
+
+	// Key Immutable snake_case key, unique within the kind.
+	Key  string            `json:"key"`
+	Kind KnowledgeTypeKind `json:"kind"`
+
+	// Name The canonical name (editable; a rename keeps the key).
+	Name   string              `json:"name"`
+	Origin KnowledgeTypeOrigin `json:"origin"`
+
+	// ParentKey The parent's key (empty for a root).
+	ParentKey string `json:"parent_key"`
+
+	// Revision Moves with every decision; a decision names the revision it saw.
+	Revision int64               `json:"revision"`
+	Status   KnowledgeTypeStatus `json:"status"`
+
+	// Support Distinct sessions whose valid proposals match name, parent and definition.
+	Support   int64     `json:"support"`
+	UpdatedAt time.Time `json:"updated_at"`
+
+	// Usage Entities or relationships typed with it.
+	Usage int64 `json:"usage"`
+}
+
+// KnowledgeTypeConflict defines model for KnowledgeTypeConflict.
+type KnowledgeTypeConflict struct {
+	Code KnowledgeTypeConflictCode `json:"code"`
+
+	// CurrentRevision With `stale_revision`: the type's current revision.
+	CurrentRevision *int64 `json:"current_revision,omitempty"`
+	Message         string `json:"message"`
+}
+
+// KnowledgeTypeConflictCode defines model for KnowledgeTypeConflict.Code.
+type KnowledgeTypeConflictCode string
+
+// KnowledgeTypeDecision defines model for KnowledgeTypeDecision.
+type KnowledgeTypeDecision struct {
+	Action KnowledgeTypeDecisionAction `json:"action"`
+
+	// ExpectedRevision The revision the client saw; a stale one is a 409 `stale_revision`.
+	ExpectedRevision int64 `json:"expected_revision"`
+}
+
+// KnowledgeTypeDecisionAction defines model for KnowledgeTypeDecision.Action.
+type KnowledgeTypeDecisionAction string
+
+// KnowledgeTypeDetail defines model for KnowledgeTypeDetail.
+type KnowledgeTypeDetail struct {
+	Proposals []TypeProposal `json:"proposals"`
+	Type      KnowledgeType  `json:"type"`
+}
+
+// KnowledgeTypeKind defines model for KnowledgeTypeKind.
+type KnowledgeTypeKind string
+
+// KnowledgeTypeOrigin defines model for KnowledgeTypeOrigin.
+type KnowledgeTypeOrigin string
+
+// KnowledgeTypePage defines model for KnowledgeTypePage.
+type KnowledgeTypePage struct {
+	Items []KnowledgeType `json:"items"`
+
+	// NextCursor Present when more types follow.
+	NextCursor *string `json:"next_cursor,omitempty"`
+}
+
+// KnowledgeTypeStatus defines model for KnowledgeTypeStatus.
+type KnowledgeTypeStatus string
 
 // Mcp defines model for Mcp.
 type Mcp struct {
@@ -2751,6 +2977,21 @@ type ToolCallPayload struct {
 	Tool       string                  `json:"tool"`
 }
 
+// TypeProposal defines model for TypeProposal.
+type TypeProposal struct {
+	CreatedAt  time.Time `json:"created_at"`
+	Definition string    `json:"definition"`
+	ParentKey  string    `json:"parent_key"`
+
+	// Reason Why it was refused or did not count.
+	Reason    *string `json:"reason,omitempty"`
+	SessionId string  `json:"session_id"`
+	TypeId    string  `json:"type_id"`
+
+	// Valid A valid vote (false: refused or conflicting — recorded, never counted).
+	Valid bool `json:"valid"`
+}
+
 // UiPreferences The daemon-owned `~/.zbot/config/ui.yaml` — the shell's PREFERRED layout and appearance, never a measured width. Every layout/appearance field is optional; absent means the shell's default. Replaced wholesale by PUT. Write ORDER is clock-free — `epoch` is a monotonic number the daemon reserves for a page when it loads (GET), `seq` is that page's strictly increasing write number (PUT); the daemon accepts a PUT only when (epoch, seq) is greater than the last accepted pair, so a newer page always outranks an older one and a page's own writes keep their order — whatever the clock does. Explicit `null` is accepted only for `right_tab`.
 type UiPreferences struct {
 	Appearance *struct {
@@ -2915,6 +3156,9 @@ type WardSummary struct {
 // WardSummaryLintStatus defines model for WardSummary.LintStatus.
 type WardSummaryLintStatus string
 
+// KnowledgeTypeId defines model for KnowledgeTypeId.
+type KnowledgeTypeId = string
+
 // McpName defines model for McpName.
 type McpName = Id
 
@@ -2976,6 +3220,24 @@ type SyncChatMessagesParams struct {
 	// Limit Maximum rows per page (1-500).
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// ListKnowledgeTypesParams defines parameters for ListKnowledgeTypes.
+type ListKnowledgeTypesParams struct {
+	Kind   *ListKnowledgeTypesParamsKind   `form:"kind,omitempty" json:"kind,omitempty"`
+	Status *ListKnowledgeTypesParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// Limit Page size (default 100, max 500).
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `next_cursor` of a previous page.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListKnowledgeTypesParamsKind defines parameters for ListKnowledgeTypes.
+type ListKnowledgeTypesParamsKind string
+
+// ListKnowledgeTypesParamsStatus defines parameters for ListKnowledgeTypes.
+type ListKnowledgeTypesParamsStatus string
 
 // ListSessionsParams defines parameters for ListSessions.
 type ListSessionsParams struct {
@@ -3067,6 +3329,9 @@ type PutIntentAnalysisJSONRequestBody = IntentAnalysisSettings
 
 // TestIntentAnalysisJSONRequestBody defines body for TestIntentAnalysis for application/json ContentType.
 type TestIntentAnalysisJSONRequestBody = IntentAnalysisTestRequest
+
+// DecideKnowledgeTypeJSONRequestBody defines body for DecideKnowledgeType for application/json ContentType.
+type DecideKnowledgeTypeJSONRequestBody = KnowledgeTypeDecision
 
 // CreateMcpJSONRequestBody defines body for CreateMcp for application/json ContentType.
 type CreateMcpJSONRequestBody = McpCreate
@@ -3457,6 +3722,57 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/intent-analysis/test (the `TestIntentAnalysis` operationId).
 	TestIntentAnalysis(ctx context.Context, body TestIntentAnalysisJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListKnowledgeTypes The ontology registry — its types with definitions, parents, status, support and usage
+	//
+	// The knowledge ontology as data (knowledge-ontology): entity and
+	// relation types, each with the sentence that explains it, its
+	// aliases, its parent, who proposed or decided it, how many distinct
+	// sessions support it and how many entities or relationships carry
+	// it. Read-only; the same page the agent's `knowledge_schema` tool
+	// returns.
+	//
+	// Corresponds with GET /api/knowledge/types (the `ListKnowledgeTypes` operationId).
+	ListKnowledgeTypes(ctx context.Context, params *ListKnowledgeTypesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetKnowledgeType One ontology type with its proposals (the evidence)
+	//
+	// The type — definition, aliases, parent, status, support, usage,
+	// decision — and every proposal recorded for it, each with its
+	// session and whether it was a valid vote or a refused one.
+	//
+	// Corresponds with GET /api/knowledge/types/{id} (the `GetKnowledgeType` operationId).
+	GetKnowledgeType(ctx context.Context, id KnowledgeTypeId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DecideKnowledgeTypeWithBody Accept a proposed type, or retire one
+	//
+	// An operator's decision, against the type's current revision.
+	// `accept` turns a proposal into an accepted type (immediately,
+	// after validation — the registry's accepted cap applies); `retire`
+	// blocks new assignments and keeps historical reads. Guarded like
+	// every mutation — and, when `server.api_token` is set, the token
+	// is required as a bearer (the shutdown pattern): the registry is
+	// the operator's to change. Refusals are typed 409s.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /api/knowledge/types/{id} (the `DecideKnowledgeType` operationId).
+	DecideKnowledgeTypeWithBody(ctx context.Context, id KnowledgeTypeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DecideKnowledgeType Accept a proposed type, or retire one
+	//
+	// An operator's decision, against the type's current revision.
+	// `accept` turns a proposal into an accepted type (immediately,
+	// after validation — the registry's accepted cap applies); `retire`
+	// blocks new assignments and keeps historical reads. Guarded like
+	// every mutation — and, when `server.api_token` is set, the token
+	// is required as a bearer (the shutdown pattern): the registry is
+	// the operator's to change. Refusals are typed 409s.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /api/knowledge/types/{id} (the `DecideKnowledgeType` operationId).
+	DecideKnowledgeType(ctx context.Context, id KnowledgeTypeId, body DecideKnowledgeTypeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListMcps List registered MCP servers
 	//
@@ -4567,6 +4883,97 @@ func (c *Client) TestIntentAnalysisWithBody(ctx context.Context, contentType str
 // Corresponds with POST /api/intent-analysis/test (the `TestIntentAnalysis` operationId).
 func (c *Client) TestIntentAnalysis(ctx context.Context, body TestIntentAnalysisJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewTestIntentAnalysisRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListKnowledgeTypes The ontology registry — its types with definitions, parents, status, support and usage
+//
+// The knowledge ontology as data (knowledge-ontology): entity and
+// relation types, each with the sentence that explains it, its
+// aliases, its parent, who proposed or decided it, how many distinct
+// sessions support it and how many entities or relationships carry
+// it. Read-only; the same page the agent's `knowledge_schema` tool
+// returns.
+//
+// Corresponds with GET /api/knowledge/types (the `ListKnowledgeTypes` operationId).
+func (c *Client) ListKnowledgeTypes(ctx context.Context, params *ListKnowledgeTypesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListKnowledgeTypesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetKnowledgeType One ontology type with its proposals (the evidence)
+//
+// The type — definition, aliases, parent, status, support, usage,
+// decision — and every proposal recorded for it, each with its
+// session and whether it was a valid vote or a refused one.
+//
+// Corresponds with GET /api/knowledge/types/{id} (the `GetKnowledgeType` operationId).
+func (c *Client) GetKnowledgeType(ctx context.Context, id KnowledgeTypeId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetKnowledgeTypeRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DecideKnowledgeTypeWithBody Accept a proposed type, or retire one
+//
+// An operator's decision, against the type's current revision.
+// `accept` turns a proposal into an accepted type (immediately,
+// after validation — the registry's accepted cap applies); `retire`
+// blocks new assignments and keeps historical reads. Guarded like
+// every mutation — and, when `server.api_token` is set, the token
+// is required as a bearer (the shutdown pattern): the registry is
+// the operator's to change. Refusals are typed 409s.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /api/knowledge/types/{id} (the `DecideKnowledgeType` operationId).
+func (c *Client) DecideKnowledgeTypeWithBody(ctx context.Context, id KnowledgeTypeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideKnowledgeTypeRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DecideKnowledgeType Accept a proposed type, or retire one
+//
+// An operator's decision, against the type's current revision.
+// `accept` turns a proposal into an accepted type (immediately,
+// after validation — the registry's accepted cap applies); `retire`
+// blocks new assignments and keeps historical reads. Guarded like
+// every mutation — and, when `server.api_token` is set, the token
+// is required as a bearer (the shutdown pattern): the registry is
+// the operator's to change. Refusals are typed 409s.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /api/knowledge/types/{id} (the `DecideKnowledgeType` operationId).
+func (c *Client) DecideKnowledgeType(ctx context.Context, id KnowledgeTypeId, body DecideKnowledgeTypeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideKnowledgeTypeRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -6421,6 +6828,177 @@ func NewTestIntentAnalysisRequestWithBody(server string, contentType string, bod
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListKnowledgeTypesRequest constructs an http.Request for the ListKnowledgeTypes method
+func NewListKnowledgeTypesRequest(server string, params *ListKnowledgeTypesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/knowledge/types")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Kind != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "kind", *params.Kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Status != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetKnowledgeTypeRequest constructs an http.Request for the GetKnowledgeType method
+func NewGetKnowledgeTypeRequest(server string, id KnowledgeTypeId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/knowledge/types/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDecideKnowledgeTypeRequest calls the generic DecideKnowledgeType builder with application/json body
+func NewDecideKnowledgeTypeRequest(server string, id KnowledgeTypeId, body DecideKnowledgeTypeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDecideKnowledgeTypeRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewDecideKnowledgeTypeRequestWithBody constructs an http.Request for the DecideKnowledgeType method, with any body, and a specified content type
+func NewDecideKnowledgeTypeRequestWithBody(server string, id KnowledgeTypeId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/knowledge/types/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -8338,6 +8916,61 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/intent-analysis/test (the `TestIntentAnalysis` operationId).
 	TestIntentAnalysisWithResponse(ctx context.Context, body TestIntentAnalysisJSONRequestBody, reqEditors ...RequestEditorFn) (*TestIntentAnalysisResponse, error)
 
+	// ListKnowledgeTypesWithResponse The ontology registry — its types with definitions, parents, status, support and usage
+	//
+	// The knowledge ontology as data (knowledge-ontology): entity and
+	// relation types, each with the sentence that explains it, its
+	// aliases, its parent, who proposed or decided it, how many distinct
+	// sessions support it and how many entities or relationships carry
+	// it. Read-only; the same page the agent's `knowledge_schema` tool
+	// returns.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/knowledge/types (the `ListKnowledgeTypes` operationId).
+	ListKnowledgeTypesWithResponse(ctx context.Context, params *ListKnowledgeTypesParams, reqEditors ...RequestEditorFn) (*ListKnowledgeTypesResponse, error)
+
+	// GetKnowledgeTypeWithResponse One ontology type with its proposals (the evidence)
+	//
+	// The type — definition, aliases, parent, status, support, usage,
+	// decision — and every proposal recorded for it, each with its
+	// session and whether it was a valid vote or a refused one.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/knowledge/types/{id} (the `GetKnowledgeType` operationId).
+	GetKnowledgeTypeWithResponse(ctx context.Context, id KnowledgeTypeId, reqEditors ...RequestEditorFn) (*GetKnowledgeTypeResponse, error)
+
+	// DecideKnowledgeTypeWithBodyWithResponse Accept a proposed type, or retire one
+	//
+	// An operator's decision, against the type's current revision.
+	// `accept` turns a proposal into an accepted type (immediately,
+	// after validation — the registry's accepted cap applies); `retire`
+	// blocks new assignments and keeps historical reads. Guarded like
+	// every mutation — and, when `server.api_token` is set, the token
+	// is required as a bearer (the shutdown pattern): the registry is
+	// the operator's to change. Refusals are typed 409s.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/knowledge/types/{id} (the `DecideKnowledgeType` operationId).
+	DecideKnowledgeTypeWithBodyWithResponse(ctx context.Context, id KnowledgeTypeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideKnowledgeTypeResponse, error)
+
+	// DecideKnowledgeTypeWithResponse Accept a proposed type, or retire one
+	//
+	// An operator's decision, against the type's current revision.
+	// `accept` turns a proposal into an accepted type (immediately,
+	// after validation — the registry's accepted cap applies); `retire`
+	// blocks new assignments and keeps historical reads. Guarded like
+	// every mutation — and, when `server.api_token` is set, the token
+	// is required as a bearer (the shutdown pattern): the registry is
+	// the operator's to change. Refusals are typed 409s.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/knowledge/types/{id} (the `DecideKnowledgeType` operationId).
+	DecideKnowledgeTypeWithResponse(ctx context.Context, id KnowledgeTypeId, body DecideKnowledgeTypeJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideKnowledgeTypeResponse, error)
+
 	// ListMcpsWithResponse List registered MCP servers
 	//
 	// Every registered MCP server from the registry snapshot, with each
@@ -9733,6 +10366,171 @@ func (r TestIntentAnalysisResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r TestIntentAnalysisResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListKnowledgeTypesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *KnowledgeTypePage
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListKnowledgeTypesResponse) GetJSON200() *KnowledgeTypePage {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListKnowledgeTypesResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetBody returns the raw response body bytes
+func (r ListKnowledgeTypesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListKnowledgeTypesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListKnowledgeTypesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListKnowledgeTypesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetKnowledgeTypeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *KnowledgeTypeDetail
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetKnowledgeTypeResponse) GetJSON200() *KnowledgeTypeDetail {
+	return r.JSON200
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetKnowledgeTypeResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetKnowledgeTypeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetKnowledgeTypeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetKnowledgeTypeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetKnowledgeTypeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DecideKnowledgeTypeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *KnowledgeType
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *KnowledgeTypeConflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DecideKnowledgeTypeResponse) GetJSON200() *KnowledgeType {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DecideKnowledgeTypeResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DecideKnowledgeTypeResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DecideKnowledgeTypeResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DecideKnowledgeTypeResponse) GetJSON409() *KnowledgeTypeConflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r DecideKnowledgeTypeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DecideKnowledgeTypeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DecideKnowledgeTypeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DecideKnowledgeTypeResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -12432,6 +13230,85 @@ func (c *ClientWithResponses) TestIntentAnalysisWithResponse(ctx context.Context
 	return ParseTestIntentAnalysisResponse(rsp)
 }
 
+// ListKnowledgeTypesWithResponse The ontology registry — its types with definitions, parents, status, support and usage
+//
+// The knowledge ontology as data (knowledge-ontology): entity and
+// relation types, each with the sentence that explains it, its
+// aliases, its parent, who proposed or decided it, how many distinct
+// sessions support it and how many entities or relationships carry
+// it. Read-only; the same page the agent's `knowledge_schema` tool
+// returns.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/knowledge/types (the `ListKnowledgeTypes` operationId).
+func (c *ClientWithResponses) ListKnowledgeTypesWithResponse(ctx context.Context, params *ListKnowledgeTypesParams, reqEditors ...RequestEditorFn) (*ListKnowledgeTypesResponse, error) {
+	rsp, err := c.ListKnowledgeTypes(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListKnowledgeTypesResponse(rsp)
+}
+
+// GetKnowledgeTypeWithResponse One ontology type with its proposals (the evidence)
+//
+// The type — definition, aliases, parent, status, support, usage,
+// decision — and every proposal recorded for it, each with its
+// session and whether it was a valid vote or a refused one.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/knowledge/types/{id} (the `GetKnowledgeType` operationId).
+func (c *ClientWithResponses) GetKnowledgeTypeWithResponse(ctx context.Context, id KnowledgeTypeId, reqEditors ...RequestEditorFn) (*GetKnowledgeTypeResponse, error) {
+	rsp, err := c.GetKnowledgeType(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetKnowledgeTypeResponse(rsp)
+}
+
+// DecideKnowledgeTypeWithBodyWithResponse Accept a proposed type, or retire one
+//
+// An operator's decision, against the type's current revision.
+// `accept` turns a proposal into an accepted type (immediately,
+// after validation — the registry's accepted cap applies); `retire`
+// blocks new assignments and keeps historical reads. Guarded like
+// every mutation — and, when `server.api_token` is set, the token
+// is required as a bearer (the shutdown pattern): the registry is
+// the operator's to change. Refusals are typed 409s.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/knowledge/types/{id} (the `DecideKnowledgeType` operationId).
+func (c *ClientWithResponses) DecideKnowledgeTypeWithBodyWithResponse(ctx context.Context, id KnowledgeTypeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideKnowledgeTypeResponse, error) {
+	rsp, err := c.DecideKnowledgeTypeWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideKnowledgeTypeResponse(rsp)
+}
+
+// DecideKnowledgeTypeWithResponse Accept a proposed type, or retire one
+//
+// An operator's decision, against the type's current revision.
+// `accept` turns a proposal into an accepted type (immediately,
+// after validation — the registry's accepted cap applies); `retire`
+// blocks new assignments and keeps historical reads. Guarded like
+// every mutation — and, when `server.api_token` is set, the token
+// is required as a bearer (the shutdown pattern): the registry is
+// the operator's to change. Refusals are typed 409s.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/knowledge/types/{id} (the `DecideKnowledgeType` operationId).
+func (c *ClientWithResponses) DecideKnowledgeTypeWithResponse(ctx context.Context, id KnowledgeTypeId, body DecideKnowledgeTypeJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideKnowledgeTypeResponse, error) {
+	rsp, err := c.DecideKnowledgeType(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideKnowledgeTypeResponse(rsp)
+}
+
 // ListMcpsWithResponse List registered MCP servers
 //
 // Every registered MCP server from the registry snapshot, with each
@@ -14021,6 +14898,126 @@ func ParseTestIntentAnalysisResponse(rsp *http.Response) (*TestIntentAnalysisRes
 			return nil, err
 		}
 		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListKnowledgeTypesResponse parses an HTTP response from a ListKnowledgeTypesWithResponse call
+func ParseListKnowledgeTypesResponse(rsp *http.Response) (*ListKnowledgeTypesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListKnowledgeTypesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest KnowledgeTypePage
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetKnowledgeTypeResponse parses an HTTP response from a GetKnowledgeTypeWithResponse call
+func ParseGetKnowledgeTypeResponse(rsp *http.Response) (*GetKnowledgeTypeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetKnowledgeTypeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest KnowledgeTypeDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDecideKnowledgeTypeResponse parses an HTTP response from a DecideKnowledgeTypeWithResponse call
+func ParseDecideKnowledgeTypeResponse(rsp *http.Response) (*DecideKnowledgeTypeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DecideKnowledgeTypeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest KnowledgeType
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest KnowledgeTypeConflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 
