@@ -20,8 +20,11 @@ failure (web-replay-parity's suite scenario decodes it with the same
 `sse.Stream`). The roster: `ListSessions` returns `SessionSummary{id,
 type, ward, is_warden, status, title, run, updated_at}`; the web sidebar
 groups it as Chat (`id == "default"`), Ward Bots (by `ward`, the warden
-first — `session.svelte.ts:69–101`), Research (the rest). The model
-selection: `GET /api/chat/default-model` → `{model: "provider/id"}`. The
+first — `session.svelte.ts:69–101`), Research (the rest). `GET
+/api/chat/default-model` is NOT in the contract (the web client hand-rolls
+it — `client.ts:1213`, a parity gap recorded in the manifest); the TUI takes
+the catalog's first enabled `provider/id` from `GET /api/models` (the
+generated `ListModels`) and records the gap. The
 charmbracelet trio resolves from the proxy (bubbletea v1.3.10, lipgloss
 v1.1.0, bubbles v0.21.1); the backend builds with them.
 
@@ -54,13 +57,14 @@ layouts; ward/settings views; snapshot arbitration of the analysis chip.
   drives the unit tests; the conformance test passes the real `genAPI`
   against the throwaway daemon.
 - **D-T3 The thread is the stream.** On select: `Stream(ctx, id)` in a
-  goroutine; frames batched (≤ 64 or 50 ms) into `framesMsg`s; the
-  `replay_done` control frame sets `live = true` (a one-line "── live ──"
-  marker); frames dedupe by id (a bounded set, 4096); rendering by kind —
+  goroutine; frames batched (≤ 32 frames or 40 ms) into `framesMsg`s; the
+  `replay_done` control frame sets `live = true` and renders ONE dim
+  `── live ──` line — in a terminal's long scrollback the boundary is worth
+  a line (the spec's "marked once"; the web client, with a bounded view,
+  shows none); frames dedupe by id (a bounded set, 4096); rendering by kind —
   agent_step: the text; tool_call: `⚙ <tool>` + the output's first line
   (or the error); delegation/delegation_started/completed: `↳ <agent>:
-  <task>` (collapsed; a later slice expands); hook_decision: `⛔/✓ hook
-  <name>: <action>`; compaction_triggered: `✂ compacted`; analysis_*: one
+  <task>` (collapsed; a later slice expands); hook_decision: `! hook decision`; chitta_tool_invoked: `◈`; compaction_triggered: `✂ compacted`; analysis_*: one
   chip line (status + primary intent); ward_entered/created: `📁 …`;
   chat_delta (from the composer's own send): appended to the in-progress
   assistant message; unknown kinds: the kind + text. The analysis chip
@@ -72,8 +76,12 @@ layouts; ward/settings views; snapshot arbitration of the analysis chip.
   user row renders at once (`you ▸ …`); `chat_delta` frames append
   (reasoning dim, content normal); the terminal `chat_exchange` with
   `error` renders `✗ <code>: <message>` (typed `ProviderError`); without
-  `error`, the exchange's `messages` replace the streamed draft (the
-  durable truth). The model id: `GET /api/chat/default-model` at start
+  `error`, the exchange's assistant/tool rows replace the streamed draft (the
+  durable truth). A failure BEFORE any frame — a 409 (the session is busy),
+  a 400, a 404, a transport error — is the typed/transport error of the
+  send itself and renders the same `✗` line. The draft is one line: Enter
+  sends (a multi-line draft is a later slice); typing is discovered from
+  the help line (`i compose`). The model id: `GET /api/chat/default-model` at start
   (fallback: the first `/api/models` entry; none → the composer is
   disabled with "no model"). New research: `POST /api/sessions` → the
   new session selected.

@@ -36,6 +36,10 @@ here).
   foreground stays attached and says so. `exitedMsg` / `timeoutMsg` are
   the two failure reports, unit-tested. The health probe is the `newHealthAPI` seam
   (the daemon it STARTS, not the root's provider).
+- **The TUI** (`tui/`, its own package — `zbot tui [--session]`): the
+  terminal view (sessions, the live thread, the composer) over the same
+  seam; see `tui/AGENTS.md` (rule 5.5b: the subpackage imports apiclient +
+  sse + bubbletea only; the CLI passes `*genAPI` through `tui.API`).
 - **Entrypoints**: `NewRootCmd()` — `zbot [--address URL]` (flag →
   `ZBOT_ADDRESS` → `127.0.0.1:8787`) with `health`, `sessions list|show|
   watch`, `wards list`, `prefs get`. `root.go` resolves the address and

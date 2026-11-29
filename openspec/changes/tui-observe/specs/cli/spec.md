@@ -11,7 +11,7 @@
 
 #### Scenario: The thread replays, then goes live
 - **WHEN** a session with history is selected
-- **THEN** its recorded events render first, the replay boundary passes without a visible seam, and live events render as they arrive — a frame that arrives twice around the boundary renders once
+- **THEN** its recorded events render first, the replay boundary is marked once, and live events render as they arrive — a frame that arrives twice around the boundary renders once
 
 #### Scenario: The composer streams the answer
 - **WHEN** the user types a message and presses Enter in the composer

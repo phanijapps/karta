@@ -31,7 +31,7 @@ tasks:
     desc: Client conformance suite against a real daemon in a throwaway home (cli-foundation; opt-in, needs `task setup:chitta` once)
     dir: backend
     cmds:
-      - "{{.CGO}} ZBOT_CONFORMANCE=1 go test -race -count=1 ./internal/apiconformance/ ./cmd/zbot/"
+      - "{{.CGO}} ZBOT_CONFORMANCE=1 go test -race -count=1 ./internal/apiconformance/ ./cmd/zbot/ ./cmd/zbot/tui/"
 
   test:chitta:ladybug:
     desc: Run the chitta suite against the real LadybugDB driver

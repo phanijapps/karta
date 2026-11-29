@@ -8,33 +8,37 @@
 
 ## 1. The model
 
-- [ ] 1.1 `cmd/zbot/tui/{api.go (the narrow seam), messages.go, model.go,
-  commands.go, view.go, keys.go}`: the three panes, the focus cycle, the
-  roster grouping, the thread (replay → boundary → live; dedupe by id;
-  the kinds' rendering), the composer (send + stream + the typed
-  failure), new research, refresh, quit. Verify: `go vet`; the gates
-  (5.5b: imports within the allow-list).
+- [x] 1.1 `cmd/zbot/tui/{api.go (the narrow seam), messages.go, model.go,
+  commands.go, run.go, view.go}`: the three panes, the focus cycle, the
+  roster grouping, the thread (replay → boundary → live; dedupe by id; the
+  kinds' rendering incl. chitta_tool_invoked), the composer (send +
+  stream + the typed failure, pre-stream failures too), new research
+  (select, then re-list), refresh, quit (q and Ctrl-C exit 0). The trio
+  in go.mod/go.sum. Verify: `go vet`; the gates (5.5b: imports within the
+  allow-list).
 
 ## 2. Tests
 
-- [ ] 2.1 `tui/model_test.go` with a fake API: roster grouping and
+- [x] 2.1 `tui/model_test.go` with a fake API: roster grouping and
   selection; replay → `replay_done` → live; a seam repeat renders once;
-  the composer's send streams deltas and renders a typed failure; the
-  focus cycle; quit. Verify: `go test ./cmd/zbot/tui/`.
-- [ ] 2.2 The opt-in conformance test: the model against the throwaway
-  daemon (select → boundary → live → a frame; the composer on a fresh
-  session → the 502 typed failure inline). Verify: `ZBOT_CONFORMANCE=1
-  go test -race ./cmd/zbot/tui/`.
+  the composer's send streams deltas, the exchange settles the line, a
+  typed failure renders inline; the focus cycle; new research selects; quit.
+  Verify: `go test ./cmd/zbot/tui/` (4 tests).
+- [x] 2.2 The opt-in conformance test: the model against the throwaway
+  daemon (select → the control frame, count 0 → live; the composer on the
+  fresh session → the streaming path's terminal exchange carrying the
+  typed provider error, inline — the fixture has no provider and no live
+  producer). Verify: `ZBOT_CONFORMANCE=1 go test -race ./cmd/zbot/tui/`.
 
 ## 3. Wiring and docs
 
-- [ ] 3.1 `cmd/zbot/root.go`: `zbot tui [--address] [--session]` → `tui.New(api,
+- [x] 3.1 `cmd/zbot/root.go`: `zbot tui [--address] [--session]` → `tui.New(api,
   opts)` → `tea.NewProgram(...).Run()`; Ctrl-C quits cleanly (the stream
   cancelled). Verify: `zbot tui --help`; a manual smoke against the dev
   daemon (a screenshot-style note in findings).
-- [ ] 3.2 `docs/development/cli.md` (the TUI section: keys, panes);
-  `cmd/zbot/AGENTS.md` (the TUI's entrypoints and the seam rule).
-  Verify: no stale claim.
+- [x] 3.2 `docs/development/cli.md` (the TUI section: keys, panes, the
+  one-line draft, q/Ctrl-C exit 0); `cmd/zbot/AGENTS.md` (the TUI
+  entrypoint); `cmd/zbot/tui/AGENTS.md` (rule 5.2). Verify: no stale claim.
 
 ## 4. Final gate (integration only)
 

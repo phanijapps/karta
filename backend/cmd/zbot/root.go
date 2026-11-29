@@ -47,6 +47,7 @@ func rootCmd(api apiProvider) *cobra.Command {
 		newWardsCmd(api),
 		newPrefsCmd(api),
 		newDaemonCmd(api),
+		newTUICmd(api),
 	)
 	return root
 }

@@ -108,6 +108,28 @@ there).
 
 On Windows only `--foreground` is available.
 
+## The TUI
+
+```
+zbot tui [--session <id>]
+```
+
+The terminal view over the same contract as the web client (Bubbletea):
+the **session list** on the left (Chat, Ward Bots with their sessions,
+Research — grouped like the web sidebar), the selected session's **thread**
+on the right (the recorded events first, one dim `── live ──` line at the
+replay boundary, then the live events as they arrive — a frame that
+arrives twice around the boundary renders once), and the **composer** at
+the bottom. Keys: `↑`/`↓` or `k`/`j` move · `Enter` selects (in the
+composer: sends) · `Tab`/`⇧Tab` cycle the focus (list → thread → composer)
+· `i` focuses the composer · `Esc` leaves it (the draft is kept) · `n`
+new research · `r` refresh · `q` or Ctrl-C quit (exit 0). The composer is
+one line; the send goes through the streaming endpoint and the answer
+streams into the thread; a typed failure (no provider, a busy session, a
+missing model) renders inline as `✗ code: message`. The default model is
+the catalog's first entry (the web picker's last-used model is not in the
+contract — `chat.default-model` in the conformance manifest).
+
 Not yet: the Bubbletea TUI.
 
 ## The client conformance suite

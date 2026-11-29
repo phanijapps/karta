@@ -60,6 +60,20 @@ func (f *fakeAPI) SyncChatMessages(ctx context.Context, id string, afterSeq int)
 func (f *fakeAPI) GetUiPreferences(ctx context.Context) (*c.UiPreferences, error) {
 	return f.prefs, f.err
 }
+func (f *fakeAPI) CreateSession(ctx context.Context, title *string) (*c.Session, error) {
+	return &c.Session{Id: "new-1", Type: "research", Status: "created", IsWarden: false}, f.err
+}
+func (f *fakeAPI) FirstModel(ctx context.Context) (string, error) { return "ollama/m", f.err }
+func (f *fakeAPI) StreamChat(ctx context.Context, model, sessionID, text string) (<-chan sse.Frame, <-chan error, func(), error) {
+	ch := make(chan sse.Frame, len(f.frames)+1)
+	for _, fr := range f.frames {
+		ch <- fr
+	}
+	close(ch)
+	errs := make(chan error)
+	close(errs)
+	return ch, errs, func() {}, f.streamErr
+}
 func (f *fakeAPI) SyncChatTail(ctx context.Context, id string, limit int) (*c.ChatSync, error) {
 	return f.tail, f.err
 }

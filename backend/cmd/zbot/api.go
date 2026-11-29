@@ -36,6 +36,13 @@ type API interface {
 	// ends or cancel is called (cancel also closes the body); errs carries
 	// at most one terminal error (never a cancellation).
 	Stream(ctx context.Context, id string) (<-chan sse.Frame, <-chan error, func(), error)
+	CreateSession(ctx context.Context, title *string) (*c.Session, error)
+	// FirstModel answers the catalog's first `provider/model` — the TUI's
+	// default (the web picker's last-used model is not in the contract).
+	FirstModel(ctx context.Context) (string, error)
+	// StreamChat sends through the STREAMING endpoint and decodes its
+	// frames (chat deltas, the terminal exchange) — the caller closes via cancel.
+	StreamChat(ctx context.Context, model, sessionID, text string) (<-chan sse.Frame, <-chan error, func(), error)
 }
 
 // APIError is a contract Error (typed) or a non-2xx the contract does not
@@ -198,6 +205,63 @@ func (g *genAPI) SyncChatTail(ctx context.Context, id string, limit int) (*c.Cha
 		return nil, apiErr(status(r.HTTPResponse), r.Body)
 	}
 	return r.JSON200, nil
+}
+
+func (g *genAPI) CreateSession(ctx context.Context, title *string) (*c.Session, error) {
+	r, err := g.typed.CreateSessionWithResponse(ctx, c.CreateSessionJSONRequestBody{Title: title})
+	if err != nil {
+		return nil, g.wrap(ctx, err)
+	}
+	if r.JSON201 == nil {
+		return nil, apiErr(status(r.HTTPResponse), r.Body)
+	}
+	return r.JSON201, nil
+}
+
+func (g *genAPI) FirstModel(ctx context.Context) (string, error) {
+	r, err := g.typed.ListModelsWithResponse(ctx)
+	if err != nil {
+		return "", g.wrap(ctx, err)
+	}
+	if r.JSON200 == nil {
+		return "", apiErr(status(r.HTTPResponse), r.Body)
+	}
+	if len(r.JSON200.Models) > 0 {
+		m := r.JSON200.Models[0]
+		return m.Provider + "/" + m.Id, nil
+	}
+	return "", &APIError{Status: 0, Code: "no_model", Message: "the catalog has no model"}
+}
+
+func (g *genAPI) StreamChat(ctx context.Context, model, sessionID, text string) (<-chan sse.Frame, <-chan error, func(), error) {
+	ctx, cancel := context.WithCancel(ctx)
+	sid := sessionID
+	res, err := g.raw.StreamChatMessage(ctx, c.StreamChatMessageJSONRequestBody{Model: model, SessionId: &sid, Text: text})
+	if err != nil {
+		terr := &transportError{addr: g.addr, err: err}
+		cancel()
+		return nil, nil, nil, terr
+	}
+	if res.StatusCode != http.StatusOK {
+		body, rerr := io.ReadAll(io.LimitReader(res.Body, 4096))
+		if rerr != nil {
+			body = []byte("(unreadable body)")
+		}
+		_ = res.Body.Close()
+		cancel()
+		return nil, nil, nil, apiErr(res.StatusCode, body)
+	}
+	out := make(chan sse.Frame, 16)
+	errs := make(chan error, 1)
+	go func() {
+		defer close(out)
+		defer res.Body.Close()
+		if err := sse.Stream(ctx, res.Body, out); err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
+			errs <- err
+		}
+		close(errs)
+	}()
+	return out, errs, cancel, nil
 }
 
 func (g *genAPI) GetUiPreferences(ctx context.Context) (*c.UiPreferences, error) {

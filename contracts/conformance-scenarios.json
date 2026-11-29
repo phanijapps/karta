@@ -185,6 +185,11 @@
       "id": "tokenizer.cache-location",
       "derived": "PARTIALLY closed (daemon-parity-2): the embedding cache is under the home; the tokenizer library creates its cache dir at ITS package init from $HOME/.cache (GO_TOKENIZER overrides) — `zbot daemon start` and the conformance fixture pin it under the home, but a directly launched zbotd still creates an empty ~/.cache/tokenizer.",
       "fix": "Vendor/patch sugarme/tokenizer's init (like third_party/go-ladybug) so the dir follows the daemon home."
+    },
+    {
+      "id": "chat.default-model",
+      "derived": "The web client hand-rolls GET /api/chat/default-model (frontend/src/shared/api/client.ts:1213) — the endpoint is not in the contract, so a contract-only client (the TUI) cannot learn the picker's last-used model; the TUI uses the catalog's first model.",
+      "fix": "Add the endpoint to contracts/openapi.yaml (CONTRACT_CHANGE=1) and route the web client through the generated client."
     }
   ]
 }
