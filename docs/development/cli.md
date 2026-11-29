@@ -126,6 +126,29 @@ first start after setup embeds the existing records in a draining
 backfill (the pending count falls to 0 within seconds). Settings →
 Advanced shows the same state.
 
+## The knowledge ontology — `knowledge_schema`, `/api/knowledge/types`
+
+The memory's types are DATA, not code (knowledge-ontology): an
+`OntologyType` registry in the alaya database (schema v5) — the seven
+entity roots and ten relation roots seeded with a definition each, every
+type name already stored registered verbatim as a retired legacy entry for
+review — and a `TypeProposal` per session as the evidence. The distiller's
+prompt carries the registry; the model reuses an accepted type or proposes
+at most 3 per session (a snake_case name, a one-sentence definition, an
+accepted parent); a pending proposal's entities carry the parent until
+three MATCHING sessions (name + parent + definition) accept it; the
+operator accepts earlier. An entity keeps its coarse root (`type`) and
+gains its precise type (`ontology_type`, searched by the type or any of its
+descendants). Surfaces: the eighth agent tool `knowledge_schema`;
+`GET /api/knowledge/types[?kind&status]`, `GET /api/knowledge/types/{id}`,
+`PATCH /api/knowledge/types/{id}` (`expected_revision` + `accept|retire`;
+the `api_token` bearer when one is set; typed 409s: `stale_revision`,
+`protected_root`, `live_children`, `accepted_limit`); Settings → Advanced →
+Knowledge types. One session's distillation is ONE transaction (votes,
+entities, observations, relationships, the success marker) — a failure
+anywhere leaves nothing. Governance check: `go test ./distiller/ -run
+TestOntologyGovernance` (frozen extractions, no LLM).
+
 ## The TUI
 
 ```

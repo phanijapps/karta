@@ -47,3 +47,36 @@ simpler.
   and recreates the registry tables (they held seed and legacy rows only
   — never user data), then seeds and registers under the final rules. The
   copy proof on a fresh copy of the live database passed after the fix.
+
+## Found while implementing (after G1)
+
+- **The dev stack's live-reload rebuilt the daemon with an INTERMEDIATE
+  v5 shape** (the registry keyed by `key`, legacy entries accepted) while
+  the stack was still up, and it opened the operator's database. The open
+  now detects that shape and recreates the registry tables — they held
+  seed and legacy rows only, never user data — then seeds and registers
+  under the final rules. The copy proof on a fresh copy passed afterwards.
+- **A MATCH that finds nothing makes CREATE a silent no-op in
+  LadybugDB**: a relationship to a missing entity would have vanished
+  without a word inside the batch. The driver's locked connect now
+  verifies both endpoints and fails the batch (rollback) — the real
+  driver's rollback test uses exactly that failure.
+- **Proposal evaluation must not write.** The first draft recorded votes
+  during preparation (reads), which would have left a vote behind when an
+  undeclared type refused the batch before its transaction. Preparation
+  is now pure: the batch carries the registry writes (votes, new pending
+  rows, promotions) and the driver commits them with everything else.
+- **A session's latest proposal wins** (MERGE keeps the first → SET): a
+  corrected retry must be able to vote.
+- **`UpsertEntity` naming only the root means exactly that root**: the
+  first draft resolved an empty precise type to `other` — a caller that
+  says `organization` got `other`. The precise type defaults to the
+  named root's own type.
+- **Refused evidence for a type that never got a row is stored but not
+  listable through GetType** (no type row to attach it to); the batch's
+  outcome account reports it to the distiller's log. Recorded for slice 3
+  (a "refused proposals" listing on the card).
+- **The registry's first real look at the operator's graph**: 15 distinct
+  relation labels across 69 relationships — 9 seed labels and 6 custom
+  ones (`competes_with` ×3, `operates_in` ×3 and four one-offs), now
+  registered as retired legacy entries for the operator's review.

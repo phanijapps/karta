@@ -262,3 +262,13 @@ func (s *System) refine(ctx context.Context, drv driver, current, named domain.O
 func (s *System) Decide(ctx context.Context, id string, decision domain.OntologyDecision, expectedRevision int64, decidedBy string) (domain.OntologyType, error) {
 	return s.DecideOntologyType(ctx, id, decision, expectedRevision, decidedBy)
 }
+
+// OntologyAncestors is the ancestor walk (a type's id first, then its
+// parents up to the root) — read-only, for invariants and the card.
+func (s *System) OntologyAncestors(ctx context.Context, id string) ([]string, error) {
+	drv := s.storeSnapshot()
+	if drv == nil {
+		return nil, closedErr
+	}
+	return drv.OntologyAncestors(ctx, id)
+}

@@ -5,6 +5,22 @@ conversation store are distilled (LLM extraction through the provider
 plane) into alaya through the trusted seam — `source: distiller`,
 transcripts never persisted, re-runs idempotent (contribution identity).
 
+## The extraction contract (knowledge-ontology)
+
+The prompt is COMPOSED (`prompt.go`): the user's part (json >
+distillation-prompt.md > the embedded default), then the server-owned
+OUTPUT CONTRACT (authoritative — it supersedes an older override's
+wording) and the registry snapshot (accepted entity types with
+definitions, aliases, parents; the relation verbs; pending proposals with
+their definitions, to be reused verbatim for a matching vote). The model
+returns four arrays; entity types are the NAMES it used — alaya resolves
+them (never a collapse). An undeclared type gets ONE correction completion
+within the attempt (`CORRECTION:` naming the labels and the choices), then
+a named failure. The whole session commits through `ApplyDistillation`
+(the marker inside the transaction); the distiller's relationship endpoints
+are the extraction's declared entities (no create-on-miss on this path).
+Frozen governance fixtures: `testdata/ontology-governance.json`.
+
 ## Boundaries
 
 - Plugin-zone composition component: imports kernel seams
