@@ -10,6 +10,7 @@ const NOW = '2026-11-30T12:00:00Z';
 const SID = 'r-recall';
 const ROOT = 'exec-root-recall';
 const CHILD = 'exec-child-research-agent-1';
+const CHILD2 = 'exec-child-research-agent-2';
 const call = (id: string, name: string, args: unknown) => ({ id, function: { name, arguments: JSON.stringify(args) } });
 const hit = (id: string, content: string, score: number, lanes: string[]) => ({ record: { id, kind: 'fact', subject: 'user', content, confidence: 0.9, status: 'active', provenance: { source: 'distiller', session_id: 's9' }, mention_count: 1, created_at: NOW, updated_at: NOW }, score, lanes });
 
@@ -30,6 +31,15 @@ const TRANSCRIPT = [
   { id: 'a4', seq: 10, role: 'assistant', agent: 'research-agent', execution_id: CHILD, content: '', tool_calls: JSON.stringify([call('c6', 'memory_recall', { query: 'editors' })]), created_at: NOW },
   { id: 't5', seq: 11, role: 'tool', agent: 'research-agent', execution_id: CHILD, tool_name: 'memory_recall', tool_call_id: 'c6', content: JSON.stringify({ items: [hit('mem_d', 'Uses Neovim daily', 0.5, ['keyword', 'graph'])] }), created_at: NOW },
   { id: 't6', seq: 12, role: 'tool', agent: 'root', execution_id: ROOT, tool_name: 'delegate_research-agent', tool_call_id: 'c5', content: 'Editors checked.', created_at: NOW },
+  // a MIXED child (a read and a recall in one intent row — named by its first tool) and a
+  // repeated outcome id for the recall: rendered per actual call, keyed by position
+  { id: 'a6', seq: 14, role: 'assistant', agent: 'root', execution_id: ROOT, content: 'One more delegation.', tool_calls: JSON.stringify([call('c7', 'delegate_research-agent', { task: 'mixed' })]), created_at: NOW },
+  { id: 'u3', seq: 15, role: 'user', agent: 'research-agent', execution_id: CHILD2, content: 'mixed', created_at: NOW },
+  { id: 'a7', seq: 16, role: 'assistant', agent: 'research-agent', execution_id: CHILD2, content: '', tool_calls: JSON.stringify([call('c8', 'read', { path: 'x.md' }), call('c9', 'memory_recall', { query: 'mixed' })]), created_at: NOW },
+  { id: 't7', seq: 17, role: 'tool', agent: 'research-agent', execution_id: CHILD2, tool_name: 'read', tool_call_id: 'c8', content: 'x', created_at: NOW },
+  { id: 't8', seq: 18, role: 'tool', agent: 'research-agent', execution_id: CHILD2, tool_name: 'memory_recall', tool_call_id: 'c9', content: JSON.stringify({ items: [hit('mem_e', 'Mixed recall rendered', 0.6, ['keyword'])] }), created_at: NOW },
+  { id: 't9', seq: 19, role: 'tool', agent: 'research-agent', execution_id: CHILD2, tool_name: 'memory_recall', tool_call_id: 'c9', content: JSON.stringify({ items: [hit('mem_f', 'Repeated id', 0.5, ['keyword'])] }), created_at: NOW },
+  { id: 't10', seq: 20, role: 'tool', agent: 'root', execution_id: ROOT, tool_name: 'delegate_research-agent', tool_call_id: 'c7', content: 'Mixed done.', created_at: NOW },
   { id: 'a5', seq: 13, role: 'assistant', agent: 'root', execution_id: ROOT, content: 'You use pnpm.', created_at: NOW },
 ];
 
@@ -53,7 +63,7 @@ export async function mockDaemon(page: Page) {
   await page.route((url) => /^\/api\/sessions\/[^/]+\/state$/.test(url.pathname), (route) => {
     const sid = new URL(route.request().url()).pathname.split('/')[3];
     const body: Record<string, unknown> = { session: { id: sid, type: sid === 'default' ? 'chat' : 'research', status: 'completed', updated_at: NOW } };
-    if (sid === SID) body.executions = [{ id: ROOT, agent: 'root', role: 'root', status: 'completed', started_at: NOW, finished_at: NOW }, { id: CHILD, parent_id: ROOT, agent: 'research-agent', role: 'delegated', status: 'completed', started_at: NOW, finished_at: NOW }];
+    if (sid === SID) body.executions = [{ id: ROOT, agent: 'root', role: 'root', status: 'completed', started_at: NOW, finished_at: NOW }, { id: CHILD, parent_id: ROOT, agent: 'research-agent', role: 'delegated', status: 'completed', started_at: NOW, finished_at: NOW }, { id: CHILD2, parent_id: ROOT, agent: 'research-agent', role: 'delegated', status: 'completed', started_at: NOW, finished_at: NOW }];
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   });
 }
@@ -83,4 +93,10 @@ test('a recall step shows the memories each call returned — a page, an empty p
   await delegation.locator('button.step-row').first().click();
   await expect(delegation.locator('.children .recall-outcome')).toHaveCount(1);
   await expect(delegation.locator('.children .recall-outcome')).toContainText('Uses Neovim daily');
+  // the MIXED child (read + recall) renders its recall per actual call; a repeated outcome id is keyed, not dropped
+  const mixed = work.locator('.step.delegation').nth(1);
+  await mixed.locator('button.step-row').first().click();
+  await expect(mixed.locator('.children .recall-outcome')).toHaveCount(2);
+  await expect(mixed.locator('.children .recall-outcome').nth(0)).toContainText('Mixed recall rendered');
+  await expect(mixed.locator('.children .recall-outcome').nth(1)).toContainText('Repeated id');
 });

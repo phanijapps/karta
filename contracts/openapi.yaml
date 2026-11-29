@@ -196,13 +196,41 @@ paths:
               schema:
                 $ref: '#/components/schemas/RecallHitPage'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: Invalid request body or parameters.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '403':
-          $ref: '#/components/responses/LoopbackOnly'
+          description: The route is loopback-only; the daemon is bound beyond the loopback (`loopback_only`).
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '503':
-          $ref: '#/components/responses/ServiceUnavailable'
+          description: The memory is not available (`unavailable`).
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
-          $ref: '#/components/responses/InternalError'
+          description: An unexpected failure inside the daemon; the body never carries a driver's detail.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/memory/records/{id}/history:
     get:
       operationId: getMemoryRecordHistory
@@ -227,15 +255,50 @@ paths:
               schema:
                 $ref: '#/components/schemas/MemoryHistoryPage'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: Invalid request body or parameters.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '403':
-          $ref: '#/components/responses/LoopbackOnly'
+          description: The route is loopback-only; the daemon is bound beyond the loopback (`loopback_only`).
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '404':
-          $ref: '#/components/responses/NotFound'
+          description: Not found.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '503':
-          $ref: '#/components/responses/ServiceUnavailable'
+          description: The memory is not available (`unavailable`).
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
-          $ref: '#/components/responses/InternalError'
+          description: An unexpected failure inside the daemon; the body never carries a driver's detail.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/knowledge/entities:
     get:
       operationId: searchKnowledgeEntities
@@ -273,13 +336,41 @@ paths:
               schema:
                 $ref: '#/components/schemas/EntityPage'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: Invalid request body or parameters.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '403':
-          $ref: '#/components/responses/LoopbackOnly'
+          description: The route is loopback-only; the daemon is bound beyond the loopback (`loopback_only`).
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '503':
-          $ref: '#/components/responses/ServiceUnavailable'
+          description: The memory is not available (`unavailable`).
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
-          $ref: '#/components/responses/InternalError'
+          description: An unexpected failure inside the daemon; the body never carries a driver's detail.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/knowledge/entities/{id}:
     get:
       operationId: getKnowledgeEntity
@@ -310,15 +401,50 @@ paths:
               schema:
                 $ref: '#/components/schemas/Dossier'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: Invalid request body or parameters.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '403':
-          $ref: '#/components/responses/LoopbackOnly'
+          description: The route is loopback-only; the daemon is bound beyond the loopback (`loopback_only`).
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '404':
-          $ref: '#/components/responses/NotFound'
+          description: Not found.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '503':
-          $ref: '#/components/responses/ServiceUnavailable'
+          description: The memory is not available (`unavailable`).
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
-          $ref: '#/components/responses/InternalError'
+          description: An unexpected failure inside the daemon; the body never carries a driver's detail.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/admin/shutdown:
     post:
       operationId: shutdownDaemon

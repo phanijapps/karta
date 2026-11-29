@@ -32,7 +32,8 @@
     try {
       const h = await getHealth();
       const e = h.memory?.embeddings;
-      embeddings = e?.producer === 'on' ? { state: 'on', reason: '' } : { state: 'off', reason: e?.reason ?? '' };
+      // a health answer WITHOUT an embeddings status is unknown — never "off"
+      embeddings = !e ? { state: 'unknown', reason: '' } : e.producer === 'on' ? { state: 'on', reason: '' } : { state: 'off', reason: e.reason ?? '' };
     } catch {
       embeddings = { state: 'unknown', reason: '' };
     }

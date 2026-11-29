@@ -49,3 +49,19 @@ Verdict "not ready": 8 P1 / 3 P2 groups — all folded; each fix has a test.
 | 10 | P2 | Graph keyboard recovery: Back at the root was a no-op (also from a 404); the header's bubbling Enter intercepted its own buttons; browse had no loading state or refine notice | **Taken**: Back at the root returns to the listing and focuses the search; the header's shortcuts act only on the header itself; loading state and the top-24 refine notice — in the Playwright graph test |
 | 11 | P2 | Checked tasks overstated coverage (no revised record in the seed, singleton history, no `ontology_type`, no cap; parity without an embedder; the stale test without a start; no axe or drawer test) | **Taken**: the seed holds a corrected record (a two-link chain, asserted oldest first), `ontology_type` and the cap are asserted; the parity test's lanes are stated; the stale test awaits the first request; axe runs on both panes in light and dark; the drawer activation is tested; tasks.md re-described |
 | 12 | P2 | The rail-peek test no longer proved the placement rule | **Taken**: with the taller footer the fixture has room (≈221 px ≥ 200), so the test asserts top alignment; the flip-up branch is the reducer unit table's, stated in the test and the rule's comment |
+
+## G2b — confirmation of the G2 fold-in (zbot-reviewer on gpt-6.2-sol, read-only, 2026-11-30)
+
+Verdict "not ready": 5 P1 / 2 P2 — all folded. (One P1 — the seed refusal
+looking at `<data>/db` instead of the real database locations — was caught
+and fixed in `9712dc4` before the review returned.)
+
+| # | Sev | Finding | Disposition |
+|---|---|---|---|
+| 1 | P1 | The seed refusal checked `<data>/db` | **Fixed in 9712dc4**: `<data>/alaya/db` and both legacy names, before `DataDir` renames anything; tests for all layouts |
+| 2 | P1 | History could claim completeness: with 21 records and anchor #20 a full backward walk leaves no forward slot, so the omitted tip was never checked | **Taken**: each direction's END is its last walked record, or the ANCHOR when that direction was cut before its first step; anchor #20 (and #19) tested in the 21-chain on both drivers |
+| 3 | P1 | Cancellation incomplete: chip resolution borrowed a signal and had no token; the history had neither; a body-read abort was swallowed | **Taken**: owned controllers + latest tokens on lookup and history (cleared on unmount); `callOperation` rethrows a body-read `AbortError`; Playwright: unmount cancels (the browser reports `net::ERR_ABORTED`), a body-read abort renders nothing |
+| 4 | P1 | Freshness could mislead: missing embeddings read as off; a failed dossier refresh dropped the current dossier; a hidden listing could stamp | **Taken**: missing status → unknown; an in-place refresh keeps the dossier until the new one lands (the error shown beside it); only the visible listing stamps; the debounce test asserts the stamp follows the answer |
+| 5 | P1 | Delegated recall rendered by the child's majority tool, with duplicate outcome keys | **Taken**: per ACTUAL call, outcomes keyed by position; tested with a mixed child (read + recall) and a repeated outcome id |
+| 6 | P2 | Contract gaps: id length bounds unenforced; `no-store` only on 200; the browse 500 reused the filesystem-commit description | **Taken**: id bounds enforced (1–128 characters); `Cache-Control: no-store` declared on every response of the four; a browse-specific 500; a Unicode-boundary test (512 and 513 `é`) and a Host-rejection no-store test |
+| 7 | P2 | Coverage claims exceeded the fixtures (the cap with one neighbour; a nil-unsafe message; parity without the graph lane) | **Taken**: the seed has two neighbours and two edges; the cap asserts ONE neighbour at `limit=1`; messages nil-safe; parity runs the keyword and graph lanes (the query names an entity) and asserts ranking equality per hit |

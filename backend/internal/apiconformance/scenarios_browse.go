@@ -21,7 +21,7 @@ func scenarioMemorySearch(ctx context.Context, d *Driver) error {
 		return fmt.Errorf("search: %+v (%w)", r, err)
 	}
 	if len(r.JSON200.Items) == 0 || len(r.JSON200.Items) > 5 {
-		return fmt.Errorf("hits = %d", len(r.JSON200.Items))
+		return fmt.Errorf("hits: %v (%w)", r, err)
 	}
 	top := r.JSON200.Items[0]
 	if top.Record.Kind != c.Fact || top.Record.Provenance.Source != c.MemoryProvenanceSourceDistiller || top.Record.Provenance.SessionId == nil || *top.Record.Provenance.SessionId != "seed-session-1" || len(top.Lanes) == 0 {
@@ -29,7 +29,7 @@ func scenarioMemorySearch(ctx context.Context, d *Driver) error {
 	}
 	// a bad kind and a malformed limit are typed 400s; an unknown anchor is 404
 	if r, err := d.Client.SearchMemoryRecordsWithResponse(ctx, &c.SearchMemoryRecordsParams{Q: "x", Kinds: ptr("nope")}); err != nil || r.JSON400 == nil || r.JSON400.Code != "invalid_input" {
-		return fmt.Errorf("bad kind: %+v (%w)", r.JSON400, err)
+		return fmt.Errorf("bad kind: %v (%w)", r, err)
 	}
 	bad := 0
 	if r, err := d.Client.SearchMemoryRecordsWithResponse(ctx, &c.SearchMemoryRecordsParams{Q: "x", Limit: &bad}); err != nil || r.JSON400 == nil {
@@ -62,28 +62,46 @@ func scenarioKnowledgeEntities(ctx context.Context, d *Driver) error {
 	if e.Name != "pnpm" || e.Type != "tool" || e.OntologyType == nil || *e.OntologyType != "tool" {
 		return fmt.Errorf("the seeded entity: %+v", e)
 	}
-	// the precise type filter (expanded to accepted descendants) answers too
-	if r, err := d.Client.SearchKnowledgeEntitiesWithResponse(ctx, &c.SearchKnowledgeEntitiesParams{OntologyType: ptr("tool")}); err != nil || r.JSON200 == nil || len(r.JSON200.Items) != 1 {
-		return fmt.Errorf("precise type: %+v (%w)", r, err)
+	// the precise type filter (expanded to accepted descendants) answers too — both seeded tools
+	if r, err := d.Client.SearchKnowledgeEntitiesWithResponse(ctx, &c.SearchKnowledgeEntitiesParams{OntologyType: ptr("tool")}); err != nil || r.JSON200 == nil || len(r.JSON200.Items) != 2 {
+		return fmt.Errorf("precise type: %v (%w)", r, err)
 	}
 	if r, err := d.Client.SearchKnowledgeEntitiesWithResponse(ctx, &c.SearchKnowledgeEntitiesParams{Type: ptr("other")}); err != nil || r.JSON200 == nil || len(r.JSON200.Items) != 0 {
-		return fmt.Errorf("root other has none in the fixture: %+v (%w)", r, err)
+		return fmt.Errorf("root other has none in the fixture: %v (%w)", r, err)
 	}
 	depth, lim := 1, 10
 	g, err := d.Client.GetKnowledgeEntityWithResponse(ctx, e.Id, &c.GetKnowledgeEntityParams{Depth: &depth, Limit: &lim})
-	if err != nil || g.JSON200 == nil || g.JSON200.Entity.Id != e.Id || len(g.JSON200.Records.Items) != 1 || len(g.JSON200.Neighborhood.Relationships) != 1 {
-		return fmt.Errorf("dossier: %+v (%w)", g, err)
+	if err != nil || g.JSON200 == nil {
+		return fmt.Errorf("dossier: %v (%w)", g, err)
 	}
-	if rel := g.JSON200.Neighborhood.Relationships[0]; rel.Type != "uses" || rel.To != e.Id {
-		return fmt.Errorf("the seeded relationship points at the entity: %+v", rel)
+	// the neighbourhood lists the NEIGHBOURS (the anchor is `entity`): Acme and Vim, both edges
+	if g.JSON200.Entity.Id != e.Id || len(g.JSON200.Records.Items) != 1 || len(g.JSON200.Neighborhood.Entities) != 2 || len(g.JSON200.Neighborhood.Relationships) != 2 {
+		return fmt.Errorf("dossier: entity %s, records %d, entities %d, relationships %d", g.JSON200.Entity.Id, len(g.JSON200.Records.Items), len(g.JSON200.Neighborhood.Entities), len(g.JSON200.Neighborhood.Relationships))
+	}
+	rels := map[string]string{}
+	for _, rel := range g.JSON200.Neighborhood.Relationships {
+		if rel.From == e.Id {
+			rels[rel.Type+"→"] = rel.To
+		} else if rel.To == e.Id {
+			rels[rel.Type+"←"] = rel.From
+		}
+	}
+	if rels["uses←"] == "" || rels["similar_to→"] == "" {
+		return fmt.Errorf("both seeded relationships meet the entity: %v", rels)
 	}
 	if g, err := d.Client.GetKnowledgeEntityWithResponse(ctx, "ent_nope", &c.GetKnowledgeEntityParams{}); err != nil || g.JSON404 == nil {
 		return fmt.Errorf("unknown entity: %+v (%w)", g, err)
 	}
-	// the shared cap: limit=1 bounds the records AND the neighbourhood
+	// the shared cap: limit=1 bounds the records AND the neighbourhood (the
+	// fixture has two neighbours — Acme and Vim — and one record; the cap
+	// keeps ONE neighbour)
 	one := 1
-	if g, err := d.Client.GetKnowledgeEntityWithResponse(ctx, e.Id, &c.GetKnowledgeEntityParams{Depth: &depth, Limit: &one}); err != nil || g.JSON200 == nil || len(g.JSON200.Records.Items) != 1 || len(g.JSON200.Neighborhood.Entities) > 2 {
-		return fmt.Errorf("the shared cap: records %d entities %d (%w)", len(g.JSON200.Records.Items), len(g.JSON200.Neighborhood.Entities), err)
+	g, err = d.Client.GetKnowledgeEntityWithResponse(ctx, e.Id, &c.GetKnowledgeEntityParams{Depth: &depth, Limit: &one})
+	if err != nil || g.JSON200 == nil {
+		return fmt.Errorf("the shared cap: no dossier (%w)", err)
+	}
+	if len(g.JSON200.Records.Items) != 1 || len(g.JSON200.Neighborhood.Entities) != 1 {
+		return fmt.Errorf("the shared cap: records %d, neighbours %d (want 1 and 1)", len(g.JSON200.Records.Items), len(g.JSON200.Neighborhood.Entities))
 	}
 	return nil
 }

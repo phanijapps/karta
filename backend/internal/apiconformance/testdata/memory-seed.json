@@ -8,10 +8,12 @@
       ],
       "entities": [
         { "name": "pnpm", "type": "tool", "aliases": ["pnpm"] },
+        { "name": "Vim", "type": "tool", "aliases": [] },
         { "name": "Acme", "type": "organization", "aliases": [] }
       ],
       "relationships": [
-        { "from": "Acme", "to": "pnpm", "type": "uses" }
+        { "from": "Acme", "to": "pnpm", "type": "uses" },
+        { "from": "pnpm", "to": "Vim", "type": "similar_to" }
       ],
       "revisions": [
         { "of": "Uses npm as the package manager", "content": "Uses pnpm as the package manager" }

@@ -129,6 +129,9 @@ func (s *Server) SearchMemoryRecords(w http.ResponseWriter, r *http.Request, par
 
 // GetMemoryRecordHistory — GET /api/memory/records/{id}/history.
 func (s *Server) GetMemoryRecordHistory(w http.ResponseWriter, r *http.Request, id apigen.MemoryRecordId) {
+	if !browseID("id", string(id), w) {
+		return
+	}
 	if s.alaya == nil {
 		writeError(w, http.StatusServiceUnavailable, string(domain.ErrUnavailable), "memory is not available")
 		return
@@ -189,6 +192,9 @@ func (s *Server) SearchKnowledgeEntities(w http.ResponseWriter, r *http.Request,
 // nil or non-matching anchor is 404 — never a subject fallback mistaken
 // for the entity (memory-browse D-MB9).
 func (s *Server) GetKnowledgeEntity(w http.ResponseWriter, r *http.Request, id apigen.EntityId, params apigen.GetKnowledgeEntityParams) {
+	if !browseID("id", string(id), w) {
+		return
+	}
 	if s.alaya == nil {
 		writeError(w, http.StatusServiceUnavailable, string(domain.ErrUnavailable), "memory is not available")
 		return
@@ -240,6 +246,15 @@ func writeBrowseError(w http.ResponseWriter, err error) {
 	default:
 		writeError(w, http.StatusServiceUnavailable, string(ce.Code), "memory is unavailable")
 	}
+}
+
+// browseID enforces a path id's documented bounds (1–128 characters).
+func browseID(name, v string, w http.ResponseWriter) bool {
+	if v == "" || utf8.RuneCountInString(v) > 128 {
+		writeError(w, http.StatusBadRequest, string(domain.ErrInvalidInput), "parameter "+name+" must be 1–128 characters, not blank")
+		return false
+	}
+	return true
 }
 
 // withinLength enforces a parameter's documented maxLength in characters

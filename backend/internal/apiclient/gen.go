@@ -3395,9 +3395,6 @@ type Conflict = Error
 // InternalError defines model for InternalError.
 type InternalError = Error
 
-// LoopbackOnly defines model for LoopbackOnly.
-type LoopbackOnly = Error
-
 // NotFound defines model for NotFound.
 type NotFound = Error
 
@@ -11198,21 +11195,49 @@ type SearchKnowledgeEntitiesResponse200Headers struct {
 	CacheControl *string
 }
 
+// SearchKnowledgeEntitiesResponse400Headers the declared response headers of an HTTP 400 response for SearchKnowledgeEntities
+type SearchKnowledgeEntitiesResponse400Headers struct {
+	CacheControl *string
+}
+
+// SearchKnowledgeEntitiesResponse403Headers the declared response headers of an HTTP 403 response for SearchKnowledgeEntities
+type SearchKnowledgeEntitiesResponse403Headers struct {
+	CacheControl *string
+}
+
+// SearchKnowledgeEntitiesResponse500Headers the declared response headers of an HTTP 500 response for SearchKnowledgeEntities
+type SearchKnowledgeEntitiesResponse500Headers struct {
+	CacheControl *string
+}
+
+// SearchKnowledgeEntitiesResponse503Headers the declared response headers of an HTTP 503 response for SearchKnowledgeEntities
+type SearchKnowledgeEntitiesResponse503Headers struct {
+	CacheControl *string
+}
+
 type SearchKnowledgeEntitiesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *EntityPage
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *BadRequest
+	JSON400 *Error
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *LoopbackOnly
+	JSON403 *Error
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *InternalError
+	JSON500 *Error
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *ServiceUnavailable
+	JSON503 *Error
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *SearchKnowledgeEntitiesResponse200Headers
+	// Headers400 the parsed response headers for an HTTP 400 response
+	Headers400 *SearchKnowledgeEntitiesResponse400Headers
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *SearchKnowledgeEntitiesResponse403Headers
+	// Headers500 the parsed response headers for an HTTP 500 response
+	Headers500 *SearchKnowledgeEntitiesResponse500Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *SearchKnowledgeEntitiesResponse503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -11221,22 +11246,22 @@ func (r SearchKnowledgeEntitiesResponse) GetJSON200() *EntityPage {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r SearchKnowledgeEntitiesResponse) GetJSON400() *BadRequest {
+func (r SearchKnowledgeEntitiesResponse) GetJSON400() *Error {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r SearchKnowledgeEntitiesResponse) GetJSON403() *LoopbackOnly {
+func (r SearchKnowledgeEntitiesResponse) GetJSON403() *Error {
 	return r.JSON403
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r SearchKnowledgeEntitiesResponse) GetJSON500() *InternalError {
+func (r SearchKnowledgeEntitiesResponse) GetJSON500() *Error {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r SearchKnowledgeEntitiesResponse) GetJSON503() *ServiceUnavailable {
+func (r SearchKnowledgeEntitiesResponse) GetJSON503() *Error {
 	return r.JSON503
 }
 
@@ -11274,23 +11299,58 @@ type GetKnowledgeEntityResponse200Headers struct {
 	CacheControl *string
 }
 
+// GetKnowledgeEntityResponse400Headers the declared response headers of an HTTP 400 response for GetKnowledgeEntity
+type GetKnowledgeEntityResponse400Headers struct {
+	CacheControl *string
+}
+
+// GetKnowledgeEntityResponse403Headers the declared response headers of an HTTP 403 response for GetKnowledgeEntity
+type GetKnowledgeEntityResponse403Headers struct {
+	CacheControl *string
+}
+
+// GetKnowledgeEntityResponse404Headers the declared response headers of an HTTP 404 response for GetKnowledgeEntity
+type GetKnowledgeEntityResponse404Headers struct {
+	CacheControl *string
+}
+
+// GetKnowledgeEntityResponse500Headers the declared response headers of an HTTP 500 response for GetKnowledgeEntity
+type GetKnowledgeEntityResponse500Headers struct {
+	CacheControl *string
+}
+
+// GetKnowledgeEntityResponse503Headers the declared response headers of an HTTP 503 response for GetKnowledgeEntity
+type GetKnowledgeEntityResponse503Headers struct {
+	CacheControl *string
+}
+
 type GetKnowledgeEntityResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Dossier
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *BadRequest
+	JSON400 *Error
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *LoopbackOnly
+	JSON403 *Error
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *NotFound
+	JSON404 *Error
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *InternalError
+	JSON500 *Error
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *ServiceUnavailable
+	JSON503 *Error
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *GetKnowledgeEntityResponse200Headers
+	// Headers400 the parsed response headers for an HTTP 400 response
+	Headers400 *GetKnowledgeEntityResponse400Headers
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *GetKnowledgeEntityResponse403Headers
+	// Headers404 the parsed response headers for an HTTP 404 response
+	Headers404 *GetKnowledgeEntityResponse404Headers
+	// Headers500 the parsed response headers for an HTTP 500 response
+	Headers500 *GetKnowledgeEntityResponse500Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *GetKnowledgeEntityResponse503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -11299,27 +11359,27 @@ func (r GetKnowledgeEntityResponse) GetJSON200() *Dossier {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r GetKnowledgeEntityResponse) GetJSON400() *BadRequest {
+func (r GetKnowledgeEntityResponse) GetJSON400() *Error {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r GetKnowledgeEntityResponse) GetJSON403() *LoopbackOnly {
+func (r GetKnowledgeEntityResponse) GetJSON403() *Error {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r GetKnowledgeEntityResponse) GetJSON404() *NotFound {
+func (r GetKnowledgeEntityResponse) GetJSON404() *Error {
 	return r.JSON404
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r GetKnowledgeEntityResponse) GetJSON500() *InternalError {
+func (r GetKnowledgeEntityResponse) GetJSON500() *Error {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r GetKnowledgeEntityResponse) GetJSON503() *ServiceUnavailable {
+func (r GetKnowledgeEntityResponse) GetJSON503() *Error {
 	return r.JSON503
 }
 
@@ -11866,21 +11926,49 @@ type SearchMemoryRecordsResponse200Headers struct {
 	CacheControl *string
 }
 
+// SearchMemoryRecordsResponse400Headers the declared response headers of an HTTP 400 response for SearchMemoryRecords
+type SearchMemoryRecordsResponse400Headers struct {
+	CacheControl *string
+}
+
+// SearchMemoryRecordsResponse403Headers the declared response headers of an HTTP 403 response for SearchMemoryRecords
+type SearchMemoryRecordsResponse403Headers struct {
+	CacheControl *string
+}
+
+// SearchMemoryRecordsResponse500Headers the declared response headers of an HTTP 500 response for SearchMemoryRecords
+type SearchMemoryRecordsResponse500Headers struct {
+	CacheControl *string
+}
+
+// SearchMemoryRecordsResponse503Headers the declared response headers of an HTTP 503 response for SearchMemoryRecords
+type SearchMemoryRecordsResponse503Headers struct {
+	CacheControl *string
+}
+
 type SearchMemoryRecordsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *RecallHitPage
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *BadRequest
+	JSON400 *Error
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *LoopbackOnly
+	JSON403 *Error
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *InternalError
+	JSON500 *Error
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *ServiceUnavailable
+	JSON503 *Error
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *SearchMemoryRecordsResponse200Headers
+	// Headers400 the parsed response headers for an HTTP 400 response
+	Headers400 *SearchMemoryRecordsResponse400Headers
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *SearchMemoryRecordsResponse403Headers
+	// Headers500 the parsed response headers for an HTTP 500 response
+	Headers500 *SearchMemoryRecordsResponse500Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *SearchMemoryRecordsResponse503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -11889,22 +11977,22 @@ func (r SearchMemoryRecordsResponse) GetJSON200() *RecallHitPage {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r SearchMemoryRecordsResponse) GetJSON400() *BadRequest {
+func (r SearchMemoryRecordsResponse) GetJSON400() *Error {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r SearchMemoryRecordsResponse) GetJSON403() *LoopbackOnly {
+func (r SearchMemoryRecordsResponse) GetJSON403() *Error {
 	return r.JSON403
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r SearchMemoryRecordsResponse) GetJSON500() *InternalError {
+func (r SearchMemoryRecordsResponse) GetJSON500() *Error {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r SearchMemoryRecordsResponse) GetJSON503() *ServiceUnavailable {
+func (r SearchMemoryRecordsResponse) GetJSON503() *Error {
 	return r.JSON503
 }
 
@@ -11942,23 +12030,58 @@ type GetMemoryRecordHistoryResponse200Headers struct {
 	CacheControl *string
 }
 
+// GetMemoryRecordHistoryResponse400Headers the declared response headers of an HTTP 400 response for GetMemoryRecordHistory
+type GetMemoryRecordHistoryResponse400Headers struct {
+	CacheControl *string
+}
+
+// GetMemoryRecordHistoryResponse403Headers the declared response headers of an HTTP 403 response for GetMemoryRecordHistory
+type GetMemoryRecordHistoryResponse403Headers struct {
+	CacheControl *string
+}
+
+// GetMemoryRecordHistoryResponse404Headers the declared response headers of an HTTP 404 response for GetMemoryRecordHistory
+type GetMemoryRecordHistoryResponse404Headers struct {
+	CacheControl *string
+}
+
+// GetMemoryRecordHistoryResponse500Headers the declared response headers of an HTTP 500 response for GetMemoryRecordHistory
+type GetMemoryRecordHistoryResponse500Headers struct {
+	CacheControl *string
+}
+
+// GetMemoryRecordHistoryResponse503Headers the declared response headers of an HTTP 503 response for GetMemoryRecordHistory
+type GetMemoryRecordHistoryResponse503Headers struct {
+	CacheControl *string
+}
+
 type GetMemoryRecordHistoryResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *MemoryHistoryPage
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *BadRequest
+	JSON400 *Error
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *LoopbackOnly
+	JSON403 *Error
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *NotFound
+	JSON404 *Error
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *InternalError
+	JSON500 *Error
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *ServiceUnavailable
+	JSON503 *Error
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *GetMemoryRecordHistoryResponse200Headers
+	// Headers400 the parsed response headers for an HTTP 400 response
+	Headers400 *GetMemoryRecordHistoryResponse400Headers
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *GetMemoryRecordHistoryResponse403Headers
+	// Headers404 the parsed response headers for an HTTP 404 response
+	Headers404 *GetMemoryRecordHistoryResponse404Headers
+	// Headers500 the parsed response headers for an HTTP 500 response
+	Headers500 *GetMemoryRecordHistoryResponse500Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *GetMemoryRecordHistoryResponse503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -11967,27 +12090,27 @@ func (r GetMemoryRecordHistoryResponse) GetJSON200() *MemoryHistoryPage {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r GetMemoryRecordHistoryResponse) GetJSON400() *BadRequest {
+func (r GetMemoryRecordHistoryResponse) GetJSON400() *Error {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r GetMemoryRecordHistoryResponse) GetJSON403() *LoopbackOnly {
+func (r GetMemoryRecordHistoryResponse) GetJSON403() *Error {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r GetMemoryRecordHistoryResponse) GetJSON404() *NotFound {
+func (r GetMemoryRecordHistoryResponse) GetJSON404() *Error {
 	return r.JSON404
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r GetMemoryRecordHistoryResponse) GetJSON500() *InternalError {
+func (r GetMemoryRecordHistoryResponse) GetJSON500() *Error {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r GetMemoryRecordHistoryResponse) GetJSON503() *ServiceUnavailable {
+func (r GetMemoryRecordHistoryResponse) GetJSON503() *Error {
 	return r.JSON503
 }
 
@@ -16283,28 +16406,28 @@ func ParseSearchKnowledgeEntitiesResponse(rsp *http.Response) (*SearchKnowledgeE
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest BadRequest
+		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest LoopbackOnly
+		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest InternalError
+		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest ServiceUnavailable
+		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -16323,6 +16446,46 @@ func ParseSearchKnowledgeEntitiesResponse(rsp *http.Response) (*SearchKnowledgeE
 			headers.CacheControl = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 400:
+		var headers SearchKnowledgeEntitiesResponse400Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers400 = &headers
+	case rsp.StatusCode == 403:
+		var headers SearchKnowledgeEntitiesResponse403Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers403 = &headers
+	case rsp.StatusCode == 500:
+		var headers SearchKnowledgeEntitiesResponse500Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers500 = &headers
+	case rsp.StatusCode == 503:
+		var headers SearchKnowledgeEntitiesResponse503Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -16350,35 +16513,35 @@ func ParseGetKnowledgeEntityResponse(rsp *http.Response) (*GetKnowledgeEntityRes
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest BadRequest
+		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest LoopbackOnly
+		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest NotFound
+		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest InternalError
+		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest ServiceUnavailable
+		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -16397,6 +16560,56 @@ func ParseGetKnowledgeEntityResponse(rsp *http.Response) (*GetKnowledgeEntityRes
 			headers.CacheControl = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 400:
+		var headers GetKnowledgeEntityResponse400Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers400 = &headers
+	case rsp.StatusCode == 403:
+		var headers GetKnowledgeEntityResponse403Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers403 = &headers
+	case rsp.StatusCode == 404:
+		var headers GetKnowledgeEntityResponse404Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers404 = &headers
+	case rsp.StatusCode == 500:
+		var headers GetKnowledgeEntityResponse500Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers500 = &headers
+	case rsp.StatusCode == 503:
+		var headers GetKnowledgeEntityResponse503Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -16801,28 +17014,28 @@ func ParseSearchMemoryRecordsResponse(rsp *http.Response) (*SearchMemoryRecordsR
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest BadRequest
+		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest LoopbackOnly
+		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest InternalError
+		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest ServiceUnavailable
+		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -16841,6 +17054,46 @@ func ParseSearchMemoryRecordsResponse(rsp *http.Response) (*SearchMemoryRecordsR
 			headers.CacheControl = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 400:
+		var headers SearchMemoryRecordsResponse400Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers400 = &headers
+	case rsp.StatusCode == 403:
+		var headers SearchMemoryRecordsResponse403Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers403 = &headers
+	case rsp.StatusCode == 500:
+		var headers SearchMemoryRecordsResponse500Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers500 = &headers
+	case rsp.StatusCode == 503:
+		var headers SearchMemoryRecordsResponse503Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -16868,35 +17121,35 @@ func ParseGetMemoryRecordHistoryResponse(rsp *http.Response) (*GetMemoryRecordHi
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest BadRequest
+		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest LoopbackOnly
+		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest NotFound
+		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest InternalError
+		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest ServiceUnavailable
+		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -16915,6 +17168,56 @@ func ParseGetMemoryRecordHistoryResponse(rsp *http.Response) (*GetMemoryRecordHi
 			headers.CacheControl = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 400:
+		var headers GetMemoryRecordHistoryResponse400Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers400 = &headers
+	case rsp.StatusCode == 403:
+		var headers GetMemoryRecordHistoryResponse403Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers403 = &headers
+	case rsp.StatusCode == 404:
+		var headers GetMemoryRecordHistoryResponse404Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers404 = &headers
+	case rsp.StatusCode == 500:
+		var headers GetMemoryRecordHistoryResponse500Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers500 = &headers
+	case rsp.StatusCode == 503:
+		var headers GetMemoryRecordHistoryResponse503Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil

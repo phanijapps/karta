@@ -266,3 +266,88 @@ test('the Memory view passes axe (both panes, centred) in light and dark', async
     await page.goto('/');
   }
 });
+
+test('the search debounces 200 ms, stamps freshness only after the answer, and cancels on unmount', async ({ page }) => {
+  await mockDaemon(page);
+  const queries: string[] = [];
+  await page.route((url) => url.pathname === '/api/memory/records', (route) => {
+    queries.push(new URL(route.request().url()).searchParams.get('q') ?? '');
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [HIT] }) });
+  });
+  await page.clock.install({ time: new Date('2026-11-30T12:00:00Z') });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Memory', exact: true }).click();
+  await page.clock.pauseAt(new Date('2026-11-30T12:00:01Z'));
+  const view = page.getByRole('region', { name: 'Memory' });
+  const box = view.getByRole('searchbox', { name: 'Query' });
+  await box.fill('p');
+  await box.pressSequentially('ackage', { delay: 0 }); // two inputs within the window
+  await page.clock.runFor(199);
+  expect(queries).toEqual([]); // nothing before the debounce elapses
+  await page.clock.runFor(2);
+  await page.clock.fastForward(50); // the request itself lands on the next tick
+  expect(queries).toEqual(['package']); // ONE request for the settled query
+  await expect(view.getByRole('article')).toHaveCount(1);
+  await expect(view.getByTestId('as-of')).toHaveText(/as of /); // stamped only once data is on screen
+});
+
+test('an in-flight search is cancelled when its pane unmounts; a body-read abort is silent', async ({ page }) => {
+  await mockDaemon(page);
+  let release: () => void = () => {};
+  const held = new Promise<void>((r) => { release = r; });
+  let started: () => void = () => {};
+  const inFlight = new Promise<void>((r) => { started = r; });
+  let failed: string | null | undefined;
+  page.on('requestfailed', (req) => { if (req.url().includes('/api/memory/records')) failed = req.failure()?.errorText; });
+  await page.route((url) => url.pathname === '/api/memory/records', async (route) => {
+    started();
+    await held;
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [HIT] }) }).catch(() => undefined);
+  });
+  const view = await openMemory(page);
+  await page.getByRole('searchbox', { name: 'Query' }).fill('package');
+  await inFlight;
+  await view.getByRole('tab', { name: 'Graph' }).click(); // the Search pane unmounts mid-flight
+  release();
+  await expect.poll(() => failed).toBe('net::ERR_ABORTED'); // the browser saw the abort
+  // a body-read abort (Response.json rejecting with AbortError) is silent: no alert, no "unreachable"
+  await page.unrouteAll({ behavior: 'wait' });
+  await mockDaemon(page);
+  await page.addInitScript(() => {
+    const orig = Response.prototype.json;
+    Response.prototype.json = function (this: Response) {
+      if (this.url.includes('/api/memory/records')) return Promise.reject(new DOMException('aborted', 'AbortError'));
+      return orig.call(this);
+    };
+  });
+  await view.getByRole('tab', { name: 'Search' }).click();
+  await page.reload();
+  const view2 = await openMemory(page);
+  await page.getByRole('searchbox', { name: 'Query' }).fill('package');
+  await page.waitForTimeout(400);
+  await expect(view2.getByRole('alert')).toHaveCount(0);
+  await expect(view2.getByRole('article')).toHaveCount(0);
+});
+
+test('the Graph header: Enter on its own buttons acts, a 404 recovers, a full browse page says so', async ({ page }) => {
+  await mockDaemon(page);
+  const view = await openMemory(page);
+  await view.getByRole('tab', { name: 'Graph' }).click();
+  await view.getByRole('list', { name: 'Entities' }).getByRole('button', { name: /pnpm/ }).click();
+  await view.getByRole('list', { name: 'Neighbours' }).getByRole('button', { name: /Acme/ }).click();
+  // Enter on the header's Back button: the button acts (the header's own Enter-to-list shortcut does not swallow it)
+  const back = view.getByRole('group', { name: 'Centred entity' }).getByRole('button', { name: '← back' });
+  await back.focus();
+  await page.keyboard.press('Enter');
+  await expect(view.getByRole('heading', { name: 'pnpm', exact: true })).toBeVisible();
+  // a 404 after an in-place refresh recovers through Back
+  await page.route((url) => url.pathname === '/api/knowledge/entities/ent_1', (route) => route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'not_found', message: 'entity ent_1 does not exist' }) }));
+  await view.getByRole('button', { name: 'Refresh' }).click();
+  await expect(view.getByText('That entity no longer exists.')).toBeVisible();
+  await view.getByRole('button', { name: '← all entities' }).click();
+  await expect(view.getByRole('list', { name: 'Entities' })).toBeVisible();
+  // a full browse page says so
+  await page.route((url) => url.pathname === '/api/knowledge/entities', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: Array.from({ length: 24 }, (_, i) => ({ ...PNPM, id: `ent_${i}`, name: `tool-${i}` })) }) }));
+  await view.getByRole('searchbox', { name: 'Prefix' }).fill('tool-');
+  await expect(view.getByText('Top 24 shown — refine to narrow.')).toBeVisible();
+});

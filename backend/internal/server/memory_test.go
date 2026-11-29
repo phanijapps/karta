@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -101,6 +102,8 @@ func TestBrowseSearchRefusesMalformedInput(t *testing.T) {
 		{"/api/knowledge/entities?type=editor", "type must be a root"},
 		{"/api/knowledge/entities?limit=abc", "parameter limit is malformed"},
 		{"/api/knowledge/entities/ent_x?depth=4", "depth must be"},
+		{"/api/knowledge/entities/" + strings.Repeat("é", 129), "parameter id must be 1"}, // the id bounds, in characters
+		{"/api/memory/records/" + strings.Repeat("x", 129) + "/history", "parameter id must be 1"},
 	} {
 		code, body := getRaw(t, hs.URL+tc.url)
 		var e struct{ Code, Message string }
@@ -209,7 +212,26 @@ func TestBrowsePolicyBeforeBinding(t *testing.T) {
 	srv.SetAlayaReader(&fakeReader{})
 	hs := httptest.NewServer(srv.Routes())
 	t.Cleanup(hs.Close)
-	res, err := http.Get(hs.URL + "/api/memory/records?q=x&limit=abc")
+	// a 512-CHARACTER query with multibyte letters is accepted (the bound is in characters, not bytes); 513 is not
+	long := strings.Repeat("é", 512)
+	if code, body := getRaw(t, hs.URL+"/api/memory/records?q="+url.QueryEscape(long)); code != 200 {
+		t.Fatalf("512 characters: %d %s", code, body)
+	}
+	if code, body := getRaw(t, hs.URL+"/api/memory/records?q="+url.QueryEscape(long+"é")); code != 400 || !strings.Contains(string(body), "q must be") {
+		t.Fatalf("513 characters: %d %s", code, body)
+	}
+	// a Host-rejected browse request still carries no-store (guardBrowse is outside the Host guard)
+	req, _ := http.NewRequest("GET", hs.URL+"/api/memory/records?q=x", nil)
+	req.Host = "evil.example"
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	if res.StatusCode != 403 || res.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("host-rejected browse request: %d %q", res.StatusCode, res.Header.Get("Cache-Control"))
+	}
+	res, err = http.Get(hs.URL + "/api/memory/records?q=x&limit=abc")
 	if err != nil {
 		t.Fatal(err)
 	}

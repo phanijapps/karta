@@ -4,7 +4,7 @@
   // from which session — "Open session" only when the app can resolve it),
   // confirmations, linked entities (→ the Graph pane), and the revision
   // chain behind an expander. Read-only.
-  import { cardModel, formatWhen, type RecallHit } from './memory-rules';
+  import { cardModel, createLatest, formatWhen, type RecallHit } from './memory-rules';
   import { getMemoryRecordHistory, type MemoryRecord } from '../../shared/api/client';
 
   let { hit, onopenSession, oncentre }: {
@@ -19,18 +19,26 @@
   let chain = $state<MemoryRecord[] | null>(null);
   let truncated = $state(false);
   let chainError = $state('');
+  let controller: AbortController | undefined;
+  const latest = createLatest(); // a newer toggle owns the card; unmount cancels
 
   async function toggle() {
     open = !open;
     if (!open || chain) return;
-    const res = await getMemoryRecordHistory(hit.record.id);
+    controller?.abort();
+    controller = new AbortController();
+    const token = latest.next();
+    const res = await getMemoryRecordHistory(hit.record.id, controller.signal);
+    if (!latest.isCurrent(token) || (!res.ok && res.aborted)) return;
     if (res.ok) {
       chain = res.value.items;
       truncated = res.value.truncated;
-    } else if (!res.ok && !res.aborted) {
+    } else {
       chainError = res.error;
     }
   }
+
+  $effect(() => () => controller?.abort());
 
   function keydown(event: KeyboardEvent) {
     if (event.key === 'Enter' && event.target === event.currentTarget) void toggle();

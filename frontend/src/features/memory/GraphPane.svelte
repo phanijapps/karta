@@ -35,8 +35,10 @@
   let searchEl = $state<HTMLInputElement>();
   let listController: AbortController | undefined;
   let centreController: AbortController | undefined;
+  let lookupController: AbortController | undefined;
   const listLatest = createLatest();
   const centreLatest = createLatest();
+  const lookupLatest = createLatest();
 
   async function browse() {
     listController?.abort();
@@ -49,7 +51,7 @@
     listingLoading = false;
     if (res.ok) {
       listing = res.value.items;
-      onloaded();
+      if (!centreId) onloaded(); // freshness is stamped only for the listing on screen
     } else {
       listingError = res.error; // the last listing stays
     }
@@ -64,8 +66,11 @@
       cursor = history.length - 1;
     }
     centreId = id;
-    centreState = 'loading';
-    dossier = null;
+    const refresh = !push && dossier !== null; // an in-place refresh keeps the current dossier until the new one lands
+    if (!refresh) {
+      centreState = 'loading';
+      dossier = null;
+    }
     const res = await getKnowledgeEntity(id, { depth: 1, limit: 24 }, centreController.signal);
     if (!centreLatest.isCurrent(token) || (!res.ok && res.aborted)) return;
     if (res.ok) {
@@ -75,6 +80,8 @@
       centreState = 'loaded';
       onloaded();
       queueMicrotask(() => headerEl?.focus());
+    } else if (refresh && !res.error.includes('does not exist')) {
+      listingError = res.error; // the dossier stays; the error is shown beside it
     } else {
       centreState = res.error.includes('does not exist') ? 'notfound' : 'failed';
       listingError = res.error;
@@ -103,9 +110,14 @@
    *  resolves through prefix search; an id centres directly. */
   export async function centreOn(ref: string) {
     if (ref.startsWith('ent_')) { void centre(ref); return; }
-    const res = await searchKnowledgeEntities({ q: ref, limit: 1 }, centreController?.signal);
+    lookupController?.abort(); // a newer lookup owns the resolution; unmount cancels
+    lookupController = new AbortController();
+    const token = lookupLatest.next();
+    const res = await searchKnowledgeEntities({ q: ref, limit: 1 }, lookupController.signal);
+    if (!lookupLatest.isCurrent(token) || (!res.ok && res.aborted)) return;
     if (res.ok && res.value.items[0]) void centre(res.value.items[0].id);
-    else if (!res.ok && !res.aborted) { query = ref; void browse(); }
+    else if (!res.ok) { query = ref; void browse(); }
+    else { query = ref; void browse(); } // no exact match: browse by that prefix
   }
 
   function onListKey(event: KeyboardEvent, index: number) {
@@ -137,7 +149,7 @@
       else void browse();
     });
   });
-  $effect(() => () => { listController?.abort(); centreController?.abort(); });
+  $effect(() => () => { listController?.abort(); centreController?.abort(); lookupController?.abort(); });
 
   const listingMessage = $derived.by(() => {
     const parts = [query.trim() ? `prefix “${query.trim()}”` : '', root ? `the root ${root}` : '', precise.trim() ? `the type ${precise.trim()}` : ''].filter(Boolean);
@@ -198,6 +210,7 @@
       <p class="muted">{header.type}{#if header.aliases.length} · aliases: {header.aliases.join(', ')}{/if} · {header.mentions} mention{header.mentions === 1 ? '' : 's'}</p>
       <p id="mem-status" class="muted status">{statusLine(header.name, header.type, rows.length)}</p>
     </div>
+    {#if listingError}<p class="state inline" role="alert">Could not refresh — showing the previous view. {listingError} <button class="link" onclick={() => centreId && centre(centreId, false)}>retry</button></p>{/if}
     <div class="neighbourhood">
       <Neighbourhood anchorName={header.name} {rows} />
       {#if rows.length === 0}
@@ -256,5 +269,6 @@
   .records ul { margin: 0; padding-left: 1.1rem; display: grid; gap: .3rem; font-size: .88rem; }
   .chip { font-size: .72rem; padding: .05rem .45rem; border-radius: var(--ds-radius-pill); border: 1px solid var(--ds-color-border); background: var(--ds-color-field); }
   .state { border: 1px dashed var(--ds-color-border); border-radius: var(--ds-radius-control); padding: .8rem 1rem; margin: 0; background: var(--ds-color-surface); }
+  .state.inline { font-size: .82rem; }
   .refine { margin: 0; font-size: .8rem; }
 </style>

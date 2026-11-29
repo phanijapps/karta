@@ -72,26 +72,31 @@ func (s *System) BrowseHistory(ctx context.Context, id string) (chain []domain.M
 	if err != nil {
 		return nil, false, false, err
 	}
-	// truncated when either END still points at a readable revision the bound left out
+	// truncated when either END still points at a readable revision the bound
+	// left out — the end of a direction is its last walked record, or the
+	// ANCHOR itself when that direction was cut short before its first step
+	// (G2b P1-2: a full backward walk leaves the forward end at the anchor)
 	truncated = false
+	type end struct {
+		rec     domain.MemoryRecord
+		pointer string
+	}
+	backEnd, fwdEnd := end{anchor, anchor.Supersedes}, end{anchor, anchor.SupersededBy}
 	if len(back) > 0 {
-		tip := back[len(back)-1]
-		if tip.Supersedes != "" && !seen[tip.Supersedes] {
-			if _, more, err := browseRecord(ctx, drv, tip.Supersedes); err != nil {
-				return nil, false, false, err
-			} else if more {
-				truncated = true
-			}
-		}
+		backEnd = end{back[len(back)-1], back[len(back)-1].Supersedes}
 	}
 	if len(fwd) > 0 {
-		tip := fwd[len(fwd)-1]
-		if tip.SupersededBy != "" && !seen[tip.SupersededBy] {
-			if _, more, err := browseRecord(ctx, drv, tip.SupersededBy); err != nil {
-				return nil, false, false, err
-			} else if more {
-				truncated = true
-			}
+		fwdEnd = end{fwd[len(fwd)-1], fwd[len(fwd)-1].SupersededBy}
+	}
+	ends := []end{backEnd, fwdEnd}
+	for _, e := range ends {
+		if e.pointer == "" || seen[e.pointer] {
+			continue
+		}
+		if _, more, err := browseRecord(ctx, drv, e.pointer); err != nil {
+			return nil, false, false, err
+		} else if more {
+			truncated = true
 		}
 	}
 	// oldest first: the backward walk reversed, the anchor, then the corrections

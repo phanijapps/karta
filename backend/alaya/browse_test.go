@@ -29,6 +29,41 @@ func TestBrowseRecallMatchesTheToolMinusResourceKinds(t *testing.T) {
 	f.records["mem_res"] = &domain.MemoryRecord{ID: "mem_res", Kind: domain.MemoryKindResourceSkill, Subject: "resource", Content: "pnpm package manager skill", Status: domain.MemoryStatusActive, Provenance: domain.MemoryProvenance{Source: domain.SourceAgent}}
 	f.mu.Unlock()
 
+	// a graph-lane candidate: a record linked to an entity, found through the entity filter
+	if _, err := s.ApplyDistillation(ctx, "sess-r2", DistillationExtraction{
+		Entities:     []DistillationEntity{{Name: "Acme", Type: "organization"}},
+		Observations: []domain.Observation{{Kind: domain.MemoryKindFact, Content: "Acme standardised on one package manager", Entities: []string{"Acme"}}}}, host); err != nil {
+		t.Fatal(err)
+	}
+	// the graph lane is "entities named in the query" (recallpipe Lane 3): the query names Acme
+	for _, req := range []domain.RecallRequest{{Query: "package manager", Limit: 10}, {Query: "Acme standardised", Limit: 10}} {
+		toolPage, err := s.Recall(ctx, req, host)
+		if err != nil {
+			t.Fatal(err)
+		}
+		toolPage.Items = dropResourceHits(toolPage.Items) // the agent's Dispatch drops them too
+		browsePage, err := s.BrowseRecall(ctx, req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(browsePage.Items) == 0 || len(browsePage.Items) != len(toolPage.Items) {
+			t.Fatalf("browse and tool agree on count for %+v: %d vs %d", req, len(browsePage.Items), len(toolPage.Items))
+		}
+		sawGraph := false
+		for i := range toolPage.Items {
+			if toolPage.Items[i].Record.ID != browsePage.Items[i].Record.ID || toolPage.Items[i].Score != browsePage.Items[i].Score {
+				t.Fatalf("browse and tool agree on ranking for %+v: %+v vs %+v", req, toolPage.Items[i], browsePage.Items[i])
+			}
+			for _, l := range browsePage.Items[i].Lanes {
+				if l == domain.LaneGraph {
+					sawGraph = true
+				}
+			}
+		}
+		if req.Query == "Acme standardised" && !sawGraph {
+			t.Fatalf("the entity filter finds its record through the graph lane: %+v", browsePage.Items)
+		}
+	}
 	req := domain.RecallRequest{Query: "package manager", Limit: 10}
 	toolPage, err := s.Recall(ctx, req, host)
 	if err != nil {
@@ -40,8 +75,8 @@ func TestBrowseRecallMatchesTheToolMinusResourceKinds(t *testing.T) {
 	for _, h := range toolPage.Items {
 		if h.Record.ID == "mem_res" {
 			rawHas = true
-		} else {
-			factID = h.Record.ID
+		} else if factID == "" {
+			factID = h.Record.ID // the first non-resource hit
 		}
 	}
 	browse, err := s.BrowseRecall(ctx, req)
@@ -128,7 +163,7 @@ func TestBrowseHistoryWalksBothWays(t *testing.T) {
 		t.Fatal(err)
 	}
 	tip := rec.ID
-	for _, anchor := range []string{ids[0], ids[BrowseHistoryMax/2], tip} {
+	for _, anchor := range []string{ids[0], ids[BrowseHistoryMax/2], ids[BrowseHistoryMax-2], tip} { // the twentieth: a full backward walk, the forward end AT the anchor
 		chain, truncated, found, err := s.BrowseHistory(ctx, anchor)
 		if err != nil || !found || !truncated || len(chain) != BrowseHistoryMax {
 			t.Fatalf("over the bound from %s: %d items truncated=%v err=%v", anchor[:8], len(chain), truncated, err)

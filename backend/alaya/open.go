@@ -69,16 +69,16 @@ func DataDir(dataDir string) (string, error) {
 	return dir, nil
 }
 
+// LegacyDirNames returns the pre-rename directory names, most recent first
+// (for checks that must run BEFORE DataDir's rename).
+func LegacyDirNames() []string { return append([]string(nil), legacyDirNames...) }
+
 // LegacyDirs lists the legacy directories that still exist under dataDir,
 // each with the modification time of its database file (so a leftover
 // can be told from real data at a glance). They are left untouched:
 // alaya/ was already there, or an older one was not the one renamed.
 // The caller logs them — never "remove", always "check which holds
 // your data".
-// LegacyDirNames are the pre-rename directory names, most recent first
-// (for checks that must run BEFORE DataDir's rename).
-func LegacyDirNames() []string { return append([]string(nil), legacyDirNames...) }
-
 func LegacyDirs(dataDir string) []string {
 	var found []string
 	for _, name := range legacyDirNames {

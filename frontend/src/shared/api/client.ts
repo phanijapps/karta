@@ -371,7 +371,17 @@ async function callOperation<T>(
 ): Promise<T | { ok: false; error: string; aborted?: boolean }> {
   try {
     const res = await fetch(`${BASE}${url}`, init);
-    const body: unknown = res.status === 204 ? null : await res.json().catch(() => null);
+    let body: unknown = null;
+    if (res.status !== 204) {
+      try {
+        body = await res.json();
+      } catch (err) {
+        // an abort while READING the body is still an abort (memory-browse G2 P1-6);
+        // a malformed body is a null body for the caller's mapper
+        if (err instanceof DOMException && err.name === "AbortError") throw err;
+        body = null;
+      }
+    }
     const mapped = fromResponse(res, body);
     if (mapped !== null) return mapped;
     const err = body as { message?: string; code?: string } | null;

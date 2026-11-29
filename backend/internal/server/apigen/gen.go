@@ -3392,9 +3392,6 @@ type Conflict = Error
 // InternalError defines model for InternalError.
 type InternalError = Error
 
-// LoopbackOnly defines model for LoopbackOnly.
-type LoopbackOnly = Error
-
 // NotFound defines model for NotFound.
 type NotFound = Error
 
