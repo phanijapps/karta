@@ -4,7 +4,7 @@
 
 ### Requirement: Chat send endpoint
 
-The contract SHALL define `POST /api/chat/messages` accepting the message text and the selected model (`provider/model-id`), returning every row the exchange appended in order (user row, any tool rows, final assistant row) with the exchange's end cursor. Typed failures SHALL return the persisted user row and its cursor. It SHALL return a typed error when no model is selected (400) and typed provider failures (502 as the exchange itself — `ChatExchangeFailure`, its `error` required and typed) or keyring-unavailable outcomes matching the provider endpoints.
+The contract SHALL define `POST /api/chat/messages` accepting the message text and the selected model (`provider/model-id`), returning every row the exchange appended in order (user row, any tool rows, final assistant row) with the exchange's end cursor. Typed failures SHALL return the persisted user row and its cursor. It SHALL return a typed error when no model is selected (400) and typed provider failures (502 with reason) or keyring-unavailable outcomes matching the provider endpoints.
 
 #### Scenario: Send returns the full exchange
 
@@ -19,13 +19,13 @@ The contract SHALL define `POST /api/chat/messages` accepting the message text a
 #### Scenario: Provider failure returns the persisted row
 
 - **WHEN** the completion fails upstream
-- **THEN** it returns 502 with the exchange body — the persisted user message and cursor — whose required `error` carries the provider failure's code, message and reason, and the transcript keeps any committed intermediate rows
+- **THEN** it returns 502 as the exchange itself (`ChatExchangeFailure`: the persisted user message and cursor, `error` present and typed with the provider failure's code, message and reason), and the transcript keeps any committed intermediate rows
 - **AND** a client generated from the contract decodes that error typed (a non-empty code and reason), never as an empty struct
 
 ## ADDED Requirements
 
 ### Requirement: The events endpoint refuses an unknown session
-The session events endpoint SHALL answer `404 not_found` with the typed error body for a session that does not exist, BEFORE opening the stream. A stream is never opened for an unknown session, so no client has to tell an empty stream from a missing one.
+The session events endpoint SHALL answer `404 not_found` with the typed error body for a session the store does not hold, before any stream header is written — the same existence check as the detail endpoint, so the quick-chat session before its first message is a 404 there too, as it is on the detail endpoint.
 
 #### Scenario: Unknown session
 - **WHEN** a client opens the session events endpoint for an identifier the store does not hold
@@ -39,7 +39,7 @@ Every session representation the contract returns — list entries and the detai
 - **THEN** its representation carries `is_warden: true`, and every other session's carries `false`
 
 ### Requirement: The sessions cursor is opaque to clients
-The session list's `cursor` SHALL be documented as the `next_cursor` of a previous truncated response, passed through unchanged and never constructed by a client. Clients page with the server's `next_cursor`; how the server reads it is not a client's concern.
+The session list's `cursor` SHALL be documented as the `next_cursor` of a previous truncated response, passed through unchanged and never constructed by a client. A cursor the server cannot read as an offset — non-numeric, negative, or past the 32-bit range — SHALL be a typed `400 invalid_request`, never a server error.
 
 #### Scenario: Page with the server's cursor
 - **WHEN** a client pages the session list

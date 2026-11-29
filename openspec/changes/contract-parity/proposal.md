@@ -31,8 +31,10 @@ single point of contact":
 ## What Changes
 
 - **`contracts/openapi.yaml` (CONTRACT_CHANGE=1):** `sendChatMessage`'s
-  502 → a new `ChatExchangeFailure` schema (the exchange with `error`
-  REQUIRED); `Session` and `SessionSummary` gain a required `is_warden`
+  502 → a new standalone `ChatExchangeFailure` schema and response (the
+  exchange with `error` REQUIRED — not `allOf`, which both generators
+  render with `error` optional; `responses/ProviderFailure` stays for the
+  three other operations); `Session` and `SessionSummary` gain a required `is_warden`
   boolean; the sessions `cursor` is documented as "the `next_cursor` of a
   previous truncated response — pass it through, never construct it"
   (the server still reads a decimal offset; clients no longer care); the
@@ -43,7 +45,9 @@ single point of contact":
   and the list's summary mapping set `is_warden` from the store's own
   convention (`store.IsWardenID`, beside the mint).
 - **Clients:** the TS entity pages with `res.nextCursor` and reads
-  `s.is_warden` (two derivations gone); `zbot sessions watch <unknown>`
+  `s.is_warden` in both places that tested the id — the entity's
+  grouping and `Chat.svelte`'s "the warden always lives here" (two
+  derivations gone); `zbot sessions watch <unknown>`
   fails fast with the typed 404 (the idle hint stays for quiet sessions).
 - **The manifest:** four gaps closed (removed), four scenarios added
   (`events.unknown-session` [cli], `session.warden-marker` [cli, web],
