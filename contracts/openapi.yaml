@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: z-Bot Daemon API
-  version: 0.4.0
+  version: 0.5.0
   description: |
     The local-first HTTP/SSE contract between the zbotd daemon and its
     clients (web UI, Wails desktop shell, Bubbletea CLI, future channels).
@@ -136,6 +136,163 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/KnowledgeTypeConflict'
+  /api/memory/records:
+    get:
+      operationId: searchMemoryRecords
+      summary: Search memory records (the agent's hybrid recall)
+      description: |
+        Read-only. The same hybrid recall the `memory_recall` tool runs
+        for an agent — keyword (BM25), vector (when the embedding producer
+        is on) and graph lanes fused by RRF, then the utility blend — with
+        the tool's filters, so the operator sees what a run would see:
+        each hit carries its score and the lanes that found it. Top-N
+        (no cursor): a full page is a prompt to refine. The daemon's
+        internal resource-index kinds never surface. Loopback-only: on a
+        bind beyond the loopback the route answers 403 `loopback_only`
+        (the memory corpus is the user's most sensitive data and reads
+        carry no bearer) — rebind on loopback to browse. Responses are
+        `Cache-Control: no-store`; the query is never logged.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: The query, trimmed and non-blank.
+          schema: { type: string, minLength: 1, maxLength: 512 }
+        - name: kinds
+          in: query
+          description: Comma-separated record kinds to keep.
+          schema: { type: string, maxLength: 128 }
+        - name: tags
+          in: query
+          description: Comma-separated tags to keep.
+          schema: { type: string, maxLength: 512 }
+        - name: subject
+          in: query
+          schema: { type: string, maxLength: 128 }
+        - name: entity_id
+          in: query
+          schema: { type: string, maxLength: 128 }
+        - name: since
+          in: query
+          schema: { type: string, format: date-time }
+        - name: until
+          in: query
+          schema: { type: string, format: date-time }
+        - name: limit
+          in: query
+          description: Top-N, 1–100 (default 10).
+          schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+      responses:
+        '200':
+          description: Ranked hits (possibly empty).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecallHitPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/LoopbackOnly'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/memory/records/{id}/history:
+    get:
+      operationId: getMemoryRecordHistory
+      summary: The revision chain of a memory record
+      description: |
+        Read-only. The chain walked both ways from the anchor through
+        `supersedes` and `superseded_by` — the record's whole correction
+        history, oldest first, superseded records included. Bounded at 20
+        (`truncated` says so). A resource-index record or an unknown id is
+        404. Loopback-only like every browse route; `Cache-Control: no-store`.
+      parameters:
+        - $ref: '#/components/parameters/MemoryRecordId'
+      responses:
+        '200':
+          description: The chain.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryHistoryPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/LoopbackOnly'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/knowledge/entities:
+    get:
+      operationId: searchKnowledgeEntities
+      summary: Search or browse knowledge entities
+      description: |
+        Read-only. `q` is a name prefix (blank browses the first
+        entities); `type` is a coarse root (`other` included — how the
+        unclassified entities are found); `ontology_type` is a precise
+        registry key expanded to its accepted descendants. Top-N, no
+        cursor. Loopback-only like every browse route; `Cache-Control: no-store`.
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string, maxLength: 512 }
+        - name: type
+          in: query
+          description: A coarse root (one of the seven).
+          schema: { type: string, maxLength: 64 }
+        - name: ontology_type
+          in: query
+          description: A precise registry key; accepted descendants included.
+          schema: { type: string, maxLength: 64 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: Entities (possibly empty).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntityPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/LoopbackOnly'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/knowledge/entities/{id}:
+    get:
+      operationId: getKnowledgeEntity
+      summary: One entity with its records and neighbourhood (the dossier)
+      description: |
+        Read-only. The anchor entity, the active records referencing it
+        (resource-index kinds excluded) and its graph neighbourhood, both
+        capped by `limit` (one shared cap, as the `knowledge_about` tool
+        applies it). A nil or non-matching anchor is 404 — never a subject
+        fallback. Loopback-only like every browse route; `Cache-Control: no-store`.
+      parameters:
+        - $ref: '#/components/parameters/EntityId'
+        - name: depth
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 3, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+      responses:
+        '200':
+          description: The dossier.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dossier'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/LoopbackOnly'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/admin/shutdown:
     post:
       operationId: shutdownDaemon
@@ -638,6 +795,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SkillMarketSearchResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '502':
           description: The skills.sh index is unreachable.
           content:
@@ -1796,6 +1955,18 @@ components:
       required: true
       description: "The type's id (kind:key), e.g. entity:tool."
       schema: { type: string }
+    MemoryRecordId:
+      name: id
+      in: path
+      required: true
+      description: The record's id (`mem_…`).
+      schema: { type: string, minLength: 1, maxLength: 128 }
+    EntityId:
+      name: id
+      in: path
+      required: true
+      description: The entity's id (`ent_…`).
+      schema: { type: string, minLength: 1, maxLength: 128 }
     SessionId:
       name: sessionId
       in: path
@@ -1885,6 +2056,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ProviderMutationFailure'
+    LoopbackOnly:
+      description: The route is loopback-only; the daemon is bound beyond the loopback (`loopback_only`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
     ServiceUnavailable:
       description: The operation cannot run because a dependency is not
         wired (for the shutdown — no stop path was configured).
@@ -4365,3 +4542,126 @@ components:
           maxLength: 2048
         session_id:
           $ref: '#/components/schemas/Id'
+    MemoryKind:
+      type: string
+      enum: [fact, preference, correction, observation, procedure, resource_skill, resource_agent, resource_mcp_tool]
+    MemoryStatus:
+      type: string
+      enum: [active, superseded]
+    MemoryProvenance:
+      type: object
+      additionalProperties: false
+      required: [source]
+      properties:
+        source:
+          type: string
+          enum: [agent, distiller]
+        session_id:
+          type: string
+        execution_id:
+          type: string
+        agent_id:
+          type: string
+        message_seq:
+          type: [integer, "null"]
+          format: int64
+    MemoryRecord:
+      type: object
+      additionalProperties: false
+      required: [id, kind, subject, content, confidence, status, provenance, mention_count, created_at, updated_at]
+      properties:
+        id: { type: string }
+        kind: { $ref: '#/components/schemas/MemoryKind' }
+        subject: { type: string }
+        content: { type: string }
+        tags: { type: array, items: { type: string } }
+        confidence: { type: number, format: double }
+        status: { $ref: '#/components/schemas/MemoryStatus' }
+        supersedes: { type: string }
+        superseded_by: { type: string }
+        entities: { type: array, items: { type: string } }
+        provenance: { $ref: '#/components/schemas/MemoryProvenance' }
+        mention_count: { type: integer, format: int64 }
+        last_confirmed_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    RecallLane:
+      type: string
+      enum: [keyword, vector, graph]
+    RecallHit:
+      type: object
+      additionalProperties: false
+      required: [record, score, lanes]
+      properties:
+        record: { $ref: '#/components/schemas/MemoryRecord' }
+        score: { type: number, format: double }
+        lanes: { type: array, items: { $ref: '#/components/schemas/RecallLane' } }
+    RecallHitPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/RecallHit' } }
+    MemoryHistoryPage:
+      type: object
+      additionalProperties: false
+      required: [items, truncated]
+      properties:
+        items:
+          type: array
+          description: The chain, oldest first.
+          items: { $ref: '#/components/schemas/MemoryRecord' }
+        truncated: { type: boolean }
+    Entity:
+      type: object
+      additionalProperties: false
+      required: [id, type, name, normalized_name, confidence, mention_count]
+      properties:
+        id: { type: string }
+        type: { type: string, description: A coarse root (one of the seven). }
+        ontology_type: { type: string, description: The precise registry key (empty = the root). }
+        name: { type: string }
+        normalized_name: { type: string }
+        aliases: { type: array, items: { type: string } }
+        confidence: { type: number, format: double }
+        mention_count: { type: integer, format: int64 }
+        last_mentioned_at: { type: [string, "null"], format: date-time }
+    EntityPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Entity' } }
+    Relationship:
+      type: object
+      additionalProperties: false
+      required: [id, from, to, type, confidence]
+      properties:
+        id: { type: string }
+        from: { type: string }
+        to: { type: string }
+        type: { type: string }
+        confidence: { type: number, format: double }
+        provenance: { $ref: '#/components/schemas/MemoryProvenance' }
+        created_at: { type: [string, "null"], format: date-time }
+    Subgraph:
+      type: object
+      additionalProperties: false
+      required: [entities, relationships]
+      properties:
+        entities: { type: array, items: { $ref: '#/components/schemas/Entity' } }
+        relationships: { type: array, items: { $ref: '#/components/schemas/Relationship' } }
+    Dossier:
+      type: object
+      additionalProperties: false
+      required: [records, neighborhood]
+      properties:
+        entity: { $ref: '#/components/schemas/Entity' }
+        subject: { type: [string, "null"] }
+        records:
+          type: object
+          additionalProperties: false
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/MemoryRecord' } }
+        neighborhood: { $ref: '#/components/schemas/Subgraph' }

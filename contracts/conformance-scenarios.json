@@ -197,6 +197,30 @@
         "cli",
         "web"
       ]
+    },
+    {
+      "id": "memory.search",
+      "title": "The memory browse surface: the agent's hybrid recall over the seeded memory with lanes and distiller provenance, filters, the typed 400 on a bad kind or a malformed limit, the revision chain and the 404 of an unknown anchor (memory-browse)",
+      "endpoints": [
+        "GET /api/memory/records",
+        "GET /api/memory/records/{id}/history"
+      ],
+      "clients": [
+        "cli",
+        "web"
+      ]
+    },
+    {
+      "id": "knowledge.entities",
+      "title": "The knowledge browse surface: entity search by prefix and coarse root, the dossier with its records and neighbourhood, the 404 of an unknown entity (memory-browse)",
+      "endpoints": [
+        "GET /api/knowledge/entities",
+        "GET /api/knowledge/entities/{id}"
+      ],
+      "clients": [
+        "cli",
+        "web"
+      ]
     }
   ],
   "gaps": [

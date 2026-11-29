@@ -1,0 +1,261 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"zbot/backend/internal/domain"
+	"zbot/backend/internal/server/apigen"
+)
+
+// fakeReader is the AlayaReader the browse handlers are tested against —
+// this package never imports alaya (the plugin boundary).
+type fakeReader struct {
+	hits      []domain.RecallHit
+	chain     []domain.MemoryRecord
+	truncated bool
+	found     bool
+	recall    domain.RecallRequest
+	entities  []domain.Entity
+	dossier   domain.Dossier
+	err       error
+}
+
+func (f *fakeReader) Recall(_ context.Context, req domain.RecallRequest) (domain.Page[domain.RecallHit], error) {
+	f.recall = req
+	return domain.Page[domain.RecallHit]{Items: f.hits}, f.err
+}
+
+func (f *fakeReader) History(context.Context, string) ([]domain.MemoryRecord, bool, bool, error) {
+	return f.chain, f.truncated, f.found, f.err
+}
+
+func (f *fakeReader) FindEntities(context.Context, domain.EntitySearchRequest) (domain.Page[domain.Entity], error) {
+	return domain.Page[domain.Entity]{Items: f.entities}, f.err
+}
+
+func (f *fakeReader) About(context.Context, domain.ExploreRequest) (domain.Dossier, error) {
+	return f.dossier, f.err
+}
+
+func TestBrowseSearchMapsTheQuery(t *testing.T) {
+	rec := domain.MemoryRecord{ID: "mem_1", Kind: domain.MemoryKindFact, Subject: "user", Content: "Uses pnpm", Confidence: 0.9,
+		Status: domain.MemoryStatusActive, Provenance: domain.MemoryProvenance{Source: domain.SourceDistiller, SessionID: "sess_a"},
+		MentionCount: 2, CreatedAt: time.Unix(0, 0).UTC(), UpdatedAt: time.Unix(0, 0).UTC()}
+	fr := &fakeReader{hits: []domain.RecallHit{{Record: rec, Score: 0.42, Lanes: []domain.RecallLane{domain.LaneKeyword, domain.LaneVector}}}}
+	srv := &Server{version: "test"}
+	srv.SetAlayaReader(fr)
+	hs := httptest.NewServer(srv.Routes())
+	t.Cleanup(hs.Close)
+
+	code, body := getRaw(t, hs.URL+"/api/memory/records?q=package+manager&kinds=fact,preference&tags=user.tooling&limit=5")
+	if code != 200 {
+		t.Fatalf("status %d: %s", code, body)
+	}
+	var page struct {
+		Items []struct {
+			Record struct {
+				ID         string `json:"id"`
+				Provenance struct {
+					Source string `json:"source"`
+				} `json:"provenance"`
+				Confidence float64 `json:"confidence"`
+			} `json:"record"`
+			Score float64  `json:"score"`
+			Lanes []string `json:"lanes"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(body, &page); err != nil || len(page.Items) != 1 {
+		t.Fatalf("page: %v %s", err, body)
+	}
+	h := page.Items[0]
+	if h.Record.ID != "mem_1" || h.Score != 0.42 || h.Record.Provenance.Source != "distiller" || strings.Join(h.Lanes, ",") != "keyword,vector" {
+		t.Fatalf("hit: %+v", h)
+	}
+	if fr.recall.Query != "package manager" || len(fr.recall.Kinds) != 2 || fr.recall.Kinds[1] != domain.MemoryKindPreference || fr.recall.Tags[0] != "user.tooling" || fr.recall.Limit != 5 {
+		t.Fatalf("the reader got the parsed request: %+v", fr.recall)
+	}
+}
+
+func TestBrowseSearchRefusesMalformedInput(t *testing.T) {
+	fr := &fakeReader{}
+	srv := &Server{version: "test"}
+	srv.SetAlayaReader(fr)
+	hs := httptest.NewServer(srv.Routes())
+	t.Cleanup(hs.Close)
+	for _, tc := range []struct{ url, want string }{
+		{"/api/memory/records?q=%20%20", "q must be"},
+		{"/api/memory/records?q=x&kinds=nope", "unknown kind"},
+		{"/api/memory/records?q=x&limit=0", "limit must be"},
+		{"/api/memory/records?q=x&limit=101", "limit must be"},
+		{"/api/memory/records?q=x&limit=abc", "parameter limit is malformed"}, // generated binding → typed
+		{"/api/memory/records", "parameter q is required"},                    // generated binding → typed
+		{"/api/memory/records?q=x&since=yesterday", "parameter since is malformed"},
+		{"/api/knowledge/entities?type=editor", "type must be a root"},
+		{"/api/knowledge/entities?limit=abc", "parameter limit is malformed"},
+		{"/api/knowledge/entities/ent_x?depth=4", "depth must be"},
+	} {
+		code, body := getRaw(t, hs.URL+tc.url)
+		var e struct{ Code, Message string }
+		_ = json.Unmarshal(body, &e)
+		if code != 400 || e.Code != "invalid_input" || !strings.Contains(e.Message, tc.want) {
+			t.Fatalf("%s: %d %s (want 400 invalid_input mentioning %q)", tc.url, code, body, tc.want)
+		}
+	}
+}
+
+func TestBrowseHistoryAndDossier(t *testing.T) {
+	rec := domain.MemoryRecord{ID: "mem_1", Kind: domain.MemoryKindFact, Subject: "user", Content: "x", Status: domain.MemoryStatusActive,
+		Provenance: domain.MemoryProvenance{Source: domain.SourceAgent}, CreatedAt: time.Unix(0, 0).UTC(), UpdatedAt: time.Unix(0, 0).UTC()}
+	fr := &fakeReader{chain: []domain.MemoryRecord{rec}, truncated: true, found: true,
+		entities: []domain.Entity{{ID: "ent_1", Type: domain.EntityTool, OntologyType: "editor", Name: "Neovim", NormalizedName: "neovim", Aliases: []string{"nvim"}, Confidence: 0.7, MentionCount: 3}},
+		dossier: domain.Dossier{Entity: &domain.Entity{ID: "ent_1", Type: domain.EntityTool, Name: "Neovim", NormalizedName: "neovim"},
+			Records: domain.Page[domain.MemoryRecord]{Items: []domain.MemoryRecord{rec}},
+			Neighborhood: domain.Subgraph{Nodes: []domain.Entity{{ID: "ent_2", Type: domain.EntityTool, Name: "Vim", NormalizedName: "vim"}},
+				Edges: []domain.Relationship{{ID: "rel_1", From: "ent_1", To: "ent_2", Type: "similar_to", Confidence: 0.5, Provenance: domain.MemoryProvenance{Source: domain.SourceDistiller}, CreatedAt: time.Unix(0, 0).UTC()}}}}}
+	srv := &Server{version: "test"}
+	srv.SetAlayaReader(fr)
+	hs := httptest.NewServer(srv.Routes())
+	t.Cleanup(hs.Close)
+
+	code, body := getRaw(t, hs.URL+"/api/memory/records/mem_1/history")
+	var hist struct {
+		Items     []struct{ ID string } `json:"items"`
+		Truncated bool                  `json:"truncated"`
+	}
+	if err := json.Unmarshal(body, &hist); err != nil || code != 200 || len(hist.Items) != 1 || !hist.Truncated {
+		t.Fatalf("history: %d %s %v", code, body, err)
+	}
+	fr.found = false
+	if code, body := getRaw(t, hs.URL+"/api/memory/records/mem_nope/history"); code != 404 || !strings.Contains(string(body), "not_found") {
+		t.Fatalf("unknown anchor: %d %s", code, body)
+	}
+	code, body = getRaw(t, hs.URL+"/api/knowledge/entities?q=neo&type=tool&ontology_type=editor")
+	var ents struct {
+		Items []struct {
+			ID           string `json:"id"`
+			OntologyType string `json:"ontology_type"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(body, &ents); err != nil || code != 200 || len(ents.Items) != 1 || ents.Items[0].OntologyType != "editor" {
+		t.Fatalf("entities: %d %s %v", code, body, err)
+	}
+	code, body = getRaw(t, hs.URL+"/api/knowledge/entities/ent_1?depth=1&limit=10")
+	var d struct {
+		Entity       *struct{ ID string }                  `json:"entity"`
+		Records      struct{ Items []struct{ ID string } } `json:"records"`
+		Neighborhood struct {
+			Entities      []struct{ Name string }           `json:"entities"`
+			Relationships []struct{ From, To, Type string } `json:"relationships"`
+		} `json:"neighborhood"`
+	}
+	if err := json.Unmarshal(body, &d); err != nil || code != 200 || d.Entity == nil || d.Entity.ID != "ent_1" || len(d.Records.Items) != 1 || len(d.Neighborhood.Relationships) != 1 || d.Neighborhood.Relationships[0].Type != "similar_to" {
+		t.Fatalf("dossier: %d %s %v", code, body, err)
+	}
+	// a nil or non-matching anchor is 404 — never a subject fallback
+	fr.dossier.Entity = nil
+	if code, body := getRaw(t, hs.URL+"/api/knowledge/entities/ent_1"); code != 404 {
+		t.Fatalf("nil anchor: %d %s", code, body)
+	}
+	fr.dossier.Entity = &domain.Entity{ID: "ent_other"}
+	if code, _ := getRaw(t, hs.URL+"/api/knowledge/entities/ent_1"); code != 404 {
+		t.Fatalf("non-matching anchor: %d", code)
+	}
+}
+
+func TestBrowseReaderErrorsAndAbsence(t *testing.T) {
+	fr := &fakeReader{err: domain.NewAlayaError(domain.ErrUnavailable, "alaya is closed")}
+	srv := &Server{version: "test"}
+	srv.SetAlayaReader(fr)
+	hs := httptest.NewServer(srv.Routes())
+	t.Cleanup(hs.Close)
+	if code, body := getRaw(t, hs.URL+"/api/memory/records?q=x"); code != 503 || !strings.Contains(string(body), "unavailable") {
+		t.Fatalf("unavailable: %d %s", code, body)
+	}
+	fr.err = errors.New("driver exploded: secret words")
+	if code, body := getRaw(t, hs.URL+"/api/memory/records?q=x"); code != 500 || strings.Contains(string(body), "secret words") {
+		t.Fatalf("a non-typed error never leaks the driver's words: %d %s", code, body)
+	}
+	// nil reader → 503
+	srv2 := &Server{version: "test"}
+	hs2 := httptest.NewServer(srv2.Routes())
+	t.Cleanup(hs2.Close)
+	if code, _ := getRaw(t, hs2.URL+"/api/knowledge/entities"); code != 503 {
+		t.Fatalf("no reader: %d", code)
+	}
+}
+
+// The browse policy runs BEFORE the generated wrapper: on an exposed bind
+// even a malformed request gets the 403, never a 400; no-store everywhere.
+func TestBrowsePolicyBeforeBinding(t *testing.T) {
+	srv := &Server{version: "test"}
+	srv.SetAlayaReader(&fakeReader{})
+	hs := httptest.NewServer(srv.Routes())
+	t.Cleanup(hs.Close)
+	res, err := http.Get(hs.URL + "/api/memory/records?q=x&limit=abc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	if res.StatusCode != 400 || res.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("loopback: malformed → typed 400 with no-store: %d %q", res.StatusCode, res.Header.Get("Cache-Control"))
+	}
+	SetExposedBind(true)
+	t.Cleanup(func() { SetExposedBind(false) })
+	for _, path := range []string{"/api/memory/records?q=x&limit=abc", "/api/memory/records/mem_1/history", "/api/knowledge/entities", "/api/knowledge/entities/ent_1?depth=9"} {
+		res, err := http.Get(hs.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var e struct{ Code string }
+		_ = json.NewDecoder(res.Body).Decode(&e)
+		_ = res.Body.Close()
+		if res.StatusCode != 403 || e.Code != "loopback_only" || res.Header.Get("Cache-Control") != "no-store" {
+			t.Fatalf("%s on an exposed bind: %d %q %q", path, res.StatusCode, e.Code, res.Header.Get("Cache-Control"))
+		}
+	}
+	// the other reads are unchanged
+	if res, err := http.Get(hs.URL + "/healthz"); err != nil || res.StatusCode != 200 {
+		t.Fatalf("other reads unchanged: %v %v", err, res)
+	} else {
+		_ = res.Body.Close()
+	}
+}
+
+// A generated binding failure on an OLDER route is the JSON envelope now.
+func TestLegacyBindingFailureIsTyped(t *testing.T) {
+	srv := &Server{version: "test"}
+	hs := httptest.NewServer(srv.Routes())
+	t.Cleanup(hs.Close)
+	code, body := getRaw(t, hs.URL+"/api/sessions?limit=abc") // binding fails before any handler
+	var e struct{ Code, Message string }
+	_ = json.Unmarshal(body, &e)
+	if code != 400 || e.Code != "invalid_input" || !strings.Contains(e.Message, "limit") {
+		t.Fatalf("legacy binding failure: %d %s", code, body)
+	}
+}
+
+var _ apigen.ServerInterface = (*Server)(nil)
+
+// getRaw is the status and the raw body (the typed envelope is asserted as
+// JSON shapes, not as a generic map).
+func getRaw(t *testing.T, url string) (int, []byte) {
+	t.Helper()
+	res, err := http.Get(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	b, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res.StatusCode, b
+}

@@ -168,6 +168,20 @@ func (d *Daemon) start(ctx context.Context, bin, backend, lbdb string) error {
 	if err != nil {
 		return err
 	}
+	// The memory seed (memory-browse): the real distillation path, into the
+	// fresh fixture home, before the daemon starts — once per fixture.
+	seedEnv := []string{"HOME=" + fakeHome, "ZBOT_HOME=" + d.home, "XDG_CACHE_HOME=" + cache,
+		"GO_TOKENIZER=" + filepath.Join(d.home, "data", "cache", "tokenizer")}
+	seedPath, err := filepath.Abs(filepath.Join(filepath.Dir(mustFile()), "testdata", "memory-seed.json"))
+	if err != nil {
+		return err
+	}
+	seed := exec.Command(bin, "-home", d.home, "-seed-memory", seedPath)
+	seed.Dir = backend
+	seed.Env = append(os.Environ(), seedEnv...)
+	if out, err := seed.CombinedOutput(); err != nil {
+		return fmt.Errorf("seed the fixture's memory: %v\n%s", err, out)
+	}
 	cmd := exec.Command(bin, "-home", d.home)
 	cmd.Dir = backend
 	cmd.Env = append(os.Environ(),

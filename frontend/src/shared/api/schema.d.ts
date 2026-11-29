@@ -83,6 +83,108 @@ export interface paths {
         patch: operations["decideKnowledgeType"];
         trace?: never;
     };
+    "/api/memory/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search memory records (the agent's hybrid recall)
+         * @description Read-only. The same hybrid recall the `memory_recall` tool runs
+         *     for an agent — keyword (BM25), vector (when the embedding producer
+         *     is on) and graph lanes fused by RRF, then the utility blend — with
+         *     the tool's filters, so the operator sees what a run would see:
+         *     each hit carries its score and the lanes that found it. Top-N
+         *     (no cursor): a full page is a prompt to refine. The daemon's
+         *     internal resource-index kinds never surface. Loopback-only: on a
+         *     bind beyond the loopback the route answers 403 `loopback_only`
+         *     (the memory corpus is the user's most sensitive data and reads
+         *     carry no bearer) — rebind on loopback to browse. Responses are
+         *     `Cache-Control: no-store`; the query is never logged.
+         */
+        get: operations["searchMemoryRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/memory/records/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The revision chain of a memory record
+         * @description Read-only. The chain walked both ways from the anchor through
+         *     `supersedes` and `superseded_by` — the record's whole correction
+         *     history, oldest first, superseded records included. Bounded at 20
+         *     (`truncated` says so). A resource-index record or an unknown id is
+         *     404. Loopback-only like every browse route; `Cache-Control: no-store`.
+         */
+        get: operations["getMemoryRecordHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/knowledge/entities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search or browse knowledge entities
+         * @description Read-only. `q` is a name prefix (blank browses the first
+         *     entities); `type` is a coarse root (`other` included — how the
+         *     unclassified entities are found); `ontology_type` is a precise
+         *     registry key expanded to its accepted descendants. Top-N, no
+         *     cursor. Loopback-only like every browse route; `Cache-Control: no-store`.
+         */
+        get: operations["searchKnowledgeEntities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/knowledge/entities/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One entity with its records and neighbourhood (the dossier)
+         * @description Read-only. The anchor entity, the active records referencing it
+         *     (resource-index kinds excluded) and its graph neighbourhood, both
+         *     capped by `limit` (one shared cap, as the `knowledge_about` tool
+         *     applies it). A nil or non-matching anchor is 404 — never a subject
+         *     fallback. Loopback-only like every browse route; `Cache-Control: no-store`.
+         */
+        get: operations["getKnowledgeEntity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/shutdown": {
         parameters: {
             query?: never;
@@ -2194,6 +2296,99 @@ export interface components {
             message: string;
             session_id?: components["schemas"]["Id"];
         };
+        /** @enum {string} */
+        MemoryKind: "fact" | "preference" | "correction" | "observation" | "procedure" | "resource_skill" | "resource_agent" | "resource_mcp_tool";
+        /** @enum {string} */
+        MemoryStatus: "active" | "superseded";
+        MemoryProvenance: {
+            /** @enum {string} */
+            source: "agent" | "distiller";
+            session_id?: string;
+            execution_id?: string;
+            agent_id?: string;
+            /** Format: int64 */
+            message_seq?: number | null;
+        };
+        MemoryRecord: {
+            id: string;
+            kind: components["schemas"]["MemoryKind"];
+            subject: string;
+            content: string;
+            tags?: string[];
+            /** Format: double */
+            confidence: number;
+            status: components["schemas"]["MemoryStatus"];
+            supersedes?: string;
+            superseded_by?: string;
+            entities?: string[];
+            provenance: components["schemas"]["MemoryProvenance"];
+            /** Format: int64 */
+            mention_count: number;
+            /** Format: date-time */
+            last_confirmed_at?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @enum {string} */
+        RecallLane: "keyword" | "vector" | "graph";
+        RecallHit: {
+            record: components["schemas"]["MemoryRecord"];
+            /** Format: double */
+            score: number;
+            lanes: components["schemas"]["RecallLane"][];
+        };
+        RecallHitPage: {
+            items: components["schemas"]["RecallHit"][];
+        };
+        MemoryHistoryPage: {
+            /** @description The chain, oldest first. */
+            items: components["schemas"]["MemoryRecord"][];
+            truncated: boolean;
+        };
+        Entity: {
+            id: string;
+            /** @description A coarse root (one of the seven). */
+            type: string;
+            /** @description The precise registry key (empty = the root). */
+            ontology_type?: string;
+            name: string;
+            normalized_name: string;
+            aliases?: string[];
+            /** Format: double */
+            confidence: number;
+            /** Format: int64 */
+            mention_count: number;
+            /** Format: date-time */
+            last_mentioned_at?: string | null;
+        };
+        EntityPage: {
+            items: components["schemas"]["Entity"][];
+        };
+        Relationship: {
+            id: string;
+            from: string;
+            to: string;
+            type: string;
+            /** Format: double */
+            confidence: number;
+            provenance?: components["schemas"]["MemoryProvenance"];
+            /** Format: date-time */
+            created_at?: string | null;
+        };
+        Subgraph: {
+            entities: components["schemas"]["Entity"][];
+            relationships: components["schemas"]["Relationship"][];
+        };
+        Dossier: {
+            entity?: components["schemas"]["Entity"];
+            subject?: string | null;
+            records: {
+                items: components["schemas"]["MemoryRecord"][];
+            };
+            neighborhood: components["schemas"]["Subgraph"];
+        };
     };
     responses: {
         /** @description Invalid request body or parameters. */
@@ -2268,6 +2463,15 @@ export interface components {
                 "application/json": components["schemas"]["ProviderMutationFailure"];
             };
         };
+        /** @description The route is loopback-only; the daemon is bound beyond the loopback (`loopback_only`). */
+        LoopbackOnly: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
         /** @description The operation cannot run because a dependency is not wired (for the shutdown — no stop path was configured). */
         ServiceUnavailable: {
             headers: {
@@ -2281,6 +2485,10 @@ export interface components {
     parameters: {
         /** @description The type's id (kind:key), e.g. entity:tool. */
         KnowledgeTypeId: string;
+        /** @description The record's id (`mem_…`). */
+        MemoryRecordId: string;
+        /** @description The entity's id (`ent_…`). */
+        EntityId: string;
         SessionId: components["schemas"]["Id"];
         /** @description The configured provider's name. */
         ProviderName: components["schemas"]["Id"];
@@ -2416,6 +2624,129 @@ export interface operations {
                     "application/json": components["schemas"]["KnowledgeTypeConflict"];
                 };
             };
+        };
+    };
+    searchMemoryRecords: {
+        parameters: {
+            query: {
+                /** @description The query, trimmed and non-blank. */
+                q: string;
+                /** @description Comma-separated record kinds to keep. */
+                kinds?: string;
+                /** @description Comma-separated tags to keep. */
+                tags?: string;
+                subject?: string;
+                entity_id?: string;
+                since?: string;
+                until?: string;
+                /** @description Top-N, 1–100 (default 10). */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ranked hits (possibly empty). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecallHitPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["LoopbackOnly"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getMemoryRecordHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The record's id (`mem_…`). */
+                id: components["parameters"]["MemoryRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The chain. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryHistoryPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["LoopbackOnly"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    searchKnowledgeEntities: {
+        parameters: {
+            query?: {
+                q?: string;
+                /** @description A coarse root (one of the seven). */
+                type?: string;
+                /** @description A precise registry key; accepted descendants included. */
+                ontology_type?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entities (possibly empty). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["LoopbackOnly"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getKnowledgeEntity: {
+        parameters: {
+            query?: {
+                depth?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The entity's id (`ent_…`). */
+                id: components["parameters"]["EntityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dossier. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dossier"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["LoopbackOnly"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     shutdownDaemon: {
@@ -2941,6 +3272,7 @@ export interface operations {
                     "application/json": components["schemas"]["SkillMarketSearchResult"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             /** @description The skills.sh index is unreachable. */
             502: {
                 headers: {

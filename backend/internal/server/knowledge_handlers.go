@@ -186,7 +186,7 @@ func toWireProposal(p domain.TypeProposal) apigen.TypeProposal {
 func writeAlayaError(w http.ResponseWriter, err error) {
 	var ce *domain.AlayaError
 	if !errors.As(err, &ce) {
-		writeError(w, http.StatusInternalServerError, "internal", err.Error())
+		writeError(w, http.StatusInternalServerError, "internal", "internal error") // never a driver's words (memory-browse)
 		return
 	}
 	switch ce.Code {

@@ -73,6 +73,7 @@ type Server struct {
 	shutdown func()
 	// ontology feeds the knowledge types surface (nil = 503).
 	ontology OntologyService
+	alaya    AlayaReader // the memory browse reads (nil = 503)
 	// home is the daemon's resolved home (SetHome, from the composition
 	// root): every home-derived path the server writes resolves under it —
 	// ui.yaml, ui.epoch, distillation.json, the intent settings — so the
@@ -149,7 +150,12 @@ func (s *Server) Routes() http.Handler {
 	r := chi.NewRouter()
 	// Small non-contract endpoint: the chat's default model (last-used).
 	r.Get("/api/chat/default-model", s.GetDefaultModel)
-	return guardMutations(apigen.HandlerFromMux(s, r))
+	// The memory browse routes are loopback-only and no-store BEFORE any
+	// binding (memory-browse D-MB8); every generated binding failure is a
+	// typed 400 (D-MB11).
+	return guardMutations(guardBrowse(apigen.HandlerWithOptions(s, apigen.ChiServerOptions{
+		BaseRouter: r, ErrorHandlerFunc: typedBindingError,
+	})))
 }
 
 // writeJSON emits one typed response body.

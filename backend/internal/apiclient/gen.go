@@ -245,16 +245,16 @@ func (e IntentAnalysisEffectiveWindowSource) Valid() bool {
 
 // Defines values for IntentAnalysisPayloadApproach.
 const (
-	Graph  IntentAnalysisPayloadApproach = "graph"
-	Simple IntentAnalysisPayloadApproach = "simple"
+	IntentAnalysisPayloadApproachGraph  IntentAnalysisPayloadApproach = "graph"
+	IntentAnalysisPayloadApproachSimple IntentAnalysisPayloadApproach = "simple"
 )
 
 // Valid indicates whether the value is a known member of the IntentAnalysisPayloadApproach enum.
 func (e IntentAnalysisPayloadApproach) Valid() bool {
 	switch e {
-	case Graph:
+	case IntentAnalysisPayloadApproachGraph:
 		return true
-	case Simple:
+	case IntentAnalysisPayloadApproachSimple:
 		return true
 	default:
 		return false
@@ -675,6 +675,78 @@ func (e MemoryEmbeddingsHealthReason) Valid() bool {
 	}
 }
 
+// Defines values for MemoryKind.
+const (
+	Correction      MemoryKind = "correction"
+	Fact            MemoryKind = "fact"
+	Observation     MemoryKind = "observation"
+	Preference      MemoryKind = "preference"
+	Procedure       MemoryKind = "procedure"
+	ResourceAgent   MemoryKind = "resource_agent"
+	ResourceMcpTool MemoryKind = "resource_mcp_tool"
+	ResourceSkill   MemoryKind = "resource_skill"
+)
+
+// Valid indicates whether the value is a known member of the MemoryKind enum.
+func (e MemoryKind) Valid() bool {
+	switch e {
+	case Correction:
+		return true
+	case Fact:
+		return true
+	case Observation:
+		return true
+	case Preference:
+		return true
+	case Procedure:
+		return true
+	case ResourceAgent:
+		return true
+	case ResourceMcpTool:
+		return true
+	case ResourceSkill:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MemoryProvenanceSource.
+const (
+	MemoryProvenanceSourceAgent     MemoryProvenanceSource = "agent"
+	MemoryProvenanceSourceDistiller MemoryProvenanceSource = "distiller"
+)
+
+// Valid indicates whether the value is a known member of the MemoryProvenanceSource enum.
+func (e MemoryProvenanceSource) Valid() bool {
+	switch e {
+	case MemoryProvenanceSourceAgent:
+		return true
+	case MemoryProvenanceSourceDistiller:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MemoryStatus.
+const (
+	Active     MemoryStatus = "active"
+	Superseded MemoryStatus = "superseded"
+)
+
+// Valid indicates whether the value is a known member of the MemoryStatus enum.
+func (e MemoryStatus) Valid() bool {
+	switch e {
+	case Active:
+		return true
+	case Superseded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MessageRole.
 const (
 	MessageRoleAssistant MessageRole = "assistant"
@@ -984,6 +1056,27 @@ const (
 func (e ProviderType) Valid() bool {
 	switch e {
 	case OpenaiCompatible:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecallLane.
+const (
+	RecallLaneGraph   RecallLane = "graph"
+	RecallLaneKeyword RecallLane = "keyword"
+	RecallLaneVector  RecallLane = "vector"
+)
+
+// Valid indicates whether the value is a known member of the RecallLane enum.
+func (e RecallLane) Valid() bool {
+	switch e {
+	case RecallLaneGraph:
+		return true
+	case RecallLaneKeyword:
+		return true
+	case RecallLaneVector:
 		return true
 	default:
 		return false
@@ -1900,6 +1993,38 @@ type DistillationSettings struct {
 	Provider *string `json:"provider,omitempty"`
 }
 
+// Dossier defines model for Dossier.
+type Dossier struct {
+	Entity       *Entity  `json:"entity,omitempty"`
+	Neighborhood Subgraph `json:"neighborhood"`
+	Records      struct {
+		Items []MemoryRecord `json:"items"`
+	} `json:"records"`
+	Subject *string `json:"subject,omitempty"`
+}
+
+// Entity defines model for Entity.
+type Entity struct {
+	Aliases         *[]string  `json:"aliases,omitempty"`
+	Confidence      float64    `json:"confidence"`
+	Id              string     `json:"id"`
+	LastMentionedAt *time.Time `json:"last_mentioned_at,omitempty"`
+	MentionCount    int64      `json:"mention_count"`
+	Name            string     `json:"name"`
+	NormalizedName  string     `json:"normalized_name"`
+
+	// OntologyType The precise registry key (empty = the root).
+	OntologyType *string `json:"ontology_type,omitempty"`
+
+	// Type A coarse root (one of the seven).
+	Type string `json:"type"`
+}
+
+// EntityPage defines model for EntityPage.
+type EntityPage struct {
+	Items []Entity `json:"items"`
+}
+
 // Error defines model for Error.
 type Error struct {
 	Code      string `json:"code"`
@@ -2361,6 +2486,50 @@ type MemoryHealth struct {
 	Embeddings MemoryEmbeddingsHealth `json:"embeddings"`
 }
 
+// MemoryHistoryPage defines model for MemoryHistoryPage.
+type MemoryHistoryPage struct {
+	// Items The chain, oldest first.
+	Items     []MemoryRecord `json:"items"`
+	Truncated bool           `json:"truncated"`
+}
+
+// MemoryKind defines model for MemoryKind.
+type MemoryKind string
+
+// MemoryProvenance defines model for MemoryProvenance.
+type MemoryProvenance struct {
+	AgentId     *string                `json:"agent_id,omitempty"`
+	ExecutionId *string                `json:"execution_id,omitempty"`
+	MessageSeq  *int64                 `json:"message_seq,omitempty"`
+	SessionId   *string                `json:"session_id,omitempty"`
+	Source      MemoryProvenanceSource `json:"source"`
+}
+
+// MemoryProvenanceSource defines model for MemoryProvenance.Source.
+type MemoryProvenanceSource string
+
+// MemoryRecord defines model for MemoryRecord.
+type MemoryRecord struct {
+	Confidence      float64          `json:"confidence"`
+	Content         string           `json:"content"`
+	CreatedAt       time.Time        `json:"created_at"`
+	Entities        *[]string        `json:"entities,omitempty"`
+	Id              string           `json:"id"`
+	Kind            MemoryKind       `json:"kind"`
+	LastConfirmedAt *time.Time       `json:"last_confirmed_at,omitempty"`
+	MentionCount    int64            `json:"mention_count"`
+	Provenance      MemoryProvenance `json:"provenance"`
+	Status          MemoryStatus     `json:"status"`
+	Subject         string           `json:"subject"`
+	SupersededBy    *string          `json:"superseded_by,omitempty"`
+	Supersedes      *string          `json:"supersedes,omitempty"`
+	Tags            *[]string        `json:"tags,omitempty"`
+	UpdatedAt       time.Time        `json:"updated_at"`
+}
+
+// MemoryStatus defines model for MemoryStatus.
+type MemoryStatus string
+
 // Message defines model for Message.
 type Message struct {
 	Content string      `json:"content"`
@@ -2600,6 +2769,21 @@ type ProviderUpdate struct {
 	Name       *string          `json:"name,omitempty"`
 }
 
+// RecallHit defines model for RecallHit.
+type RecallHit struct {
+	Lanes  []RecallLane `json:"lanes"`
+	Record MemoryRecord `json:"record"`
+	Score  float64      `json:"score"`
+}
+
+// RecallHitPage defines model for RecallHitPage.
+type RecallHitPage struct {
+	Items []RecallHit `json:"items"`
+}
+
+// RecallLane defines model for RecallLane.
+type RecallLane string
+
 // RegistryLoadError defines model for RegistryLoadError.
 type RegistryLoadError struct {
 	Kind    RegistryLoadErrorKind `json:"kind"`
@@ -2609,6 +2793,17 @@ type RegistryLoadError struct {
 
 // RegistryLoadErrorKind defines model for RegistryLoadError.Kind.
 type RegistryLoadErrorKind string
+
+// Relationship defines model for Relationship.
+type Relationship struct {
+	Confidence float64           `json:"confidence"`
+	CreatedAt  *time.Time        `json:"created_at,omitempty"`
+	From       string            `json:"from"`
+	Id         string            `json:"id"`
+	Provenance *MemoryProvenance `json:"provenance,omitempty"`
+	To         string            `json:"to"`
+	Type       string            `json:"type"`
+}
 
 // ReplayDone defines model for ReplayDone.
 type ReplayDone struct {
@@ -2938,6 +3133,12 @@ type SkillUpdate struct {
 	Name *string `json:"name,omitempty"`
 }
 
+// Subgraph defines model for Subgraph.
+type Subgraph struct {
+	Entities      []Entity       `json:"entities"`
+	Relationships []Relationship `json:"relationships"`
+}
+
 // TimelineEvent defines model for TimelineEvent.
 type TimelineEvent struct {
 	// Agent The ACTING agent — `root`, a named root agent, the delegated sub-agent's name, or `intent-analyst`. Carried on every frame, replayed or live.
@@ -3162,11 +3363,17 @@ type WardSummary struct {
 // WardSummaryLintStatus defines model for WardSummary.LintStatus.
 type WardSummaryLintStatus string
 
+// EntityId defines model for EntityId.
+type EntityId = string
+
 // KnowledgeTypeId defines model for KnowledgeTypeId.
 type KnowledgeTypeId = string
 
 // McpName defines model for McpName.
 type McpName = Id
+
+// MemoryRecordId defines model for MemoryRecordId.
+type MemoryRecordId = string
 
 // ProviderName defines model for ProviderName.
 type ProviderName = Id
@@ -3185,6 +3392,9 @@ type Conflict = Error
 
 // InternalError defines model for InternalError.
 type InternalError = Error
+
+// LoopbackOnly defines model for LoopbackOnly.
+type LoopbackOnly = Error
 
 // NotFound defines model for NotFound.
 type NotFound = Error
@@ -3227,6 +3437,24 @@ type SyncChatMessagesParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// SearchKnowledgeEntitiesParams defines parameters for SearchKnowledgeEntities.
+type SearchKnowledgeEntitiesParams struct {
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Type A coarse root (one of the seven).
+	Type *string `form:"type,omitempty" json:"type,omitempty"`
+
+	// OntologyType A precise registry key; accepted descendants included.
+	OntologyType *string `form:"ontology_type,omitempty" json:"ontology_type,omitempty"`
+	Limit        *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetKnowledgeEntityParams defines parameters for GetKnowledgeEntity.
+type GetKnowledgeEntityParams struct {
+	Depth *int `form:"depth,omitempty" json:"depth,omitempty"`
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListKnowledgeTypesParams defines parameters for ListKnowledgeTypes.
 type ListKnowledgeTypesParams struct {
 	Kind   *ListKnowledgeTypesParamsKind   `form:"kind,omitempty" json:"kind,omitempty"`
@@ -3244,6 +3472,25 @@ type ListKnowledgeTypesParamsKind string
 
 // ListKnowledgeTypesParamsStatus defines parameters for ListKnowledgeTypes.
 type ListKnowledgeTypesParamsStatus string
+
+// SearchMemoryRecordsParams defines parameters for SearchMemoryRecords.
+type SearchMemoryRecordsParams struct {
+	// Q The query, trimmed and non-blank.
+	Q string `form:"q" json:"q"`
+
+	// Kinds Comma-separated record kinds to keep.
+	Kinds *string `form:"kinds,omitempty" json:"kinds,omitempty"`
+
+	// Tags Comma-separated tags to keep.
+	Tags     *string    `form:"tags,omitempty" json:"tags,omitempty"`
+	Subject  *string    `form:"subject,omitempty" json:"subject,omitempty"`
+	EntityId *string    `form:"entity_id,omitempty" json:"entity_id,omitempty"`
+	Since    *time.Time `form:"since,omitempty" json:"since,omitempty"`
+	Until    *time.Time `form:"until,omitempty" json:"until,omitempty"`
+
+	// Limit Top-N, 1–100 (default 10).
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
 
 // ListSessionsParams defines parameters for ListSessions.
 type ListSessionsParams struct {
@@ -3729,6 +3976,28 @@ type ClientInterface interface {
 	// Corresponds with POST /api/intent-analysis/test (the `TestIntentAnalysis` operationId).
 	TestIntentAnalysis(ctx context.Context, body TestIntentAnalysisJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// SearchKnowledgeEntities Search or browse knowledge entities
+	//
+	// Read-only. `q` is a name prefix (blank browses the first
+	// entities); `type` is a coarse root (`other` included — how the
+	// unclassified entities are found); `ontology_type` is a precise
+	// registry key expanded to its accepted descendants. Top-N, no
+	// cursor. Loopback-only like every browse route; `Cache-Control: no-store`.
+	//
+	// Corresponds with GET /api/knowledge/entities (the `SearchKnowledgeEntities` operationId).
+	SearchKnowledgeEntities(ctx context.Context, params *SearchKnowledgeEntitiesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetKnowledgeEntity One entity with its records and neighbourhood (the dossier)
+	//
+	// Read-only. The anchor entity, the active records referencing it
+	// (resource-index kinds excluded) and its graph neighbourhood, both
+	// capped by `limit` (one shared cap, as the `knowledge_about` tool
+	// applies it). A nil or non-matching anchor is 404 — never a subject
+	// fallback. Loopback-only like every browse route; `Cache-Control: no-store`.
+	//
+	// Corresponds with GET /api/knowledge/entities/{id} (the `GetKnowledgeEntity` operationId).
+	GetKnowledgeEntity(ctx context.Context, id EntityId, params *GetKnowledgeEntityParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListKnowledgeTypes The ontology registry — its types with definitions, parents, status, support and usage
 	//
 	// The knowledge ontology as data (knowledge-ontology): entity and
@@ -3940,6 +4209,34 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/mcps/{name}/test (the `TestMcp` operationId).
 	TestMcp(ctx context.Context, name McpName, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SearchMemoryRecords Search memory records (the agent's hybrid recall)
+	//
+	// Read-only. The same hybrid recall the `memory_recall` tool runs
+	// for an agent — keyword (BM25), vector (when the embedding producer
+	// is on) and graph lanes fused by RRF, then the utility blend — with
+	// the tool's filters, so the operator sees what a run would see:
+	// each hit carries its score and the lanes that found it. Top-N
+	// (no cursor): a full page is a prompt to refine. The daemon's
+	// internal resource-index kinds never surface. Loopback-only: on a
+	// bind beyond the loopback the route answers 403 `loopback_only`
+	// (the memory corpus is the user's most sensitive data and reads
+	// carry no bearer) — rebind on loopback to browse. Responses are
+	// `Cache-Control: no-store`; the query is never logged.
+	//
+	// Corresponds with GET /api/memory/records (the `SearchMemoryRecords` operationId).
+	SearchMemoryRecords(ctx context.Context, params *SearchMemoryRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMemoryRecordHistory The revision chain of a memory record
+	//
+	// Read-only. The chain walked both ways from the anchor through
+	// `supersedes` and `superseded_by` — the record's whole correction
+	// history, oldest first, superseded records included. Bounded at 20
+	// (`truncated` says so). A resource-index record or an unknown id is
+	// 404. Loopback-only like every browse route; `Cache-Control: no-store`.
+	//
+	// Corresponds with GET /api/memory/records/{id}/history (the `GetMemoryRecordHistory` operationId).
+	GetMemoryRecordHistory(ctx context.Context, id MemoryRecordId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListModels Read the daemon's model catalog
 	//
@@ -4909,6 +5206,48 @@ func (c *Client) TestIntentAnalysis(ctx context.Context, body TestIntentAnalysis
 	return c.Client.Do(req)
 }
 
+// SearchKnowledgeEntities Search or browse knowledge entities
+//
+// Read-only. `q` is a name prefix (blank browses the first
+// entities); `type` is a coarse root (`other` included — how the
+// unclassified entities are found); `ontology_type` is a precise
+// registry key expanded to its accepted descendants. Top-N, no
+// cursor. Loopback-only like every browse route; `Cache-Control: no-store`.
+//
+// Corresponds with GET /api/knowledge/entities (the `SearchKnowledgeEntities` operationId).
+func (c *Client) SearchKnowledgeEntities(ctx context.Context, params *SearchKnowledgeEntitiesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSearchKnowledgeEntitiesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetKnowledgeEntity One entity with its records and neighbourhood (the dossier)
+//
+// Read-only. The anchor entity, the active records referencing it
+// (resource-index kinds excluded) and its graph neighbourhood, both
+// capped by `limit` (one shared cap, as the `knowledge_about` tool
+// applies it). A nil or non-matching anchor is 404 — never a subject
+// fallback. Loopback-only like every browse route; `Cache-Control: no-store`.
+//
+// Corresponds with GET /api/knowledge/entities/{id} (the `GetKnowledgeEntity` operationId).
+func (c *Client) GetKnowledgeEntity(ctx context.Context, id EntityId, params *GetKnowledgeEntityParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetKnowledgeEntityRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListKnowledgeTypes The ontology registry — its types with definitions, parents, status, support and usage
 //
 // The knowledge ontology as data (knowledge-ontology): entity and
@@ -5241,6 +5580,54 @@ func (c *Client) UpdateMcp(ctx context.Context, name McpName, body UpdateMcpJSON
 // Corresponds with POST /api/mcps/{name}/test (the `TestMcp` operationId).
 func (c *Client) TestMcp(ctx context.Context, name McpName, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewTestMcpRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SearchMemoryRecords Search memory records (the agent's hybrid recall)
+//
+// Read-only. The same hybrid recall the `memory_recall` tool runs
+// for an agent — keyword (BM25), vector (when the embedding producer
+// is on) and graph lanes fused by RRF, then the utility blend — with
+// the tool's filters, so the operator sees what a run would see:
+// each hit carries its score and the lanes that found it. Top-N
+// (no cursor): a full page is a prompt to refine. The daemon's
+// internal resource-index kinds never surface. Loopback-only: on a
+// bind beyond the loopback the route answers 403 `loopback_only`
+// (the memory corpus is the user's most sensitive data and reads
+// carry no bearer) — rebind on loopback to browse. Responses are
+// `Cache-Control: no-store`; the query is never logged.
+//
+// Corresponds with GET /api/memory/records (the `SearchMemoryRecords` operationId).
+func (c *Client) SearchMemoryRecords(ctx context.Context, params *SearchMemoryRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSearchMemoryRecordsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMemoryRecordHistory The revision chain of a memory record
+//
+// Read-only. The chain walked both ways from the anchor through
+// `supersedes` and `superseded_by` — the record's whole correction
+// history, oldest first, superseded records included. Bounded at 20
+// (`truncated` says so). A resource-index record or an unknown id is
+// 404. Loopback-only like every browse route; `Cache-Control: no-store`.
+//
+// Corresponds with GET /api/memory/records/{id}/history (the `GetMemoryRecordHistory` operationId).
+func (c *Client) GetMemoryRecordHistory(ctx context.Context, id MemoryRecordId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMemoryRecordHistoryRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -6863,6 +7250,169 @@ func NewTestIntentAnalysisRequestWithBody(server string, contentType string, bod
 	return req, nil
 }
 
+// NewSearchKnowledgeEntitiesRequest constructs an http.Request for the SearchKnowledgeEntities method
+func NewSearchKnowledgeEntitiesRequest(server string, params *SearchKnowledgeEntitiesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/knowledge/entities")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Q != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", *params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Type != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "type", *params.Type, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OntologyType != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "ontology_type", *params.OntologyType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetKnowledgeEntityRequest constructs an http.Request for the GetKnowledgeEntity method
+func NewGetKnowledgeEntityRequest(server string, id EntityId, params *GetKnowledgeEntityParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/knowledge/entities/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Depth != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "depth", *params.Depth, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListKnowledgeTypesRequest constructs an http.Request for the ListKnowledgeTypes method
 func NewListKnowledgeTypesRequest(server string, params *ListKnowledgeTypesParams) (*http.Request, error) {
 	var err error
@@ -7249,6 +7799,174 @@ func NewTestMcpRequest(server string, name McpName) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSearchMemoryRecordsRequest constructs an http.Request for the SearchMemoryRecords method
+func NewSearchMemoryRecordsRequest(server string, params *SearchMemoryRecordsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/memory/records")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Kinds != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "kinds", *params.Kinds, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Tags != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tags", *params.Tags, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Subject != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "subject", *params.Subject, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.EntityId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "entity_id", *params.EntityId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Since != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "since", *params.Since, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Until != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "until", *params.Until, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetMemoryRecordHistoryRequest constructs an http.Request for the GetMemoryRecordHistory method
+func NewGetMemoryRecordHistoryRequest(server string, id MemoryRecordId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/memory/records/%s/history", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -8942,6 +9660,32 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/intent-analysis/test (the `TestIntentAnalysis` operationId).
 	TestIntentAnalysisWithResponse(ctx context.Context, body TestIntentAnalysisJSONRequestBody, reqEditors ...RequestEditorFn) (*TestIntentAnalysisResponse, error)
 
+	// SearchKnowledgeEntitiesWithResponse Search or browse knowledge entities
+	//
+	// Read-only. `q` is a name prefix (blank browses the first
+	// entities); `type` is a coarse root (`other` included — how the
+	// unclassified entities are found); `ontology_type` is a precise
+	// registry key expanded to its accepted descendants. Top-N, no
+	// cursor. Loopback-only like every browse route; `Cache-Control: no-store`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/knowledge/entities (the `SearchKnowledgeEntities` operationId).
+	SearchKnowledgeEntitiesWithResponse(ctx context.Context, params *SearchKnowledgeEntitiesParams, reqEditors ...RequestEditorFn) (*SearchKnowledgeEntitiesResponse, error)
+
+	// GetKnowledgeEntityWithResponse One entity with its records and neighbourhood (the dossier)
+	//
+	// Read-only. The anchor entity, the active records referencing it
+	// (resource-index kinds excluded) and its graph neighbourhood, both
+	// capped by `limit` (one shared cap, as the `knowledge_about` tool
+	// applies it). A nil or non-matching anchor is 404 — never a subject
+	// fallback. Loopback-only like every browse route; `Cache-Control: no-store`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/knowledge/entities/{id} (the `GetKnowledgeEntity` operationId).
+	GetKnowledgeEntityWithResponse(ctx context.Context, id EntityId, params *GetKnowledgeEntityParams, reqEditors ...RequestEditorFn) (*GetKnowledgeEntityResponse, error)
+
 	// ListKnowledgeTypesWithResponse The ontology registry — its types with definitions, parents, status, support and usage
 	//
 	// The knowledge ontology as data (knowledge-ontology): entity and
@@ -9163,6 +9907,38 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/mcps/{name}/test (the `TestMcp` operationId).
 	TestMcpWithResponse(ctx context.Context, name McpName, reqEditors ...RequestEditorFn) (*TestMcpResponse, error)
+
+	// SearchMemoryRecordsWithResponse Search memory records (the agent's hybrid recall)
+	//
+	// Read-only. The same hybrid recall the `memory_recall` tool runs
+	// for an agent — keyword (BM25), vector (when the embedding producer
+	// is on) and graph lanes fused by RRF, then the utility blend — with
+	// the tool's filters, so the operator sees what a run would see:
+	// each hit carries its score and the lanes that found it. Top-N
+	// (no cursor): a full page is a prompt to refine. The daemon's
+	// internal resource-index kinds never surface. Loopback-only: on a
+	// bind beyond the loopback the route answers 403 `loopback_only`
+	// (the memory corpus is the user's most sensitive data and reads
+	// carry no bearer) — rebind on loopback to browse. Responses are
+	// `Cache-Control: no-store`; the query is never logged.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/memory/records (the `SearchMemoryRecords` operationId).
+	SearchMemoryRecordsWithResponse(ctx context.Context, params *SearchMemoryRecordsParams, reqEditors ...RequestEditorFn) (*SearchMemoryRecordsResponse, error)
+
+	// GetMemoryRecordHistoryWithResponse The revision chain of a memory record
+	//
+	// Read-only. The chain walked both ways from the anchor through
+	// `supersedes` and `superseded_by` — the record's whole correction
+	// history, oldest first, superseded records included. Bounded at 20
+	// (`truncated` says so). A resource-index record or an unknown id is
+	// 404. Loopback-only like every browse route; `Cache-Control: no-store`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/memory/records/{id}/history (the `GetMemoryRecordHistory` operationId).
+	GetMemoryRecordHistoryWithResponse(ctx context.Context, id MemoryRecordId, reqEditors ...RequestEditorFn) (*GetMemoryRecordHistoryResponse, error)
 
 	// ListModelsWithResponse Read the daemon's model catalog
 	//
@@ -10408,6 +11184,137 @@ func (r TestIntentAnalysisResponse) ContentType() string {
 	return ""
 }
 
+type SearchKnowledgeEntitiesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *EntityPage
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *LoopbackOnly
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SearchKnowledgeEntitiesResponse) GetJSON200() *EntityPage {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SearchKnowledgeEntitiesResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SearchKnowledgeEntitiesResponse) GetJSON403() *LoopbackOnly {
+	return r.JSON403
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r SearchKnowledgeEntitiesResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SearchKnowledgeEntitiesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SearchKnowledgeEntitiesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SearchKnowledgeEntitiesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SearchKnowledgeEntitiesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetKnowledgeEntityResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Dossier
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *LoopbackOnly
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetKnowledgeEntityResponse) GetJSON200() *Dossier {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetKnowledgeEntityResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetKnowledgeEntityResponse) GetJSON403() *LoopbackOnly {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetKnowledgeEntityResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetKnowledgeEntityResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetKnowledgeEntityResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetKnowledgeEntityResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetKnowledgeEntityResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetKnowledgeEntityResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListKnowledgeTypesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -10904,6 +11811,137 @@ func (r TestMcpResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r TestMcpResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SearchMemoryRecordsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RecallHitPage
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *LoopbackOnly
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SearchMemoryRecordsResponse) GetJSON200() *RecallHitPage {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SearchMemoryRecordsResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SearchMemoryRecordsResponse) GetJSON403() *LoopbackOnly {
+	return r.JSON403
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r SearchMemoryRecordsResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SearchMemoryRecordsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SearchMemoryRecordsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SearchMemoryRecordsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SearchMemoryRecordsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMemoryRecordHistoryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MemoryHistoryPage
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *LoopbackOnly
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMemoryRecordHistoryResponse) GetJSON200() *MemoryHistoryPage {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetMemoryRecordHistoryResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetMemoryRecordHistoryResponse) GetJSON403() *LoopbackOnly {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetMemoryRecordHistoryResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetMemoryRecordHistoryResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMemoryRecordHistoryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMemoryRecordHistoryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMemoryRecordHistoryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMemoryRecordHistoryResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -12287,6 +13325,8 @@ type SearchSkillMarketplaceResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *SkillMarketSearchResult
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
 	// JSON502 the response for an HTTP 502 `application/json` response
 	JSON502 *Error
 }
@@ -12294,6 +13334,11 @@ type SearchSkillMarketplaceResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r SearchSkillMarketplaceResponse) GetJSON200() *SkillMarketSearchResult {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SearchSkillMarketplaceResponse) GetJSON400() *BadRequest {
+	return r.JSON400
 }
 
 // GetJSON502 returns the response for an HTTP 502 `application/json` response
@@ -13273,6 +14318,44 @@ func (c *ClientWithResponses) TestIntentAnalysisWithResponse(ctx context.Context
 	return ParseTestIntentAnalysisResponse(rsp)
 }
 
+// SearchKnowledgeEntitiesWithResponse Search or browse knowledge entities
+//
+// Read-only. `q` is a name prefix (blank browses the first
+// entities); `type` is a coarse root (`other` included — how the
+// unclassified entities are found); `ontology_type` is a precise
+// registry key expanded to its accepted descendants. Top-N, no
+// cursor. Loopback-only like every browse route; `Cache-Control: no-store`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/knowledge/entities (the `SearchKnowledgeEntities` operationId).
+func (c *ClientWithResponses) SearchKnowledgeEntitiesWithResponse(ctx context.Context, params *SearchKnowledgeEntitiesParams, reqEditors ...RequestEditorFn) (*SearchKnowledgeEntitiesResponse, error) {
+	rsp, err := c.SearchKnowledgeEntities(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSearchKnowledgeEntitiesResponse(rsp)
+}
+
+// GetKnowledgeEntityWithResponse One entity with its records and neighbourhood (the dossier)
+//
+// Read-only. The anchor entity, the active records referencing it
+// (resource-index kinds excluded) and its graph neighbourhood, both
+// capped by `limit` (one shared cap, as the `knowledge_about` tool
+// applies it). A nil or non-matching anchor is 404 — never a subject
+// fallback. Loopback-only like every browse route; `Cache-Control: no-store`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/knowledge/entities/{id} (the `GetKnowledgeEntity` operationId).
+func (c *ClientWithResponses) GetKnowledgeEntityWithResponse(ctx context.Context, id EntityId, params *GetKnowledgeEntityParams, reqEditors ...RequestEditorFn) (*GetKnowledgeEntityResponse, error) {
+	rsp, err := c.GetKnowledgeEntity(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetKnowledgeEntityResponse(rsp)
+}
+
 // ListKnowledgeTypesWithResponse The ontology registry — its types with definitions, parents, status, support and usage
 //
 // The knowledge ontology as data (knowledge-ontology): entity and
@@ -13571,6 +14654,50 @@ func (c *ClientWithResponses) TestMcpWithResponse(ctx context.Context, name McpN
 		return nil, err
 	}
 	return ParseTestMcpResponse(rsp)
+}
+
+// SearchMemoryRecordsWithResponse Search memory records (the agent's hybrid recall)
+//
+// Read-only. The same hybrid recall the `memory_recall` tool runs
+// for an agent — keyword (BM25), vector (when the embedding producer
+// is on) and graph lanes fused by RRF, then the utility blend — with
+// the tool's filters, so the operator sees what a run would see:
+// each hit carries its score and the lanes that found it. Top-N
+// (no cursor): a full page is a prompt to refine. The daemon's
+// internal resource-index kinds never surface. Loopback-only: on a
+// bind beyond the loopback the route answers 403 `loopback_only`
+// (the memory corpus is the user's most sensitive data and reads
+// carry no bearer) — rebind on loopback to browse. Responses are
+// `Cache-Control: no-store`; the query is never logged.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/memory/records (the `SearchMemoryRecords` operationId).
+func (c *ClientWithResponses) SearchMemoryRecordsWithResponse(ctx context.Context, params *SearchMemoryRecordsParams, reqEditors ...RequestEditorFn) (*SearchMemoryRecordsResponse, error) {
+	rsp, err := c.SearchMemoryRecords(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSearchMemoryRecordsResponse(rsp)
+}
+
+// GetMemoryRecordHistoryWithResponse The revision chain of a memory record
+//
+// Read-only. The chain walked both ways from the anchor through
+// `supersedes` and `superseded_by` — the record's whole correction
+// history, oldest first, superseded records included. Bounded at 20
+// (`truncated` says so). A resource-index record or an unknown id is
+// 404. Loopback-only like every browse route; `Cache-Control: no-store`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/memory/records/{id}/history (the `GetMemoryRecordHistory` operationId).
+func (c *ClientWithResponses) GetMemoryRecordHistoryWithResponse(ctx context.Context, id MemoryRecordId, reqEditors ...RequestEditorFn) (*GetMemoryRecordHistoryResponse, error) {
+	rsp, err := c.GetMemoryRecordHistory(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMemoryRecordHistoryResponse(rsp)
 }
 
 // ListModelsWithResponse Read the daemon's model catalog
@@ -14957,6 +16084,107 @@ func ParseTestIntentAnalysisResponse(rsp *http.Response) (*TestIntentAnalysisRes
 	return response, nil
 }
 
+// ParseSearchKnowledgeEntitiesResponse parses an HTTP response from a SearchKnowledgeEntitiesWithResponse call
+func ParseSearchKnowledgeEntitiesResponse(rsp *http.Response) (*SearchKnowledgeEntitiesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SearchKnowledgeEntitiesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest EntityPage
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest LoopbackOnly
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetKnowledgeEntityResponse parses an HTTP response from a GetKnowledgeEntityWithResponse call
+func ParseGetKnowledgeEntityResponse(rsp *http.Response) (*GetKnowledgeEntityResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetKnowledgeEntityResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Dossier
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest LoopbackOnly
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListKnowledgeTypesResponse parses an HTTP response from a ListKnowledgeTypesWithResponse call
 func ParseListKnowledgeTypesResponse(rsp *http.Response) (*ListKnowledgeTypesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -15321,6 +16549,107 @@ func ParseTestMcpResponse(rsp *http.Response) (*TestMcpResponse, error) {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSearchMemoryRecordsResponse parses an HTTP response from a SearchMemoryRecordsWithResponse call
+func ParseSearchMemoryRecordsResponse(rsp *http.Response) (*SearchMemoryRecordsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SearchMemoryRecordsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RecallHitPage
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest LoopbackOnly
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMemoryRecordHistoryResponse parses an HTTP response from a GetMemoryRecordHistoryWithResponse call
+func ParseGetMemoryRecordHistoryResponse(rsp *http.Response) (*GetMemoryRecordHistoryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMemoryRecordHistoryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MemoryHistoryPage
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest LoopbackOnly
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -16317,6 +17646,13 @@ func ParseSearchSkillMarketplaceResponse(rsp *http.Response) (*SearchSkillMarket
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
 		var dest Error

@@ -242,16 +242,16 @@ func (e IntentAnalysisEffectiveWindowSource) Valid() bool {
 
 // Defines values for IntentAnalysisPayloadApproach.
 const (
-	Graph  IntentAnalysisPayloadApproach = "graph"
-	Simple IntentAnalysisPayloadApproach = "simple"
+	IntentAnalysisPayloadApproachGraph  IntentAnalysisPayloadApproach = "graph"
+	IntentAnalysisPayloadApproachSimple IntentAnalysisPayloadApproach = "simple"
 )
 
 // Valid indicates whether the value is a known member of the IntentAnalysisPayloadApproach enum.
 func (e IntentAnalysisPayloadApproach) Valid() bool {
 	switch e {
-	case Graph:
+	case IntentAnalysisPayloadApproachGraph:
 		return true
-	case Simple:
+	case IntentAnalysisPayloadApproachSimple:
 		return true
 	default:
 		return false
@@ -672,6 +672,78 @@ func (e MemoryEmbeddingsHealthReason) Valid() bool {
 	}
 }
 
+// Defines values for MemoryKind.
+const (
+	Correction      MemoryKind = "correction"
+	Fact            MemoryKind = "fact"
+	Observation     MemoryKind = "observation"
+	Preference      MemoryKind = "preference"
+	Procedure       MemoryKind = "procedure"
+	ResourceAgent   MemoryKind = "resource_agent"
+	ResourceMcpTool MemoryKind = "resource_mcp_tool"
+	ResourceSkill   MemoryKind = "resource_skill"
+)
+
+// Valid indicates whether the value is a known member of the MemoryKind enum.
+func (e MemoryKind) Valid() bool {
+	switch e {
+	case Correction:
+		return true
+	case Fact:
+		return true
+	case Observation:
+		return true
+	case Preference:
+		return true
+	case Procedure:
+		return true
+	case ResourceAgent:
+		return true
+	case ResourceMcpTool:
+		return true
+	case ResourceSkill:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MemoryProvenanceSource.
+const (
+	MemoryProvenanceSourceAgent     MemoryProvenanceSource = "agent"
+	MemoryProvenanceSourceDistiller MemoryProvenanceSource = "distiller"
+)
+
+// Valid indicates whether the value is a known member of the MemoryProvenanceSource enum.
+func (e MemoryProvenanceSource) Valid() bool {
+	switch e {
+	case MemoryProvenanceSourceAgent:
+		return true
+	case MemoryProvenanceSourceDistiller:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MemoryStatus.
+const (
+	Active     MemoryStatus = "active"
+	Superseded MemoryStatus = "superseded"
+)
+
+// Valid indicates whether the value is a known member of the MemoryStatus enum.
+func (e MemoryStatus) Valid() bool {
+	switch e {
+	case Active:
+		return true
+	case Superseded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MessageRole.
 const (
 	MessageRoleAssistant MessageRole = "assistant"
@@ -981,6 +1053,27 @@ const (
 func (e ProviderType) Valid() bool {
 	switch e {
 	case OpenaiCompatible:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecallLane.
+const (
+	RecallLaneGraph   RecallLane = "graph"
+	RecallLaneKeyword RecallLane = "keyword"
+	RecallLaneVector  RecallLane = "vector"
+)
+
+// Valid indicates whether the value is a known member of the RecallLane enum.
+func (e RecallLane) Valid() bool {
+	switch e {
+	case RecallLaneGraph:
+		return true
+	case RecallLaneKeyword:
+		return true
+	case RecallLaneVector:
 		return true
 	default:
 		return false
@@ -1897,6 +1990,38 @@ type DistillationSettings struct {
 	Provider *string `json:"provider,omitempty"`
 }
 
+// Dossier defines model for Dossier.
+type Dossier struct {
+	Entity       *Entity  `json:"entity,omitempty"`
+	Neighborhood Subgraph `json:"neighborhood"`
+	Records      struct {
+		Items []MemoryRecord `json:"items"`
+	} `json:"records"`
+	Subject *string `json:"subject,omitempty"`
+}
+
+// Entity defines model for Entity.
+type Entity struct {
+	Aliases         *[]string  `json:"aliases,omitempty"`
+	Confidence      float64    `json:"confidence"`
+	Id              string     `json:"id"`
+	LastMentionedAt *time.Time `json:"last_mentioned_at,omitempty"`
+	MentionCount    int64      `json:"mention_count"`
+	Name            string     `json:"name"`
+	NormalizedName  string     `json:"normalized_name"`
+
+	// OntologyType The precise registry key (empty = the root).
+	OntologyType *string `json:"ontology_type,omitempty"`
+
+	// Type A coarse root (one of the seven).
+	Type string `json:"type"`
+}
+
+// EntityPage defines model for EntityPage.
+type EntityPage struct {
+	Items []Entity `json:"items"`
+}
+
 // Error defines model for Error.
 type Error struct {
 	Code      string `json:"code"`
@@ -2358,6 +2483,50 @@ type MemoryHealth struct {
 	Embeddings MemoryEmbeddingsHealth `json:"embeddings"`
 }
 
+// MemoryHistoryPage defines model for MemoryHistoryPage.
+type MemoryHistoryPage struct {
+	// Items The chain, oldest first.
+	Items     []MemoryRecord `json:"items"`
+	Truncated bool           `json:"truncated"`
+}
+
+// MemoryKind defines model for MemoryKind.
+type MemoryKind string
+
+// MemoryProvenance defines model for MemoryProvenance.
+type MemoryProvenance struct {
+	AgentId     *string                `json:"agent_id,omitempty"`
+	ExecutionId *string                `json:"execution_id,omitempty"`
+	MessageSeq  *int64                 `json:"message_seq,omitempty"`
+	SessionId   *string                `json:"session_id,omitempty"`
+	Source      MemoryProvenanceSource `json:"source"`
+}
+
+// MemoryProvenanceSource defines model for MemoryProvenance.Source.
+type MemoryProvenanceSource string
+
+// MemoryRecord defines model for MemoryRecord.
+type MemoryRecord struct {
+	Confidence      float64          `json:"confidence"`
+	Content         string           `json:"content"`
+	CreatedAt       time.Time        `json:"created_at"`
+	Entities        *[]string        `json:"entities,omitempty"`
+	Id              string           `json:"id"`
+	Kind            MemoryKind       `json:"kind"`
+	LastConfirmedAt *time.Time       `json:"last_confirmed_at,omitempty"`
+	MentionCount    int64            `json:"mention_count"`
+	Provenance      MemoryProvenance `json:"provenance"`
+	Status          MemoryStatus     `json:"status"`
+	Subject         string           `json:"subject"`
+	SupersededBy    *string          `json:"superseded_by,omitempty"`
+	Supersedes      *string          `json:"supersedes,omitempty"`
+	Tags            *[]string        `json:"tags,omitempty"`
+	UpdatedAt       time.Time        `json:"updated_at"`
+}
+
+// MemoryStatus defines model for MemoryStatus.
+type MemoryStatus string
+
 // Message defines model for Message.
 type Message struct {
 	Content string      `json:"content"`
@@ -2597,6 +2766,21 @@ type ProviderUpdate struct {
 	Name       *string          `json:"name,omitempty"`
 }
 
+// RecallHit defines model for RecallHit.
+type RecallHit struct {
+	Lanes  []RecallLane `json:"lanes"`
+	Record MemoryRecord `json:"record"`
+	Score  float64      `json:"score"`
+}
+
+// RecallHitPage defines model for RecallHitPage.
+type RecallHitPage struct {
+	Items []RecallHit `json:"items"`
+}
+
+// RecallLane defines model for RecallLane.
+type RecallLane string
+
 // RegistryLoadError defines model for RegistryLoadError.
 type RegistryLoadError struct {
 	Kind    RegistryLoadErrorKind `json:"kind"`
@@ -2606,6 +2790,17 @@ type RegistryLoadError struct {
 
 // RegistryLoadErrorKind defines model for RegistryLoadError.Kind.
 type RegistryLoadErrorKind string
+
+// Relationship defines model for Relationship.
+type Relationship struct {
+	Confidence float64           `json:"confidence"`
+	CreatedAt  *time.Time        `json:"created_at,omitempty"`
+	From       string            `json:"from"`
+	Id         string            `json:"id"`
+	Provenance *MemoryProvenance `json:"provenance,omitempty"`
+	To         string            `json:"to"`
+	Type       string            `json:"type"`
+}
 
 // ReplayDone defines model for ReplayDone.
 type ReplayDone struct {
@@ -2935,6 +3130,12 @@ type SkillUpdate struct {
 	Name *string `json:"name,omitempty"`
 }
 
+// Subgraph defines model for Subgraph.
+type Subgraph struct {
+	Entities      []Entity       `json:"entities"`
+	Relationships []Relationship `json:"relationships"`
+}
+
 // TimelineEvent defines model for TimelineEvent.
 type TimelineEvent struct {
 	// Agent The ACTING agent — `root`, a named root agent, the delegated sub-agent's name, or `intent-analyst`. Carried on every frame, replayed or live.
@@ -3159,11 +3360,17 @@ type WardSummary struct {
 // WardSummaryLintStatus defines model for WardSummary.LintStatus.
 type WardSummaryLintStatus string
 
+// EntityId defines model for EntityId.
+type EntityId = string
+
 // KnowledgeTypeId defines model for KnowledgeTypeId.
 type KnowledgeTypeId = string
 
 // McpName defines model for McpName.
 type McpName = Id
+
+// MemoryRecordId defines model for MemoryRecordId.
+type MemoryRecordId = string
 
 // ProviderName defines model for ProviderName.
 type ProviderName = Id
@@ -3182,6 +3389,9 @@ type Conflict = Error
 
 // InternalError defines model for InternalError.
 type InternalError = Error
+
+// LoopbackOnly defines model for LoopbackOnly.
+type LoopbackOnly = Error
 
 // NotFound defines model for NotFound.
 type NotFound = Error
@@ -3224,6 +3434,24 @@ type SyncChatMessagesParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// SearchKnowledgeEntitiesParams defines parameters for SearchKnowledgeEntities.
+type SearchKnowledgeEntitiesParams struct {
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Type A coarse root (one of the seven).
+	Type *string `form:"type,omitempty" json:"type,omitempty"`
+
+	// OntologyType A precise registry key; accepted descendants included.
+	OntologyType *string `form:"ontology_type,omitempty" json:"ontology_type,omitempty"`
+	Limit        *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetKnowledgeEntityParams defines parameters for GetKnowledgeEntity.
+type GetKnowledgeEntityParams struct {
+	Depth *int `form:"depth,omitempty" json:"depth,omitempty"`
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListKnowledgeTypesParams defines parameters for ListKnowledgeTypes.
 type ListKnowledgeTypesParams struct {
 	Kind   *ListKnowledgeTypesParamsKind   `form:"kind,omitempty" json:"kind,omitempty"`
@@ -3241,6 +3469,25 @@ type ListKnowledgeTypesParamsKind string
 
 // ListKnowledgeTypesParamsStatus defines parameters for ListKnowledgeTypes.
 type ListKnowledgeTypesParamsStatus string
+
+// SearchMemoryRecordsParams defines parameters for SearchMemoryRecords.
+type SearchMemoryRecordsParams struct {
+	// Q The query, trimmed and non-blank.
+	Q string `form:"q" json:"q"`
+
+	// Kinds Comma-separated record kinds to keep.
+	Kinds *string `form:"kinds,omitempty" json:"kinds,omitempty"`
+
+	// Tags Comma-separated tags to keep.
+	Tags     *string    `form:"tags,omitempty" json:"tags,omitempty"`
+	Subject  *string    `form:"subject,omitempty" json:"subject,omitempty"`
+	EntityId *string    `form:"entity_id,omitempty" json:"entity_id,omitempty"`
+	Since    *time.Time `form:"since,omitempty" json:"since,omitempty"`
+	Until    *time.Time `form:"until,omitempty" json:"until,omitempty"`
+
+	// Limit Top-N, 1–100 (default 10).
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
 
 // ListSessionsParams defines parameters for ListSessions.
 type ListSessionsParams struct {
@@ -3490,6 +3737,12 @@ type ServerInterface interface {
 	// TestIntentAnalysis Run one real analysis for a goal and report its decision and cost
 	// (POST /api/intent-analysis/test)
 	TestIntentAnalysis(w http.ResponseWriter, r *http.Request)
+	// SearchKnowledgeEntities Search or browse knowledge entities
+	// (GET /api/knowledge/entities)
+	SearchKnowledgeEntities(w http.ResponseWriter, r *http.Request, params SearchKnowledgeEntitiesParams)
+	// GetKnowledgeEntity One entity with its records and neighbourhood (the dossier)
+	// (GET /api/knowledge/entities/{id})
+	GetKnowledgeEntity(w http.ResponseWriter, r *http.Request, id EntityId, params GetKnowledgeEntityParams)
 	// ListKnowledgeTypes The ontology registry — its types with definitions, parents, status, support and usage
 	// (GET /api/knowledge/types)
 	ListKnowledgeTypes(w http.ResponseWriter, r *http.Request, params ListKnowledgeTypesParams)
@@ -3517,6 +3770,12 @@ type ServerInterface interface {
 	// TestMcp Probe an MCP server's declared transports
 	// (POST /api/mcps/{name}/test)
 	TestMcp(w http.ResponseWriter, r *http.Request, name McpName)
+	// SearchMemoryRecords Search memory records (the agent's hybrid recall)
+	// (GET /api/memory/records)
+	SearchMemoryRecords(w http.ResponseWriter, r *http.Request, params SearchMemoryRecordsParams)
+	// GetMemoryRecordHistory The revision chain of a memory record
+	// (GET /api/memory/records/{id}/history)
+	GetMemoryRecordHistory(w http.ResponseWriter, r *http.Request, id MemoryRecordId)
 	// ListModels Read the daemon's model catalog
 	// (GET /api/models)
 	ListModels(w http.ResponseWriter, r *http.Request)
@@ -3712,6 +3971,18 @@ func (_ Unimplemented) TestIntentAnalysis(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// SearchKnowledgeEntities Search or browse knowledge entities
+// (GET /api/knowledge/entities)
+func (_ Unimplemented) SearchKnowledgeEntities(w http.ResponseWriter, r *http.Request, params SearchKnowledgeEntitiesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetKnowledgeEntity One entity with its records and neighbourhood (the dossier)
+// (GET /api/knowledge/entities/{id})
+func (_ Unimplemented) GetKnowledgeEntity(w http.ResponseWriter, r *http.Request, id EntityId, params GetKnowledgeEntityParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListKnowledgeTypes The ontology registry — its types with definitions, parents, status, support and usage
 // (GET /api/knowledge/types)
 func (_ Unimplemented) ListKnowledgeTypes(w http.ResponseWriter, r *http.Request, params ListKnowledgeTypesParams) {
@@ -3763,6 +4034,18 @@ func (_ Unimplemented) UpdateMcp(w http.ResponseWriter, r *http.Request, name Mc
 // TestMcp Probe an MCP server's declared transports
 // (POST /api/mcps/{name}/test)
 func (_ Unimplemented) TestMcp(w http.ResponseWriter, r *http.Request, name McpName) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SearchMemoryRecords Search memory records (the agent's hybrid recall)
+// (GET /api/memory/records)
+func (_ Unimplemented) SearchMemoryRecords(w http.ResponseWriter, r *http.Request, params SearchMemoryRecordsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMemoryRecordHistory The revision chain of a memory record
+// (GET /api/memory/records/{id}/history)
+func (_ Unimplemented) GetMemoryRecordHistory(w http.ResponseWriter, r *http.Request, id MemoryRecordId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4254,6 +4537,133 @@ func (siw *ServerInterfaceWrapper) TestIntentAnalysis(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// SearchKnowledgeEntities operation middleware
+func (siw *ServerInterfaceWrapper) SearchKnowledgeEntities(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchKnowledgeEntitiesParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "type", r.URL.Query(), &params.Type, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "type"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "type", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "ontology_type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ontology_type", r.URL.Query(), &params.OntologyType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ontology_type"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ontology_type", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchKnowledgeEntities(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetKnowledgeEntity operation middleware
+func (siw *ServerInterfaceWrapper) GetKnowledgeEntity(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id EntityId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetKnowledgeEntityParams
+
+	// ------------- Optional query parameter "depth" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "depth", r.URL.Query(), &params.Depth, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "depth"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "depth", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetKnowledgeEntity(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListKnowledgeTypes operation middleware
 func (siw *ServerInterfaceWrapper) ListKnowledgeTypes(w http.ResponseWriter, r *http.Request) {
 
@@ -4489,6 +4899,156 @@ func (siw *ServerInterfaceWrapper) TestMcp(w http.ResponseWriter, r *http.Reques
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.TestMcp(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SearchMemoryRecords operation middleware
+func (siw *ServerInterfaceWrapper) SearchMemoryRecords(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchMemoryRecordsParams
+
+	// ------------- Required query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kinds" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kinds", r.URL.Query(), &params.Kinds, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kinds"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kinds", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "tags" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tags", r.URL.Query(), &params.Tags, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tags"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tags", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "subject" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "subject", r.URL.Query(), &params.Subject, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "subject"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subject", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "entity_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "entity_id", r.URL.Query(), &params.EntityId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "entity_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "entity_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "since" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "since", r.URL.Query(), &params.Since, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "since"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "since", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "until" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "until", r.URL.Query(), &params.Until, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "until"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "until", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchMemoryRecords(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMemoryRecordHistory operation middleware
+func (siw *ServerInterfaceWrapper) GetMemoryRecordHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id MemoryRecordId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMemoryRecordHistory(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5447,6 +6007,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/api/knowledge/types/{id}", wrapper.DecideKnowledgeType)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/memory/records", wrapper.SearchMemoryRecords)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/memory/records/{id}/history", wrapper.GetMemoryRecordHistory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/knowledge/entities", wrapper.SearchKnowledgeEntities)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/knowledge/entities/{id}", wrapper.GetKnowledgeEntity)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/admin/shutdown", wrapper.ShutdownDaemon)

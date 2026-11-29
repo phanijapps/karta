@@ -50,6 +50,7 @@ var version = "dev"
 
 func main() {
 	homeFlag := flag.String("home", "", "z-Bot home root (default ~/.zbot; ZBOT_HOME also honored)")
+	seedFlag := flag.String("seed-memory", "", "write a fixture seed (JSON: sessions with observations, entities, relationships) through the real distillation path into a FRESH home's alaya and exit — conformance fixtures only")
 	setupFlag := flag.Bool("setup", false, "run the one-time setup (the embedding runtime and model under the home) and exit — the daemon itself never downloads")
 	flag.Parse()
 
@@ -65,12 +66,12 @@ func main() {
 		return
 	}
 
-	if err := run(ctx, *homeFlag); err != nil {
+	if err := run(ctx, *homeFlag, *seedFlag); err != nil {
 		log.Fatalf("zbotd: %v", err)
 	}
 }
 
-func run(ctx context.Context, homeFlag string) error {
+func run(ctx context.Context, homeFlag, seedPath string) error {
 	// A cancellable child: SIGTERM cancels the parent, the admin shutdown
 	// cancels this one — the scheduler, the distiller and the watcher see
 	// the same cancellation either way.
@@ -154,6 +155,13 @@ func run(ctx context.Context, homeFlag string) error {
 		return fmt.Errorf("alaya: %w", err)
 	}
 	defer func() { _ = alayaSys.Close() }()
+	if seedPath != "" { // the conformance fixture's memory seed, then exit (memory-browse)
+		if err := seedMemory(ctx, alayaSys, alayaDir, seedPath); err != nil {
+			return err
+		}
+		log.Printf("zbotd: --seed-memory: seeded %s from %s", alayaDir, seedPath)
+		return nil
+	}
 	// Agent tool plane: builtin tools + the seven alaya tools
 	// (memory/knowledge), merged — the add-chitta-engine-tools change (archived; the capability is Alaya).
 	alayaTools := alayaSys.ToolProvider(domain.AlayaHostContext{Source: domain.SourceAgent, AgentID: "root"})
@@ -296,9 +304,7 @@ func run(ctx context.Context, homeFlag string) error {
 	// An operator-selected non-loopback bind adapts the request guard
 	// (Host enforcement is a loopback-posture defense; see guard.go).
 	if bindHost, _, err := net.SplitHostPort(cfg.Server.Address); err == nil {
-		ip := net.ParseIP(bindHost)
-		exposed := bindHost == "0.0.0.0" || bindHost == "::" || (ip != nil && !ip.IsLoopback())
-		server.SetExposedBind(exposed)
+		server.SetExposedBind(exposedBindFor(bindHost))
 	}
 
 	// Scheduler: cron-fired goal runs over the registry + engine —
@@ -308,7 +314,8 @@ func run(ctx context.Context, homeFlag string) error {
 	daemonSrv := server.New(provStore, providers.NewClient(), catalog, chatSvc, runEngine, bus, db, reg, mcpclient.GoSDKProber{}, sched, wardVault, version)
 	// health's memory.embeddings (memory-recall-embeddings D-E1).
 	daemonSrv.SetMemoryStatus(memoryStatusProvider(alayaSys, embedStatus))
-	daemonSrv.SetOntologyService(alayaSys) // the knowledge types surface (knowledge-ontology D-O10)
+	daemonSrv.SetOntologyService(alayaSys)          // the knowledge types surface (knowledge-ontology D-O10)
+	daemonSrv.SetAlayaReader(alayaReader{alayaSys}) // the memory browse surface (memory-browse)
 	// The OpenAI-compatible channel's optional bearer guard
 	// (server.api_token; empty = loopback posture).
 	daemonSrv.SetHome(home) // --home reaches every file the server writes (daemon-parity-2 D-N1)
@@ -466,4 +473,36 @@ func analysisWindow(store *providers.Store, catalog *providers.Catalog) func(pro
 		window, source := providers.ResolveWindow(catalog.ModelOrID(provider, model), store.Limits())
 		return window, domain.IntentWindowSource(source)
 	}
+}
+
+// alayaReader adapts the system to the server's narrow AlayaReader: the
+// browse reads (the agent's, minus the daemon-internal kinds).
+type alayaReader struct{ sys *alaya.System }
+
+func (a alayaReader) Recall(ctx context.Context, req domain.RecallRequest) (domain.Page[domain.RecallHit], error) {
+	return a.sys.BrowseRecall(ctx, req)
+}
+
+func (a alayaReader) History(ctx context.Context, id string) ([]domain.MemoryRecord, bool, bool, error) {
+	return a.sys.BrowseHistory(ctx, id)
+}
+
+func (a alayaReader) FindEntities(ctx context.Context, req domain.EntitySearchRequest) (domain.Page[domain.Entity], error) {
+	return a.sys.FindEntities(ctx, req)
+}
+
+func (a alayaReader) About(ctx context.Context, req domain.ExploreRequest) (domain.Dossier, error) {
+	return a.sys.BrowseAbout(ctx, req)
+}
+
+// exposedBindFor reports whether a bind host puts the daemon beyond the
+// loopback: a wildcard ("0.0.0.0", "::") — INCLUDING the empty host of
+// ":port", which listens on every interface — or any non-loopback IP
+// (memory-browse G1b: the empty host was read as loopback).
+func exposedBindFor(host string) bool {
+	if host == "" || host == "0.0.0.0" || host == "::" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && !ip.IsLoopback()
 }
