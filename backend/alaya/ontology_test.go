@@ -301,6 +301,27 @@ func TestReacceptanceKeepsTheHierarchy(t *testing.T) {
 	if _, err := s.DecideOntologyType(ctx, "entity:modal_editor", domain.DecisionAccept, lookup(s, "entity:modal_editor").Revision, "test"); err != nil {
 		t.Fatalf("with its parent accepted, the child returns: %v", err)
 	}
+	// a legacy row with a DISTINCT key whose canonical NAME is an accepted
+	// type's name collides through the shared rule (the resolver matches names)
+	// (the store sets Name = Key on insert — a distinct canonical name exists
+	// only after a rename, slice 3; the fake carries one here for the rule)
+	if f, ok := s.store.(*fakeDriver); ok {
+		f.mu.Lock()
+		o := f.ontologyLocked()
+		o.types["entity:org_group"] = &domain.OntologyType{ID: "entity:org_group", Kind: domain.KindEntity, Key: "org_group", Name: "Organization", Definition: "x", ParentKey: "other", Status: domain.TypeRetired, Origin: domain.OriginLegacy, Revision: 1}
+		f.mu.Unlock()
+	} else if err := s.store.InsertProposedType(ctx, domain.OntologyType{ID: "entity:org_group", Kind: domain.KindEntity, Key: "org_group", Definition: "x", ParentKey: "other"}); err != nil {
+		t.Fatal(err)
+	} else if err := s.store.SetOntologyStatus(ctx, "entity:org_group", domain.TypeRetired, domain.OriginLegacy, ""); err != nil {
+		t.Fatal(err)
+	}
+	rr = nil
+	_, err = s.DecideOntologyType(ctx, "entity:org_group", domain.DecisionAccept, lookup(s, "entity:org_group").Revision, "test")
+	if _, isFake := s.store.(*fakeDriver); isFake && (!errors.As(err, &rr) || rr.Code != ReasonNameCollision) {
+		t.Fatalf("a canonical-name collision is refused with the typed code: %v", err)
+	} else if !isFake && err != nil {
+		t.Fatalf("on the real store Name = Key, so nothing collides: %v", err)
+	}
 	// a verbatim legacy key `org` would shadow the seed alias `org`
 	// a legacy row as the migration writes it (retired, legacy) — through the interface, on either driver
 	if err := s.store.InsertProposedType(ctx, domain.OntologyType{ID: "entity:org", Kind: domain.KindEntity, Key: "org", Definition: "A group.", ParentKey: "other"}); err != nil {
@@ -478,6 +499,16 @@ func TestProposalOrderIsTotal(t *testing.T) {
 	_, props, _ := s.GetOntologyType(ctx, "entity:editor")
 	if len(props) != 2 || !strings.HasPrefix(props[0].SessionID, "sess-a") || !strings.HasPrefix(props[1].SessionID, "sess-b") { // session ids carry a run suffix; the order is lexical on the whole id
 		t.Fatalf("ordered by session id at an equal stamp: %+v", props)
+	}
+	// the comparator itself, pinned both ways (a two-row map can pass by chance)
+	x := domain.TypeProposal{SessionID: "b", CreatedAt: time.Unix(0, 0).UTC()}
+	y := domain.TypeProposal{SessionID: "a", CreatedAt: time.Unix(0, 0).UTC()}
+	if !proposalLess(y, x) || proposalLess(x, y) {
+		t.Fatal("an equal stamp orders by session id")
+	}
+	x.CreatedAt = time.Unix(1, 0).UTC()
+	if !proposalLess(y, x) || proposalLess(x, y) {
+		t.Fatal("an earlier stamp orders first")
 	}
 }
 

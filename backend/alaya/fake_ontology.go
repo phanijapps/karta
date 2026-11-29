@@ -3,12 +3,11 @@ package alaya
 import (
 	"context"
 	"sort"
-	"strings"
 	"time"
+	"zbot/backend/internal/typeref"
 
 	"zbot/backend/alaya/internal/ladybug"
 	"zbot/backend/internal/domain"
-	"zbot/backend/internal/textutil"
 )
 
 // The fake driver's ontology registry: the same rows the LadybugDB
@@ -85,15 +84,17 @@ func (f *fakeDriver) GetOntologyType(ctx context.Context, id string) (domain.Ont
 			props = append(props, *p)
 		}
 	}
-	// the same total order as the real driver: created_at, then session_id
-	// (the map's iteration order is random — never relied upon)
-	sort.Slice(props, func(i, j int) bool {
-		if !props[i].CreatedAt.Equal(props[j].CreatedAt) {
-			return props[i].CreatedAt.Before(props[j].CreatedAt)
-		}
-		return props[i].SessionID < props[j].SessionID
-	})
+	sort.Slice(props, func(i, j int) bool { return proposalLess(props[i], props[j]) }) // the real driver's ORDER BY created_at, session_id (the map's order is random — never relied upon)
 	return cp, props, true, nil
+}
+
+// proposalLess is the proposal order: created_at, then session_id — a
+// total order, the real driver's ORDER BY.
+func proposalLess(a, b domain.TypeProposal) bool {
+	if !a.CreatedAt.Equal(b.CreatedAt) {
+		return a.CreatedAt.Before(b.CreatedAt)
+	}
+	return a.SessionID < b.SessionID
 }
 
 func (f *fakeDriver) ResolveOntologyType(ctx context.Context, kind domain.OntologyKind, nameOrAlias string) (domain.OntologyType, bool, error) {
@@ -104,21 +105,13 @@ func (f *fakeDriver) ResolveOntologyType(ctx context.Context, kind domain.Ontolo
 
 // resolveOntologyTypeLocked is ResolveOntologyType for a transaction body.
 func (f *fakeDriver) resolveOntologyTypeLocked(kind domain.OntologyKind, nameOrAlias string) (domain.OntologyType, bool, error) {
-	n := strings.ToLower(textutil.NormalizeText(nameOrAlias))
+	n := typeref.Normalize(nameOrAlias)
 	if n == "" {
 		return domain.OntologyType{}, false, nil
 	}
 	for _, t := range f.ontologyLocked().types {
-		if t.Kind != kind || t.Status != domain.TypeAccepted {
-			continue
-		}
-		if t.Key == n || strings.EqualFold(textutil.NormalizeText(t.Name), n) {
+		if t.Kind == kind && t.Status == domain.TypeAccepted && typeref.Matches(n, t.Key, t.Name, t.Aliases) {
 			return *t, true, nil
-		}
-		for _, a := range t.Aliases {
-			if strings.EqualFold(textutil.NormalizeText(a), n) {
-				return *t, true, nil
-			}
 		}
 	}
 	return domain.OntologyType{}, false, nil

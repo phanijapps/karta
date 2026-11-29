@@ -64,6 +64,10 @@
   precise types/affected ids on secondary reads; clean code + honest
   docs/checkboxes (the legacy definition now promises only what the
   service does — and the service accepts a retired name).
+- G2e (confirmation on the G2d fold-in, gpt-6.2-sol): **ready for
+  sign-off** — no P0/P1; 4 P2s folded (the resolver's rule shared from
+  `internal/typeref`; the collision scan over the whole accepted set; the
+  comparator pinned; the list probe that catches the old encoding).
 - G2d (confirmation on the G2c fold-in, gpt-6.2-sol): 1 P1 / 3 P2 →
   folded: the highest marker refuses, the SURVIVING marker selects the
   migration (a stale legacy marker could have skipped the v5 step on a v4
@@ -88,7 +92,7 @@
 - `CONTRACT_CHANGE=1 task verify` **exit 0** after the final edit (stack
   stopped): gates OK (1.1, 5.3, 5.5, 5.7), codegen zero drift (the 403 and
   the two acceptance codes in both clients), lint 0, `go test -race
-  ./...` green, budget **29.2 s of 32**, conformance green (incl.
+  ./...` green, budget **29.1 s of 32**, conformance green (incl.
   `knowledge.types` on both clients), svelte-check 0 errors, Playwright
   **187**, the frontend build.
 - `task test:alaya:ladybug`: green (alaya 125 s, ladybug 13 s under

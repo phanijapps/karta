@@ -2,10 +2,9 @@ package alaya
 
 import (
 	"context"
-	"slices"
 	"strconv"
 	"strings"
-	"zbot/backend/internal/textutil"
+	"zbot/backend/internal/typeref"
 
 	"zbot/backend/internal/domain"
 )
@@ -304,8 +303,8 @@ func (s *System) checkAcceptableLocked(ctx context.Context, drv driver, t *domai
 			}
 		}
 	}
-	names := typeRefs(t.Key, t.Name, t.Aliases)
-	page, err := drv.ListOntologyTypes(ctx, string(t.Kind), string(domain.TypeAccepted), 1000, "")
+	refs := typeRefs(t.Key, t.Name, t.Aliases)                                                                        // blanks excluded, as the resolver excludes them
+	page, err := drv.ListOntologyTypes(ctx, string(t.Kind), string(domain.TypeAccepted), domain.MaxAcceptedTypes, "") // the whole accepted set (the drivers clamp above the cap)
 	if err != nil {
 		return err
 	}
@@ -313,8 +312,8 @@ func (s *System) checkAcceptableLocked(ctx context.Context, drv driver, t *domai
 		if o.ID == t.ID {
 			continue
 		}
-		for _, n := range names {
-			if slices.Contains(typeRefs(o.Key, o.Name, o.Aliases), n) { // the resolver's rule: key, canonical name, aliases — same normalization
+		for _, n := range refs {
+			if typeref.Matches(n, o.Key, o.Name, o.Aliases) { // THE resolver's rule (domain.TypeRefMatches)
 				return &OntologyRefusal{Code: ReasonNameCollision, CurrentRevision: t.Revision,
 					Message: "cannot accept " + t.ID + ": " + strconv.Quote(n) + " is already the key, name or alias of accepted " + o.ID}
 			}
@@ -324,14 +323,18 @@ func (s *System) checkAcceptableLocked(ctx context.Context, drv driver, t *domai
 }
 
 // typeRefs is the resolver's view of a type: its key, canonical name and
-// aliases, each normalized and lower-cased exactly as ResolveOntologyType
-// compares (one matching rule, shared with the drivers).
+// aliases as references (normalized, lower-cased; blanks excluded).
 func typeRefs(key, name string, aliases []string) []string {
-	out := []string{typeRef(key), typeRef(name)}
+	var out []string
+	for _, r := range []string{key, name} {
+		if n := typeref.Normalize(r); n != "" {
+			out = append(out, n)
+		}
+	}
 	for _, a := range aliases {
-		out = append(out, typeRef(a))
+		if n := typeref.Normalize(a); n != "" {
+			out = append(out, n)
+		}
 	}
 	return out
 }
-
-func typeRef(s string) string { return strings.ToLower(textutil.NormalizeText(s)) }

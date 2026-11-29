@@ -162,3 +162,14 @@ groups — folded in.
 | 2 | P2 | Collision parity: canonical `Name` omitted; lower/trim instead of the resolver's normalization | **Taken**: `typeRefs(key, name, aliases)` with the resolver's exact rule (NFC + whitespace normalization, lower-cased); a canonical-name collision test (`Organization` vs the seed's name) |
 | 3 | P2 | The cap count parsed refusal prose | **Taken**: a structured `Capped` verdict; the test sends a duplicate (never counted) and a bad-parent proposal whose text contains the phrase (never counted): the aggregate names the two distinct entries |
 | 4 | P2 | Proof gaps: no formerly ambiguous list pair in the mutation check; the two-row order test could pass by chance; PATCH tests lacked a complete wrong-ID row and an unknown 409 code | **Taken**: `['x','y']` vs `['x|y']` must hash differently (the probes run through raw connections — a second connection can read an older snapshot than a live writer, recorded in the driver's AGENTS); the comparator `proposalLess` pinned both ways; both PATCH fixtures added. Still deferred: the `Distilled` lock-entry regression test |
+
+## G2e — confirmation review of the G2d fold-in (zbot-reviewer on gpt-6.2-sol, read-only, 2026-11-30)
+
+Verdict **"ready for sign-off"** — no P0/P1; 4 P2s, all folded:
+
+| # | Sev | Finding | Disposition |
+|---|---|---|---|
+| 1 | P2 | Collision parity not exact: blanks compared, keys normalized instead of verbatim, `EqualFold` vs lower-casing (`σ`/`ς`); the canonical-name fixture was absent | **Taken**: ONE rule in a new leaf package `internal/typeref` (`NormalizeTypeRef`, `TypeRefMatches`) used by the service's collision check AND both drivers' resolvers (domain stays stdlib-pure; textutil stays one function); blanks excluded; the fake carries a distinct canonical name for the fixture (the store sets Name = Key until rename, slice 3 — the real-driver branch asserts no collision) |
+| 2 | P2 | The collision scan's limit 1000 fell back to 100, below the accepted cap of 128 | **Taken**: `domain.MaxAcceptedTypes` |
+| 3 | P2 | The comparator was still inline; the two-row order test could pass by chance | **Taken**: `proposalLess` extracted and pinned both ways (equal stamps → session id; earlier stamp first) |
+| 4 | P2 | The list probe did not catch the old encoding (`[x y]` was the ambiguity) | **Taken**: `['x','y']` vs `['x y']` must hash differently |

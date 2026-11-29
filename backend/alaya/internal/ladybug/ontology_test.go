@@ -313,10 +313,10 @@ func TestOntologyOperatorCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rawMut("MATCH (e:Entity {id: 'ent_probe'}) SET e.aliases = ['x|y']")
+	rawMut("MATCH (e:Entity {id: 'ent_probe'}) SET e.aliases = ['x y']") // the old encoder wrote both as [x y]
 	listB, err := graphDigest(ctx, clone)
 	if err != nil || listA.digest == "" || listA.digest == listB.digest {
-		t.Fatalf("['x','y'] and ['x|y'] must hash differently: %v", err)
+		t.Fatalf("['x','y'] and ['x y'] must hash differently: %v", err)
 	}
 }
 

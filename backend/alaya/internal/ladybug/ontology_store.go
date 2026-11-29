@@ -8,9 +8,9 @@ import (
 	"context"
 	"strings"
 	"time"
+	"zbot/backend/internal/typeref"
 
 	"zbot/backend/internal/domain"
-	"zbot/backend/internal/textutil"
 )
 
 // ontologyRoots seeds the registry: the seven entity roots and the ten
@@ -305,7 +305,7 @@ func (d *Driver) ResolveOntologyType(ctx context.Context, kind domain.OntologyKi
 
 // resolveOntologyTypeLocked is ResolveOntologyType for a transaction body.
 func (d *Driver) resolveOntologyTypeLocked(ctx context.Context, kind domain.OntologyKind, nameOrAlias string) (domain.OntologyType, bool, error) {
-	n := strings.ToLower(textutil.NormalizeText(nameOrAlias))
+	n := typeref.Normalize(nameOrAlias)
 	if n == "" {
 		return domain.OntologyType{}, false, nil
 	}
@@ -316,13 +316,8 @@ func (d *Driver) resolveOntologyTypeLocked(ctx context.Context, kind domain.Onto
 	}
 	for _, row := range rows {
 		t := rowToOntologyType(row)
-		if t.Key == n || strings.EqualFold(textutil.NormalizeText(t.Name), n) {
+		if typeref.Matches(n, t.Key, t.Name, t.Aliases) {
 			return t, true, nil
-		}
-		for _, a := range t.Aliases {
-			if strings.EqualFold(textutil.NormalizeText(a), n) {
-				return t, true, nil
-			}
 		}
 	}
 	return domain.OntologyType{}, false, nil

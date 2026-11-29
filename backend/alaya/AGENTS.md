@@ -138,7 +138,8 @@ gates recall-affecting changes with nDCG@10/MRR@10 floors.
   retired/legacy name the operator has reviewed (the legacy definition
   promises it) — after revalidating the result: every ancestor accepted
   (`ancestor_not_accepted`), no key/name/alias collision with an accepted
-  type of the same kind (`name_collision`) — typed refusals (409s);
+  type of the same kind under THE resolver's rule (`internal/typeref`;
+  `name_collision`) — typed refusals (409s);
   retire to an accepted non-seed type without live children. The accepted-cap block is persisted as a proposal row with
   `session_id = accepted_limit` — sticky, so a later vote cannot
   auto-promote a blocked candidate; the operator decides.
