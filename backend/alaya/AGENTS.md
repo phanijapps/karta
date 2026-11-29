@@ -12,9 +12,9 @@ alaya never reads or writes it).
 
 - Implements `domain.MemoryStore` + `domain.KnowledgeGraph` (kernel seams
   in `internal/domain/memory.go`).
-- Exposes the seven agent tools (`memory_remember`, `memory_recall`,
+- Exposes the eight agent tools (`memory_remember`, `memory_recall`,
   `memory_revise`, `memory_history`, `knowledge_connect`,
-  `knowledge_find_entities`, `knowledge_about`) through one
+  `knowledge_find_entities`, `knowledge_about`, `knowledge_schema`) through one
   `Dispatch(ctx, tool, args, hostctx)` — transport-neutral (identical
   schemas in-process and over MCP later).
 - Evidence-aware writes: contribution-identity idempotency, converging
@@ -38,7 +38,7 @@ alaya never reads or writes it).
 
 ## Agent tool plane
 
-`System.ToolProvider(fallback)` exposes the seven tools on the kernel
+`System.ToolProvider(fallback)` exposes the eight tools on the kernel
 `tools.Provider` seam (`engine.go`); `alaya.HostContextKey` is how a
 caller stamps session/execution/agent identity into the call context —
 missing fields fall back to the configured default (source: agent,
@@ -106,12 +106,28 @@ gates recall-affecting changes with nDCG@10/MRR@10 floors.
   accepted cap (128; 64 pending); the operator's accept/retire carry
   typed refusals (`*OntologyRefusal`).
 - **The distiller's single transaction** (`apply.go` + the driver's
-  `ApplyDistillation`): `prepareDistillation` does everything with reads
-  (an undeclared type is a `*domain.UndeclaredTypes` BEFORE any write;
-  observations prepared with an overlay of the entities about to exist),
-  the batch carries the registry writes, and the driver commits votes →
-  entities → observations → relationships (a dangling endpoint fails the
-  batch) → the marker, whole or not at all; ONE outcome event.
+  `ApplyDistillation`): `s.mu` is held through preparation AND the driver
+  commit (the event is published after the unlock — no decision can move
+  the registry underneath a batch). `prepareDistillationLocked` does
+  everything with reads (an undeclared type is a `*domain.UndeclaredTypes`
+  BEFORE any write; observations prepared with an overlay of the entities
+  about to exist); the batch carries the registry writes; the driver
+  commits votes → accepted types → entities → observations →
+  relationships → the marker in ONE transaction (a dangling endpoint
+  fails the batch and the real driver rolls back). Every refused, capped,
+  omitted or skipped item is reported in the outcome's `Proposals` lines
+  and the worker logs them; `affected_ids` are the committed record and
+  entity ids plus the relationship type labels. ONE outcome event.
+  Marker rule: a success or a dead-letter is terminal; a failed-attempt
+  marker (`attempts > 0`, not dead) is retryable and is replaced by the
+  success on commit. Relation-type proposals are refused at the service
+  boundary (slice 3).
+- **Decisions** (`ontology.go`): accept applies to a `proposed` type or a
+  retired/legacy name the operator has reviewed (the legacy definition
+  promises it); retire to an accepted non-seed type without live
+  children. The accepted-cap block is persisted as a proposal row with
+  `session_id = accepted_limit` — sticky, so a later vote cannot
+  auto-promote a blocked candidate; the operator decides.
 - **Seeds**: the seven entity roots and ten relation roots with
   definitions (`ontologyRoots`); legacy names register verbatim as
   retired entries (frequency is not approval).

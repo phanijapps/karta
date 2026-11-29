@@ -32,9 +32,12 @@ type DistillationOutcome struct {
 	Relationships []Relationship
 	Votes         int
 	Accepted      []string // the type ids promoted by this batch
-	// Proposals is the batch's account of its proposals, "name: refusal
-	// or note" (empty when all were valid votes) — for logs and tests.
+	// Proposals is the batch's account of its proposals and skipped items,
+	// "name: refusal or note" (empty when all were valid votes and nothing
+	// was skipped) — for logs, tests and the distiller's report.
 	Proposals []string
+	// Affected is the event payload: the committed ids.
+	Affected []string
 }
 
 // UndeclaredTypes is the typed refusal before any write: the type names

@@ -39,19 +39,22 @@ plan.
   same parent accepts it automatically; the user can accept earlier. Until
   then entities carry the accepted parent. `other` stays a deliberate
   "unclassified" root.
-- **Entities carry the precise type and its root.** `Entity.type` holds
-  the registry key; `Entity.root` is the seed ancestor; type filters in
-  search match a type or any of its descendants.
+- **Entities carry the precise type and its root.** `Entity.type` stays
+  the coarse seed root (non-breaking); `Entity.ontology_type` holds the
+  precise registry key (the tool DTO and the driver rows — no HTTP
+  endpoint returns `Entity`); type filters in search match a type or any
+  of its accepted descendants.
 - **The session's writes become atomic** — the spec's requirement the
   current worker does not meet: one LadybugDB transaction for the
   registry votes, entities, observations, relationships and the success
   marker, through one trusted `ApplyDistillation` seam.
 - **Explainability surfaces.** An eighth agent tool, `knowledge_schema`
   (read-only: types with definitions, parents, status, support, usage);
-  `GET /api/knowledge/types` (+ detail) and `PATCH
-  /api/knowledge/types/{key}` with an expected revision — accept, retire,
-  rename (contract 0.3.0 → 0.4.0); a "Knowledge types" card in Settings →
-  Advanced with the three actions and their confirmation.
+  `GET /api/knowledge/types` (+ detail with the proposing sessions) and
+  `PATCH /api/knowledge/types/{id}` with an expected revision — accept or
+  retire (rename is slice 3's; contract 0.3.0 → 0.4.0); a "Knowledge
+  types" card in Settings → Advanced with both actions, their
+  confirmation, the quota usage and each type's evidence.
 - **An offline governance check**: frozen synthetic extractions (a
   paraphrase pair, a retry duplicate, a synonym, an invalid proposal, an
   undeclared type) replayed through validation and promotion without an

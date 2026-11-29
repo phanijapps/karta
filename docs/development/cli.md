@@ -137,17 +137,27 @@ prompt carries the registry; the model reuses an accepted type or proposes
 at most 3 per session (a snake_case name, a one-sentence definition, an
 accepted parent); a pending proposal's entities carry the parent until
 three MATCHING sessions (name + parent + definition) accept it; the
-operator accepts earlier. An entity keeps its coarse root (`type`) and
+operator accepts earlier, and a retired/legacy name after review. The
+caps are visible everywhere (128 accepted, 64 pending): at the accepted
+cap a candidate is BLOCKED — recorded as a `accepted_limit` row that a
+later vote does not override; the operator retires one and decides. An
+entity keeps its coarse root (`type`) and
 gains its precise type (`ontology_type`, searched by the type or any of its
 descendants). Surfaces: the eighth agent tool `knowledge_schema`;
 `GET /api/knowledge/types[?kind&status]`, `GET /api/knowledge/types/{id}`,
 `PATCH /api/knowledge/types/{id}` (`expected_revision` + `accept|retire`;
 the `api_token` bearer when one is set; typed 409s: `stale_revision`,
 `protected_root`, `live_children`, `accepted_limit`); Settings → Advanced →
-Knowledge types. One session's distillation is ONE transaction (votes,
-entities, observations, relationships, the success marker) — a failure
-anywhere leaves nothing. Governance check: `go test ./distiller/ -run
-TestOntologyGovernance` (frozen extractions, no LLM).
+Knowledge types (the quota usage and each type's evidence — proposing
+sessions, conflicts, refusals). One session's distillation is ONE
+transaction (votes, entities, observations, relationships, the success
+marker) — a failure anywhere leaves nothing. A relationship whose name is
+not a declared entity of the extraction (or is malformed) is skipped and
+reported, never silently dropped; the daemon log carries every batch's
+account (`distiller: session …: <refusals, skips, votes>`). A failed
+attempt (malformed output) counts toward the dead-letter limit but stays
+retryable — the next pass's success commits. Governance check: `go test
+./distiller/ -run TestOntologyGovernance` (frozen extractions, no LLM).
 
 ## The TUI
 

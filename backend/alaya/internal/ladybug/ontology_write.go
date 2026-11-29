@@ -37,7 +37,7 @@ func (d *Driver) recordProposalLocked(ctx context.Context, p *domain.TypeProposa
 		ON CREATE SET p.type_id = $type_id, p.type_key = $type_key, p.session_id = $session_id, p.created_at = timestamp($created_at)
 		SET p.definition = $definition, p.parent_key = $parent_key, p.valid = $valid, p.reason = $reason, p.source = $source,
 		    p.execution_id = $execution_id, p.agent_id = $agent_id`,
-		map[string]any{"id": p.TypeKey + "|" + p.SessionID, "type_id": p.TypeKey, "type_key": keyOf(p.TypeKey), "session_id": p.SessionID,
+		map[string]any{"id": p.TypeID + "|" + p.SessionID, "type_id": p.TypeID, "type_key": keyOf(p.TypeID), "session_id": p.SessionID,
 			"definition": p.Definition, "parent_key": p.ParentKey, "valid": p.Valid, "reason": p.Reason, "source": string(p.Provenance.Source),
 			"execution_id": p.Provenance.ExecutionID, "agent_id": p.Provenance.AgentID, "created_at": p.CreatedAt.Format(time.RFC3339Nano)})
 }
@@ -138,13 +138,13 @@ func (d *Driver) proposalsFor(ctx context.Context, id string) ([]domain.TypeProp
 		MATCH (p:TypeProposal {type_id: $id})
 		RETURN p.session_id AS session_id, p.definition AS definition, p.parent_key AS parent_key, p.valid AS valid,
 		       p.reason AS reason, p.source AS source, p.execution_id AS execution_id, p.agent_id AS agent_id, p.created_at AS created_at
-		ORDER BY p.created_at`, map[string]any{"id": id})
+		ORDER BY p.created_at, p.session_id`, map[string]any{"id": id}) // deterministic for equal stamps
 	if err != nil {
 		return nil, domain.NewAlayaError(domain.ErrUnavailable, "proposals for %s: %v", id, err)
 	}
 	out := []domain.TypeProposal{}
 	for _, row := range rows {
-		p := domain.TypeProposal{TypeKey: id, SessionID: asString(row["session_id"]), Definition: asString(row["definition"]),
+		p := domain.TypeProposal{TypeID: id, SessionID: asString(row["session_id"]), Definition: asString(row["definition"]),
 			ParentKey: asString(row["parent_key"]), Valid: asBool(row["valid"]), Reason: asString(row["reason"]),
 			Provenance: domain.MemoryProvenance{Source: domain.MemorySource(asString(row["source"])), ExecutionID: asString(row["execution_id"]), AgentID: asString(row["agent_id"])}}
 		p.CreatedAt, _ = asTime(row["created_at"])
@@ -219,16 +219,16 @@ func (d *Driver) MarkDistilledLocked(ctx context.Context, sessionID string, atte
 }
 
 // DistilledLocked reports a session's marker for a transaction body:
-// marked (any marker exists), its attempt count.
-func (d *Driver) DistilledLocked(ctx context.Context, sessionID string) (bool, int, error) {
+// marked (any marker exists), its attempt count, its dead-letter flag.
+func (d *Driver) DistilledLocked(ctx context.Context, sessionID string) (bool, int, bool, error) {
 	rows, err := d.queryRowsLocked(ctx, `MATCH (m:AlayaMeta {key: $key}) RETURN m.value AS value`, map[string]any{"key": "distilled:" + sessionID})
 	if err != nil {
-		return false, 0, domain.NewAlayaError(domain.ErrUnavailable, "meta read: %v", err)
+		return false, 0, false, domain.NewAlayaError(domain.ErrUnavailable, "meta read: %v", err)
 	}
 	if len(rows) == 0 {
-		return false, 0, nil
+		return false, 0, false, nil
 	}
 	var m domain.DistillationMarker
 	_ = json.Unmarshal([]byte(asString(rows[0]["value"])), &m)
-	return true, m.Attempts, nil
+	return true, m.Attempts, m.DeadLetter, nil
 }

@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -85,7 +86,7 @@ func TestKnowledgeTypesSurface(t *testing.T) {
 	onto := &fakeOntology{types: map[string]domain.OntologyType{
 		"entity:tool":   {ID: "entity:tool", Kind: domain.KindEntity, Key: "tool", Name: "tool", Definition: "Software or an instrument used to do work.", Status: domain.TypeAccepted, Origin: domain.OriginSeed, Revision: 1, Usage: 19},
 		"entity:editor": {ID: "entity:editor", Kind: domain.KindEntity, Key: "editor", Name: "editor", Definition: "A text editor.", ParentKey: "tool", Status: domain.TypeProposed, Origin: domain.OriginProposal, Revision: 1, Support: 2},
-	}, proposals: map[string][]domain.TypeProposal{"entity:editor": {{TypeKey: "entity:editor", SessionID: "s-a", Definition: "A text editor.", ParentKey: "tool", Valid: true}}}}
+	}, proposals: map[string][]domain.TypeProposal{"entity:editor": {{TypeID: "entity:editor", SessionID: "s-a", Definition: "A text editor.", ParentKey: "tool", Valid: true}}}}
 	// a daemon carrying the registry
 	srv := &Server{version: "test"}
 	srv.SetOntologyService(onto)
@@ -175,4 +176,28 @@ func decide(t *testing.T, url, body string) (int, map[string]any) {
 		t.Fatalf("decode: %v", err)
 	}
 	return res.StatusCode, out
+}
+
+// An exposed daemon with no token refuses the decision — the shutdown
+// endpoint's protection (G2 P1-7): a registry change is never
+// unauthenticated on a bind beyond the loopback.
+func TestKnowledgeTypesDecisionOnAnExposedBindWithoutAToken(t *testing.T) {
+	SetExposedBind(true)
+	t.Cleanup(func() { SetExposedBind(false) })
+	srv := &Server{version: "test"}
+	srv.SetOntologyService(&fakeOntology{types: map[string]domain.OntologyType{"entity:editor": {ID: "entity:editor", Revision: 1}}})
+	hs := httptest.NewServer(srv.Routes())
+	t.Cleanup(hs.Close)
+	req, _ := http.NewRequest("PATCH", hs.URL+"/api/knowledge/types/entity:editor", strings.NewReader(`{"expected_revision":1,"action":"accept"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Host = "example.com" // an exposed bind is reachable by name
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusForbidden || !strings.Contains(string(body), "token_required") {
+		t.Fatalf("an exposed bind without a token: %d %s", res.StatusCode, body)
+	}
 }

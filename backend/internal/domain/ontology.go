@@ -82,7 +82,7 @@ type OntologyType struct {
 
 // TypeProposal is one session's vote: the evidence behind a type.
 type TypeProposal struct {
-	TypeKey    string           `json:"type_key"` // the type's kind-qualified id ("entity:editor")
+	TypeID     string           `json:"type_id"` // the type's kind-qualified id ("entity:editor")
 	SessionID  string           `json:"session_id"`
 	Definition string           `json:"definition"`
 	ParentKey  string           `json:"parent_key,omitempty"`

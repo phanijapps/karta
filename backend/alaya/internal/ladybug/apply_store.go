@@ -21,22 +21,10 @@ import (
 func (d *Driver) ApplyDistillation(ctx context.Context, b domain.DistillationBatch) (domain.DistillationOutcome, error) {
 	var out domain.DistillationOutcome
 	err := d.withTx(ctx, func() error {
-		if marked, _, err := d.DistilledLocked(ctx, b.Session); err != nil {
+		if marked, attempts, dead, err := d.DistilledLocked(ctx, b.Session); err != nil {
 			return err
-		} else if marked {
+		} else if marked && (attempts == 0 || dead) { // a failed-attempt marker is retryable; success and dead-letter are terminal
 			return domain.NewAlayaError(domain.ErrConflict, "session %s is already distilled", b.Session)
-		}
-		// the live registry wins: every precise type must still be accepted
-		for _, e := range b.Entities {
-			precise := e.OntologyType
-			if precise == "" {
-				precise = e.Type
-			}
-			if _, found, err := d.resolveOntologyTypeLocked(ctx, domain.KindEntity, string(precise)); err != nil {
-				return err
-			} else if !found {
-				return domain.NewAlayaError(domain.ErrInvalidInput, "type %q is no longer accepted", precise)
-			}
 		}
 		if err := d.RecordProposalsLocked(ctx, b.Votes); err != nil {
 			return err
@@ -46,11 +34,14 @@ func (d *Driver) ApplyDistillation(ctx context.Context, b domain.DistillationBat
 				return err
 			}
 		}
-		for _, id := range b.Accepts {
+		for _, id := range b.Accepts { // the registry transitions FIRST, so a type this batch promotes is accepted when the entities are checked
 			if err := d.SetOntologyStatusLocked(ctx, id, domain.TypeAccepted, domain.OriginProposal, "votes"); err != nil {
 				return err
 			}
 		}
+		// the live registry wins — checked per entity in upsertEntityLocked
+		// (a precise type the entity already carries may be retired; a NEW
+		// assignment must be accepted now, the batch's own promotions included)
 		now := time.Now().UTC()
 		for _, e := range b.Entities {
 			got, err := d.upsertEntityLocked(ctx, e, now)
@@ -69,7 +60,7 @@ func (d *Driver) ApplyDistillation(ctx context.Context, b domain.DistillationBat
 			}
 			out.Relationships = append(out.Relationships, rel)
 		}
-		return d.MarkDistilledLocked(ctx, b.Session, 0, false)
+		return d.MarkDistilledLocked(ctx, b.Session, 0, false) // replaces a failed-attempt marker with success
 	})
 	if err != nil {
 		return domain.DistillationOutcome{}, err
@@ -109,12 +100,21 @@ func (d *Driver) upsertEntityLocked(ctx context.Context, e domain.EntityUpsert, 
 	}
 	if len(rows) > 0 { // bump
 		existing := rowToEntity(rows[0])
+		if precise != existing.OntologyType { // a new assignment must be accepted NOW
+			if _, found, err := d.resolveOntologyTypeLocked(ctx, domain.KindEntity, string(precise)); err != nil {
+				return domain.Entity{}, err
+			} else if !found {
+				return domain.Entity{}, domain.NewAlayaError(domain.ErrInvalidInput, "type %q is no longer accepted", precise)
+			}
+		}
 		for _, a := range aliases {
 			existing.Aliases = appendUniqueStr(existing.Aliases, a)
 		}
 		existing.MentionCount++
 		existing.LastMentionedAt = &now
-		existing.OntologyType = precise // the service already decided this is a refinement (never a sibling)
+		if precise != existing.OntologyType {
+			existing.OntologyType = precise // the service decided this is a refinement (never a sibling)
+		}
 		sets := "e.mention_count = $mc, e.last_mentioned_at = $lm, e.ontology_type = $ot"
 		args := map[string]any{"id": existing.ID, "mc": existing.MentionCount, "lm": now, "ot": string(precise)}
 		if len(existing.Aliases) > 0 {

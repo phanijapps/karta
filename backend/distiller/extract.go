@@ -46,19 +46,6 @@ func (x *extraction) toExtraction(sess Session) alaya.DistillationExtraction {
 	return out
 }
 
-// proposalNotes lists the proposals the registry refused or capped, for
-// the pass log (read from the correction path; the outcome carries the
-// full account).
-func (x *extraction) proposalNotes() []string {
-	var notes []string
-	for _, p := range x.ProposedTypes {
-		if p.Definition == "" {
-			notes = append(notes, p.Name+": no definition")
-		}
-	}
-	return notes
-}
-
 // extract runs one completion and bounds the output. A malformed object
 // fails the attempt; dropping more than half the observations means the
 // extraction is garbage.

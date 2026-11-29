@@ -81,11 +81,11 @@ func (f *fakeDriver) GetOntologyType(ctx context.Context, id string) (domain.Ont
 	f.fillCountsLocked(&cp)
 	var props []domain.TypeProposal
 	for _, p := range o.proposals {
-		if p.TypeKey == id {
+		if p.TypeID == id {
 			props = append(props, *p)
 		}
 	}
-	sort.Slice(props, func(i, j int) bool { return props[i].CreatedAt.Before(props[j].CreatedAt) })
+	sort.SliceStable(props, func(i, j int) bool { return props[i].CreatedAt.Before(props[j].CreatedAt) }) // stable: insertion order for equal stamps
 	return cp, props, true, nil
 }
 
@@ -198,7 +198,7 @@ func (f *fakeDriver) recordProposalLocked(p *domain.TypeProposal) {
 	if p.CreatedAt.IsZero() {
 		p.CreatedAt = time.Now().UTC()
 	}
-	id := p.TypeKey + "|" + p.SessionID
+	id := p.TypeID + "|" + p.SessionID
 	cp := *p // a session's latest proposal wins
 	if old, exists := o.proposals[id]; exists {
 		cp.CreatedAt = old.CreatedAt
@@ -250,7 +250,7 @@ func (f *fakeDriver) fillCountsLocked(t *domain.OntologyType) {
 	o := f.ontologyLocked()
 	sessions := map[string]bool{}
 	for _, p := range o.proposals {
-		if p.TypeKey == t.ID && p.Valid {
+		if p.TypeID == t.ID && p.Valid {
 			sessions[p.SessionID] = true
 		}
 	}
@@ -288,10 +288,10 @@ func (f *fakeDriver) MarkDistilledLocked(ctx context.Context, sessionID string, 
 
 // DistilledLocked reports a session's marker for a transaction body
 // (the caller holds f.mu).
-func (f *fakeDriver) DistilledLocked(ctx context.Context, sessionID string) (bool, int, error) {
+func (f *fakeDriver) DistilledLocked(ctx context.Context, sessionID string) (bool, int, bool, error) {
 	m, ok := f.markers[sessionID]
 	if !ok {
-		return false, 0, nil
+		return false, 0, false, nil
 	}
-	return true, m.attempts, nil
+	return true, m.attempts, m.dead, nil
 }

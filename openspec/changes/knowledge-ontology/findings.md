@@ -76,7 +76,34 @@ simpler.
   listable through GetType** (no type row to attach it to); the batch's
   outcome account reports it to the distiller's log. Recorded for slice 3
   (a "refused proposals" listing on the card).
-- **The registry's first real look at the operator's graph**: 15 distinct
-  relation labels across 69 relationships — 9 seed labels and 6 custom
-  ones (`competes_with` ×3, `operates_in` ×3 and four one-offs), now
-  registered as retired legacy entries for the operator's review.
+- **The registry's first real look at the operator's graph** (corrected
+  by the G2 rerun's asserted inventory): 16 distinct relation labels across
+  69 relationships — 9 seed labels and **7** custom ones (`competes_with`
+  ×3, `operates_in` ×3, and five one-offs `sensitive_to`, `ticker_of`,
+  `intervenes_in`, `reports_on`, `pegged_against`), now registered as
+  retired legacy entries for the operator's review; the 83 entities carry
+  five seed labels only (`tool` 19, `organization` 17, `concept` 16,
+  `project` 5, `other` 26). 17 roots + 7 legacy = the 24 the copy proof
+  asserts (the earlier "15 / 6" was a hand count that missed `ticker_of`).
+- **G2 found seven P1s and two P2s in the first implementation**; every
+  one is folded in — the table below. The two that changed the design's
+  letter: the failed-attempt marker is retryable (a malformed first
+  response no longer dead-letters a sound session), and the accepted-cap
+  block is a persisted row a later vote cannot override.
+
+## G2 — Definition-of-Done review (zbot-reviewer on gpt-6.2-sol, read-only, 2026-11-30)
+
+Verdict "not ready for sign-off": 7 P1 / 2 P2 — all folded in before the
+sign-off; every fix has a test.
+
+| # | Sev | Finding | Disposition |
+|---|---|---|---|
+| 1 | P1 | A failed-attempt marker made every later commit impossible: the worker retries `attempts > 0 && !dead` but the service and both drivers refused ANY marker as "already distilled" | **Taken**: `DistilledLocked` returns `(marked, attempts, dead)`; refuse only `marked && (attempts == 0 || dead)`; commit replaces the failed marker. `TestApplyDistillationFailedAttemptIsRetryable` (both drivers) |
+| 2 | P1 | The crossing (third) vote could not assign its promoted type (types checked before `Accepts`), and the registry could move between preparation and commit (`s.mu` released; `storeSnapshot()` nil in the gap) | **Taken**: `s.mu` held through preparation AND the driver commit (event after the unlock); both drivers apply `Accepts` before entity upserts and check assignability inside `upsertEntityLocked`. `TestThirdVoteAssignsThePromotedType` |
+| 3 | P1 | Entity safeguards unenforced: a refused proposal with no ancestor fell back to `other`; a retired precise type was overwritten by a mention; `kind: relation` proposals could promote | **Taken**: `Omit` (the dependents are omitted and reported), an existing retired precise type is preserved, relation proposals refused at the boundary with a named reason. `TestApplyDistillationSafeguards` |
+| 4 | P1 | Quota/refusal evidence did not reach the operator: the accepted-cap block was transient (a later vote auto-promoted), a count error bypassed the cap, the worker discarded the outcome, the card showed no usage/evidence and replaced the daemon's 409 text | **Taken**: the block is a persisted `accepted_limit` row (sticky; `BlockedAtAcceptedLimit()`), count errors refuse, `logBatch` logs every line, the card shows `n of 128 · m of 64`, the detail's proposals (incl. "the registry" row) and the daemon's message verbatim. `TestAcceptedCapBlockIsPersisted`; Playwright ×3 |
+| 5 | P1 | "Atomic" was not what the tests proved: skipped relationships and lookup errors were silent; the fourth proposal vanished; the fake mutated shared pointers and ignored dangling endpoints; rollback tests started empty | **Taken**: skipped relationships (dangling/self/bad verb) and excess proposals reported, `endpointID` returns an error, fake is copy-on-write and fails dangling endpoints, `TestRollbackPreservesSeededState` seeds entity + record + relationship |
+| 6 | P1 | The migration guard compared versions lexically AFTER writes; the copy proof migrated the supplied path in place, hashed selected fields, keyed labels by bare name, never asserted the count; the 24-vs-23 count was unexplained | **Taken**: `schemaNumber` refuses a newer version before any write (`TestOntologyVersionGuardAndIntermediateShape`: v10 refused, the intermediate shape recreated); the proof clones to a temp dir, digests contributions + markers + AlayaMeta, asserts the kind-qualified inventory on both opens, the registry count (17 + 7), every legacy row's status and sentence, the explicit `IS NULL` backfill; the seventh label was `ticker_of` (above) |
+| 7 | P1 | The frontend transport bypassed the generated-client boundary (no `${BASE}`, no `Accept`, bare `Error`s); the card could not send a bearer; the server lacked the shutdown endpoint's exposed-bind protection | **Taken**: the three calls use the shared transport (`getJSON` / `callOperation`), routes are `satisfies keyof paths`; token-backed browser mutation is NOT supported by design — the card explains a 401/403 and the Playwright test proves it; the server refuses the PATCH on an exposed bind with no token (`token_required`, `TestKnowledgeTypesDecisionOnAnExposedBindWithoutAToken`) |
+| 8 | P2 | Precise types and affected ids vanished on secondary reads: the prefixed neighborhood projection omitted `ontology_type`; `affected_ids` held names/labels, not committed ids | **Taken**: `entityColsPrefixed` carries `ent_ontology_type`; the success event carries committed record + entity ids and relationship labels (`TestSuccessEventCarriesCommittedIDs`) |
+| 9 | P2 | Clean-code and evidence: duplicated seed data, parallel upsert paths, the uncalled rename implementation, the no-op `parentKey`, `TypeKey`, the legacy definition promising an acceptance the service refused, docs claiming seven tools / `Entity.root` / `{key}` / rename, overstated checkboxes (1.1, 4.1, 5.2, 5.3) | **Taken**: `SeedTypes()` is the one list; locked/public upsert share `upsertEntityLocked`; rename + `parentKey` removed; `TypeID`; accept applies to a retired name (the promise is real — service test + Playwright); proposal, AGENTS, cli.md and the four task lines corrected; proposal order deterministic (`created_at, session_id`; stable sort) |

@@ -220,19 +220,25 @@ func (d *Distiller) distillOne(ctx context.Context, sess Session, settings Setti
 	}
 	host := domain.AlayaHostContext{Source: domain.SourceDistiller, SessionID: sess.ID, ExecutionID: sess.ExecutionID, AgentID: "distiller"}
 	x := out.toExtraction(sess)
-	_, err = d.alaya.ApplyDistillation(ctx, sess.ID, x, host)
+	applied, err := d.alaya.ApplyDistillation(ctx, sess.ID, x, host)
+	if err == nil {
+		d.logBatch(sess.ID, applied)
+	}
 	var undeclared *domain.UndeclaredTypes
+	var applied2 domain.DistillationOutcome
 	if errors.As(err, &undeclared) {
 		// one correction completion within this attempt: the labels, the choices
 		out, err = d.extract(ctx, settings, prompt, correctionInstruction(undeclared)+"\n\n"+transcript)
 		if err != nil {
 			return d.failAttempt(ctx, sess, attempts, err)
 		}
-		if _, err = d.alaya.ApplyDistillation(ctx, sess.ID, out.toExtraction(sess), host); err != nil {
+		applied2, err = d.alaya.ApplyDistillation(ctx, sess.ID, out.toExtraction(sess), host)
+		if err != nil {
 			return d.failAttempt(ctx, sess, attempts, err)
 		}
-		if notes := out.proposalNotes(); len(notes) > 0 {
-			d.log("distiller: session %s: committed after one correction; proposals: %s", sess.ID, strings.Join(notes, "; "))
+		if err == nil {
+			d.log("distiller: session %s: committed after one correction", sess.ID)
+			d.logBatch(sess.ID, applied2)
 		}
 		return nil
 	}
@@ -240,6 +246,17 @@ func (d *Distiller) distillOne(ctx context.Context, sess Session, settings Setti
 		return d.failAttempt(ctx, sess, attempts, err)
 	}
 	return nil
+}
+
+// logBatch reports what the batch decided beyond its writes: refused,
+// capped and skipped items are logged, never silent.
+func (d *Distiller) logBatch(session string, out domain.DistillationOutcome) {
+	for _, line := range out.Proposals {
+		d.log("distiller: session %s: %s", session, line)
+	}
+	if out.Votes > 0 {
+		d.log("distiller: session %s: %d proposal vote(s), %d type(s) promoted", session, out.Votes, len(out.Accepted))
+	}
 }
 
 // failAttempt counts the attempt; the limit dead-letters the session.

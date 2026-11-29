@@ -1038,21 +1038,20 @@ export type KnowledgeTypeKind = components["schemas"]["KnowledgeTypeKind"];
 export type KnowledgeTypeStatus = components["schemas"]["KnowledgeTypeStatus"];
 export type KnowledgeTypeConflict = components["schemas"]["KnowledgeTypeConflict"];
 
+export const KNOWLEDGE_TYPES_ROUTE = "/api/knowledge/types" as const satisfies keyof paths;
+export const KNOWLEDGE_TYPE_ROUTE = "/api/knowledge/types/{id}" as const satisfies keyof paths;
+
 export async function listKnowledgeTypes(params: { kind?: KnowledgeTypeKind; status?: KnowledgeTypeStatus; limit?: number; cursor?: string } = {}): Promise<KnowledgeTypePage> {
   const q = new URLSearchParams();
   if (params.kind) q.set("kind", params.kind);
   if (params.status) q.set("status", params.status);
   if (params.limit) q.set("limit", String(params.limit));
   if (params.cursor) q.set("cursor", params.cursor);
-  const res = await fetch(`/api/knowledge/types?${q.toString()}`);
-  if (!res.ok) throw new Error(`knowledge types GET: ${res.status}`);
-  return res.json();
+  return getJSON(`${KNOWLEDGE_TYPES_ROUTE}?${q.toString()}`) as Promise<KnowledgeTypePage>;
 }
 
 export async function getKnowledgeType(id: string): Promise<KnowledgeTypeDetail> {
-  const res = await fetch(`/api/knowledge/types/${encodeURIComponent(id)}`);
-  if (!res.ok) throw new Error(`knowledge type GET: ${res.status}`);
-  return res.json();
+  return getJSON(KNOWLEDGE_TYPE_ROUTE.replace("{id}", encodeURIComponent(id))) as Promise<KnowledgeTypeDetail>;
 }
 
 // A typed refusal (409) carries its code and, for a stale revision, the
@@ -1067,18 +1066,24 @@ export class KnowledgeTypeRefused extends Error {
   }
 }
 
+// The decision runs through the shared transport (callOperation: BASE,
+// network → message, typed body); a 409 is the typed refusal, thrown.
 export async function decideKnowledgeType(id: string, body: { expected_revision: number; action: "accept" | "retire" }): Promise<KnowledgeType> {
-  const res = await fetch(`/api/knowledge/types/${encodeURIComponent(id)}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    if (res.status === 409 && err.code) throw new KnowledgeTypeRefused(err as KnowledgeTypeConflict);
-    throw new Error(err.message ?? `knowledge type PATCH: ${res.status}`);
-  }
-  return res.json();
+  const res = await callOperation(
+    "decideKnowledgeType",
+    KNOWLEDGE_TYPE_ROUTE.replace("{id}", encodeURIComponent(id)),
+    { method: "PATCH", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body) },
+    (r, errBody) => {
+      if (r.ok) return errBody as KnowledgeType; // the updated row
+      const err = errBody as { message?: string } | null;
+      if (r.status === 409) return new KnowledgeTypeRefused(errBody as KnowledgeTypeConflict) as unknown as KnowledgeType;
+      if (r.status === 401 || r.status === 403) return new ApiError("http", err?.message ?? `daemon answered ${r.status}`, r.status) as unknown as KnowledgeType;
+      return null;
+    },
+  );
+  if (res instanceof KnowledgeTypeRefused || res instanceof ApiError) throw res;
+  if ("ok" in res) throw new ApiError("http", res.error);
+  return res;
 }
 
 // --- Intent analysis settings (Settings → Advanced → Intent Analysis) ---

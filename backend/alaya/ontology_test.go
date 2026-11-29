@@ -156,7 +156,12 @@ func TestOntologyProposalValidation(t *testing.T) {
 		if o.Refusal == "" || !strings.Contains(o.Refusal, tc.want) {
 			t.Fatalf("%s: refusal %q must mention %q", tc.name, o.Refusal, tc.want)
 		}
-		if o.Usable.Key == "" && tc.p.Kind == "entity" {
+		if tc.name == "unknown parent" {
+			// no verified accepted ancestor: the dependents are OMITTED (reported), never typed other
+			if !o.Omit || o.Usable.ID != "" {
+				t.Fatalf("%s: %+v", tc.name, o)
+			}
+		} else if tc.p.Kind == "entity" && (o.Usable.Key == "" || o.Omit) {
 			t.Fatalf("%s: the dependents must have a usable type", tc.name)
 		}
 	}
@@ -254,6 +259,18 @@ func TestOntologyDecisionsAreTyped(t *testing.T) {
 	// it still reads back
 	if ty := lookup(s, "entity:editor"); ty.Status != domain.TypeRetired {
 		t.Fatalf("historical read: %+v", ty)
+	}
+	// the review loop the legacy definition promises: a retired name is
+	// accepted again (with its revision), and resolves for assignment once more
+	if ty, err := s.DecideOntologyType(ctx, "entity:editor", domain.DecisionAccept, 3, "alice"); err != nil || ty.Status != domain.TypeAccepted || ty.Revision != 4 {
+		t.Fatalf("accept a retired name: %+v %v", ty, err)
+	}
+	if _, err := s.resolveTypeForWrite(ctx, s.storeSnapshot(), domain.KindEntity, "editor"); err != nil {
+		t.Fatalf("the re-accepted name resolves for assignment: %v", err)
+	}
+	// an accepted name cannot be "accepted" again
+	if _, err := s.DecideOntologyType(ctx, "entity:editor", domain.DecisionAccept, 4, "alice"); err == nil {
+		t.Fatal("accepting an accepted type is refused")
 	}
 }
 

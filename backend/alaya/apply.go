@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -56,18 +58,47 @@ func (s *System) ApplyDistillation(ctx context.Context, session string, x Distil
 		return domain.DistillationOutcome{}, domain.NewAlayaError(domain.ErrInvalidInput, "session is required")
 	}
 	host.SessionID = session
-	batch, results, report, err := s.prepareDistillation(ctx, session, x, host)
-	if err != nil {
-		s.emitOutcome(ctx, host, batch, err)
-		return domain.DistillationOutcome{}, err
-	}
-	out, err := s.storeSnapshot().ApplyDistillation(ctx, batch)
+	// s.mu is held through preparation AND the driver's commit: the registry
+	// cannot move between them (a retirement in the gap would let the batch
+	// write a type the operator just retired — G2 P1-2). The event is
+	// published after the release.
+	s.mu.Lock()
+	batch, results, report, err := s.prepareDistillationLocked(ctx, session, x, host)
+	var out domain.DistillationOutcome
 	if err == nil {
-		out.Results = results
-		out.Proposals = s.proposalAccount(x.ProposedTypes, report)
+		out, err = s.store.ApplyDistillation(ctx, batch)
 	}
-	s.emitOutcome(ctx, host, batch, err)
+	committed := err == nil
+	s.mu.Unlock()
+	if committed {
+		out.Results = results
+		out.Proposals = s.proposalAccount(x, report)
+		out.Affected = affectedIDs(batch, out)
+	}
+	s.emitOutcome(ctx, host, batch, out.Affected, err)
 	return out, err
+}
+
+// affectedIDs is the event's payload from the COMMITTED outcome: the
+// entity ids, the record ids (created and merged), the relationship ids,
+// the registry ids the batch touched.
+func affectedIDs(b domain.DistillationBatch, out domain.DistillationOutcome) []string {
+	ids := []string{}
+	for _, e := range out.Entities {
+		ids = append(ids, e.ID)
+	}
+	for _, r := range out.Relationships {
+		ids = append(ids, r.ID)
+	}
+	for _, op := range b.Observations {
+		if op.Create != nil {
+			ids = append(ids, op.Create.ID)
+		} else if op.MergeID != "" {
+			ids = append(ids, op.MergeID)
+		}
+	}
+	ids = append(ids, b.Accepts...)
+	return ids
 }
 
 // prepareDistillation does everything with reads: the proposals (votes,
@@ -76,17 +107,25 @@ func (s *System) ApplyDistillation(ctx context.Context, session string, x Distil
 // ops (with an overlay of the entities about to exist), the relationship
 // endpoints. It holds s.mu throughout so the registry cannot move under
 // it; the driver revalidates inside the transaction anyway.
+// prepareDistillation is prepareDistillationLocked under the lock (tests).
 func (s *System) prepareDistillation(ctx context.Context, session string, x DistillationExtraction, host domain.AlayaHostContext) (domain.DistillationBatch, []domain.RememberResult, proposalReport, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.prepareDistillationLocked(ctx, session, x, host)
+}
+
+// prepareDistillationLocked: the caller holds s.mu. Terminal markers
+// (a committed success, a dead-letter) refuse the batch; a FAILED-ATTEMPT
+// marker is retryable (G2 P1-1) — the commit replaces it with success.
+func (s *System) prepareDistillationLocked(ctx context.Context, session string, x DistillationExtraction, host domain.AlayaHostContext) (domain.DistillationBatch, []domain.RememberResult, proposalReport, error) {
 	drv := s.store
 	if s.closed || drv == nil {
 		return domain.DistillationBatch{}, nil, nil, closedErr
 	}
 	batch := domain.DistillationBatch{Session: session}
-	if marked, _, err := drv.DistilledLocked(ctx, session); err != nil {
+	if marked, attempts, dead, err := drv.DistilledLocked(ctx, session); err != nil {
 		return batch, nil, nil, err
-	} else if marked {
+	} else if marked && (attempts == 0 || dead) {
 		return batch, nil, nil, domain.NewAlayaError(domain.ErrConflict, "session %s is already distilled", session)
 	}
 	// 1. the proposals — evaluated with reads only: their votes, new
@@ -98,10 +137,13 @@ func (s *System) prepareDistillation(ctx context.Context, session string, x Dist
 		return batch, nil, nil, err
 	}
 	batch.Votes, batch.NewTypes, batch.Accepts = registryWrites.Votes, registryWrites.NewTypes, registryWrites.Accepts
-	// 2. the entity types: accepted, or a proposal's usable type, or undeclared
-	usable := map[string]domain.OntologyType{} // by the name the model used
+	// 2. the entity types: accepted, or a proposal's usable type, or
+	//    undeclared — an entity whose only type is a REFUSED proposal with
+	//    no verified ancestor is omitted and reported (never typed other)
+	usable := map[string]domain.OntologyType{} // by the entity's name
 	accepted := s.acceptedKeysLocked(ctx, drv, domain.KindEntity)
 	var undeclared []string
+	omitted := map[string]bool{} // entity name → omitted
 	for i := range x.Entities {
 		name := x.Entities[i].Type
 		if name == "" {
@@ -117,6 +159,10 @@ func (s *System) prepareDistillation(ctx context.Context, session string, x Dist
 			usable[x.Entities[i].Name] = out.Usable
 			continue
 		}
+		if out, ok := report[normalizeTypeName(name)+"|"+string(domain.KindEntity)]; ok && out.Omit {
+			omitted[x.Entities[i].Name] = true
+			continue
+		}
 		undeclared = append(undeclared, name)
 	}
 	if len(undeclared) > 0 {
@@ -129,28 +175,33 @@ func (s *System) prepareDistillation(ctx context.Context, session string, x Dist
 	for i := range x.Entities {
 		e := x.Entities[i]
 		norm := textutil.NormalizeText(e.Name)
-		if norm == "" || seen[norm] {
+		if norm == "" || seen[norm] || omitted[e.Name] {
 			continue
 		}
 		seen[norm] = true
 		t := usable[e.Name]
+		upsert := domain.EntityUpsert{Name: e.Name, Type: s.rootOfLocked(ctx, drv, t), OntologyType: domain.EntityType(t.Key), Aliases: e.Aliases, Confidence: e.Confidence}
 		if existing, found, err := drv.ResolveEntity(ctx, norm); err != nil {
 			return batch, nil, nil, err
 		} else if found {
-			current := t
 			if existing.OntologyType != "" {
-				if cur, ok, err := drv.ResolveOntologyType(ctx, domain.KindEntity, string(existing.OntologyType)); err != nil {
+				cur, ok, err := drv.ResolveOntologyType(ctx, domain.KindEntity, string(existing.OntologyType))
+				if err != nil {
 					return batch, nil, nil, err
-				} else if ok {
-					current = cur
 				}
+				if !ok { // the stored precise type no longer resolves (retired): keep it as is — a mention never re-types an entity (G2 P1-3)
+					upsert.Type, upsert.OntologyType = existing.Type, existing.OntologyType
+					batch.Entities = append(batch.Entities, upsert)
+					pending[norm] = existing.ID
+					continue
+				}
+				t = s.refine(ctx, drv, cur, t)
+				upsert.Type, upsert.OntologyType = s.rootOfLocked(ctx, drv, t), domain.EntityType(t.Key)
 			}
-			t = s.refine(ctx, drv, current, t)
 		} else {
 			pending[norm] = EntityIDForName(norm)
 		}
-		root := s.rootOfLocked(ctx, drv, t)
-		batch.Entities = append(batch.Entities, domain.EntityUpsert{Name: e.Name, Type: root, OntologyType: domain.EntityType(t.Key), Aliases: e.Aliases, Confidence: e.Confidence})
+		batch.Entities = append(batch.Entities, upsert)
 	}
 	// 4. the observations, prepared against the store plus the overlay
 	var results []domain.RememberResult
@@ -170,33 +221,60 @@ func (s *System) prepareDistillation(ctx context.Context, session string, x Dist
 	}
 	// 5. the relationships: endpoints by name against the store or the overlay
 	for _, r := range x.Relationships {
-		from := s.endpointID(ctx, drv, r.From, pending)
-		to := s.endpointID(ctx, drv, r.To, pending)
-		if from == "" || to == "" || from == to || !validRelType(r.Type) {
-			continue // a dangling or malformed relationship is skipped, as before
+		from, err := s.endpointID(ctx, drv, r.From, pending)
+		if err != nil {
+			return batch, nil, nil, err
 		}
-		batch.Relationships = append(batch.Relationships, domain.Relationship{From: from, To: to, Type: r.Type,
-			Confidence: baseConfidence, Provenance: host.Provenance(), CreatedAt: now})
+		to, err := s.endpointID(ctx, drv, r.To, pending)
+		if err != nil {
+			return batch, nil, nil, err
+		}
+		switch {
+		case !validRelType(r.Type):
+			report["relationship "+r.From+"->"+r.To+" ("+r.Type+")"] = proposalOutcome{Refusal: "skipped: " + r.Type + " is not a snake_case verb"}
+		case from == "" || to == "":
+			report["relationship "+r.From+"->"+r.To+" ("+r.Type+")"] = proposalOutcome{Refusal: "skipped: an endpoint is not a declared entity of this extraction"}
+		case from == to:
+			report["relationship "+r.From+"->"+r.To+" ("+r.Type+")"] = proposalOutcome{Refusal: "skipped: both endpoints are the same entity"}
+		default:
+			batch.Relationships = append(batch.Relationships, domain.Relationship{From: from, To: to, Type: r.Type,
+				Confidence: baseConfidence, Provenance: host.Provenance(), CreatedAt: now})
+		}
+	}
+	for name := range omitted {
+		report["entity "+name] = proposalOutcome{Refusal: "omitted: its proposed type was refused with no accepted ancestor"}
 	}
 	return batch, results, report, nil
 }
 
-// proposalAccount renders the report as "name: refusal-or-note" lines.
-func (s *System) proposalAccount(proposals []ProposedType, report proposalReport) []string {
-	var lines []string
-	for _, p := range proposals {
-		out, ok := report[normalizeTypeName(p.Name)+"|"+strings.ToLower(strings.TrimSpace(p.Kind))]
-		if !ok {
-			continue
-		}
+// proposalAccount renders the report as "name: refusal-or-note" lines —
+// the proposals first, then every skipped or omitted item; nothing the
+// batch decided is silent.
+func (s *System) proposalAccount(x DistillationExtraction, report proposalReport) []string {
+	var lines, rest []string
+	for key, out := range report {
+		line := ""
 		switch {
 		case out.Refusal != "":
-			lines = append(lines, normalizeTypeName(p.Name)+": "+out.Refusal)
+			line = key + ": " + out.Refusal
 		case len(out.Notes) > 0:
-			lines = append(lines, normalizeTypeName(p.Name)+": "+strings.Join(out.Notes, ", "))
+			line = key + ": " + strings.Join(out.Notes, ", ")
+		}
+		if line == "" {
+			continue
+		}
+		if strings.HasPrefix(key, "relationship ") || strings.HasPrefix(key, "entity ") {
+			rest = append(rest, line)
+		} else {
+			lines = append(lines, line)
 		}
 	}
-	return lines
+	sort.Strings(lines)
+	sort.Strings(rest)
+	if len(x.ProposedTypes) > domain.MaxProposalsPerSession {
+		rest = append(rest, fmt.Sprintf("proposed_types: %d dropped (the cap is %d per session)", len(x.ProposedTypes)-domain.MaxProposalsPerSession, domain.MaxProposalsPerSession))
+	}
+	return append(lines, rest...)
 }
 
 // validateObservation is Remember's validation (one observation).
@@ -220,11 +298,15 @@ func (s *System) validateObservation(o domain.Observation, host domain.AlayaHost
 		identity: domain.ContributionIdentity(host.Source, host.SessionID, host.ExecutionID, host.MessageSeq, subject, o.Kind, norm)}, nil
 }
 
-func (s *System) endpointID(ctx context.Context, drv driver, name string, pending map[string]string) string {
-	if e, found, err := drv.ResolveEntity(ctx, name); err == nil && found {
-		return e.ID
+func (s *System) endpointID(ctx context.Context, drv driver, name string, pending map[string]string) (string, error) {
+	e, found, err := drv.ResolveEntity(ctx, name)
+	if err != nil {
+		return "", err
 	}
-	return pending[textutil.NormalizeText(name)]
+	if found {
+		return e.ID, nil
+	}
+	return pending[textutil.NormalizeText(name)], nil
 }
 
 // acceptedKeysLocked lists the accepted keys of a kind (the refusal's
@@ -256,18 +338,25 @@ func (s *System) rootOfLocked(ctx context.Context, drv driver, t domain.Ontology
 
 // emitOutcome publishes the batch's ONE event (best-effort): the logical
 // operation `apply_distillation`, its outcome, the affected ids.
-func (s *System) emitOutcome(ctx context.Context, host domain.AlayaHostContext, batch domain.DistillationBatch, err error) {
-	ids := []string{}
-	for _, e := range batch.Entities {
-		ids = append(ids, e.Name)
-	}
-	for _, op := range batch.Observations {
-		if op.Create != nil {
-			ids = append(ids, op.Create.ID)
+func (s *System) emitOutcome(ctx context.Context, host domain.AlayaHostContext, batch domain.DistillationBatch, committed []string, err error) {
+	// on failure the affected ids are the batch's INTENT (what would have
+	// been written); on success the committed outcome's ids
+	ids := committed
+	if err != nil {
+		ids = ids[:0]
+		for _, e := range batch.Entities {
+			ids = append(ids, e.Name)
 		}
-	}
-	for _, r := range batch.Relationships {
-		ids = append(ids, r.Type)
+		for _, op := range batch.Observations {
+			if op.Create != nil {
+				ids = append(ids, op.Create.ID)
+			} else if op.MergeID != "" {
+				ids = append(ids, op.MergeID)
+			}
+		}
+		for _, r := range batch.Relationships {
+			ids = append(ids, r.From+"-"+r.Type+"->"+r.To)
+		}
 	}
 	outcome, code := "success", ""
 	if err != nil {

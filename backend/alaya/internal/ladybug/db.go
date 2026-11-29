@@ -223,14 +223,14 @@ func (d *Driver) initSchema(embeddingDim int) error {
 	// (knowledge-ontology D-O2/D-O3). A fresh database seeds; an older one
 	// seeds and registers; a current one finds everything present.
 	// A database from a NEWER daemon is refused (never silently "upgraded").
-	if hasVer && ver > schemaVersion {
+	if hasVer && schemaNumber(ver) > schemaNumber(schemaVersion) { // numerically: "10" must not sort below "5"
 		return domain.NewAlayaError(domain.ErrUnavailable, "database is at schema version %s, newer than this daemon's %s", ver, schemaVersion)
 	}
 	recreated, err := d.ensureOntologyShape()
 	if err != nil {
 		return err
 	}
-	if recreated || !hasVer || ver < "5" {
+	if recreated || !hasVer || schemaNumber(ver) < 5 {
 		// The ontology registry (v5): seed the roots, add Entity.ontology_type
 		// and register every type name already stored — idempotent, no
 		// existing field rewritten (knowledge-ontology D-O2/D-O3, G1 P1-9).
@@ -756,4 +756,17 @@ func decodeCursor(c string) (time.Time, string, bool) {
 // the migration test) and operational maintenance.
 func (d *Driver) DebugQuery(cypher string, args map[string]any) ([]map[string]any, error) {
 	return d.queryRows(context.Background(), cypher, args)
+}
+
+// schemaNumber is the version marker as a number (an unparseable marker
+// reads as 0 — the oldest, so every guarded step runs).
+func schemaNumber(v string) int {
+	n := 0
+	for _, r := range v {
+		if r < '0' || r > '9' {
+			return 0
+		}
+		n = n*10 + int(r-'0')
+	}
+	return n
 }

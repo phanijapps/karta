@@ -22,11 +22,11 @@ func (f *fakeDriver) ApplyDistillation(ctx context.Context, b domain.Distillatio
 	defer f.mu.Unlock()
 	snap := f.snapshotLocked()
 	restore := func() { f.restoreLocked(snap) }
-	marked, _, merr := f.DistilledLocked(ctx, b.Session)
+	marked, attempts, dead, merr := f.DistilledLocked(ctx, b.Session)
 	if merr != nil {
 		return domain.DistillationOutcome{}, merr
 	}
-	if marked {
+	if marked && (attempts == 0 || dead) { // a failed-attempt marker is retryable
 		return domain.DistillationOutcome{}, domain.NewAlayaError(domain.ErrConflict, "session %s is already distilled", b.Session)
 	}
 	fail := func(step string) error {
@@ -38,17 +38,6 @@ func (f *fakeDriver) ApplyDistillation(ctx context.Context, b domain.Distillatio
 		return nil
 	}
 	var out domain.DistillationOutcome
-	for _, e := range b.Entities {
-		if precise := e.OntologyType; precise != "" {
-			if _, found, err := f.resolveOntologyTypeLocked(domain.KindEntity, string(precise)); err != nil {
-				restore()
-				return domain.DistillationOutcome{}, err
-			} else if !found {
-				restore()
-				return domain.DistillationOutcome{}, domain.NewAlayaError(domain.ErrInvalidInput, "type %q is no longer accepted", precise)
-			}
-		}
-	}
 	for i := range b.Votes {
 		f.recordProposalLocked(&b.Votes[i])
 	}
@@ -58,7 +47,7 @@ func (f *fakeDriver) ApplyDistillation(ctx context.Context, b domain.Distillatio
 	for _, t := range b.NewTypes {
 		f.insertProposedTypeLocked(t)
 	}
-	for _, id := range b.Accepts {
+	for _, id := range b.Accepts { // the registry transitions first (the real driver's order)
 		if err := f.setOntologyStatusLocked(id, domain.TypeAccepted, domain.OriginProposal, "votes"); err != nil {
 			restore()
 			return domain.DistillationOutcome{}, err
@@ -86,6 +75,12 @@ func (f *fakeDriver) ApplyDistillation(ctx context.Context, b domain.Distillatio
 		return domain.DistillationOutcome{}, err
 	}
 	for i := range b.Relationships {
+		for _, end := range []string{b.Relationships[i].From, b.Relationships[i].To} { // the real driver's rule: a dangling endpoint fails the batch
+			if _, ok := f.entities[end]; !ok {
+				restore()
+				return domain.DistillationOutcome{}, domain.NewAlayaError(domain.ErrInvalidInput, "relationship endpoint %s does not exist", end)
+			}
+		}
 		rel, err := f.connectRelationshipLocked(ctx, &b.Relationships[i], now)
 		if err != nil {
 			restore()
@@ -245,16 +240,27 @@ func (f *fakeDriver) upsertEntityLocked(ctx context.Context, e domain.EntityUpse
 	norm := textutil.NormalizeText(e.Name)
 	if id, ok := f.byNormalName[norm]; ok {
 		ex := f.entities[id]
+		if precise != ex.OntologyType { // a new assignment must be accepted NOW (the real driver's rule)
+			if _, found, err := f.resolveOntologyTypeLocked(domain.KindEntity, string(precise)); err != nil {
+				return domain.Entity{}, err
+			} else if !found {
+				return domain.Entity{}, domain.NewAlayaError(domain.ErrInvalidInput, "type %q is no longer accepted", precise)
+			}
+		}
+		cp := *ex // copy-on-write: the snapshot's pointer keeps the pre-batch value
 		for _, a := range e.Aliases {
 			if an := textutil.NormalizeText(a); an != "" && an != norm {
 				f.byNormalName[an] = id
-				ex.Aliases = appendUnique(ex.Aliases, an)
+				cp.Aliases = appendUnique(cp.Aliases, an)
 			}
 		}
-		ex.MentionCount++
-		ex.LastMentionedAt = &now
-		ex.OntologyType = precise
-		return *ex, nil
+		cp.MentionCount++
+		cp.LastMentionedAt = &now
+		if precise != cp.OntologyType {
+			cp.OntologyType = precise
+		}
+		f.entities[id] = &cp
+		return cp, nil
 	}
 	id := EntityIDForName(norm) // deterministic, like the real driver
 	conf := 0.5
@@ -285,6 +291,9 @@ func (f *fakeDriver) applyObservationLocked(ctx context.Context, op *domain.Obse
 		if !ok {
 			return domain.NewAlayaError(domain.ErrNotFound, "record %s not found", op.MergeID)
 		}
+		cp := *rec // copy-on-write
+		rec = &cp
+		f.records[op.MergeID] = rec
 		rec.Confidence = op.NewConfidence
 		rec.MentionCount++
 		rec.LastConfirmedAt = &op.LastConfirmed
@@ -303,8 +312,10 @@ func (f *fakeDriver) applyObservationLocked(ctx context.Context, op *domain.Obse
 func (f *fakeDriver) connectRelationshipLocked(ctx context.Context, rel *domain.Relationship, now time.Time) (domain.Relationship, error) {
 	for _, r := range f.relationships {
 		if r.From == rel.From && r.To == rel.To && r.Type == rel.Type {
-			r.Confidence = domain.ConvergeConfidence(r.Confidence, domain.DefaultConfidenceAlpha)
-			return *r, nil
+			cp := *r // copy-on-write
+			cp.Confidence = domain.ConvergeConfidence(r.Confidence, domain.DefaultConfidenceAlpha)
+			f.relationships[r.ID] = &cp
+			return cp, nil
 		}
 	}
 	rel.ID = newRelID(rel.From, rel.To, rel.Type)

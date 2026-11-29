@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
+	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -139,30 +141,38 @@ func TestOntologyV5(t *testing.T) {
 func TestOntologyOperatorCopy(t *testing.T) {
 	src := os.Getenv("ALAYA_MIGRATION_COPY")
 	if src == "" {
-		t.Skip("set ALAYA_MIGRATION_COPY to a copy of the alaya database dir")
+		t.Skip("set ALAYA_MIGRATION_COPY to an absolute path to a stopped-daemon copy of the alaya dir (db + sidecars)")
 	}
 	requireLadybug(t)
+	if !filepath.IsAbs(src) {
+		t.Fatalf("ALAYA_MIGRATION_COPY must be absolute (got %q)", src)
+	}
+	// never the supplied copy itself: clone it, migrate the clone
+	clone := filepath.Join(t.TempDir(), "alaya")
+	if err := copyDir(src, clone); err != nil {
+		t.Fatalf("clone: %v", err)
+	}
 	ctx := context.Background()
-	before, err := graphDigest(ctx, src)
+	before, err := graphDigest(ctx, clone)
 	if err != nil {
 		t.Fatalf("before: %v", err)
 	}
-	// counts by raw label and category (G1 P1-1)
 	{
-		rd, err := openDriver(src, 384, true)
+		rd, err := openDriver(clone, 384, true)
 		if err != nil {
 			t.Fatal(err)
 		}
 		hist, _ := rd.LegacyTypeHistogram(ctx)
-		_ = rd.Close()
 		for _, kind := range []domain.OntologyKind{domain.KindEntity, domain.KindRelation} {
 			for name, n := range hist[kind] {
 				t.Logf("stored %s label %q ×%d", kind, name, n)
 			}
 		}
+		_ = rd.Close()
 	}
+	var inventory []string
 	for i := 0; i < 2; i++ {
-		d, err := Open(src, 384)
+		d, err := Open(clone, 384)
 		if err != nil {
 			t.Fatalf("open %d: %v", i+1, err)
 		}
@@ -170,22 +180,49 @@ func TestOntologyOperatorCopy(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for name, kind := range before.types {
-			ty, _, found, err := d.GetOntologyType(ctx, string(kind)+":"+name)
-			if err != nil || !found {
-				t.Fatalf("stored %s type %q is not registered (found=%v err=%v)", kind, name, found, err)
+		inv := make([]string, 0, len(page.Items))
+		for _, ty := range page.Items {
+			inv = append(inv, ty.ID)
+		}
+		sort.Strings(inv)
+		if i == 0 {
+			inventory = inv
+		} else if strings.Join(inv, ",") != strings.Join(inventory, ",") {
+			t.Fatalf("the second open changed the registry:\n%s\n%s", strings.Join(inventory, "\n"), strings.Join(inv, "\n"))
+		}
+		// every stored name is registered, kind-qualified
+		for kind, names := range before.types {
+			for name := range names {
+				ty, _, found, err := d.GetOntologyType(ctx, string(kind)+":"+name)
+				if err != nil || !found {
+					t.Fatalf("stored %s type %q is not registered (found=%v err=%v)", kind, name, found, err)
+				}
+				if ty.Kind != kind {
+					t.Fatalf("stored %s type %q registered under %s", kind, name, ty.Kind)
+				}
 			}
-			if ty.Kind == domain.KindRelation && ty.Key != name {
-				t.Fatalf("registered under the wrong key: %+v", ty)
+		}
+		// the registry holds exactly the roots plus the legacy names (per kind)
+		legacy := 0
+		for _, ty := range page.Items {
+			if ty.Origin == domain.OriginLegacy {
+				legacy++
+				if ty.Status != domain.TypeRetired || ty.Definition != legacyDefinition {
+					t.Fatalf("legacy %s must be retired with the review sentence: %+v", ty.ID, ty)
+				}
 			}
+		}
+		want := len(ontologyRoots) + legacyRelationLabels(before.types) + legacyEntityLabels(before.types)
+		if len(page.Items) != want {
+			t.Fatalf("registry = %d (want %d = %d roots + %d legacy)", len(page.Items), want, len(ontologyRoots), want-len(ontologyRoots))
 		}
 		if v, _, _ := d.meta("schema_version"); v != "5" {
 			t.Fatalf("version = %q", v)
 		}
 		_ = d.Close()
-		t.Logf("open %d: %d types in the registry", i+1, len(page.Items))
+		t.Logf("open %d: %d types in the registry (%d legacy)", i+1, len(page.Items), legacy)
 	}
-	after, err := graphDigest(ctx, src)
+	after, err := graphDigest(ctx, clone)
 	if err != nil {
 		t.Fatalf("after: %v", err)
 	}
@@ -193,22 +230,120 @@ func TestOntologyOperatorCopy(t *testing.T) {
 		t.Fatalf("the graph changed across the migration:\nbefore %s\nafter  %s", before.digest, after.digest)
 	}
 	// the one field the migration writes: every entity's precise type = its root
-	d, err := openDriver(src, 384, true)
+	d, err := openDriver(clone, 384, true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = d.Close() }()
-	rows, err := d.queryRows(ctx, "MATCH (e:Entity) WHERE e.ontology_type <> e.type RETURN count(e) AS n", nil)
+	rows, err := d.queryRows(ctx, "MATCH (e:Entity) WHERE e.ontology_type IS NULL OR e.ontology_type <> e.type RETURN count(e) AS n", nil)
 	if err != nil || len(rows) != 1 || asInt64(rows[0]["n"]) != 0 {
 		t.Fatalf("ontology_type must be backfilled from the root everywhere: %v %v", rows, err)
 	}
-	t.Logf("records=%d entities=%d relationships=%d digest=%s", before.records, before.entities, before.relationships, before.digest[:16])
+	t.Logf("records=%d entities=%d relationships=%d contributions=%d markers=%d digest=%s", before.records, before.entities, before.relationships, before.contributions, before.markers, before.digest[:16])
+}
+
+// legacyRelationLabels counts the stored relation labels that are not
+// seed keys; legacyEntityLabels the stored entity labels that are not.
+func legacyRelationLabels(types map[domain.OntologyKind]map[string]int) int {
+	n := 0
+	for name := range types[domain.KindRelation] {
+		if !seedKey(domain.KindRelation, name) {
+			n++
+		}
+	}
+	return n
+}
+
+func legacyEntityLabels(types map[domain.OntologyKind]map[string]int) int {
+	n := 0
+	for name := range types[domain.KindEntity] {
+		if !seedKey(domain.KindEntity, name) {
+			n++
+		}
+	}
+	return n
+}
+
+func seedKey(kind domain.OntologyKind, name string) bool {
+	for _, t := range ontologyRoots {
+		if t.Kind == kind && t.Key == name {
+			return true
+		}
+	}
+	return false
+}
+
+// copyDir copies a database directory's files (db + its sidecars) into dst.
+func copyDir(src, dst string) error {
+	entries, err := os.ReadDir(src)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dst, 0o755); err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		b, err := os.ReadFile(filepath.Join(src, e.Name()))
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(dst, e.Name()), b, 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// A database from a NEWER daemon is refused before any write — "10" is
+// not allowed to sort below "5"; the intermediate v5 shape (a registry
+// keyed by `key`) is detected and recreated with the seed.
+func TestOntologyVersionGuardAndIntermediateShape(t *testing.T) {
+	requireLadybug(t)
+	dir := t.TempDir()
+	d, err := Open(dir, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := d.setMeta("schema_version", "10"); err != nil {
+		t.Fatal(err)
+	}
+	_ = d.Close()
+	if _, err := Open(dir, 0); err == nil || !strings.Contains(err.Error(), "newer than this daemon's") {
+		t.Fatalf("a newer schema is refused: %v", err)
+	}
+	// the intermediate shape: OntologyType keyed by `key`, no `id` column —
+	// built with the RAW driver (no schema step), version back to 5
+	d, err = openDriver(dir, 384, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := d.setMeta("schema_version", "5"); err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{"DROP TABLE TypeProposal", "DROP TABLE OntologyType",
+		"CREATE NODE TABLE OntologyType(key STRING PRIMARY KEY, kind STRING, name STRING, definition STRING, aliases STRING[], parent_key STRING, status STRING, origin STRING, decided_by STRING, decided_at TIMESTAMP, revision INT64, created_at TIMESTAMP, updated_at TIMESTAMP)"} {
+		if err := d.queryDirect(stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = d.Close()
+	d3, err := Open(dir, 0)
+	if err != nil {
+		t.Fatalf("open with the intermediate shape: %v", err)
+	}
+	defer func() { _ = d3.Close() }()
+	if ty, _, found, _ := d3.GetOntologyType(context.Background(), "entity:tool"); !found || ty.Definition == "" {
+		t.Fatalf("the registry was recreated and seeded: %+v %v", ty, found)
+	}
 }
 
 type graphSummary struct {
-	records, entities, relationships int
-	types                            map[string]domain.OntologyKind
-	digest                           string
+	records, entities, relationships, contributions, markers int
+	types                                                    map[domain.OntologyKind]map[string]int
+	digest                                                   string
 }
 
 // graphDigest opens the database RAW (no schema step, no migration) and
@@ -219,7 +354,7 @@ func graphDigest(ctx context.Context, dir string) (graphSummary, error) {
 		return graphSummary{}, err
 	}
 	defer func() { _ = d.Close() }()
-	s := graphSummary{types: map[string]domain.OntologyKind{}}
+	s := graphSummary{types: map[domain.OntologyKind]map[string]int{}}
 	var parts []string
 	count := func(q string) (int, error) {
 		rows, err := d.queryRows(ctx, q, nil)
@@ -237,13 +372,37 @@ func graphDigest(ctx context.Context, dir string) (graphSummary, error) {
 	if s.relationships, err = count("MATCH ()-[r:Relates]->() RETURN count(r) AS n"); err != nil {
 		return s, err
 	}
+	if s.contributions, err = count("MATCH (c:Contribution) RETURN count(c) AS n"); err != nil {
+		return s, err
+	}
+	if s.markers, err = count("MATCH (m:AlayaMeta) WHERE m.key STARTS WITH 'distilled:' RETURN count(m) AS n"); err != nil {
+		return s, err
+	}
+	// markers (attempts, dead-letter) and contributions are part of the digest
+	mrows, merr := d.queryRows(ctx, "MATCH (m:AlayaMeta) RETURN m.key AS key, m.value AS value ORDER BY m.key", nil)
+	if merr != nil {
+		return s, merr
+	}
+	for _, r := range mrows {
+		parts = append(parts, "META|"+asString(r["key"])+"|"+asString(r["value"]))
+	}
+	crows, cerr := d.queryRows(ctx, "MATCH (c:Contribution) RETURN c.id AS id ORDER BY c.id", nil)
+	if cerr != nil {
+		return s, cerr
+	}
+	for _, r := range crows {
+		parts = append(parts, "C|"+asString(r["id"]))
+	}
 	rows, err := d.queryRows(ctx, "MATCH (e:Entity) RETURN e.id AS id, e.type AS type, e.name AS name, e.normalized_name AS nn, e.aliases AS al, e.confidence AS c, e.mention_count AS mc ORDER BY e.id", nil)
 	if err != nil {
 		return s, err
 	}
 	for _, r := range rows {
 		parts = append(parts, "E|"+asString(r["id"])+"|"+asString(r["type"])+"|"+asString(r["name"])+"|"+asString(r["nn"])+"|"+strings.Join(asStrings(r["al"]), ",")+"|"+fmt.Sprint(asFloat(r["c"]))+"|"+fmt.Sprint(asInt64(r["mc"])))
-		s.types[asString(r["type"])] = domain.KindEntity
+		if s.types[domain.KindEntity] == nil {
+			s.types[domain.KindEntity] = map[string]int{}
+		}
+		s.types[domain.KindEntity][asString(r["type"])]++
 	}
 	rows, err = d.queryRows(ctx, "MATCH ()-[r:Relates]->() RETURN r.id AS id, r.type AS type, r.confidence AS c ORDER BY r.id", nil)
 	if err != nil {
@@ -251,7 +410,10 @@ func graphDigest(ctx context.Context, dir string) (graphSummary, error) {
 	}
 	for _, r := range rows {
 		parts = append(parts, "R|"+asString(r["id"])+"|"+asString(r["type"])+"|"+fmt.Sprint(asFloat(r["c"])))
-		s.types[asString(r["type"])] = domain.KindRelation
+		if s.types[domain.KindRelation] == nil {
+			s.types[domain.KindRelation] = map[string]int{}
+		}
+		s.types[domain.KindRelation][asString(r["type"])]++
 	}
 	rows, err = d.queryRows(ctx, "MATCH (m:Memory) RETURN m.id AS id, m.kind AS kind, m.content AS content, m.confidence AS c, m.status AS status ORDER BY m.id", nil)
 	if err != nil {

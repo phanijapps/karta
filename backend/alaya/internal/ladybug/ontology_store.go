@@ -60,7 +60,7 @@ func keyOf(id string) string {
 const ontologyColumns = "t.id AS id, t.key AS key, t.kind AS kind, t.name AS name, t.definition AS definition, t.aliases AS aliases, t.parent_key AS parent_key, t.status AS status, t.origin AS origin, t.decided_by AS decided_by, t.decided_at AS decided_at, t.revision AS revision, t.created_at AS created_at, t.updated_at AS updated_at"
 
 // legacyDefinition explains a retired legacy entry in the card.
-const legacyDefinition = "Stored before the registry existed — review: accept it, or leave it retired."
+const legacyDefinition = "Stored before the registry existed — retired: readable, never assigned. Review it: accept it here to assign the name again, or leave it."
 
 // ensureOntologyShape checks the registry tables' shape: an intermediate
 // build (before the kind-qualified id) left OntologyType keyed by `key`

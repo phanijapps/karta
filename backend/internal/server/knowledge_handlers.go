@@ -95,6 +95,10 @@ func (s *Server) DecideKnowledgeType(w http.ResponseWriter, r *http.Request, id 
 		writeError(w, http.StatusUnauthorized, "unauthorized", "missing or wrong bearer token (server.api_token)")
 		return
 	}
+	if exposedBind && s.apiToken == "" { // the shutdown pattern: an exposed daemon never takes an unauthenticated operator decision
+		writeError(w, http.StatusForbidden, "token_required", "an exposed daemon needs server.api_token before the registry can be changed remotely")
+		return
+	}
 	if s.ontology == nil {
 		writeError(w, http.StatusServiceUnavailable, "unavailable", "no ontology registry is configured")
 		return
@@ -169,7 +173,7 @@ func toWireType(t domain.OntologyType) apigen.KnowledgeType {
 
 func toWireProposal(p domain.TypeProposal) apigen.TypeProposal {
 	out := apigen.TypeProposal{
-		TypeId: p.TypeKey, SessionId: p.SessionID, Definition: p.Definition, ParentKey: p.ParentKey,
+		TypeId: p.TypeID, SessionId: p.SessionID, Definition: p.Definition, ParentKey: p.ParentKey,
 		Valid: p.Valid, CreatedAt: p.CreatedAt,
 	}
 	if p.Reason != "" {

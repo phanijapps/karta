@@ -42,7 +42,15 @@ Each session's distilled output SHALL commit as ONE transaction: the registry vo
 
 #### Scenario: Mid-batch failure leaves no partial state
 - **WHEN** a storage failure occurs partway through a session's batch
-- **THEN** no observation, entity, relationship, vote or marker from that session persists and the session remains unprocessed
+- **THEN** no observation, entity, relationship, vote or marker from that session persists and the session remains unprocessed — on the fake driver with a seeded entity, record and relationship, their prior values survive every injected step
+
+#### Scenario: A failed attempt stays retryable
+- **WHEN** a session's first attempt fails (malformed output) and a later pass produces valid output
+- **THEN** the batch commits and the success marker replaces the failed-attempt marker (only success and dead-letter are terminal)
+
+#### Scenario: A relationship with an unresolved name is skipped, not dropped
+- **WHEN** the extraction names a relationship whose endpoint is not a declared entity of the extraction, or a malformed verb, or the same entity twice
+- **THEN** the batch commits without it and the outcome's account names every skipped relationship
 
 ### Requirement: Distiller observability
 
@@ -50,7 +58,11 @@ One `ApplyDistillation` SHALL be ONE logical operation: exactly one best-effort 
 
 #### Scenario: Distiller write emits one event
 - **WHEN** the distiller applies a batch through the seam
-- **THEN** a subscriber observes exactly one event for the whole batch with distiller provenance, after its commit or rollback
+- **THEN** a subscriber observes exactly one event for the whole batch with distiller provenance, after its commit or rollback; on success the event's affected ids are the committed record and entity ids, on failure the batch's intent
+
+#### Scenario: Every refusal reaches the operator
+- **WHEN** a batch refuses, caps, omits or skips anything
+- **THEN** the outcome's account lists each item with its reason and the worker logs those lines
 
 ## ADDED Requirements
 
@@ -61,6 +73,18 @@ A proposal SHALL count as one vote per distinct session only when its normalized
 #### Scenario: Three matching sessions accept a type
 - **WHEN** sessions A, B and C each propose `editor` under `tool` with the same definition and a retry of A proposes it again
 - **THEN** the type is accepted after C's vote with support 3, A's retry adding none
+
+#### Scenario: The crossing vote assigns the promoted type
+- **WHEN** the third matching session's extraction types entities with the type it promotes
+- **THEN** those entities carry the promoted precise type, and a fresh mention in that batch narrows an existing entity to it
+
+#### Scenario: A relation proposal is refused
+- **WHEN** an extraction proposes a type with `kind: relation`
+- **THEN** it is refused with a named reason (recorded as evidence) and nothing is written as a type
+
+#### Scenario: An existing entity keeps its retired precise type on a mention
+- **WHEN** a later extraction mentions an entity whose stored precise type is retired
+- **THEN** the entity keeps that precise type and its root; the mention never re-types it
 
 #### Scenario: A conflicting proposal does not count
 - **WHEN** a session proposes `editor` under `tool` with a different definition
@@ -89,3 +113,7 @@ At 128 accepted types, votes on a pending candidate SHALL be kept, its admission
 #### Scenario: The pending cap holds
 - **WHEN** 64 types are pending and a session proposes a new valid type
 - **THEN** the evidence is recorded with `pending_limit`, no pending type is created, and the entities carry the named parent
+
+#### Scenario: A blocked candidate is not auto-promoted
+- **WHEN** a candidate is blocked at the accepted cap and, after room opens, a later session casts a matching vote
+- **THEN** the candidate stays pending (the block is persisted with `accepted_limit`), and only the operator's accept admits it

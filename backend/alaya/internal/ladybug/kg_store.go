@@ -18,7 +18,7 @@ var entityColumns = entityCols("e")
 // entityColsPrefixed aliases every column with an ent_ prefix so entity
 // and relationship columns never collide in one row map.
 func entityColsPrefixed(a string) string {
-	return a + `.id AS ent_id, ` + a + `.type AS ent_type, ` + a + `.name AS ent_name,
+	return a + `.id AS ent_id, ` + a + `.type AS ent_type, ` + a + `.ontology_type AS ent_ontology_type, ` + a + `.name AS ent_name,
 	` + a + `.normalized_name AS ent_normalized_name, ` + a + `.aliases AS ent_aliases,
 	` + a + `.confidence AS ent_confidence, ` + a + `.mention_count AS ent_mention_count,
 	` + a + `.last_mentioned_at AS ent_last_mentioned_at`

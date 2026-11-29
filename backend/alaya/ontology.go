@@ -106,8 +106,10 @@ func (s *System) DecideOntologyType(ctx context.Context, id string, decision dom
 	}
 	switch decision {
 	case domain.DecisionAccept:
-		if t.Status != domain.TypeProposed {
-			return domain.OntologyType{}, domain.NewAlayaError(domain.ErrInvalidInput, "only a proposed type can be accepted (it is %s)", t.Status)
+		// a proposal, or a retired/legacy name the operator has reviewed —
+		// the legacy definition promises exactly this ("accept it")
+		if t.Status != domain.TypeProposed && t.Status != domain.TypeRetired {
+			return domain.OntologyType{}, domain.NewAlayaError(domain.ErrInvalidInput, "only a proposed or retired type can be accepted (it is %s)", t.Status)
 		}
 		if n, err := drv.CountOntologyTypes(ctx, domain.TypeAccepted); err != nil {
 			return domain.OntologyType{}, err
@@ -193,7 +195,7 @@ func (s *System) OntologySnapshot(ctx context.Context) (OntologySnapshot, error)
 			return OntologySnapshot{}, err
 		}
 		for _, t := range page.Items {
-			st := SnapshotType{Kind: t.Kind, Key: t.Key, Definition: t.Definition, Parent: parentKey(t), Aliases: t.Aliases}
+			st := SnapshotType{Kind: t.Kind, Key: t.Key, Definition: t.Definition, Parent: t.ParentKey, Aliases: t.Aliases}
 			if status == string(domain.TypeProposed) {
 				st.Support = t.Support
 				snap.Pending = append(snap.Pending, st)
@@ -203,13 +205,6 @@ func (s *System) OntologySnapshot(ctx context.Context) (OntologySnapshot, error)
 		}
 	}
 	return snap, nil
-}
-
-func parentKey(t domain.OntologyType) string {
-	if t.ParentKey == "" {
-		return ""
-	}
-	return t.ParentKey
 }
 
 // resolveTypeForWrite resolves an entity type name (key, name or alias)

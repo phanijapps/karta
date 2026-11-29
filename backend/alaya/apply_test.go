@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"sync"
@@ -249,4 +250,256 @@ func TestEntityIDForNameVector(t *testing.T) {
 func sha256Hex20(s string) string {
 	sum := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(sum[:])[:20]
+}
+
+// G2 P1-1: a FAILED attempt (marker attempts > 0) is retryable — the next
+// pass's valid extraction commits and the marker becomes success; a
+// committed success and a dead-letter stay terminal.
+func TestApplyDistillationFailedAttemptIsRetryable(t *testing.T) {
+	s, _ := newTestSystemWithBus(t)
+	ctx := context.Background()
+	_ = s.storeSnapshot().MarkDistilled(ctx, "sess-f", 1, false) // a failed first attempt
+	if _, err := s.ApplyDistillation(ctx, "sess-f", extractionFixture(), hostFor("sess-f")); err != nil {
+		t.Fatalf("the retry must commit: %v", err)
+	}
+	markers, _ := s.storeSnapshot().DistillationMarkers(ctx)
+	if m := markers["sess-f"]; m.Attempts != 0 || m.DeadLetter {
+		t.Fatalf("the marker becomes success: %+v", m)
+	}
+	_ = s.storeSnapshot().MarkDistilled(ctx, "sess-d", 3, true) // a dead-letter is terminal
+	if _, err := s.ApplyDistillation(ctx, "sess-d", extractionFixture(), hostFor("sess-d")); err == nil {
+		t.Fatal("a dead-lettered session is not retryable")
+	}
+}
+
+// G2 P1-2: three votes WITH entities — the third promotes and its own
+// entities carry the new type; a fresh mention narrows an entity created
+// while the type was pending.
+func TestThirdVoteAssignsThePromotedType(t *testing.T) {
+	s, _ := newTestSystemWithBus(t)
+	ctx := context.Background()
+	editor := ProposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"}
+	for i, name := range []string{"Neovim", "Vim", "Emacs"} {
+		sess := fmt.Sprintf("sess-%d", i)
+		x := DistillationExtraction{ProposedTypes: []ProposedType{editor}, Entities: []DistillationEntity{{Name: name, Type: "editor"}}}
+		if _, err := s.ApplyDistillation(ctx, sess, x, hostFor(sess)); err != nil {
+			t.Fatalf("%s: %v", sess, err)
+		}
+	}
+	ty := lookup(s, "entity:editor")
+	if ty.Status != domain.TypeAccepted || ty.Support != 3 {
+		t.Fatalf("promoted on the third vote: %+v", ty)
+	}
+	for _, name := range []string{"neovim", "vim", "emacs"} {
+		e, _, _ := s.storeSnapshot().ResolveEntity(ctx, name)
+		want := "tool"
+		if name == "emacs" {
+			want = "editor" // the crossing batch assigns
+		}
+		if e.OntologyType != domain.EntityType(want) || e.Type != "tool" {
+			t.Fatalf("%s: precise %s (want %s), root %s", name, e.OntologyType, want, e.Type)
+		}
+	}
+	// a fresh mention narrows an entity created while the type was pending
+	if _, err := s.ApplyDistillation(ctx, "sess-again", DistillationExtraction{Entities: []DistillationEntity{{Name: "Neovim", Type: "editor"}}}, hostFor("sess-again")); err != nil {
+		t.Fatal(err)
+	}
+	if e, _, _ := s.storeSnapshot().ResolveEntity(ctx, "neovim"); e.OntologyType != "editor" {
+		t.Fatalf("the fresh mention narrows: %+v", e)
+	}
+	if ty := lookup(s, "entity:editor"); ty.Usage != 2 { // Emacs (the crossing batch) + Neovim (narrowed); Vim keeps the parent
+		t.Fatalf("usage counts every entity on the type: %+v", ty)
+	}
+}
+
+// G2 P1-3: the safeguards — a refused proposal with no ancestor omits its
+// entities (reported); a mention never re-types an entity whose precise
+// type is retired; relation proposals are refused; a skipped relationship
+// is reported; a dangling endpoint fails the batch on the real driver only
+// when the service let it through (it never does).
+func TestApplyDistillationSafeguards(t *testing.T) {
+	s, _ := newTestSystemWithBus(t)
+	ctx := context.Background()
+	// a refused proposal (unknown parent) with no ancestor → the entity is omitted, reported
+	x := DistillationExtraction{ProposedTypes: []ProposedType{{Kind: "entity", Name: "widget", Definition: "A widget.", Parent: "software"}},
+		Entities: []DistillationEntity{{Name: "Gizmo", Type: "widget"}}, Observations: []domain.Observation{{Kind: domain.MemoryKindFact, Content: "Uses gizmos"}}}
+	out, err := s.ApplyDistillation(ctx, "sess-o", x, hostFor("sess-o"))
+	if err != nil {
+		t.Fatalf("the batch commits without the omitted entity: %v", err)
+	}
+	if len(out.Entities) != 0 || len(out.Proposals) == 0 || !hasLine(out.Proposals, "entity Gizmo: omitted") || !hasLine(out.Proposals, "widget|entity: parent") {
+		t.Fatalf("omitted and reported: %+v", out.Proposals)
+	}
+	if _, found, _ := s.storeSnapshot().ResolveEntity(ctx, "gizmo"); found {
+		t.Fatal("the omitted entity must not exist")
+	}
+	// an entity whose precise type is retired keeps it on a mention
+	applyProps(s, "sess-p", ProposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"})
+	_, _ = s.DecideOntologyType(ctx, "entity:editor", domain.DecisionAccept, 1, "test")
+	if _, err := s.ApplyDistillation(ctx, "sess-e", DistillationExtraction{Entities: []DistillationEntity{{Name: "Neovim", Type: "editor"}}}, hostFor("sess-e")); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = s.DecideOntologyType(ctx, "entity:editor", domain.DecisionRetire, lookup(s, "entity:editor").Revision, "test")
+	// the model now says person (a sibling root) — the stored precise type stays editor, the root stays tool
+	x = DistillationExtraction{Entities: []DistillationEntity{{Name: "Neovim", Type: "person"}}}
+	out, err = s.ApplyDistillation(ctx, "sess-e2", x, hostFor("sess-e2"))
+	if err != nil {
+		t.Fatalf("a mention of an entity with a retired precise type commits: %v", err)
+	}
+	if e, _, _ := s.storeSnapshot().ResolveEntity(ctx, "neovim"); e.OntologyType != "editor" || e.Type != "tool" {
+		t.Fatalf("preserved: %+v", e)
+	}
+	// a relation proposal is refused at the boundary
+	out, err = s.ApplyDistillation(ctx, "sess-r", DistillationExtraction{ProposedTypes: []ProposedType{{Kind: "relation", Name: "hangs_out_with", Definition: "X hangs out with Y.", Parent: "related_to"}}}, hostFor("sess-r"))
+	if err != nil || !hasLine(out.Proposals, "relation types are not proposed") {
+		t.Fatalf("relation proposals refused: %v %+v", err, out.Proposals)
+	}
+	// skipped relationships are reported
+	x = DistillationExtraction{Entities: []DistillationEntity{{Name: "Alice", Type: "person"}},
+		Relationships: []DistillationRelationship{{From: "Alice", To: "Ghost", Type: "uses"}, {From: "Alice", To: "Alice", Type: "uses"}, {From: "Alice", To: "Ghost", Type: "Not A Verb"}}}
+	out, err = s.ApplyDistillation(ctx, "sess-s", x, hostFor("sess-s"))
+	if err != nil || len(out.Relationships) != 0 {
+		t.Fatalf("skipped relationships write nothing: %v %+v", err, out.Relationships)
+	}
+	for _, want := range []string{"not a declared entity", "the same entity", "not a snake_case verb"} {
+		if !hasLine(out.Proposals, want) {
+			t.Fatalf("every skipped relationship is reported (missing %q): %v", want, out.Proposals)
+		}
+	}
+}
+
+// G2 P1-4: the cap block is PERSISTED — once blocked at the accepted cap,
+// a later matching vote does not auto-promote even after capacity freed;
+// the user accepts.
+func TestAcceptedCapBlockIsPersisted(t *testing.T) {
+	s := newTestSystem(t)
+	ctx := context.Background()
+	drv := s.storeSnapshot()
+	editor := ProposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"}
+	applyProps(s, "a", editor)
+	applyProps(s, "b", editor)
+	for i := 0; i < domain.MaxAcceptedTypes; i++ { // fill to exactly the cap
+		n, _ := drv.CountOntologyTypes(ctx, domain.TypeAccepted)
+		if n >= domain.MaxAcceptedTypes {
+			break
+		}
+		id := "entity:cap" + strings.Repeat("y", i+1)
+		_ = drv.InsertProposedType(ctx, domain.OntologyType{ID: id, Kind: domain.KindEntity, Key: "cap" + strings.Repeat("y", i+1), Definition: "c", ParentKey: "tool"})
+		_ = drv.SetOntologyStatus(ctx, id, domain.TypeAccepted, domain.OriginUser, "test")
+	}
+	if o := applyProps(s, "c", editor)["editor|entity"]; len(o.Notes) != 1 || o.Notes[0] != ReasonAcceptedLimit {
+		t.Fatalf("blocked at the cap: %+v", o)
+	}
+	_, props, _ := s.GetOntologyType(ctx, "entity:editor")
+	if !BlockedAtAcceptedLimit(props) {
+		t.Fatalf("the block is persisted: %+v", props)
+	}
+	// capacity frees; a later matching vote does NOT promote
+	_, _ = s.DecideOntologyType(ctx, "entity:capy", domain.DecisionRetire, lookup(s, "entity:capy").Revision, "test")
+	if o := applyProps(s, "d", editor)["editor|entity"]; o.Usable.Key != "tool" || len(o.Notes) != 1 {
+		t.Fatalf("still blocked until the user decides: %+v", o)
+	}
+	if ty := lookup(s, "entity:editor"); ty.Status != domain.TypeProposed {
+		t.Fatalf("not auto-promoted: %+v", ty)
+	}
+}
+
+// G2 P1-5: the fake's rollback restores PRIOR values — an existing
+// entity, record and relationship seeded before the batch are unchanged
+// after a failure at every step; the event carries the committed ids and
+// the provenance.
+func TestRollbackPreservesSeededState(t *testing.T) {
+	for _, step := range []string{"votes", "entities", "observations", "relationships", "marker"} {
+		t.Run(step, func(t *testing.T) {
+			if os.Getenv("ALAYA_DRIVER") == "ladybug" {
+				t.Skip("the step injections need the fake driver (the real driver's rollback is TestApplyDistillationRollsBackOnTheRealDriver)")
+			}
+			s, bus := newTestSystemWithBus(t)
+			ctx := context.Background()
+			// seed: an entity, a record, a relationship
+			if _, err := s.ApplyDistillation(ctx, "seed", DistillationExtraction{Entities: []DistillationEntity{{Name: "Acme", Type: "organization"}, {Name: "Alice", Type: "person"}},
+				Observations:  []domain.Observation{{Kind: domain.MemoryKindFact, Content: "Alice works at Acme", Entities: []string{"Acme"}}},
+				Relationships: []DistillationRelationship{{From: "Alice", To: "Acme", Type: "member_of"}}}, hostFor("seed")); err != nil {
+				t.Fatal(err)
+			}
+			acme, _, _ := s.storeSnapshot().ResolveEntity(ctx, "acme")
+			rec, _, _, _ := s.storeSnapshot().FindActiveByContent(ctx, "user", domain.MemoryKindFact, "alice works at acme")
+			n := countToolEvents(bus)
+			// the batch mentions Acme (bump), restates the fact (merge), re-connects (converge) — then fails
+			x := DistillationExtraction{ProposedTypes: []ProposedType{{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"}},
+				Entities:      []DistillationEntity{{Name: "Acme", Type: "organization"}, {Name: "Neovim", Type: "editor"}},
+				Observations:  []domain.Observation{{Kind: domain.MemoryKindFact, Content: "Alice works at Acme", Entities: []string{"Acme"}}},
+				Relationships: []DistillationRelationship{{From: "Alice", To: "Acme", Type: "member_of"}}}
+			s.store.(*fakeDriver).failAt = step
+			if _, err := s.ApplyDistillation(ctx, "sess-x", x, hostFor("sess-x")); err == nil {
+				t.Fatalf("%s: the batch must fail", step)
+			}
+			after, _, _ := s.storeSnapshot().ResolveEntity(ctx, "acme")
+			if after.MentionCount != acme.MentionCount || after.OntologyType != acme.OntologyType {
+				t.Fatalf("%s: the entity's prior values must survive: %+v", step, after)
+			}
+			rec2, _, _, _ := s.storeSnapshot().FindActiveByContent(ctx, "user", domain.MemoryKindFact, "alice works at acme")
+			if rec2.MentionCount != rec.MentionCount || rec2.Confidence != rec.Confidence {
+				t.Fatalf("%s: the record's prior values must survive: %+v vs %+v", step, rec2, rec)
+			}
+			alice, _, _ := s.storeSnapshot().ResolveEntity(ctx, "alice")
+			nb, _ := s.storeSnapshot().Neighborhood(ctx, alice.ID, 1, nil, 10)
+			if len(nb.Edges) != 1 || nb.Edges[0].Confidence != 0.5 {
+				t.Fatalf("%s: the relationship's prior values must survive: %+v", step, nb.Edges)
+			}
+			if _, found, _ := s.storeSnapshot().ResolveEntity(ctx, "neovim"); found {
+				t.Fatalf("%s: the new entity must not survive", step)
+			}
+			// the event: the error outcome, the batch's intent, the provenance
+			ev := lastToolEvent(bus)
+			if countToolEvents(bus) != n+1 || ev.AlayaToolInvoked.Outcome != "error" || ev.AlayaToolInvoked.Provenance.Source != domain.SourceDistiller || ev.AlayaToolInvoked.Provenance.SessionID != "sess-x" {
+				t.Fatalf("%s: one error event with the provenance: %+v", step, ev.AlayaToolInvoked)
+			}
+			if !containsStr(ev.AlayaToolInvoked.AffectedIDs, "Acme") || !containsStr(ev.AlayaToolInvoked.AffectedIDs, rec.ID) {
+				t.Fatalf("%s: the intent's ids: %v", step, ev.AlayaToolInvoked.AffectedIDs)
+			}
+		})
+	}
+}
+
+// the success event carries the COMMITTED ids and the provenance.
+func TestSuccessEventCarriesCommittedIDs(t *testing.T) {
+	s, bus := newTestSystemWithBus(t)
+	out, err := s.ApplyDistillation(context.Background(), "sess-ok", extractionFixture(), hostFor("sess-ok"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev := lastToolEvent(bus)
+	p := ev.AlayaToolInvoked
+	if p.Outcome != "success" || p.Tool != "apply_distillation" || p.Provenance.SessionID != "sess-ok" {
+		t.Fatalf("payload: %+v", p)
+	}
+	for _, id := range out.Affected {
+		if !containsStr(p.AffectedIDs, id) {
+			t.Fatalf("the committed id %s must be in the event: %v", id, p.AffectedIDs)
+		}
+	}
+	if len(p.AffectedIDs) != len(out.Affected) {
+		t.Fatalf("the event carries exactly the committed ids: %v vs %v", p.AffectedIDs, out.Affected)
+	}
+}
+
+func hasLine(lines []string, want string) bool {
+	for _, l := range lines {
+		if strings.Contains(l, want) {
+			return true
+		}
+	}
+	return false
+}
+
+func lastToolEvent(bus *fakeBus) domain.TimelineEvent {
+	bus.mu.Lock()
+	defer bus.mu.Unlock()
+	for i := len(bus.events) - 1; i >= 0; i-- {
+		if bus.events[i].Kind == domain.EventAlayaToolInvoked {
+			return bus.events[i]
+		}
+	}
+	return domain.TimelineEvent{}
 }

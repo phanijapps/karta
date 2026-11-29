@@ -114,18 +114,28 @@ clean code, explainable is important", 2026-11-30)
   definition match (the prompt asks the model to reuse a pending
   definition verbatim; G1 P1-4); conflicting parent or definition is
   visible for review and does not count. The third matching vote accepts
-  the type automatically; the user's accept is immediate after
+  the type automatically — and the crossing batch assigns the promoted
+  type to its own entities (the driver applies the accepted types before
+  the entity upserts; G2 P1-2); the user's accept is immediate after
   validation. Refused evidence is persisted with its raw candidate,
   reason and a nullable registry reference — distinct from a valid vote.
-  No retroactive retyping; refinement follows D-O4. Retire blocks new
-  assignments and keeps historical reads; seed roots cannot be retired;
-  a type with live children cannot be retired.
+  No retroactive retyping; refinement follows D-O4 — and an entity whose
+  stored precise type is retired keeps it on a later mention (the
+  mention never re-types; a fresh narrowing needs an accepted
+  ancestor → descendant). Retire blocks new assignments and keeps
+  historical reads; seed roots cannot be retired; a type with live
+  children cannot be retired. Accept applies to a proposal and to a
+  retired name the operator has reviewed (the legacy sentence promises
+  it; G2 P2 docs).
 - **D-O8 Relations in this slice.** Relation types live in the same
   registry with the same identity and the same read surfaces; the ten
   roots are seeded and every stored relation label is registered as
   legacy (D-O3) so the user can SEE the vocabulary the distiller has
   been using. Relation proposals and the relation write gate move to
-  slice 3 (G1 P2-8): `knowledge_connect` is unchanged in this slice.
+  slice 3 (G1 P2-8): `knowledge_connect` is unchanged in this slice, and
+  a `kind: relation` proposal is REFUSED at the service boundary with a
+  named reason (recorded as evidence) — the prompt says so and the policy
+  agrees (G2 P1-3).
 - **D-O9 One transaction per session.** A transaction-scoped
   storage path over the driver's locked helpers (G1 P1-5): the service
   takes `s.mu` once, revalidates the live registry state and the success
@@ -135,17 +145,30 @@ clean code, explainable is important", 2026-11-30)
   persisted through the same transaction; `ApplyObservations` is not
   nested), the relationships, the success marker through a locked
   write — then commits. Never the public seams inside the transaction
-  (they relock). Observability: ONE logical `ApplyDistillation`
-  operation, one best-effort outcome event after commit or rollback, no
-  per-suboperation events; agent dispatch stays one event per call. Any
-  failure rolls back everything and leaves the session retryable.
+  (they relock). `s.mu` is held through preparation AND the driver
+  commit; the event is published after the unlock — no operator decision
+  can move the registry between a batch's preparation and its commit
+  (G2 P1-2). Observability: ONE logical `ApplyDistillation` operation,
+  one best-effort outcome event after commit or rollback (its
+  `affected_ids` are the committed record and entity ids plus the
+  relationship type labels), no per-suboperation events; agent dispatch
+  stays one event per call. Any failure rolls back everything and leaves
+  the session retryable. Marker rule (G2 P1-1): success and dead-letter
+  are terminal; a failed-attempt marker (`attempts > 0`, not dead) is
+  retryable and is REPLACED by the success on commit — a malformed first
+  response followed by a valid second one commits. Every refused, capped,
+  omitted or skipped item (a relationship with an undeclared, malformed
+  or self endpoint is skipped and reported; a fourth proposal is
+  reported as excess) reaches the outcome's `Proposals` lines and the
+  worker's log (G2 P1-4/P1-5).
 - **D-O10 Explainability surfaces.** The eighth tool
   `knowledge_schema` (read-only: `kind`, `status`, `limit`, `cursor`;
   returns id, key, name, definition, aliases, parent, status, support,
   usage, decided by/at) — the inventory becomes eight, closed. HTTP:
   `GET /api/knowledge/types` (filters kind/status; the page envelope),
   `GET /api/knowledge/types/{id}`, and `PATCH /api/knowledge/types/{id}`
-  with `expected_revision` and one action — `accept` (a proposal) or
+  with `expected_revision` and one action — `accept` (a proposal, or a
+  retired/legacy name after review) or
   `retire` (rename moves to slice 3). The server takes a narrow
   `OntologyService` interface injected from `cmd/zbotd` (the plugin
   boundary holds); the mutation guard is not authentication, so the
@@ -161,8 +184,11 @@ clean code, explainable is important", 2026-11-30)
   valid proposal's evidence is recorded WITHOUT a pending row
   (`pending_limit`), and its entities use the parent. Retirement frees
   capacity; a blocked candidate is NOT reconsidered automatically — the
-  card shows it and the user decides. Quota usage is on the registry
-  surface.
+  block is PERSISTED as a proposal row with `session_id =
+  accepted_limit` (sticky: a later matching vote does not auto-promote;
+  a count error refuses too); the card shows it (the detail's evidence
+  lists it as "the registry") and the user decides (G2 P1-4). Quota
+  usage is on the registry surface and in the card.
 - **D-O11 Evaluation and rollout.** Order (G1 P1-9): contract/codegen →
   the versioned migration and its copy proof → the registry and typed
   writes → the transaction seam with rollback tests → the distiller
