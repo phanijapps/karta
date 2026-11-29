@@ -69,15 +69,20 @@ func DataDir(dataDir string) (string, error) {
 	return dir, nil
 }
 
-// LegacyDirs lists the legacy directories that still exist under dataDir
-// (left untouched: alaya/ was already there, or an older one was not the
-// one renamed). The caller logs them — never "remove", always "check
-// which holds your data".
+// LegacyDirs lists the legacy directories that still exist under dataDir,
+// each with the modification time of its database file (so a leftover
+// can be told from real data at a glance). They are left untouched:
+// alaya/ was already there, or an older one was not the one renamed.
+// The caller logs them — never "remove", always "check which holds
+// your data".
 func LegacyDirs(dataDir string) []string {
 	var found []string
 	for _, name := range legacyDirNames {
-		if _, err := os.Stat(filepath.Join(dataDir, name)); err == nil {
-			found = append(found, name)
+		dir := filepath.Join(dataDir, name)
+		if info, err := os.Stat(filepath.Join(dir, "db")); err == nil {
+			found = append(found, fmt.Sprintf("%s/ (db last written %s)", name, info.ModTime().UTC().Format("2006-01-02 15:04 UTC")))
+		} else if _, err := os.Stat(dir); err == nil {
+			found = append(found, name+"/ (no db file)")
 		}
 	}
 	return found

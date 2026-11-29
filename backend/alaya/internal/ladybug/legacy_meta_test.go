@@ -48,6 +48,7 @@ func TestLegacyMetaIsRenamedOnOpen(t *testing.T) {
 	for _, tc := range []struct{ table, version string }{
 		{"KhoshaMeta", "3"}, // the khosha-era database
 		{"ChittaMeta", "2"}, // the chitta-era database
+		{"ChittaMeta", "1"}, // a version 1 database: its marker in the legacy table, Memory rebuilt by the v1 → v2 migration
 	} {
 		t.Run(tc.table, func(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), "alaya")
@@ -95,41 +96,95 @@ func TestLegacyMetaIsRenamedOnOpen(t *testing.T) {
 	}
 }
 
-// The fallback (both tables present — a state released code cannot
-// produce): re-runs cleanly, never overwrites a newer value, adds the
-// legacy marker, drops the legacy table.
-func TestLegacyMetaCarryKeepsExistingKeys(t *testing.T) {
+// Two legacy tables at once (a state released code cannot produce — a
+// crashed earlier carry): the three pairs. The most recent table's values
+// win (an existing key is never overwritten), the older table's rows fill
+// the gaps, and no legacy table survives.
+func TestTwoLegacyTablesFoldIntoOne(t *testing.T) {
 	requireLadybug(t)
-	dir := filepath.Join(t.TempDir(), "alaya")
-	d, err := Open(dir, 0)
-	if err != nil {
-		t.Fatalf("open: %v", err)
-	}
-	ctx := context.Background()
-	for _, stmt := range []string{
-		"CREATE NODE TABLE KhoshaMeta(key STRING PRIMARY KEY, value STRING)",
-		`CREATE (c:KhoshaMeta {key: 'schema_version', value: '3'})`,
-		`CREATE (c:KhoshaMeta {key: 'distilled:old', value: '{"attempts":3,"dead":true}'})`,
-	} {
-		if err := d.queryDirect(stmt); err != nil {
-			t.Fatalf("seed: %v", err)
+	// shared: the same key in both tables — the more recent table's value must win
+	seed := func(d *Driver, table, version, marker, sharedAttempts string) {
+		t.Helper()
+		for _, stmt := range []string{
+			"CREATE NODE TABLE " + table + "(key STRING PRIMARY KEY, value STRING)",
+			`CREATE (c:` + table + ` {key: 'schema_version', value: '` + version + `'})`,
+			`CREATE (c:` + table + ` {key: 'distilled:` + marker + `', value: '{"attempts":1,"dead":false}'})`,
+			`CREATE (c:` + table + ` {key: 'distilled:shared', value: '{"attempts":` + sharedAttempts + `,"dead":false}'})`,
+		} {
+			if err := d.queryDirect(stmt); err != nil {
+				t.Fatalf("seed %s: %v", table, err)
+			}
 		}
 	}
-	_ = d.Close()
-	d, err = Open(dir, 0)
-	if err != nil {
-		t.Fatalf("reopen: %v", err)
-	}
-	defer func() { _ = d.Close() }()
-	if v, _, _ := d.meta("schema_version"); v != "4" {
-		t.Fatalf("an existing version must not be overwritten by the legacy one (got %q)", v)
-	}
-	markers, err := d.DistillationMarkers(ctx)
-	if err != nil || !markers["old"].DeadLetter {
-		t.Fatalf("the legacy marker must be added: %v %+v", err, markers)
-	}
-	if rows, err := d.queryRows(ctx, "MATCH (m:KhoshaMeta) RETURN m.key", nil); err == nil {
-		t.Fatalf("the legacy table must be dropped (rows: %d)", len(rows))
+	for _, tc := range []struct {
+		name         string
+		alayaPresent bool
+	}{
+		{"AlayaMeta + KhoshaMeta", true},   // the fallback: AlayaMeta's values win
+		{"AlayaMeta + ChittaMeta", true},   // same, older generation
+		{"KhoshaMeta + ChittaMeta", false}, // a rename, then the older table folds in: Khosha's values win
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), "alaya")
+			d, err := Open(dir, 0)
+			if err != nil {
+				t.Fatalf("open: %v", err)
+			}
+			ctx := context.Background()
+			if !tc.alayaPresent {
+				if err := d.queryDirect("DROP TABLE " + metaTable); err != nil {
+					t.Fatalf("drop current meta: %v", err)
+				}
+			}
+			if tc.alayaPresent {
+				if err := d.exec(ctx, `CREATE (c:`+metaTable+` {key: 'distilled:shared', value: '{"attempts":9,"dead":false}'})`, nil); err != nil {
+					t.Fatalf("seed the current shared key: %v", err)
+				}
+			}
+			switch tc.name {
+			case "AlayaMeta + KhoshaMeta":
+				seed(d, "KhoshaMeta", "3", "new", "1")
+			case "AlayaMeta + ChittaMeta":
+				seed(d, "ChittaMeta", "2", "old", "3")
+			default:
+				seed(d, "KhoshaMeta", "3", "new", "1")
+				seed(d, "ChittaMeta", "2", "old", "3")
+			}
+			_ = d.Close()
+			d, err = Open(dir, 0)
+			if err != nil {
+				t.Fatalf("reopen: %v", err)
+			}
+			defer func() { _ = d.Close() }()
+			if v, ok, _ := d.meta("schema_version"); !ok || v != "4" { // a renamed table's '3' is then bumped by the normal path
+				t.Fatalf("version = %q ok=%v (want 4)", v, ok)
+			}
+			for _, table := range legacyTables {
+				if rows, err := d.queryRows(ctx, "MATCH (m:"+table+") RETURN m.key", nil); err == nil {
+					t.Fatalf("legacy table %s must be gone (rows: %d)", table, len(rows))
+				}
+			}
+			markers, err := d.DistillationMarkers(ctx)
+			if err != nil {
+				t.Fatalf("markers: %v", err)
+			}
+			present := map[string][]string{"AlayaMeta + KhoshaMeta": {"new", "shared"}, "AlayaMeta + ChittaMeta": {"old", "shared"}, "KhoshaMeta + ChittaMeta": {"new", "old", "shared"}}[tc.name]
+			for _, name := range present {
+				if _, ok := markers[name]; !ok {
+					t.Fatalf("marker %q must be present after the fold: %+v", name, markers)
+				}
+			}
+			var wantShared int
+			switch tc.name {
+			case "AlayaMeta + KhoshaMeta", "AlayaMeta + ChittaMeta":
+				wantShared = 9 // the current table's value wins over a legacy one
+			default:
+				wantShared = 1 // Khosha (the renamed, more recent) wins over Chitta
+			}
+			if markers["shared"].Attempts != wantShared {
+				t.Fatalf("the more recent table's value must win for a shared key: attempts=%d want %d", markers["shared"].Attempts, wantShared)
+			}
+		})
 	}
 }
 

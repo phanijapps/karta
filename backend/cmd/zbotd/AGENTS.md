@@ -14,6 +14,16 @@ restart. Control-plane registry: loads config/{prompts,skills,hooks,mcps} and ~/
 registry's write paths, and the MCP connection probe is wired to
 `mcpclient.GoSDKProber`. `version` is stamped via `-ldflags "-X main.version=..."`.
 
+## Memory wiring (main.go)
+
+The memory + knowledge capability (`alaya`) is opened through
+`alaya.DataDir(paths.DataDir)` — the ONLY sanctioned resolver of the
+database directory: it performs the one-time rename of the most recent
+legacy directory (`khosha/`, else `chitta/`) to `alaya/` and never joins
+the path by hand. Every legacy directory left next to `alaya/` is logged
+by name with its database file's date — never removed, never advised to
+be removed ("check which holds your data").
+
 ## Agent tool plane
 
 `main.go` composes the tool surface with `tools.Multi(tools.BuiltinProvider{}, alayaSys.ToolProvider(...))` — the builtins (clock, echo) plus the seven alaya memory/knowledge tools — and passes it to both the chat service and the engine. Duplicate tool names panic at composition (startup), never mid-run.

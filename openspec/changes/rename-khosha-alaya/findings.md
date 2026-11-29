@@ -35,3 +35,20 @@ counted (no schema, no migration); then `Open` (the real migration path)
 counted again: meta 25 = 25, memory 1,049 = 1,049, entity 83 = 83,
 relates 69 = 69, contribution 110 = 110; version 3 → 4; 23 distiller
 markers carried; neither `KhoshaMeta` nor `ChittaMeta` remains.
+
+## G1 — adversarial review of the plan (zbot-reviewer, read-only, 2026-11-30)
+
+Reviewed while the implementation was landing. No P0. 1 P1 / 8 P2 — all
+fixed (two changed code and tests).
+
+| # | Sev | Finding (evidence) | Disposition |
+|---|---|---|---|
+| 1 | P1 | Task 1.1's exclusion list was incomplete (`openspec/specs/**` missing — a blanket replace would have turned the legacy requirements into a normative lie), the seams were not enumerated, and "pointers kept" had no mechanism: the replace corrupted `rename-chitta-khosha` inside comments (reached in flight, restored by hand) | **Fixed**: the explicit exclusion list in D-A6; the post-replace checks; rule 5.7's second half flags the mangled name `rename-chitta-alaya` anywhere outside the archives, this change, the rule texts and the handoff |
+| 2 | P2 | "The allow-list is the inventory" but no inventory existed; the regex missed this change's own dir and `specs/alaya/spec.md`, and carried a dead entry | **Fixed**: the inventory is in D-A6; the dead entry dropped |
+| 3 | P2 | D-A4's exclusive "else" probe contradicted the spec's "neither remains": with two legacy tables and no target, `KhoshaMeta` was renamed and `ChittaMeta` survived | **Fixed**: after a successful rename the remaining legacy tables are folded in (existing keys kept — the more recent table's values win) and dropped; tested for all three pairs |
+| 4 | P2 | The swept package AGENTS.md files stated a one-generation truth under the new name; `cmd/zbotd/AGENTS.md` had no DataDir/leftover log | **Fixed**: both files hand-edited; a "Memory wiring" section in `cmd/zbotd/AGENTS.md` |
+| 5 | P2 | The both-legacy-directories case had no spec scenario, and the logging SHALL hung only on "when `alaya/` exists" | **Fixed**: the requirement logs every leftover after resolution, with the database file's date; two scenarios; the wrong case and its manual recovery in Risks |
+| 6 | P2 | "A version 1 database SHALL run the version 2 migration after the rename" was normative with no scenario and no test through the legacy table | **Fixed**: `{"ChittaMeta","1"}` in the migration table test (Memory rebuilt, marker and record intact); a scenario |
+| 7 | P2 | Ordering: the kind renamed in `domain/event.go` before the contract (rule 2), and an unachievable build checkpoint | **Fixed**: the contract + codegen are the first step of 1.1; the build check after the seams |
+| 8 | P2 | Migration step 4 did not say what existing homes keep | Fixed |
+| 9 | P2 | "a alaya tool" in `alaya-binding` (the mechanical swap) | Fixed |

@@ -3,6 +3,7 @@ package alaya
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -57,8 +58,8 @@ func TestDataDirTakesTheMostRecentLegacyDirectory(t *testing.T) {
 	if dir, _ = DataDir(home); readMarker(dir) != "khosha" {
 		t.Fatal("with both legacy directories the most recent one must be taken")
 	}
-	if left := LegacyDirs(home); len(left) != 1 || left[0] != "chitta" {
-		t.Fatalf("the older legacy directory must be left and reported: %v", left)
+	if left := LegacyDirs(home); len(left) != 1 || !strings.HasPrefix(left[0], "chitta/ (db last written ") {
+		t.Fatalf("the older legacy directory must be left and reported with its db's date: %v", left)
 	}
 
 	// alaya/ present → nothing is touched, the leftover is reported
@@ -71,7 +72,7 @@ func TestDataDirTakesTheMostRecentLegacyDirectory(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(home, "khosha")); err != nil {
 		t.Fatalf("a legacy directory next to alaya/ must not be removed: %v", err)
 	}
-	if left := LegacyDirs(home); len(left) != 1 || left[0] != "khosha" {
+	if left := LegacyDirs(home); len(left) != 1 || !strings.HasPrefix(left[0], "khosha/") {
 		t.Fatalf("leftovers = %v", left)
 	}
 

@@ -46,10 +46,28 @@ rewriting archives; the tracked `backend/zbotd` (D-A8).
 - **D-A6 Tooling — `setup:alaya`, `test:alaya:ladybug`, `test:alaya:recall`,
   `ALAYA_DRIVER`**; the mechanical rule is a plain substring replace
   (`Khosha`→`Alaya`, `khosha`→`alaya`, `KHOSHA`→`ALAYA`) with the
-  rename's own literals EXCLUDED by construction: `legacy_meta.go`,
-  `open.go` (DataDir), `config.go` (the former keys), the gates script
-  and `go-rules.md` (rule 5.7), the previous rename's archive — all
-  hand-edited to the two-generation truth.
+  rename's own literals EXCLUDED by construction — the explicit list
+  (G1 F-1): both renames' archives and this change; `openspec/specs/**`
+  (renamed by hand at propose time; `alaya/spec.md` and
+  `config-plane/spec.md` carry the legacy names on purpose); the dated
+  records, the handoff, the tracked binary, the vendored tree, the
+  generated files (codegen); the seams `alaya/open.go`,
+  `alaya/internal/ladybug/legacy_meta.go`, `internal/config/config.go`,
+  `scripts/backend-gates.sh`, `docs/development/go-rules.md`; the seam
+  tests `alaya/datadir_test.go`,
+  `alaya/internal/ladybug/legacy_meta_test.go`,
+  `internal/config/config_test.go`. After the replace, two checks: the
+  previous change's name is intact (`git grep -c rename-chitta-khosha`
+  per file unchanged; `rename-chitta-alaya` appears nowhere — rule 5.7's
+  second half now enforces this permanently) and rule 5.7 passes. The
+  allow-list inventory (G1 F-2): the archives; this change (dead at
+  archive, removed with it); `openspec/specs/{alaya,config-plane}/spec.md`;
+  `docs/architecture/`, `go-rules.md`, the handoff, the gates script,
+  `backend/zbotd`, `backend/AGENTS.md`, `backend/cmd/zbotd/main.go`,
+  `backend/internal/domain/memory.go`, `backend/alaya/{AGENTS.md,
+  recallpipe.go, open.go, datadir_test.go}`,
+  `backend/alaya/internal/ladybug/{AGENTS.md, db.go, legacy_meta.go,
+  legacy_meta_test.go}`, `backend/internal/config/config{,_test}.go`.
 - **D-A7 Truth — the six capabilities renamed at propose time**; the
   prose renamed in place; the behavioral deltas are the directory
   rename, graph schema v4, the section key, the extension key, the
@@ -61,9 +79,16 @@ rewriting archives; the tracked `backend/zbotd` (D-A8).
 
 ## Risks
 
-- A home where BOTH `khosha/` and `chitta/` exist (the previous
-  rename's both-present case): `khosha/` is the newer and is taken;
-  `chitta/` is left and logged. Documented.
+- A home where BOTH `khosha/` and `chitta/` exist: `khosha/` is the
+  newer and is taken; `chitta/` is left and logged with its database
+  file's date. The one wrong case — a real `chitta/` copied back beside
+  an empty `khosha/` an old binary created — is recovered by hand: stop
+  the daemon, move `alaya/` aside, rename `chitta/` → `alaya/`. "Non-empty"
+  is not a usable discriminator (an empty leftover carries a full schema
+  on disk) and failing closed would block the benign, documented case.
+- Two legacy META tables at once (a crashed earlier carry): the most
+  recent is renamed, the older folds in (existing keys kept) and both
+  are gone — tested for all three pairs.
 - A v3 database opened by a khosha-era binary after this rename creates
   an empty `khosha/` next to `alaya/` — do not run older builds against a
   renamed home.
@@ -79,4 +104,6 @@ rewriting archives; the tracked `backend/zbotd` (D-A8).
    `alaya/`), `KhoshaMeta` → `AlayaMeta` (or `ChittaMeta` → …), version 4.
 3. Update `config.yaml` by hand if it had a `khosha:` or `chitta:`
    section (the operator's has neither).
-4. Seed prompts are user content and are never overwritten.
+4. Seed prompts are user content and are never overwritten: existing
+   homes keep the heading they were seeded with (`## memory (khosha)`, or
+   `(chitta)` in older ones) — edit by hand.

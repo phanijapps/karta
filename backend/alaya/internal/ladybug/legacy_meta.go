@@ -50,16 +50,44 @@ type legacyRows = []map[string]any
 // target is absent).
 func (d *Driver) renameLegacyMeta(ctx context.Context, table string, legacy legacyRows) error {
 	if err := d.queryDirect("ALTER TABLE " + table + " RENAME TO " + metaTable); err == nil {
-		return nil
+		// The renamed table now IS the meta; an older legacy table that
+		// also survives (a crashed earlier carry) is folded in below —
+		// its rows only fill keys the renamed table lacks.
+		return d.carryRemainingLegacy(ctx)
 	} else if !strings.Contains(err.Error(), "Table "+metaTable+" already exists") { // the engine's exact words when the target is there too
 		return domain.NewAlayaError(domain.ErrUnavailable, "rename legacy meta: %v", err)
 	}
-	return d.carryLegacyMeta(ctx, legacy)
+	if err := d.carry(ctx, legacy); err != nil {
+		return err
+	}
+	return d.carryRemainingLegacy(ctx)
 }
 
-// carryLegacyMeta is the fallback: every legacy row lands in AlayaMeta
-// (an existing key is kept), then the legacy table is dropped.
-func (d *Driver) carryLegacyMeta(ctx context.Context, legacy legacyRows) error {
+// carryRemainingLegacy folds every OTHER legacy table still present into
+// AlayaMeta (existing keys kept) and drops it, most recent first so a
+// newer table's values win over an older one's.
+func (d *Driver) carryRemainingLegacy(ctx context.Context) error {
+	for _, table := range legacyTables {
+		rows, err := d.queryRows(ctx, "MATCH (m:"+table+") RETURN m.key AS k, m.value AS v", nil)
+		if err != nil {
+			if strings.Contains(err.Error(), "does not exist") {
+				continue
+			}
+			return domain.NewAlayaError(domain.ErrUnavailable, "read legacy meta %s: %v", table, err)
+		}
+		if err := d.carry(ctx, rows); err != nil {
+			return err
+		}
+		if err := d.queryDirect("DROP TABLE " + table); err != nil {
+			return domain.NewAlayaError(domain.ErrUnavailable, "drop legacy meta %s: %v", table, err)
+		}
+	}
+	return nil
+}
+
+// carry lands legacy rows in AlayaMeta — an existing key is kept — and
+// drops the legacy table they came from.
+func (d *Driver) carry(ctx context.Context, legacy legacyRows) error {
 	for _, row := range legacy {
 		key, val := asString(row["k"]), asString(row["v"])
 		if key == "" {
@@ -69,12 +97,6 @@ func (d *Driver) carryLegacyMeta(ctx context.Context, legacy legacyRows) error {
 			"MERGE (m:"+metaTable+" {key: $k}) ON CREATE SET m.value = $v",
 			map[string]any{"k": key, "v": val}); err != nil {
 			return domain.NewAlayaError(domain.ErrUnavailable, "carry meta %q: %v", key, err)
-		}
-	}
-	// the legacy table is whichever of the two still exists
-	for _, table := range legacyTables {
-		if err := d.queryDirect("DROP TABLE " + table); err != nil && !strings.Contains(err.Error(), "does not exist") {
-			return domain.NewAlayaError(domain.ErrUnavailable, "drop legacy meta: %v", err)
 		}
 	}
 	return nil

@@ -24,7 +24,7 @@ agent without crashing the run.
 - **THEN** the observation is persisted with host-stamped provenance and the agent receives the per-observation dispositions
 
 #### Scenario: Invalid alaya tool input is a tool error, not a crash
-- **WHEN** an agent invokes a alaya tool with malformed or invalid arguments
+- **WHEN** an agent invokes an alaya tool with malformed or invalid arguments
 - **THEN** the tool result carries the `invalid_input` message and the agent run continues
 
 ### Requirement: One merged provider at the composition root
@@ -48,7 +48,7 @@ its configured fallback (anonymous agent provenance), never fabricate a
 session.
 
 #### Scenario: Session identity flows to provenance
-- **WHEN** the calling layer stamps session S and execution E into the context and an agent calls a alaya tool
+- **WHEN** the calling layer stamps session S and execution E into the context and an agent calls an alaya tool
 - **THEN** the persisted provenance names S and E with source `agent`
 
 #### Scenario: Anonymous fallback
