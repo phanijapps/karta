@@ -180,7 +180,7 @@ func (d *Daemon) start(ctx context.Context, bin, backend, lbdb string) error {
 	seed.Dir = backend
 	seed.Env = append(os.Environ(), seedEnv...)
 	if out, err := seed.CombinedOutput(); err != nil {
-		return fmt.Errorf("seed the fixture's memory: %v\n%s", err, out)
+		return fmt.Errorf("seed the fixture's memory: %w\n%s", err, out)
 	}
 	cmd := exec.Command(bin, "-home", d.home)
 	cmd.Dir = backend

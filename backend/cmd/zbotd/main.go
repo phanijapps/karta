@@ -475,26 +475,6 @@ func analysisWindow(store *providers.Store, catalog *providers.Catalog) func(pro
 	}
 }
 
-// alayaReader adapts the system to the server's narrow AlayaReader: the
-// browse reads (the agent's, minus the daemon-internal kinds).
-type alayaReader struct{ sys *alaya.System }
-
-func (a alayaReader) Recall(ctx context.Context, req domain.RecallRequest) (domain.Page[domain.RecallHit], error) {
-	return a.sys.BrowseRecall(ctx, req)
-}
-
-func (a alayaReader) History(ctx context.Context, id string) ([]domain.MemoryRecord, bool, bool, error) {
-	return a.sys.BrowseHistory(ctx, id)
-}
-
-func (a alayaReader) FindEntities(ctx context.Context, req domain.EntitySearchRequest) (domain.Page[domain.Entity], error) {
-	return a.sys.FindEntities(ctx, req)
-}
-
-func (a alayaReader) About(ctx context.Context, req domain.ExploreRequest) (domain.Dossier, error) {
-	return a.sys.BrowseAbout(ctx, req)
-}
-
 // exposedBindFor reports whether a bind host puts the daemon beyond the
 // loopback: a wildcard ("0.0.0.0", "::") — INCLUDING the empty host of
 // ":port", which listens on every interface — or any non-loopback IP
