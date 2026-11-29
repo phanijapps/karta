@@ -93,8 +93,8 @@ The domain SHALL define the `TimelineEvent` type carrying session identity, even
 
 The domain SHALL define the `MemoryStore` and `KnowledgeGraph` interfaces
 together with the pure record types they exchange, as the seams every
-khosha consumer depends on, implemented outside the domain package (by
-the khosha capability), using `context.Context` for cancellation,
+alaya consumer depends on, implemented outside the domain package (by
+the alaya capability), using `context.Context` for cancellation,
 mirroring the existing `Compactor`/`AgentEngine` seam style.
 
 #### Scenario: Interfaces carry the record types
@@ -112,8 +112,8 @@ embedding writes, and query embedding injection.
 - **THEN** provenance is host-stamped (`source: distiller`) and no agent-facing tool exposes the operation
 
 #### Scenario: Consumers depend only on the seam
-- **WHEN** a package outside the khosha capability needs to save or recall memories
-- **THEN** it does so against the `domain.MemoryStore` / `domain.KnowledgeGraph` interfaces without importing the khosha implementation package
+- **WHEN** a package outside the alaya capability needs to save or recall memories
+- **THEN** it does so against the `domain.MemoryStore` / `domain.KnowledgeGraph` interfaces without importing the alaya implementation package
 
 #### Scenario: Domain purity holds
 - **WHEN** domain purity checks run over `internal/domain`

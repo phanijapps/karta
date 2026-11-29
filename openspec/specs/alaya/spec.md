@@ -1,4 +1,4 @@
-# khosha Specification
+# alaya Specification
 
 ## Purpose
 
@@ -9,24 +9,24 @@ session database.
 
 ## Requirements
 
-### Requirement: Dedicated khosha database
+### Requirement: Dedicated alaya database
 
-The khosha capability SHALL persist BOTH domains — memory records and
+The alaya capability SHALL persist BOTH domains — memory records and
 the knowledge graph — in ONE dedicated local LadybugDB database rooted
-at `<data-dir>/khosha/` (default `~/.zbot/data/khosha/`), including the
-cross-domain links between them. Khosha data SHALL NOT be written
-anywhere outside `<data-dir>/khosha/` — in particular not into the
-conversations database (`zbot.db`), which khosha never reads or writes.
+at `<data-dir>/alaya/` (default `~/.zbot/data/alaya/`), including the
+cross-domain links between them. Alaya data SHALL NOT be written
+anywhere outside `<data-dir>/alaya/` — in particular not into the
+conversations database (`zbot.db`), which alaya never reads or writes.
 The database SHALL record its embedding dimension at creation and fail
 subsequent opens with a typed `unavailable` error on dimension
 mismatch, never silently re-index.
 
-#### Scenario: Fresh start creates only the khosha database
-- **WHEN** the daemon starts for the first time with khosha enabled
-- **THEN** the khosha database is initialized under `<data-dir>/khosha/` and the session database file set is unchanged apart from normal session tables
+#### Scenario: Fresh start creates only the alaya database
+- **WHEN** the daemon starts for the first time with alaya enabled
+- **THEN** the alaya database is initialized under `<data-dir>/alaya/` and the session database file set is unchanged apart from normal session tables
 
 #### Scenario: Memory survives daemon restarts
-- **WHEN** a memory record is saved, the daemon restarts, and the same khosha database is reopened
+- **WHEN** a memory record is saved, the daemon restarts, and the same alaya database is reopened
 - **THEN** the record is retrievable with its content and metadata intact
 
 ### Requirement: Durable memory records
@@ -48,7 +48,7 @@ by kind, tags, session, and time range, and SHALL paginate deterministically.
 ### Requirement: Hybrid recall
 
 The system SHALL answer recall queries with a single ranked result list
-produced by the khosha-recall pipeline: the native full-text lane always
+produced by the alaya-recall pipeline: the native full-text lane always
 available, the native vector lane engaging when the host supplies a query
 embedding and records carry embeddings, and the graph lane matching
 entities referenced by the query. The result ordering SHALL be
@@ -95,20 +95,20 @@ SHALL return empty results, not errors.
 - **WHEN** an entity has alias "Postgres" and a prefix search for "postg" is issued
 - **THEN** the entity is found via its alias
 
-### Requirement: Khosha work is observable
+### Requirement: Alaya work is observable
 
-Every tool invocation SHALL publish one `KhoshaToolInvoked` structured
+Every tool invocation SHALL publish one `AlayaToolInvoked` structured
 event to the eventbus identifying the tool, outcome, error code on
 failure, affected record or entity ids, host provenance, and a
 timestamp. Trusted host operations that bypass the tool surface (future
 distiller or embedding writes via the seam) SHALL publish events with
-equivalent fields per their own change's spec — no khosha operation
+equivalent fields per their own change's spec — no alaya operation
 SHALL silently skip publication. Publication is best-effort per the
 eventbus contract; a failed publication SHALL NOT fail the operation.
 
 #### Scenario: Saving a memory publishes an event
 - **WHEN** a subscriber is attached to the eventbus and a memory record is saved through `memory_remember`
-- **THEN** the subscriber receives a `KhoshaToolInvoked` event naming the tool, the record, and its provenance
+- **THEN** the subscriber receives a `AlayaToolInvoked` event naming the tool, the record, and its provenance
 
 #### Scenario: Graph mutation publishes an event
 - **WHEN** an entity is upserted through the knowledge graph
@@ -116,9 +116,9 @@ eventbus contract; a failed publication SHALL NOT fail the operation.
 
 ### Requirement: Provider selection via configuration
 
-The daemon SHALL select its khosha provider from user configuration,
+The daemon SHALL select its alaya provider from user configuration,
 defaulting to the built-in local provider (embedded database under
-`<data-dir>/khosha/`). Configuration load or provider construction with
+`<data-dir>/alaya/`). Configuration load or provider construction with
 an unknown or uninitializable provider SHALL fail with a typed,
 actionable error naming the provider — never a silent fallback. (Daemon
 lifecycle wiring — constructing the provider at daemon startup — lands
@@ -126,18 +126,18 @@ with the first consumer change; until then the guarantee is enforced at
 configuration load and provider construction.)
 
 #### Scenario: Default is the local provider
-- **WHEN** configuration is loaded with no khosha section and the provider is constructed
-- **THEN** the local provider is active and the khosha database initializes under `<data-dir>/khosha/`
+- **WHEN** configuration is loaded with no alaya section and the provider is constructed
+- **THEN** the local provider is active and the alaya database initializes under `<data-dir>/alaya/`
 
 #### Scenario: Unknown provider fails loudly
 - **WHEN** configuration names a provider that is not known to the daemon
-- **THEN** provider construction fails with a typed error naming the configured provider and no khosha data is written
+- **THEN** provider construction fails with a typed error naming the configured provider and no alaya data is written
 
 ### Requirement: Embedding model is advanced configuration
 
 The embedding model and dimension SHALL be configurable only via the
-advanced configuration file (`khosha.embedding.model`,
-`khosha.embedding.dim`), defaulting to `BAAI/bge-small-en-v1.5` at 384
+advanced configuration file (`alaya.embedding.model`,
+`alaya.embedding.dim`), defaulting to `BAAI/bge-small-en-v1.5` at 384
 dimensions. A replacement model with a different dimension MAY be
 configured with an explicit dimension; the settings surface SHALL NOT
 expose either knob as user-editable until reindex support exists, and a
@@ -168,30 +168,34 @@ SHALL surface failures as typed errors rather than panics.
 - **WHEN** an operation is attempted against a closed or missing memory database
 - **THEN** a typed error is returned to the caller and no partial state is written
 
-### Requirement: Legacy chitta directory rename
+### Requirement: Legacy directory rename
 
-When `<data-dir>/khosha/` is absent and `<data-dir>/chitta/` exists, the daemon SHALL rename the old directory to the new one before opening (one `rename` on the same filesystem) and SHALL never re-create `chitta/`. When both exist, the daemon SHALL use `khosha/`, leave `chitta/` untouched, and log that both exist without advising removal.
+When `<data-dir>/alaya/` is absent, the daemon SHALL rename the most recent legacy directory to it before opening — `khosha/` if present, else `chitta/` (one `rename` on the same filesystem) — and SHALL never re-create either. When `alaya/` exists, any legacy directory SHALL be left untouched and logged without advising removal.
 
-#### Scenario: The old directory becomes the new one
-- **WHEN** the daemon starts on a home with `<data-dir>/chitta/` and no `<data-dir>/khosha/`
-- **THEN** the memory database is opened at `<data-dir>/khosha/` with every record and marker intact and `chitta/` no longer exists
+#### Scenario: The recent legacy directory becomes the new one
+- **WHEN** the daemon starts on a home with `<data-dir>/khosha/` and no `<data-dir>/alaya/`
+- **THEN** the memory database is opened at `<data-dir>/alaya/` with every record and marker intact and `khosha/` no longer exists
+
+#### Scenario: The older legacy directory is taken too
+- **WHEN** the daemon starts on a home with `<data-dir>/chitta/`, no `<data-dir>/khosha/` and no `<data-dir>/alaya/`
+- **THEN** `chitta/` is renamed to `alaya/` and opened there
 
 #### Scenario: A fresh home creates only the new directory
-- **WHEN** the daemon starts on a home with neither directory
-- **THEN** `khosha/` is created and `chitta/` is not
+- **WHEN** the daemon starts on a home with none of the three directories
+- **THEN** `alaya/` is created and neither legacy directory is
 
-#### Scenario: Both directories exist
-- **WHEN** the daemon starts on a home with both `<data-dir>/chitta/` and `<data-dir>/khosha/`
-- **THEN** `khosha/` is used, `chitta/` is untouched, and the log names both without advising removal
+#### Scenario: Both exist
+- **WHEN** the daemon starts on a home with `<data-dir>/alaya/` and a legacy directory
+- **THEN** `alaya/` is used, the legacy directory is untouched, and the log names it without advising removal
 
-### Requirement: Graph schema version 3 renames the meta table first
+### Requirement: Graph schema version 4 renames the meta table first
 
-A graph database at schema version 2 SHALL migrate to version 3 at open by renaming `ChittaMeta` to `KhoshaMeta` BEFORE any meta read — the embedding-dimension check and the distiller markers — so the recorded dimension and the markers are read from where they now live. Only when both tables exist SHALL rows be copied (an existing key kept) and the old table dropped. A version 1 database SHALL run the version 2 migration after the rename.
+A graph database at schema version 2 or 3 SHALL migrate to version 4 at open by renaming its meta table — `ChittaMeta` at version 2, `KhoshaMeta` at version 3 — to `AlayaMeta` BEFORE any meta read (the embedding-dimension check and the distiller markers), so the recorded dimension and the markers are read from where they now live. Only when `AlayaMeta` already exists SHALL rows be copied (an existing key kept) and the old table dropped. A version 1 database SHALL run the version 2 migration after the rename.
 
 #### Scenario: The meta table is carried forward
-- **WHEN** a version 2 database with `distilled:<session>` markers and a recorded dimension is opened
-- **THEN** the version reads 3, `KhoshaMeta` holds the same markers, the session is still skipped, and a different configured dimension is refused with the RECORDED one
+- **WHEN** a version 3 database (or a version 2 one) with `distilled:<session>` markers and a recorded dimension is opened
+- **THEN** the version reads 4, `AlayaMeta` holds the same markers, the session is still skipped, and a different configured dimension is refused with the RECORDED one
 
 #### Scenario: The old table is gone
 - **WHEN** the migration has run
-- **THEN** no `ChittaMeta` table remains
+- **THEN** neither `ChittaMeta` nor `KhoshaMeta` remains

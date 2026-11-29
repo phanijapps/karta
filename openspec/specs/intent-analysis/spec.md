@@ -137,7 +137,7 @@ is typed and carries its reason.
 - **WHEN** the analyzer builds its context
 - **THEN** the prompt carries a catalog packet built from the live
   registry/index (skills, agents, MCPs, wards with names and
-  descriptions), ordered by khosha memory recall and truncated per
+  descriptions), ordered by alaya memory recall and truncated per
   kind, with the user request embedded as escaped untrusted data
 
 #### Scenario: Correction feedback, not blind retries

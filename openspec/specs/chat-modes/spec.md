@@ -49,7 +49,7 @@ session's type IS the mode.
 #### Scenario: Memory runs in BOTH types
 
 - **WHEN** a chat-session message references a prior fact
-- **THEN** khosha recall injects the fact — the type gates the
+- **THEN** alaya recall injects the fact — the type gates the
   pipeline, not the knowledge
 
 ### Requirement: Both types carry the persona; research adds the pipeline

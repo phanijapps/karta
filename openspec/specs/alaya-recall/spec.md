@@ -1,8 +1,8 @@
-# khosha-recall Specification
+# alaya-recall Specification
 
 ## Purpose
 
-The khosha retrieval pipeline: how a query becomes a ranked, diversified,
+The alaya retrieval pipeline: how a query becomes a ranked, diversified,
 utility-weighted page of memory hits — on the engine's native BM25 and
 vector indices, with calibrated fusion, optional cross-encoder reranking,
 and measurable quality floors.
@@ -47,13 +47,13 @@ query instruction prefix SHALL be applied to query embeddings.
 ### Requirement: Calibrated RRF fusion
 
 Lane weights for reciprocal-rank fusion SHALL be configurable
-(`khosha.recall.weights`), and the evaluation harness SHALL be the
+(`alaya.recall.weights`), and the evaluation harness SHALL be the
 authority for changing defaults. Fusion remains deterministic: identical
 inputs and state produce identical orderings, ties broken by score, then
 recency, then id.
 
 #### Scenario: Weights are config, not code
-- **WHEN** `khosha.recall.weights` is set
+- **WHEN** `alaya.recall.weights` is set
 - **THEN** fusion uses those weights without recompilation, and the shipped defaults are the eval-harness-calibrated values
 
 ### Requirement: Utility blend
@@ -69,7 +69,7 @@ documented in one place and produce stable orderings.
 
 ### Requirement: Cross-encoder rerank stage
 
-When enabled (`khosha.recall.rerank`, default on) and the rerank model is
+When enabled (`alaya.recall.rerank`, default on) and the rerank model is
 available, the pipeline SHALL rerank the top fused candidates (default
 top-50) with a local cross-encoder (`BAAI/bge-reranker-v2-m3` via
 fastembed-go) down to the requested limit. When the model is unavailable
@@ -98,13 +98,13 @@ skipped gracefully.
 
 A recall evaluation harness SHALL run a golden fixture set (queries with
 expected records) and report nDCG@10, MRR@10, and presence floors. The
-harness SHALL run offline in `task test:khosha:recall` and SHALL fail
+harness SHALL run offline in `task test:alaya:recall` and SHALL fail
 when results fall below the configured floors; recall-affecting changes
 SHALL update or defend the floors.
 
 #### Scenario: Regression trips the floor
 - **WHEN** a change drops a floor metric below its configured minimum
-- **THEN** `task test:khosha:recall` fails, naming the query and metric
+- **THEN** `task test:alaya:recall` fails, naming the query and metric
 
 ### Requirement: Vendored engine extensions
 

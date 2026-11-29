@@ -1,8 +1,8 @@
-# khosha-tools Specification
+# alaya-tools Specification
 
 ## Purpose
 
-The agent-facing tool surface of the khosha capability — the core the
+The agent-facing tool surface of the alaya capability — the core the
 harness uses to continuously evolve. Two first-class domains, two tool
 namespaces: `memory_*` (experiential records about the user) and
 `knowledge_*` (the entity/relationship graph of the user's world) —
@@ -12,7 +12,7 @@ identical in-process and over MCP.
 
 ### Requirement: Memory tools
 
-The khosha capability SHALL expose exactly four memory-domain tools:
+The alaya capability SHALL expose exactly four memory-domain tools:
 `memory_remember` (bounded batch of observations; exact-duplicate merge;
 entity auto-linking), `memory_recall` (ranked hybrid retrieval),
 `memory_revise` (supersede one active record; sole retirement path), and
@@ -25,14 +25,14 @@ default).
 
 ### Requirement: Knowledge tools
 
-The khosha capability SHALL expose exactly three knowledge-domain tools:
+The alaya capability SHALL expose exactly three knowledge-domain tools:
 `knowledge_connect` (idempotent typed relationship upsert; endpoints
 resolved or created by name), `knowledge_find_entities` (prefix/type
 entity search), and `knowledge_about` (dossier bridge: knowledge anchor,
 memory records, bounded neighborhood).
 
 #### Scenario: Tool inventory is complete and closed
-- **WHEN** a client enumerates the khosha tools
+- **WHEN** a client enumerates the alaya tools
 - **THEN** exactly the seven tools above are listed across the two namespaces, each with its schema
 
 ### Requirement: Remember tool semantics
@@ -41,7 +41,7 @@ memory records, bounded neighborhood).
 Normalized content SHALL be NFC, casefolded, whitespace-collapsed — the
 same normalization as entity names. Merge, confirmation, and replay
 behavior SHALL follow the evidence and confirmation semantics in the
-khosha-contracts capability (dispositions `created`, `merged`,
+alaya-contracts capability (dispositions `created`, `merged`,
 `ignored_superseded`).
 
 #### Scenario: Exact duplicate merges, not duplicates
@@ -212,8 +212,8 @@ Tool names SHALL use underscore namespaces (no dots).
 
 ### Requirement: Every tool call is observable
 
-Each tool invocation SHALL emit one `KhoshaToolInvoked` event (timeline kind `khosha_tool_invoked`) carrying the tool name, outcome, error code on failure, affected ids, and host provenance. Publication SHALL be attempted for every call including failures; a failed publication SHALL NOT fail the tool call.
+Each tool invocation SHALL emit one `AlayaToolInvoked` event (timeline kind `alaya_tool_invoked`) carrying the tool name, outcome, error code on failure, affected ids, and host provenance. Publication SHALL be attempted for every call including failures; a failed publication SHALL NOT fail the tool call.
 
 #### Scenario: Failed call is still observable
 - **WHEN** `memory_remember` fails validation
-- **THEN** a `KhoshaToolInvoked` event records the tool, the `invalid_input` code, and no affected record id
+- **THEN** an `AlayaToolInvoked` event records the tool, the `invalid_input` code, and no affected record id

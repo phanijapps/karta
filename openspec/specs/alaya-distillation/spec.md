@@ -1,4 +1,4 @@
-# khosha-distillation Specification
+# alaya-distillation Specification
 
 ## Purpose
 
@@ -12,15 +12,15 @@ observably — with transcripts never persisted.
 ### Requirement: Distilled-only write path
 
 The distiller SHALL be the only writer of session-derived content into
-khosha, operating through the trusted seam with `source: distiller`
+alaya, operating through the trusted seam with `source: distiller`
 provenance naming the session and execution. Conversation storage
 SHALL NOT be written or modified by the distiller, and raw transcripts
-SHALL NOT be persisted in khosha — only distilled statements,
+SHALL NOT be persisted in alaya — only distilled statements,
 entities, and relationships.
 
 #### Scenario: Session end alone writes nothing
 - **WHEN** a session ends and the distiller has not run on it
-- **THEN** khosha contains no content derived from that session
+- **THEN** alaya contains no content derived from that session
 
 #### Scenario: Distillation writes carry distiller provenance
 - **WHEN** the distiller persists an observation derived from session S
@@ -30,7 +30,7 @@ entities, and relationships.
 
 The distiller SHALL select finished sessions that have not been
 distilled, distilling each at most once per successful pass.
-Checkpoint markers SHALL live in khosha's metadata (per session id,
+Checkpoint markers SHALL live in alaya's metadata (per session id,
 with an attempt counter); the conversations database SHALL NOT gain
 distiller state. A session whose extraction fails after the configured
 attempt limit SHALL be marked dead-lettered and skipped until its
@@ -53,27 +53,27 @@ confidence, entities), entities (name, type, aliases), and
 relationships (from, to, type) — bounded counts, confidence bands, and
 the future-session-usefulness rule. Malformed or unparseable output
 SHALL fail that session's attempt; nothing free-form SHALL reach
-khosha. The prompt SHALL ship as a default and be overridable from the
+alaya. The prompt SHALL ship as a default and be overridable from the
 configuration directory.
 
 #### Scenario: Malformed LLM output fails the attempt
 - **WHEN** the model returns unparseable or schema-invalid JSON
-- **THEN** the session's attempt is counted and failed; no content is written to khosha
+- **THEN** the session's attempt is counted and failed; no content is written to alaya
 
 #### Scenario: Prompt override applies
 - **WHEN** a distillation prompt file exists in the config directory
 - **THEN** the distiller uses it instead of the embedded default
 
-### Requirement: Mapping to khosha contracts
+### Requirement: Mapping to alaya contracts
 
-Extracted observations SHALL map onto khosha's closed kind enum and
+Extracted observations SHALL map onto alaya's closed kind enum and
 tags (dot-notation keys and epistemic classes become tags; categories
-map to kinds); entity types SHALL map onto khosha's closed entity-type
+map to kinds); entity types SHALL map onto alaya's closed entity-type
 enum, with durable entity properties expressed as facts; episode
 learnings become observations while session bookkeeping stays out of
-khosha; procedures become `kind=procedure` observations carrying their
+alaya; procedures become `kind=procedure` observations carrying their
 structured definition as content. The distiller SHALL NOT perform
-overwrites or resurrections — it emits evidence, and khosha's
+overwrites or resurrections — it emits evidence, and alaya's
 convergence and revision machinery decides.
 
 #### Scenario: A distilled update converges instead of overwriting
@@ -98,7 +98,7 @@ for retry.
 ### Requirement: Distiller observability
 
 Every trusted-seam write the distiller performs SHALL emit exactly one
-`KhoshaToolInvoked` event (tool name, affected ids, `source:
+`AlayaToolInvoked` event (tool name, affected ids, `source:
 distiller` provenance); the tool path's emission SHALL remain exactly
 one per call — no double emission for either path. Distiller pass
 outcomes (sessions selected, distilled, failed, dead-lettered) SHALL
