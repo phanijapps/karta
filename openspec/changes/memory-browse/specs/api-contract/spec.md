@@ -2,36 +2,44 @@
 
 ### Requirement: The memory browse endpoints
 
-The daemon SHALL expose four read-only endpoints over Alaya through a narrow injected reader: `GET /api/memory/records` (hybrid recall with the agent's filters, paged), `GET /api/memory/records/{id}/history` (the revision chain), `GET /api/knowledge/entities` (typed search, paged) and `GET /api/knowledge/entities/{id}` (the dossier). Schemas are the existing `MemoryRecord`, `RecallHit`, `Entity`, `Relationship`, `Dossier` and the page envelope; errors use the existing `Error` envelope.
+The daemon SHALL expose four read-only endpoints over Alaya through a narrow injected reader: `GET /api/memory/records` (hybrid recall with the agent's filters, top-N), `GET /api/memory/records/{id}/history` (the revision chain), `GET /api/knowledge/entities` (prefix search or browse, typed filters, top-N) and `GET /api/knowledge/entities/{id}` (the dossier). Their wire schemas are defined in the contract; responses carry `Cache-Control: no-store`.
 
 #### Scenario: A query returns ranked records with lane attribution
 - **WHEN** a client sends `GET /api/memory/records?q=package%20manager&limit=5`
-- **THEN** the daemon answers a page of hits (`record`, `score`, `lanes`) ranked exactly as the agent's `memory_recall` would rank them, with `next_cursor` when more exist
+- **THEN** the daemon answers up to 5 hits (`record`, `score`, `lanes`), ranked as the agent's `memory_recall` ranks the same args and limit, with no cursor
 
 #### Scenario: Filters narrow the recall
 - **WHEN** a client adds `kinds=preference&tags=user.tooling&entity_id=ent_pnpm`
-- **THEN** only records matching every filter are returned, in the same ranking
+- **THEN** only records matching every filter are returned
 
-#### Scenario: The revision chain is readable
-- **WHEN** a client sends `GET /api/memory/records/{id}/history` for a record that was corrected once
-- **THEN** the page lists the superseded record and the correction, oldest first, with provenance and timestamps
+#### Scenario: The revision chain is walked both ways
+- **WHEN** a client sends `GET /api/memory/records/{id}/history` for the middle record of a three-link chain
+- **THEN** the page lists the whole chain oldest first; a chain longer than 20 is cut at 20 with `truncated: true`
 
-#### Scenario: Entity search expands a type to its descendants
-- **WHEN** a client sends `GET /api/knowledge/entities?q=neo&type=tool` and `editor` is an accepted type under `tool`
-- **THEN** entities typed `tool` or `editor` are returned
+#### Scenario: An unknown or reserved anchor is 404
+- **WHEN** the id does not exist or belongs to a resource-index record
+- **THEN** the daemon answers 404 `not_found`
+
+#### Scenario: Entity search by prefix, by root, by precise type
+- **WHEN** a client sends `GET /api/knowledge/entities?q=neo`, `…?type=other` or `…?ontology_type=tool`
+- **THEN** entities with that prefix, that coarse root, or that precise type and its accepted descendants are returned; no parameters browses the first entities
 
 #### Scenario: The dossier of an entity
-- **WHEN** a client sends `GET /api/knowledge/entities/{id}?depth=1`
-- **THEN** the daemon answers the anchor, the records referencing it and its neighbourhood (entities and relationships with both endpoints); an unknown id is 404
+- **WHEN** a client sends `GET /api/knowledge/entities/{id}?depth=1&limit=10`
+- **THEN** the daemon answers the anchor, the active records referencing it (resource-index kinds excluded) and its neighbourhood; a nil or non-matching anchor is 404
 
 #### Scenario: The daemon's internal index never surfaces
-- **WHEN** a resource-index record would match a query
-- **THEN** it is dropped from the page — exactly as the agent's tool drops it
+- **WHEN** a resource-index record would appear in a recall, a history or a dossier
+- **THEN** it is excluded from every one of them
 
-#### Scenario: Semantic recall off is visible in the ranking
-- **WHEN** the embedding producer is off and a query runs
-- **THEN** the keyword (and graph) lanes answer, no hit carries the `vector` lane, and the daemon's health state explains why
+#### Scenario: Malformed parameters are typed
+- **WHEN** a client sends `limit=abc`, `kinds=nope`, `since=yesterday` or a blank `q`, through the generated bindings or the handler
+- **THEN** the daemon answers 400 `invalid_input` in the `Error` envelope, naming the parameter
 
-#### Scenario: Errors use the typed envelope
-- **WHEN** a query exceeds the limits (`limit` > 100, `depth` > 3) or Alaya is unavailable
-- **THEN** the daemon answers the existing `Error` envelope with the typed code (`invalid_input`, `unavailable`), never a bare 500
+#### Scenario: Loopback only
+- **WHEN** the daemon is bound beyond the loopback and one of the four routes is requested
+- **THEN** it answers 403 `loopback_only`; the other reads are unchanged
+
+#### Scenario: Nothing sensitive in the logs
+- **WHEN** any of the four routes is served
+- **THEN** the daemon logs status and count only — never the query, record content or driver errors

@@ -3,187 +3,227 @@
 ## Context
 
 Reads that already exist and are tested on `alaya.System`: `Recall`
-(hybrid, lane attribution, resource-index kinds dropped for agents by the
-tool), `History` (the revision chain), `FindEntities` (typed search with
-descendant expansion), `About` (the dossier). The contract has none of
-them. The shell's main area switches between `chat`, `schedules` and
-`wards` (`app/App.svelte`); the right panel has Work and Context tabs;
-the Work tab renders tool outcomes as raw JSON (`WorkSteps.svelte`,
-`steps.ts` derives steps from the transcript). The agent's `memory_recall`
-outcome IS the page of hits, marshalled as JSON — the UI can read it.
+(hybrid, lane attribution; the agent tool drops resource-index kinds
+after ranking), `History` (by ids or filters, superseded included,
+oldest- or newest-first, cursor), `FindEntities` (prefix match; a coarse
+`Type` filter and a precise `OntologyType` filter that expands to accepted
+descendants), `About` (the dossier: a resolved entity, its records, its
+neighbourhood — a miss on the target falls back to a subject dossier, not
+an error). Neither recall nor entity search returns a cursor today. The
+contract has none of them. The shell's main area switches between `chat`,
+`schedules` and `wards` (`app/App.svelte`); the right panel has Work and
+Context tabs; the Work tab renders tool outcomes as raw text
+(`WorkSteps.svelte`; `steps.ts` derives steps from the transcript; a
+`memory_recall` outcome is the marshalled `Page[RecallHit]`). Generated
+binding failures are plain-text 400s today (`HandlerFromMux` with the
+default error handler). The exposed-bind detector treats an empty host
+(`:8787` — every interface) as loopback.
+
+## The contract (0.4.0 → 0.5.0, CONTRACT_CHANGE)
+
+| Endpoint | Over | Shape |
+|---|---|---|
+| `GET /api/memory/records` | `alaya.BrowseRecall` | `q` required (trimmed, non-blank, ≤ 512 chars); `kinds` (CSV, enum), `tags` (CSV), `subject`, `entity_id`, `since`/`until` (RFC3339), `limit` 1–100 (default 10); **no cursor** — top-N; response `RecallHitPage` |
+| `GET /api/memory/records/{id}/history` | `alaya.BrowseHistory` | the revision chain walked both ways from the anchor via `supersedes`/`superseded_by` (bounded at 20; a truncated end says so), oldest first; `HistoryPage` |
+| `GET /api/knowledge/entities` | `alaya.FindEntities` | `q` → prefix (optional; blank browses), `type` = a coarse root (`other` is a valid, explicit filter — how the 26 `other` entities are found), `ontology_type` = a precise key expanded to accepted descendants, `limit` 1–100 (default 20); **no cursor**; `EntityPage` |
+| `GET /api/knowledge/entities/{id}` | `alaya.About` | `depth` 1–3 (default 1), `limit` (records, default 10); `Dossier`; **404 when the resolved entity is nil or its id does not equal the requested id** |
+
+- **Wire schemas are defined** in the contract from the domain types:
+  `MemoryRecord`, `MemoryProvenance`, `RecallHit` (`record`, `score`,
+  `lanes: keyword|vector|graph`), `Entity` (`id`, `type`, `ontology_type`,
+  `name`, `normalized_name`, `aliases`, `confidence`, `mention_count`,
+  `last_mentioned_at`), `Relationship` (`id`, `from`, `to`, `type`,
+  `confidence`, `provenance`, `created_at`), `Subgraph`, `Dossier`, and the
+  page shapes. `additionalProperties: false` on every schema.
+- **Typed binding failures**: `Routes()` builds the generated glue with
+  `HandlerWithOptions` and an `ErrorHandlerFunc` that writes the `Error`
+  envelope (400 `invalid_input`, naming the parameter) — for every route,
+  not only these four; tested through `Routes`.
+- **Log hygiene**: handlers log neither the query string nor record
+  content nor driver errors (status + count only); public errors carry
+  the alaya typed codes, never the driver's words. `Cache-Control:
+  no-store` on all four responses.
+- **Generated into both clients**; the conformance manifest gains
+  `memory.search` and `knowledge.entities`.
+
+## Server
+
+`internal/server/memory_handlers.go` over a narrow interface injected in
+`cmd/zbotd` (the pattern the knowledge types surface uses; the adapter
+lives in the composition root — `internal/server` never imports alaya):
+
+```go
+type AlayaReader interface {
+    Recall(ctx, req domain.RecallRequest) (domain.Page[domain.RecallHit], error)       // resource kinds dropped after ranking
+    History(ctx, id string) ([]domain.MemoryRecord, bool, error)                        // the chain both ways; (nil, false) = unknown or reserved anchor
+    FindEntities(ctx, req domain.EntitySearchRequest) (domain.Page[domain.Entity], error)
+    About(ctx, req domain.ExploreRequest) (domain.Dossier, error)
+}
+```
+
+- `alaya.BrowseRecall` is the tool path's recall **minus** the resource
+  kinds, placed below `Dispatch` so the agent path (host embeddings, its
+  event emission) is unchanged and UI reads emit no tool events.
+  `alaya.BrowseHistory` walks `supersedes` backwards and `superseded_by`
+  forwards with a bound (20) and a `truncated` flag; a resource-kind anchor
+  reads as unknown (404). The dossier's records are filtered too.
+- Nil reader → 503 `unavailable`. Query parsing is strict (named-field
+  400s); the query is never logged.
+- **Loopback-only**: `exposedBind` → 403 `loopback_only` on all four
+  (decision D-MB8). The detector in `cmd/zbotd` learns that an empty host
+  binds every interface (`:8787` is exposed) — a one-line fix with a test.
 
 ## The UI plan (first-class)
 
 ### Where it lives
 
 - A **main-navigation destination**: a `Memory` row in the sidebar beside
-  `Wards` (`app/App.svelte` view `'memory'`, `app/Sidebar.svelte` row with
-  `aria-label`/tooltip, rail-mode icon). Opening it replaces the main area
-  like Wards does; picking a session returns to the conversation; the
-  panel layout preference is untouched.
+  `Wards` (`app/App.svelte` view `'memory'`; `app/Sidebar.svelte` row with
+  `aria-label`, tooltip and `aria-current`; rail mode; the drawer too).
+  Opening it replaces the main area like Wards does; picking a session
+  returns to the conversation; the panel layout preference is untouched.
 - A new FSD feature **`features/memory/`** (imports `shared/api` and
-  `shared/ui` only; never another feature): `Memory.svelte` (the view),
-  `SearchPane.svelte`, `RecordCard.svelte`, `GraphPane.svelte`,
-  `Neighbourhood.svelte` (the SVG drawing), `memory-rules.ts` (pure
-  derivations: filters → query params, chips, the radial layout, the
-  keyboard model — unit-tested with `node --test` like `rail-peek-rules`).
-- In `features/chat-stream/`: `RecallOutcome.svelte` + a derivation in
-  `steps.ts` (`parseRecallOutcome(output)`), used by `WorkSteps.svelte`.
+  `shared/ui` only): `Memory.svelte` (the view), `SearchPane.svelte`,
+  `RecordCard.svelte`, `GraphPane.svelte`, `Neighbourhood.svelte` (the SVG),
+  `memory-rules.ts` (pure derivations: filters → params, hit → card model,
+  the radial layout, the keyboard model, the outcome parser — unit-tested
+  with `node --test`).
+- In `features/chat-stream/`: `RecallOutcome.svelte` + `parseRecallOutcome`
+  in `steps.ts`, used by `WorkSteps.svelte`.
+- **App-owned callback**: the view receives `onopenSession(id)` from
+  `App.svelte`; a provenance row shows "Open session" only when that
+  session is in the client's list (resolvable), otherwise plain text.
 
 ### The view's shape
 
 ```
-┌ Memory ─────────────────────────────────────────── as of 14:02 ⟳ ─┐
-│ [ Search ] [ Graph ]                         (semantic recall: on) │
-│ ┌ query ………………………………………… [kinds ▾][tags ▾][subject][entity][when] ┐│
-│ │ ● preference 0.9  user.tooling            distilled · sess_3f ↗   ││
-│ │ "Prefers concise answers with code examples"   confirmed 4×        ││
-│ │   entities: pnpm · tags: user.communication   ▸ history (2)       ││
-│ │ ● fact 0.82 …                                                      ││
-│ └ more ─────────────────────────────────────────────────────────────┘│
-└──────────────────────────────────────────────────────────────────────┘
-Graph pane:  breadcrumb ‹ Neovim · editor ›     ← back   neighbours 7
-            [ SVG: anchor centre, neighbours on a ring, labelled edges ]
-            records referencing Neovim (3) …
+┌ Memory ────────────────────────────────────── as of 14:02 ⟳ ─┐
+│ [ Search ] [ Graph ]                  semantic recall: on │ off (reason) │ unknown
+│ ┌ query …………………………………… [kinds ▾][tags ▾][subject][entity][when] ┐
+│ │ ● preference 0.9  user.tooling            distilled · sess_3f [Open session] │
+│ │ "Prefers concise answers with code examples"   confirmed 4×   │
+│ │   entities: pnpm ↗ · tags …                ▸ history (2)       │
+│ │ ● fact 0.82 …                                                  │
+│ │ Top 20 shown — refine to narrow.                               │
+│ └────────────────────────────────────────────────────────────────┘
+Graph:  ‹ Neovim · editor ›      ← back     [ browse all ] [ type: other ▾ ]
+        [ SVG: anchor centre, neighbours on a ring, labelled edges ] + list
+        records referencing Neovim (3) …
 ```
 
-- **Search pane**: one query box; filter chips (kinds multi-select, tags,
-  subject, entity picker, time range); result cards: kind + confidence
-  bar, content, tags, status chip (`superseded` shown muted with a link to
-  its correction), provenance badge (**agent** <name> · **distilled**
-  from <session link> · <date>), "confirmed N×", linked entity chips
-  (click → Graph pane centred on it); an expander for **history** (the
-  revision chain, oldest first) and "more" by cursor.
-- **Graph pane**: centred on an entity: header (name, type root +
-  precise type, aliases, mention count), the **depth-1 neighbourhood**
-  drawn as an SVG radial layout — anchor at the centre, neighbours on a
-  ring sorted by name, edges labelled with the verb and weighted by
-  confidence (opacity), arrow direction from → to — plus the **records
-  referencing it** below. A breadcrumb of visited entities, "back"
-  (history), a neighbour list (the accessible alternative and the keyboard
-  surface). Neighbours ≤ 24 (`depth=1`, `limit=24`); "open" re-centres.
-- **Work tab (chat)**: a `memory_recall` step's outcome renders as a
-  compact list of the records it returned — content, score, lane chips
-  (`keyword`/`vector`/`graph`) — "no memories matched" when empty; the raw
-  JSON stays available in the folded detail. Pure derivation from the
-  transcript (`steps.ts`), no backend.
+- **Search pane**: one query box (debounced 200 ms; a new query aborts
+  the previous request and a latest-response guard drops stale answers);
+  filter chips (kinds multi-select, tags, subject, entity picker, time
+  range); cards: kind + confidence band, content, tags, status chip
+  (`superseded` muted, with its correction linked), **provenance** (agent
+  name, or "distilled from session X" + "Open session" when resolvable,
+  date), "confirmed N×", entity chips (click → Graph centred), a
+  **history** expander (the chain; "chain truncated at 20" when it is).
+  A full page says "Top N shown — refine to narrow." (no cursor).
+- **Graph pane**: **browse mode** (no query: the first entities, any
+  type) with the coarse-type filter (`other` by default? no — all types,
+  with `other` one click away) and the precise-type filter (expanded);
+  centred on an entity: header (name, root + precise type, aliases,
+  mention count), the **depth-1 neighbourhood** as an SVG radial layout —
+  anchor at the centre, neighbours on a ring sorted by name, edges
+  labelled with the verb, opacity by confidence, arrowhead from → to;
+  tokenized fill/stroke only — plus the **records referencing it** below;
+  a breadcrumb with back; the neighbour **list** (the accessible
+  alternative and the keyboard surface). Neighbours ≤ 24; "open" re-centres
+  and moves focus to the new header; a persistent status line (not a
+  transient live region) says what is centred and how many neighbours.
+- **Work tab (chat)**: "Memories returned by recall" — each `memory_recall`
+  call (matched by call id; mixed turns handled per call) renders the
+  successful page it returned as chips (content, score, lanes) after
+  validating the JSON shape; empty reads "no memories matched"; a
+  malformed or error outcome keeps the raw text. Parity with the view
+  holds for the same args, limit and embedding mode — not across filters
+  or a historical run.
 
 ### States (explicit, never fixtures)
 
 | State | Looks like |
 |---|---|
-| loading | skeleton rows; the "as of" stamp says "loading…" |
-| empty (no records) | "No memories yet. Alaya learns from finished sessions — distillation runs in the background." + link to Settings → Advanced → Distillation |
-| empty (no match) | "No memories match '…'" with the active filters listed; "clear filters" |
-| daemon unreachable | "daemon unreachable — the Memory view needs the daemon" + the transport's message; "retry" |
-| semantic recall off | a quiet notice from `/healthz` (`memory.embeddings.reason`: `cold_cache`, `init_failed`, `no_model`) — results are keyword/graph only; hits never carry `vector` |
+| loading | skeleton rows; the stamp says "loading…" |
+| no memories match | "No memories match '…'" + the active filters + "clear filters" (the one honest empty state — an empty database is indistinguishable from a miss and is not claimed) |
+| daemon unreachable | "daemon unreachable" + the transport's message + "retry" (distinct from an HTTP error, which shows the daemon's typed message) |
+| semantic recall off / unknown | a quiet notice from `/healthz` (`memory.embeddings.reason`: `cold_cache`, `init_failed`, `no_model`) — results are keyword/graph only; "unknown" when health is unreachable |
 | refetch failed | last data kept; an inline error with the daemon's message |
 
 ### Keyboard and screen reader
 
-- The Search/Graph tabs follow the **APG tabs** pattern (as the right
-  panel does: roving tabindex, ←/→ wrap, Home/End, activation follows
-  focus).
-- The neighbourhood has a **list alternative** (`role="list"`, one
-  `role="listitem"` per neighbour with "Name — verb — direction"); the SVG
-  is `aria-hidden` and mirrors it. In the list: ↑/↓ move, Enter opens
-  (re-centres, focus moves to the new header), Backspace/Alt+← goes back
-  in the breadcrumb; the header's `aria-live="polite"` announces
-  "Centred on Neovim, editor, 7 neighbours".
-- Every colour is a semantic token (`--ds-color-*`); kind chips map to
-  roles, never literals (`no-literal-colours` test). Focus visible on every
-  control; targets ≥ 24 px; Playwright runs axe on the view in each theme
-  scheme it already covers.
+- The Search/Graph tabs follow the **APG tabs** pattern (roving tabindex,
+  ←/→ wrap, Home/End, activation follows focus; `aria-controls` wiring
+  tested).
+- The neighbourhood's **list** (`role="list"`, items "Name — verb —
+  direction") is the keyboard surface: ↑/↓ move, Enter opens (re-centres;
+  focus moves to the header), Backspace/Alt+← goes back; the SVG is
+  `aria-hidden` and mirrors the list. The status line is a persistent
+  region (no transient `aria-live` churn on every re-centre).
+- Semantic tokens only (`no-literal-colours`); focus visible; targets
+  ≥ 24 px; axe runs in real-timer tests; debounce tests use `page.clock`.
 
-### Performance
+## Conformance and tests
 
-- Debounced search (200 ms); a new query **cancels** the previous request
-  (AbortController through the shared client's `callOperation` — a
-  `signal` option added there); `limit` 20, cursor paging.
-- The query embedding is computed server-side by the existing producer
-  (the same path the agent tool uses); the UI never embeds.
-- The SVG layout is computed in `memory-rules.ts` (pure, unit-tested) and
-  re-computed only when the centre changes; edges/nodes keyed by id.
-
-### What the UI never does
-
-Writes. No edit/delete/decide affordance for records or entities; the
-registry's decisions stay on the Knowledge types card (the operator's
-delete path is a separate decision). No live push: refresh on open and on
-request, with the "as of" stamp (an `alaya` SSE topic is a follow-up).
-
-## The contract (0.4.0 → 0.5.0, CONTRACT_CHANGE)
-
-| Endpoint | Over | Notes |
-|---|---|---|
-| `GET /api/memory/records` | `alaya.Recall` | `q` required (non-blank, ≤ 512 chars); `kinds` CSV of the enum; `tags` CSV; `subject`; `entity_id`; `since`/`until` RFC3339; `limit` 1–100 (default 10); `cursor` → page of `RecallHit` |
-| `GET /api/memory/records/{id}/history` | `alaya.History` (`ids=[id]`, superseded included) | page of `MemoryRecord`, oldest first |
-| `GET /api/knowledge/entities` | `alaya.FindEntities` | `q` (prefix), `type` (root or precise key; descendants expand), `limit` 1–100, `cursor` → page of `Entity` |
-| `GET /api/knowledge/entities/{id}?depth=1&limit=24` | `alaya.About` | `Dossier`; unknown id → 404 |
-
-- The cursor is the existing opaque envelope (`next_cursor`); the page
-  schema is reused. Errors are the existing `Error` envelope with the
-  existing codes (`invalid_input`, `unavailable`, `not_found`).
-- Resource-index kinds are dropped by an **exported** `alaya` read
-  (`BrowseRecall`) shared with the tool — the UI sees what the agent sees.
-- Generated into both clients; the conformance manifest gains
-  `memory.search` and `knowledge.entities` (Go driver scenario + the
-  Playwright tag `@scenario:` on the web tests).
-
-## Server
-
-`internal/server/memory_handlers.go` over a narrow interface injected in
-`cmd/zbotd` (the pattern the knowledge types surface uses):
-
-```go
-type AlayaReader interface {
-    Recall(ctx, req domain.RecallRequest) (domain.Page[domain.RecallHit], error) // resource kinds dropped
-    History(ctx, req domain.HistoryRequest) (domain.Page[domain.MemoryRecord], error)
-    FindEntities(ctx, req domain.EntitySearchRequest) (domain.Page[domain.Entity], error)
-    About(ctx, req domain.ExploreRequest) (domain.Dossier, error)
-}
-```
-
-`alaya.System` satisfies it through a small adapter (`BrowseRecall` is
-the exported read the tool path already uses minus the resource kinds; a
-UI recall passes an empty host context — reads stamp no provenance and
-need no embedding from the host). Nil reader → 503 like the knowledge
-surface. Query parsing is
-strict: an unknown kind, a bad timestamp or an over-limit value is a 400
-`invalid_input` naming the field.
+- **The fixture's memory seed**: the conformance daemon is a fresh home
+  with no model; the composition root gains `zbotd --seed-memory <file>`
+  (a JSON of records/entities written through `alaya` at start — a
+  composition-side helper, never a server import), and the fixture's
+  config points at a deterministic seed file. Scenarios assert through
+  the generated client only.
+- **Server**: HTTP mapping with a fake `AlayaReader` (no alaya import in
+  the package); typed binding failures through `Routes`; the 403 on an
+  exposed bind; the `:port` detector.
+- **Alaya**: `BrowseRecall` parity with the tool for the same args and
+  limit (fake embedder); `BrowseHistory` from either revision, the bound,
+  a reserved anchor; the dossier's record filter.
+- **Frontend**: unit (`memory-rules`, the outcome parser, the keyboard
+  model, cancellation guards); Playwright with the API stubbed (both
+  scenarios, the states, keyboard-only traversal, rail `aria-current`,
+  drawer navigation, the tabs' `aria-controls`); axe in separate
+  real-timer tests; the Work-tab recall rendering with mixed, empty and
+  malformed outcomes.
 
 ## Decisions
 
-- **D-MB1 Read-only.** The browse surface issues GETs only; no mutation
-  affordance. Agents never delete; the operator's delete path is a
-  separate decision.
+- **D-MB1 Read-only.** GETs only; no mutation affordance.
 - **D-MB2 The search box is the agent's recall.** Same pipeline, same
-  ranking, same resource-kind drop — the operator sees what a run would
-  see, including the lanes that found each hit.
-- **D-MB3 Provenance is the trust surface.** Every card shows who learned
-  it, from which session, when, and how often it was confirmed; the
-  revision chain is one expander away.
-- **D-MB4 The graph is depth 1 and drawn by us.** ≤ 24 neighbours, a radial
-  layout in pure TS + SVG, a list alternative for accessibility — no graph
-  library, no layout physics in this slice; traversal is slice 3.
-- **D-MB5 "Memories used this turn" comes from the transcript.** The Work
-  tab parses the `memory_recall` outcome it already has; nothing new is
-  stored.
+  filters, same post-ranking resource drop, same lanes — for the same
+  args and limit and embedding mode.
+- **D-MB3 Provenance is the trust surface.** Who learned it, from which
+  session, when, how often confirmed; the revision chain one expander
+  away (walked both ways, bounded, honest about truncation).
+- **D-MB4 The graph is depth 1 and drawn by us.** ≤ 24 neighbours, a
+  radial layout in pure TS + SVG with tokenized colours, a list
+  alternative for accessibility; no graph library; traversal is slice 3.
+- **D-MB5 "Returned by recall", not "used".** The Work tab proves what a
+  call returned; it does not claim what the model relied on.
 - **D-MB6 No live push.** Refresh on open and on request with an "as of"
   stamp; an Alaya SSE topic is a recorded follow-up.
-- **D-MB7 The contract carries every endpoint the view uses**, before the
-  handlers; both clients are regenerated; conformance covers both clients.
-- **D-MB8 The UI's recall is not an agent's.** Reads stamp nothing and
-  take no agent provenance; no new `MemorySource` value is added (the
-  enum stays `agent | distiller`).
+- **D-MB7 Top-N, no cursors.** The reads have none; a full page is a
+  prompt to refine, stated in the UI, never a silent cut.
+- **D-MB8 Loopback-only.** On an exposed bind the four routes answer 403
+  `loopback_only`: the corpus is the user's most sensitive data and the
+  GET policy has no bearer; the operator on that machine keeps the CLI
+  and the TUI. A token-backed read policy is a separate decision.
+- **D-MB9 Discovery is explicit.** Browse-all with the coarse root filter
+  (`other` included) and the precise type filter (descendants expanded);
+  a dossier is 404 on a nil or non-matching entity — never a subject
+  fallback mistaken for the entity.
+- **D-MB10 The UI's recall is not an agent's.** Reads stamp nothing and
+  take no agent provenance; no new `MemorySource` value.
+- **D-MB11 Generated binding failures are typed.** One
+  `ErrorHandlerFunc` in `Routes()` writes the `Error` envelope for every
+  route — the contract's error shape, end to end.
 
 ## Risks and their answers
 
-- **A wrong memory is now visible** — good: that is the point; the
-  correction path stays with the agent tools (`memory_revise`) and the
-  operator's read of it is the review loop. An operator delete/edit is a
-  separate change with its own safety review.
-- **Large graphs** — depth 1, ≤ 24 neighbours, cursor paging, aborted
-  stale requests.
-- **The budget** — handlers are glue over tested reads; the Playwright
-  suite gains one spec; the Go conformance scenario is one GET round-trip.
+- **A wrong memory is now visible** — the point; the correction path
+  stays with `memory_revise` and the operator's read of it is the review
+  loop. An operator delete/edit is a separate change.
+- **Stale answers** — abort + latest-response guard on every async pane;
+  unmount cancels.
+- **Large graphs / corpora** — depth 1, ≤ 24 neighbours, top-N with the
+  refine prompt, `Cache-Control: no-store`.
+- **The budget** — glue over tested reads; one Playwright spec more; one
+  GET round-trip per conformance scenario.
