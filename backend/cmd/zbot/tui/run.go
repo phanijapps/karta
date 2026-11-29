@@ -15,6 +15,8 @@ func Run(ctx context.Context, m *Model) error {
 	p := tea.NewProgram(m, tea.WithAltScreen())
 	m.p = p
 	_, err := p.Run()
+	// The event loop ran on this goroutine and has returned: the model is
+	// ours again. Close the open body (sse.Stream's contract).
 	if m.streamCancel != nil {
 		m.streamCancel()
 	}

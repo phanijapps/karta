@@ -42,3 +42,28 @@ Verified: 4 unit tests + the opt-in conformance test under `-race` (the
 control frame count 0 on a fresh session; the streaming send's typed
 failure inline); lint 0; gates OK (5.5b: the subpackage within the
 allow-list).
+
+## G2 — DoD review of the implementation (zbot-reviewer, read-only, 2026-11-29)
+
+No P0. Four P1, eleven P2 — all fixed (the P2s that were "claims without
+a test" became tests).
+
+| # | Sev | Finding (evidence) | Fix |
+|---|---|---|---|
+| 1 | P1 | `trim()`'s `pending` correction subtracted `len(m.lines) - maxLines` AFTER the slice — always 0 | `drop` is computed before the slice and subtracted; a test drives a trim under a pending draft |
+| 2 | P1 | **Data race**: the Cmds read/wrote `Model` fields (`m.selected`, `m.model`, `m.streamCancel`) from the Cmd goroutine while `Update` writes them | The Cmds close over values copied by `Update`; the stream's cancel returns as `streamStartedMsg` and `Update` records it; `run.go` reads it only after the event loop returned. Documented in D-T2 and `tui/AGENTS.md` |
+| 3 | P1 | Composer frames carried no session id: a send that outlived a move to another thread rendered there | `sendFramesMsg`/`sendDoneMsg` carry `session`; `Update` renders only while that thread is open (the `sending` flag still clears) — tested |
+| 4 | P1 | `cli.md:133` still said "Not yet: the Bubbletea TUI." under the new section | Removed; the Commands table gained the `zbot tui` row |
+| 5 | P2 | The tests built `tea.NewProgram` and claimed "Send is a no-op error" — on a never-run program `Send` blocks forever (the goroutines leaked; `-race` passing was not evidence) | No program in tests; the Cmds are never run there; the conformance test pumps the frames by hand |
+| 6 | P2 | Id-less `chat_delta` frames deduped identical consecutive fragments | Only timeline frames (with ids) are deduped; the chat kinds are handled before `seen` — tested |
+| 7 | P2 | `StreamChat` lacked `Stream`'s Content-Type guard | Copied |
+| 8 | P2 | The "warden first" loop reversed the rest and misplaced the warden for ≥3 sessions per ward | One stable swap with index 0 — tested `[a, W, b] → [W, a, b]` |
+| 9 | P2 | `tool_call`: stored frames carry `tool_call.tool` (the contract's payload), replayed ones only text | Both shapes render `⚙ <tool>`; the bare kind otherwise — tested with the payload shape |
+| 10 | P2 | `finishAssistant` truncated everything after `pending`; a multi-row delta broke `View`'s row budget | Only the draft row is removed (a live frame after it stays — tested); delta text is flattened to one row |
+| 11 | P2 | No deadline on the chat stream; stale `· live` after the events stream ended | A 10-minute deadline per send (the cancel surfaces as the send's error); `done` clears `live` — tested |
+| 12 | P2 | Claims without a test: pre-stream failure, `streamErrMsg`, the sending guard, `--session`, `◈`, Ctrl-C | `TestComposerSendsAndStreams` + `TestMarksPathsAndTrim` cover each |
+| 13 | P2 | Docs drift: the Commands table, D-T2 (`keyMsg`, the CLI's fake), D-T4 (default-model as primary), D-T5 ("→ a frame"), "bubbletea only" | All aligned with the code |
+| 14 | P2 | `firstLine` sliced bytes at 400 | Runes — tested |
+
+Verified after the fold-in: 5 unit tests + the conformance test under
+`-race`; lint 0; gates OK; `task verify` exit 0.

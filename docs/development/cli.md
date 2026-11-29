@@ -29,6 +29,7 @@ gets `http://`.
 | `zbot prefs get` | the stored layout, appearance and reserved epoch as the daemon returns them (saves nothing) | 0 |
 | `zbot daemon start` | detached: `zbotd <pid> at <address>` once health answers; `--foreground`: attached until Ctrl-C | 0 / 1 (busy address, early exit, timeout) / 2 / 130 (Ctrl-C) |
 | `zbot daemon status` | `zbotd ok · zbotd · version … at <address>` | 0 / 1 |
+| `zbot tui` | the terminal view (sessions · thread · composer) until `q` or Ctrl-C; `--session <id>` opens a thread | 0 |
 | `zbot daemon stop` | `zbotd stopping (no longer answering) at <address>` — through `POST /api/admin/shutdown`, then a bounded wait | 0 / 1 (401/403 typed, or still answering) |
 
 Exit codes: **0** ok · **1** daemon (`code: message` from a contract
@@ -130,7 +131,6 @@ missing model) renders inline as `✗ code: message`. The default model is
 the catalog's first entry (the web picker's last-used model is not in the
 contract — `chat.default-model` in the conformance manifest).
 
-Not yet: the Bubbletea TUI.
 
 ## The client conformance suite
 

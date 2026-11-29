@@ -49,13 +49,22 @@ layouts; ward/settings views; snapshot arbitration of the analysis chip.
   thread.
 - **D-T2 The model is pure; data arrives as messages.** `tui/model.go`
   implements `tea.Model` (`Init`, `Update`, `View`); `tui/messages.go`
-  defines the messages (`rosterMsg`, `framesMsg` (a batch), `streamErrMsg`,
-  `sendDoneMsg`, `keyMsg`); `tui/view.go` renders with Lipgloss. The
-  program's only I/O is in `tui/commands.go` (tea.Cmds that call the API
-  seam and the SSE stream and return messages). The `API` interface is
-  the CLI's (`cmd/zbot/api.go`), passed in — the fake from the CLI's tests
-  drives the unit tests; the conformance test passes the real `genAPI`
-  against the throwaway daemon.
+  defines the messages (`rosterMsg`, `streamStartedMsg`, `framesMsg` (a
+  batch), `streamErrMsg`, `sendFramesMsg`, `sendDoneMsg`, `modelMsg`,
+  `createdMsg`); `tui/view.go` renders with Lipgloss. The program's only
+  I/O is in `tui/commands.go` (tea.Cmds that call the API seam and the SSE
+  stream and return messages). **A Cmd never touches the Model**: bubbletea
+  runs every Cmd on its own goroutine, so `Update` copies the values a Cmd
+  needs (the ctx, the program, the ids) into it; the stream's cancel comes
+  back as `streamStartedMsg` and `Update` records it (G2: the first draft
+  read `m.selected`/`m.model` from the Cmd goroutine — a race). Every
+  stream message names its session; `Update` renders it only while that
+  thread is open, so a send that outlives a move to another thread ends
+  silently. The `API` interface is the TUI's own (`tui/api.go`), satisfied
+  by the CLI's `*genAPI` and by the tests' fakes — `tui.fakeAPI` drives the
+  unit tests; `tui.realAPI` (the generated client + `sse`, what `genAPI`
+  does; package main is unreachable from a subpackage) drives the
+  conformance test against the throwaway daemon.
 - **D-T3 The thread is the stream.** On select: `Stream(ctx, id)` in a
   goroutine; frames batched (≤ 32 frames or 40 ms) into `framesMsg`s; the
   `replay_done` control frame sets `live = true` and renders ONE dim
@@ -81,19 +90,24 @@ layouts; ward/settings views; snapshot arbitration of the analysis chip.
   a 400, a 404, a transport error — is the typed/transport error of the
   send itself and renders the same `✗` line. The draft is one line: Enter
   sends (a multi-line draft is a later slice); typing is discovered from
-  the help line (`i compose`). The model id: `GET /api/chat/default-model` at start
-  (fallback: the first `/api/models` entry; none → the composer is
-  disabled with "no model"). New research: `POST /api/sessions` → the
-  new session selected.
+  the help line (`i compose`). The model id: the first `GET /api/models`
+  entry at start (none → the composer is disabled with "no model"; the
+  web picker's `GET /api/chat/default-model` is not in the contract — see
+  Context). One send is bounded by a 10-minute deadline (the cancel
+  surfaces as the send's error); Enter and typing are ignored while
+  sending. New research: `POST /api/sessions` → the new session selected
+  at once, the roster re-listed after.
 - **D-T5 Tests without a terminal.** `tui/model_test.go` drives the model
-  with messages: a fake API (the CLI's `fakeAPI` extended with
-  `ListSessions`/`Stream`/`NewSession`/`DefaultModel`/`StreamChat`) and
-  literal `sse.Frame`s (incl. the control frame and a seam repeat);
-  asserts the state (focus, selection, dedupe, the live flag) and the
-  rendered `View()` (strings.Contains — the ward grouping, the chip, the
-  failure line). The opt-in conformance test: `genAPI` against the
-  fixture's daemon — select the created session → `replay_done` → `live`
-  → a frame. No `tea.NewProgram` in tests (no terminal).
+  with messages: `tui.fakeAPI` and literal `sse.Frame`s (incl. the
+  control frame and a seam repeat); asserts the state (focus, selection,
+  dedupe, the live flag, `sending`) and the rendered `View()`
+  (strings.Contains — the ward grouping, the marks, the failure line).
+  The Cmds are never run — no `tea.NewProgram` in tests (no terminal; a
+  `Send` to a never-run program would block forever). The opt-in
+  conformance test (`tui.realAPI`): a created session → the control frame
+  (count 0) → `live`; the composer on it → the streaming path's terminal
+  exchange carrying the typed provider error, inline (the fixture has no
+  provider, hence no live frame producer); the frames are pumped by hand.
 - **D-T6 Rule 5.5b by construction.** `cmd/zbot/tui/` is under the cmd's
   own subtree; it imports `zbot/backend/internal/apiclient`,
   `…/apiclient/sse`, the CLI's own `cmd/zbot` package? NO — the TUI must

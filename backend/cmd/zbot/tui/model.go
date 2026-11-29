@@ -2,12 +2,10 @@ package tui
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 
 	"github.com/charmbracelet/bubbletea"
 	c "zbot/backend/internal/apiclient"
-	"zbot/backend/internal/apiclient/sse"
 )
 
 type focus int
@@ -62,7 +60,7 @@ func New(api API, opts Opts) *Model {
 
 // Init starts the roster and the model lookups.
 func (m *Model) Init() tea.Cmd {
-	return tea.Batch(loadRoster(m), loadModel(m))
+	return tea.Batch(loadRoster(m.ctx, m.api), loadModel(m.ctx, m.api))
 }
 
 // SetContext is called by Run before the program starts.
@@ -91,8 +89,14 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			m.status = "session not in the roster: " + m.opts.Session
 			m.selected = m.opts.Session // open it anyway (the stream may still answer)
-			return m, openStream(m)
+			return m, m.openStream()
 		}
+		return m, nil
+	case streamStartedMsg:
+		if m.streamCancel != nil {
+			m.streamCancel() // the previous thread's body
+		}
+		m.streamCancel = msg.cancel
 		return m, nil
 	case modelMsg:
 		if msg.err != nil {
@@ -111,7 +115,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// roster reload re-groups it); the reload follows in the background.
 		m.rows = append([]row{{group: "Research", session: c.SessionSummary{Id: msg.sess.Id, Type: c.SessionSummaryType(msg.sess.Type), Status: c.SessionStatus(msg.sess.Status)}}}, m.rows...)
 		m.cursor = 0
-		return m, tea.Batch(m.selectRow(), loadRoster(m))
+		return m, tea.Batch(m.selectRow(), loadRoster(m.ctx, m.api))
 	case framesMsg:
 		if msg.id != m.selected {
 			return m, nil
@@ -120,6 +124,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.applyFrame(f)
 		}
 		if msg.done {
+			m.live = false
 			m.status = "stream ended"
 		}
 		return m, nil
@@ -129,13 +134,16 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case sendFramesMsg:
+		if msg.session != m.selected {
+			return m, nil // the user moved on: the send ends, silently
+		}
 		for _, f := range msg.frames {
 			m.applySendFrame(f)
 		}
 		return m, nil
 	case sendDoneMsg:
 		m.sending = false
-		if msg.err != nil {
+		if msg.err != nil && msg.session == m.selected {
 			m.lines = append(m.lines, line{mark: "✗", text: errString(msg.err), dim: true})
 			m.trim()
 		}
@@ -179,11 +187,13 @@ func group(list *c.SessionList) []row {
 	}
 	for _, w := range order {
 		ss := byWard[w]
-		for i, j := 0, len(ss)-1; i < j; i, j = i+1, j-1 { // warden first
-			if ss[i].IsWarden {
+		for i, s := range ss { // the warden first, the rest in roster order
+			if s.IsWarden && i != 0 {
+				ss[0], ss[i] = ss[i], ss[0]
+			}
+			if s.IsWarden {
 				break
 			}
-			ss[i], ss[j] = ss[j], ss[i]
 		}
 		for _, s := range ss {
 			rows = append(rows, row{group: "Ward Bots", session: s})
@@ -253,9 +263,9 @@ func (m *Model) key(msg tea.KeyMsg) tea.Cmd {
 		}
 	case "n":
 		title := "research"
-		return newSession(m, &title)
+		return newSession(m.ctx, m.api, &title)
 	case "r":
-		return loadRoster(m)
+		return loadRoster(m.ctx, m.api)
 	}
 	return nil
 }
@@ -272,7 +282,13 @@ func (m *Model) selectRow() tea.Cmd {
 	m.seen = newRecentIds(4096)
 	m.status = ""
 	m.focus = focusThread
-	return openStream(m)
+	return m.openStream()
+}
+
+// openStream is the Cmd for the selected thread (values copied now: the
+// Cmd goroutine never reads the model).
+func (m *Model) openStream() tea.Cmd {
+	return openStream(m.p, m.ctx, m.api, m.selected)
 }
 
 func (m *Model) send() tea.Cmd {
@@ -288,172 +304,26 @@ func (m *Model) send() tea.Cmd {
 	m.sending = true
 	m.lines = append(m.lines, line{mark: "❯", text: text})
 	m.pending = len(m.lines)
-	m.lines = append(m.lines, line{mark: "▸", text: "", dim: true})
+	m.lines = append(m.lines, line{mark: "▸", text: ""})
 	m.trim()
-	return send(m, text)
-}
-
-// applyFrame renders one events-stream frame (D-T3).
-func (m *Model) applyFrame(f sse.Frame) {
-	if f.Event == "replay_done" {
-		if !m.live {
-			m.live = true
-			m.lines = append(m.lines, line{mark: "──", text: "live ──", dim: true})
-			m.trim()
-		}
-		return
-	}
-	var ev struct {
-		ID         string                   `json:"id"`
-		Kind       string                   `json:"kind"`
-		Text       string                   `json:"text"`
-		Agent      string                   `json:"agent"`
-		Intent     *c.IntentAnalysisPayload `json:"intent_analysis"`
-		Delegation *json.RawMessage         `json:"delegation"`
-		Tool       string                   `json:"tool"`
-	}
-	_ = json.Unmarshal([]byte(f.Data), &ev)
-	if ev.ID == "" {
-		ev.ID = ev.Kind + "|" + f.Data
-	}
-	if !m.seen.Add(ev.ID) {
-		return
-	}
-	// The SSE event name IS the kind for timeline frames (and chat_delta /
-	// chat_exchange for the composer's stream); the data's `kind` is the
-	// sub-kind (reasoning | content for a delta).
-	kind := f.Event
-	if kind == "" || kind == "message" {
-		kind = ev.Kind
-	}
-	l := line{mark: "·", text: firstLine(ev.Text)}
-	switch kind {
-	case "agent_step", "session":
-		l.mark = "›"
-	case "tool_call":
-		l.mark = "⚙"
-		if ev.Text == "" && ev.Tool != "" {
-			l.text = ev.Tool
-		}
-	case "delegation", "delegation_started", "delegation_completed":
-		l.mark = "↳"
-		l.dim = true
-	case "hook_decision":
-		l.mark = "!"
-		l.dim = true
-	case "compaction_triggered":
-		l.mark = "✂"
-		l.dim = true
-	case "analysis_started", "analysis_completed", "analysis_bypassed", "analysis_failed":
-		l.mark = "✦"
-		if ev.Intent != nil {
-			l.text = "analysis: " + string(ev.Intent.Status) + intentOf(ev.Intent)
-		}
-	case "chitta_tool_invoked":
-		l.mark = "◈"
-	case "ward_entered", "ward_created":
-		l.mark = "📁"
-	case "chat_delta":
-		var d struct {
-			Kind string `json:"kind"`
-			Text string `json:"text"`
-		}
-		_ = json.Unmarshal([]byte(f.Data), &d)
-		m.appendAssistant(d.Text, d.Kind == "reasoning")
-		return
-	case "chat_exchange":
-		m.finishAssistant(f.Data)
-		return
-	}
-	if l.text == "" && kind != "" {
-		l.text = kind
-	}
-	if ev.Agent != "" && ev.Agent != "root" {
-		l.text = "[" + ev.Agent + "] " + l.text
-	}
-	m.lines = append(m.lines, l)
-	m.trim()
-}
-
-func intentOf(p *c.IntentAnalysisPayload) string {
-	if p.PrimaryIntent != nil && *p.PrimaryIntent != "" {
-		return " · " + *p.PrimaryIntent
-	}
-	return ""
-}
-
-// appendAssistant streams a delta into the pending assistant line.
-func (m *Model) appendAssistant(text string, reasoning bool) {
-	if m.pending < 0 || m.pending >= len(m.lines) {
-		m.pending = len(m.lines)
-		m.lines = append(m.lines, line{mark: "▸"})
-	}
-	l := &m.lines[m.pending]
-	l.text += text
-	l.dim = l.dim || reasoning
-}
-
-// finishAssistant settles the pending line from the terminal exchange: an
-// error renders typed; otherwise the exchange's rows are the truth.
-func (m *Model) finishAssistant(data string) {
-	var ex c.ChatExchange
-	if err := json.Unmarshal([]byte(data), &ex); err != nil {
-		return
-	}
-	if m.pending >= 0 && m.pending < len(m.lines) {
-		m.lines = m.lines[:m.pending]
-	}
-	m.pending = -1
-	if ex.Error != nil {
-		m.lines = append(m.lines, line{mark: "✗", text: ex.Error.Code + ": " + ex.Error.Message, dim: true})
-	} else {
-		// The exchange is the durable truth for the ASSISTANT rows; the user's
-		// row already stands above (its own line, written at send time).
-		for _, msg := range ex.Messages {
-			switch msg.Role {
-			case "assistant":
-				m.lines = append(m.lines, line{mark: "▸", text: firstLine(msg.Content)})
-			case "tool":
-				m.lines = append(m.lines, line{mark: "⚙", text: firstLine(msg.Content), dim: true})
-			}
-		}
-	}
-	m.trim()
-}
-
-// applySendFrame handles the composer send's frames.
-func (m *Model) applySendFrame(f sse.Frame) {
-	switch f.Event {
-	case "chat_delta":
-		m.applyFrame(f)
-	case "chat_exchange":
-		m.finishAssistant(f.Data)
-	case "error":
-		var e c.Error
-		_ = json.Unmarshal([]byte(f.Data), &e)
-		m.lines = append(m.lines, line{mark: "✗", text: e.Code + ": " + e.Message, dim: true})
-		m.trim()
-	}
+	return sendChat(m.p, m.ctx, m.api, m.model, m.selected, text)
 }
 
 const maxLines = 500
 
 func (m *Model) trim() {
-	if len(m.lines) > maxLines {
-		m.lines = append([]line(nil), m.lines[len(m.lines)-maxLines:]...)
-		if m.pending >= 0 {
-			m.pending -= len(m.lines) - maxLines
-			if m.pending < 0 {
-				m.pending = -1
-			}
+	if drop := len(m.lines) - maxLines; drop > 0 {
+		m.lines = append([]line(nil), m.lines[drop:]...)
+		if m.pending -= drop; m.pending < 0 {
+			m.pending = -1 // the draft itself fell off: appendAssistant restarts it
 		}
 	}
 }
 
 func firstLine(s string) string {
 	s = strings.ReplaceAll(s, "\n", " ⏎ ")
-	if len(s) > 400 {
-		s = s[:400] + "…"
+	if r := []rune(s); len(r) > 400 {
+		s = string(r[:400]) + "…"
 	}
 	return s
 }

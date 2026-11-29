@@ -251,6 +251,11 @@ func (g *genAPI) StreamChat(ctx context.Context, model, sessionID, text string) 
 		cancel()
 		return nil, nil, nil, apiErr(res.StatusCode, body)
 	}
+	if ct := res.Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/event-stream") {
+		_ = res.Body.Close()
+		cancel()
+		return nil, nil, nil, fmt.Errorf("the chat stream is %q, not text/event-stream", ct)
+	}
 	out := make(chan sse.Frame, 16)
 	errs := make(chan error, 1)
 	go func() {

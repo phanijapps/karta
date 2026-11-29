@@ -13,10 +13,17 @@ trio: bubbletea v1, lipgloss v1, bubbles — pulled transitively).
   only: the opt-in run against the throwaway daemon).
 - **The model is pure** (`model.go`): `Update` consumes messages
   (`messages.go`) — SSE frames, API results, keys — and `View` (`view.go`)
-  renders state and reads nothing. All I/O lives in `commands.go` (tea.Cmds
+  renders state and reads nothing. `render.go` turns frames into thread
+  lines (every contract kind has a mark; `replay_done` marks the boundary
+  once; the composer's pending line and its settle). All I/O lives in `commands.go` (tea.Cmds
   that call the seam and the streams; the stream readers batch frames and
-  `Send` them through the program `run.go` sets). No `tea.NewProgram` in
-  unit tests: `Update`/`View` are driven directly.
+  `Send` them through the program `run.go` sets). **A Cmd never touches the
+  Model** — bubbletea runs each Cmd on its own goroutine, so `Update`
+  copies the values it needs into it, and a stream's cancel comes back as
+  `streamStartedMsg`. Every stream message names its session (a send that
+  outlives a move to another thread ends silently). No `tea.NewProgram` in
+  unit tests and the Cmds are never run there: `Update`/`View` are driven
+  directly (a `Send` to a never-run program blocks forever).
 - **Entrypoints**: `New(api, opts)` builds the model; `Run(ctx, m)` drives
   it (alt screen; the context is cancelled on exit so every stream body is
   closed — `sse.Stream`'s contract); `tui.Opts{Session}` opens a thread

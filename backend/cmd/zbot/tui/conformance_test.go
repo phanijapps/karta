@@ -110,6 +110,7 @@ func TestModelAgainstTheThrowawayDaemon(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	d := apiconformance.StartDaemon(ctx, t)
+	t.Cleanup(func() { d.Stop(context.Background()) }) // never leave a throwaway daemon behind
 	typed, err := c.NewClientWithResponses(d.Address())
 	if err != nil {
 		t.Fatal(err)
@@ -121,7 +122,6 @@ func TestModelAgainstTheThrowawayDaemon(t *testing.T) {
 	api := &realAPI{addr: d.Address(), typed: typed, raw: raw}
 	m := New(api, Opts{})
 	m.ctx = ctx
-	m.p = tea.NewProgram(m) // never run: Send is a no-op error; frames are pumped by hand
 	// the fixture's daemon is fresh: create a session first
 	created, err := api.CreateSession(ctx, nil)
 	if err != nil || created == nil {
@@ -184,10 +184,8 @@ func TestModelAgainstTheThrowawayDaemon(t *testing.T) {
 	m.model = model
 	m.focus = focusComposer
 	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("hi")})
-	if cmd := m.key(tea.KeyMsg{Type: tea.KeyEnter}); cmd == nil {
+	if m.key(tea.KeyMsg{Type: tea.KeyEnter}) == nil { // the Cmd is never run (D-T5): the frames are pumped by hand
 		t.Fatal("enter must send")
-	} else {
-		_ = cmd() // starts the stream reader (Sends are no-ops); pump the same frames by hand
 	}
 	cf, cerrs, cstop, err := api.StreamChat(ctx, model, m.selected, "hi")
 	if err != nil {
@@ -212,8 +210,8 @@ loop:
 			t.Fatal("the chat stream did not end within 5 s")
 		}
 	}
-	m.Update(sendFramesMsg{frames: sbatch})
-	m.Update(sendDoneMsg{})
+	m.Update(sendFramesMsg{session: m.selected, frames: sbatch})
+	m.Update(sendDoneMsg{session: m.selected})
 	view := m.View()
 	if !strings.Contains(view, "✗") {
 		t.Fatalf("the typed provider failure must render inline:\n%s\nframes: %+v", view, sbatch)

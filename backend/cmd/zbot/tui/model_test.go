@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -16,7 +17,6 @@ import (
 type fakeAPI struct {
 	list    *c.SessionList
 	model   string
-	sent    []string
 	chat    []sse.Frame
 	chatErr error
 	created *c.Session
@@ -32,7 +32,6 @@ func (f *fakeAPI) CreateSession(context.Context, *string) (*c.Session, error) {
 }
 func (f *fakeAPI) FirstModel(context.Context) (string, error) { return f.model, nil }
 func (f *fakeAPI) StreamChat(_ context.Context, _, _, text string) (<-chan sse.Frame, <-chan error, func(), error) {
-	f.sent = append(f.sent, text)
 	ch := make(chan sse.Frame, len(f.chat))
 	for _, fr := range f.chat {
 		ch <- fr
@@ -140,10 +139,18 @@ func TestComposerSendsAndStreams(t *testing.T) {
 	for _, r := range "hello" {
 		m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
 	}
-	m.p = tea.NewProgram(m) // a program for the send Cmd (never run)
+	// The Cmd is never run (D-T5: no program in unit tests) — the send's
+	// effects on the model are what a Cmd run cannot change.
 	cmd := m.key(tea.KeyMsg{Type: tea.KeyEnter})
 	if cmd == nil || !m.sending || m.draft != "" {
 		t.Fatalf("enter must send: cmd=%v sending=%v draft=%q", cmd, m.sending, m.draft)
+	}
+	if c2 := m.key(tea.KeyMsg{Type: tea.KeyEnter}); c2 != nil || m.draft != "" {
+		t.Fatal("enter while sending must not send again")
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("more")})
+	if m.draft != "" {
+		t.Fatal("typing while sending must not edit the draft")
 	}
 	api.chat = []sse.Frame{
 		frame("chat_delta", `{"kind":"reasoning","text":"thinking"}`),
@@ -151,13 +158,13 @@ func TestComposerSendsAndStreams(t *testing.T) {
 		frame("chat_exchange", `{"messages":[{"role":"user","content":"hello"},{"role":"assistant","content":"the answer"}],"end_cursor":2}`),
 	}
 	// the Cmd's goroutine would Send; drive the model directly with the same messages
-	m.Update(sendFramesMsg{frames: api.chat[:2]})
+	m.Update(sendFramesMsg{session: "r-plain", frames: api.chat[:2]})
 	view := m.View()
 	if !strings.Contains(view, "thinkingthe answer") {
 		t.Fatalf("deltas must stream into the pending line:\n%s", view)
 	}
-	m.Update(sendFramesMsg{frames: api.chat[2:]})
-	m.Update(sendDoneMsg{})
+	m.Update(sendFramesMsg{session: "r-plain", frames: api.chat[2:]})
+	m.Update(sendDoneMsg{session: "r-plain"})
 	view = m.View()
 	if !strings.Contains(view, "▸ the answer") || m.sending {
 		t.Fatalf("the exchange must settle the line:\n%s", view)
@@ -167,17 +174,101 @@ func TestComposerSendsAndStreams(t *testing.T) {
 	api.chat = []sse.Frame{frame("chat_exchange", `{"messages":[],"end_cursor":0,"error":{"code":"provider_unavailable","message":"no such model","reason":"unreachable"}}`)}
 	m.focus = focusComposer
 	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("x")})
-	if cmd := m.key(tea.KeyMsg{Type: tea.KeyEnter}); cmd != nil {
-		_ = cmd() // runs StreamChat on the fake (its goroutine Sends to the unstarted program: a no-op error)
-	}
-	m.Update(sendFramesMsg{frames: api.chat})
-	m.Update(sendDoneMsg{})
+	_ = m.key(tea.KeyMsg{Type: tea.KeyEnter})
+	m.Update(sendFramesMsg{session: "r-plain", frames: api.chat})
+	m.Update(sendDoneMsg{session: "r-plain"})
 	view = m.View()
 	if !strings.Contains(view, "provider_unavailable: no such model") {
 		t.Fatalf("a typed failure must render inline:\n%s", view)
 	}
-	if len(api.sent) != 1 || api.sent[0] != "x" {
-		t.Fatalf("sent = %v", api.sent)
+	// a failure BEFORE any frame (a 409 busy, a transport error): the send's own error
+	m.focus = focusComposer
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("y")})
+	_ = m.key(tea.KeyMsg{Type: tea.KeyEnter})
+	m.Update(sendDoneMsg{session: "r-plain", err: errors.New("409 conflict: the session is busy")})
+	if m.sending || !strings.Contains(m.View(), "✗ 409 conflict: the session is busy") {
+		t.Fatalf("a pre-stream failure must render inline:\n%s", m.View())
+	}
+	// a send that outlives a move to another thread never renders there
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("z")})
+	_ = m.key(tea.KeyMsg{Type: tea.KeyEnter})
+	m.focus = focusList
+	m.cursor = 1
+	m.Update(tea.KeyMsg{Type: tea.KeyEnter}) // open default mid-send
+	m.Update(sendFramesMsg{session: "r-plain", frames: []sse.Frame{frame("chat_delta", `{"kind":"content","text":"leak"}`)}})
+	m.Update(sendDoneMsg{session: "r-plain", err: errors.New("boom")})
+	if strings.Contains(m.View(), "leak") || strings.Contains(m.View(), "boom") || m.sending {
+		t.Fatalf("the send's frames must not leak into another thread:\n%s", m.View())
+	}
+	// a stream error names its thread
+	m.Update(streamErrMsg{id: "default", err: errors.New("eof")})
+	if m.status != "stream: eof" {
+		t.Fatalf("status = %q", m.status)
+	}
+	// the stream's end clears the live flag
+	m.Update(framesMsg{id: "default", done: true})
+	if m.live || m.status != "stream ended" {
+		t.Fatalf("live=%v status=%q", m.live, m.status)
+	}
+	// the warden-first order holds for three sessions in one ward
+	m.Update(rosterMsg{list: &c.SessionList{Sessions: []c.SessionSummary{
+		{Id: "a", Ward: sp("w")}, {Id: "W", Ward: sp("w"), IsWarden: true}, {Id: "b", Ward: sp("w")},
+	}}})
+	if ids := []string{m.rows[0].session.Id, m.rows[1].session.Id, m.rows[2].session.Id}; strings.Join(ids, ",") != "W,a,b" {
+		t.Fatalf("warden-first must be stable: %v", ids)
+	}
+}
+
+// The remaining marks and paths the G2 review named untested: --session,
+// the chitta mark, Ctrl-C, the tool_call payload shape, repeated id-less
+// deltas, a multi-row draft, and the trim's pending correction.
+func TestMarksPathsAndTrim(t *testing.T) {
+	m, _ := newModel(t)
+	m.opts.Session = "ward-stock"
+	m.Update(rosterMsg{list: m.api.(*fakeAPI).list})
+	if m.selected != "ward-stock" || m.focus != focusThread {
+		t.Fatalf("--session must open the thread: %q %v", m.selected, m.focus)
+	}
+	m.Update(framesMsg{id: "ward-stock", frames: []sse.Frame{
+		frame("chitta_tool_invoked", `{"id":"c1","kind":"chitta_tool_invoked","text":"memory.search"}`),
+		frame("tool_call", `{"id":"t1","kind":"tool_call","tool_call":{"tool":"ward.lint"}}`), // the stored payload shape
+	}})
+	view := m.View()
+	if !strings.Contains(view, "◈ memory.search") || !strings.Contains(view, "⚙ ward.lint") {
+		t.Fatalf("marks:\n%s", view)
+	}
+	if cmd := m.key(tea.KeyMsg{Type: tea.KeyCtrlC}); cmd == nil || !m.quitting {
+		t.Fatal("ctrl+c must quit")
+	}
+	// identical id-less deltas are both kept; a multi-row delta stays one row
+	m.pending = len(m.lines)
+	m.lines = append(m.lines, line{mark: "▸"})
+	m.applyFrame(frame("chat_delta", `{"kind":"content","text":"a\n"}`))
+	m.applyFrame(frame("chat_delta", `{"kind":"content","text":"a\n"}`))
+	if n := len(m.lines) - m.pending; n != 1 || m.lines[m.pending].text != "a ⏎ a ⏎ " {
+		t.Fatalf("rows after the pending line: %d, text %q", n, m.lines[m.pending].text)
+	}
+	// a live frame after the draft is kept by the settle
+	m.applyFrame(frame("agent_step", `{"id":"l1","kind":"agent_step","text":"after"}`))
+	m.applyFrame(frame("chat_exchange", `{"messages":[{"role":"assistant","content":"settled"}]}`))
+	if len(m.lines) != m.pending+2 || m.lines[m.pending].text != "settled" || m.lines[m.pending+1].text != "after" {
+		t.Fatalf("the settle must replace only the draft: %+v", m.lines[m.pending:])
+	}
+	// the trim corrects the pending index by the number dropped
+	for i := 0; i < maxLines+10; i++ {
+		m.lines = append(m.lines, line{mark: "·", text: "x"})
+	}
+	m.trim()
+	m.pending = len(m.lines) - 1
+	m.lines = append(m.lines[:m.pending], line{mark: "▸"})
+	m.lines = append(m.lines, make([]line, 5)...)
+	m.trim()
+	if m.pending != maxLines-6 || m.lines[m.pending].mark != "▸" {
+		t.Fatalf("pending after trim: %d (mark %q)", m.pending, m.lines[m.pending].mark)
+	}
+	// long text is cut on a rune boundary
+	if r := []rune(firstLine(strings.Repeat("é", 401))); len(r) != 401 || r[len(r)-1] != '…' {
+		t.Fatalf("firstLine must cut on a rune boundary: %d runes", len(r))
 	}
 }
 
