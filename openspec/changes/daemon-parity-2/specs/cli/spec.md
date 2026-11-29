@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Daemon lifecycle
-`zbot daemon start` SHALL run `zbotd` as a separate process — detached by default on POSIX, attached with `--foreground` — reading none of its state. With `--home`, every home-derived path the daemon uses SHALL resolve under that directory; without it nothing is set. It SHALL refuse an address that already answers, report readiness by polling health there, print the pid, and leave a slow daemon running on timeout.
+`zbot daemon start` SHALL run `zbotd` as a separate process — detached by default on POSIX, attached with `--foreground` — reading none of its state. With `--home`, every home-derived path the daemon uses SHALL resolve under that directory; without it nothing is set. It SHALL refuse an address that already answers, report readiness by polling health there, print the pid, and leave a slow daemon running on timeout. `zbot daemon stop` SHALL stop it through the contract, bounded by `--timeout`.
 
 #### Scenario: Start detached, then status
 - **WHEN** `zbot daemon start` runs with a home whose configuration binds a free loopback address, and no daemon is listening there
@@ -23,8 +23,11 @@
 
 #### Scenario: Stop
 - **WHEN** `zbot daemon stop` runs against a daemon that answers its health
-- **THEN** the daemon acknowledges, stops within the timeout, stops answering its health, and the command exits 0
-- **AND** when the daemon sets an API token, the stop requires it (401 otherwise)
+- **THEN** the daemon acknowledges, stops answering within the timeout, and the command exits 0 saying it is no longer answering
+
+#### Scenario: The token guards the stop
+- **WHEN** the daemon sets an API token and the stop arrives without it, or with a wrong one
+- **THEN** the command exits 1 with the token hint
 
 #### Scenario: A daemon already answers at the address
 - **WHEN** `zbot daemon start` runs and something already answers health at the expected address

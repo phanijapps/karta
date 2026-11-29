@@ -61,9 +61,14 @@ func TestFixture(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(d.root, "vault")); err != nil {
 		t.Fatalf("the temp vault does not exist: %v", err)
 	}
-	// The tokenizer cache follows HOME (not XDG_CACHE_HOME): it must land under the fake one.
-	if _, err := os.Stat(filepath.Join(d.fakeHome, ".cache", "tokenizer")); err != nil {
-		t.Errorf("the tokenizer cache did not follow the fake HOME: %v", err)
+	// The derived caches live UNDER THE HOME (daemon-parity-2 D-N4): the
+	// tokenizer cache under the throwaway home, nothing under the fake HOME's
+	// ~/.cache and nothing under the operator's.
+	if _, err := os.Stat(filepath.Join(d.home, "data", "cache", "tokenizer")); err != nil {
+		t.Errorf("the tokenizer cache is not under the home: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(d.fakeHome, ".cache")); !os.IsNotExist(err) {
+		t.Errorf("something was created under the fake HOME's ~/.cache (stat err = %v)", err)
 	}
 	after := snapDir(defaultVault)
 	if !before.exists && after.exists {

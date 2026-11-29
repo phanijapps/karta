@@ -9,7 +9,7 @@
 
 ## 1. The home reaches every file
 
-- [ ] 1.1 `server.SetHome(home)`; `uiPrefsHome()`/`distillationPath()`
+- [x] 1.1 `server.SetHome(home)`; `uiPrefsHome()`/`distillationPath()`
   use it with the env chain as the fallback; `main.go` sets it. Verify:
   handler tests with `ZBOT_HOME` unset and a server home → the prefs +
   distillation files land under it; the lifecycle test (d) passes with the
@@ -17,7 +17,7 @@
 
 ## 2. `chitta.extension_dir`
 
-- [ ] 2.1 `config.ChittaConfig.ExtensionDir` + validation (absolute);
+- [x] 2.1 `config.ChittaConfig.ExtensionDir` + validation (absolute);
   `main.go` wires `ladybug.ExtensionDir` before `chitta.Open`. Verify:
   config tests (the key parses; relative fails naming the key); the
   lifecycle harness starts a daemon whose binary has NO `third_party/`
@@ -25,42 +25,44 @@
 
 ## 3. Caches under the home
 
-- [ ] 3.1 `chitta.DefaultEmbedModelDir(home)`; `tokenizer.CachedDir` set
-  from the home at composition; `tools/embed-setup --home`. Verify: a
-  fresh-home start creates `<home>/data/cache/{tokenizer,fastembed}`
-  and nothing under `~/.cache`; the fixture's `TestFixture` asserts the
-  new paths and `SeedFakeHome` keeps only the `~/.lbdb` copy.
+- [x] 3.1 `chitta.EmbedModelDir(home)`; the tokenizer dir pinned by the
+  LAUNCHER (`GO_TOKENIZER` in `childSpecFor` and the fixture; the daemon
+  cannot move the library's init-time dir — G1 F1); `tools/embed-setup
+  --home` via `config.ResolveHome`. Verify: the fixture's `TestFixture`
+  asserts `<home>/data/cache/tokenizer` exists and the fake HOME's
+  `~/.cache` does not; lifecycle test (b) asserts the same for a
+  CLI-launched daemon.
 
 ## 4. The shutdown endpoint (contract-first)
 
-- [ ] 4.1 `contracts/openapi.yaml`: `POST /api/admin/shutdown` (202
+- [x] 4.1 `contracts/openapi.yaml`: `POST /api/admin/shutdown` (202
   `ShutdownAccepted`, 401, the guard's 403/415); `task codegen` (zero
   drift). Verify: the generated `ShutdownDaemon` in all three bindings.
-- [ ] 4.2 The handler: behind the guard; the bearer when `apiToken` is
+- [x] 4.2 The handler: behind the guard; the bearer when `apiToken` is
   set; 202 then `s.shutdown()` after the response flushes;
   `SetShutdown(func())`; `main.go` wires the root context's cancel.
   Verify: handler tests — 202 + the callback fires; 401 with a token set
   and none/wrong sent; a non-JSON content type → 415 before the handler.
-- [ ] 4.3 `zbot daemon stop` (`--token`/`ZBOT_TOKEN`; 202 → poll → exit 0;
+- [x] 4.3 `zbot daemon stop` (`--token`/`ZBOT_TOKEN`; 202 → poll → exit 0;
   still answering → exit 1; 401 → the hint). Verify: unit tests of the
   shape; the lifecycle test (b) ends with `daemon stop` and asserts
   health stops answering.
 
 ## 5. Docs and the manifest
 
-- [ ] 5.1 `docs/development/cli.md` (`daemon stop`; the token);
-  `backend/AGENTS.md` ("Clients Are Contract-Only": `--home` now suffices,
-  `ZBOT_HOME` kept); `cmd/zbot/AGENTS.md`; the config doc for
-  `chitta.extension_dir` + the cache move ("run `task setup:chitta`
-  once more"). The manifest: the four gaps removed; the `cli` spec's
-  lifecycle gains `stop` (archived with this change). Verify: no stale
-  "gap" claim.
+- [x] 5.1 `docs/development/cli.md` (`daemon stop`; the token;
+  `--home` suffices; `extension_dir`; the cache move + "run `task
+  setup:chitta` once more"; the tokenizer caveat); `backend/AGENTS.md`
+  (the closed/partial gaps); `cmd/zbot/AGENTS.md`. The manifest: three
+  gaps removed, `tokenizer.cache-location` narrowed to "PARTIALLY
+  closed"; the `cli` spec's lifecycle gains `stop` (archived with this
+  change). Verify: no stale "gap" claim.
 
 ## 6. Final gate (integration only)
 
-- [ ] 6.1 `task lint:backend`, `task gates:backend`, zbot-reviewer (terra);
+- [x] 6.1 `task lint:backend`, `task gates:backend`, zbot-reviewer (terra);
   every P0/P1 fixed, P2s dispositioned in findings.md.
-- [ ] 6.2 `CONTRACT_CHANGE=1 task verify` with the dev stack stopped
+- [x] 6.2 `CONTRACT_CHANGE=1 task verify` with the dev stack stopped
   (restart after). Verify: green, or the exception in signoff.md.
 
 ## Workflow follow-up

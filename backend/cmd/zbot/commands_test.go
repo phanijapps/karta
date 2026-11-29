@@ -25,10 +25,18 @@ type fakeAPI struct {
 	frames    []sse.Frame
 	err       error
 	streamErr error
+	// shutdownErr is what Shutdown returns; healthAfter is what Health
+	// returns once Shutdown succeeded (nil = still answering).
+	shutdownErr  error
+	healthAfter  error
+	shutdownDone bool
 }
 
 func (f *fakeAPI) Address() string { return "http://fake" }
 func (f *fakeAPI) Health(ctx context.Context) (*c.Health, error) {
+	if f.shutdownDone && f.healthAfter != nil {
+		return nil, f.healthAfter
+	}
 	return f.health, f.err
 }
 func (f *fakeAPI) ListWards(ctx context.Context) (*c.WardList, error) { return f.wards, f.err }
@@ -50,6 +58,12 @@ func (f *fakeAPI) SyncChatMessages(ctx context.Context, id string, afterSeq int)
 }
 func (f *fakeAPI) GetUiPreferences(ctx context.Context) (*c.UiPreferences, error) {
 	return f.prefs, f.err
+}
+func (f *fakeAPI) Shutdown(ctx context.Context, token string) error {
+	if f.shutdownErr == nil {
+		f.shutdownDone = true
+	}
+	return f.shutdownErr
 }
 func (f *fakeAPI) Stream(ctx context.Context, id string) (<-chan sse.Frame, <-chan error, func(), error) {
 	if f.streamErr != nil {

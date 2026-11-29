@@ -25,6 +25,10 @@ type API interface {
 	// SyncChatMessages returns one transcript page from afterSeq on.
 	SyncChatMessages(ctx context.Context, id string, afterSeq int) (*c.ChatSync, error)
 	GetUiPreferences(ctx context.Context) (*c.UiPreferences, error)
+	// Shutdown asks the daemon to stop (POST /api/admin/shutdown): 202 is
+	// nil; 401 (a token set, none or a wrong one sent) and 403
+	// (token_required on an exposed bind) are typed APIErrors.
+	Shutdown(ctx context.Context, token string) error
 	// Stream opens the session's events stream: frames until the stream
 	// ends or cancel is called (cancel also closes the body); errs carries
 	// at most one terminal error (never a cancellation).
@@ -56,6 +60,24 @@ func (t *transportError) Error() string {
 	return fmt.Sprintf("daemon unreachable at %s: %v", t.addr, t.err)
 }
 func (t *transportError) Unwrap() error { return t.err }
+
+func (g *genAPI) Shutdown(ctx context.Context, token string) error {
+	editor := func(_ context.Context, req *http.Request) error {
+		req.Header.Set("Content-Type", "application/json") // the mutation guard
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		return nil
+	}
+	r, err := g.typed.ShutdownDaemonWithResponse(ctx, c.ShutdownDaemonJSONRequestBody{}, editor)
+	if err != nil {
+		return g.wrap(ctx, err)
+	}
+	if r.JSON202 != nil {
+		return nil
+	}
+	return apiErr(status(r.HTTPResponse), r.Body)
+}
 
 // genAPI is the API over the generated client.
 type genAPI struct {

@@ -8,8 +8,6 @@ import (
 	"io"
 	"log"
 	"net/http"
-	"os"
-	"path/filepath"
 	"sync"
 
 	"zbot/backend/internal/server/apigen"
@@ -33,11 +31,7 @@ func (s *Server) uiPrefsHome() string {
 	if s.uiPrefsDir != "" {
 		return s.uiPrefsDir
 	}
-	if dir := os.Getenv("ZBOT_HOME"); dir != "" {
-		return dir
-	}
-	home, _ := os.UserHomeDir()
-	return filepath.Join(home, ".zbot")
+	return s.homeDir()
 }
 
 // SetUiPrefsDir points the handlers at a home root (tests).

@@ -77,6 +77,11 @@ type ChittaConfig struct {
 	Provider  string                `yaml:"provider"`
 	Embedding ChittaEmbeddingConfig `yaml:"embedding"`
 	Recall    ChittaRecallConfig    `yaml:"recall"`
+	// ExtensionDir names the directory that HOLDS the vendored LadybugDB
+	// extension files (libfts / libvector), for a daemon installed away
+	// from the checkout; absolute; empty = next to the binary, then the
+	// working-directory walk (daemon-parity-2 D-N2).
+	ExtensionDir string `yaml:"extension_dir"`
 }
 
 // ChittaRecallConfig carries the pipeline tuning knobs; zeros mean the
@@ -380,6 +385,9 @@ func validateChitta(cfg *Config, file string) error {
 	if provider == "" {
 		provider = "local"
 		cfg.Chitta.Provider = provider
+	}
+	if cfg.Chitta.ExtensionDir != "" && !filepath.IsAbs(cfg.Chitta.ExtensionDir) {
+		return fmt.Errorf("config: %s: chitta.extension_dir must be an absolute path (got %q)", file, cfg.Chitta.ExtensionDir)
 	}
 	if provider != "local" {
 		return fmt.Errorf("config: %s: chitta.provider %q is not known to the daemon (available: local; mcps:<name> is reserved for the MCP-backed provider)", file, provider)

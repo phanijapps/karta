@@ -175,11 +175,20 @@ func (w *embedWorker) tick() {
 	}
 }
 
-// DefaultEmbedModelDir is the conventional setup-warmed model cache.
-func DefaultEmbedModelDir() string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return filepath.Join(".cache", "fastembed")
-	}
-	return filepath.Join(home, ".cache", "fastembed")
+// EmbedModelDir is the setup-warmed model cache UNDER THE DAEMON HOME
+// (<home>/data/cache/fastembed) — never the user's ~/.cache, so a
+// throwaway or relocated home leaves no trace elsewhere (daemon-parity-2
+// D-N4; the setup tool warms the same path for the same home).
+func EmbedModelDir(home string) string {
+	return filepath.Join(home, "data", "cache", "fastembed")
+}
+
+// TokenizerCacheDir is where the tokenizer library keeps its files:
+// <home>/data/cache/tokenizer. The library reads GO_TOKENIZER at ITS
+// package init (and creates the directory then, before main runs), so
+// only a LAUNCHER can put it under the home — `zbot daemon start` and the
+// conformance fixture set the variable to this path. A directly launched
+// zbotd leaves the library's default (an empty ~/.cache/tokenizer).
+func TokenizerCacheDir(home string) string {
+	return filepath.Join(home, "data", "cache", "tokenizer")
 }

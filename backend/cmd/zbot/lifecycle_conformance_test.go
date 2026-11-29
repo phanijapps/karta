@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -64,7 +65,7 @@ func newLifecycleEnv(t *testing.T, fresh bool) *lifecycleEnv {
 		}
 	}
 	apiconformance.SeedFakeHome(ctx, t, e.fake)
-	t.Setenv("HOME", e.fake) // the child inherits it: the official extensions + the tokenizer cache land here
+	t.Setenv("HOME", e.fake) // the child inherits it for ~/.lbdb only; the tokenizer cache dir is pinned under the home by GO_TOKENIZER
 	if fresh {
 		e.address = defaultAddress
 		return e
@@ -266,11 +267,112 @@ func TestLifecycleDetachedThenStatusAndHomeReachesEveryFile(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(e.fake, ".zbot")); !os.IsNotExist(err) {
 		t.Errorf("the env-less home target %s exists — ZBOT_HOME did not reach every file (stat err = %v)", filepath.Join(e.fake, ".zbot"), err)
 	}
-	// SIGTERM the printed pid: the daemon stops and is reaped
-	if err := syscall.Kill(-pid, syscall.SIGTERM); err != nil {
-		t.Fatal(err)
+	// `zbot daemon stop` through the contract: 202, then health stops answering;
+	// the process is gone within the grace.
+	sroot := NewRootCmd()
+	var sout2, serr2 bytes.Buffer
+	sroot.SetOut(&sout2)
+	sroot.SetErr(&serr2)
+	sroot.SetArgs([]string{"--address", e.address, "daemon", "stop", "--timeout", "10s"})
+	if err := sroot.Execute(); err != nil || !strings.Contains(sout2.String(), "no longer answering") {
+		t.Fatalf("daemon stop: %v (out %q err %q)", err, sout2.String(), serr2.String())
 	}
 	waitGone(t, pid)
+}
+
+// D-N1: the daemon's --home flag ALONE reaches every file — no ZBOT_HOME
+// in the child's environment (the CLI keeps passing it as belt-and-braces;
+// this test launches the binary directly to prove the daemon itself).
+func TestLifecycleHomeAloneReachesEveryFile(t *testing.T) {
+	e := newLifecycleEnv(t, false)
+	// launch directly: --home, no ZBOT_HOME; HOME=fake for ~/.lbdb.
+	cmd := exec.Command(e.bin, "--home", e.home)
+	cmd.Env = []string{"HOME=" + e.fake, "PATH=" + os.Getenv("PATH"), "GO_TOKENIZER=" + filepath.Join(e.home, "data", "cache", "tokenizer")}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	pid := cmd.Process.Pid
+	t.Cleanup(func() {
+		_ = cmd.Process.Kill()
+		_, _ = cmd.Process.Wait()
+	})
+	waitHealthy(t, e)
+	a := e.api(t)
+	ctx := context.Background()
+	g, err := a.GetUiPreferences(ctx)
+	if err != nil || g.Epoch == nil {
+		t.Fatalf("prefs get: %v", err)
+	}
+	var body c.PutUiPreferencesJSONRequestBody
+	body.Epoch, body.Seq = *g.Epoch, 1
+	if _, err := a.(*genAPI).typed.PutUiPreferencesWithResponse(ctx, body); err != nil {
+		t.Fatal(err)
+	}
+	doc, epoch := apiconformance.UiPrefsFiles(e.home)
+	for _, p := range []string{doc, epoch} {
+		if _, err := os.Stat(p); err != nil {
+			t.Errorf("--home alone: missing under the home: %s (%v)", p, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(e.fake, ".zbot")); !os.IsNotExist(err) {
+		t.Errorf("--home alone: the env-less target %s exists (stat err = %v)", filepath.Join(e.fake, ".zbot"), err)
+	}
+	_ = pid
+}
+
+// D-N2: chitta.extension_dir lets a binary installed AWAY from the
+// checkout start from any cwd. Proven with a negative: the same binary
+// and cwd fail without the key.
+func TestLifecycleExtensionDirConfigured(t *testing.T) {
+	e := newLifecycleEnv(t, false)
+	backend, _ := apiconformance.BackendDir()
+	// the binary copied to a dir with no third_party beside it
+	binDir := filepath.Join(e.root, "bin")
+	if err := os.MkdirAll(binDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(binDir, "zbotd")
+	data, err := os.ReadFile(e.bin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(bin, data, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// the extensions copied to a dir the walks never reach
+	ext := filepath.Join(e.root, "ext")
+	if err := os.MkdirAll(ext, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.CopyFS(ext, os.DirFS(filepath.Join(backend, "third_party", "ladybug-ext"))); err != nil {
+		t.Fatal(err)
+	}
+	e.bin = bin
+	t.Chdir(e.root) // the cwd walk finds no third_party from here (nor up the tree)
+	// negative: without the key the daemon exits at once
+	_, negErr, negErr2 := runDetached(t, e)
+	if negErr2 == nil || !strings.Contains(negErr2.Error()+negErr, "exited") || !strings.Contains(negErr2.Error()+negErr, "vendored extension") {
+		t.Fatalf("without extension_dir the relocated binary must fail for the missing extension: %v (err %q)", negErr2, negErr)
+	}
+	// with the key: healthy
+	cfg := fmt.Sprintf("engine: eino\nserver:\n  address: %s\nwards:\n  vault_root: %s\nchitta:\n    extension_dir: %s\n", strings.TrimPrefix(e.address, "http://"), filepath.Join(e.root, "vault"), ext)
+	if err := os.WriteFile(filepath.Join(e.home, "config.yaml"), []byte(cfg), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, errb, err := runDetached(t, e)
+	if err != nil {
+		t.Fatalf("with extension_dir the relocated binary must start: %v (out %q err %q)", err, out, errb)
+	}
+	_ = pidFrom(t, out)
+	waitHealthy(t, e)
+	// A CLI-launched daemon leaves no tokenizer trace under the fake HOME's
+	// ~/.cache: its dir is under the home (GO_TOKENIZER in the child's env).
+	if _, err := os.Stat(filepath.Join(e.home, "data", "cache", "tokenizer")); err != nil {
+		t.Errorf("the tokenizer cache dir is not under the home: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(e.fake, ".cache", "tokenizer")); !os.IsNotExist(err) {
+		t.Errorf("a tokenizer cache dir exists under the fake HOME's ~/.cache (stat err = %v)", err)
+	}
 }
 
 func TestLifecycleFreshHomeStartsOnTheDefaultBind(t *testing.T) {

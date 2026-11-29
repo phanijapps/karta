@@ -42,30 +42,44 @@ and `SeedFakeHome` copies `~/.lbdb`.
 - **D-N3 The shutdown endpoint — the conservative default.**
   `POST /api/admin/shutdown`, 202 `{"status":"stopping"}`, then the
   daemon's own stop path (`SetShutdown(func())` wired to the root
-  context's cancel in `main.go` — the SIGTERM path, nothing new). Behind
-  the mutation guard (so a cross-site page cannot forge it: a JSON POST
-  from another origin triggers a preflight the daemon never answers, a
-  form post fails the content-type check, a rebound host fails the Host
-  check), AND the bearer when `server.api_token` is set (401 otherwise)
-  — the operator's existing token, reused. With no token set the
-  endpoint is loopback-only: any process of the same user could already
-  `kill` the daemon, so the surface does not grow. *Veto point*: if the
-  operator wants a token REQUIRED for shutdown even when none is set,
-  that is a one-line change in the handler.
-- **D-N4 Caches under the home.** `chitta.DefaultEmbedModelDir(home)`
-  → `<home>/data/cache/fastembed` (the function takes the home;
-  `main.go` passes it); `tokenizer.CachedDir = <home>/data/cache/
-  tokenizer` at composition (before any token counting); `tools/
-  embed-setup --home` (else `ZBOT_HOME`, else `~/.zbot`) warms the same
-  path. The setup tool's output names the path. The conformance fixture
-  stops faking `HOME` for caches — `SeedFakeHome` shrinks to the
-  `~/.lbdb` copy (the embedded core's official extension location, which
-  is the one thing that genuinely follows `HOME`).
+  context's cancel in `main.go` — the SIGTERM path, nothing new: the
+  listener closes at once; in-flight requests drain within the 5 s grace;
+  an open event stream is cut at that grace and the process then exits
+  1 — pre-existing). Behind the mutation guard (a JSON POST from another
+  origin triggers a preflight the daemon never answers; a form post fails
+  the content-type check) AND the bearer when `server.api_token` is set
+  (401 otherwise) — the operator's existing token, reused. **On an
+  exposed bind the guard skips the Host check (G1 F2)**: the handler
+  refuses with 403 `token_required` until a token is set — never an
+  unauthenticated remote stop. With no token set on a loopback bind, any
+  process of the same user could already `kill` the daemon, so the
+  surface does not grow. *Veto point*: a token REQUIRED even on
+  loopback is a one-line change in the handler.
+- **D-N4 Caches under the home — narrowed after G1 F1.**
+  `chitta.EmbedModelDir(home)` → `<home>/data/cache/fastembed` (the
+  function takes the home; `main.go` passes it); `tools/embed-setup
+  --home` (else `ZBOT_HOME`, else `~/.zbot` — through
+  `config.ResolveHome`, never re-implemented) warms the same path and
+  prints it. The tokenizer library creates its cache dir at ITS package
+  init from `GO_TOKENIZER` (nothing in the daemon reads `CachedDir`;
+  fastembed loads from files) — so the daemon cannot move it, a
+  LAUNCHER can: `zbot daemon start` and the conformance fixture set
+  `GO_TOKENIZER=<home>/data/cache/tokenizer` (`chitta.TokenizerCacheDir`).
+  A directly launched `zbotd` leaves the library's default — an EMPTY
+  `~/.cache/tokenizer` created at init (a third-party side effect;
+  nothing is written there). The real fix — vendoring/patching the
+  library's init like `third_party/go-ladybug` — is a follow-up change.
+  The fake `HOME` in the fixture stays for `~/.lbdb` only.
 - **D-N5 `zbot daemon stop`.** `--address` → `POST /api/admin/shutdown`
-  (JSON content type; the bearer from `--token`/`ZBOT_TOKEN` when the
-  daemon sets one) → 202 → poll health until it stops answering (bounded
-  by `--timeout`, 15 s) → `zbotd stopped`, exit 0; still answering →
-  exit 1 "still answering". 401 → exit 1 with the token hint.
+  through the generated client with a `RequestEditorFn` (the guard's
+  JSON content type on the bodyless POST; the bearer from
+  `--token`/`ZBOT_TOKEN` when the daemon sets one) → 202 → poll health
+  until it stops answering (bounded by `--timeout`, 15 s) → `zbotd
+  stopping (no longer answering)`, exit 0 — the listener closes at once,
+  so this can precede the process's exit by the grace; still answering →
+  exit 1. 401 → exit 1 with the token hint; 403 `token_required` → the
+  hint. `API` gains `Shutdown`; `--timeout`'s help text generalizes
+  ("to answer, or to stop answering").
 
 ## Risks / Trade-offs
 

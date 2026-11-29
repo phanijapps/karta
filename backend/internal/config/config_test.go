@@ -783,3 +783,24 @@ func TestContextBudgetKnobs(t *testing.T) {
 		t.Fatalf("negative tool_result_cap must fail loudly naming the key: %v", err)
 	}
 }
+
+// daemon-parity-2 D-N2: chitta.extension_dir — absolute, or a load error
+// naming the key; empty keeps the walks.
+func TestChittaExtensionDir(t *testing.T) {
+	paths := NewPaths(filepath.Join(t.TempDir(), "zbot-home"))
+	base := func(chitta string) string {
+		return "engine: eino\nserver:\n    address: 127.0.0.1:1\ncompaction:\n    max_context_tokens: 10\n    reserve_output_tokens: 2\nwards:\n    vault_root: ~/Documents/wards\n" + chitta
+	}
+	writeConfig(t, paths, base("chitta:\n    provider: local\n    extension_dir: /opt/karta/ladybug-ext\n    embedding:\n        model: BAAI/bge-small-en-v1.5\n        dim: 384\n"))
+	cfg, err := Load(paths)
+	if err != nil {
+		t.Fatalf("absolute extension_dir: %v", err)
+	}
+	if cfg.Chitta.ExtensionDir != "/opt/karta/ladybug-ext" {
+		t.Fatalf("extension_dir = %q", cfg.Chitta.ExtensionDir)
+	}
+	writeConfig(t, paths, base("chitta:\n    provider: local\n    extension_dir: relative/dir\n    embedding:\n        model: BAAI/bge-small-en-v1.5\n        dim: 384\n"))
+	if _, err := Load(paths); err == nil || !strings.Contains(err.Error(), "chitta.extension_dir") {
+		t.Fatalf("a relative extension_dir must fail naming the key: %v", err)
+	}
+}

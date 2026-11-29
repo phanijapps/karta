@@ -752,22 +752,22 @@ func (e ProviderCredential) Valid() bool {
 
 // Defines values for ProviderFailureReason.
 const (
-	CredentialUnavailable ProviderFailureReason = "credential_unavailable"
-	Malformed             ProviderFailureReason = "malformed"
-	Unauthorized          ProviderFailureReason = "unauthorized"
-	Unreachable           ProviderFailureReason = "unreachable"
+	ProviderFailureReasonCredentialUnavailable ProviderFailureReason = "credential_unavailable"
+	ProviderFailureReasonMalformed             ProviderFailureReason = "malformed"
+	ProviderFailureReasonUnauthorized          ProviderFailureReason = "unauthorized"
+	ProviderFailureReasonUnreachable           ProviderFailureReason = "unreachable"
 )
 
 // Valid indicates whether the value is a known member of the ProviderFailureReason enum.
 func (e ProviderFailureReason) Valid() bool {
 	switch e {
-	case CredentialUnavailable:
+	case ProviderFailureReasonCredentialUnavailable:
 		return true
-	case Malformed:
+	case ProviderFailureReasonMalformed:
 		return true
-	case Unauthorized:
+	case ProviderFailureReasonUnauthorized:
 		return true
-	case Unreachable:
+	case ProviderFailureReasonUnreachable:
 		return true
 	default:
 		return false
@@ -996,6 +996,21 @@ func (e SessionSummaryType) Valid() bool {
 	case SessionSummaryTypeChat:
 		return true
 	case SessionSummaryTypeResearch:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ShutdownAcceptedStatus.
+const (
+	Stopping ShutdownAcceptedStatus = "stopping"
+)
+
+// Valid indicates whether the value is a known member of the ShutdownAcceptedStatus enum.
+func (e ShutdownAcceptedStatus) Valid() bool {
+	switch e {
+	case Stopping:
 		return true
 	default:
 		return false
@@ -2387,6 +2402,14 @@ type SessionSummaryRun string
 // SessionSummaryType The session's TYPE (chat = lean, research = full pipeline); immutable after creation.
 type SessionSummaryType string
 
+// ShutdownAccepted defines model for ShutdownAccepted.
+type ShutdownAccepted struct {
+	Status ShutdownAcceptedStatus `json:"status"`
+}
+
+// ShutdownAcceptedStatus defines model for ShutdownAccepted.Status.
+type ShutdownAcceptedStatus string
+
 // Skill defines model for Skill.
 type Skill struct {
 	Description string `json:"description"`
@@ -2781,6 +2804,15 @@ type NotFound = Error
 // ProviderFailure defines model for ProviderFailure.
 type ProviderFailure = ProviderError
 
+// ServiceUnavailable defines model for ServiceUnavailable.
+type ServiceUnavailable = Error
+
+// Unauthorized defines model for Unauthorized.
+type Unauthorized = Error
+
+// ShutdownDaemonJSONBody defines parameters for ShutdownDaemon.
+type ShutdownDaemonJSONBody = map[string]interface{}
+
 // ClearChatParams defines parameters for ClearChat.
 type ClearChatParams struct {
 	// SessionId The session to clear (default `default`).
@@ -2868,6 +2900,9 @@ type PutUiPreferencesJSONBodyLayoutRightTab string
 type OpenAiChatCompletion200JSONResponseBody struct {
 	union json.RawMessage
 }
+
+// ShutdownDaemonJSONRequestBody defines body for ShutdownDaemon for application/json ContentType.
+type ShutdownDaemonJSONRequestBody = ShutdownDaemonJSONBody
 
 // SendChatMessageJSONRequestBody defines body for SendChatMessage for application/json ContentType.
 type SendChatMessageJSONRequestBody = ChatSend
@@ -3076,6 +3111,40 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 
 // The interface specification for the client above.
 type ClientInterface interface {
+
+	// ShutdownDaemonWithBody Stop the daemon gracefully (the SIGTERM path)
+	//
+	// Acknowledges with 202 `stopping`, then stops the way SIGTERM does
+	// (in-flight requests drain within the shutdown grace; an open event
+	// stream can hold the process to that grace). Guarded like every
+	// mutation — a loopback Host, a JSON content type, a same-origin
+	// Origin when one is sent — so a cross-site page cannot forge it;
+	// and, when `server.api_token` is set, the token is required as a
+	// bearer. A daemon on an exposed (non-loopback) bind refuses the
+	// shutdown until a token is set (403 `token_required`) — never an
+	// unauthenticated remote stop (daemon-parity-2).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/admin/shutdown (the `ShutdownDaemon` operationId).
+	ShutdownDaemonWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ShutdownDaemon Stop the daemon gracefully (the SIGTERM path)
+	//
+	// Acknowledges with 202 `stopping`, then stops the way SIGTERM does
+	// (in-flight requests drain within the shutdown grace; an open event
+	// stream can hold the process to that grace). Guarded like every
+	// mutation — a loopback Host, a JSON content type, a same-origin
+	// Origin when one is sent — so a cross-site page cannot forge it;
+	// and, when `server.api_token` is set, the token is required as a
+	// bearer. A daemon on an exposed (non-loopback) bind refuses the
+	// shutdown until a token is set (403 `token_required`) — never an
+	// unauthenticated remote stop (daemon-parity-2).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/admin/shutdown (the `ShutdownDaemon` operationId).
+	ShutdownDaemon(ctx context.Context, body ShutdownDaemonJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListAgents List configured agents
 	//
@@ -3965,6 +4034,60 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /v1/models (the `ListOpenAiModels` operationId).
 	ListOpenAiModels(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// ShutdownDaemonWithBody Stop the daemon gracefully (the SIGTERM path)
+//
+// Acknowledges with 202 `stopping`, then stops the way SIGTERM does
+// (in-flight requests drain within the shutdown grace; an open event
+// stream can hold the process to that grace). Guarded like every
+// mutation — a loopback Host, a JSON content type, a same-origin
+// Origin when one is sent — so a cross-site page cannot forge it;
+// and, when `server.api_token` is set, the token is required as a
+// bearer. A daemon on an exposed (non-loopback) bind refuses the
+// shutdown until a token is set (403 `token_required`) — never an
+// unauthenticated remote stop (daemon-parity-2).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/admin/shutdown (the `ShutdownDaemon` operationId).
+func (c *Client) ShutdownDaemonWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewShutdownDaemonRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ShutdownDaemon Stop the daemon gracefully (the SIGTERM path)
+//
+// Acknowledges with 202 `stopping`, then stops the way SIGTERM does
+// (in-flight requests drain within the shutdown grace; an open event
+// stream can hold the process to that grace). Guarded like every
+// mutation — a loopback Host, a JSON content type, a same-origin
+// Origin when one is sent — so a cross-site page cannot forge it;
+// and, when `server.api_token` is set, the token is required as a
+// bearer. A daemon on an exposed (non-loopback) bind refuses the
+// shutdown until a token is set (403 `token_required`) — never an
+// unauthenticated remote stop (daemon-parity-2).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/admin/shutdown (the `ShutdownDaemon` operationId).
+func (c *Client) ShutdownDaemon(ctx context.Context, body ShutdownDaemonJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewShutdownDaemonRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // ListAgents List configured agents
@@ -5644,6 +5767,46 @@ func (c *Client) ListOpenAiModels(ctx context.Context, reqEditors ...RequestEdit
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewShutdownDaemonRequest calls the generic ShutdownDaemon builder with application/json body
+func NewShutdownDaemonRequest(server string, body ShutdownDaemonJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewShutdownDaemonRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewShutdownDaemonRequestWithBody constructs an http.Request for the ShutdownDaemon method, with any body, and a specified content type
+func NewShutdownDaemonRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/shutdown")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
 }
 
 // NewListAgentsRequest constructs an http.Request for the ListAgents method
@@ -7797,6 +7960,40 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// ShutdownDaemonWithBodyWithResponse Stop the daemon gracefully (the SIGTERM path)
+	//
+	// Acknowledges with 202 `stopping`, then stops the way SIGTERM does
+	// (in-flight requests drain within the shutdown grace; an open event
+	// stream can hold the process to that grace). Guarded like every
+	// mutation — a loopback Host, a JSON content type, a same-origin
+	// Origin when one is sent — so a cross-site page cannot forge it;
+	// and, when `server.api_token` is set, the token is required as a
+	// bearer. A daemon on an exposed (non-loopback) bind refuses the
+	// shutdown until a token is set (403 `token_required`) — never an
+	// unauthenticated remote stop (daemon-parity-2).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/admin/shutdown (the `ShutdownDaemon` operationId).
+	ShutdownDaemonWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ShutdownDaemonResponse, error)
+
+	// ShutdownDaemonWithResponse Stop the daemon gracefully (the SIGTERM path)
+	//
+	// Acknowledges with 202 `stopping`, then stops the way SIGTERM does
+	// (in-flight requests drain within the shutdown grace; an open event
+	// stream can hold the process to that grace). Guarded like every
+	// mutation — a loopback Host, a JSON content type, a same-origin
+	// Origin when one is sent — so a cross-site page cannot forge it;
+	// and, when `server.api_token` is set, the token is required as a
+	// bearer. A daemon on an exposed (non-loopback) bind refuses the
+	// shutdown until a token is set (403 `token_required`) — never an
+	// unauthenticated remote stop (daemon-parity-2).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/admin/shutdown (the `ShutdownDaemon` operationId).
+	ShutdownDaemonWithResponse(ctx context.Context, body ShutdownDaemonJSONRequestBody, reqEditors ...RequestEditorFn) (*ShutdownDaemonResponse, error)
+
 	// ListAgentsWithResponse List configured agents
 	//
 	// Every agent definition loaded from ~/.zbot/agents (the registry
@@ -8749,6 +8946,75 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /v1/models (the `ListOpenAiModels` operationId).
 	ListOpenAiModelsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListOpenAiModelsResponse, error)
+}
+
+type ShutdownDaemonResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *ShutdownAccepted
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON415 the response for an HTTP 415 `application/json` response
+	JSON415 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r ShutdownDaemonResponse) GetJSON202() *ShutdownAccepted {
+	return r.JSON202
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ShutdownDaemonResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ShutdownDaemonResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON415 returns the response for an HTTP 415 `application/json` response
+func (r ShutdownDaemonResponse) GetJSON415() *Error {
+	return r.JSON415
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ShutdownDaemonResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ShutdownDaemonResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ShutdownDaemonResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ShutdownDaemonResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ShutdownDaemonResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 type ListAgentsResponse struct {
@@ -11662,6 +11928,52 @@ func (r ListOpenAiModelsResponse) ContentType() string {
 	return ""
 }
 
+// ShutdownDaemonWithBodyWithResponse Stop the daemon gracefully (the SIGTERM path)
+//
+// Acknowledges with 202 `stopping`, then stops the way SIGTERM does
+// (in-flight requests drain within the shutdown grace; an open event
+// stream can hold the process to that grace). Guarded like every
+// mutation — a loopback Host, a JSON content type, a same-origin
+// Origin when one is sent — so a cross-site page cannot forge it;
+// and, when `server.api_token` is set, the token is required as a
+// bearer. A daemon on an exposed (non-loopback) bind refuses the
+// shutdown until a token is set (403 `token_required`) — never an
+// unauthenticated remote stop (daemon-parity-2).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/admin/shutdown (the `ShutdownDaemon` operationId).
+func (c *ClientWithResponses) ShutdownDaemonWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ShutdownDaemonResponse, error) {
+	rsp, err := c.ShutdownDaemonWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseShutdownDaemonResponse(rsp)
+}
+
+// ShutdownDaemonWithResponse Stop the daemon gracefully (the SIGTERM path)
+//
+// Acknowledges with 202 `stopping`, then stops the way SIGTERM does
+// (in-flight requests drain within the shutdown grace; an open event
+// stream can hold the process to that grace). Guarded like every
+// mutation — a loopback Host, a JSON content type, a same-origin
+// Origin when one is sent — so a cross-site page cannot forge it;
+// and, when `server.api_token` is set, the token is required as a
+// bearer. A daemon on an exposed (non-loopback) bind refuses the
+// shutdown until a token is set (403 `token_required`) — never an
+// unauthenticated remote stop (daemon-parity-2).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/admin/shutdown (the `ShutdownDaemon` operationId).
+func (c *ClientWithResponses) ShutdownDaemonWithResponse(ctx context.Context, body ShutdownDaemonJSONRequestBody, reqEditors ...RequestEditorFn) (*ShutdownDaemonResponse, error) {
+	rsp, err := c.ShutdownDaemon(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseShutdownDaemonResponse(rsp)
+}
+
 // ListAgentsWithResponse List configured agents
 //
 // Every agent definition loaded from ~/.zbot/agents (the registry
@@ -13087,6 +13399,60 @@ func (c *ClientWithResponses) ListOpenAiModelsWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseListOpenAiModelsResponse(rsp)
+}
+
+// ParseShutdownDaemonResponse parses an HTTP response from a ShutdownDaemonWithResponse call
+func ParseShutdownDaemonResponse(rsp *http.Response) (*ShutdownDaemonResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ShutdownDaemonResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest ShutdownAccepted
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
 }
 
 // ParseListAgentsResponse parses an HTTP response from a ListAgentsWithResponse call

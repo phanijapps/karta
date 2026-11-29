@@ -29,6 +29,7 @@ gets `http://`.
 | `zbot prefs get` | the stored layout, appearance and reserved epoch as the daemon returns them (saves nothing) | 0 |
 | `zbot daemon start` | detached: `zbotd <pid> at <address>` once health answers; `--foreground`: attached until Ctrl-C | 0 / 1 (busy address, early exit, timeout) / 2 / 130 (Ctrl-C) |
 | `zbot daemon status` | `zbotd ok · zbotd · version … at <address>` | 0 / 1 |
+| `zbot daemon stop` | `zbotd stopping (no longer answering) at <address>` — through `POST /api/admin/shutdown`, then a bounded wait | 0 / 1 (401/403 typed, or still answering) |
 
 Exit codes: **0** ok · **1** daemon (`code: message` from a contract
 `Error`), transport (`daemon unreachable at <address>: …`) or a failed
@@ -77,9 +78,29 @@ daemon is STILL RUNNING with its pid, shows only this run's appended lines
 kills it (a slow start may still succeed — you decide). Ctrl-C during the
 pre-spawn probe spawns nothing.
 
-Stopping: there is no shutdown endpoint yet (gap `daemon.shutdown`);
-`kill -TERM <pid>` is the daemon's graceful stop (the pid was printed).
-The log is not rotated; point logrotate at it if it grows.
+Stopping: `zbot daemon stop` posts `POST /api/admin/shutdown` (the
+daemon's SIGTERM path: the listener closes at once, in-flight requests
+drain within a 5 s grace, an open event stream is cut at that grace and
+the process then exits 1 — pre-existing). When the daemon sets
+`server.api_token`, pass it with `--token` (or `ZBOT_TOKEN`); a daemon on
+an EXPOSED bind refuses the stop until a token is set (403
+`token_required`) — never an unauthenticated remote stop. `kill -TERM
+<pid>` still works. The log is not rotated; point logrotate at it if it
+grows.
+
+`--home` now reaches every file the daemon writes (the daemon honors its
+own flag); `zbot daemon start` still sets `ZBOT_HOME` in the child's
+environment as belt-and-braces. A daemon installed away from the
+checkout needs `chitta.extension_dir` in its `config.yaml` — the absolute
+path of the directory holding `libfts.lbug_extension` and
+`libvector.lbug_extension` (relative is a load error). The embedding model
+cache now lives at `<home>/data/cache/fastembed` (never `~/.cache`):
+after upgrading, run `task setup:chitta` once more (`embed-setup --home`
+for another home). The tokenizer library creates its cache directory at
+its own init; `daemon start` pins it under the home through
+`GO_TOKENIZER` — a directly launched `zbotd` still creates an empty
+`~/.cache/tokenizer` (a third-party side effect; nothing is written
+there).
 
 On Windows only `--foreground` is available.
 

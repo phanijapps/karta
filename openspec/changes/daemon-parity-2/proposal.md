@@ -41,12 +41,19 @@ through the contract; and two derived caches land in the operator's
   JSON content type, same-origin Origin) — a cross-site page cannot forge
   it — and by `server.api_token` as a bearer when set. `zbot daemon stop`:
   the endpoint, then a bounded wait for health to stop answering.
-- **Caches under the home**: `chitta.DefaultEmbedModelDir(home)` →
-  `<home>/data/cache/fastembed`; `tokenizer.CachedDir` →
-  `<home>/data/cache/tokenizer`; `tools/embed-setup` takes `--home` (else
-  `ZBOT_HOME`, else `~/.zbot`) and warms the same place. The conformance
-  fixture's fake `HOME` seeding shrinks to `~/.lbdb`.
-- **Out of scope**: the five web replay gaps (`web-replay-parity`).
+- **Caches under the home**: `chitta.EmbedModelDir(home)` →
+  `<home>/data/cache/fastembed`; the tokenizer library's dir is pinned
+  under the home by the LAUNCHER (`GO_TOKENIZER` — the library creates it
+  at its own init; a directly launched `zbotd` leaves an empty
+  `~/.cache/tokenizer`, the partially-closed residual);
+  `tools/embed-setup` takes `--home` and warms the same place. The
+  conformance fixture's fake `HOME` seeding shrinks to `~/.lbdb`.
+- **Out of scope**: the five web replay gaps (`web-replay-parity`); a UI
+  stop button (the web client has no bearer plumbing); draining open
+  event streams on shutdown so the process exits 0 without the grace
+  (deferred since cli-lifecycle); vendoring the tokenizer library so its
+  init-time directory follows the home (the launcher's variable is the
+  partial fix; a follow-up).
 
 ## Capabilities
 

@@ -14,12 +14,16 @@
 - **THEN** config loading fails with a message naming the key
 
 ### Requirement: Derived caches live under the home
-The daemon's derived caches — the embedding model cache and the tokenizer cache — SHALL live under the daemon home's data directory (`<home>/data/cache/…`), never under the user's `~/.cache`, so a throwaway or relocated home leaves no trace elsewhere. The setup tool SHALL warm the embedding cache at the same location.
+The daemon's embedding model cache SHALL live under the daemon home's data directory (`<home>/data/cache/fastembed`), never under the user's `~/.cache`, and the setup tool SHALL warm it there. The tokenizer library creates its cache directory at its own package init; `zbot daemon start` SHALL pin it under the home through the library's environment variable, so a daemon the CLI launches leaves nothing under `~/.cache`.
 
-#### Scenario: Nothing under ~/.cache
-- **WHEN** the daemon runs with `ZBOT_HOME` set to a fresh directory and a model needs its tokenizer or embedding cache
-- **THEN** the cache is created under `<home>/data/cache/` and nothing is written under `~/.cache`
+#### Scenario: The embedding cache follows the home
+- **WHEN** the daemon runs with `ZBOT_HOME` set to a fresh directory
+- **THEN** the embedding model cache is looked up under `<home>/data/cache/fastembed` and nothing of the daemon's is written under `~/.cache/fastembed`
+
+#### Scenario: A CLI-launched daemon leaves no tokenizer trace
+- **WHEN** `zbot daemon start --home <dir>` launches the daemon
+- **THEN** the tokenizer library's cache directory is created under `<dir>/data/cache/tokenizer` and not under `~/.cache`
 
 #### Scenario: The setup tool warms the same place
-- **WHEN** the embedding setup tool runs with the same home
+- **WHEN** the embedding setup tool runs with the same home for the default embedding model
 - **THEN** the daemon finds the warmed model there and its embedding producer is on

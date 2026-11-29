@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,9 +19,9 @@ import (
 // and check on it. The CLI executes the binary and reads none of its
 // state; the one file it creates under the home is the daemon log its
 // detached mode redirects to. With --home the home reaches EVERY file:
-// passed as the daemon's flag AND as ZBOT_HOME (two server files honor
-// only the latter); without --home nothing is set and the daemon resolves
-// its own home.
+// passed as the daemon's flag (the daemon honors it itself since
+// daemon-parity-2) AND as ZBOT_HOME (belt-and-braces); without --home
+// nothing is set and the daemon resolves its own home.
 
 // errDetachedUnsupported is returned where a new session cannot be made
 // (Windows); --foreground works everywhere.
@@ -50,11 +51,11 @@ type startOpts struct {
 
 func newDaemonCmd(api apiProvider) *cobra.Command {
 	cmd := &cobra.Command{Use: "daemon", Short: "Start the daemon and check on it"}
-	cmd.AddCommand(newDaemonStartCmd(api), newDaemonStatusCmd(api))
+	cmd.AddCommand(newDaemonStartCmd(api), newDaemonStatusCmd(api), newDaemonStopCmd(api))
 	cmd.PersistentFlags().String("daemon", "", "the zbotd binary (default: zbotd on PATH)")
 	cmd.PersistentFlags().String("home", "", "the daemon's home — passed as --home AND set as ZBOT_HOME so every file lands under it (default: the daemon resolves its own)")
 	cmd.PersistentFlags().Bool("foreground", false, "run attached to this terminal (Ctrl-C is the daemon's graceful stop)")
-	cmd.PersistentFlags().Duration("timeout", 15*time.Second, "how long to wait for the daemon to answer its health")
+	cmd.PersistentFlags().Duration("timeout", 15*time.Second, "how long to wait for the daemon to answer its health — or, for stop, to stop answering")
 	return cmd
 }
 
@@ -159,7 +160,11 @@ func childSpecFor(home string, foreground bool) childSpec {
 	spec := childSpec{}
 	if home != "" {
 		spec.args = []string{"--home", home}
-		spec.env = []string{"ZBOT_HOME=" + home}
+		// ZBOT_HOME: the historical belt-and-braces (the daemon now honors
+		// --home itself). GO_TOKENIZER: the tokenizer library creates its
+		// cache directory at package init from this variable — point it
+		// under the home so nothing lands in ~/.cache (daemon-parity-2 D-N4).
+		spec.env = []string{"ZBOT_HOME=" + home, "GO_TOKENIZER=" + filepath.Join(home, "data", "cache", "tokenizer")}
 	}
 	if !foreground && home != "" {
 		spec.logPath = filepath.Join(home, logName)
@@ -395,4 +400,50 @@ func newDaemonStatusCmd(api apiProvider) *cobra.Command {
 			return err
 		}),
 	}
+}
+
+func newDaemonStopCmd(api apiProvider) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "stop",
+		Short: "Stop the daemon through the contract (POST /api/admin/shutdown), then wait until it stops answering",
+		Args:  cobra.NoArgs,
+	}
+	cmd.Flags().String("token", "", "the daemon's server.api_token, when it sets one (default: $ZBOT_TOKEN)")
+	cmd.RunE = runE(api, func(ctx context.Context, cmd *cobra.Command, _ []string, a API) error {
+		token, err := flagString(cmd, "token")
+		if err != nil {
+			return usageError{err}
+		}
+		if token == "" {
+			token = os.Getenv("ZBOT_TOKEN")
+		}
+		timeout, err := cmd.Flags().GetDuration("timeout")
+		if err != nil {
+			return usageError{err}
+		}
+		if err := a.Shutdown(ctx, token); err != nil {
+			var ae *APIError
+			if errors.As(err, &ae) && (ae.Status == http.StatusUnauthorized || ae.Code == "token_required") {
+				return fmt.Errorf("%w (pass --token, or set ZBOT_TOKEN)", err)
+			}
+			return err
+		}
+		if _, err := fmt.Fprintln(cmd.ErrOrStderr(), "zbotd acknowledged; waiting for it to stop answering …"); err != nil {
+			return err
+		}
+		deadline := time.Now().Add(timeout)
+		for time.Now().Before(deadline) {
+			if _, err := a.Health(ctx); err != nil {
+				_, err := fmt.Fprintf(cmd.OutOrStdout(), "zbotd stopping (no longer answering) at %s\n", a.Address())
+				return err
+			}
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(pollEvery):
+			}
+		}
+		return fmt.Errorf("zbotd is still answering at %s after %s (an open event stream can hold the process to its shutdown grace)", a.Address(), timeout)
+	})
+	return cmd
 }

@@ -749,22 +749,22 @@ func (e ProviderCredential) Valid() bool {
 
 // Defines values for ProviderFailureReason.
 const (
-	CredentialUnavailable ProviderFailureReason = "credential_unavailable"
-	Malformed             ProviderFailureReason = "malformed"
-	Unauthorized          ProviderFailureReason = "unauthorized"
-	Unreachable           ProviderFailureReason = "unreachable"
+	ProviderFailureReasonCredentialUnavailable ProviderFailureReason = "credential_unavailable"
+	ProviderFailureReasonMalformed             ProviderFailureReason = "malformed"
+	ProviderFailureReasonUnauthorized          ProviderFailureReason = "unauthorized"
+	ProviderFailureReasonUnreachable           ProviderFailureReason = "unreachable"
 )
 
 // Valid indicates whether the value is a known member of the ProviderFailureReason enum.
 func (e ProviderFailureReason) Valid() bool {
 	switch e {
-	case CredentialUnavailable:
+	case ProviderFailureReasonCredentialUnavailable:
 		return true
-	case Malformed:
+	case ProviderFailureReasonMalformed:
 		return true
-	case Unauthorized:
+	case ProviderFailureReasonUnauthorized:
 		return true
-	case Unreachable:
+	case ProviderFailureReasonUnreachable:
 		return true
 	default:
 		return false
@@ -993,6 +993,21 @@ func (e SessionSummaryType) Valid() bool {
 	case SessionSummaryTypeChat:
 		return true
 	case SessionSummaryTypeResearch:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ShutdownAcceptedStatus.
+const (
+	Stopping ShutdownAcceptedStatus = "stopping"
+)
+
+// Valid indicates whether the value is a known member of the ShutdownAcceptedStatus enum.
+func (e ShutdownAcceptedStatus) Valid() bool {
+	switch e {
+	case Stopping:
 		return true
 	default:
 		return false
@@ -2384,6 +2399,14 @@ type SessionSummaryRun string
 // SessionSummaryType The session's TYPE (chat = lean, research = full pipeline); immutable after creation.
 type SessionSummaryType string
 
+// ShutdownAccepted defines model for ShutdownAccepted.
+type ShutdownAccepted struct {
+	Status ShutdownAcceptedStatus `json:"status"`
+}
+
+// ShutdownAcceptedStatus defines model for ShutdownAccepted.Status.
+type ShutdownAcceptedStatus string
+
 // Skill defines model for Skill.
 type Skill struct {
 	Description string `json:"description"`
@@ -2778,6 +2801,15 @@ type NotFound = Error
 // ProviderFailure defines model for ProviderFailure.
 type ProviderFailure = ProviderError
 
+// ServiceUnavailable defines model for ServiceUnavailable.
+type ServiceUnavailable = Error
+
+// Unauthorized defines model for Unauthorized.
+type Unauthorized = Error
+
+// ShutdownDaemonJSONBody defines parameters for ShutdownDaemon.
+type ShutdownDaemonJSONBody = map[string]interface{}
+
 // ClearChatParams defines parameters for ClearChat.
 type ClearChatParams struct {
 	// SessionId The session to clear (default `default`).
@@ -2865,6 +2897,9 @@ type PutUiPreferencesJSONBodyLayoutRightTab string
 type OpenAiChatCompletion200JSONResponseBody struct {
 	union json.RawMessage
 }
+
+// ShutdownDaemonJSONRequestBody defines body for ShutdownDaemon for application/json ContentType.
+type ShutdownDaemonJSONRequestBody = ShutdownDaemonJSONBody
 
 // SendChatMessageJSONRequestBody defines body for SendChatMessage for application/json ContentType.
 type SendChatMessageJSONRequestBody = ChatSend
@@ -3002,6 +3037,9 @@ func (t *OpenAiChatCompletion200JSONResponseBody) UnmarshalJSON(b []byte) error 
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ShutdownDaemon Stop the daemon gracefully (the SIGTERM path)
+	// (POST /api/admin/shutdown)
+	ShutdownDaemon(w http.ResponseWriter, r *http.Request)
 	// ListAgents List configured agents
 	// (GET /api/agents)
 	ListAgents(w http.ResponseWriter, r *http.Request)
@@ -3175,6 +3213,12 @@ type ServerInterface interface {
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 
 type Unimplemented struct{}
+
+// ShutdownDaemon Stop the daemon gracefully (the SIGTERM path)
+// (POST /api/admin/shutdown)
+func (_ Unimplemented) ShutdownDaemon(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // ListAgents List configured agents
 // (GET /api/agents)
@@ -3520,6 +3564,20 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ShutdownDaemon operation middleware
+func (siw *ServerInterfaceWrapper) ShutdownDaemon(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ShutdownDaemon(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // ListAgents operation middleware
 func (siw *ServerInterfaceWrapper) ListAgents(w http.ResponseWriter, r *http.Request) {
@@ -4799,6 +4857,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/healthz", wrapper.GetHealth)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/shutdown", wrapper.ShutdownDaemon)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/providers", wrapper.ListProviders)

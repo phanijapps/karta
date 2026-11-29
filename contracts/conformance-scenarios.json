@@ -202,24 +202,9 @@
       "fix": "before_seq / last, or latest_seq on SessionState."
     },
     {
-      "id": "daemon.shutdown",
-      "derived": "No shutdown endpoint; neither the UI nor a CLI can stop the daemon through the contract.",
-      "fix": "An admin shutdown endpoint (later)."
-    },
-    {
-      "id": "daemon.home-flag",
-      "derived": "uiPrefsHome() and distillationPath() resolve ZBOT_HOME -> ~/.zbot and ignore --home (internal/server/ui_preferences_handlers.go:32-41, distillation_handlers.go:17-24).",
-      "fix": "Thread the resolved home into server.New."
-    },
-    {
-      "id": "daemon.extension-discovery",
-      "derived": "The vendored LadybugDB extensions are found by a cwd-relative walk (chitta/internal/ladybug/db.go:486-489); ExtensionDir is declared and set by nothing; the embedded core loads the official fts from ~/.lbdb.",
-      "fix": "A chitta.extension_dir config key (and the exe dir in the walk); the setup prerequisite stays documented."
-    },
-    {
       "id": "tokenizer.cache-location",
-      "derived": "The tokenizer cache is written to $HOME/.cache/tokenizer regardless of ZBOT_HOME (XDG_CACHE_HOME is ignored) — a derived cache outside the home, against rule 1's letter.",
-      "fix": "Redirect under the home's data dir, or say so in rule 1."
+      "derived": "PARTIALLY closed (daemon-parity-2): the embedding cache is under the home; the tokenizer library creates its cache dir at ITS package init from $HOME/.cache (GO_TOKENIZER overrides) — `zbot daemon start` and the conformance fixture pin it under the home, but a directly launched zbotd still creates an empty ~/.cache/tokenizer.",
+      "fix": "Vendor/patch sugarme/tokenizer's init (like third_party/go-ladybug) so the dir follows the daemon home."
     }
   ]
 }

@@ -12,6 +12,8 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"os"
+	"path/filepath"
 
 	"github.com/go-chi/chi/v5"
 
@@ -63,6 +65,15 @@ type Server struct {
 	intentTester    IntentTester
 	intentEnabled   bool
 	intentConfigDir string
+	// shutdown is the daemon's stop (SetShutdown): the admin endpoint's
+	// acknowledgement triggers it after the response flushes.
+	shutdown func()
+	// home is the daemon's resolved home (SetHome, from the composition
+	// root): every home-derived path the server writes resolves under it —
+	// ui.yaml, ui.epoch, distillation.json, the intent settings — so the
+	// daemon's --home flag reaches every file (daemon-parity-2 D-N1). Unset
+	// (tests, older wiring) falls back to ZBOT_HOME → ~/.zbot.
+	home string
 	// uiPrefsDir locates config/ui.yaml (the shell's preferences); unset =
 	// ZBOT_HOME / ~/.zbot (the distillation pattern).
 	uiPrefsDir string
@@ -74,6 +85,24 @@ func (s *Server) SetWardDropper(fn func(sessionID string)) { s.wardDropper = fn 
 // SetV1Token arms the /v1 bearer check (server.api_token; empty keeps
 // the channel open on loopback).
 func (s *Server) SetV1Token(token string) { s.apiToken = token }
+
+// SetHome records the daemon's resolved home for every home-derived path
+// the server writes (D-N1). Call it before serving.
+func (s *Server) SetHome(home string) { s.home = home }
+
+// homeDir is the daemon's home as the server knows it: the resolved home
+// when SetHome ran, else the ZBOT_HOME → ~/.zbot chain (the historical
+// resolution — kept for tests and older wiring).
+func (s *Server) homeDir() string {
+	if s.home != "" {
+		return s.home
+	}
+	if dir := os.Getenv("ZBOT_HOME"); dir != "" {
+		return dir
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".zbot")
+}
 
 // SetEngineExtender wires the Continue protocol's session-extender
 // seam (the adapter's per-session closure).

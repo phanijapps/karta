@@ -8,6 +8,13 @@ import (
 	"zbot/backend/chitta/internal/ladybug"
 )
 
+// SetExtensionDir names the directory that holds the vendored LadybugDB
+// extension files (libfts / libvector): a configured directory wins over
+// the exe-dir and working-directory walks (daemon-parity-2 D-N2; the
+// config key `chitta.extension_dir`). Empty keeps the walks. Call before
+// Open.
+func SetExtensionDir(dir string) { ladybug.ExtensionDir = dir }
+
 // Options configures Open.
 type Options struct {
 	// Bus is the optional eventbus; chitta events are best-effort.

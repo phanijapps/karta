@@ -16,8 +16,15 @@ here).
   `daemon start` executes the binary and reads none of its state; the one
   file it creates under the home is the detached mode's log (`<home>/
   zbotd.log`, one `*os.File` `O_APPEND` — never a pipe). `--home` is
-  absolutized once and reaches every file as the flag AND `ZBOT_HOME`;
-  without it nothing is set. `setNewSession` runs right after
+  absolutized once and reaches every file as the flag AND `ZBOT_HOME`
+  (the daemon honors the flag itself since daemon-parity-2; the env stays
+  as belt-and-braces), plus `GO_TOKENIZER=<home>/data/cache/tokenizer` so
+  the tokenizer library's init-time cache directory lands under the home;
+  `daemon stop` is `POST /api/admin/shutdown` (a `RequestEditorFn` sets
+  the guard's JSON content type and the optional bearer from
+  `--token`/`ZBOT_TOKEN`) followed by a bounded wait for health to stop
+  answering — "no longer answering", not "stopped": the listener closes
+  before the process exits; `setNewSession` runs right after
   `exec.Command`, BEFORE anything is created under the home (Windows
   refuses detached mode there). `exec.Command`, never `CommandContext` (its
   cancel is SIGKILL); Ctrl-C in `--foreground` is `Process.Signal(SIGTERM)`

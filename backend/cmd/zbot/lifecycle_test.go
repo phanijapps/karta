@@ -28,7 +28,7 @@ func TestNormalizeHome(t *testing.T) {
 func TestChildSpec(t *testing.T) {
 	// with --home: the flag AND the env, and a log in detached mode only
 	s := childSpecFor("/h", false)
-	if strings.Join(s.args, " ") != "--home /h" || strings.Join(s.env, " ") != "ZBOT_HOME=/h" || s.logPath != "/h/zbotd.log" {
+	if strings.Join(s.args, " ") != "--home /h" || strings.Join(s.env, " ") != "ZBOT_HOME=/h GO_TOKENIZER=/h/data/cache/tokenizer" || s.logPath != "/h/zbotd.log" {
 		t.Fatalf("detached spec = %+v", s)
 	}
 	s = childSpecFor("/h", true)
@@ -172,5 +172,38 @@ func TestDaemonStartReportsAnEarlyExit(t *testing.T) {
 	}
 	if _, serr := os.Stat(filepath.Join(home, logName)); serr != nil {
 		t.Fatalf("the detached log must exist under the home: %v", serr)
+	}
+}
+
+func TestDaemonStop(t *testing.T) {
+	// 202, then health stops answering → exit 0, "no longer answering".
+	f := &fakeAPI{health: &c.Health{Service: "zbotd", Status: "ok"}, healthAfter: &transportError{addr: "http://fake", err: errors.New("refused")}}
+	root := rootCmd(func() API { return f })
+	var out bytes.Buffer
+	root.SetOut(&out)
+	root.SetErr(&out)
+	root.SetArgs([]string{"daemon", "stop", "--timeout", "2s"})
+	if err := root.Execute(); err != nil || !strings.Contains(out.String(), "no longer answering") {
+		t.Fatalf("stop: %v (out %q)", err, out.String())
+	}
+	// a daemon that keeps answering → exit 1 after the timeout.
+	f2 := &fakeAPI{health: &c.Health{Service: "zbotd", Status: "ok"}}
+	root2 := rootCmd(func() API { return f2 })
+	root2.SetOut(&bytes.Buffer{})
+	root2.SetErr(&bytes.Buffer{})
+	root2.SetArgs([]string{"daemon", "stop", "--timeout", "300ms"})
+	if err := root2.Execute(); err == nil || !strings.Contains(err.Error(), "still answering") {
+		t.Fatalf("a daemon that keeps answering must fail: %v", err)
+	}
+	// 401 surfaces as the typed error (the token hint is the message).
+	f3 := &fakeAPI{shutdownErr: &APIError{Status: 401, Code: "unauthorized", Message: "missing or wrong bearer token (server.api_token)"}}
+	root3 := rootCmd(func() API { return f3 })
+	root3.SetOut(&bytes.Buffer{})
+	root3.SetErr(&bytes.Buffer{})
+	root3.SetArgs([]string{"daemon", "stop"})
+	err := root3.Execute()
+	var ae *APIError
+	if !errors.As(err, &ae) || ae.Status != 401 {
+		t.Fatalf("401 must surface: %v", err)
 	}
 }

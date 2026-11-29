@@ -82,8 +82,20 @@ is ONE implementation behind `contracts/openapi.yaml`. A client therefore:
   the detached daemon's stdout/stderr are appended to `<home>/zbotd.log`,
   a file the CLI creates and reads only to report a failed start (a piped
   child would die of SIGPIPE once the CLI exits); `--home` is passed as
-  the daemon's flag AND as `ZBOT_HOME`, because two server files honor
-  only the latter;
+  the daemon's flag AND as `ZBOT_HOME` — the daemon honors the flag
+  itself since daemon-parity-2 (`server.SetHome`); the env stays as
+  belt-and-braces;
+- stops it through the contract: `POST /api/admin/shutdown` (202, then
+  the SIGTERM path) behind the mutation guard and the `api_token` bearer
+  when set; an EXPOSED bind refuses without a token (403 `token_required`).
+  Derived caches live under the home — the embedding model at
+  `<home>/data/cache/fastembed` (`chitta.EmbedModelDir`; the setup tool
+  warms it); the tokenizer library's dir is pinned under the home by the
+  LAUNCHER's `GO_TOKENIZER` (its init creates the dir before main runs —
+  a directly launched `zbotd` leaves an empty `~/.cache/tokenizer`;
+  vendoring that init is the follow-up — the one daemon-side gap still
+  open, partially); `daemon-parity-2` closed the other three
+  (`daemon.home-flag`, `daemon.extension-discovery`, `daemon.shutdown`) and the web replay gaps
 - proves it: `cmd/zbot`'s tests run the client conformance suite
   (`internal/apiconformance`, opt-in `ZBOT_CONFORMANCE=1` — `task
   test:conformance`, in `task verify`): the manifest
@@ -119,9 +131,7 @@ finding races. The conformance suite's manifest
 (`is_warden` is a field — clients tested the id), the sessions cursor
 (pass `next_cursor` through — clients built `page*100`), the events 404
 (a stream was opened for an unknown session), the sync send's 502 (typed
-now; the contract called it the wrong schema). Still open: the daemon-side
-gaps (`daemon.home-flag`, `daemon.extension-discovery`, `daemon.shutdown`,
-`tokenizer.cache-location`) and the web replay gaps (`events.replay-marker`, `events.seam-dedupe`,
+now; the contract called it the wrong schema). Still open: the web replay gaps (`events.replay-marker`, `events.seam-dedupe`,
 `analysis.precedence`, `transcript.tail`, `provider.mutation-codes`).
 
 ## Testing Rule

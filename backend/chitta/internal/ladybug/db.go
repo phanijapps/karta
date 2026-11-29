@@ -130,8 +130,7 @@ func (d *Driver) loadNativeExtensions() error {
 	for name, file := range vendoredExtensions {
 		path := resolveVendored(file)
 		if path == "" {
-			return domain.NewChittaError(domain.ErrUnavailable,
-				"vendored extension %s missing — run `task setup:chitta`", file)
+			return domain.NewChittaError(domain.ErrUnavailable, "%v", errVendoredMissing(file))
 		}
 		if err := preloadGlobal(path); err != nil {
 			return err
@@ -520,6 +519,13 @@ func resolveVendoredFrom(exeDir, file string) string {
 		}
 	}
 	return ""
+}
+
+// errVendoredMissing names where the extension was looked for, so a
+// typo'd chitta.extension_dir is diagnosable.
+func errVendoredMissing(file string) error {
+	dirs := vendoredDirs(exeDir)
+	return fmt.Errorf("vendored extension %s missing — looked in %s (chitta.extension_dir: %q); run `task setup:chitta` for the checkout layout", file, strings.Join(dirs, ", "), ExtensionDir)
 }
 
 // resolveVendored finds the extension library (see vendoredDirs).

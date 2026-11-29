@@ -63,6 +63,11 @@ func main() {
 }
 
 func run(ctx context.Context, homeFlag string) error {
+	// A cancellable child: SIGTERM cancels the parent, the admin shutdown
+	// cancels this one — the scheduler, the distiller and the watcher see
+	// the same cancellation either way.
+	ctx, runCancel := context.WithCancel(ctx)
+	defer runCancel()
 	home, err := config.ResolveHome(homeFlag)
 	if err != nil {
 		return fmt.Errorf("resolve home: %w", err)
@@ -123,6 +128,9 @@ func run(ctx context.Context, homeFlag string) error {
 	// Chitta (memory + knowledge core): opened per the `chitta:` config
 	// section — the composition root wiring (review round 1). Consumers
 	// (distillation, briefing middleware) attach in later changes.
+	// The vendored LadybugDB extensions: a configured directory wins over
+	// the exe-dir and working-directory walks (daemon-parity-2 D-N2).
+	chitta.SetExtensionDir(cfg.Chitta.ExtensionDir) // "" keeps the walks
 	chittaSys, err := chitta.Open(filepath.Join(paths.DataDir, "chitta"), chitta.Options{
 		Bus:          bus,
 		EmbeddingDim: cfg.Chitta.Embedding.Dim,
@@ -155,8 +163,12 @@ func run(ctx context.Context, homeFlag string) error {
 	// Embedding producer: attach ONLY when the setup-warmed model cache
 	// is present — a cold cache would download at runtime (local-first
 	// violation); keyword+graph recall covers the gap.
-	if chitta.EmbedModelCacheWarm(chitta.DefaultEmbedModelDir()) {
-		embedder, err := chitta.NewFastEmbedder(cfg.Chitta.Embedding.Model, chitta.DefaultEmbedModelDir())
+	// The embedding model cache lives under the home (daemon-parity-2
+	// D-N4). The tokenizer library's cache dir is created at ITS package
+	// init from GO_TOKENIZER — a launcher's job (`zbot daemon start` sets
+	// it; a directly launched zbotd creates an empty ~/.cache/tokenizer).
+	if chitta.EmbedModelCacheWarm(chitta.EmbedModelDir(home)) {
+		embedder, err := chitta.NewFastEmbedder(cfg.Chitta.Embedding.Model, chitta.EmbedModelDir(home))
 		if err != nil {
 			chittaSys.SetEmbedder(embedder)
 			chittaSys.StartEmbedWorker(embedder, 30*time.Second, func(format string, args ...any) {
@@ -292,6 +304,10 @@ func run(ctx context.Context, homeFlag string) error {
 	daemonSrv := server.New(provStore, providers.NewClient(), catalog, chatSvc, runEngine, bus, db, reg, mcpclient.GoSDKProber{}, sched, wardVault, version)
 	// The OpenAI-compatible channel's optional bearer guard
 	// (server.api_token; empty = loopback posture).
+	daemonSrv.SetHome(home) // --home reaches every file the server writes (daemon-parity-2 D-N1)
+	// POST /api/admin/shutdown IS the SIGTERM path: it cancels the run
+	// context (the child of main's signal context), exactly as a signal does.
+	daemonSrv.SetShutdown(runCancel)
 	daemonSrv.SetV1Token(cfg.Server.ApiToken)
 	daemonSrv.SetWardDropper(eng.DropWard)
 	daemonSrv.SetSkillHub(skillhub.NewHTTPIndexClient(), skillhub.NewGitHubRepoFetcher(), skillStore)
@@ -378,11 +394,17 @@ func run(ctx context.Context, homeFlag string) error {
 			return fmt.Errorf("serve: %w", err)
 		}
 	case <-ctx.Done():
-		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		defer cancel()
-		return srv.Shutdown(shutdownCtx)
+		return gracefulStop(srv, ctx)
 	}
 	return nil
+}
+
+// gracefulStop drains in-flight requests within the grace (an open event
+// stream can hold the process to it — the pre-existing SIGTERM behavior).
+func gracefulStop(srv *http.Server, ctx context.Context) error {
+	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	return srv.Shutdown(shutdownCtx)
 }
 
 // llmCaller adapts the provider plane to the distiller's LLMCaller.

@@ -21,6 +21,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/shutdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop the daemon gracefully (the SIGTERM path)
+         * @description Acknowledges with 202 `stopping`, then stops the way SIGTERM does
+         *     (in-flight requests drain within the shutdown grace; an open event
+         *     stream can hold the process to that grace). Guarded like every
+         *     mutation — a loopback Host, a JSON content type, a same-origin
+         *     Origin when one is sent — so a cross-site page cannot forge it;
+         *     and, when `server.api_token` is set, the token is required as a
+         *     bearer. A daemon on an exposed (non-loopback) bind refuses the
+         *     shutdown until a token is set (403 `token_required`) — never an
+         *     unauthenticated remote stop (daemon-parity-2).
+         */
+        post: operations["shutdownDaemon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/providers": {
         parameters: {
             query?: never;
@@ -1043,6 +1071,10 @@ export interface components {
             status: "ok";
             version: string;
         };
+        ShutdownAccepted: {
+            /** @enum {string} */
+            status: "stopping";
+        };
         /**
          * @description The provider connection family. Only OpenAI-compatible endpoints are supported today; the enum reserves the extension point.
          * @enum {string}
@@ -2039,6 +2071,15 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
+        /** @description The operation cannot run because a dependency is not wired (for the shutdown — no stop path was configured). */
+        ServiceUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
     };
     parameters: {
         SessionId: components["schemas"]["Id"];
@@ -2076,6 +2117,50 @@ export interface operations {
                     "application/json": components["schemas"]["Health"];
                 };
             };
+        };
+    };
+    shutdownDaemon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The daemon is stopping. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShutdownAccepted"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description An untrusted Host or a foreign Origin (the mutation guard), or an exposed bind without a token (`token_required`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A non-JSON content type (the mutation guard). */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     listProviders: {

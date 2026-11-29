@@ -30,7 +30,7 @@ type Daemon struct {
 	tb       testing.TB
 	root     string // the temp root everything lives under
 	home     string // ZBOT_HOME
-	fakeHome string // the fake HOME (the tokenizer cache and the official extensions live under it)
+	fakeHome string // the fake HOME — for ~/.lbdb (the official extensions) only; the caches follow the home
 	address  string // http://127.0.0.1:<port>
 	cmd      *exec.Cmd
 	logPath  string
@@ -172,6 +172,9 @@ func (d *Daemon) start(ctx context.Context, bin, backend, lbdb string) error {
 	cmd.Dir = backend
 	cmd.Env = append(os.Environ(),
 		"HOME="+fakeHome, "ZBOT_HOME="+d.home, "XDG_CACHE_HOME="+cache,
+		// the tokenizer library creates its cache dir at package init from
+		// GO_TOKENIZER — under the throwaway home, never the operator's ~/.cache
+		"GO_TOKENIZER="+filepath.Join(d.home, "data", "cache", "tokenizer"),
 	)
 	cmd.Stdout, cmd.Stderr = log, log
 	setProcessGroup(cmd)

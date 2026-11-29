@@ -14,19 +14,14 @@ import (
 // read fresh each call (the distiller re-reads it each pass too).
 // Provider is validated against the configured provider list.
 
-func distillationPath() string {
-	dir := os.Getenv("ZBOT_HOME")
-	if dir == "" {
-		home, _ := os.UserHomeDir()
-		dir = filepath.Join(home, ".zbot")
-	}
-	return filepath.Join(dir, "config", "distillation.json")
+func (s *Server) distillationPath() string {
+	return filepath.Join(s.homeDir(), "config", "distillation.json")
 }
 
 // GetDistillation — GetDistillation serves the distillation settings (contract GET).
 func (s *Server) GetDistillation(w http.ResponseWriter, r *http.Request) {
 	settings := map[string]any{}
-	if raw, err := os.ReadFile(distillationPath()); err == nil {
+	if raw, err := os.ReadFile(s.distillationPath()); err == nil {
 		_ = json.Unmarshal(raw, &settings)
 	}
 	// Seed the effective prompt when absent (the embedded default from
@@ -67,7 +62,7 @@ func (s *Server) PutDistillation(w http.ResponseWriter, r *http.Request) {
 	}
 	// Partial update: read-modify-write so omitted fields persist.
 	settings := map[string]any{}
-	if raw, err := os.ReadFile(distillationPath()); err == nil {
+	if raw, err := os.ReadFile(s.distillationPath()); err == nil {
 		_ = json.Unmarshal(raw, &settings)
 	}
 	settings["provider"] = *body.Provider
@@ -80,17 +75,17 @@ func (s *Server) PutDistillation(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "marshal", err.Error())
 		return
 	}
-	if err := os.MkdirAll(filepath.Dir(distillationPath()), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(s.distillationPath()), 0o755); err != nil {
 		writeError(w, http.StatusInternalServerError, "mkdir", err.Error())
 		return
 	}
 	// Atomic write (temp + rename — no torn reads).
-	tmp := distillationPath() + ".tmp"
+	tmp := s.distillationPath() + ".tmp"
 	if err := os.WriteFile(tmp, raw, 0o644); err != nil {
 		writeError(w, http.StatusInternalServerError, "write", err.Error())
 		return
 	}
-	if err := os.Rename(tmp, distillationPath()); err != nil {
+	if err := os.Rename(tmp, s.distillationPath()); err != nil {
 		writeError(w, http.StatusInternalServerError, "rename", err.Error())
 		return
 	}

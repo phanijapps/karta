@@ -40,7 +40,7 @@ func (s *Server) intentSettingsPath() string {
 	if s.intentConfigDir != "" {
 		return filepath.Join(s.intentConfigDir, intent.SettingsFileName)
 	}
-	return filepath.Join(filepath.Dir(distillationPath()), intent.SettingsFileName)
+	return filepath.Join(filepath.Dir(s.distillationPath()), intent.SettingsFileName)
 }
 
 // writeIntentSettings persists the settings atomically (temp + rename).

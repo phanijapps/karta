@@ -31,6 +31,57 @@ paths:
               schema:
                 $ref: '#/components/schemas/Health'
 
+  /api/admin/shutdown:
+    post:
+      operationId: shutdownDaemon
+      summary: Stop the daemon gracefully (the SIGTERM path)
+      description: |
+        Acknowledges with 202 `stopping`, then stops the way SIGTERM does
+        (in-flight requests drain within the shutdown grace; an open event
+        stream can hold the process to that grace). Guarded like every
+        mutation — a loopback Host, a JSON content type, a same-origin
+        Origin when one is sent — so a cross-site page cannot forge it;
+        and, when `server.api_token` is set, the token is required as a
+        bearer. A daemon on an exposed (non-loopback) bind refuses the
+        shutdown until a token is set (403 `token_required`) — never an
+        unauthenticated remote stop (daemon-parity-2).
+      security:
+        - bearerAuth: []
+      requestBody:
+        # Required (an empty object): the mutation guard demands a JSON
+        # content type, and a required body makes every generated client send one.
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              maxProperties: 0
+      responses:
+        '202':
+          description: The daemon is stopping.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShutdownAccepted'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: An untrusted Host or a foreign Origin (the mutation
+            guard), or an exposed bind without a token (`token_required`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: A non-JSON content type (the mutation guard).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
   /api/providers:
     get:
       operationId: listProviders
@@ -1626,9 +1677,11 @@ components:
       type: http
       scheme: bearer
       description: |
-        Required on /v1 only when `server.api_token` is set in
-        config.yaml (the OpenAI-compatible channel's opt-in remote
-        posture); absent token keeps the loopback posture.
+        Required on /v1 and on POST /api/admin/shutdown when
+        `server.api_token` is set in config.yaml (the OpenAI-compatible
+        channel's opt-in remote posture, and the stop's guard); an absent
+        token keeps the loopback posture — and an exposed bind refuses
+        the stop until a token is set.
   parameters:
     SessionId:
       name: sessionId
@@ -1711,6 +1764,13 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+    ServiceUnavailable:
+      description: The operation cannot run because a dependency is not
+        wired (for the shutdown — no stop path was configured).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
 
   schemas:
     Id:
@@ -1734,6 +1794,15 @@ components:
           type: string
           minLength: 1
           maxLength: 64
+
+    ShutdownAccepted:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [stopping]
 
     ProviderType:
       type: string
