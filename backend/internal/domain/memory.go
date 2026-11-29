@@ -87,16 +87,39 @@ const (
 // Valid reports membership in the closed status set.
 func (s MemoryStatus) Valid() bool { return s == MemoryStatusActive || s == MemoryStatusSuperseded }
 
-// EntityType classifies knowledge-graph entities.
+// EntityType names an entity's type at either altitude (knowledge-ontology
+// D-O4): `Entity.Type` is the coarse root — one of the seven below, the
+// taxonomy's fixed top level; `Entity.OntologyType` is the precise
+// registry entry's key, a root or a descendant. Both are snake_case keys.
 type EntityType string
 
-// Valid reports membership in the closed type set.
+// Valid reports whether e is a well-formed type key: lowercase ASCII
+// snake_case, at most TypeNameMax runes. Membership in the registry is
+// the registry's question (alaya), not the key's.
 func (e EntityType) Valid() bool {
+	if e == "" || len(e) > TypeNameMax {
+		return false
+	}
+	for _, r := range e {
+		if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '_' {
+			return false
+		}
+	}
+	return true
+}
+
+// IsRoot reports whether e is one of the seven seed roots.
+func (e EntityType) IsRoot() bool {
 	switch e {
 	case EntityPerson, EntityProject, EntityTool, EntityOrganization, EntityPlace, EntityConcept, EntityOther:
 		return true
 	}
 	return false
+}
+
+// EntityRoots lists the seven roots in their canonical order.
+func EntityRoots() []EntityType {
+	return []EntityType{EntityPerson, EntityProject, EntityTool, EntityOrganization, EntityPlace, EntityConcept, EntityOther}
 }
 
 const (
@@ -418,7 +441,8 @@ type RecordEmbedding struct {
 // Entity is one node of the user's world.
 type Entity struct {
 	ID              string     `json:"id"`
-	Type            EntityType `json:"type"`
+	Type            EntityType `json:"type"`                    // the coarse root (one of the seven) — unchanged, non-breaking
+	OntologyType    EntityType `json:"ontology_type,omitempty"` // the precise registry entry's key (empty = the root)
 	Name            string     `json:"name"`
 	NormalizedName  string     `json:"normalized_name"`
 	Aliases         []string   `json:"aliases,omitempty"`
@@ -448,10 +472,11 @@ type ConnectRequest struct {
 
 // EntityUpsert is the trusted host entity write (never agent input).
 type EntityUpsert struct {
-	Name       string     `json:"name"`
-	Type       EntityType `json:"type,omitempty"`
-	Aliases    []string   `json:"aliases,omitempty"`
-	Confidence *float64   `json:"confidence,omitempty"`
+	Name         string     `json:"name"`
+	Type         EntityType `json:"type,omitempty"`          // the root (the seven)
+	OntologyType EntityType `json:"ontology_type,omitempty"` // the precise registry key ("" = the root)
+	Aliases      []string   `json:"aliases,omitempty"`
+	Confidence   *float64   `json:"confidence,omitempty"`
 }
 
 // EntitySearchRequest is the knowledge_find_entities input.

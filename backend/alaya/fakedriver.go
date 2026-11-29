@@ -373,10 +373,17 @@ func (f *fakeDriver) SetEmbeddings(ctx context.Context, embeddings []domain.Reco
 	return nil
 }
 
-func (f *fakeDriver) UpsertEntityByName(ctx context.Context, name string, entityType domain.EntityType, aliases []string, confidence *float64, now time.Time) (domain.Entity, error) {
+func (f *fakeDriver) UpsertEntityByName(ctx context.Context, name string, root, ontologyType domain.EntityType, aliases []string, confidence *float64, now time.Time) (domain.Entity, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	norm := textutil.NormalizeText(name)
+	entityType := root
+	if entityType == "" {
+		entityType = domain.EntityOther
+	}
+	if ontologyType == "" {
+		ontologyType = entityType
+	}
 	if id, ok := f.byNormalName[norm]; ok {
 		e := f.entities[id]
 		for _, a := range aliases {
@@ -388,18 +395,18 @@ func (f *fakeDriver) UpsertEntityByName(ctx context.Context, name string, entity
 		}
 		e.MentionCount++
 		e.LastMentionedAt = &now
+		if ontologyType != "" {
+			e.OntologyType = ontologyType
+		}
 		return *e, nil
 	}
 	id := newID("ent")
-	if entityType == "" {
-		entityType = domain.EntityOther
-	}
 	conf := 0.5
 	if confidence != nil {
 		conf = domain.Clamp01(*confidence)
 	}
 	e := &domain.Entity{
-		ID: id, Type: entityType, Name: strings.TrimSpace(name), NormalizedName: norm,
+		ID: id, Type: entityType, OntologyType: ontologyType, Name: strings.TrimSpace(name), NormalizedName: norm,
 		Confidence: conf, MentionCount: 1, LastMentionedAt: &now,
 	}
 	for _, a := range aliases {

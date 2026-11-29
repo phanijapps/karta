@@ -2,7 +2,7 @@
 
 ### Requirement: Extraction contract
 
-The distiller SHALL send each unprocessed session's transcript with the distillation prompt and a server-owned snapshot of the ontology (accepted types with definitions and parents, plus pending proposals), requiring one JSON object: observations, entities, relationships and `proposed_types` (kind, name, definition, parent — at most 3 per session). Every type used SHALL be an accepted name or alias or one of that extraction's valid proposals; an undeclared type fails the attempt naming it.
+The distiller SHALL send each unprocessed session's transcript with the distillation prompt, an authoritative server-owned output contract and a registry snapshot (accepted types with definitions and parents, pending proposals with theirs) — appended to the default prompt AND to any override — requiring one JSON object: observations, entities, relationships and `proposed_types` (kind, name, definition, parent; at most 3 per session). Every type used SHALL be accepted or a proposal of that extraction.
 
 #### Scenario: Malformed LLM output fails the attempt
 - **WHEN** the model returns unparseable or schema-invalid JSON
@@ -10,19 +10,19 @@ The distiller SHALL send each unprocessed session's transcript with the distilla
 
 #### Scenario: Prompt override applies
 - **WHEN** a distillation prompt file exists in the config directory
-- **THEN** the distiller uses it instead of the embedded default, with the ontology snapshot appended
+- **THEN** the distiller uses it, with the output contract and the registry snapshot appended after it
 
-#### Scenario: An undeclared type fails the attempt
+#### Scenario: An undeclared type gets one correction
 - **WHEN** the model types an entity with a name that is neither accepted nor proposed in that extraction
-- **THEN** the attempt fails with the name in the error and nothing is written
+- **THEN** one correction completion runs within the same attempt, naming the invalid labels and the valid choices; if the labels remain unresolved the attempt fails naming them and nothing is written
 
-#### Scenario: A proposal under the cap
-- **WHEN** the extraction proposes `editor` under `tool` with a definition
-- **THEN** the proposal is recorded as one vote for that session and entities typed `editor` carry `tool` until the proposal is accepted
+#### Scenario: A proposal is a reference until promotion
+- **WHEN** the extraction proposes `editor` under `tool` and types entities `editor`
+- **THEN** the proposal is one vote for that session and those entities carry the precise type `tool` until `editor` is accepted
 
 ### Requirement: Mapping to alaya contracts
 
-Observations SHALL map onto alaya's closed kind enum and tags (dot-keys and epistemic classes become tags); entity types SHALL resolve to accepted ontology types by name or alias, or to the parent of a pending proposal the extraction itself made — never collapsed to `other`; relationship types SHALL be accepted relation types; procedures become `kind=procedure` observations. The distiller emits evidence only: no overwrites, no resurrections.
+Observations SHALL map onto alaya's closed kind enum and tags; an entity's type SHALL resolve to the accepted ontology type it names (root and precise type), or to the accepted parent of a pending proposal the extraction itself made — never collapsed to `other`; relationship types are unchanged in this slice (free snake_case, registered for review); procedures become `kind=procedure` observations. The distiller emits evidence only.
 
 #### Scenario: A distilled update converges instead of overwriting
 - **WHEN** a session restates a known preference in different words
@@ -34,37 +34,41 @@ Observations SHALL map onto alaya's closed kind enum and tags (dot-keys and epis
 
 #### Scenario: An alias resolves to the canonical type
 - **WHEN** the model types an entity `org`
-- **THEN** the entity carries the key `organization` and its root `organization`
+- **THEN** the entity carries the root `organization` and the precise type `organization`
 
 ### Requirement: Atomic per-session write
 
-Each session's distilled output SHALL commit as ONE transaction: the registry votes, the entity upserts, the observation batch, the relationship connects and the success marker; a failure on any of them rolls back all of them, leaving the session unmarked for retry. One outcome SHALL be emitted after commit.
+Each session's distilled output SHALL commit as ONE transaction: the registry votes, the entity upserts, the observation batch, the relationship connects and the success marker — revalidating the live registry state inside it; a failure on any of them rolls back all of them, leaving the session unmarked for retry.
 
 #### Scenario: Mid-batch failure leaves no partial state
 - **WHEN** a storage failure occurs partway through a session's batch
 - **THEN** no observation, entity, relationship, vote or marker from that session persists and the session remains unprocessed
 
+### Requirement: Distiller observability
+
+One `ApplyDistillation` SHALL be ONE logical operation: exactly one best-effort `AlayaToolInvoked` event after it commits or rolls back (tool name, affected ids, outcome, `source: distiller` provenance) — no per-suboperation events; the agent tool path SHALL remain exactly one event per call. Distiller pass outcomes (sessions selected, distilled, failed, dead-lettered) SHALL be logged.
+
+#### Scenario: Distiller write emits one event
+- **WHEN** the distiller applies a batch through the seam
+- **THEN** a subscriber observes exactly one event for the whole batch with distiller provenance, after its commit or rollback
+
 ## ADDED Requirements
 
 ### Requirement: Type promotion by evidence
 
-A proposal SHALL count as one vote per distinct session (the same normalized name under the same parent); the third distinct session's vote SHALL accept the type automatically (the first definition stands); an operator's accept SHALL be immediate after validation. Until acceptance, entities typed with the proposal carry its accepted parent; no retroactive retyping.
+A proposal SHALL count as one vote per distinct session only when its normalized name, parent and definition match the pending type's; the third matching vote SHALL accept the type automatically; an operator's accept SHALL be immediate after validation. Until acceptance, entities typed with the proposal carry its accepted parent; the threshold-crossing batch may assign the new type; no retroactive retyping. Refused proposals are persisted, distinct from valid votes.
 
-#### Scenario: Three sessions accept a type
-- **WHEN** sessions A, B and C each propose `editor` under `tool` and a retry of A proposes it again
+#### Scenario: Three matching sessions accept a type
+- **WHEN** sessions A, B and C each propose `editor` under `tool` with the same definition and a retry of A proposes it again
 - **THEN** the type is accepted after C's vote with support 3, A's retry adding none
 
-#### Scenario: An invalid proposal is refused, the extraction stands
-- **WHEN** a proposal names an unknown parent or would form a cycle
-- **THEN** that proposal is refused with its reason, recorded as evidence, and the rest of the extraction is written
-
-#### Scenario: The cap holds
-- **WHEN** 64 types are pending and a session proposes another
-- **THEN** the proposal is recorded, the entities typed with it carry its parent, and the outcome reports the cap
+#### Scenario: A conflicting proposal does not count
+- **WHEN** a session proposes `editor` under `tool` with a different definition
+- **THEN** the proposal is recorded for review and support does not move
 
 ### Requirement: Proposal validation
 
-Every proposal SHALL pass deterministic validation before any write: a trimmed, lowercased, ASCII snake_case name (≤ 48 chars), a definition (≤ 240 chars), an accepted same-kind parent, a single-parent acyclic hierarchy at most three edges below a root, names and aliases unique within a kind across all statuses, and caps of 128 accepted and 64 pending types. A refused proposal is recorded as evidence with its reason; the rest of the extraction stands.
+Every proposal SHALL pass deterministic validation before any write: a trimmed, lowercased, ASCII snake_case name (≤ 48 chars), a definition (≤ 240 chars), an accepted same-kind parent, a single-parent acyclic hierarchy at most three edges below a root, names and aliases unique within a kind. A refused proposal is recorded with its reason; its dependents use a verified accepted ancestor of the named parent or are omitted and reported; the rest stands.
 
 #### Scenario: A bad name is refused
 - **WHEN** a proposal names a type `Data Base!`
@@ -72,4 +76,16 @@ Every proposal SHALL pass deterministic validation before any write: a trimmed, 
 
 #### Scenario: A retired parent is not a parent
 - **WHEN** a proposal names a retired type as its parent
-- **THEN** it is refused and the proposing entities carry the retired type's nearest accepted ancestor
+- **THEN** it is refused and the proposing entities carry that type's nearest accepted ancestor
+
+### Requirement: Quotas are visible, never silent
+
+At 128 accepted types, votes on a pending candidate SHALL be kept, its admission (automatic or manual) blocked with `accepted_limit`, and its entities typed with the parent. At 64 pending types, a new valid proposal's evidence SHALL be recorded without a pending row (`pending_limit`) and its entities typed with the parent. Retiring a type frees capacity; a blocked candidate is not reconsidered automatically — the registry surface shows the quota usage and the user decides.
+
+#### Scenario: The accepted cap holds
+- **WHEN** 128 types are accepted and a pending candidate earns its third vote
+- **THEN** the vote is recorded, the candidate stays pending with `accepted_limit` shown, and its entities carry the parent
+
+#### Scenario: The pending cap holds
+- **WHEN** 64 types are pending and a session proposes a new valid type
+- **THEN** the evidence is recorded with `pending_limit`, no pending type is created, and the entities carry the named parent

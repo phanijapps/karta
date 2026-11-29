@@ -73,7 +73,7 @@ type driver interface {
 	EmbeddingsFor(ctx context.Context, ids []string) (map[string][]float64, error)
 
 	// Knowledge graph.
-	UpsertEntityByName(ctx context.Context, name string, entityType domain.EntityType, aliases []string, confidence *float64, now time.Time) (domain.Entity, error)
+	UpsertEntityByName(ctx context.Context, name string, root, ontologyType domain.EntityType, aliases []string, confidence *float64, now time.Time) (domain.Entity, error)
 	ResolveEntity(ctx context.Context, ref string) (domain.Entity, bool, error)
 	SearchEntities(ctx context.Context, req domain.EntitySearchRequest) (domain.Page[domain.Entity], error)
 	FindRelationship(ctx context.Context, from, to, relType string) (domain.Relationship, bool, error)

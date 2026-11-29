@@ -76,7 +76,7 @@ func (s *System) resolveOrCreate(ctx context.Context, drv driver, ref string, no
 	} else if found {
 		return e, nil
 	}
-	e, err := s.store.UpsertEntityByName(ctx, ref, domain.EntityOther, nil, nil, now)
+	e, err := s.store.UpsertEntityByName(ctx, ref, domain.EntityOther, domain.EntityOther, nil, nil, now)
 	if err != nil {
 		return domain.Entity{}, domain.NewAlayaError(domain.ErrUnavailable, "create entity: %v", err)
 	}
@@ -171,7 +171,7 @@ func (s *System) UpsertEntity(ctx context.Context, req domain.EntityUpsert) (dom
 	if req.Type != "" && !req.Type.Valid() {
 		return domain.Entity{}, domain.NewAlayaError(domain.ErrInvalidInput, "unknown entity type %q", req.Type)
 	}
-	return s.store.UpsertEntityByName(ctx, req.Name, req.Type, req.Aliases, req.Confidence, time.Now().UTC())
+	return s.store.UpsertEntityByName(ctx, req.Name, req.Type, req.OntologyType, req.Aliases, req.Confidence, time.Now().UTC())
 }
 
 func validRelType(t string) bool {

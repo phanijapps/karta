@@ -2,7 +2,7 @@
 
 ### Requirement: The Knowledge types card
 
-Settings → Advanced SHALL include a "Knowledge types" card over the contract surface: the registry by kind and status with definitions, support and usage; accept, retire and rename with a confirmation; a refused decision (a stale revision, a protected root, live children) SHALL be shown with its reason, never swallowed.
+Settings → Advanced SHALL include a "Knowledge types" card over the contract surface: the registry by kind and status with definitions, support and usage; accept and retire with a confirmation; a refused decision (a stale revision, a protected root, live children, the accepted cap) SHALL be shown with its reason, never swallowed.
 
 #### Scenario: A pending type is accepted
 - **WHEN** the user accepts a pending type in the card and confirms

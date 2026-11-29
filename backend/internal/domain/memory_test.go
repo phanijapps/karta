@@ -91,10 +91,15 @@ func TestEnumClosedness(t *testing.T) {
 	if err := json.Unmarshal([]byte(`"deleted"`), &s); err != nil || s.Valid() {
 		t.Error("status enum must be closed (Valid gate)")
 	}
-	if EntityType("rocket").Valid() {
-		t.Error("entity type must be closed")
+	// An entity type is a KEY (knowledge-ontology D-O4): its shape is closed
+	// (lowercase ASCII snake_case), its membership is the registry's.
+	if EntityType("Rocket!").Valid() || EntityType("").Valid() || EntityType("a b").Valid() {
+		t.Error("entity type keys must be snake_case")
 	}
-	if !EntityConcept.Valid() || !SourceDistiller.Valid() {
+	if !EntityType("rocket").Valid() || EntityType("rocket").IsRoot() {
+		t.Error("a well-formed key is valid; only the seven roots are roots")
+	}
+	if !EntityConcept.Valid() || !EntityConcept.IsRoot() || !SourceDistiller.Valid() {
 		t.Error("valid members must pass")
 	}
 }

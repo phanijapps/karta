@@ -36,7 +36,7 @@ import (
 var schemaFS embed.FS
 
 // schemaVersion bumps when schema.cypher changes shape.
-const schemaVersion = "4"
+const schemaVersion = "5"
 
 // embeddingDimKey is the meta key recording the embedding dimension at
 // creation (dimension mismatch on open = typed unavailable error).
@@ -215,6 +215,32 @@ func (d *Driver) initSchema(embeddingDim int) error {
 	}
 	if hasVer && ver == "1" {
 		if err := d.migrateV1toV2(embeddingDim); err != nil {
+			return err
+		}
+	}
+	// The ontology registry (v5): seed the roots and register every type
+	// name already stored — idempotent MERGEs, no row rewritten
+	// (knowledge-ontology D-O2/D-O3). A fresh database seeds; an older one
+	// seeds and registers; a current one finds everything present.
+	// A database from a NEWER daemon is refused (never silently "upgraded").
+	if hasVer && ver > schemaVersion {
+		return domain.NewAlayaError(domain.ErrUnavailable, "database is at schema version %s, newer than this daemon's %s", ver, schemaVersion)
+	}
+	recreated, err := d.ensureOntologyShape()
+	if err != nil {
+		return err
+	}
+	if recreated || !hasVer || ver < "5" {
+		// The ontology registry (v5): seed the roots, add Entity.ontology_type
+		// and register every type name already stored — idempotent, no
+		// existing field rewritten (knowledge-ontology D-O2/D-O3, G1 P1-9).
+		if err := d.seedOntology(context.Background()); err != nil { // ctx-ok: F-17 schema step at open
+			return err
+		}
+		if err := d.ensureOntologyTypeColumn(context.Background()); err != nil { // ctx-ok: F-17 schema step at open
+			return err
+		}
+		if err := d.registerLegacyTypes(context.Background()); err != nil { // ctx-ok: F-17 schema step at open
 			return err
 		}
 	}

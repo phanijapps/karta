@@ -36,7 +36,7 @@ func rowToEntityPrefixed(row map[string]any) domain.Entity {
 
 // entityCols builds the entity column list for a given node alias.
 func entityCols(a string) string {
-	return a + `.id AS id, ` + a + `.type AS type, ` + a + `.name AS name,
+	return a + `.id AS id, ` + a + `.type AS type, ` + a + `.ontology_type AS ontology_type, ` + a + `.name AS name,
 	` + a + `.normalized_name AS normalized_name, ` + a + `.aliases AS aliases,
 	` + a + `.confidence AS confidence, ` + a + `.mention_count AS mention_count,
 	` + a + `.last_mentioned_at AS last_mentioned_at`
@@ -44,7 +44,7 @@ func entityCols(a string) string {
 
 func rowToEntity(row map[string]any) domain.Entity {
 	e := domain.Entity{
-		ID: asString(row["id"]), Type: domain.EntityType(asString(row["type"])),
+		ID: asString(row["id"]), Type: domain.EntityType(asString(row["type"])), OntologyType: domain.EntityType(asString(row["ontology_type"])),
 		Name: asString(row["name"]), NormalizedName: asString(row["normalized_name"]),
 		Aliases: asStrings(row["aliases"]), Confidence: asFloat(row["confidence"]),
 		MentionCount: asInt64(row["mention_count"]),
@@ -56,7 +56,19 @@ func rowToEntity(row map[string]any) domain.Entity {
 }
 
 // UpsertEntityByName — UpsertEntityByName creates or updates an entity keyed by its canonical name.
-func (d *Driver) UpsertEntityByName(ctx context.Context, name string, entityType domain.EntityType, aliases []string, confidence *float64, now time.Time) (domain.Entity, error) {
+// UpsertEntityByName creates or bumps an entity. root is the coarse type
+// (the seven); ontologyType the precise registry key ("" = the root). On
+// an existing entity a non-empty ontologyType replaces the stored one —
+// the service decides whether that is a refinement (knowledge-ontology
+// D-O4 / G1 P1-4: never a sibling, never bulk).
+func (d *Driver) UpsertEntityByName(ctx context.Context, name string, root, ontologyType domain.EntityType, aliases []string, confidence *float64, now time.Time) (domain.Entity, error) {
+	entityType := root
+	if entityType == "" {
+		entityType = domain.EntityOther
+	}
+	if ontologyType == "" {
+		ontologyType = entityType
+	}
 	norm := textutil.NormalizeText(name)
 	existing, ok, err := d.ResolveEntity(ctx, norm)
 	if err != nil {
@@ -73,26 +85,21 @@ func (d *Driver) UpsertEntityByName(ctx context.Context, name string, entityType
 		existing.LastMentionedAt = &now
 		// Only SET aliases when non-empty (the engine cannot bind empty
 		// LIST values — review round 2: aliasless repeats failed here).
+		sets := "e.mention_count = $mc, e.last_mentioned_at = $lm"
+		args := map[string]any{"id": existing.ID, "mc": existing.MentionCount, "lm": now}
 		if len(existing.Aliases) > 0 {
-			if err := d.exec(ctx, `
-				MATCH (e:Entity {id: $id})
-				SET e.aliases = $aliases, e.mention_count = $mc, e.last_mentioned_at = $lm`,
-				map[string]any{"id": existing.ID, "aliases": existing.Aliases,
-					"mc": existing.MentionCount, "lm": now}); err != nil {
-				return domain.Entity{}, err
-			}
-		} else {
-			if err := d.exec(ctx, `
-				MATCH (e:Entity {id: $id})
-				SET e.mention_count = $mc, e.last_mentioned_at = $lm`,
-				map[string]any{"id": existing.ID, "mc": existing.MentionCount, "lm": now}); err != nil {
-				return domain.Entity{}, err
-			}
+			sets += ", e.aliases = $aliases"
+			args["aliases"] = existing.Aliases
+		}
+		if ontologyType != "" && ontologyType != existing.OntologyType {
+			sets += ", e.ontology_type = $ot"
+			args["ot"] = string(ontologyType)
+			existing.OntologyType = ontologyType
+		}
+		if err := d.exec(ctx, "MATCH (e:Entity {id: $id}) SET "+sets, args); err != nil {
+			return domain.Entity{}, err
 		}
 		return existing, nil
-	}
-	if entityType == "" {
-		entityType = domain.EntityOther
 	}
 	conf := 0.5
 	if confidence != nil {
@@ -114,11 +121,11 @@ func (d *Driver) UpsertEntityByName(ctx context.Context, name string, entityType
 	}
 	if err := d.exec(ctx, `
 		CREATE (e:Entity {
-			id: $id, type: $type, name: $name, normalized_name: $norm,
+			id: $id, type: $type, ontology_type: $ot, name: $name, normalized_name: $norm,
 			confidence: $confidence,
 			mention_count: 1, last_mentioned_at: $lm
 		})`, map[string]any{
-		"id": id, "type": string(entityType), "name": name, "norm": norm,
+		"id": id, "type": string(entityType), "ot": string(ontologyType), "name": name, "norm": norm,
 		"confidence": conf, "lm": now,
 	}); err != nil {
 		return domain.Entity{}, err
@@ -131,7 +138,7 @@ func (d *Driver) UpsertEntityByName(ctx context.Context, name string, entityType
 		}
 	}
 	return domain.Entity{
-		ID: id, Type: entityType, Name: name, NormalizedName: norm,
+		ID: id, Type: entityType, OntologyType: ontologyType, Name: name, NormalizedName: norm,
 		Aliases: al, Confidence: conf, MentionCount: 1, LastMentionedAt: &now,
 	}, nil
 }
