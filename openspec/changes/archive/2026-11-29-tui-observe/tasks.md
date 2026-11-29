@@ -42,9 +42,9 @@
 
 ## 4. Final gate (integration only)
 
-- [ ] 4.1 `task lint:backend`, `task gates:backend`, zbot-reviewer (sol);
+- [x] 4.1 `task lint:backend`, `task gates:backend`, zbot-reviewer (sol);
   every P0/P1 fixed, P2s dispositioned in findings.md.
-- [ ] 4.2 `task verify` with the dev stack stopped (restart after). Verify:
+- [x] 4.2 `task verify` with the dev stack stopped (restart after). Verify:
   green, or the exception in signoff.md.
 
 ## Workflow follow-up
