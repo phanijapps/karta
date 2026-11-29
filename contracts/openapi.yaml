@@ -93,7 +93,8 @@ paths:
         `accept` turns a proposal — or a retired/legacy name the operator
         has reviewed — into an accepted type (immediately, after
         validation: the registry's accepted cap, an accepted ancestor
-        chain, no key/name/alias collision; the registry's cap applies);
+        chain — `ancestor_not_accepted` — no key/name/alias collision with
+        an accepted type of the same kind — `name_collision`);
         `retire` blocks new assignments and keeps historical reads.
         Guarded like every mutation — and, when `server.api_token` is
         set, the token is required as a bearer (the shutdown pattern);
@@ -2075,7 +2076,7 @@ components:
       properties:
         code:
           type: string
-          enum: [stale_revision, protected_root, live_children, accepted_limit]
+          enum: [stale_revision, protected_root, live_children, accepted_limit, ancestor_not_accepted, name_collision]
         current_revision:
           type: integer
           format: int64

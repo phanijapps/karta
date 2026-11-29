@@ -82,9 +82,19 @@ func (d *Driver) upsertEntityLocked(ctx context.Context, e domain.EntityUpsert, 
 		precise = root
 	}
 	norm := textutil.NormalizeText(e.Name)
-	rows, err := d.queryRowsLocked(ctx, "MATCH (e:Entity {normalized_name: $norm}) RETURN "+entityColumns+" LIMIT 1", map[string]any{"norm": norm})
-	if err != nil {
-		return domain.Entity{}, err
+	var rows []map[string]any
+	var err error
+	if e.ID != "" { // the resolved reference first (G2c P1-5): never a duplicate under another spelling
+		rows, err = d.queryRowsLocked(ctx, "MATCH (e:Entity {id: $id}) RETURN "+entityColumns+" LIMIT 1", map[string]any{"id": e.ID})
+		if err != nil {
+			return domain.Entity{}, err
+		}
+	}
+	if len(rows) == 0 {
+		rows, err = d.queryRowsLocked(ctx, "MATCH (e:Entity {normalized_name: $norm}) RETURN "+entityColumns+" LIMIT 1", map[string]any{"norm": norm})
+		if err != nil {
+			return domain.Entity{}, err
+		}
 	}
 	if len(rows) == 0 {
 		rows, err = d.queryRowsLocked(ctx, "MATCH (e:Entity) WHERE $ref IN e.aliases RETURN "+entityColumns+" LIMIT 1", map[string]any{"ref": norm})

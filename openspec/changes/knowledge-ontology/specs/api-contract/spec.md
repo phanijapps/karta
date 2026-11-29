@@ -9,7 +9,7 @@ The daemon SHALL expose `GET /api/knowledge/types` (kind/status filters, a page)
 - **THEN** the list shows the type as accepted with the decision recorded, and a second accept with the old revision is refused with `stale_revision` and the current revision
 
 #### Scenario: The typed refusals
-- **WHEN** a decision is refused (`stale_revision` + `current_revision`, `protected_root`, `live_children`, `accepted_limit`)
+- **WHEN** a decision is refused (`stale_revision` + `current_revision`, `protected_root`, `live_children`, `accepted_limit`, `ancestor_not_accepted`, `name_collision`)
 - **THEN** the 409 body carries that `code` and the daemon's reason
 
 #### Scenario: A seed root cannot be retired
@@ -26,4 +26,4 @@ The daemon SHALL expose `GET /api/knowledge/types` (kind/status filters, a page)
 
 #### Scenario: A retired legacy name is accepted after review
 - **WHEN** the operator accepts a retired legacy type with its current revision
-- **THEN** it becomes accepted (decided by the operator, revision +1) and resolves for assignment again
+- **THEN** it becomes accepted (decided by the operator, revision +1) and resolves for assignment again — unless an ancestor is not accepted (`ancestor_not_accepted`) or its key or an alias collides with an accepted type of the same kind (`name_collision`)

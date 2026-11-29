@@ -389,10 +389,12 @@ func (e IntentAnalysisTestResultWindowSource) Valid() bool {
 
 // Defines values for KnowledgeTypeConflictCode.
 const (
-	AcceptedLimit KnowledgeTypeConflictCode = "accepted_limit"
-	LiveChildren  KnowledgeTypeConflictCode = "live_children"
-	ProtectedRoot KnowledgeTypeConflictCode = "protected_root"
-	StaleRevision KnowledgeTypeConflictCode = "stale_revision"
+	AcceptedLimit       KnowledgeTypeConflictCode = "accepted_limit"
+	AncestorNotAccepted KnowledgeTypeConflictCode = "ancestor_not_accepted"
+	LiveChildren        KnowledgeTypeConflictCode = "live_children"
+	NameCollision       KnowledgeTypeConflictCode = "name_collision"
+	ProtectedRoot       KnowledgeTypeConflictCode = "protected_root"
+	StaleRevision       KnowledgeTypeConflictCode = "stale_revision"
 )
 
 // Valid indicates whether the value is a known member of the KnowledgeTypeConflictCode enum.
@@ -400,7 +402,11 @@ func (e KnowledgeTypeConflictCode) Valid() bool {
 	switch e {
 	case AcceptedLimit:
 		return true
+	case AncestorNotAccepted:
+		return true
 	case LiveChildren:
+		return true
+	case NameCollision:
 		return true
 	case ProtectedRoot:
 		return true
@@ -3750,7 +3756,8 @@ type ClientInterface interface {
 	// `accept` turns a proposal — or a retired/legacy name the operator
 	// has reviewed — into an accepted type (immediately, after
 	// validation: the registry's accepted cap, an accepted ancestor
-	// chain, no key/name/alias collision; the registry's cap applies);
+	// chain — `ancestor_not_accepted` — no key/name/alias collision with
+	// an accepted type of the same kind — `name_collision`);
 	// `retire` blocks new assignments and keeps historical reads.
 	// Guarded like every mutation — and, when `server.api_token` is
 	// set, the token is required as a bearer (the shutdown pattern);
@@ -3769,7 +3776,8 @@ type ClientInterface interface {
 	// `accept` turns a proposal — or a retired/legacy name the operator
 	// has reviewed — into an accepted type (immediately, after
 	// validation: the registry's accepted cap, an accepted ancestor
-	// chain, no key/name/alias collision; the registry's cap applies);
+	// chain — `ancestor_not_accepted` — no key/name/alias collision with
+	// an accepted type of the same kind — `name_collision`);
 	// `retire` blocks new assignments and keeps historical reads.
 	// Guarded like every mutation — and, when `server.api_token` is
 	// set, the token is required as a bearer (the shutdown pattern);
@@ -4948,7 +4956,8 @@ func (c *Client) GetKnowledgeType(ctx context.Context, id KnowledgeTypeId, reqEd
 // `accept` turns a proposal — or a retired/legacy name the operator
 // has reviewed — into an accepted type (immediately, after
 // validation: the registry's accepted cap, an accepted ancestor
-// chain, no key/name/alias collision; the registry's cap applies);
+// chain — `ancestor_not_accepted` — no key/name/alias collision with
+// an accepted type of the same kind — `name_collision`);
 // `retire` blocks new assignments and keeps historical reads.
 // Guarded like every mutation — and, when `server.api_token` is
 // set, the token is required as a bearer (the shutdown pattern);
@@ -4977,7 +4986,8 @@ func (c *Client) DecideKnowledgeTypeWithBody(ctx context.Context, id KnowledgeTy
 // `accept` turns a proposal — or a retired/legacy name the operator
 // has reviewed — into an accepted type (immediately, after
 // validation: the registry's accepted cap, an accepted ancestor
-// chain, no key/name/alias collision; the registry's cap applies);
+// chain — `ancestor_not_accepted` — no key/name/alias collision with
+// an accepted type of the same kind — `name_collision`);
 // `retire` blocks new assignments and keeps historical reads.
 // Guarded like every mutation — and, when `server.api_token` is
 // set, the token is required as a bearer (the shutdown pattern);
@@ -8963,7 +8973,8 @@ type ClientWithResponsesInterface interface {
 	// `accept` turns a proposal — or a retired/legacy name the operator
 	// has reviewed — into an accepted type (immediately, after
 	// validation: the registry's accepted cap, an accepted ancestor
-	// chain, no key/name/alias collision; the registry's cap applies);
+	// chain — `ancestor_not_accepted` — no key/name/alias collision with
+	// an accepted type of the same kind — `name_collision`);
 	// `retire` blocks new assignments and keeps historical reads.
 	// Guarded like every mutation — and, when `server.api_token` is
 	// set, the token is required as a bearer (the shutdown pattern);
@@ -8982,7 +8993,8 @@ type ClientWithResponsesInterface interface {
 	// `accept` turns a proposal — or a retired/legacy name the operator
 	// has reviewed — into an accepted type (immediately, after
 	// validation: the registry's accepted cap, an accepted ancestor
-	// chain, no key/name/alias collision; the registry's cap applies);
+	// chain — `ancestor_not_accepted` — no key/name/alias collision with
+	// an accepted type of the same kind — `name_collision`);
 	// `retire` blocks new assignments and keeps historical reads.
 	// Guarded like every mutation — and, when `server.api_token` is
 	// set, the token is required as a bearer (the shutdown pattern);
@@ -13304,7 +13316,8 @@ func (c *ClientWithResponses) GetKnowledgeTypeWithResponse(ctx context.Context, 
 // `accept` turns a proposal — or a retired/legacy name the operator
 // has reviewed — into an accepted type (immediately, after
 // validation: the registry's accepted cap, an accepted ancestor
-// chain, no key/name/alias collision; the registry's cap applies);
+// chain — `ancestor_not_accepted` — no key/name/alias collision with
+// an accepted type of the same kind — `name_collision`);
 // `retire` blocks new assignments and keeps historical reads.
 // Guarded like every mutation — and, when `server.api_token` is
 // set, the token is required as a bearer (the shutdown pattern);
@@ -13329,7 +13342,8 @@ func (c *ClientWithResponses) DecideKnowledgeTypeWithBodyWithResponse(ctx contex
 // `accept` turns a proposal — or a retired/legacy name the operator
 // has reviewed — into an accepted type (immediately, after
 // validation: the registry's accepted cap, an accepted ancestor
-// chain, no key/name/alias collision; the registry's cap applies);
+// chain — `ancestor_not_accepted` — no key/name/alias collision with
+// an accepted type of the same kind — `name_collision`);
 // `retire` blocks new assignments and keeps historical reads.
 // Guarded like every mutation — and, when `server.api_token` is
 // set, the token is required as a bearer (the shutdown pattern);

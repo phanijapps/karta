@@ -70,6 +70,14 @@ func (d *Driver) UpsertEntityByName(ctx context.Context, name string, root, onto
 	return d.upsertEntityLocked(ctx, domain.EntityUpsert{Name: name, Type: root, OntologyType: ontologyType, Aliases: aliases, Confidence: confidence}, now)
 }
 
+// UpsertEntity is the service's typed upsert with a resolved reference
+// (the row's id): the same locked path, id-first.
+func (d *Driver) UpsertEntity(ctx context.Context, e domain.EntityUpsert) (domain.Entity, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.upsertEntityLocked(ctx, e, time.Now().UTC())
+}
+
 func (d *Driver) entityByNorm(ctx context.Context, norm string) (domain.Entity, bool, error) {
 	rows, err := d.queryRows(ctx,
 		"MATCH (e:Entity {normalized_name: $norm}) RETURN "+entityColumns,

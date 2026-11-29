@@ -1087,6 +1087,7 @@ export type KnowledgeTypeDecisionResult =
   | { ok: false; error: Error };
 
 export async function decideKnowledgeType(id: string, body: { expected_revision: number; action: "accept" | "retire" }): Promise<KnowledgeTypeDecisionResult> {
+  const wantedID = id;
   const res = await callOperation<KnowledgeType | Error>(
     "decideKnowledgeType",
     KNOWLEDGE_TYPE_ROUTE.replace("{id}", encodeURIComponent(id)),
@@ -1094,15 +1095,26 @@ export async function decideKnowledgeType(id: string, body: { expected_revision:
     (r, errBody) => {
       const err = isRecord(errBody) ? errBody : null;
       if (r.ok) {
-        const id = (errBody as Partial<KnowledgeType> | null)?.id;
-        return typeof id === "string" && /^(entity|relation):/.test(id)
-          ? (errBody as KnowledgeType)
-          : new ApiError("http", "the daemon's answer was not a type", r.status);
+        // the row must be THE type decided on, with the fields the card shows
+        const row = errBody as Partial<KnowledgeType> | null;
+        const shaped =
+          row !== null &&
+          typeof row.id === "string" && row.id === wantedID &&
+          (row.kind === "entity" || row.kind === "relation") &&
+          typeof row.key === "string" && typeof row.name === "string" &&
+          typeof row.definition === "string" && Array.isArray(row.aliases) &&
+          typeof row.parent_key === "string" &&
+          ["accepted", "proposed", "retired"].includes(String(row.status)) &&
+          ["seed", "proposal", "user", "legacy"].includes(String(row.origin)) &&
+          typeof row.revision === "number" && typeof row.support === "number" && typeof row.usage === "number";
+        return shaped ? (row as KnowledgeType) : new ApiError("http", "the daemon's answer was not the type decided on", r.status);
       }
       if (r.status === 409) {
-        return typeof err?.code === "string"
+        const codes: KnowledgeTypeConflict["code"][] = ["stale_revision", "protected_root", "live_children", "accepted_limit", "ancestor_not_accepted", "name_collision"];
+        const code = err?.code as KnowledgeTypeConflict["code"];
+        return codes.includes(code) && typeof err?.message === "string"
           ? (new KnowledgeTypeRefused(errBody as KnowledgeTypeConflict) as unknown as Error)
-          : new ApiError("http", err?.message as string ?? `the daemon refused (${r.status}) without a reason`, r.status);
+          : new ApiError("http", typeof err?.message === "string" ? err.message : `the daemon refused (${r.status}) without a reason`, r.status);
       }
       if (r.status === 401 || (r.status === 403 && err?.code === "token_required")) {
         return new KnowledgeTypeTokenRequired((err?.message as string) ?? `daemon answered ${r.status}`, r.status);

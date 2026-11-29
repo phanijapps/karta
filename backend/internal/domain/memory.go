@@ -472,6 +472,7 @@ type ConnectRequest struct {
 
 // EntityUpsert is the trusted host entity write (never agent input).
 type EntityUpsert struct {
+	ID           string     `json:"id,omitempty"` // the resolved row's id when the caller already resolved the reference: looked up FIRST
 	Name         string     `json:"name"`
 	Type         EntityType `json:"type,omitempty"`          // the root (the seven)
 	OntologyType EntityType `json:"ontology_type,omitempty"` // the precise registry key ("" = the root)

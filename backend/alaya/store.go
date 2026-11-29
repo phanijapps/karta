@@ -82,6 +82,9 @@ type driver interface {
 	// Distilled is the driver-locking marker read for preparation (before
 	// the transaction); the transaction rechecks through DistilledLocked.
 	Distilled(ctx context.Context, sessionID string) (bool, int, bool, error)
+	// UpsertEntity is the service's typed upsert with a resolved reference
+	// (EntityUpsert.ID): the row's id is looked up first, then the name.
+	UpsertEntity(ctx context.Context, e domain.EntityUpsert) (domain.Entity, error)
 	// ApplyDistillation commits a session's batch whole or not at all
 	// (knowledge-ontology D-O9).
 	ApplyDistillation(ctx context.Context, b domain.DistillationBatch) (domain.DistillationOutcome, error)

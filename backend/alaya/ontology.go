@@ -27,7 +27,10 @@ const (
 	ReasonProtectedRoot = "protected_root"
 	ReasonLiveChildren  = "live_children"
 	ReasonAcceptedLimit = "accepted_limit"
-	ReasonPendingLimit  = "pending_limit"
+	// G2c P1-4: acceptance's registry checks are typed refusals too
+	ReasonAncestorNotAccepted = "ancestor_not_accepted"
+	ReasonNameCollision       = "name_collision"
+	ReasonPendingLimit        = "pending_limit"
 )
 
 // OntologyRefusal is a typed refusal of a decision or a proposal.
@@ -295,11 +298,12 @@ func (s *System) checkAcceptableLocked(ctx context.Context, drv driver, t *domai
 				return err
 			}
 			if !found || a.Status != domain.TypeAccepted {
-				return domain.NewAlayaError(domain.ErrInvalidInput, "cannot accept %s: its ancestor %s is not accepted (accept %s first)", t.ID, anc, anc)
+				return &OntologyRefusal{Code: ReasonAncestorNotAccepted, CurrentRevision: t.Revision,
+					Message: "cannot accept " + t.ID + ": its ancestor " + anc + " is not accepted (accept " + anc + " first)"}
 			}
 		}
 	}
-	names := map[string]string{t.Key: t.ID}
+	names := map[string]string{normalizeTypeName(t.Key): t.ID}
 	for _, al := range t.Aliases {
 		names[normalizeTypeName(al)] = t.ID
 	}
@@ -312,10 +316,20 @@ func (s *System) checkAcceptableLocked(ctx context.Context, drv driver, t *domai
 			continue
 		}
 		for n := range names {
-			if o.Key == n || slices.Contains(o.Aliases, n) {
-				return domain.NewAlayaError(domain.ErrInvalidInput, "cannot accept %s: %q is already the key or alias of accepted %s", t.ID, n, o.ID)
+			if normalizeTypeName(o.Key) == n || slices.Contains(normalizedAliases(o.Aliases), n) { // the resolver's fields: canonical key and aliases, same normalization
+				return &OntologyRefusal{Code: ReasonNameCollision, CurrentRevision: t.Revision,
+					Message: "cannot accept " + t.ID + ": " + strconv.Quote(n) + " is already the key or alias of accepted " + o.ID}
 			}
 		}
 	}
 	return nil
+}
+
+// normalizedAliases is the resolver's view of a type's aliases.
+func normalizedAliases(aliases []string) []string {
+	out := make([]string, 0, len(aliases))
+	for _, a := range aliases {
+		out = append(out, normalizeTypeName(a))
+	}
+	return out
 }

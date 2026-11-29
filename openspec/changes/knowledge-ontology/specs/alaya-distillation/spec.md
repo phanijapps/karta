@@ -44,6 +44,10 @@ Each session's distilled output SHALL commit as ONE transaction: the registry vo
 - **WHEN** a storage failure occurs partway through a session's batch
 - **THEN** no observation, entity, relationship, vote or marker from that session persists and the session remains unprocessed — on the fake driver with a seeded entity, record and relationship, their prior values survive every injected step
 
+#### Scenario: A typed upsert by id or alias bumps that row
+- **WHEN** a typed write names an existing entity by its id or by an alias
+- **THEN** that row is bumped (its stored id comes back) and no duplicate is created
+
 #### Scenario: A batch prepared before a retirement is refused at commit
 - **WHEN** a batch is prepared with an entity typed with a type that is retired before the batch commits
 - **THEN** the driver refuses the commit (new rows are rechecked after the batch's own promotions too), nothing of the batch persists, and the session stays retryable
@@ -54,7 +58,7 @@ Each session's distilled output SHALL commit as ONE transaction: the registry vo
 
 #### Scenario: An omitted entity receives no link from the batch
 - **WHEN** an extraction types an already-stored entity with a refused proposal that has no accepted ancestor
-- **THEN** the entity's row is untouched, its mentions and relationships in this batch are dropped and reported, and the batch commits
+- **THEN** the entity's row is untouched (under any spelling — alias or id), its mentions and relationships in this batch are dropped and reported, and the batch commits
 
 #### Scenario: The fourth proposal is refused by name
 - **WHEN** a model proposes four types in one session
@@ -92,7 +96,7 @@ A proposal SHALL count as one vote per distinct session only when its normalized
 
 #### Scenario: Re-acceptance keeps the hierarchy and the alias space
 - **WHEN** the operator accepts a type whose parent is retired, or a legacy name that collides with an accepted type's key or alias
-- **THEN** the decision is refused with the blocker named and nothing changes
+- **THEN** the decision is refused with the typed code (`ancestor_not_accepted`, `name_collision`) and the blocker named, and nothing changes
 
 #### Scenario: A relation proposal is refused
 - **WHEN** an extraction proposes a type with `kind: relation`

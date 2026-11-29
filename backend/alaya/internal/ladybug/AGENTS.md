@@ -21,11 +21,15 @@ extensions, transaction discipline).
   a second legacy table that also survives is folded in — existing keys
   kept, the more recent table's values win — and dropped) →
   `schema.cypher` → the dimension check → v1 → v2 → the indexes →
-  `schema_version = 4`. The rename runs BEFORE any meta read: an empty
+  `schema_version = 5`. The rename runs BEFORE any meta read: an empty
   meta table would bypass the never-a-silent-reindex guard and
   re-distill every session (rename-chitta-khosha G1 P0) —
   `legacy_meta_test.go` locks the order (gated `ALAYA_DRIVER=ladybug`,
-  fatal on an open failure).
+  fatal on an open failure). Before ALL of it, `effectiveVersionAtOpen`
+  reads the marker from every meta table that exists (the current one and
+  the legacy names — read-only) and refuses a database from a newer daemon
+  numerically: nothing is renamed, carried, created or written on it
+  (`ontology_test.go`, the raw v10 fixtures; knowledge-ontology G2c).
 - **The vector index ranks by `ORDER BY distance`** (`VectorSearch`):
   `QUERY_VECTOR_INDEX` returns rows in insertion order with correct
   distances — without the sort the vector lane ranked by insertion

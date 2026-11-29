@@ -22,6 +22,7 @@ type fakeOntology struct {
 	types     map[string]domain.OntologyType
 	proposals map[string][]domain.TypeProposal
 	decided   []string
+	refuse    map[string]string // id → typed refusal code (the registry's own checks)
 }
 
 func (f *fakeOntology) ListTypes(ctx context.Context, kind, status string, limit int, cursor string) (domain.OntologyTypePage, error) {
@@ -55,6 +56,9 @@ func (f *fakeOntology) Decide(ctx context.Context, id string, decision domain.On
 	}
 	if t.Origin == domain.OriginSeed && decision == domain.DecisionRetire {
 		return domain.OntologyType{}, &fakeRefusal{code: "protected_root"}
+	}
+	if code, ok := f.refuse[id]; ok {
+		return domain.OntologyType{}, &fakeRefusal{code: code}
 	}
 	f.decided = append(f.decided, id+":"+string(decision)+":"+decidedBy)
 	t.Revision++
@@ -203,5 +207,33 @@ func TestKnowledgeTypesDecisionOnAnExposedBindWithoutAToken(t *testing.T) {
 	}
 	if r.JSON403 == nil || r.JSON403.Code != "token_required" || !strings.Contains(r.JSON403.Message, "api_token") {
 		t.Fatalf("the contract's 403 (token_required) through the generated client: %+v (%d)", r.JSON403, r.StatusCode())
+	}
+}
+
+// The registry's acceptance checks are the contract's typed 409s too
+// (G2c P1-4): ancestor_not_accepted and name_collision through the
+// generated client.
+func TestKnowledgeTypesAcceptanceBlockersAreTyped409s(t *testing.T) {
+	ctx := context.Background()
+	srv := &Server{version: "test"}
+	srv.SetOntologyService(&fakeOntology{types: map[string]domain.OntologyType{
+		"entity:modal_editor": {ID: "entity:modal_editor", Revision: 2, Status: domain.TypeRetired},
+		"entity:org":          {ID: "entity:org", Revision: 1, Status: domain.TypeRetired},
+	}, refuse: map[string]string{"entity:modal_editor": "ancestor_not_accepted", "entity:org": "name_collision"}})
+	hs := httptest.NewServer(srv.Routes())
+	t.Cleanup(hs.Close)
+	client, err := c.NewClientWithResponses(hs.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]c.KnowledgeTypeConflictCode{"entity:modal_editor": c.AncestorNotAccepted, "entity:org": c.NameCollision} {
+		rev := int64(1)
+		if id == "entity:modal_editor" {
+			rev = 2
+		}
+		r, err := client.DecideKnowledgeTypeWithResponse(ctx, id, c.KnowledgeTypeDecision{ExpectedRevision: rev, Action: c.KnowledgeTypeDecisionAction("accept")})
+		if err != nil || r.JSON409 == nil || r.JSON409.Code != want || r.JSON409.Message == "" {
+			t.Fatalf("%s: the typed 409 %s through the generated client: %+v (%d) %v", id, want, r.JSON409, r.StatusCode(), err)
+		}
 	}
 }

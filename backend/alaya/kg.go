@@ -233,17 +233,25 @@ func (s *System) UpsertEntity(ctx context.Context, req domain.EntityUpsert) (dom
 	if err != nil {
 		return domain.Entity{}, err
 	}
+	upsert := domain.EntityUpsert{Name: req.Name, Aliases: req.Aliases, Confidence: req.Confidence}
 	if existing, found, err := drv.ResolveEntity(ctx, req.Name); err != nil {
 		return domain.Entity{}, err
-	} else if found && existing.OntologyType != "" {
-		if cur, ok, err := drv.ResolveOntologyType(ctx, domain.KindEntity, string(existing.OntologyType)); err != nil {
-			return domain.Entity{}, err
-		} else if ok {
-			named = s.refine(ctx, drv, cur, named)
+	} else if found {
+		// the reference resolved (by id, name or alias): the row's id and
+		// canonical name go to the driver, so the upsert bumps THAT row —
+		// never a duplicate under the reference's spelling (G2c P1-5)
+		upsert.ID, upsert.Name = existing.ID, existing.Name
+		if existing.OntologyType != "" {
+			if cur, ok, err := drv.ResolveOntologyType(ctx, domain.KindEntity, string(existing.OntologyType)); err != nil {
+				return domain.Entity{}, err
+			} else if ok {
+				named = s.refine(ctx, drv, cur, named)
+			}
 		}
 	}
 	root := s.rootOfLocked(ctx, drv, named)
-	return drv.UpsertEntityByName(ctx, req.Name, root, domain.EntityType(named.Key), req.Aliases, req.Confidence, time.Now().UTC())
+	upsert.Type, upsert.OntologyType = root, domain.EntityType(named.Key)
+	return drv.UpsertEntity(ctx, upsert)
 }
 
 func validRelType(t string) bool {

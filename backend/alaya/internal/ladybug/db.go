@@ -150,6 +150,19 @@ func (d *Driver) loadNativeExtensions() error {
 // configured dimension over the recorded one and re-distill every
 // session (G1 P0).
 func (d *Driver) initSchema(embeddingDim int) error {
+	// A database from a NEWER daemon is refused HERE — before the legacy meta
+	// rename/carry (which merges rows and drops tables), any schema DDL, the
+	// dimension write or the ontology step — numerically ("10" must not sort
+	// below "5"); the marker is read from EVERY meta table that exists (a
+	// pre-rename database keeps it under its legacy name); an unparseable
+	// marker reads as the oldest (G2 P1-6, G2c P1-1).
+	ver, hasVer, err := d.effectiveVersionAtOpen()
+	if err != nil {
+		return err
+	}
+	if hasVer && schemaNumber(ver) > schemaNumber(schemaVersion) {
+		return domain.NewAlayaError(domain.ErrUnavailable, "database is at schema version %s, newer than this daemon's %s", ver, schemaVersion)
+	}
 	legacyTable, legacy, err := d.legacyMeta()
 	if err != nil {
 		return err
@@ -158,16 +171,6 @@ func (d *Driver) initSchema(embeddingDim int) error {
 		if err := d.renameLegacyMeta(context.Background(), legacyTable, legacy); err != nil {
 			return err
 		}
-	}
-	// A database from a NEWER daemon is refused HERE, before any schema DDL,
-	// the dimension write or the ontology step — numerically ("10" must not
-	// sort below "5"); an unparseable marker reads as the oldest (G2 P1-6).
-	ver, hasVer, err := d.versionAtOpen()
-	if err != nil {
-		return err
-	}
-	if hasVer && schemaNumber(ver) > schemaNumber(schemaVersion) {
-		return domain.NewAlayaError(domain.ErrUnavailable, "database is at schema version %s, newer than this daemon's %s", ver, schemaVersion)
 	}
 	schema, err := schemaFS.ReadFile("schema.cypher")
 	if err != nil {
@@ -760,31 +763,41 @@ func (d *Driver) DebugQuery(cypher string, args map[string]any) ([]map[string]an
 	return d.queryRows(context.Background(), cypher, args)
 }
 
-// versionAtOpen reads the recorded schema version before any schema step;
-// a database without the meta table yet has no version (a fresh one).
-func (d *Driver) versionAtOpen() (string, bool, error) {
-	res, err := d.conn.Query(`MATCH (m:AlayaMeta {key: 'schema_version'}) RETURN m.value AS value`)
-	if err != nil {
-		if strings.Contains(err.Error(), "does not exist") {
-			return "", false, nil
+// effectiveVersionAtOpen reads the recorded schema version before any
+// schema step, from the current meta table and every legacy one that
+// still exists (the highest wins — a newer daemon's marker is never
+// hidden behind an older table); no table means no version (a fresh
+// database). Read-only.
+func (d *Driver) effectiveVersionAtOpen() (string, bool, error) {
+	best, found := "", false
+	for _, table := range append([]string{metaTable}, legacyTables...) {
+		res, err := d.conn.Query(fmt.Sprintf(`MATCH (m:%s {key: 'schema_version'}) RETURN m.value AS value`, table))
+		if err != nil {
+			if strings.Contains(err.Error(), "does not exist") {
+				continue
+			}
+			return "", false, domain.NewAlayaError(domain.ErrUnavailable, "version read: %v", err)
 		}
-		return "", false, domain.NewAlayaError(domain.ErrUnavailable, "version read: %v", err)
+		for res.HasNext() {
+			tuple, err := res.Next()
+			if err != nil {
+				res.Close()
+				return "", false, domain.NewAlayaError(domain.ErrUnavailable, "version next: %v", err)
+			}
+			v, err := tuple.GetAsMap()
+			tuple.Close()
+			if err != nil {
+				res.Close()
+				return "", false, domain.NewAlayaError(domain.ErrUnavailable, "version map: %v", err)
+			}
+			s, _ := v["value"].(string)
+			if !found || schemaNumber(s) > schemaNumber(best) {
+				best, found = s, true
+			}
+		}
+		res.Close()
 	}
-	defer res.Close()
-	if !res.HasNext() {
-		return "", false, nil
-	}
-	tuple, err := res.Next()
-	if err != nil {
-		return "", false, domain.NewAlayaError(domain.ErrUnavailable, "version next: %v", err)
-	}
-	defer tuple.Close()
-	v, err := tuple.GetAsMap()
-	if err != nil {
-		return "", false, domain.NewAlayaError(domain.ErrUnavailable, "version map: %v", err)
-	}
-	s, _ := v["value"].(string)
-	return s, true, nil
+	return best, found, nil
 }
 
 // schemaNumber is the version marker as a number (an unparseable marker

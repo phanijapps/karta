@@ -190,6 +190,14 @@ func (s *System) prepareDistillationLocked(ctx context.Context, session string, 
 			continue
 		}
 		seen[norm] = true
+		// the omitted entity under ANOTHER spelling (an alias, an id): the
+		// row is neither bumped nor re-typed by this batch (G2c P1-3)
+		if ex, found, err := drv.ResolveEntity(ctx, e.Name); err != nil {
+			return batch, nil, nil, err
+		} else if found && omittedIDs[ex.ID] {
+			report["entity "+e.Name] = proposalOutcome{Refusal: "skipped: it names an entity omitted from this batch"}
+			continue
+		}
 		t := usable[e.Name]
 		upsert := domain.EntityUpsert{Name: e.Name, Type: s.rootOfLocked(ctx, drv, t), OntologyType: domain.EntityType(t.Key), Aliases: e.Aliases, Confidence: e.Confidence}
 		if existing, found, err := drv.ResolveEntity(ctx, norm); err != nil {
@@ -244,7 +252,7 @@ func (s *System) prepareDistillationLocked(ctx context.Context, session string, 
 			return batch, nil, nil, err
 		}
 		switch {
-		case omitted[r.From] || omitted[r.To]:
+		case omitted[r.From] || omitted[r.To] || omittedIDs[from] || omittedIDs[to]: // by the declared name or by the resolved id (an alias, an id)
 			report["relationship "+r.From+"->"+r.To+" ("+r.Type+")"] = proposalOutcome{Refusal: "skipped: an endpoint is omitted from this batch (its proposed type was refused with no accepted ancestor)"}
 		case !validRelType(r.Type):
 			report["relationship "+r.From+"->"+r.To+" ("+r.Type+")"] = proposalOutcome{Refusal: "skipped: " + r.Type + " is not a snake_case verb"}
@@ -287,8 +295,8 @@ func (s *System) proposalAccount(x DistillationExtraction, report proposalReport
 	}
 	sort.Strings(lines)
 	sort.Strings(rest)
-	if len(x.ProposedTypes) > domain.MaxProposalsPerSession {
-		rest = append(rest, fmt.Sprintf("proposed_types: %d dropped (the cap is %d per session)", len(x.ProposedTypes)-domain.MaxProposalsPerSession, domain.MaxProposalsPerSession))
+	if n := s.cappedProposals(report); n > 0 { // distinct entries actually refused (duplicates never counted)
+		rest = append(rest, fmt.Sprintf("proposed_types: %d dropped (the cap is %d per session)", n, domain.MaxProposalsPerSession))
 	}
 	return append(lines, rest...)
 }
@@ -424,4 +432,15 @@ func obsID(op *domain.ObservationOp) string {
 		return op.Create.ID
 	}
 	return op.MergeID
+}
+
+// cappedProposals counts the distinct proposals the cap refused.
+func (s *System) cappedProposals(report proposalReport) int {
+	n := 0
+	for _, out := range report {
+		if strings.Contains(out.Refusal, "beyond the cap of") {
+			n++
+		}
+	}
+	return n
 }

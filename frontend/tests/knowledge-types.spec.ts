@@ -126,9 +126,25 @@ test('@scenario:knowledge.types a malformed answer is never shown as success', a
       ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) })
       : route.fallback(),
   );
+  // an ID-only 200 is still not a type row
+  await page.route((url) => url.pathname.startsWith('/api/knowledge/types/') && url.pathname !== '/api/knowledge/types', (route) =>
+    route.request().method() === 'PATCH'
+      ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'entity:editor' }) })
+      : route.fallback(),
+  );
   await card.getByRole('button', { name: 'Accept', exact: true }).first().click();
   await card.getByRole('button', { name: 'Confirm' }).click();
-  await expect(card.getByRole('alert')).toContainText("the daemon's answer was not a type");
+  await expect(card.getByRole('alert')).toContainText("the daemon's answer was not the type decided on");
+  await expect(card.getByRole('status')).toHaveCount(0);
+  await page.unrouteAll({ behavior: 'wait' });
+  await page.route((url) => url.pathname.startsWith('/api/knowledge/types/') && url.pathname !== '/api/knowledge/types', (route) =>
+    route.request().method() === 'PATCH'
+      ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) })
+      : route.fallback(),
+  );
+  await card.getByRole('button', { name: 'Accept', exact: true }).first().click();
+  await card.getByRole('button', { name: 'Confirm' }).click();
+  await expect(card.getByRole('alert')).toContainText("the daemon's answer was not the type decided on");
   await expect(card.getByRole('status')).toHaveCount(0);
   await page.unrouteAll({ behavior: 'wait' });
   await page.route((url) => url.pathname.startsWith('/api/knowledge/types/') && url.pathname !== '/api/knowledge/types', (route) =>

@@ -262,3 +262,45 @@ func TestLegacyDirectoryRenamedThenOpened(t *testing.T) {
 		t.Fatalf("the legacy directory must be gone: %v", err)
 	}
 }
+
+// A database from a NEWER daemon keeps its marker under the legacy table
+// name: the refusal reads it THERE, before the rename/carry — the table
+// and its rows stay untouched, nothing is created (knowledge-ontology
+// G2c P1-1).
+func TestNewerSchemaUnderALegacyNameIsRefusedUntouched(t *testing.T) {
+	requireLadybug(t)
+	dir := t.TempDir()
+	raw, err := openDriver(dir, 384, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		"CREATE NODE TABLE KhoshaMeta(key STRING PRIMARY KEY, value STRING)",
+		"CREATE (:KhoshaMeta {key: 'schema_version', value: '10'})",
+		`CREATE (:KhoshaMeta {key: 'distilled:s1', value: '{"attempts":0,"dead":false}'})`,
+	} {
+		if err := raw.queryDirect(stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = raw.Close()
+	if d, err := Open(dir, 384); err == nil || !strings.Contains(err.Error(), "newer than this daemon's") {
+		t.Fatalf("a newer schema under a legacy meta name is refused: %v", err)
+	} else {
+		_ = d
+	}
+	raw, err = openDriver(dir, 384, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = raw.Close() }()
+	if n, err := raw.countRaw("MATCH (m:KhoshaMeta) RETURN count(m) AS n"); err != nil || n != 2 {
+		t.Fatalf("the legacy table and its rows are untouched: %d %v", n, err)
+	}
+	if err := raw.queryDirect("MATCH (m:AlayaMeta) RETURN count(m)"); err == nil || !strings.Contains(err.Error(), "does not exist") {
+		t.Fatalf("no rename, no carry before the refusal: %v", err)
+	}
+	if err := raw.queryDirect("MATCH (m:Memory) RETURN count(m)"); err == nil || !strings.Contains(err.Error(), "does not exist") {
+		t.Fatalf("no schema DDL before the refusal: %v", err)
+	}
+}

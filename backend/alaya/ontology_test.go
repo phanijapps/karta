@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"zbot/backend/internal/domain"
 )
@@ -288,8 +290,9 @@ func TestReacceptanceKeepsTheHierarchy(t *testing.T) {
 	_, _ = s.DecideOntologyType(ctx, "entity:editor", domain.DecisionRetire, lookup(s, "entity:editor").Revision, "test")
 	// the child cannot come back while its parent is retired
 	_, err := s.DecideOntologyType(ctx, "entity:modal_editor", domain.DecisionAccept, lookup(s, "entity:modal_editor").Revision, "test")
-	if err == nil || !strings.Contains(err.Error(), "ancestor entity:editor is not accepted") {
-		t.Fatalf("a child of a retired parent is refused: %v", err)
+	var rr *OntologyRefusal
+	if !errors.As(err, &rr) || rr.Code != ReasonAncestorNotAccepted || !strings.Contains(err.Error(), "ancestor entity:editor is not accepted") {
+		t.Fatalf("a child of a retired parent is refused with the typed code: %v", err)
 	}
 	// the parent comes back first, then the child
 	if _, err := s.DecideOntologyType(ctx, "entity:editor", domain.DecisionAccept, lookup(s, "entity:editor").Revision, "test"); err != nil {
@@ -306,8 +309,20 @@ func TestReacceptanceKeepsTheHierarchy(t *testing.T) {
 	if err := s.store.SetOntologyStatus(ctx, "entity:org", domain.TypeRetired, domain.OriginLegacy, ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.DecideOntologyType(ctx, "entity:org", domain.DecisionAccept, lookup(s, "entity:org").Revision, "test"); err == nil || !strings.Contains(err.Error(), "already the key or alias of accepted entity:organization") {
-		t.Fatalf("an alias collision with a seed is refused: %v", err)
+	rr = nil
+	if _, err := s.DecideOntologyType(ctx, "entity:org", domain.DecisionAccept, lookup(s, "entity:org").Revision, "test"); !errors.As(err, &rr) || rr.Code != ReasonNameCollision || !strings.Contains(err.Error(), "already the key or alias of accepted entity:organization") {
+		t.Fatalf("an alias collision with a seed is refused with the typed code: %v", err)
+	}
+	// the collision check covers the KEY as the resolver sees it: a legacy row
+	// whose key IS the seed alias (normalized) is refused the same way
+	if err := s.store.InsertProposedType(ctx, domain.OntologyType{ID: "entity:ORG", Kind: domain.KindEntity, Key: "ORG", Definition: "x", ParentKey: "other"}); err != nil {
+		t.Log("the store normalizes keys (ORG → org exists already): ", err)
+	} else {
+		_ = s.store.SetOntologyStatus(ctx, "entity:ORG", domain.TypeRetired, domain.OriginLegacy, "")
+		rr = nil
+		if _, err := s.DecideOntologyType(ctx, "entity:ORG", domain.DecisionAccept, 2, "test"); !errors.As(err, &rr) || rr.Code != ReasonNameCollision {
+			t.Fatalf("a key colliding after normalization is refused: %v", err)
+		}
 	}
 	if ty := lookup(s, "entity:org"); ty.Status != domain.TypeRetired {
 		t.Fatalf("nothing changed: %+v", ty)
@@ -442,4 +457,57 @@ func decodeTypesPage(t *testing.T, raw json.RawMessage) domain.OntologyTypePage 
 		t.Fatalf("page: %v", err)
 	}
 	return p
+}
+
+// G2c P2: equal timestamps break ties by session id — a total order.
+func TestProposalOrderIsTotal(t *testing.T) {
+	if os.Getenv("ALAYA_DRIVER") == "ladybug" {
+		t.Skip("equal stamps are injected in the fake's rows; the real driver's ORDER BY created_at, session_id is the same total order")
+	}
+	s := newTestSystem(t)
+	ctx := context.Background()
+	p := ProposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"}
+	applyProps(s, "sess-b", p)
+	applyProps(s, "sess-a", p)
+	f := s.store.(*fakeDriver)
+	f.mu.Lock()
+	for _, pr := range f.ontologyLocked().proposals { // the same stamp for both
+		pr.CreatedAt = time.Unix(0, 0).UTC()
+	}
+	f.mu.Unlock()
+	_, props, _ := s.GetOntologyType(ctx, "entity:editor")
+	if len(props) != 2 || !strings.HasPrefix(props[0].SessionID, "sess-a") || !strings.HasPrefix(props[1].SessionID, "sess-b") { // session ids carry a run suffix; the order is lexical on the whole id
+		t.Fatalf("ordered by session id at an equal stamp: %+v", props)
+	}
+}
+
+// G2c P1-5: a typed upsert by the row's ID, or by an alias, bumps THAT row
+// — the stored id comes back and no duplicate is created (the driver looks
+// the resolved reference up first).
+func TestTypedUpsertByIDOrAliasBumpsTheRow(t *testing.T) {
+	s := newTestSystem(t)
+	ctx := context.Background()
+	if _, err := s.UpsertEntity(ctx, domain.EntityUpsert{Name: "PostgreSQL", Type: "tool", Aliases: []string{"postgres"}}); err != nil {
+		t.Fatal(err)
+	}
+	pg, _, _ := s.store.ResolveEntity(ctx, "postgres")
+	if pg.ID == "" {
+		t.Fatal("the alias resolves")
+	}
+	for _, ref := range []string{pg.ID, "postgres", "POSTGRESQL"} {
+		e, err := s.UpsertEntity(ctx, domain.EntityUpsert{Name: ref, Type: "tool"})
+		if err != nil {
+			t.Fatalf("%s: %v", ref, err)
+		}
+		if e.ID != pg.ID || e.MentionCount < 2 {
+			t.Fatalf("%s: the same row is bumped: %+v", ref, e)
+		}
+	}
+	page, err := s.store.SearchEntities(ctx, domain.EntitySearchRequest{Prefix: "post", Limit: 10})
+	if err != nil || len(page.Items) != 1 {
+		t.Fatalf("no duplicate under the id or alias spelling: %v %+v", err, page.Items)
+	}
+	if page, err := s.store.SearchEntities(ctx, domain.EntitySearchRequest{Prefix: pg.ID, Limit: 10}); err != nil || len(page.Items) != 0 {
+		t.Fatalf("the id is not a name: %v %+v", err, page.Items)
+	}
 }

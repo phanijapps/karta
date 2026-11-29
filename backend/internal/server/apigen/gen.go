@@ -386,10 +386,12 @@ func (e IntentAnalysisTestResultWindowSource) Valid() bool {
 
 // Defines values for KnowledgeTypeConflictCode.
 const (
-	AcceptedLimit KnowledgeTypeConflictCode = "accepted_limit"
-	LiveChildren  KnowledgeTypeConflictCode = "live_children"
-	ProtectedRoot KnowledgeTypeConflictCode = "protected_root"
-	StaleRevision KnowledgeTypeConflictCode = "stale_revision"
+	AcceptedLimit       KnowledgeTypeConflictCode = "accepted_limit"
+	AncestorNotAccepted KnowledgeTypeConflictCode = "ancestor_not_accepted"
+	LiveChildren        KnowledgeTypeConflictCode = "live_children"
+	NameCollision       KnowledgeTypeConflictCode = "name_collision"
+	ProtectedRoot       KnowledgeTypeConflictCode = "protected_root"
+	StaleRevision       KnowledgeTypeConflictCode = "stale_revision"
 )
 
 // Valid indicates whether the value is a known member of the KnowledgeTypeConflictCode enum.
@@ -397,7 +399,11 @@ func (e KnowledgeTypeConflictCode) Valid() bool {
 	switch e {
 	case AcceptedLimit:
 		return true
+	case AncestorNotAccepted:
+		return true
 	case LiveChildren:
+		return true
+	case NameCollision:
 		return true
 	case ProtectedRoot:
 		return true

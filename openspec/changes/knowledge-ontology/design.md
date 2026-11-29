@@ -140,12 +140,15 @@ clean code, explainable is important", 2026-11-30)
   storage path over the driver's locked helpers (G1 P1-5): the service
   takes `s.mu` once, revalidates the live registry state and the success
   marker INSIDE the transaction, and writes in order — the votes, the
-  entity upserts (typed against the registry, mentions resolvable since
+  entity upserts (typed against the registry — every assignment, new rows
+  too, rechecked AFTER the batch's own promotions, so a batch prepared
+  before a retirement is refused at commit; mentions resolvable since
   entities precede observations), the observations (prepared and
   persisted through the same transaction; `ApplyObservations` is not
   nested), the relationships, the success marker through a locked
   write — then commits. Never the public seams inside the transaction
-  (they relock). `s.mu` is held through preparation AND the driver
+  (they relock); preparation reads the marker through the driver-locking
+  `Distilled` (the transaction rechecks through `DistilledLocked`). `s.mu` is held through preparation AND the driver
   commit; the event is published after the unlock — no operator decision
   can move the registry between a batch's preparation and its commit
   (G2 P1-2). Observability: ONE logical `ApplyDistillation` operation,
@@ -160,7 +163,14 @@ clean code, explainable is important", 2026-11-30)
   omitted or skipped item (a relationship with an undeclared, malformed
   or self endpoint is skipped and reported; a fourth proposal is
   reported as excess) reaches the outcome's `Proposals` lines and the
-  worker's log (G2 P1-4/P1-5).
+  worker's log (G2 P1-4/P1-5). The proposal cap is enforced at ONE
+  boundary — the service: every proposal beyond the third is refused by
+  name with no vote written and its dependents omitted and reported (the
+  distiller passes the whole array through; the count is of distinct
+  entries refused). An omitted entity that already exists keeps its row
+  but receives no link from the batch — its mentions and relationships
+  are dropped and reported, under ANY spelling (the gate is the resolved
+  id; G2b, G2c).
 - **D-O10 Explainability surfaces.** The eighth tool
   `knowledge_schema` (read-only: `kind`, `status`, `limit`, `cursor`;
   returns id, key, name, definition, aliases, parent, status, support,
@@ -168,7 +178,12 @@ clean code, explainable is important", 2026-11-30)
   `GET /api/knowledge/types` (filters kind/status; the page envelope),
   `GET /api/knowledge/types/{id}`, and `PATCH /api/knowledge/types/{id}`
   with `expected_revision` and one action — `accept` (a proposal, or a
-  retired/legacy name after review) or
+  retired/legacy name after review — acceptance revalidates the registry
+  the decision would create: every ancestor of a non-root accepted
+  (`ancestor_not_accepted`), no key/name/alias collision with an accepted
+  type of the same kind, normalized as the resolver does
+  (`name_collision`; a verbatim legacy `org` cannot shadow the seed alias
+  `org`); typed 409s in the contract (G2b, G2c)) or
   `retire` (rename moves to slice 3); the contract's summary and
   description say so, and document the 403 (`token_required`) on an
   exposed bind without a token (G2b). The server takes a narrow
@@ -191,6 +206,12 @@ clean code, explainable is important", 2026-11-30)
   a count error refuses too); the card shows it (the detail's evidence
   lists it as "the registry") and the user decides (G2 P1-4). Quota
   usage is on the registry surface and in the card.
+- **Typed writes resolve the reference first (G2c P1-5).** The service
+  resolves an entity reference (id, name or alias) and hands the driver
+  the row's id and canonical name (`EntityUpsert.ID`); the shared locked
+  upsert looks that id up FIRST, then the normalized name — an upsert by
+  an alias or an id bumps the row, never a duplicate under the
+  reference's spelling.
 - **D-O11 Evaluation and rollout.** Order (G1 P1-9): contract/codegen →
   the versioned migration and its copy proof → the registry and typed
   writes → the transaction seam with rollback tests → the distiller
@@ -201,7 +222,12 @@ clean code, explainable is important", 2026-11-30)
   clone for the baseline, migrates, reopens twice, compares records,
   entities, relationships, contributions and markers, and fails if the
   fixture, the extensions, the version or the embedding dimension is
-  wrong. A database from a newer daemon is refused at open. The 32 s
+  wrong. A database from a newer daemon is refused at open — the marker
+  read from EVERY meta table that exists (a pre-rename database keeps it
+  under its legacy name) BEFORE the legacy rename/carry, the DDL or any
+  write: nothing is merged or dropped on a newer database (G2c P1-1); the
+  proof's digest is full-field and mutation-sensitive, and the v4 fixture
+  is the v4 SHAPE (registry tables and the column dropped). The 32 s
   budget holds: fake-driver policy tests, fake-model distiller tests,
   server handler tests and the governance fixtures run in it; the native
   migration fixtures and the real-driver rollback coverage under

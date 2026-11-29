@@ -383,6 +383,13 @@ func (f *fakeDriver) UpsertEntityByName(ctx context.Context, name string, root, 
 	return f.upsertEntityLocked(ctx, domain.EntityUpsert{Name: name, Type: root, OntologyType: ontologyType, Aliases: aliases, Confidence: confidence}, now)
 }
 
+// UpsertEntity is the service's typed upsert with a resolved reference.
+func (f *fakeDriver) UpsertEntity(ctx context.Context, e domain.EntityUpsert) (domain.Entity, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.upsertEntityLocked(ctx, e, time.Now().UTC())
+}
+
 func (f *fakeDriver) ResolveEntity(ctx context.Context, ref string) (domain.Entity, bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

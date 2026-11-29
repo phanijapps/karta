@@ -238,29 +238,13 @@ func (f *fakeDriver) upsertEntityLocked(ctx context.Context, e domain.EntityUpse
 		precise = root
 	}
 	norm := textutil.NormalizeText(e.Name)
+	if e.ID != "" { // the resolved reference first (G2c P1-5)
+		if ex, ok := f.entities[e.ID]; ok {
+			return f.bumpEntityLocked(e, ex, precise, norm, now)
+		}
+	}
 	if id, ok := f.byNormalName[norm]; ok {
-		ex := f.entities[id]
-		if precise != ex.OntologyType { // a new assignment must be accepted NOW (the real driver's rule)
-			if _, found, err := f.resolveOntologyTypeLocked(domain.KindEntity, string(precise)); err != nil {
-				return domain.Entity{}, err
-			} else if !found {
-				return domain.Entity{}, domain.NewAlayaError(domain.ErrInvalidInput, "type %q is no longer accepted", precise)
-			}
-		}
-		cp := *ex // copy-on-write: the snapshot's pointer keeps the pre-batch value
-		for _, a := range e.Aliases {
-			if an := textutil.NormalizeText(a); an != "" && an != norm {
-				f.byNormalName[an] = id
-				cp.Aliases = appendUnique(cp.Aliases, an)
-			}
-		}
-		cp.MentionCount++
-		cp.LastMentionedAt = &now
-		if precise != cp.OntologyType {
-			cp.OntologyType = precise
-		}
-		f.entities[id] = &cp
-		return cp, nil
+		return f.bumpEntityLocked(e, f.entities[id], precise, norm, now)
 	}
 	// a NEW row's type must be accepted NOW (after this batch's promotions — G2b)
 	if _, found, err := f.resolveOntologyTypeLocked(domain.KindEntity, string(precise)); err != nil {
@@ -332,3 +316,29 @@ func (f *fakeDriver) connectRelationshipLocked(ctx context.Context, rel *domain.
 }
 
 func newRelID(from, to, typ string) string { return newID("rel") }
+
+// bumpEntityLocked is the existing-row branch of the typed upsert (the
+// real driver's rule: a new assignment must be accepted NOW).
+func (f *fakeDriver) bumpEntityLocked(e domain.EntityUpsert, ex *domain.Entity, precise domain.EntityType, norm string, now time.Time) (domain.Entity, error) {
+	if precise != ex.OntologyType {
+		if _, found, err := f.resolveOntologyTypeLocked(domain.KindEntity, string(precise)); err != nil {
+			return domain.Entity{}, err
+		} else if !found {
+			return domain.Entity{}, domain.NewAlayaError(domain.ErrInvalidInput, "type %q is no longer accepted", precise)
+		}
+	}
+	cp := *ex // copy-on-write: the snapshot's pointer keeps the pre-batch value
+	for _, a := range e.Aliases {
+		if an := textutil.NormalizeText(a); an != "" && an != norm && an != ex.NormalizedName {
+			f.byNormalName[an] = ex.ID
+			cp.Aliases = appendUnique(cp.Aliases, an)
+		}
+	}
+	cp.MentionCount++
+	cp.LastMentionedAt = &now
+	if precise != cp.OntologyType {
+		cp.OntologyType = precise
+	}
+	f.entities[ex.ID] = &cp
+	return cp, nil
+}

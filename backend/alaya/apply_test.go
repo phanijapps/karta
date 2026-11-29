@@ -392,19 +392,20 @@ func TestApplyDistillationSafeguards(t *testing.T) {
 	}
 	// G2b: an omitted entity that ALREADY exists keeps its row and gets no
 	// new link from the batch — its mention and relationship are dropped and reported
-	if _, err := s.ApplyDistillation(ctx, "sess-g", DistillationExtraction{Entities: []DistillationEntity{{Name: "Gizmo", Type: "tool"}}}, hostFor("sess-g")); err != nil {
+	if _, err := s.ApplyDistillation(ctx, "sess-g", DistillationExtraction{Entities: []DistillationEntity{{Name: "Gizmo", Type: "tool", Aliases: []string{"giz"}}}}, hostFor("sess-g")); err != nil {
 		t.Fatal(err)
 	}
 	gizmo, _, _ := s.storeSnapshot().ResolveEntity(ctx, "gizmo")
+	// the omitted entity appears under its ALIAS everywhere in this batch (G2c P1-3)
 	x = DistillationExtraction{ProposedTypes: []ProposedType{{Kind: "entity", Name: "widget", Definition: "A widget.", Parent: "software"}},
-		Entities:      []DistillationEntity{{Name: "Gizmo", Type: "widget"}, {Name: "Alice", Type: "person"}},
-		Observations:  []domain.Observation{{Kind: domain.MemoryKindFact, Content: "Alice uses the gizmo", Entities: []string{"Gizmo"}}},
-		Relationships: []DistillationRelationship{{From: "Alice", To: "Gizmo", Type: "uses"}}}
+		Entities:      []DistillationEntity{{Name: "Gizmo", Type: "widget"}, {Name: "giz", Type: "tool"}, {Name: "Alice", Type: "person"}},
+		Observations:  []domain.Observation{{Kind: domain.MemoryKindFact, Content: "Alice uses the giz", Entities: []string{"giz"}}},
+		Relationships: []DistillationRelationship{{From: "Alice", To: "giz", Type: "uses"}}}
 	out, err = s.ApplyDistillation(ctx, "sess-g2", x, hostFor("sess-g2"))
 	if err != nil {
 		t.Fatalf("the batch commits without the omitted entity's links: %v", err)
 	}
-	for _, want := range []string{"entity Gizmo: omitted", "an endpoint is omitted", "mention(s) of an entity omitted"} {
+	for _, want := range []string{"entity Gizmo: omitted", "entity giz: skipped: it names an entity omitted", "an endpoint is omitted", "mention(s) of an entity omitted"} {
 		if !hasLine(out.Proposals, want) {
 			t.Fatalf("the omitted entity's dropped links are reported (missing %q): %v", want, out.Proposals)
 		}
@@ -415,9 +416,12 @@ func TestApplyDistillationSafeguards(t *testing.T) {
 	if after, _, _ := s.storeSnapshot().ResolveEntity(ctx, "gizmo"); after.MentionCount != gizmo.MentionCount {
 		t.Fatalf("the omitted entity's row is untouched: %+v", after)
 	}
-	rec, _, _, _ := s.storeSnapshot().FindActiveByContent(ctx, "user", domain.MemoryKindFact, "alice uses the gizmo")
+	rec, _, _, _ := s.storeSnapshot().FindActiveByContent(ctx, "user", domain.MemoryKindFact, "alice uses the giz")
 	if rec.ID == "" || slices.Contains(rec.Entities, gizmo.ID) || len(rec.Entities) != 1 { // Alice stays linked; the omitted entity does not
 		t.Fatalf("the record links Alice but not the omitted entity: %+v (gizmo %s)", rec, gizmo.ID)
+	}
+	if after, _, _ := s.storeSnapshot().ResolveEntity(ctx, "gizmo"); after.MentionCount != gizmo.MentionCount || after.OntologyType != gizmo.OntologyType {
+		t.Fatalf("the alias spelling did not bump or re-type the omitted entity: %+v", after)
 	}
 }
 

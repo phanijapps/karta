@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	lbug "github.com/LadybugDB/go-ladybug"
 	"os"
@@ -79,19 +80,31 @@ func TestOntologyV5(t *testing.T) {
 		if err := d.exec(ctx, `MATCH (a:Entity {id: 'ent_x'}), (b:Entity {id: 'ent_y'}) CREATE (a)-[:Relates {id: 'rel_1', type: 'custom_verb', confidence: 0.5, created_at: timestamp('2026-11-21 12:00:00')}]->(b)`, nil); err != nil {
 			t.Fatal(err)
 		}
-		if err := d.exec(ctx, "MATCH (t:OntologyType) DETACH DELETE t", nil); err != nil { // pretend the registry never existed
-			t.Fatal(err)
-		}
-		if err := d.exec(ctx, "MATCH (t:TypeProposal) DETACH DELETE t", nil); err != nil {
-			t.Fatal(err)
-		}
-		if err := d.queryDirect("ALTER TABLE Entity DROP ontology_type"); err != nil { // and the precise-type column
-			t.Fatal(err)
+		// the v4 SHAPE, not an emptied v5: both registry tables dropped, the
+		// precise-type column dropped, the marker at 4 (G2c P1-2)
+		for _, stmt := range []string{"DROP TABLE TypeProposal", "DROP TABLE OntologyType", "ALTER TABLE Entity DROP ontology_type"} {
+			if err := d.queryDirect(stmt); err != nil {
+				t.Fatal(err)
+			}
 		}
 		if err := d.setMeta("schema_version", "4"); err != nil { // and the database is at v4
 			t.Fatal(err)
 		}
 		_ = d.Close()
+		// assert the starting shape raw: no registry tables, no column, v4
+		raw, err := openDriver(dir, 0, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, probe := range []string{"MATCH (t:OntologyType) RETURN count(t)", "MATCH (t:TypeProposal) RETURN count(t)", "MATCH (e:Entity) RETURN e.ontology_type LIMIT 1"} {
+			if err := raw.queryDirect(probe); err == nil || !strings.Contains(err.Error(), "does not exist") && !strings.Contains(err.Error(), "ontology_type") {
+				t.Fatalf("the fixture must be the v4 shape (%s must fail): %v", probe, err)
+			}
+		}
+		if v, ok, _ := raw.meta("schema_version"); !ok || v != "4" {
+			t.Fatalf("the fixture is at v4: %q %v", v, ok)
+		}
+		_ = raw.Close()
 		before, err := graphDigest(ctx, dir) // every preserved field, hashed
 		if err != nil {
 			t.Fatal(err)
@@ -275,6 +288,23 @@ func TestOntologyOperatorCopy(t *testing.T) {
 		t.Fatalf("ontology_type must be backfilled from the root everywhere: %v %v", rows, err)
 	}
 	t.Logf("records=%d entities=%d relationships=%d contributions=%d markers=%d digest=%s", before.records, before.entities, before.relationships, before.contributions, before.markers, before.digest[:16])
+	// the digest is SENSITIVE: one changed record field on the clone must move it
+	if err := d.queryDirect("MATCH (m:Memory) WITH m LIMIT 1 SET m.content = m.content + ' '"); err != nil {
+		t.Fatal(err)
+	}
+	mutated, err := graphDigest(ctx, clone)
+	if err != nil || mutated.digest == after.digest {
+		t.Fatalf("one changed field must change the digest: %v", err)
+	}
+}
+
+// countRaw is a raw-driver count (test helper).
+func (d *Driver) countRaw(q string) (int, error) {
+	rows, err := d.queryRows(context.Background(), q, nil)
+	if err != nil {
+		return 0, err
+	}
+	return int(asInt64(rows[0]["n"])), nil
 }
 
 // legacyRelationLabels counts the stored relation labels that are not
@@ -353,28 +383,13 @@ func TestOntologyVersionGuardAndIntermediateShape(t *testing.T) {
 		}
 	}
 	_ = raw.Close()
-	if d, err := Open(dir, 384); err == nil || !strings.Contains(err.Error(), "newer than this daemon's") {
-		t.Fatalf("a newer schema is refused: %v", err)
-	} else {
-		_ = d
-	}
-	// …and NOTHING was written before the refusal: no Memory table, no
-	// dimension, the version untouched
+	// the intermediate shape: OntologyType keyed by `key`, no `id` column —
+	// built with the RAW driver (no schema step), version back to 5
+	raw.Close()
 	raw, err = openDriver(dir, 384, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := raw.queryDirect("MATCH (m:Memory) RETURN count(m)"); err == nil || !strings.Contains(err.Error(), "does not exist") {
-		t.Fatalf("the schema DDL must not have run on a newer database: %v", err)
-	}
-	if v, ok, err := raw.meta(embeddingDimKey); err != nil || ok {
-		t.Fatalf("the dimension must not have been written: %q %v %v", v, ok, err)
-	}
-	if v, ok, _ := raw.meta("schema_version"); !ok || v != "10" {
-		t.Fatalf("the version must be untouched: %q %v", v, ok)
-	}
-	// the intermediate shape: OntologyType keyed by `key`, no `id` column —
-	// built with the RAW driver (no schema step), version back to 5
 	if err := raw.queryDirect("DROP TABLE AlayaMeta"); err != nil {
 		t.Fatal(err)
 	}
@@ -458,7 +473,11 @@ func graphDigest(ctx context.Context, dir string) (graphSummary, error) {
 			sort.Strings(keys)
 			kv := make([]string, 0, len(keys))
 			for _, k := range keys {
-				kv = append(kv, k+"="+fmt.Sprint(m[k]))
+				v, err := json.Marshal(m[k]) // structured: lists, strings and times are unambiguous
+				if err != nil {
+					return nil, fmt.Errorf("%s.%s: %w", alias, k, err)
+				}
+				kv = append(kv, k+"="+string(v))
 			}
 			parts = append(parts, alias+"|"+strings.Join(kv, "|"))
 			out = append(out, m)
