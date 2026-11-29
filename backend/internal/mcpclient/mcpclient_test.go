@@ -155,8 +155,10 @@ func TestProbeDualTransportIndependentResults(t *testing.T) {
 
 func TestProbeTypedFailures(t *testing.T) {
 	t.Parallel()
-	// 2s deadline: the timeout contract is identical, the wait is not.
-	prober := GoSDKProber{Deadline: 2 * time.Second}
+	// A short deadline AND a short straggler grace: the timeout contract
+	// is identical, the wait is not (the suite's budget — never a real
+	// product timer in a test).
+	prober := GoSDKProber{Deadline: 300 * time.Millisecond, StragglerGrace: 300 * time.Millisecond}
 	ctx := context.Background()
 
 	// Missing stdio binary (absolute path) → spawn_failed.
@@ -212,7 +214,7 @@ func TestProbeTypedFailures(t *testing.T) {
 	if r := res.Results[0]; r.Status != StatusFailed || r.Failure.Reason != ReasonTimeout {
 		t.Fatalf("want timeout, got %+v", r)
 	}
-	if elapsed := time.Since(start); elapsed > 4*time.Second+500*time.Millisecond { // deadline + stragglerGrace(2s) + slack
+	if elapsed := time.Since(start); elapsed > prober.Deadline+prober.StragglerGrace+500*time.Millisecond { // deadline + grace + slack
 		t.Fatalf("probe not deadline-bounded: %s", elapsed)
 	}
 }
@@ -229,12 +231,13 @@ func TestProbeHangingStdioBounded(t *testing.T) {
 		t.Skip("no sleep binary")
 	}
 	start := time.Now()
-	res := GoSDKProber{Deadline: 1 * time.Second}.Test(context.Background(),
+	sleepProber := GoSDKProber{Deadline: 300 * time.Millisecond, StragglerGrace: 300 * time.Millisecond}
+	res := sleepProber.Test(context.Background(),
 		registry.MCPSpec{Command: sleep, Args: []string{"30"}})
 	if r := res.Results[0]; r.Status != StatusFailed || r.Failure.Reason != ReasonTimeout {
 		t.Fatalf("want timeout, got %+v", r)
 	}
-	if time.Since(start) > 3*time.Second+500*time.Millisecond { // 1s deadline + grace + slack
+	if time.Since(start) > sleepProber.Deadline+sleepProber.StragglerGrace+500*time.Millisecond { // deadline + grace + slack
 		t.Fatalf("probe not bounded: %s", time.Since(start))
 	}
 }

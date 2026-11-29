@@ -84,6 +84,19 @@ type GoSDKProber struct {
 	// Deadline bounds the whole probe (all transports). Zero means
 	// DefaultDeadline. Tests shrink it.
 	Deadline time.Duration
+	// StragglerGrace is the slack beyond the Deadline before a probe
+	// that has not returned is abandoned. Zero means stragglerGrace.
+	// Tests shrink it with the Deadline so the suite never waits a real
+	// product timer (the budget gate — memory-recall-embeddings).
+	StragglerGrace time.Duration
+}
+
+// grace is the configured straggler grace, or the default.
+func (p GoSDKProber) grace() time.Duration {
+	if p.StragglerGrace > 0 {
+		return p.StragglerGrace
+	}
+	return stragglerGrace
 }
 
 // Test probes every declared transport of spec concurrently under one
@@ -132,7 +145,7 @@ func (p GoSDKProber) Test(ctx context.Context, spec registry.MCPSpec) ProbeResul
 
 	// Envelope: after deadline+grace, abandon stragglers.
 	abandon := make(chan struct{})
-	time.AfterFunc(deadline+stragglerGrace, func() { close(abandon) })
+	time.AfterFunc(deadline+p.grace(), func() { close(abandon) })
 
 	results := make([]TransportResult, len(order))
 	filled := 0
