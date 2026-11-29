@@ -26,3 +26,9 @@ extensions, transaction discipline).
   re-distill every session (rename-chitta-khosha G1 P0) —
   `legacy_meta_test.go` locks the order (gated `ALAYA_DRIVER=ladybug`,
   fatal on an open failure).
+- **The vector index ranks by `ORDER BY distance`** (`VectorSearch`):
+  `QUERY_VECTOR_INDEX` returns rows in insertion order with correct
+  distances — without the sort the vector lane ranked by insertion
+  (memory-recall-embeddings; `vector_index_test.go`). `FLOAT[E]` columns
+  read back as float32 — `asFloat` converts (zero before: MMR read
+  all-zero vectors).

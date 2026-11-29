@@ -144,3 +144,7 @@ mcpclient; never imports clients, engine, or UI code.
   `before_seq` (`store.Tail`; 0 = the last page) and answers a typed 400
   for both cursors. `writeMutationFailure` writes the contract's typed
   `ProviderMutationFailure` (the generated enum constants).
+- `/healthz` carries `memory.embeddings` when `SetMemoryStatus` has a
+  provider (memory-recall-embeddings D-E1): the producer, the contract's
+  closed reason codes, the model and the pending count; omitted otherwise
+  (an older daemon's shape).

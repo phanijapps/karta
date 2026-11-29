@@ -41,25 +41,49 @@ stays); the TUI; entity embeddings; ontology and distillation (slices 2–3).
   later change with a reindex.
 - **D-MR2 The reranker stays off.**
 - **D-MR3 Setup is explicit, never automatic.** The daemon never
-  downloads — not once, not on first run. `zbot daemon setup [--home]`
-  does it: it resolves the home the way `daemon start` does, reads the
-  configured `alaya.embedding.model` (config-file only, default
-  bge-small), builds the embedder once (the download), closes it, prints
-  the artifact path, its size and "restart the daemon". `task setup:alaya`
-  calls the same code (`go run ./cmd/zbot daemon setup`). A failure exits 1
-  with the cause; nothing is half-kept (see D-E3).
+  downloads — not once, not on first run. The setup lives in the daemon
+  binary — `zbotd --setup [--home]` (G1 P0: `cmd/zbot` may not import
+  alaya/config under rule 5.5b, and the CLI is contract-only by spec): it
+  resolves the home and loads the config exactly as the daemon's `run`
+  does, fetches two artifacts ONCE under the home, smoke-embeds, prints
+  paths and sizes, exits 1 with the cause on failure. `zbot daemon setup`
+  spawns it as an attached child with `daemon start`'s spec (`--home`,
+  `ZBOT_HOME`, `GO_TOKENIZER`) and returns its status; `task setup:alaya`
+  runs `go run ./cmd/zbotd --setup`. **The sources are what this network
+  actually serves** (G1 P1, found live): fastembed-go's own downloader
+  points at a bucket that no longer serves the models (fastembed-go
+  issue #14), `github.com/microsoft/onnxruntime` is unreachable, and the
+  PyPI/conda packages link the runtime statically into Python — so the
+  runtime comes from Microsoft's official **NuGet** package
+  `Microsoft.ML.OnnxRuntime/1.16.1` (≈112 MB, every platform inside;
+  SHA-256 pinned, the extracted linux-x64 library pinned too) and the
+  model from **Hugging Face** `BAAI/bge-small-en-v1.5` (its raw ONNX
+  export saved as fastembed's `model_optimized.onnx` plus the four
+  tokenizer/config files, each SHA-256 pinned).
 - **D-E1 The state rides health.** `Health.memory` is an optional object
   (`embeddings: {producer: "on"|"off", reason, model, pending}`) so an
-  older daemon still validates; the server takes a `MemoryStatus`
-  provider at construction (nil → the field is omitted, as in most tests).
-  `zbot daemon status` appends `memory embeddings <on|off> — <reason> ·
-  <pending> pending`; the web's runtime card shows the same and, when
-  off, the command to run. The TUI gets it in a later slice.
-- **D-E3 A complete cache.** `EmbedModelCacheWarm(model, cacheDir)` checks
-  the model's artifact directory (the same model→artifact map
-  `NewFastEmbedder` uses) for a non-empty `model.onnx`; a partial download
-  is cold. `zbot daemon setup` removes an incomplete artifact directory
-  before fetching (fastembed's own check is "directory exists").
+  older daemon still validates; `reason` is a CLOSED enum (`''`,
+  `cold_cache`, `init_failed`, `no_model`) — clients branch on the code
+  and phrase the human hint themselves (G1 P1); the server takes the
+  provider through a setter (`SetMemoryStatus`, the file's convention;
+  nil → omitted, as in most tests); the pending count is memoized for
+  5 s in the composition root (time-based expiry, the last value after
+  an error). `zbot daemon status` appends `memory embeddings <on (model)
+  · N pending | off — <code>; <hint>>`; Settings → Advanced gets a NEW
+  card ("Semantic recall") rather than swapping an enumerated preview
+  row (G1 P2); the TUI gets it in a later slice. The contract's minor
+  version bumps (0.2.0 → 0.3.0).
+- **D-E3 A complete cache — the files the library OPENS.** fastembed-go
+  builds its session from `model_optimized.onnx` and the tokenizer from
+  `tokenizer.json`, `config.json`, `tokenizer_config.json`,
+  `special_tokens_map.json` (G1 P0: `model.onnx` is a file it never
+  opens). `EmbedModelCacheWarm` requires all five, non-empty. `FetchModel`
+  downloads into a staging directory inside the cache, verifies each
+  digest, smoke-embeds through the staged copy, and only then moves the
+  artifact into place — so "directory present" implies "complete and
+  working", the invariant fastembed assumes. The daemon's own gate adds a
+  smoke embedding after construction: a corrupt artifact is
+  `init_failed`, never a false `on`.
 - **D-E4 The backfill drains.** `StartEmbedWorker` runs the first tick at
   once; a tick that returned a full batch is followed by the next tick
   immediately (a bounded drain: at most 64 consecutive ticks, then the
@@ -67,33 +91,61 @@ stays); the TUI; entity embeddings; ontology and distillation (slices 2–3).
   (one ONNX call per tick; fastembed's internal batch is 16). `pending` is
   a count query (`MATCH (m:Memory) WHERE m.embedding IS NULL`), cached for
   health at most 5 s.
-- **D-E5 The shutdown handshake.** The worker registers with a
-  `sync.WaitGroup`; `Close` closes the stop channel and WAITS before it
-  nils and closes the driver; the tick takes the driver under `s.mu` (a
-  snapshot) and checks a `closed` flag; `SetEmbedder`/`SetReranker` write
-  under `s.mu`, recall reads under it. A `-race` test closes the system
-  mid-tick.
-- **D-E6 The harness tells the truth.** (a) Real mode: when
-  `EmbedModelCacheWarm` holds for the resolved home, `TestGoldenFloors`
-  uses `alaya.NewFastEmbedder` — the real model, offline; (b) the
-  fixtures gain `vector_cases` — paraphrase/synonym queries with NO token
-  overlap with the expected records (BM25 cannot find them) — with their
-  own floors, asserted only in real mode; (c) in fake mode they are
-  reported "not evaluated (cold cache)"; (d)
-  `ALAYA_RECALL_REQUIRE_REAL=1` (task `test:alaya:recall:real`) makes a
-  cold cache a FAILURE; (e) `TestGoldenFloorsAreVectorInsensitive`
-  becomes `TestVectorFixturesDiscriminate`: in real mode a garbage
-  embedder FAILS the vector floors (the negative proof), in fake mode the
-  test is skipped with the reason.
+- **D-E5 The shutdown handshake.** `Close` nils the store and sets
+  `closed` first (a new tick stops at its snapshot), then stops the
+  worker and WAITS for the batch in flight while the driver is still
+  open (its last write succeeds), then closes the driver; `SetEmbedder`/
+  `SetReranker` write under `s.mu`, recall reads under it. The
+  embedder's MODEL is deliberately NOT closed at shutdown (G1 P1): a
+  recall's `EmbedQuery` may be in flight on another goroutine and the
+  runtime's `DestroyEnvironment` unloads the shared library under live
+  sessions — process exit reclaims it; only a single-threaded owner (the
+  setup step, the harness) closes an embedder. A `-race` test closes
+  the system mid-tick. A batch the model rejects is embedded one by one
+  so a poison record never stalls the drain (G1 P2).
+- **D-E6 The harness tells the truth.** (a) Real mode is OPT-IN BY THE
+  TASK, never by cache presence (G1 P1: the plain `go test ./...` is the
+  budget gate and an ONNX session is built per call): `ALAYA_RECALL_REAL=1`
+  (`task test:alaya:recall:real`) runs the real model under the home and
+  ENFORCES the vector floors, failing when the cache or the runtime is
+  missing; `task test:alaya:recall` and the plain run stay on the fake
+  and report the vector cases as not evaluated. (b) `vector_cases` are
+  paraphrases with NO Porter-stem overlap with their expected records
+  (calibrated against the real model: six queries, floor 0.5 each, the
+  real model scores nDCG@10 0.938). (c) ONE real embedder per test
+  process (`sync.Once`), never closed, and real-mode tests are not
+  parallel with each other (the runtime's environment is a process-wide
+  global). (d) The F-30 characterization becomes a negative proof:
+  `TestVectorFixturesDiscriminate` — a garbage embedder FAILS the vector
+  floors when enforced; the fake reports them as not evaluated.
+- **D-E8 Two lane defects the real model exposed, fixed at the source.**
+  (1) LadybugDB's `QUERY_VECTOR_INDEX` returns rows in INSERTION order
+  with correct distances and the driver assumed sorted output — the
+  vector lane had ranked by insertion since it was built (F-30's real
+  cause); `VectorSearch` orders by distance and sorts again. (2) MMR
+  replaced the fused relevance with the raw cosine to a second query
+  embedding, on a different scale (cosines ~0.6 vs fused ~0.03), so with
+  real vectors the diversity term swamped relevance and the fused best
+  was not first; MMR now uses the fused score normalized to the
+  candidates' best as relevance and the embeddings for diversity only.
+  Also `FLOAT[E]` columns read back as float32 and `asFloat` returned 0
+  for them — MMR had been running on all-zero vectors. The core floors
+  were calibrated against that broken lane: "deploy steps" 0.7 → 0.5
+  (the real model ranks it first); the fake-mode pin 0.82 → 0.80; the
+  real model's core nDCG@10 is 0.877 (was 0.829).
 - **D-E7 Nothing changes for the agent.** No tool, prompt or event changes;
   the producer is a background job (its log line at start becomes
   "active" with the model and the pending count).
 
 ## Risks
 
-- The real-mode harness depends on the operator's warm cache; elsewhere it
-  is skipped loudly — the strict task exists for the warm machine, and
-  `task verify` does not run the harness (unchanged).
+- The real-mode harness runs only where `zbot daemon setup` has run; the
+  strict task fails closed elsewhere. The plain `go test ./...` (the
+  budget gate) never loads the model (opt-in by env).
+- The runtime package is ≈112 MB (every platform's binary) — the price
+  of an official, digest-pinned source this network can reach; the
+  macOS library digests are not recorded yet (the package digest covers
+  them).
 - The first drain embeds the whole store (1,049 records ≈ 33 ticks; ONNX
   on CPU ≈ tens of ms per passage → seconds to a minute); recall during
   the drain works (records gain embeddings incrementally).

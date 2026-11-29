@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: z-Bot Daemon API
-  version: 0.2.0
+  version: 0.3.0
   description: |
     The local-first HTTP/SSE contract between the zbotd daemon and its
     clients (web UI, Wails desktop shell, Bubbletea CLI, future channels).
@@ -1804,6 +1804,41 @@ components:
           type: string
           minLength: 1
           maxLength: 64
+        memory:
+          $ref: '#/components/schemas/MemoryHealth'
+    MemoryHealth:
+      type: object
+      additionalProperties: false
+      required: [embeddings]
+      properties:
+        embeddings:
+          $ref: '#/components/schemas/MemoryEmbeddingsHealth'
+    MemoryEmbeddingsHealth:
+      type: object
+      additionalProperties: false
+      required: [producer, reason, model, pending]
+      description: The semantic-recall producer's state — whether record
+        embeddings are being produced, why not when they are not, and how
+        many records still lack one (memory-recall-embeddings D-E1).
+      properties:
+        producer:
+          type: string
+          enum: [on, off]
+        reason:
+          type: string
+          description: Empty when on. One of a closed set when off —
+            "cold_cache", "init_failed", "no_model" — so a client can
+            branch; the human hint is the client's to phrase.
+          enum: ['', cold_cache, init_failed, no_model]
+        model:
+          type: string
+          description: The configured embedding model id (provider/model).
+          minLength: 1
+          maxLength: 128
+        pending:
+          type: integer
+          format: int64
+          minimum: 0
 
     ShutdownAccepted:
       type: object

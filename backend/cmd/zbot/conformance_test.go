@@ -82,6 +82,11 @@ func TestCommandsAgainstTheThrowawayDaemon(t *testing.T) {
 	if out, _, err := run("health"); err != nil || !strings.Contains(out, "service zbotd · status ok") {
 		t.Fatalf("health: %q %v", out, err)
 	}
+	// health.memory-embeddings: a fresh home → the producer is off, the
+	// reason code and the command are on the status line (memory-recall-embeddings)
+	if out, _, err := run("daemon", "status"); err != nil || !strings.Contains(out, "memory embeddings off — cold_cache; run `zbot daemon setup`") {
+		t.Fatalf("daemon status memory line: %q %v", out, err)
+	}
 	if out, _, err := run("sessions", "list"); err != nil || !strings.Contains(out, created.JSON201.Id) {
 		t.Fatalf("sessions list: %q %v", out, err)
 	}

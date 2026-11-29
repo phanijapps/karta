@@ -42,13 +42,38 @@ cases:
     floor: 0.7
   - query: "deploy steps"
     expect_ids: ["checklist"]
-    floor: 0.7
+    floor: 0.5   # was 0.7 against a no-op MMR and an insertion-ordered vector lane; the real model ranks it first
 
   - query: "deploy notes alpha"
     expect_ids: ["run tests first", "tagging", "tests precede"]
     floor: 0.5
   - query: "database stores user preferences"
     expect_ids: ["postgres"]
+    floor: 0.5
+
+# Vector-discriminating queries (memory-recall-embeddings D-E6): paraphrases
+# with NO token overlap with their expected record — BM25 cannot find them,
+# so only the vector lane can. Floors are asserted when the harness runs the
+# real model (a warm cache); with the deterministic fake they are reported
+# as not evaluated.
+vector_cases:
+  - query: "how verbose should replies be"
+    expect_ids: ["concise answers"]
+    floor: 0.5
+  - query: "what operating system is installed on their machine"
+    expect_ids: ["Ubuntu"]
+    floor: 0.5
+  - query: "do they like bright or dim interfaces"
+    expect_ids: ["dark theme"]
+    floor: 0.5
+  - query: "where are the account settings kept"
+    expect_ids: ["postgres"]
+    floor: 0.5
+  - query: "what was annoying on the first day of the week"
+    expect_ids: ["slow on Mondays"]
+    floor: 0.5
+  - query: "the codebase they maintain in golang"
+    expect_ids: ["zbot project"]
     floor: 0.5
 
 floors:

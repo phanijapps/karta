@@ -14,6 +14,14 @@ restart. Control-plane registry: loads config/{prompts,skills,hooks,mcps} and ~/
 registry's write paths, and the MCP connection probe is wired to
 `mcpclient.GoSDKProber`. `version` is stamped via `-ldflags "-X main.version=..."`.
 
+## `--setup` (setup.go)
+
+`zbotd --setup [--home]` is the one-time setup (memory-recall-embeddings
+D-MR3): fetch the ONNX runtime (Microsoft's NuGet package, digest-pinned)
+and the embedding model (Hugging Face, a digest per file) under the
+home, smoke-embed, print paths and sizes, exit. `zbot daemon setup` runs
+it as a child; the daemon itself never downloads.
+
 ## Memory wiring (main.go)
 
 The memory + knowledge capability (`alaya`) is opened through
@@ -22,7 +30,11 @@ database directory: it performs the one-time rename of the most recent
 legacy directory (`khosha/`, else `chitta/`) to `alaya/` and never joins
 the path by hand. Every legacy directory left next to `alaya/` is logged
 by name with its database file's date — never removed, never advised to
-be removed ("check which holds your data").
+be removed ("check which holds your data"). The embedding producer
+attaches only when the runtime is installed AND the model artifact is
+complete AND a smoke embedding succeeds — otherwise health says `off`
+with the contract's reason code (`cold_cache`, `init_failed`,
+`no_model`) through `SetMemoryStatus`; the pending count is cached 5 s.
 
 ## Agent tool plane
 

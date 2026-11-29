@@ -63,3 +63,8 @@ here).
 - An unknown id is the typed `404 not_found` BEFORE any stream
   (contract-parity closed `events.unknown-session`); `watch`'s 2 s hint is
   for a genuinely quiet session.
+- **`zbot daemon setup`** spawns `zbotd --setup` as an attached child
+  with `daemon start`'s spec (`--home`, `ZBOT_HOME`, `GO_TOKENIZER`),
+  streams its output and returns its exit status — the CLI stays
+  contract-only (rule 5.5b: no alaya/config import). `daemon status`
+  appends the memory-embeddings line from health's closed reason codes.

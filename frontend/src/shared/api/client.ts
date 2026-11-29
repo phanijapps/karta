@@ -1017,6 +1017,17 @@ export async function getModelCatalog(): Promise<ModelCatalog> {
   return res.json();
 }
 
+// --- Health (the daemon's liveness + the memory producer's state) ---
+// Types alias the generated schemas (contract-checked, never hand-rolled).
+export type Health = components["schemas"]["Health"];
+export type MemoryEmbeddingsHealth = components["schemas"]["MemoryEmbeddingsHealth"];
+
+export async function getHealth(): Promise<Health> {
+  const res = await fetch("/healthz");
+  if (!res.ok) throw new Error(`health GET: ${res.status}`);
+  return res.json();
+}
+
 // --- Intent analysis settings (Settings → Advanced → Intent Analysis) ---
 // Types alias the generated schemas (contract-checked, never hand-rolled).
 export type IntentAnalysisSettings = components["schemas"]["IntentAnalysisSettings"];

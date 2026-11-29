@@ -34,29 +34,19 @@ type fastEmbedder struct {
 	model *fastembed.FlagEmbedding
 }
 
-// EmbedModelCacheWarm reports whether the setup-warmed model cache is
-// present. The daemon calls this before constructing the producer: a
-// cold cache would DOWNLOAD at runtime (local-first violation), so the
-// producer stays off until `task setup:alaya` warms it.
-func EmbedModelCacheWarm(cacheDir string) bool {
-	entries, err := os.ReadDir(cacheDir)
-	return err == nil && len(entries) > 0
-}
+// newFastEmbedder is NewFastEmbedder behind a variable so FetchModel's
+// tests stand in for the download (no network in a unit test).
+var newFastEmbedder = NewFastEmbedder
 
 // NewFastEmbedder builds the producer. cacheDir holds the model files
 // (setup-warmed — call EmbedModelCacheWarm first); model must match the
-// configured alaya embedding model.
+// configured alaya embedding model. Call UseORTLibrary first when the
+// runtime is provisioned under the home.
 func NewFastEmbedder(model string, cacheDir string) (Embedder, error) {
 	// Map the config model id to the fastembed artifact.
-	var art string
-	switch model {
-	case "", "BAAI/bge-small-en-v1.5":
-		art = "fast-bge-small-en-v1.5"
-	case "BAAI/bge-base-en-v1.5":
-		art = "fast-bge-base-en-v1.5"
-	default:
-		return nil, domain.NewAlayaError(domain.ErrInvalidInput,
-			"embedding model %q has no fastembed artifact mapping", model)
+	art, err := ArtifactFor(model)
+	if err != nil {
+		return nil, err
 	}
 	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
 		return nil, domain.NewAlayaError(domain.ErrUnavailable, "embedder cache dir: %v", err)
@@ -110,14 +100,30 @@ func f32to64(v []float32) []float64 {
 
 func boolPtr(b bool) *bool { return &b }
 
-// embedWorker is the background batch producer: periodically finds
-// records lacking embeddings and writes them through the trusted seam.
-// Failures degrade to keyword+graph recall — never a recall error.
+// The producer's batch: records per tick (one ONNX call; fastembed's
+// internal batch is 16) and the drain's bound — consecutive full ticks
+// at start before the cadence takes over (64 × 32 = 2,048 records per
+// drain; a larger backlog continues on the cadence).
+const (
+	embedBatch       = 32
+	maxDrainTicks    = 64
+	defaultTickEvery = 30 * time.Second
+	embedTickTimeout = 5 * time.Minute
+)
+
+// embedWorker is the background batch producer: finds records lacking
+// embeddings and writes them through the trusted seam. At start it
+// drains — the first batch at once, the next while the previous was
+// full, bounded — then ticks on its interval. Failures degrade to
+// keyword+graph recall — never a recall error. The loop exits on stop
+// (Close) and reports that by closing done; Close waits for it, so a
+// batch in flight finishes against a store that is still open.
 type embedWorker struct {
 	sys      *System
 	embedder Embedder
 	interval time.Duration
 	stop     chan struct{}
+	done     chan struct{}
 	log      func(format string, args ...any)
 }
 
@@ -127,15 +133,50 @@ func (s *System) StartEmbedWorker(e Embedder, interval time.Duration, log func(s
 	if e == nil {
 		return
 	}
-	w := &embedWorker{sys: s, embedder: e, interval: interval, stop: make(chan struct{}), log: log}
-	if w.log == nil {
-		w.log = func(string, ...any) {}
+	if interval <= 0 {
+		interval = defaultTickEvery
 	}
+	w := &embedWorker{sys: s, embedder: e, interval: interval, stop: make(chan struct{}), done: make(chan struct{})}
+	if log == nil {
+		log = func(string, ...any) {}
+	}
+	w.log = log
+	s.mu.Lock()
+	if s.closed || s.worker != nil {
+		s.mu.Unlock()
+		return
+	}
+	s.worker = w
+	s.mu.Unlock()
 	go w.loop()
-	s.embedStop = w.stop
+}
+
+// StopEmbedWorker stops the producer and waits for its loop (and any
+// batch in flight) to exit. Close calls it; tests may call it directly.
+func (s *System) StopEmbedWorker() {
+	s.mu.Lock()
+	w := s.worker
+	s.worker = nil
+	s.mu.Unlock()
+	if w == nil {
+		return
+	}
+	close(w.stop)
+	<-w.done
 }
 
 func (w *embedWorker) loop() {
+	defer close(w.done)
+	for ticks := 0; ticks < maxDrainTicks; ticks++ {
+		if !w.tick() { // a short batch: the backlog is drained (or the store is closing)
+			break
+		}
+		select {
+		case <-w.stop:
+			return
+		default:
+		}
+	}
 	t := time.NewTicker(w.interval)
 	defer t.Stop()
 	for {
@@ -148,21 +189,29 @@ func (w *embedWorker) loop() {
 	}
 }
 
-func (w *embedWorker) tick() {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute) // ctx-ok: F-19 embedding worker root
+// tick runs one batch; it reports whether the batch was full.
+func (w *embedWorker) tick() bool {
+	ctx, cancel := context.WithTimeout(context.Background(), embedTickTimeout) // ctx-ok: F-19 embedding worker root
 	defer cancel()
-	ids, texts, err := w.sys.store.RecordsLackingEmbeddings(ctx, 32)
+	drv := w.sys.storeSnapshot()
+	if drv == nil {
+		return false
+	}
+	ids, texts, err := drv.RecordsLackingEmbeddings(ctx, embedBatch)
 	if err != nil {
 		w.log("alaya embedder: scan: %v", err)
-		return
+		return false
 	}
 	if len(ids) == 0 {
-		return
+		return false
 	}
 	vecs, err := w.embedder.EmbedPassages(ctx, texts)
 	if err != nil {
-		w.log("alaya embedder: embed degraded (keyword+graph recall only): %v", err)
-		return
+		// A batch is all-or-nothing: one poison record (a text the model
+		// rejects) would stall the drain forever, since the scan is
+		// oldest-first. Embed one by one and let the failures through.
+		w.log("alaya embedder: batch failed (%v); embedding one by one", err)
+		return w.tickOneByOne(ctx, drv, ids, texts)
 	}
 	emb := make([]domain.RecordEmbedding, 0, len(ids))
 	for i, id := range ids {
@@ -170,9 +219,45 @@ func (w *embedWorker) tick() {
 			emb = append(emb, domain.RecordEmbedding{RecordID: id, Embedding: vecs[i]})
 		}
 	}
-	if err := w.sys.store.SetEmbeddings(ctx, emb); err != nil {
+	// the store may have closed while the model ran: the write then fails
+	// (logged), the records stay pending, and the next start embeds them
+	drv = w.sys.storeSnapshot()
+	if drv == nil {
+		return false
+	}
+	if err := drv.SetEmbeddings(ctx, emb); err != nil {
 		w.log("alaya embedder: write degraded: %v", err)
 	}
+	return len(ids) == embedBatch
+}
+
+// tickOneByOne embeds each record alone after a batch failure: the
+// successes are written, the failures logged and left pending (they
+// retry on later ticks without blocking the others).
+func (w *embedWorker) tickOneByOne(ctx context.Context, drv driver, ids, texts []string) bool {
+	written := 0
+	for i, id := range ids {
+		vecs, err := w.embedder.EmbedPassages(ctx, texts[i:i+1])
+		if err != nil || len(vecs) != 1 {
+			w.log("alaya embedder: record %s: %v", id, err)
+			continue
+		}
+		if err := drv.SetEmbeddings(ctx, []domain.RecordEmbedding{{RecordID: id, Embedding: vecs[0]}}); err != nil {
+			w.log("alaya embedder: write degraded: %v", err)
+			return false
+		}
+		written++
+	}
+	return written == embedBatch
+}
+
+// PendingEmbeddings counts records still lacking an embedding.
+func (s *System) PendingEmbeddings(ctx context.Context) (int, error) {
+	drv := s.storeSnapshot()
+	if drv == nil {
+		return 0, closedErr
+	}
+	return drv.CountRecordsLackingEmbeddings(ctx)
 }
 
 // EmbedModelDir is the setup-warmed model cache UNDER THE DAEMON HOME
@@ -192,3 +277,21 @@ func EmbedModelDir(home string) string {
 func TokenizerCacheDir(home string) string {
 	return filepath.Join(home, "data", "cache", "tokenizer")
 }
+
+// EmbeddingStatus is the producer's state for the composition root
+// (health, logs): the contract's codes, not free text.
+type EmbeddingStatus struct {
+	Producer string
+	Reason   string
+	Model    string
+	Pending  int
+}
+
+// The producer's states and the contract's reason codes.
+const (
+	EmbeddingsOn         = "on"
+	EmbeddingsOff        = "off"
+	EmbeddingsColdCache  = "cold_cache"
+	EmbeddingsInitFailed = "init_failed"
+	EmbeddingsNoModel    = "no_model"
+)

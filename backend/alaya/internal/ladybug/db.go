@@ -668,11 +668,13 @@ func asStrings(v any) []string {
 }
 
 func asFloat(v any) float64 {
-	if f, ok := v.(float64); ok {
-		return f
-	}
-	if i, ok := v.(int64); ok {
-		return float64(i)
+	switch x := v.(type) {
+	case float64:
+		return x
+	case float32: // FLOAT[E] columns come back as float32 — zero before (MMR read all-zero vectors)
+		return float64(x)
+	case int64:
+		return float64(x)
 	}
 	return 0
 }

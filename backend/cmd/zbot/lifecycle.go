@@ -56,7 +56,7 @@ type startOpts struct {
 
 func newDaemonCmd(api apiProvider) *cobra.Command {
 	cmd := &cobra.Command{Use: "daemon", Short: "Start the daemon and check on it"}
-	cmd.AddCommand(newDaemonStartCmd(api), newDaemonStatusCmd(api), newDaemonStopCmd(api))
+	cmd.AddCommand(newDaemonStartCmd(api), newDaemonStatusCmd(api), newDaemonStopCmd(api), newDaemonSetupCmd())
 	cmd.PersistentFlags().String("daemon", "", "the zbotd binary (default: zbotd on PATH)")
 	cmd.PersistentFlags().String("home", "", "the daemon's home — passed as --home AND set as ZBOT_HOME so every file lands under it (default: the daemon resolves its own)")
 	cmd.PersistentFlags().Bool("foreground", false, "run attached to this terminal (Ctrl-C is the daemon's graceful stop)")
@@ -401,7 +401,14 @@ func newDaemonStatusCmd(api apiProvider) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "zbotd %s · %s · version %s at %s\n", h.Status, h.Service, h.Version, a.Address())
+			if _, err := fmt.Fprintf(cmd.OutOrStdout(), "zbotd %s · %s · version %s at %s\n", h.Status, h.Service, h.Version, a.Address()); err != nil {
+				return err
+			}
+			if h.Memory == nil {
+				_, err := fmt.Fprintln(cmd.OutOrStdout(), "memory embeddings: unknown (this daemon's health does not report the producer)")
+				return err
+			}
+			_, err = fmt.Fprintln(cmd.OutOrStdout(), "memory embeddings "+memoryLine(string(h.Memory.Embeddings.Producer), string(h.Memory.Embeddings.Reason), h.Memory.Embeddings.Model, h.Memory.Embeddings.Pending))
 			return err
 		}),
 	}
@@ -451,4 +458,20 @@ func newDaemonStopCmd(api apiProvider) *cobra.Command {
 		return fmt.Errorf("zbotd is still answering at %s after %s (an open event stream can hold the process to its shutdown grace)", a.Address(), timeout)
 	})
 	return cmd
+}
+
+// memoryLine phrases the producer's state for `daemon status` (the
+// contract's reason codes, not free text): the hint names the command.
+func memoryLine(producer, reason, model string, pending int64) string {
+	if producer == "on" {
+		return fmt.Sprintf("on (%s) · %d pending", model, pending)
+	}
+	hint := "run `zbot daemon setup`"
+	switch reason {
+	case "init_failed":
+		hint = "the model failed to load — run `zbot daemon setup` again"
+	case "no_model":
+		hint = "no embedding model is configured (alaya.embedding.model)"
+	}
+	return fmt.Sprintf("off — %s; %s", reason, hint)
 }

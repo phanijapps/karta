@@ -6,7 +6,7 @@
 
 #### Scenario: The producer is off
 - **WHEN** the daemon started with a cold model cache
-- **THEN** health reports `producer: "off"` with a reason naming the setup command and `pending` equal to the records lacking embeddings
+- **THEN** health reports `producer: "off"` with `reason: "cold_cache"` (a closed code — the human hint is the client's) and `pending` equal to the records lacking embeddings
 
 #### Scenario: The producer is on
 - **WHEN** the daemon started with a warm cache

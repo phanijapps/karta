@@ -28,7 +28,8 @@ gets `http://`.
 | `zbot wards list` | one line per ward: name · title · lint · findings · archetype | 0 |
 | `zbot prefs get` | the stored layout, appearance and reserved epoch as the daemon returns them (saves nothing) | 0 |
 | `zbot daemon start` | detached: `zbotd <pid> at <address>` once health answers; `--foreground`: attached until Ctrl-C | 0 / 1 (busy address, early exit, timeout) / 2 / 130 (Ctrl-C) |
-| `zbot daemon status` | `zbotd ok · zbotd · version … at <address>` | 0 / 1 |
+| `zbot daemon status` | `zbotd ok · zbotd · version … at <address>` + `memory embeddings <on (model) · N pending | off — <reason>; run zbot daemon setup>` | 0 / 1 |
+| `zbot daemon setup` | runs `zbotd --setup` attached: fetches the ONNX runtime and the embedding model ONCE under the home (digest-pinned), smoke-tests, prints paths and sizes | 0 / 1 |
 | `zbot tui` | the terminal view (sessions · thread · composer) until `q` or Ctrl-C; `--session <id>` opens a thread | 0 |
 | `zbot daemon stop` | `zbotd stopping (no longer answering) at <address>` — through `POST /api/admin/shutdown`, then a bounded wait | 0 / 1 (401/403 typed, or still answering) |
 
@@ -108,6 +109,22 @@ its own init; `daemon start` pins it under the home through
 there).
 
 On Windows only `--foreground` is available.
+
+## Semantic recall — `zbot daemon setup`
+
+The memory's vector lane needs two artifacts the daemon never fetches
+itself: the **ONNX Runtime** library (Microsoft's official NuGet package,
+digest-pinned) and the **embedding model** (`BAAI/bge-small-en-v1.5` from
+Hugging Face, each file digest-pinned). `zbot daemon setup` runs
+`zbotd --setup`, which fetches both once under the home
+(`<home>/data/cache/onnxruntime/…`, `<home>/data/cache/fastembed/…`),
+verifies every digest, smoke-embeds through the staged copy, prints the
+paths and sizes, and exits; restart the daemon afterwards. `zbot daemon
+status` then reads `memory embeddings on (<model>) · <N> pending` from
+health; when it is off, the line names the reason and this command. The
+first start after setup embeds the existing records in a draining
+backfill (the pending count falls to 0 within seconds). Settings →
+Advanced shows the same state.
 
 ## The TUI
 

@@ -32,6 +32,9 @@ import (
 type Server struct {
 	apigen.Unimplemented
 
+	// memoryStatus feeds /healthz's memory.embeddings (nil = omitted).
+	memoryStatus func() MemoryStatus
+
 	store   *providers.Store
 	client  *providers.Client
 	catalog *providers.Catalog
@@ -159,13 +162,39 @@ func writeError(w http.ResponseWriter, status int, code, message string) {
 	writeJSON(w, status, apigen.Error{Code: code, Message: message})
 }
 
+// MemoryStatus is the memory embeddings producer's state for /healthz
+// (memory-recall-embeddings D-E1): Producer "on"|"off"; Reason empty
+// when on, else one of the contract's codes (cold_cache, init_failed,
+// no_model); Model the configured embedding model id; Pending the
+// records still lacking an embedding.
+type MemoryStatus struct {
+	Producer string
+	Reason   string
+	Model    string
+	Pending  int
+}
+
+// SetMemoryStatus installs the health provider; nil (the default, as in
+// most tests) omits the field — an older daemon's shape.
+func (s *Server) SetMemoryStatus(fn func() MemoryStatus) { s.memoryStatus = fn }
+
 // GetHealth answers the liveness probe.
 func (s *Server) GetHealth(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, apigen.Health{
+	h := apigen.Health{
 		Service: apigen.Zbotd,
 		Status:  apigen.HealthStatusOk,
 		Version: s.version,
-	})
+	}
+	if s.memoryStatus != nil {
+		st := s.memoryStatus()
+		h.Memory = &apigen.MemoryHealth{Embeddings: apigen.MemoryEmbeddingsHealth{
+			Producer: apigen.MemoryEmbeddingsHealthProducer(st.Producer),
+			Reason:   apigen.MemoryEmbeddingsHealthReason(st.Reason),
+			Model:    st.Model,
+			Pending:  int64(st.Pending),
+		}}
+	}
+	writeJSON(w, http.StatusOK, h)
 }
 
 // providerView maps a resolved provider to its contract shape. The

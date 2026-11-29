@@ -71,8 +71,8 @@ func (s *System) runPipeline(ctx context.Context, drv driver, req domain.RecallR
 	// Producer failure degrades to skipping the lane (spec
 	// "Graceful without the model") — never a recall error.
 	queryEmb := host.QueryEmbedding
-	if len(queryEmb) == 0 && s.embedder != nil {
-		if qe, err := s.embedder.EmbedQuery(ctx, req.Query); err == nil {
+	if embedder := s.Embedder(); len(queryEmb) == 0 && embedder != nil {
+		if qe, err := embedder.EmbedQuery(ctx, req.Query); err == nil {
 			queryEmb = qe
 		}
 	}
@@ -137,7 +137,8 @@ func (s *System) runPipeline(ctx context.Context, drv driver, req domain.RecallR
 	sortHits(hits)
 
 	// Rerank stage (pluggable; degraded without a reranker).
-	if cfg.Rerank && s.reranker != nil && len(hits) > limit {
+	reranker := s.Reranker()
+	if cfg.Rerank && reranker != nil && len(hits) > limit {
 		top := cfg.RerankTop
 		if top < limit {
 			top = limit
@@ -149,7 +150,7 @@ func (s *System) runPipeline(ctx context.Context, drv driver, req domain.RecallR
 			}
 			cands = append(cands, h.Record)
 		}
-		if reordered, err := s.reranker.Rerank(ctx, req.Query, cands, limit); err == nil && len(reordered) > 0 {
+		if reordered, err := reranker.Rerank(ctx, req.Query, cands, limit); err == nil && len(reordered) > 0 {
 			order := map[string]int{}
 			for i, r := range reordered {
 				order[r.ID] = i
@@ -175,7 +176,7 @@ func (s *System) runPipeline(ctx context.Context, drv driver, req domain.RecallR
 
 	// MMR diversification over stored embeddings (graceful without).
 	if cfg.MMRLambda > 0 && len(hits) > limit {
-		hits = s.mmr(ctx, drv, req.Query, hits, limit, cfg.MMRLambda)
+		hits = s.mmr(ctx, drv, hits, limit, cfg.MMRLambda)
 	}
 
 	if len(hits) > limit {
@@ -218,7 +219,7 @@ func sortHits(hits []domain.RecallHit) {
 
 // mmr applies maximal marginal relevance over stored embeddings;
 // records without embeddings keep fused order after the embedded ones.
-func (s *System) mmr(ctx context.Context, drv driver, query string, hits []domain.RecallHit, limit int, lambda float64) []domain.RecallHit {
+func (s *System) mmr(ctx context.Context, drv driver, hits []domain.RecallHit, limit int, lambda float64) []domain.RecallHit {
 	ids := make([]string, 0, len(hits))
 	for _, h := range hits {
 		ids = append(ids, h.Record.ID)
@@ -227,10 +228,18 @@ func (s *System) mmr(ctx context.Context, drv driver, query string, hits []domai
 	if err != nil || len(embs) == 0 {
 		return hits // graceful skip
 	}
-	var queryEmb []float64
-	if s.embedder != nil {
-		if qe, err := s.embedder.EmbedQuery(ctx, query); err == nil {
-			queryEmb = qe
+	// MMR's relevance is the pipeline's OWN fused score (keyword +
+	// vector + graph + utility), normalized to the candidates' best so
+	// the relevance and the diversity terms share a scale; the
+	// embeddings feed the diversity term only. (Before
+	// memory-recall-embeddings the relevance was the raw cosine to a
+	// second query embedding — a different relevance on a different
+	// scale, so with real vectors the diversity term swamped it and the
+	// fused best was not first.)
+	maxScore := 0.0
+	for _, h := range hits {
+		if h.Score > maxScore {
+			maxScore = h.Score
 		}
 	}
 	selected := make([]domain.RecallHit, 0, limit)
@@ -243,9 +252,9 @@ func (s *System) mmr(ctx context.Context, drv driver, query string, hits []domai
 			if !ok {
 				continue // no embedding: cannot score; kept in fused order after
 			}
-			relevance := cand.Score
-			if len(queryEmb) > 0 && len(emb) == len(queryEmb) {
-				relevance = cosineOrFused(cand.Score, emb, queryEmb)
+			relevance := 1.0 // a single candidate, or all-equal scores: relevance is maxed
+			if maxScore > 0 {
+				relevance = cand.Score / maxScore
 			}
 			maxSim := 0.0
 			for _, sel := range selected {
@@ -268,13 +277,6 @@ func (s *System) mmr(ctx context.Context, drv driver, query string, hits []domai
 		selected = append(selected, pool...) // keep the rest in fused order
 	}
 	return selected
-}
-
-func cosineOrFused(fallback float64, a, b []float64) float64 {
-	if dot := dotNorm(a, b); dot != 0 {
-		return dot
-	}
-	return fallback
 }
 
 // dotNorm returns the normalized dot product (cosine) of equal-length

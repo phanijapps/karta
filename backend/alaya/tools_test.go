@@ -959,19 +959,25 @@ func TestMMRNearDuplicatesDoNotCrowd(t *testing.T) {
 }
 
 func TestAsyncProducerEmbedsNewRecords(t *testing.T) {
-	// "New records gain embeddings asynchronously": a working embedder +
-	// one worker tick makes records vector-searchable.
+	// "New records gain embeddings asynchronously" (memory-recall-embeddings
+	// D-E4): the worker drains at once — a record written after start is
+	// embedded by the next tick without any agent-facing surface changing,
+	// and the query embedding engages the vector lane.
 	s := newTestSystem(t)
 	fe := &countingEmbedder{}
 	s.SetEmbedder(fe)
-	s.StartEmbedWorker(fe, time.Hour, nil) // tick driven manually below
+	s.StartEmbedWorker(fe, 20*time.Millisecond, nil)
+	t.Cleanup(func() { _ = s.Close() })
 	mustDispatch(t, s, ToolRemember, `{"observations":[{"kind":"fact","content":"async embedding carrier"}]}`, agentHost())
-	// Drive one tick synchronously via the exported seam behavior: the
-	// worker loop ticks on interval; run one tick through the pipeline's
-	// query path instead — query embedding via the producer engages the
-	// vector lane (proves the producer works end-to-end).
-	if fe.queries != 0 {
-		t.Fatal("no queries yet")
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		if n, _ := s.PendingEmbeddings(context.Background()); n == 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the producer must embed the new record (pending: %d)", mustPending(s))
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 	page := decodeHitsPage(t, mustDispatch(t, s, ToolRecall, `{"query":"async embedding carrier"}`, agentHost()))
 	if len(page.Items) == 0 {
@@ -980,6 +986,11 @@ func TestAsyncProducerEmbedsNewRecords(t *testing.T) {
 	if fe.queries == 0 {
 		t.Fatal("the producer must have embedded the query (vector lane engaged)")
 	}
+}
+
+func mustPending(s *System) int {
+	n, _ := s.PendingEmbeddings(context.Background())
+	return n
 }
 
 type countingEmbedder struct {

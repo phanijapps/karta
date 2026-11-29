@@ -50,12 +50,20 @@ var version = "dev"
 
 func main() {
 	homeFlag := flag.String("home", "", "z-Bot home root (default ~/.zbot; ZBOT_HOME also honored)")
+	setupFlag := flag.Bool("setup", false, "run the one-time setup (the embedding runtime and model under the home) and exit — the daemon itself never downloads")
 	flag.Parse()
 
 	// The one context root (go-rules 2.2: Background only in main). It
 	// is created before any wiring so bootstrap-era work is cancellable.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if *setupFlag { // the one-time setup, then exit — never the daemon
+		if err := runSetup(ctx, os.Stdout, flag.CommandLine); err != nil {
+			fmt.Fprintln(os.Stderr, "zbotd --setup:", err)
+			os.Exit(1)
+		}
+		return
+	}
 
 	if err := run(ctx, *homeFlag); err != nil {
 		log.Fatalf("zbotd: %v", err)
@@ -174,20 +182,9 @@ func run(ctx context.Context, homeFlag string) error {
 	// D-N4). The tokenizer library's cache dir is created at ITS package
 	// init from GO_TOKENIZER — a launcher's job (`zbot daemon start` sets
 	// it; a directly launched zbotd creates an empty ~/.cache/tokenizer).
-	if alaya.EmbedModelCacheWarm(alaya.EmbedModelDir(home)) {
-		embedder, err := alaya.NewFastEmbedder(cfg.Alaya.Embedding.Model, alaya.EmbedModelDir(home))
-		if err != nil {
-			alayaSys.SetEmbedder(embedder)
-			alayaSys.StartEmbedWorker(embedder, 30*time.Second, func(format string, args ...any) {
-				log.Printf("zbotd: "+format, args...)
-			})
-			log.Printf("zbotd: alaya embedding producer active (%s)", cfg.Alaya.Embedding.Model)
-		} else {
-			log.Printf("zbotd: alaya embedding producer off: %v", err)
-		}
-	} else {
-		log.Printf("zbotd: alaya embedding producer off (cold cache — run `task setup:alaya`; keyword+graph recall)")
-	}
+	// The embedding producer (memory-recall-embeddings): the gate, the
+	// drain and the state live in embedding.go.
+	embedStatus := wireEmbeddingProducer(ctx, cfg, home, alayaSys, log.Printf)
 
 	// Quick chat's BASE plane is EMPTY (operator direction: no clock,
 	// no echo, no alaya tools on the lean surface) — the ward + MCP
@@ -309,6 +306,8 @@ func run(ctx context.Context, homeFlag string) error {
 	// like every other goal run.
 	sched := scheduler.New(reg, runEngine, bus, func() string { return fmt.Sprintf("evt-sched-%d", time.Now().UnixNano()) }, nil, filepath.Join(paths.DataDir, "scheduler-state.json"))
 	daemonSrv := server.New(provStore, providers.NewClient(), catalog, chatSvc, runEngine, bus, db, reg, mcpclient.GoSDKProber{}, sched, wardVault, version)
+	// health's memory.embeddings (memory-recall-embeddings D-E1).
+	daemonSrv.SetMemoryStatus(memoryStatusProvider(alayaSys, embedStatus))
 	// The OpenAI-compatible channel's optional bearer guard
 	// (server.api_token; empty = loopback posture).
 	daemonSrv.SetHome(home) // --home reaches every file the server writes (daemon-parity-2 D-N1)

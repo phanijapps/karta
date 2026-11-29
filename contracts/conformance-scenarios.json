@@ -12,6 +12,17 @@
       ]
     },
     {
+      "id": "health.memory-embeddings",
+      "title": "GET /healthz reports the memory embeddings producer — in a fresh home: off, cold_cache, the configured model (memory-recall-embeddings D-E1)",
+      "endpoints": [
+        "GET /healthz"
+      ],
+      "clients": [
+        "cli",
+        "web"
+      ]
+    },
+    {
       "id": "wards.list",
       "title": "GET /api/wards lists the vault's wards",
       "endpoints": [

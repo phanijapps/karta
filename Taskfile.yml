@@ -69,19 +69,26 @@ tasks:
       - gofmt -w .
 
   setup:alaya:
-    desc: Vendor LadybugDB extensions + warm the fastembed model cache (once per machine; daemon never downloads at runtime)
+    desc: Vendor LadybugDB extensions + fetch the embedding model once (per machine and home; the daemon never downloads at runtime)
     dir: backend
     cmds:
       - "{{.CGO}} go run ./tools/lbug-setup"
       - |
-        # Warm the fastembed model cache (downloads bge-small-en-v1.5 once).
-        {{.CGO}} go run ./tools/embed-setup || echo "embed model warm-up skipped (optional)"
+        # The embedding model, once, under the daemon's home — the same code
+        # path as `zbot daemon setup` (memory-recall-embeddings D-MR3).
+        {{.CGO}} go run ./cmd/zbot daemon setup
 
   test:alaya:recall:
-    desc: Golden recall evaluation with floors (nDCG@10, MRR@10)
+    desc: Golden recall evaluation with floors (nDCG@10, MRR@10) on the deterministic fake embedder — fast, offline, budget-safe; the vector floors are reported, not enforced (see test:alaya:recall:real)
     dir: backend
     cmds:
       - "{{.CGO}} go test ./alaya/internal/recalleval/ -v -timeout 300s"
+  test:alaya:recall:real:
+    desc: The recall harness with the REAL embedding model — fails when the model cache is cold (run `zbot daemon setup` first)
+    dir: backend
+    cmds:
+      - "{{.CGO}} ALAYA_RECALL_REAL=1 go test ./alaya/internal/recalleval/ -run 'TestGoldenFloors|TestVectorFixturesDiscriminate' -v -count=1 -timeout 600s"
+
 
   codegen:
     desc: Validate the API contract and regenerate clients (always runs validation)

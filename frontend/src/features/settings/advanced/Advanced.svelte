@@ -1,5 +1,6 @@
 <script lang="ts">
   import DistillationCard from './DistillationCard.svelte';
+  import EmbeddingsCard from './EmbeddingsCard.svelte';
   import IntentAnalysisCard from './IntentAnalysisCard.svelte';
   import RuntimeInfoCard from './RuntimeInfoCard.svelte';
 </script>
@@ -12,6 +13,7 @@
 <p class="group-label">Intelligence &amp; memory</p>
 <IntentAnalysisCard />
 <DistillationCard />
+<EmbeddingsCard />
 
 <p class="group-label">System</p>
 <RuntimeInfoCard />

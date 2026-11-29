@@ -2,6 +2,7 @@ package ladybug
 
 import (
 	"context"
+	"sort"
 	"strings"
 	"time"
 	"zbot/backend/internal/textutil"
@@ -496,9 +497,15 @@ func (d *Driver) VectorSearch(ctx context.Context, embedding []float64, limit in
 	if len(embedding) == 0 || limit <= 0 {
 		return nil, nil
 	}
+	// ORDER BY distance is load-bearing: the engine returns the index's
+	// rows in INSERTION order with correct distances (memory-recall-
+	// embeddings found the lane ranking by insertion since it was built —
+	// F-30's real cause), and the sort is repeated below in case the
+	// projection ever drops the order again.
 	rows, err := d.queryRows(ctx, `
 		CALL QUERY_VECTOR_INDEX('Memory', 'mem_vec', $emb, $k)
-		RETURN node.id AS id, distance`, map[string]any{"emb": embedding, "k": limit})
+		RETURN node.id AS id, distance
+		ORDER BY distance`, map[string]any{"emb": embedding, "k": limit})
 	if err != nil {
 		return nil, err
 	}
@@ -509,6 +516,7 @@ func (d *Driver) VectorSearch(ctx context.Context, embedding []float64, limit in
 			Score:    1.0 - asFloat(row["distance"]),
 		})
 	}
+	sort.SliceStable(hits, func(i, j int) bool { return hits[i].Score > hits[j].Score })
 	return hits, nil
 }
 
@@ -529,6 +537,20 @@ func (d *Driver) RecordsLackingEmbeddings(ctx context.Context, limit int) ([]str
 		contents = append(contents, asString(row["content"]))
 	}
 	return ids, contents, nil
+}
+
+// CountRecordsLackingEmbeddings counts active records without an
+// embedding (health's `pending`).
+func (d *Driver) CountRecordsLackingEmbeddings(ctx context.Context) (int, error) {
+	rows, err := d.queryRows(ctx,
+		"MATCH (m:Memory {status: 'active'}) WHERE m.embedding IS NULL RETURN count(m) AS n", nil)
+	if err != nil {
+		return 0, err
+	}
+	if len(rows) == 0 {
+		return 0, nil
+	}
+	return int(asInt64(rows[0]["n"])), nil
 }
 
 // EmbeddingsFor returns stored embeddings for MMR.

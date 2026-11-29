@@ -67,6 +67,8 @@ type driver interface {
 	SetEmbeddings(ctx context.Context, embeddings []domain.RecordEmbedding) error
 	// RecordsLackingEmbeddings pages records awaiting the producer.
 	RecordsLackingEmbeddings(ctx context.Context, limit int) (ids, contents []string, err error)
+	// CountRecordsLackingEmbeddings counts them (health's `pending`).
+	CountRecordsLackingEmbeddings(ctx context.Context) (int, error)
 	// EmbeddingsFor returns stored embeddings for MMR (missing ids omitted).
 	EmbeddingsFor(ctx context.Context, ids []string) (map[string][]float64, error)
 
@@ -89,8 +91,11 @@ type System struct {
 	// uniqueness, confidence convergence, revision decisions) across
 	// goroutines; the driver lock serializes statements only.
 	mu sync.Mutex
-	// embedStop stops the background embedding producer (nil when off).
-	embedStop chan struct{}
+	// worker is the background embedding producer (nil when off).
+	worker *embedWorker
+	// closed is set by Close before the store is nilled; a tick that
+	// sees it (through storeSnapshot) stops without touching the driver.
+	closed bool
 	// recall holds the pipeline tuning (config-driven).
 	recall domain.RecallSettings
 	// embedder is the optional producer (nil = keyword+graph recall).
@@ -135,33 +140,84 @@ func (s *System) ConfigureRecall(cfg domain.RecallSettings) {
 	s.recall = cfg
 }
 
-// SetEmbedder attaches the producer (nil = off).
-func (s *System) SetEmbedder(e Embedder) { s.embedder = e }
+// SetEmbedder attaches the producer (nil = off). Under the lock: recall
+// reads it under the same lock (memory-recall-embeddings D-E5).
+func (s *System) SetEmbedder(e Embedder) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.embedder = e
+}
+
+// Embedder returns the attached producer (nil = off), under the lock.
+func (s *System) Embedder() Embedder {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.embedder
+}
+
+// storeSnapshot returns the driver for a read, or nil once the system
+// is closing — the worker's only way to the driver.
+func (s *System) storeSnapshot() driver {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return nil
+	}
+	return s.store
+}
 
 // RecordsAwaitingEmbedding exposes the producer queue (harness +
 // tooling use of the trusted seam).
 func (s *System) RecordsAwaitingEmbedding(ctx context.Context, limit int) ([]string, []string, error) {
-	return s.store.RecordsLackingEmbeddings(ctx, limit)
+	drv := s.storeSnapshot()
+	if drv == nil {
+		return nil, nil, closedErr
+	}
+	return drv.RecordsLackingEmbeddings(ctx, limit)
 }
 
 // SetReranker attaches the cross-encoder stage (nil = degraded mode).
-func (s *System) SetReranker(r Reranker) { s.reranker = r }
-
-// closed marks the system unavailable after Close.
-var closedErr = domain.NewAlayaError(domain.ErrUnavailable, "alaya system is closed")
-
-// Close releases the storage driver and stops the producer; subsequent
-// tool calls degrade with a typed unavailable error.
-func (s *System) Close() error {
-	if s.embedStop != nil {
-		close(s.embedStop)
-	}
+func (s *System) SetReranker(r Reranker) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.store == nil {
+	s.reranker = r
+}
+
+// Reranker returns the attached cross-encoder stage (nil = degraded).
+func (s *System) Reranker() Reranker {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.reranker
+}
+
+// closedErr marks the system unavailable after Close.
+var closedErr = domain.NewAlayaError(domain.ErrUnavailable, "alaya system is closed")
+
+// Close stops the producer (waiting for a batch in flight) and releases
+// the storage driver; subsequent tool calls degrade with a typed
+// unavailable error. The order matters: the store is nilled first so a
+// new tick stops at its snapshot, then the worker is joined while the
+// driver is still open (its last write succeeds), then the driver
+// closes (memory-recall-embeddings D-E5). The embedder's MODEL is
+// deliberately not closed here: a recall's EmbedQuery may still be in
+// flight on another goroutine, and the runtime's DestroyEnvironment
+// unloads the shared library under live sessions (a native
+// use-after-free). Process exit reclaims it; only a single-threaded
+// owner (the setup step, the harness) closes an embedder.
+func (s *System) Close() error {
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
 		return nil
 	}
+	s.closed = true
 	drv := s.store
 	s.store = nil
+	s.embedder = nil // recall sees "off" from here on; the model itself stays (see above)
+	s.mu.Unlock()
+	s.StopEmbedWorker()
+	if drv == nil {
+		return nil
+	}
 	return drv.Close()
 }

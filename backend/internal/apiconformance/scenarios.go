@@ -26,6 +26,7 @@ type Scenario struct {
 // on a scenario without an id).
 var Scenarios = []Scenario{
 	{"health", scenarioHealth},
+	{"health.memory-embeddings", scenarioHealthMemory},
 	{"wards.list", scenarioWardsList},
 	{"sessions.list", scenarioSessionsList},
 	{"sessions.create", scenarioSessionsCreate},
@@ -54,6 +55,25 @@ func RunAll(ctx context.Context, tb *testing.T, d *Driver) {
 			}
 		})
 	}
+}
+
+// scenarioHealthMemory (memory-recall-embeddings D-E1): a fresh home has
+// no model cache, so the producer is off with the cold_cache code and
+// the configured model is named — clients branch on the code, never on
+// free text.
+func scenarioHealthMemory(ctx context.Context, d *Driver) error {
+	r, err := d.Client.GetHealthWithResponse(ctx)
+	if err != nil {
+		return fmt.Errorf("%w", err)
+	}
+	if r.JSON200 == nil || r.JSON200.Memory == nil {
+		return fmt.Errorf("health carries no memory state: %+v", r.JSON200)
+	}
+	e := r.JSON200.Memory.Embeddings
+	if e.Producer != "off" || e.Reason != "cold_cache" || e.Model == "" || e.Pending < 0 {
+		return fmt.Errorf("memory.embeddings = %+v", e)
+	}
+	return nil
 }
 
 func scenarioHealth(ctx context.Context, d *Driver) error {

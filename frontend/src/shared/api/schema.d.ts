@@ -1075,6 +1075,24 @@ export interface components {
             /** @enum {string} */
             status: "ok";
             version: string;
+            memory?: components["schemas"]["MemoryHealth"];
+        };
+        MemoryHealth: {
+            embeddings: components["schemas"]["MemoryEmbeddingsHealth"];
+        };
+        /** @description The semantic-recall producer's state — whether record embeddings are being produced, why not when they are not, and how many records still lack one (memory-recall-embeddings D-E1). */
+        MemoryEmbeddingsHealth: {
+            /** @enum {string} */
+            producer: "on" | "off";
+            /**
+             * @description Empty when on. One of a closed set when off — "cold_cache", "init_failed", "no_model" — so a client can branch; the human hint is the client's to phrase.
+             * @enum {string}
+             */
+            reason: "" | "cold_cache" | "init_failed" | "no_model";
+            /** @description The configured embedding model id (provider/model). */
+            model: string;
+            /** Format: int64 */
+            pending: number;
         };
         ShutdownAccepted: {
             /** @enum {string} */

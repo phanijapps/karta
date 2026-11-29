@@ -267,6 +267,20 @@ func (f *fakeDriver) DistillationMarkers(ctx context.Context) (map[string]domain
 	return out, nil
 }
 
+func (f *fakeDriver) CountRecordsLackingEmbeddings(ctx context.Context) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	n := 0
+	for _, rec := range f.records {
+		if rec.Status == domain.MemoryStatusActive {
+			if _, ok := f.embeddings[rec.ID]; !ok {
+				n++
+			}
+		}
+	}
+	return n, nil
+}
+
 func (f *fakeDriver) RecordsLackingEmbeddings(ctx context.Context, limit int) ([]string, []string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

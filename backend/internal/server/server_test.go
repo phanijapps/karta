@@ -81,6 +81,44 @@ func TestGetHealth(t *testing.T) {
 	}
 }
 
+// /healthz carries memory.embeddings when a provider is installed and
+// omits it otherwise (memory-recall-embeddings D-E1) — an older daemon's
+// shape stays valid.
+func TestGetHealthMemoryStatus(t *testing.T) {
+	s := &Server{version: "test"}
+	code, body := getJSON(t, healthURL(t, s))
+	if code != http.StatusOK {
+		t.Fatalf("status = %d", code)
+	}
+	if _, present := body["memory"]; present {
+		t.Fatalf("without a provider the field is omitted: %v", body)
+	}
+	s.SetMemoryStatus(func() MemoryStatus {
+		return MemoryStatus{Producer: "on", Model: "BAAI/bge-small-en-v1.5", Pending: 7}
+	})
+	_, body = getJSON(t, healthURL(t, s))
+	mem, _ := body["memory"].(map[string]any)
+	emb, _ := mem["embeddings"].(map[string]any)
+	if emb["producer"] != "on" || emb["reason"] != "" || emb["model"] != "BAAI/bge-small-en-v1.5" || emb["pending"] != float64(7) {
+		t.Fatalf("memory.embeddings = %v", body)
+	}
+	s.SetMemoryStatus(func() MemoryStatus {
+		return MemoryStatus{Producer: "off", Reason: "cold_cache", Model: "BAAI/bge-small-en-v1.5", Pending: 1049}
+	})
+	_, body = getJSON(t, healthURL(t, s))
+	emb, _ = body["memory"].(map[string]any)["embeddings"].(map[string]any)
+	if emb["producer"] != "off" || emb["reason"] != "cold_cache" || emb["pending"] != float64(1049) {
+		t.Fatalf("memory.embeddings = %v", body)
+	}
+}
+
+func healthURL(t *testing.T, s *Server) string {
+	t.Helper()
+	srv := httptest.NewServer(s.Routes())
+	t.Cleanup(srv.Close)
+	return srv.URL + "/healthz"
+}
+
 func TestListProviders(t *testing.T) {
 	t.Run("origins, credential status, and no secrets", func(t *testing.T) {
 		t.Setenv("ZAI_API_KEY", "super-secret-value")

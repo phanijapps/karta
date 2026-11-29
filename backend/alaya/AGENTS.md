@@ -88,6 +88,41 @@ never an error. Tuning lives in `alaya.recall.*` config; the golden
 harness (`alaya/internal/recalleval`, `task test:alaya:recall`)
 gates recall-affecting changes with nDCG@10/MRR@10 floors.
 
+## The embedding producer (memory-recall-embeddings)
+
+- **Two artifacts under the home, fetched once by `zbotd --setup`** (the
+  CLI's `zbot daemon setup` runs it as a child; the daemon itself never
+  downloads): the ONNX Runtime library (`ort.go`: Microsoft's official
+  NuGet package, ≈112 MB for every platform, digest-pinned; extracted to
+  `<home>/data/cache/onnxruntime/1.16.1/<os>-<arch>/`) and the model
+  (`embed.go`: Hugging Face `BAAI/bge-small-en-v1.5` — its raw ONNX
+  export saved as fastembed's `model_optimized.onnx` plus the four
+  tokenizer/config files, each digest-pinned; fastembed-go's own
+  downloader points at a bucket that no longer serves the models).
+  `UseORTLibrary(home)` points the runtime at the provisioned library
+  before any embedder is built.
+- **A cache is warm only when complete** (`EmbedModelCacheWarm`: every
+  file fastembed OPENS, non-empty — `model_optimized.onnx`,
+  `tokenizer.json`, `config.json`, `tokenizer_config.json`,
+  `special_tokens_map.json`), and `FetchModel` stages into the cache,
+  verifies each digest, smoke-embeds through the staged copy, and only
+  then moves the artifact into place. A corrupt or partial artifact is
+  `init_failed`/cold in health, never a false `on`.
+- **The worker drains**: the first batch at start, consecutive batches
+  while full (≤ 64 ticks), then the 30 s cadence; a batch the model
+  rejects is embedded one by one so one poison record never stalls the
+  rest. `Close` stops the worker and WAITS for a batch in flight (the
+  driver stays open under it); the embedder's MODEL is deliberately not
+  closed at shutdown — a recall's `EmbedQuery` may be in flight and the
+  runtime's `DestroyEnvironment` unloads the library under live sessions
+  (process exit reclaims it).
+- **Two defects the real model exposed, fixed at the source**: the
+  LadybugDB vector index returns rows in INSERTION order with correct
+  distances — the lane had ranked by insertion since it was built (the
+  real cause of F-30); and MMR replaced the fused relevance with the raw
+  cosine on a different scale — it now uses the normalized fused score
+  as relevance and the embeddings only for diversity.
+
 ## Engine extensions
 
 FTS + VECTOR extensions load at Open from `third_party/ladybug-ext`

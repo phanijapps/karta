@@ -17,31 +17,40 @@ memory_recall plan" — slice 1 of three.
 
 ## What Changes
 
-- **`zbot daemon setup`** — the explicit, user-run setup step that warms the
-  embedding model cache under the home (one download at setup time, as the
-  spec requires; the daemon still never downloads at runtime). It prints the
-  path, the size and the restart hint; `task setup:alaya` runs the same code.
-- **The state becomes visible** (CONTRACT_CHANGE=1, additive): `/healthz`
-  carries `memory.embeddings` — `producer` on|off, the `reason`, the
+- **`zbot daemon setup`** — the explicit, user-run setup step: it runs
+  `zbotd --setup`, which fetches TWO artifacts once under the home — the
+  ONNX Runtime library (Microsoft's NuGet package, digest-pinned) and the
+  embedding model (Hugging Face `BAAI/bge-small-en-v1.5`, a digest per
+  file) — smoke-embeds, and prints paths and sizes (setup time, as the
+  spec requires; the daemon still never downloads at runtime). `task
+  setup:alaya` runs the same. fastembed-go's own downloader is bypassed:
+  its bucket no longer serves the models.
+- **The state becomes visible** (CONTRACT_CHANGE=1, additive; 0.2.0 →
+  0.3.0): `/healthz` carries `memory.embeddings` — `producer` on|off, a
+  closed `reason` code (`cold_cache` | `init_failed` | `no_model`), the
   `model`, the `pending` count. `zbot daemon status` prints it; Settings →
-  Advanced's runtime card swaps its first real row in for it, with the
-  command to run when it is off.
+  Advanced gets a "Semantic recall" card with the command to run when off.
 - **A complete cache, not a non-empty directory**: the warm check verifies
-  the configured model's artifact (`model.onnx` present and non-empty); a
-  partial download is cold — the producer stays off and health says so.
+  the five files fastembed actually opens; the fetch stages, verifies every
+  digest, smoke-embeds, then moves into place; a partial download is cold
+  — the producer stays off and health says so.
 - **The backfill drains**: at start the worker ticks at once and keeps
-  ticking while a tick found a full batch, then settles to its cadence
-  (today: the first tick 30 s after start, 32 records per 30 s).
+  ticking while a tick found a full batch, then settles to its cadence; a
+  batch the model rejects is embedded one by one (no poison pill).
 - **The shutdown handshake**: `Close` stops the worker and waits for the
-  tick in flight before closing the driver; the embedder and reranker are
-  read under the system lock (today: an unlocked `s.store` read races
-  `Close`, which nils it).
-- **The harness tells the truth**: with the warm cache present it runs the
-  REAL model (offline); vector-discriminating fixtures (paraphrases with no
-  lexical overlap with the expected records) get their own floors, asserted
-  in real mode; an opt-in strict mode (`task test:alaya:recall:real`) fails
-  closed when the cache is cold; the F-30 characterization becomes a
-  negative proof (a garbage embedder must fail the vector fixtures).
+  batch in flight before closing the driver; the embedder and reranker are
+  read under the system lock; the model itself is never closed at
+  shutdown (a recall may be mid-embedding).
+- **The harness tells the truth**: an opt-in real mode
+  (`task test:alaya:recall:real`) runs the REAL model and enforces
+  vector-discriminating fixtures (paraphrases with no stem overlap),
+  failing closed when the cache is cold; the plain run stays on the fake
+  (budget-safe); the F-30 characterization becomes a negative proof.
+- **Two lane defects the real model exposed, fixed**: the vector index
+  returned rows in insertion order (the lane had never ranked — F-30's
+  real cause), and MMR swamped the fused relevance with a raw cosine.
+  With the fixes the real model scores the paraphrases nDCG@10 0.938 and
+  the core cases 0.877 (was 0.829).
 
 ## Capabilities
 
@@ -58,8 +67,8 @@ memory_recall plan" — slice 1 of three.
   `backend/cmd/zbotd` (wiring, the health provider), the generated clients,
   `frontend/src/features/settings/advanced/RuntimeInfoCard.svelte`.
 - Contract: `contracts/openapi.yaml` (`Health.memory`, optional) + codegen.
-- The operator's machine: `zbot daemon setup` downloads the model once
-  (≈130 MB) under `~/.zbot/data/cache/fastembed`; the daemon then embeds
-  the 1,049 records in a few ticks.
+- The operator's machine: `zbot daemon setup` downloaded ≈16 MB of
+  runtime and ≈127 MB of model under `~/.zbot/data/cache/`; the daemon
+  then embedded its 110 active records in about ten seconds.
 - Not in this slice: the reranker (D-MR2 — fastembed-go v1.0.0 has none),
   the TUI (no health call yet), the model (D-MR1 — stays bge-small-en-v1.5).

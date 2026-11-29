@@ -519,6 +519,48 @@ func (e McpTransportTestTransport) Valid() bool {
 	}
 }
 
+// Defines values for MemoryEmbeddingsHealthProducer.
+const (
+	Off MemoryEmbeddingsHealthProducer = "off"
+	On  MemoryEmbeddingsHealthProducer = "on"
+)
+
+// Valid indicates whether the value is a known member of the MemoryEmbeddingsHealthProducer enum.
+func (e MemoryEmbeddingsHealthProducer) Valid() bool {
+	switch e {
+	case Off:
+		return true
+	case On:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MemoryEmbeddingsHealthReason.
+const (
+	ColdCache  MemoryEmbeddingsHealthReason = "cold_cache"
+	Empty      MemoryEmbeddingsHealthReason = ""
+	InitFailed MemoryEmbeddingsHealthReason = "init_failed"
+	NoModel    MemoryEmbeddingsHealthReason = "no_model"
+)
+
+// Valid indicates whether the value is a known member of the MemoryEmbeddingsHealthReason enum.
+func (e MemoryEmbeddingsHealthReason) Valid() bool {
+	switch e {
+	case ColdCache:
+		return true
+	case Empty:
+		return true
+	case InitFailed:
+		return true
+	case NoModel:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MessageRole.
 const (
 	MessageRoleAssistant MessageRole = "assistant"
@@ -1727,6 +1769,7 @@ type GoalRequest struct {
 
 // Health defines model for Health.
 type Health struct {
+	Memory  *MemoryHealth `json:"memory,omitempty"`
 	Service HealthService `json:"service"`
 	Status  HealthStatus  `json:"status"`
 	Version string        `json:"version"`
@@ -2058,6 +2101,29 @@ type McpUpdate struct {
 	// Name Name for API-created and API-renamed MCP servers (the manifest file stem). Existing hand-authored entries may carry broader stems.
 	Name  *McpManagedName `json:"name,omitempty"`
 	Stdio *McpStdio       `json:"stdio,omitempty"`
+}
+
+// MemoryEmbeddingsHealth The semantic-recall producer's state — whether record embeddings are being produced, why not when they are not, and how many records still lack one (memory-recall-embeddings D-E1).
+type MemoryEmbeddingsHealth struct {
+	// Model The configured embedding model id (provider/model).
+	Model    string                         `json:"model"`
+	Pending  int64                          `json:"pending"`
+	Producer MemoryEmbeddingsHealthProducer `json:"producer"`
+
+	// Reason Empty when on. One of a closed set when off — "cold_cache", "init_failed", "no_model" — so a client can branch; the human hint is the client's to phrase.
+	Reason MemoryEmbeddingsHealthReason `json:"reason"`
+}
+
+// MemoryEmbeddingsHealthProducer defines model for MemoryEmbeddingsHealth.Producer.
+type MemoryEmbeddingsHealthProducer string
+
+// MemoryEmbeddingsHealthReason Empty when on. One of a closed set when off — "cold_cache", "init_failed", "no_model" — so a client can branch; the human hint is the client's to phrase.
+type MemoryEmbeddingsHealthReason string
+
+// MemoryHealth defines model for MemoryHealth.
+type MemoryHealth struct {
+	// Embeddings The semantic-recall producer's state — whether record embeddings are being produced, why not when they are not, and how many records still lack one (memory-recall-embeddings D-E1).
+	Embeddings MemoryEmbeddingsHealth `json:"embeddings"`
 }
 
 // Message defines model for Message.

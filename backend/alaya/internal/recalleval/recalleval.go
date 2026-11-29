@@ -11,12 +11,13 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"sort"
 	"strings"
+	"sync"
 
 	"gopkg.in/yaml.v3"
 
 	"zbot/backend/alaya"
+	"zbot/backend/internal/config"
 	"zbot/backend/internal/domain"
 )
 
@@ -30,9 +31,13 @@ type Fixture struct {
 
 // Suite is the fixture file.
 type Suite struct {
-	Seed   []SeedRecord `yaml:"seed"`
-	Cases  []Fixture    `yaml:"cases"`
-	Floors struct {
+	Seed  []SeedRecord `yaml:"seed"`
+	Cases []Fixture    `yaml:"cases"`
+	// VectorCases are paraphrase queries with no lexical overlap with
+	// their expected records: only the vector lane can find them. Their
+	// floors are asserted when the harness runs the real model.
+	VectorCases []Fixture `yaml:"vector_cases"`
+	Floors      struct {
 		NDCG10 float64 `yaml:"ndcg_at_10"`
 		MRR10  float64 `yaml:"mrr_at_10"`
 	} `yaml:"floors"`
@@ -62,6 +67,18 @@ func Load(path string) (*Suite, error) {
 type Result struct {
 	NDCG10 float64
 	MRR10  float64
+	// Vector holds the vector-discriminating queries' metrics;
+	// Evaluated is false when they ran with the deterministic fake (the
+	// numbers are then informational only — the fake cannot paraphrase).
+	Vector VectorResult
+}
+
+// VectorResult is the vector-discriminating queries' outcome.
+type VectorResult struct {
+	NDCG10    float64
+	MRR10     float64
+	Evaluated bool // the real model ran and the floors were enforced
+	Reason    string
 }
 
 // deterministicEmbedder produces stable content-derived vectors: shared
@@ -132,16 +149,91 @@ func backfillEmbeddings(ctx context.Context, sys backfillSystem, emb alaya.Embed
 	return nil
 }
 
-// Run evaluates with the deterministic embedder (the production default).
+// RealModeEnv is how the harness picks its embedder (memory-recall-
+// embeddings D-E6): "" — the deterministic fake (the plain `go test`,
+// the budget gate); "auto" — the real model when it is installed under
+// the home, else the fake (vector floors not evaluated, loudly); "1" —
+// the real model, and a missing cache or runtime is a FAILURE
+// (`task test:alaya:recall:real`). The real model is opt-in by the
+// task, never by cache presence alone: an ONNX init inside
+// `go test ./...` would eat the suite's budget.
+const RealModeEnv = "ALAYA_RECALL_REAL"
+
+// RealEmbedder resolves the real model per RealModeEnv: the embedder
+// when it should run, whether it is real, and an error in strict mode
+// with a cold cache.
+func RealEmbedder() (alaya.Embedder, bool, error) {
+	switch os.Getenv(RealModeEnv) {
+	case "", "0":
+		return nil, false, nil
+	case "auto", "1":
+	default:
+		return nil, false, fmt.Errorf("recalleval: %s must be empty, \"auto\" or \"1\" (got %q)", RealModeEnv, os.Getenv(RealModeEnv))
+	}
+	home, err := config.ResolveHome("")
+	if err != nil {
+		return nil, false, fmt.Errorf("recalleval: resolve home: %w", err)
+	}
+	model := config.DefaultAlayaEmbeddingModel
+	if cfg, err := config.Load(config.NewPaths(home)); err == nil && cfg.Alaya.Embedding.Model != "" {
+		model = cfg.Alaya.Embedding.Model
+	}
+	cache := alaya.EmbedModelDir(home)
+	if !alaya.EmbedModelCacheWarm(model, cache) || !alaya.ORTInstalled(home) {
+		if os.Getenv(RealModeEnv) == "1" {
+			return nil, false, fmt.Errorf("recalleval: strict mode but the embedding model cache is cold or its runtime is not installed under %s — run `zbot daemon setup`", home)
+		}
+		return nil, false, nil
+	}
+	// ONE real embedder per test process, never closed: the runtime's
+	// environment is a process-wide unsynchronized global, and a second
+	// NewFlagEmbedding racing the first (parallel tests) is a -race
+	// report or an "already initialized" error; DestroyEnvironment
+	// unloads the shared library under live sessions. Process exit
+	// reclaims it (G1 P1).
+	var initErr error
+	realOnce.Do(func() {
+		alaya.UseORTLibrary(home)
+		realEmbedder, initErr = alaya.NewFastEmbedder(model, cache)
+	})
+	if initErr != nil {
+		return nil, false, fmt.Errorf("recalleval: real embedder: %w", initErr)
+	}
+	return realEmbedder, true, nil
+}
+
+var (
+	realOnce     sync.Once
+	realEmbedder alaya.Embedder
+)
+
+// Run evaluates per RealModeEnv: the real model when asked for and warm
+// (vector floors enforced), else the deterministic fake.
 func Run(suite *Suite) (*Result, error) {
-	return runWithEmbedder(suite, &deterministicEmbedder{})
+	emb, real, err := RealEmbedder()
+	if err != nil {
+		return nil, err
+	}
+	if real {
+		return run(suite, emb, true) // the real model: the vector floors are enforced; never closed here
+	}
+	return run(suite, &deterministicEmbedder{}, false)
 }
 
 // runWithEmbedder is Run with an injectable embedder — tests pass
 // counting/garbage/failing doubles WITHOUT global mutable state
 // (parallel tests each own their embedder). It seeds a fresh temp
-// alaya database and evaluates every fixture.
+// alaya database and evaluates every fixture; the vector cases' floors
+// are NOT enforced here (a double proves plumbing, not the lane's
+// quality — run(…, true) enforces them).
 func runWithEmbedder(suite *Suite, embedder alaya.Embedder) (*Result, error) {
+	return run(suite, embedder, false)
+}
+
+// run evaluates; enforceVector decides whether the vector cases' floors
+// fail the run (only the real model's run does; the deterministic fake
+// never gets them enforced even when asked — it cannot paraphrase).
+func run(suite *Suite, embedder alaya.Embedder, enforceVector bool) (*Result, error) {
 	parent, err := os.MkdirTemp("", "alaya-recalleval-*")
 	if err != nil {
 		return nil, err
@@ -159,8 +251,10 @@ func runWithEmbedder(suite *Suite, embedder alaya.Embedder) (*Result, error) {
 	// runs (TestVectorLaneParticipates) but does not yet move the floors;
 	// recalibration is the follow-up.
 	sys.SetEmbedder(embedder)
+	_, isFake := embedder.(*deterministicEmbedder)
 	ctx := context.Background() // ctx-ok: eval-harness root (test infrastructure)
 	host := domain.AlayaHostContext{Source: domain.SourceAgent, SessionID: "eval", AgentID: "eval"}
+	_ = isFake
 
 	// Embed everything seeded (the vector lane needs stored vectors).
 	// Done after seeding via the trusted seam below.
@@ -182,11 +276,47 @@ func runWithEmbedder(suite *Suite, embedder alaya.Embedder) (*Result, error) {
 		return nil, err
 	}
 
+	ndcgCore, mrrCore, err := evaluate(ctx, sys, host, suite.Cases, "", true)
+	if err != nil {
+		return nil, err
+	}
+	res := &Result{NDCG10: ndcgCore, MRR10: mrrCore}
+	if suite.Floors.NDCG10 > 0 && res.NDCG10 < suite.Floors.NDCG10 {
+		return nil, fmt.Errorf("recalleval: aggregate nDCG@10 %.3f below floor %.3f", res.NDCG10, suite.Floors.NDCG10)
+	}
+	if suite.Floors.MRR10 > 0 && res.MRR10 < suite.Floors.MRR10 {
+		return nil, fmt.Errorf("recalleval: aggregate MRR@10 %.3f below floor %.3f", res.MRR10, suite.Floors.MRR10)
+	}
+	// The vector-discriminating queries: evaluated always (the numbers
+	// are reported), their floors enforced only with the real model —
+	// the deterministic fake cannot paraphrase, so a failure with it
+	// would say nothing about the lane.
+	enforce := enforceVector && !isFake
+	ndcgVec, mrrVec, verr := evaluate(ctx, sys, host, suite.VectorCases, "vector", enforce)
+	res.Vector = VectorResult{NDCG10: ndcgVec, MRR10: mrrVec, Evaluated: enforce}
+	if verr != nil {
+		// an enforced floor that tripped: the result is still returned so a
+		// test can read the core metrics of the very same run
+		return res, verr
+	}
+	switch {
+	case enforce:
+	case len(suite.VectorCases) == 0:
+		res.Vector.Reason = "no vector-discriminating queries in the fixture set"
+	default:
+		res.Vector.Reason = fmt.Sprintf("not evaluated: the deterministic fake embedder ran (%s unset, or the model/runtime not installed) — `task test:alaya:recall:real` runs the real model", RealModeEnv)
+	}
+	return res, nil
+}
+
+// evaluate runs every case; with enforce, each case's per-query floor
+// fails the run. label names the case family in errors.
+func evaluate(ctx context.Context, sys *alaya.System, host domain.AlayaHostContext, cases []Fixture, label string, enforce bool) (float64, float64, error) {
 	var ndcgs, mrrs []float64
-	for _, fx := range suite.Cases {
+	for _, fx := range cases {
 		page, err := sys.Recall(ctx, domain.RecallRequest{Query: fx.Query, Limit: 10}, host)
 		if err != nil {
-			return nil, fmt.Errorf("recalleval: query %q: %w", fx.Query, err)
+			return 0, 0, fmt.Errorf("recalleval: %squery %q: %w", labelWithSpace(label), fx.Query, err)
 		}
 		ranks := make([]int, 0, len(fx.ExpectIDs)) // 1-based rank per expect
 		for _, want := range fx.ExpectIDs {
@@ -199,20 +329,14 @@ func runWithEmbedder(suite *Suite, embedder alaya.Embedder) (*Result, error) {
 		}
 		ndcgs = append(ndcgs, ndcg(ranks, len(fx.ExpectIDs)))
 		mrrs = append(mrrs, mrr(ranks))
-		if fx.Floor > 0 && ndcgs[len(ndcgs)-1] < fx.Floor {
-			return nil, fmt.Errorf("recalleval: query %q nDCG@10 %.3f below floor %.3f", fx.Query, ndcgs[len(ndcgs)-1], fx.Floor)
+		if enforce && fx.Floor > 0 && ndcgs[len(ndcgs)-1] < fx.Floor {
+			return 0, 0, fmt.Errorf("recalleval: %squery %q nDCG@10 %.3f below floor %.3f", labelWithSpace(label), fx.Query, ndcgs[len(ndcgs)-1], fx.Floor)
 		}
 	}
-	sort.Float64s(ndcgs)
-	sort.Float64s(mrrs)
-	res := &Result{NDCG10: mean(ndcgs), MRR10: mean(mrrs)}
-	if suite.Floors.NDCG10 > 0 && res.NDCG10 < suite.Floors.NDCG10 {
-		return nil, fmt.Errorf("recalleval: aggregate nDCG@10 %.3f below floor %.3f", res.NDCG10, suite.Floors.NDCG10)
+	if len(ndcgs) == 0 {
+		return 0, 0, nil
 	}
-	if suite.Floors.MRR10 > 0 && res.MRR10 < suite.Floors.MRR10 {
-		return nil, fmt.Errorf("recalleval: aggregate MRR@10 %.3f below floor %.3f", res.MRR10, suite.Floors.MRR10)
-	}
-	return res, nil
+	return mean(ndcgs), mean(mrrs), nil
 }
 
 // ndcg computes normalized DCG@k against the ideal ranking (all
@@ -261,4 +385,11 @@ func mean(xs []float64) float64 {
 
 func contains(haystack, needle string) bool {
 	return strings.Contains(strings.ToLower(haystack), strings.ToLower(needle))
+}
+
+func labelWithSpace(label string) string {
+	if label == "" {
+		return ""
+	}
+	return label + " "
 }
