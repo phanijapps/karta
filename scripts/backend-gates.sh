@@ -61,7 +61,7 @@ note() { echo "GATE FAIL: $*" >&2; fail=1; }
 # and the tools/ one-shot mains (documented in the rule).
 LOC_BUDGET=500
 GRANDFATHER=(
-  "khosha/internal/ladybug/db.go"           # 673 — F-17 ctx-threading will reshape it
+  "khosha/internal/ladybug/db.go"           # 726 — F-17 ctx-threading will reshape it (+16: the v3 migration call, rename-chitta-khosha)
   "khosha/internal/ladybug/memory_store.go" # 666 — same
   "internal/domain/memory.go"               # 546 — purity-guarded contracts+helpers
 )
@@ -222,7 +222,7 @@ fi
 # tests, the rule texts, the archives and the dated records) and in the
 # comments that POINT at archived change names. Anywhere else, it is a
 # missed rename. (rename-chitta-khosha)
-retired_allow='^(openspec/changes/archive/|openspec/changes/rename-chitta-khosha/|openspec/specs/khosha/spec\.md$|openspec/specs/config-plane/spec\.md$|docs/architecture/|docs/development/go-rules\.md$|docs/SESSION-HANDOFF\.md$|scripts/backend-gates\.sh$|backend/zbotd$|backend/AGENTS\.md$|backend/cmd/zbotd/main\.go$|backend/internal/domain/memory\.go$|backend/khosha/(AGENTS\.md|recallpipe\.go|open\.go|datadir_test\.go)$|backend/khosha/internal/ladybug/(db\.go|legacy_meta_test\.go)$|backend/internal/config/config(_test)?\.go$)'
+retired_allow='^(openspec/changes/archive/|openspec/changes/rename-chitta-khosha/|openspec/specs/khosha/spec\.md$|openspec/specs/config-plane/spec\.md$|docs/architecture/|docs/development/go-rules\.md$|docs/SESSION-HANDOFF\.md$|scripts/backend-gates\.sh$|backend/zbotd$|backend/AGENTS\.md$|backend/cmd/zbotd/main\.go$|backend/internal/domain/memory\.go$|backend/khosha/(AGENTS\.md|recallpipe\.go|open\.go|datadir_test\.go)$|backend/khosha/internal/ladybug/(AGENTS\.md|db\.go|legacy_meta\.go|legacy_meta_test\.go)$|backend/internal/config/config(_test)?\.go$)'
 # `|| true`: an empty hit list makes xargs exit 1 (123), which set -e would read as a gate crash.
 # -co --exclude-standard: tracked AND untracked files (a new file must not
 # slip past before its first `git add`).

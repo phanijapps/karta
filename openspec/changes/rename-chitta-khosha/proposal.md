@@ -4,12 +4,11 @@
 
 The operator renamed the memory + knowledge capability from **Chitta** to
 **Khosha** (2026-11-30: "just change the branding of it … call it
-'khosha' and go recommended"). The old name is not only a package name (six spec capabilities —
-`chitta`, `-recall`, `-distillation`, `-contracts`, `-tools`, `-binding`
-— among them):
-it is on the wire (`chitta_tool_invoked`), in `config.yaml` (`chitta:`),
-on disk (`~/.zbot/data/chitta/`, the `ChittaMeta` table), in the task
-names and env vars the team runs, in five spec capabilities, in the
+'khosha' and go recommended"). The old name is not only a package name: it is on the wire
+(`chitta_tool_invoked`), in `config.yaml` (`chitta:`), on disk
+(`~/.zbot/data/chitta/`, the `ChittaMeta` table), in the task names and
+env vars the team runs, in six spec capabilities (`chitta`, `-recall`,
+`-distillation`, `-contracts`, `-tools`, `-binding`), in the
 constitution's storage rule and in the product truth's pillar list. A
 rename that stops at the Go identifiers leaves the old name everywhere a
 user, a client or a config file meets it.
@@ -30,8 +29,9 @@ user, a client or a config file meets it.
   strict loader names the rename when it meets the old key).
 - **Disk**: `<data-dir>/khosha/`; a one-time rename of `<data-dir>/chitta`
   when the new path is absent and the old one exists; graph schema v3
-  renames the `ChittaMeta` table to `KhoshaMeta` (rows copied, markers
-  carried — never a re-distill).
+  renames the `ChittaMeta` table to `KhoshaMeta` — one `ALTER TABLE …
+  RENAME` before any meta read; markers carried, the recorded dimension
+  kept — never a re-distill, never a silent re-index.
 - **Tooling**: `setup:khosha`, `test:khosha:ladybug`, `test:khosha:recall`,
   `KHOSHA_DRIVER`; `.air.toml`, `scripts/backend-gates.sh`,
   `openspec/config.yaml`, `.pi/agents` follow.

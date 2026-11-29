@@ -122,6 +122,11 @@ timeline rows carrying the old kind.
    graph migration, runs the SQLite migration, then opens normally.
 3. Update `config.yaml` by hand if it had a `chitta:` section (the
    operator's has none).
+4. Existing homes keep their write-once seed prompts as the user wrote
+   or received them: `~/.zbot/config/prompts/tools.md` may still head
+   its memory section `## memory (chitta)` — user content the daemon
+   never overwrites; edit by hand if wanted (the LLM-facing heading is
+   cosmetic).
 
 ## Open Questions
 

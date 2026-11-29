@@ -43,3 +43,26 @@ counted again: meta 25 = 25, memory 1,034 = 1,034, entity 83 = 83,
 relates 69 = 69, contribution 110 = 110; version 3; 23 distiller
 markers carried; `ChittaMeta` gone. (`ladybug.db` in that directory is
 an empty 0-byte file from an early layout — untouched.)
+
+## G2 — DoD review of the implementation (zbot-reviewer, read-only, 2026-11-30)
+
+No P0. 2 P1 / 9 P2 — all fixed.
+
+| # | Sev | Finding (evidence) | Disposition |
+|---|---|---|---|
+| 1 | P1 | The P0's load-bearing order was not locked by any test: both tests opened at the default dimension (recorded = configured), asserted only that the dimension key existed, and compared a marker written with its zero value — every assertion passed under the buggy order too | **Fixed**: a marker with `attempts=1` asserted by value; `Open(dir, 768)` must be refused with "created with 384" (the recorded dimension read from the RENAMED table — the check that fails when the rename runs after the dimension check) |
+| 2 | P1 | The spec delta described the superseded copy-and-drop and omitted the ordering invariant — it would have been archived as truth | **Fixed**: the delta states the rename-first invariant, the fallback condition, the v1 ordering and the mismatch scenario; the proposal's "rows copied" wording corrected |
+| 3 | P2 | `legacyMeta()` conflated "absent" with "present but empty" (nil slice for zero rows) | Fixed: an empty table is present — it is renamed, not orphaned |
+| 4 | P2 | Task 2.2 claimed a "both present" subtest that did not exist | Fixed: the third subtest |
+| 5 | P2 | `open.go` still said "single-instance per home" | Fixed: no lock; stop every daemon first |
+| 6 | P2 | An unrelated hunk in the diff range (`SESSION-HANDOFF.md` 30 → 32 reqs) | Not this change (the previous handoff fix; the file is rewritten at the end) |
+| 7 | P2 | The proposal said "six" in one place and "five" in another, with a dangling parenthetical | Fixed |
+| 8 | P2 | Stale notes: "schema v2" in `khosha/AGENTS.md`; `ladybug/AGENTS.md` silent on the open-time migration and the gated tests; go-rules said "tracked tree" while the gate scans tracked + untracked; `db.go` grew under its grandfather (the recorded 673 was already stale — 710 before this change) | Fixed: v3; the migration order + gated tests documented; "tracked and untracked"; the migration body moved to `legacy_meta.go` (db.go 726, the recorded number refreshed with its reason) |
+| 9 | P2 | The both-present log invited data loss ("remove it by hand") | Fixed: neutral — "check which of the two holds your data" |
+| 10 | P2 | Existing homes keep the write-once seed's `## memory (chitta)` heading | Recorded in Migration step 4 and the signoff: user content, never overwritten; edit by hand |
+| 11 | P2 | `ctx-ok:` marker without a ledger id; the commit title said "exact words" while the code matched a substring | Fixed: `ctx-ok: F-17`; the match is the engine's exact phrase `Table KhoshaMeta already exists` |
+
+Pre-existing, noted for the record (no action in this change):
+`tools/lbug-setup` also imports go-ladybug (the "ONLY code" claim is
+about production code); `backend/AGENTS.md` lists `config` among
+khosha's kernel imports; a typo in `ladybug/AGENTS.md` (fixed in passing).

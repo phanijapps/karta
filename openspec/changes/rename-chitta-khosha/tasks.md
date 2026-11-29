@@ -15,9 +15,9 @@
 
 ## 2. Tests
 
-- [x] 2.2 Config: a `chitta:` section fails with the rename named; `khosha:` loads; both present → the error.
+- [x] 2.2 Config: a `chitta:` section fails with the rename named; both present → the same error; `khosha:` loads (3 subtests).
 - [x] 2.3 Data dir: `<data>/chitta` is renamed to `<data>/khosha` when the new one is absent; untouched when both exist; a fresh home creates only `khosha/`.
-- [x] 2.4 Ladybug (real driver, gated `KHOSHA_DRIVER=ladybug`, `t.Fatalf` on an open failure — a green run means they ran): a v2 database (a `ChittaMeta` with the version, the dimension, a marker and a record) opens at v3 with every row in `KhoshaMeta`, the old table gone, the record and the marker intact, the RECORDED dimension kept; the fallback when both tables exist (no overwrite); the composed proof — a real LadybugDB directory laid out as `<home>/chitta/db`, renamed the way `DataDir` renames it, then opened (`legacy_meta_test.go`, 3 tests). Plus the one-off proof on a COPY of the operator's real database: 25 meta rows / 1,034 records / 83 entities / 69 relationships / 110 contributions identical before and after, 23 markers carried.
+- [x] 2.4 Ladybug (real driver, gated `KHOSHA_DRIVER=ladybug`, `t.Fatalf` on an open failure — a green run means they ran): a v2 database (a `ChittaMeta` with the version, the dimension, a marker with attempts=1 and a record) opens at v3 with every row in `KhoshaMeta`, the old table gone, the record and the marker intact with its value, and the order LOCKED: a different configured dimension (768) is refused with the RECORDED one (384) — the assertion that fails under the buggy rename-after-check order (G2 P1-1); the fallback when both tables exist (no overwrite); the composed proof — a real LadybugDB directory laid out as `<home>/chitta/db`, renamed the way `DataDir` renames it, then opened (`legacy_meta_test.go`, 3 tests). Plus the one-off proof on a COPY of the operator's real database: 25 meta rows / 1,034 records / 83 entities / 69 relationships / 110 contributions identical before and after, 23 markers carried.
 - [x] 2.5 The suites: `go test -race ./...`, `task test:khosha:ladybug` (now also `./khosha/internal/ladybug/`), `task test:khosha:recall` (nDCG@10 0.829, MRR@10 0.762), the conformance suite, `pnpm check`.
 
 ## 3. Docs
@@ -27,5 +27,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Lint, gates, the reviews (G1 plan, G2 DoD) folded; findings.md.
+- [x] 4.1 Lint, gates, the reviews (G1 plan, G2 DoD) folded; findings.md.
 - [ ] 4.2 `task verify` (stack stopped, restarted after); signoff.md; archive; the handoff.

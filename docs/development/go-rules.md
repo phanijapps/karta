@@ -26,7 +26,7 @@ reviewer-only rules than that is aspiration).
    (`third_party/`), test files, declared test doubles (currently
    `khosha/fakedriver.go`), and the `tools/` one-shot mains.
    *Grandfather list (live in `scripts/backend-gates.sh`):*
-   `khosha/internal/ladybug/db.go` (673 — F-17 ctx-threading will reshape it),
+   `khosha/internal/ladybug/db.go` (726 — F-17 ctx-threading will reshape it; the v3 migration call added 16, its body lives in `legacy_meta.go`),
    `khosha/internal/ladybug/memory_store.go` (666 — same),
    `internal/domain/memory.go` (546 — purity-guarded contracts+helpers).
 
@@ -202,8 +202,8 @@ reviewer-only rules than that is aspiration).
    directory, table and config key it migrates, their tests, the rule
    texts, the archives and the dated records, and the comments that
    point at archived change names. **[gate]**
-   (`scripts/backend-gates.sh` rule 5.7 greps the tracked tree minus an
-   explicit allow-list — a new mention needs a deliberate entry.)
+   (`scripts/backend-gates.sh` rule 5.7 greps tracked AND untracked files
+   minus an explicit allow-list — a new mention needs a deliberate entry.)
    *Why:* a rename that silently leaves the old name in a user-facing
    string, a config key or a doc is not a rename; the allow-list keeps the
    exceptions visible instead of scattering them.

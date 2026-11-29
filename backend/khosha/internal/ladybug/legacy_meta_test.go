@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -34,7 +35,7 @@ func TestLegacyMetaIsRenamedOnOpen(t *testing.T) {
 	if err := d.exec(ctx, `CREATE (m:Memory {id: 'legacy-1', kind: 'preference', content: 'the user prefers neovim', normalized_content: 'the user prefers neovim', confidence: 0.9, subject: 'user', status: 'active', mention_count: 1, created_at: timestamp('2026-11-21 12:00:00'), updated_at: timestamp('2026-11-21 12:00:00')})`, nil); err != nil {
 		t.Fatalf("put: %v", err)
 	}
-	if err := d.MarkDistilled(ctx, "sess-1", 0, false); err != nil {
+	if err := d.MarkDistilled(ctx, "sess-1", 1, false); err != nil { // attempts=1: a value the zero marker does not have
 		t.Fatalf("mark: %v", err)
 	}
 	for _, stmt := range []string{
@@ -52,7 +53,16 @@ func TestLegacyMetaIsRenamedOnOpen(t *testing.T) {
 	}
 	_ = d.Close()
 
-	// 2. Reopen: the rename runs before anything reads the meta.
+	// 2. The order is load-bearing (G1 P0): the recorded dimension must be
+	//    read from the RENAMED table, so a different configured dimension
+	//    is refused with the RECORDED one. (If the rename ran after the
+	//    dimension check, the check would see an empty KhoshaMeta, write
+	//    768 there and let the open succeed.)
+	if _, err := Open(dir, 768); err == nil || !strings.Contains(err.Error(), "created with 384") {
+		t.Fatalf("a mismatched dimension must be refused with the RECORDED one (384): %v", err)
+	}
+
+	// 3. Reopen: the rename runs before anything reads the meta.
 	d, err = Open(dir, 0)
 	if err != nil {
 		t.Fatalf("reopen: %v", err)
@@ -68,8 +78,8 @@ func TestLegacyMetaIsRenamedOnOpen(t *testing.T) {
 		t.Fatalf("the legacy table must be dropped (rows: %d)", len(rows))
 	}
 	markers, err := d.DistillationMarkers(ctx)
-	if err != nil || markers["sess-1"].Attempts != 0 || markers["sess-1"].DeadLetter {
-		t.Fatalf("the distilled marker must survive: %v %+v", err, markers)
+	if err != nil || markers["sess-1"].Attempts != 1 || markers["sess-1"].DeadLetter {
+		t.Fatalf("the distilled marker must survive with its value: %v %+v", err, markers)
 	}
 	rec, err := d.GetRecord(ctx, "legacy-1")
 	if err != nil || rec.Content != "the user prefers neovim" {

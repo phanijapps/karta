@@ -230,62 +230,6 @@ func (d *Driver) initSchema(embeddingDim int) error {
 	return d.setMeta("schema_version", schemaVersion)
 }
 
-// legacyTable is the meta table's name before the rename
-// (rename-chitta-khosha D-K4).
-const legacyTable = "ChittaMeta"
-
-// legacyMeta reads every row of the pre-rename meta table; nil (and no
-// error) when the table does not exist — a fresh database or one
-// already at v3.
-func (d *Driver) legacyMeta() (legacyRows, error) {
-	rows, err := d.queryRows(context.Background(),
-		"MATCH (m:"+legacyTable+") RETURN m.key AS k, m.value AS v", nil) // ctx-ok: schema migration at open
-	if err != nil {
-		if strings.Contains(err.Error(), "does not exist") {
-			return nil, nil
-		}
-		return nil, domain.NewKhoshaError(domain.ErrUnavailable, "read legacy meta: %v", err)
-	}
-	return rows, nil
-}
-
-type legacyRows = []map[string]any
-
-// renameLegacyMeta is the v2 → v3 migration: one ALTER TABLE … RENAME
-// (atomic; verified on the real driver — the engine cannot alter a
-// column's type but renames tables). Records, entities, relationships
-// and the distilled:* markers are not touched. Only when KhoshaMeta
-// already exists too (a state released code cannot produce) does the
-// copy-and-drop fallback run.
-func (d *Driver) renameLegacyMeta(ctx context.Context, legacy legacyRows) error {
-	if err := d.queryDirect("ALTER TABLE " + legacyTable + " RENAME TO KhoshaMeta"); err == nil {
-		return nil
-	} else if !strings.Contains(err.Error(), "already exists") { // the engine's words when KhoshaMeta is there too; anything else is a real failure
-		return domain.NewKhoshaError(domain.ErrUnavailable, "rename legacy meta: %v", err)
-	}
-	return d.carryLegacyMeta(ctx, legacy)
-}
-
-// carryLegacyMeta is the fallback: every legacy row lands in KhoshaMeta
-// (an existing key is kept), then the legacy table is dropped.
-func (d *Driver) carryLegacyMeta(ctx context.Context, legacy legacyRows) error {
-	for _, row := range legacy {
-		key, val := asString(row["k"]), asString(row["v"])
-		if key == "" {
-			continue
-		}
-		if err := d.exec(ctx,
-			"MERGE (m:KhoshaMeta {key: $k}) ON CREATE SET m.value = $v",
-			map[string]any{"k": key, "v": val}); err != nil {
-			return domain.NewKhoshaError(domain.ErrUnavailable, "carry meta %q: %v", key, err)
-		}
-	}
-	if err := d.queryDirect("DROP TABLE " + legacyTable); err != nil {
-		return domain.NewKhoshaError(domain.ErrUnavailable, "drop legacy meta: %v", err)
-	}
-	return nil
-}
-
 func (d *Driver) meta(key string) (string, bool, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()

@@ -78,7 +78,7 @@ confidence ⊕ mentions) → rerank (pluggable; degraded until fastembed-go
 ships a reranker) → MMR (λ, over stored embeddings). Keyword lane =
 native Okapi BM25 (FTS extension, Porter stemmer) over
 `normalized_content`; vector lane = native vector index over the fixed
-`FLOAT[E]` embedding column (schema v2; v1 databases migrate at open).
+`FLOAT[E]` embedding column (schema v3; v1 and v2 databases migrate at open).
 The background producer (fastembed-go, bge-small-en-v1.5) embeds
 records and queries; its failure degrades to keyword+graph recall,
 never an error. Tuning lives in `khosha.recall.*` config; the golden

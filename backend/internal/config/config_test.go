@@ -817,6 +817,14 @@ func TestLoadKhoshaSectionAndTheRenamedKey(t *testing.T) {
 			t.Fatalf("want the rename named, got: %v", err)
 		}
 	})
+	t.Run("both keys present is still the rename error", func(t *testing.T) {
+		_, paths := tempHome(t)
+		writeConfig(t, paths, "engine: eino\nchitta:\n    provider: local\nkhosha:\n    provider: local\n")
+		_, err := Load(paths)
+		if err == nil || !strings.Contains(err.Error(), "was renamed to `khosha:`") {
+			t.Fatalf("want the rename named before anything else, got: %v", err)
+		}
+	})
 	t.Run("the new key loads", func(t *testing.T) {
 		_, paths := tempHome(t)
 		writeConfig(t, paths, "engine: eino\nserver:\n    address: 127.0.0.1:1\ncompaction:\n    max_context_tokens: 10\n    reserve_output_tokens: 2\nkhosha:\n    provider: local\n    recall:\n        rerank: false\n        mmr_lambda: 0.5\n")

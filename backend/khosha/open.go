@@ -40,8 +40,9 @@ const (
 // DataDir resolves the khosha database directory under dataDir and
 // performs the one-time legacy rename: when <dataDir>/khosha is absent
 // and <dataDir>/chitta exists, the latter is renamed (one rename on the
-// same filesystem; the daemon is single-instance per home). The legacy
-// path is never re-created.
+// same filesystem). The daemon has NO lock — by convention one daemon
+// per home: stop every daemon before the first start of the renamed
+// build. The legacy path is never re-created.
 func DataDir(dataDir string) (string, error) {
 	dir := filepath.Join(dataDir, DirName)
 	legacy := filepath.Join(dataDir, legacyDirName)

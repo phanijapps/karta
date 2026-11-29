@@ -136,7 +136,7 @@ func run(ctx context.Context, homeFlag string) error {
 		return err
 	}
 	if _, lerr := os.Stat(filepath.Join(paths.DataDir, "chitta")); lerr == nil {
-		log.Printf("zbotd: a legacy chitta/ directory sits next to khosha/ under %s and was left alone (both exist) — remove it by hand if it is not wanted", paths.DataDir)
+		log.Printf("zbotd: khosha/ is in use; a legacy chitta/ directory sits next to it under %s and was left untouched — check which of the two holds your data before removing either", paths.DataDir)
 	}
 	khoshaSys, err := khosha.Open(khoshaDir, khosha.Options{
 		Bus:          bus,
