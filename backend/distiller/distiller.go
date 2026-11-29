@@ -247,7 +247,7 @@ func (d *Distiller) failAttempt(ctx context.Context, sess Session, attempts int,
 	attempts++
 	if attempts >= d.attempts {
 		if merr := d.alaya.MarkDistilled(ctx, sess.ID, attempts, true); merr != nil {
-			return fmt.Errorf("dead-letter marker: %w (after: %v)", merr, err)
+			return errors.Join(fmt.Errorf("dead-letter marker: %w", merr), err)
 		}
 		return fmt.Errorf("dead-lettered after %d attempts: %w", attempts, err)
 	}
