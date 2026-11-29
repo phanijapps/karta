@@ -481,9 +481,14 @@ type EntityUpsert struct {
 
 // EntitySearchRequest is the knowledge_find_entities input.
 type EntitySearchRequest struct {
-	Prefix string     `json:"prefix,omitempty"`
-	Type   EntityType `json:"type,omitempty"`
-	Limit  int        `json:"limit,omitempty"`
+	Prefix string `json:"prefix,omitempty"`
+	// Type filters by the coarse root.
+	Type EntityType `json:"type,omitempty"`
+	// OntologyType filters by the precise type OR any of its descendants
+	// (the service expands it into Keys; knowledge-ontology D-O4).
+	OntologyType EntityType `json:"ontology_type,omitempty"`
+	Keys         []string   `json:"keys,omitempty"` // the expanded precise-type keys (host-set)
+	Limit        int        `json:"limit,omitempty"`
 }
 
 // ExploreRequest is the knowledge_about input. Depth is 1-3, default 1.

@@ -48,7 +48,7 @@ func mustDispatch(t *testing.T, s *System, tool string, args string, host domain
 
 func TestToolInventoryClosed(t *testing.T) {
 	names := ToolNames()
-	want := []string{ToolRemember, ToolRecall, ToolRevise, ToolHistory, ToolConnect, ToolFindEntities, ToolAbout}
+	want := []string{ToolRemember, ToolRecall, ToolRevise, ToolHistory, ToolConnect, ToolFindEntities, ToolSchema, ToolAbout}
 	if len(names) != len(want) {
 		t.Fatalf("want %d tools, got %v", len(names), names)
 	}
@@ -473,7 +473,7 @@ func TestEveryToolCallObservable(t *testing.T) {
 	ctx := context.Background()
 	sub := s.bus.Subscribe(ctx, "s1")
 
-	// All seven tools, plus one failure.
+	// All eight tools, plus one failure.
 	mustDispatch(t, s, ToolRemember, `{"observations":[{"kind":"fact","content":"observed"}]}`, agentHost())
 	mustDispatch(t, s, ToolRecall, `{"query":"observed"}`, agentHost())
 	rec := decodeResults(t, mustDispatch(t, s, ToolRemember, `{"observations":[{"kind":"fact","content":"to revise"}]}`, agentHost()))[0].Record
@@ -482,6 +482,7 @@ func TestEveryToolCallObservable(t *testing.T) {
 	mustDispatch(t, s, ToolConnect, `{"from":"a","to":"b","type":"x_y"}`, agentHost())
 	mustDispatch(t, s, ToolFindEntities, `{"prefix":"a"}`, agentHost())
 	mustDispatch(t, s, ToolAbout, `{"target":"a"}`, agentHost())
+	mustDispatch(t, s, ToolSchema, `{"kind":"entity"}`, agentHost())
 	_, failErr := s.Dispatch(ctx, ToolRemember, json.RawMessage(`{"observations":[{"kind":"vibe","content":"x"}]}`), agentHost())
 	if failErr == nil {
 		t.Fatal("expected failure")

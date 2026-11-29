@@ -19,7 +19,7 @@ import (
 
 func extractionFixture() DistillationExtraction {
 	return DistillationExtraction{
-		ProposedTypes: []proposedType{{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"}},
+		ProposedTypes: []ProposedType{{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"}},
 		Entities: []DistillationEntity{
 			{Name: "Neovim", Type: "editor", Aliases: []string{"nvim"}},
 			{Name: "Acme", Type: "org"},

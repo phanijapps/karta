@@ -15,8 +15,8 @@ import (
 // transaction. Nothing here talks to a model; the model's output is an
 // input.
 
-// proposedType is one entry of the extraction's proposed_types array.
-type proposedType struct {
+// ProposedType is one entry of the extraction's proposed_types array.
+type ProposedType struct {
 	Kind       string `json:"kind"`
 	Name       string `json:"name"`
 	Definition string `json:"definition"`
@@ -46,7 +46,7 @@ type registryOverlay struct {
 
 // applyProposalsLocked validates every proposal and accumulates the
 // batch's registry writes; the caller holds s.mu. No write happens here.
-func (s *System) applyProposalsLocked(ctx context.Context, drv driver, session string, host domain.AlayaHostContext, proposals []proposedType, report proposalReport) (domain.DistillationBatch, registryOverlay, error) {
+func (s *System) applyProposalsLocked(ctx context.Context, drv driver, session string, host domain.AlayaHostContext, proposals []ProposedType, report proposalReport) (domain.DistillationBatch, registryOverlay, error) {
 	batch := domain.DistillationBatch{}
 	ov := registryOverlay{created: map[string]domain.OntologyType{}, accepted: map[string]bool{}, votes: map[string]int{}}
 	seen := map[string]bool{}
@@ -75,7 +75,7 @@ func (s *System) applyProposalsLocked(ctx context.Context, drv driver, session s
 }
 
 // evaluateProposal is one proposal's verdict and its writes.
-func (s *System) evaluateProposal(ctx context.Context, drv driver, session string, host domain.AlayaHostContext, p proposedType, ov *registryOverlay) (out proposalOutcome, vote domain.TypeProposal, newType *domain.OntologyType, promote bool) {
+func (s *System) evaluateProposal(ctx context.Context, drv driver, session string, host domain.AlayaHostContext, p ProposedType, ov *registryOverlay) (out proposalOutcome, vote domain.TypeProposal, newType *domain.OntologyType, promote bool) {
 	kind := domain.OntologyKind(strings.ToLower(strings.TrimSpace(p.Kind)))
 	name := normalizeTypeName(p.Name)
 	def := normalizeDefinition(p.Definition)

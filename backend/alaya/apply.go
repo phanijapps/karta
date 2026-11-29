@@ -24,7 +24,7 @@ type DistillationExtraction struct {
 	Observations  []domain.Observation
 	Entities      []DistillationEntity
 	Relationships []DistillationRelationship
-	ProposedTypes []proposedType
+	ProposedTypes []ProposedType
 }
 
 // DistillationEntity is one extracted entity: the type NAME the model
@@ -182,7 +182,7 @@ func (s *System) prepareDistillation(ctx context.Context, session string, x Dist
 }
 
 // proposalAccount renders the report as "name: refusal-or-note" lines.
-func (s *System) proposalAccount(proposals []proposedType, report proposalReport) []string {
+func (s *System) proposalAccount(proposals []ProposedType, report proposalReport) []string {
 	var lines []string
 	for _, p := range proposals {
 		out, ok := report[normalizeTypeName(p.Name)+"|"+strings.ToLower(strings.TrimSpace(p.Kind))]

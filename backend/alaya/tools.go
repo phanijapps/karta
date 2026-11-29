@@ -18,6 +18,7 @@ const (
 	ToolConnect      = "knowledge_connect"
 	ToolFindEntities = "knowledge_find_entities"
 	ToolAbout        = "knowledge_about"
+	ToolSchema       = "knowledge_schema"
 )
 
 // reservedFields are host-assigned; supplying any of them is
@@ -121,11 +122,19 @@ func Tools() []ToolDef {
 				"confidence": num("suggested confidence"),
 			},
 			"from", "to", "type"),
-		toolDef(ToolFindEntities, "Search entity names and aliases by prefix and optional type.",
+		toolDef(ToolFindEntities, "Search entity names and aliases by prefix, by the coarse root, or by the precise ontology type (the type or any of its descendants).",
 			map[string]any{
-				"prefix": str("prefix query over names and aliases"),
-				"type":   str("entity type filter"),
+				"prefix":        str("prefix query over names and aliases"),
+				"type":          str("coarse root filter (person, project, tool, organization, place, concept, other)"),
+				"ontology_type": str("precise ontology type filter — matches the type and its descendants"),
+				"limit":         intp("page size"),
+			}),
+		toolDef(ToolSchema, "Explain the ontology: the registry's types with definitions, aliases, parents, status, support (proposing sessions) and usage — read-only.",
+			map[string]any{
+				"kind":   map[string]any{"type": "string", "enum": []string{"entity", "relation"}},
+				"status": map[string]any{"type": "string", "enum": []string{"proposed", "accepted", "retired"}},
 				"limit":  intp("page size"),
+				"cursor": str("pagination cursor"),
 			}),
 		toolDef(ToolAbout, "Dossier for one target (entity name/alias/id, else subject): aliases, referencing records, bounded graph neighborhood.",
 			map[string]any{
@@ -174,8 +183,12 @@ func (s *System) Dispatch(ctx context.Context, tool string, args json.RawMessage
 		return nil, err
 	}
 
-	if err := rejectReserved(args); err != nil {
-		return fail(err)
+	// The read-only schema tool FILTERS by status — a host-stamped field
+	// everywhere else; the guard is for writes.
+	if tool != ToolSchema {
+		if err := rejectReserved(args); err != nil {
+			return fail(err)
+		}
 	}
 
 	switch tool {
@@ -267,6 +280,17 @@ func (s *System) Dispatch(ctx context.Context, tool string, args json.RawMessage
 			return fail(err)
 		}
 		page, err := s.FindEntities(ctx, req)
+		if err != nil {
+			return fail(err)
+		}
+		return marshal(page)
+
+	case ToolSchema:
+		var req domain.OntologyListRequest
+		if err := domain.DecodeAlayaWrite(args, &req); err != nil {
+			return fail(err)
+		}
+		page, err := s.Schema(ctx, req)
 		if err != nil {
 			return fail(err)
 		}

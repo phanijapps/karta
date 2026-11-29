@@ -197,6 +197,10 @@ func (d *Driver) SearchEntities(ctx context.Context, req domain.EntitySearchRequ
 		typeFilter = " AND e.type = $type"
 		args["type"] = string(req.Type)
 	}
+	if len(req.Keys) > 0 { // the precise type and its descendants ('' = the root on rows that never had one)
+		typeFilter += " AND (e.ontology_type IN $keys OR (e.ontology_type = '' AND e.type IN $keys))"
+		args["keys"] = req.Keys
+	}
 	// Rank 1: name-prefix matches (empty prefix matches all names).
 	fetch := func(where string) ([]domain.Entity, error) {
 		a := map[string]any{}

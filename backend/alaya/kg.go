@@ -83,7 +83,8 @@ func (s *System) resolveOrCreate(ctx context.Context, drv driver, ref string, no
 	return e, nil
 }
 
-// FindEntities searches names and aliases by prefix and type (rank, name, id).
+// FindEntities searches names and aliases by prefix, by the coarse root
+// and by the precise type (the type or any of its descendants).
 func (s *System) FindEntities(ctx context.Context, req domain.EntitySearchRequest) (domain.Page[domain.Entity], error) {
 	s.mu.Lock()
 	drv := s.store
@@ -94,7 +95,54 @@ func (s *System) FindEntities(ctx context.Context, req domain.EntitySearchReques
 	if req.Limit <= 0 || req.Limit > domain.RecallMaxLimit {
 		req.Limit = domain.RecallDefaultLimit
 	}
+	if req.OntologyType != "" {
+		keys, err := s.descendantKeys(ctx, drv, req.OntologyType)
+		if err != nil {
+			return domain.Page[domain.Entity]{}, err
+		}
+		req.Keys = keys
+	}
 	return s.store.SearchEntities(ctx, req)
+}
+
+// descendantKeys is the named accepted type's key plus every accepted
+// descendant's (a root filter finds the subtypes).
+func (s *System) descendantKeys(ctx context.Context, drv driver, named domain.EntityType) ([]string, error) {
+	t, found, err := drv.ResolveOntologyType(ctx, domain.KindEntity, string(named))
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, domain.NewAlayaError(domain.ErrInvalidInput, "type %q is not an accepted entity type", named)
+	}
+	keys := []string{t.Key}
+	page, err := drv.ListOntologyTypes(ctx, string(domain.KindEntity), string(domain.TypeAccepted), 500, "")
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range page.Items {
+		if c.ID == t.ID {
+			continue
+		}
+		chain, err := drv.OntologyAncestors(ctx, c.ID)
+		if err != nil {
+			continue
+		}
+		for _, anc := range chain {
+			if anc == t.ID {
+				keys = append(keys, c.Key)
+				break
+			}
+		}
+	}
+	return keys, nil
+}
+
+// Schema lists the ontology for the agent (the eighth tool): the same
+// page a client sees, with definitions, parents, status, support and
+// usage — read-only.
+func (s *System) Schema(ctx context.Context, req domain.OntologyListRequest) (domain.OntologyTypePage, error) {
+	return s.ListOntologyTypes(ctx, string(req.Kind), string(req.Status), req.Limit, req.Cursor)
 }
 
 // About returns the dossier bridge: knowledge anchor resolved first,

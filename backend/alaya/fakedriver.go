@@ -457,6 +457,9 @@ func (f *fakeDriver) SearchEntities(ctx context.Context, req domain.EntitySearch
 		if req.Type != "" && e.Type != req.Type {
 			continue
 		}
+		if len(req.Keys) > 0 && !containsStr(req.Keys, preciseOrDefault(*e)) {
+			continue
+		}
 		rank := 1
 		if !strings.HasPrefix(e.NormalizedName, prefix) {
 			found := false
@@ -660,4 +663,13 @@ func (f *fakeDriver) PutRecordForTest(ctx context.Context, i int) error {
 		RecordID: rec.ID, Source: domain.SourceAgent, ContentHash: "test-" + rec.ID, CreatedAt: now,
 	}
 	return f.ApplyObservations(ctx, []domain.ObservationOp{{Create: rec, Contribution: c}})
+}
+
+// preciseOrDefault is an entity's precise type, or its root when the
+// row never had one (the driver's ” = the root rule).
+func preciseOrDefault(e domain.Entity) string {
+	if e.OntologyType != "" {
+		return string(e.OntologyType)
+	}
+	return string(e.Type)
 }

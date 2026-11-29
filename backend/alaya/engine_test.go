@@ -83,7 +83,7 @@ func TestProviderInvalidArgsIsToolError(t *testing.T) {
 	}
 }
 
-func TestMergedSurfaceExactlyNineUnique(t *testing.T) {
+func TestMergedSurfaceExactlyTenUnique(t *testing.T) {
 	s := newTestSystem(t)
 	prov := s.ToolProvider(domain.AlayaHostContext{Source: domain.SourceAgent, AgentID: "root"})
 	merged := tools.Multi(tools.BuiltinProvider{}, prov)
@@ -94,8 +94,8 @@ func TestMergedSurfaceExactlyNineUnique(t *testing.T) {
 		}
 		names[tl.Def().Name] = true
 	}
-	if len(names) != 9 { // clock, echo + seven alaya
-		t.Fatalf("merged surface must enumerate exactly 9 unique tools, got %d: %v", len(names), names)
+	if len(names) != 10 { // clock, echo + eight alaya
+		t.Fatalf("merged surface must enumerate exactly 10 unique tools, got %d: %v", len(names), names)
 	}
 }
 

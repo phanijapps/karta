@@ -2,7 +2,9 @@ package alaya
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -20,7 +22,7 @@ func hostFor(session string) domain.AlayaHostContext {
 
 // runProps runs proposals through the real path — prepare (reads only),
 // then commit in one transaction — and returns the proposal report.
-func runProps(s *System, session string, props ...proposedType) (proposalReport, error) {
+func runProps(s *System, session string, props ...ProposedType) (proposalReport, error) {
 	batch, _, report, err := s.prepareDistillation(context.Background(), session, DistillationExtraction{ProposedTypes: props}, hostFor(session)) // takes s.mu itself
 	if err != nil {
 		return report, err
@@ -31,7 +33,7 @@ func runProps(s *System, session string, props ...proposedType) (proposalReport,
 
 // applyProps is runProps with a FRESH session every time (the marker
 // keys on it), for tests that count sessions.
-func applyProps(s *System, session string, props ...proposedType) proposalReport {
+func applyProps(s *System, session string, props ...ProposedType) proposalReport {
 	report, err := runProps(s, session+"-"+newID("run"), props...)
 	if err != nil {
 		panic(err)
@@ -66,7 +68,7 @@ func TestOntologyTypedWritesResolveOrRefuse(t *testing.T) {
 
 func TestOntologyProposalsVotePromoteAndRefuse(t *testing.T) {
 	s := newTestSystem(t)
-	editor := proposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"}
+	editor := ProposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"}
 	r, err := runProps(s, "sess-a", editor)
 	if err != nil || r["editor|entity"].Refusal != "" || r["editor|entity"].Usable.Key != "tool" {
 		t.Fatalf("a first valid vote is a reference: %+v %v", r, err)
@@ -100,7 +102,7 @@ func TestOntologyProposalsVotePromoteAndRefuse(t *testing.T) {
 		t.Fatalf("the retry is one vote: %+v", ty)
 	}
 	// a conflicting definition is recorded, does not count
-	r, err = runProps(s, "sess-c", proposedType{Kind: "entity", Name: "editor", Definition: "A person who edits.", Parent: "tool"})
+	r, err = runProps(s, "sess-c", ProposedType{Kind: "entity", Name: "editor", Definition: "A person who edits.", Parent: "tool"})
 	if o := r["editor|entity"]; err != nil || o.Refusal == "" || !strings.Contains(o.Refusal, "conflicts") || o.Usable.Key != "tool" {
 		t.Fatalf("conflict: %+v %v", o, err)
 	}
@@ -129,21 +131,21 @@ func TestOntologyProposalValidation(t *testing.T) {
 	s := newTestSystem(t)
 	for _, tc := range []struct {
 		name string
-		p    proposedType
+		p    ProposedType
 		want string
 	}{
-		{"bad name", proposedType{Kind: "entity", Name: "Data Base!", Definition: "x", Parent: "tool"}, "snake_case"},
-		{"empty definition", proposedType{Kind: "entity", Name: "db", Definition: "  ", Parent: "tool"}, "definition"},
-		{"long definition", proposedType{Kind: "entity", Name: "db", Definition: strings.Repeat("x", domain.TypeDefinitionMax+1), Parent: "tool"}, "definition"},
-		{"unknown parent", proposedType{Kind: "entity", Name: "db", Definition: "x", Parent: "software"}, "not an accepted"},
-		{"bad kind", proposedType{Kind: "thing", Name: "db", Definition: "x", Parent: "tool"}, "kind"},
-		{"already accepted", proposedType{Kind: "entity", Name: "org", Definition: "x", Parent: "concept"}, "already accepted"},
-		{"too deep", proposedType{Kind: "entity", Name: "leaf", Definition: "x", Parent: "level3"}, "deeper"},
+		{"bad name", ProposedType{Kind: "entity", Name: "Data Base!", Definition: "x", Parent: "tool"}, "snake_case"},
+		{"empty definition", ProposedType{Kind: "entity", Name: "db", Definition: "  ", Parent: "tool"}, "definition"},
+		{"long definition", ProposedType{Kind: "entity", Name: "db", Definition: strings.Repeat("x", domain.TypeDefinitionMax+1), Parent: "tool"}, "definition"},
+		{"unknown parent", ProposedType{Kind: "entity", Name: "db", Definition: "x", Parent: "software"}, "not an accepted"},
+		{"bad kind", ProposedType{Kind: "thing", Name: "db", Definition: "x", Parent: "tool"}, "kind"},
+		{"already accepted", ProposedType{Kind: "entity", Name: "org", Definition: "x", Parent: "concept"}, "already accepted"},
+		{"too deep", ProposedType{Kind: "entity", Name: "leaf", Definition: "x", Parent: "level3"}, "deeper"},
 	} {
 		// build a three-deep chain under tool for the depth case
 		if tc.name == "too deep" { // a three-deep accepted chain under tool
 			for _, lvl := range []struct{ name, def, parent string }{{"level1", "l1", "tool"}, {"level2", "l2", "level1"}, {"level3", "l3", "level2"}} {
-				applyProps(s, "s1", proposedType{Kind: "entity", Name: lvl.name, Definition: lvl.def, Parent: lvl.parent})
+				applyProps(s, "s1", ProposedType{Kind: "entity", Name: lvl.name, Definition: lvl.def, Parent: lvl.parent})
 				if _, err := s.DecideOntologyType(context.Background(), "entity:"+lvl.name, domain.DecisionAccept, 1, "test"); err != nil {
 					t.Fatalf("accept %s: %v", lvl.name, err)
 				}
@@ -172,7 +174,7 @@ func TestOntologyCapsAreVisible(t *testing.T) {
 		_ = drv.InsertProposedType(ctx, domain.OntologyType{ID: "entity:pend" + strings.Repeat("x", i+1), Kind: domain.KindEntity,
 			Key: "pend" + strings.Repeat("x", i+1), Definition: "p", ParentKey: "tool"})
 	}
-	r := applyProps(s, "sess-a", proposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"})
+	r := applyProps(s, "sess-a", ProposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"})
 	if o := r["editor|entity"]; o.Refusal != ReasonPendingLimit || o.Usable.Key != "tool" {
 		t.Fatalf("pending cap: %+v", o)
 	}
@@ -193,9 +195,9 @@ func TestOntologyCapsAreVisible(t *testing.T) {
 	if n, _ := drv.CountOntologyTypes(ctx, domain.TypeAccepted); n != domain.MaxAcceptedTypes {
 		t.Fatalf("fill to the cap: %d", n)
 	}
-	applyProps(s, "sess-a", proposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"})
-	applyProps(s, "sess-b", proposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"})
-	r = applyProps(s, "sess-c", proposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"})
+	applyProps(s, "sess-a", ProposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"})
+	applyProps(s, "sess-b", ProposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"})
+	r = applyProps(s, "sess-c", ProposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"})
 	if o := r["editor|entity"]; len(o.Notes) != 1 || o.Notes[0] != ReasonAcceptedLimit || o.Usable.Key != "tool" {
 		t.Fatalf("accepted cap: %+v", o)
 	}
@@ -220,7 +222,7 @@ func TestOntologyCapsAreVisible(t *testing.T) {
 func TestOntologyDecisionsAreTyped(t *testing.T) {
 	s := newTestSystem(t)
 	ctx := context.Background()
-	applyProps(s, "sess-a", proposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"})
+	applyProps(s, "sess-a", ProposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"})
 	_, err := s.DecideOntologyType(ctx, "entity:editor", domain.DecisionAccept, 99, "test")
 	var rr *OntologyRefusal
 	if !errors.As(err, &rr) || rr.Code != ReasonStaleRevision || rr.CurrentRevision != 1 {
@@ -236,7 +238,7 @@ func TestOntologyDecisionsAreTyped(t *testing.T) {
 		t.Fatalf("accept: %+v %v", ty, err)
 	}
 	// a child makes retirement refused
-	applyProps(s, "sess-a", proposedType{Kind: "entity", Name: "modal_editor", Definition: "A modal editor.", Parent: "editor"})
+	applyProps(s, "sess-a", ProposedType{Kind: "entity", Name: "modal_editor", Definition: "A modal editor.", Parent: "editor"})
 	_, err = s.DecideOntologyType(ctx, "entity:editor", domain.DecisionRetire, 2, "test")
 	rr = nil
 	if !errors.As(err, &rr) || rr.Code != ReasonLiveChildren || !strings.Contains(rr.Message, "entity:modal_editor") {
@@ -259,9 +261,9 @@ func TestOntologyRefinementIsNarrow(t *testing.T) {
 	s := newTestSystem(t)
 	ctx := context.Background()
 	drv := s.storeSnapshot()
-	applyProps(s, "a", proposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"})
+	applyProps(s, "a", ProposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"})
 	_, _ = s.DecideOntologyType(ctx, "entity:editor", domain.DecisionAccept, 1, "test")
-	applyProps(s, "a", proposedType{Kind: "entity", Name: "modal_editor", Definition: "A modal editor.", Parent: "editor"})
+	applyProps(s, "a", ProposedType{Kind: "entity", Name: "modal_editor", Definition: "A modal editor.", Parent: "editor"})
 	_, _ = s.DecideOntologyType(ctx, "entity:modal_editor", domain.DecisionAccept, 1, "test")
 	tool, _, _ := drv.ResolveOntologyType(ctx, domain.KindEntity, "tool")
 	editor, _, _ := drv.ResolveOntologyType(ctx, domain.KindEntity, "editor")
@@ -284,7 +286,7 @@ func TestOntologyRefinementIsNarrow(t *testing.T) {
 func TestOntologySnapshotAndList(t *testing.T) {
 	s := newTestSystem(t)
 	ctx := context.Background()
-	applyProps(s, "a", proposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"})
+	applyProps(s, "a", ProposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"})
 	snap, err := s.OntologySnapshot(ctx)
 	if err != nil || len(snap.Accepted) != 17 || len(snap.Pending) != 1 || snap.Pending[0].Key != "editor" || snap.Pending[0].Parent != "tool" || snap.Pending[0].Support != 1 {
 		t.Fatalf("snapshot: %+v %v", snap, err)
@@ -306,4 +308,81 @@ func TestOntologySnapshotAndList(t *testing.T) {
 		t.Fatal("an unknown kind is refused")
 	}
 	var _ OntologyService = s
+}
+
+// The eighth tool and the typed search (knowledge-ontology D-O4, D-O10):
+// knowledge_schema explains the registry read-only with one event per
+// call; knowledge_find_entities filters by the precise type and its
+// descendants and carries both altitudes on every result.
+func TestSchemaToolAndTypedSearch(t *testing.T) {
+	s, bus := newTestSystemWithBus(t)
+	ctx := context.Background()
+	editorProposal := ProposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"}
+	for i, e := range []DistillationEntity{{Name: "Neovim", Type: "editor"}, {Name: "Git", Type: "tool"}, {Name: "Alice", Type: "person"}} {
+		props := []ProposedType{}
+		if e.Type == "editor" {
+			props = append(props, editorProposal)
+		}
+		if _, err := s.ApplyDistillation(ctx, fmt.Sprintf("sess-%d", i), DistillationExtraction{Entities: []DistillationEntity{e}, ProposedTypes: props}, hostFor(fmt.Sprintf("sess-%d", i))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, _ = s.DecideOntologyType(ctx, "entity:editor", domain.DecisionAccept, lookup(s, "entity:editor").Revision, "test")
+	out := mustDispatch(t, s, ToolSchema, `{"kind":"entity","status":"accepted"}`, agentHost())
+	page := decodeTypesPage(t, out)
+	if len(page.Items) != 8 { // the seven entity roots + editor (relation roots are filtered out)
+		t.Fatalf("schema page: %d types", len(page.Items))
+	}
+	var shown *domain.OntologyType
+	for i := range page.Items {
+		if page.Items[i].Key == "editor" {
+			shown = &page.Items[i]
+		}
+	}
+	if shown == nil || shown.Definition != "A text editor." || shown.ParentKey != "tool" || shown.Usage != 0 { // nothing typed editor yet: Neovim carries the parent while editor was pending
+		t.Fatalf("the schema explains the type: %+v", shown)
+	}
+	if n := countToolEvents(bus); n != 3 { // three batches so far; the schema tool's own event comes next
+		t.Logf("events before the schema call: %d", n)
+	}
+	// the typed search: the root finds the subtypes; the precise type finds its descendants
+	roots := decodeEntitiesPage(t, mustDispatch(t, s, ToolFindEntities, `{"prefix":"","type":"tool"}`, agentHost()))
+	if len(roots.Items) != 2 { // Git (tool) + Neovim (editor)
+		t.Fatalf("root filter: %+v", roots.Items)
+	}
+	for _, e := range roots.Items {
+		if e.Name == "Neovim" && (e.Type != "tool" || e.OntologyType != "tool") { // still the parent: editor was pending when Neovim was created
+			t.Fatalf("both altitudes on the result: %+v", e)
+		}
+	}
+	if precise := decodeEntitiesPage(t, mustDispatch(t, s, ToolFindEntities, `{"prefix":"","ontology_type":"editor"}`, agentHost())); len(precise.Items) != 0 {
+		t.Fatalf("nothing is typed editor yet: %+v", precise.Items)
+	}
+	// refine Neovim: it was created while editor was pending (tool) — a fresh mention after acceptance narrows it
+	if _, err := s.ApplyDistillation(ctx, "sess-again", DistillationExtraction{Entities: []DistillationEntity{{Name: "Neovim", Type: "editor"}}, ProposedTypes: []ProposedType{editorProposal}}, hostFor("sess-again")); err != nil {
+		t.Fatal(err)
+	}
+	precise := decodeEntitiesPage(t, mustDispatch(t, s, ToolFindEntities, `{"prefix":"","ontology_type":"editor"}`, agentHost()))
+	if len(precise.Items) != 1 || precise.Items[0].Name != "Neovim" || precise.Items[0].OntologyType != "editor" {
+		t.Fatalf("precise filter: %+v", precise.Items)
+	}
+	if _, err := s.Dispatch(ctx, ToolFindEntities, json.RawMessage(`{"ontology_type":"gizmo"}`), agentHost()); err == nil {
+		t.Fatal("an undeclared precise filter is refused")
+	}
+	if ty := lookup(s, "entity:editor"); ty.Usage != 1 { // the refinement moved Neovim onto the accepted type
+		t.Fatalf("usage after the refinement: %+v", ty)
+	}
+	// one event per batch (4) and per tool call (schema, three searches, the failed search)
+	if n := countToolEvents(bus); n != 9 {
+		t.Fatalf("one event per tool call and per batch: %d", n)
+	}
+}
+
+func decodeTypesPage(t *testing.T, raw json.RawMessage) domain.OntologyTypePage {
+	t.Helper()
+	var p domain.OntologyTypePage
+	if err := json.Unmarshal(raw, &p); err != nil {
+		t.Fatalf("page: %v", err)
+	}
+	return p
 }

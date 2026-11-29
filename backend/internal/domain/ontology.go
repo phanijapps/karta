@@ -107,6 +107,14 @@ func (d OntologyDecision) Valid() bool {
 	return d == DecisionAccept || d == DecisionRetire || d == DecisionRename
 }
 
+// OntologyListRequest is the knowledge_schema tool's input.
+type OntologyListRequest struct {
+	Kind   OntologyKind   `json:"kind,omitempty"`
+	Status OntologyStatus `json:"status,omitempty"`
+	Limit  int            `json:"limit,omitempty"`
+	Cursor string         `json:"cursor,omitempty"`
+}
+
 // OntologyTypePage is a listing page.
 type OntologyTypePage struct {
 	Items      []OntologyType `json:"items"`
