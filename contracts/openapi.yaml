@@ -2832,7 +2832,7 @@ components:
         (`analysis_completed`, `analysis_bypassed`, `analysis_failed`);
         the pre-existing `intent_analysis` kind is gone (durable replay
         translates legacy rows to the terminal kind by status).
-      enum: [session, agent_step, delegation, delegation_started, delegation_completed, tool_call, hook_decision, compaction_triggered, chitta_tool_invoked, chat_delta, analysis_started, analysis_completed, analysis_bypassed, analysis_failed, ward_entered, ward_created]
+      enum: [session, agent_step, delegation, delegation_started, delegation_completed, tool_call, hook_decision, compaction_triggered, khosha_tool_invoked, chat_delta, analysis_started, analysis_completed, analysis_bypassed, analysis_failed, ward_entered, ward_created]
 
     TimelineEvent:
       type: object
@@ -2869,8 +2869,8 @@ components:
           $ref: '#/components/schemas/HookDecision'
         compaction:
           $ref: '#/components/schemas/CompactionStats'
-        chitta_tool_invoked:
-          $ref: '#/components/schemas/ChittaToolInvokedPayload'
+        khosha_tool_invoked:
+          $ref: '#/components/schemas/KhoshaToolInvokedPayload'
         intent_analysis:
           $ref: '#/components/schemas/IntentAnalysisPayload'
           description: Carries the analysis payload for the four
@@ -3018,10 +3018,10 @@ components:
             type: string
             maxLength: 256
 
-    ChittaToolInvokedPayload:
+    KhoshaToolInvokedPayload:
       type: object
-      description: One chitta tool invocation (memory_* / knowledge_* tools) —
-        the observable heartbeat of the chitta capability.
+      description: One khosha tool invocation (memory_* / knowledge_* tools) —
+        the observable heartbeat of the khosha capability.
       additionalProperties: false
       required: [tool, outcome, affected_ids]
       properties:

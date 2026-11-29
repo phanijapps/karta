@@ -1,5 +1,7 @@
 # Ward-Based Research — Architecture Exploration
 
+> *Renamed:* the Chitta capability is **Khosha** since 2026-11-30 (rename-chitta-khosha); this record keeps its original wording.
+
 > **Status: EXPLORATION + IMPLEMENTING.** This document maps the agentzero
 > research system's concepts onto Karta's architecture. Slice 1 (the
 > ward vault: `internal/wards`, `GET /api/wards`, the Wards sidebar

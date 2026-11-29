@@ -63,69 +63,6 @@ func (e ChatMessageRole) Valid() bool {
 	}
 }
 
-// Defines values for ChittaToolInvokedPayloadErrorCode.
-const (
-	ChittaToolInvokedPayloadErrorCodeConflict     ChittaToolInvokedPayloadErrorCode = "conflict"
-	ChittaToolInvokedPayloadErrorCodeInvalidInput ChittaToolInvokedPayloadErrorCode = "invalid_input"
-	ChittaToolInvokedPayloadErrorCodeNotFound     ChittaToolInvokedPayloadErrorCode = "not_found"
-	ChittaToolInvokedPayloadErrorCodeUnavailable  ChittaToolInvokedPayloadErrorCode = "unavailable"
-)
-
-// Valid indicates whether the value is a known member of the ChittaToolInvokedPayloadErrorCode enum.
-func (e ChittaToolInvokedPayloadErrorCode) Valid() bool {
-	switch e {
-	case ChittaToolInvokedPayloadErrorCodeConflict:
-		return true
-	case ChittaToolInvokedPayloadErrorCodeInvalidInput:
-		return true
-	case ChittaToolInvokedPayloadErrorCodeNotFound:
-		return true
-	case ChittaToolInvokedPayloadErrorCodeUnavailable:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ChittaToolInvokedPayloadOutcome.
-const (
-	ChittaToolInvokedPayloadOutcomeError   ChittaToolInvokedPayloadOutcome = "error"
-	ChittaToolInvokedPayloadOutcomeSuccess ChittaToolInvokedPayloadOutcome = "success"
-)
-
-// Valid indicates whether the value is a known member of the ChittaToolInvokedPayloadOutcome enum.
-func (e ChittaToolInvokedPayloadOutcome) Valid() bool {
-	switch e {
-	case ChittaToolInvokedPayloadOutcomeError:
-		return true
-	case ChittaToolInvokedPayloadOutcomeSuccess:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ChittaToolInvokedPayloadProvenanceSource.
-const (
-	ChittaToolInvokedPayloadProvenanceSourceAgent     ChittaToolInvokedPayloadProvenanceSource = "agent"
-	ChittaToolInvokedPayloadProvenanceSourceDistiller ChittaToolInvokedPayloadProvenanceSource = "distiller"
-	ChittaToolInvokedPayloadProvenanceSourceUser      ChittaToolInvokedPayloadProvenanceSource = "user"
-)
-
-// Valid indicates whether the value is a known member of the ChittaToolInvokedPayloadProvenanceSource enum.
-func (e ChittaToolInvokedPayloadProvenanceSource) Valid() bool {
-	switch e {
-	case ChittaToolInvokedPayloadProvenanceSourceAgent:
-		return true
-	case ChittaToolInvokedPayloadProvenanceSourceDistiller:
-		return true
-	case ChittaToolInvokedPayloadProvenanceSourceUser:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for CredentialKind.
 const (
 	CredentialKindEnv     CredentialKind = "env"
@@ -381,6 +318,69 @@ func (e IntentAnalysisTestResultWindowSource) Valid() bool {
 	case IntentAnalysisTestResultWindowSourceOllama:
 		return true
 	case IntentAnalysisTestResultWindowSourceTable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KhoshaToolInvokedPayloadErrorCode.
+const (
+	KhoshaToolInvokedPayloadErrorCodeConflict     KhoshaToolInvokedPayloadErrorCode = "conflict"
+	KhoshaToolInvokedPayloadErrorCodeInvalidInput KhoshaToolInvokedPayloadErrorCode = "invalid_input"
+	KhoshaToolInvokedPayloadErrorCodeNotFound     KhoshaToolInvokedPayloadErrorCode = "not_found"
+	KhoshaToolInvokedPayloadErrorCodeUnavailable  KhoshaToolInvokedPayloadErrorCode = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the KhoshaToolInvokedPayloadErrorCode enum.
+func (e KhoshaToolInvokedPayloadErrorCode) Valid() bool {
+	switch e {
+	case KhoshaToolInvokedPayloadErrorCodeConflict:
+		return true
+	case KhoshaToolInvokedPayloadErrorCodeInvalidInput:
+		return true
+	case KhoshaToolInvokedPayloadErrorCodeNotFound:
+		return true
+	case KhoshaToolInvokedPayloadErrorCodeUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KhoshaToolInvokedPayloadOutcome.
+const (
+	KhoshaToolInvokedPayloadOutcomeError   KhoshaToolInvokedPayloadOutcome = "error"
+	KhoshaToolInvokedPayloadOutcomeSuccess KhoshaToolInvokedPayloadOutcome = "success"
+)
+
+// Valid indicates whether the value is a known member of the KhoshaToolInvokedPayloadOutcome enum.
+func (e KhoshaToolInvokedPayloadOutcome) Valid() bool {
+	switch e {
+	case KhoshaToolInvokedPayloadOutcomeError:
+		return true
+	case KhoshaToolInvokedPayloadOutcomeSuccess:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KhoshaToolInvokedPayloadProvenanceSource.
+const (
+	KhoshaToolInvokedPayloadProvenanceSourceAgent     KhoshaToolInvokedPayloadProvenanceSource = "agent"
+	KhoshaToolInvokedPayloadProvenanceSourceDistiller KhoshaToolInvokedPayloadProvenanceSource = "distiller"
+	KhoshaToolInvokedPayloadProvenanceSourceUser      KhoshaToolInvokedPayloadProvenanceSource = "user"
+)
+
+// Valid indicates whether the value is a known member of the KhoshaToolInvokedPayloadProvenanceSource enum.
+func (e KhoshaToolInvokedPayloadProvenanceSource) Valid() bool {
+	switch e {
+	case KhoshaToolInvokedPayloadProvenanceSourceAgent:
+		return true
+	case KhoshaToolInvokedPayloadProvenanceSourceDistiller:
+		return true
+	case KhoshaToolInvokedPayloadProvenanceSourceUser:
 		return true
 	default:
 		return false
@@ -1178,12 +1178,12 @@ const (
 	TimelineEventKindAnalysisFailed      TimelineEventKind = "analysis_failed"
 	TimelineEventKindAnalysisStarted     TimelineEventKind = "analysis_started"
 	TimelineEventKindChatDelta           TimelineEventKind = "chat_delta"
-	TimelineEventKindChittaToolInvoked   TimelineEventKind = "chitta_tool_invoked"
 	TimelineEventKindCompactionTriggered TimelineEventKind = "compaction_triggered"
 	TimelineEventKindDelegation          TimelineEventKind = "delegation"
 	TimelineEventKindDelegationCompleted TimelineEventKind = "delegation_completed"
 	TimelineEventKindDelegationStarted   TimelineEventKind = "delegation_started"
 	TimelineEventKindHookDecision        TimelineEventKind = "hook_decision"
+	TimelineEventKindKhoshaToolInvoked   TimelineEventKind = "khosha_tool_invoked"
 	TimelineEventKindSession             TimelineEventKind = "session"
 	TimelineEventKindToolCall            TimelineEventKind = "tool_call"
 	TimelineEventKindWardCreated         TimelineEventKind = "ward_created"
@@ -1205,8 +1205,6 @@ func (e TimelineEventKind) Valid() bool {
 		return true
 	case TimelineEventKindChatDelta:
 		return true
-	case TimelineEventKindChittaToolInvoked:
-		return true
 	case TimelineEventKindCompactionTriggered:
 		return true
 	case TimelineEventKindDelegation:
@@ -1216,6 +1214,8 @@ func (e TimelineEventKind) Valid() bool {
 	case TimelineEventKindDelegationStarted:
 		return true
 	case TimelineEventKindHookDecision:
+		return true
+	case TimelineEventKindKhoshaToolInvoked:
 		return true
 	case TimelineEventKindSession:
 		return true
@@ -1636,30 +1636,6 @@ type ChatSync struct {
 	Truncated  bool `json:"truncated"`
 }
 
-// ChittaToolInvokedPayload One chitta tool invocation (memory_* / knowledge_* tools) — the observable heartbeat of the chitta capability.
-type ChittaToolInvokedPayload struct {
-	AffectedIds []string                           `json:"affected_ids"`
-	ErrorCode   *ChittaToolInvokedPayloadErrorCode `json:"error_code,omitempty"`
-	Outcome     ChittaToolInvokedPayloadOutcome    `json:"outcome"`
-	Provenance  *struct {
-		AgentId     *string                                   `json:"agent_id,omitempty"`
-		ExecutionId *string                                   `json:"execution_id,omitempty"`
-		MessageSeq  *int                                      `json:"message_seq,omitempty"`
-		SessionId   *string                                   `json:"session_id,omitempty"`
-		Source      *ChittaToolInvokedPayloadProvenanceSource `json:"source,omitempty"`
-	} `json:"provenance,omitempty"`
-	Tool string `json:"tool"`
-}
-
-// ChittaToolInvokedPayloadErrorCode defines model for ChittaToolInvokedPayload.ErrorCode.
-type ChittaToolInvokedPayloadErrorCode string
-
-// ChittaToolInvokedPayloadOutcome defines model for ChittaToolInvokedPayload.Outcome.
-type ChittaToolInvokedPayloadOutcome string
-
-// ChittaToolInvokedPayloadProvenanceSource defines model for ChittaToolInvokedPayload.Provenance.Source.
-type ChittaToolInvokedPayloadProvenanceSource string
-
 // CompactionStats defines model for CompactionStats.
 type CompactionStats struct {
 	MessagesAfter  int    `json:"messages_after"`
@@ -1917,6 +1893,30 @@ type IntentAnalysisTestResultStatus string
 
 // IntentAnalysisTestResultWindowSource defines model for IntentAnalysisTestResult.WindowSource.
 type IntentAnalysisTestResultWindowSource string
+
+// KhoshaToolInvokedPayload One khosha tool invocation (memory_* / knowledge_* tools) — the observable heartbeat of the khosha capability.
+type KhoshaToolInvokedPayload struct {
+	AffectedIds []string                           `json:"affected_ids"`
+	ErrorCode   *KhoshaToolInvokedPayloadErrorCode `json:"error_code,omitempty"`
+	Outcome     KhoshaToolInvokedPayloadOutcome    `json:"outcome"`
+	Provenance  *struct {
+		AgentId     *string                                   `json:"agent_id,omitempty"`
+		ExecutionId *string                                   `json:"execution_id,omitempty"`
+		MessageSeq  *int                                      `json:"message_seq,omitempty"`
+		SessionId   *string                                   `json:"session_id,omitempty"`
+		Source      *KhoshaToolInvokedPayloadProvenanceSource `json:"source,omitempty"`
+	} `json:"provenance,omitempty"`
+	Tool string `json:"tool"`
+}
+
+// KhoshaToolInvokedPayloadErrorCode defines model for KhoshaToolInvokedPayload.ErrorCode.
+type KhoshaToolInvokedPayloadErrorCode string
+
+// KhoshaToolInvokedPayloadOutcome defines model for KhoshaToolInvokedPayload.Outcome.
+type KhoshaToolInvokedPayloadOutcome string
+
+// KhoshaToolInvokedPayloadProvenanceSource defines model for KhoshaToolInvokedPayload.Provenance.Source.
+type KhoshaToolInvokedPayloadProvenanceSource string
 
 // Mcp defines model for Mcp.
 type Mcp struct {
@@ -2643,11 +2643,8 @@ type SkillUpdate struct {
 // TimelineEvent defines model for TimelineEvent.
 type TimelineEvent struct {
 	// Agent The ACTING agent — `root`, a named root agent, the delegated sub-agent's name, or `intent-analyst`. Carried on every frame, replayed or live.
-	Agent *string `json:"agent,omitempty"`
-
-	// ChittaToolInvoked One chitta tool invocation (memory_* / knowledge_* tools) — the observable heartbeat of the chitta capability.
-	ChittaToolInvoked *ChittaToolInvokedPayload `json:"chitta_tool_invoked,omitempty"`
-	Compaction        *CompactionStats          `json:"compaction,omitempty"`
+	Agent      *string          `json:"agent,omitempty"`
+	Compaction *CompactionStats `json:"compaction,omitempty"`
 
 	// Delegation A delegation's lifecycle. `delegation_started` carries the agent, task and execution; `delegation_completed` adds the child's token usage, duration and terminal status.
 	Delegation  *DelegationPayload `json:"delegation,omitempty"`
@@ -2657,6 +2654,9 @@ type TimelineEvent struct {
 
 	// IntentAnalysis Carries the analysis payload for the four `analysis_*` kinds (the property keeps its name for the session-state and card consumers).
 	IntentAnalysis *IntentAnalysisPayload `json:"intent_analysis,omitempty"`
+
+	// KhoshaToolInvoked One khosha tool invocation (memory_* / knowledge_* tools) — the observable heartbeat of the khosha capability.
+	KhoshaToolInvoked *KhoshaToolInvokedPayload `json:"khosha_tool_invoked,omitempty"`
 
 	// Kind Mirrors the domain TimelineEventKind set. The analysis trail is `analysis_started` followed by exactly one terminal kind (`analysis_completed`, `analysis_bypassed`, `analysis_failed`); the pre-existing `intent_analysis` kind is gone (durable replay translates legacy rows to the terminal kind by status).
 	Kind      TimelineEventKind `json:"kind"`

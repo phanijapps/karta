@@ -16,7 +16,7 @@ registry's write paths, and the MCP connection probe is wired to
 
 ## Agent tool plane
 
-`main.go` composes the tool surface with `tools.Multi(tools.BuiltinProvider{}, chittaSys.ToolProvider(...))` — the builtins (clock, echo) plus the seven chitta memory/knowledge tools — and passes it to both the chat service and the engine. Duplicate tool names panic at composition (startup), never mid-run.
+`main.go` composes the tool surface with `tools.Multi(tools.BuiltinProvider{}, khoshaSys.ToolProvider(...))` — the builtins (clock, echo) plus the seven khosha memory/knowledge tools — and passes it to both the chat service and the engine. Duplicate tool names panic at composition (startup), never mid-run.
 
 ## Session model wiring (researchpath.go)
 
@@ -24,7 +24,7 @@ registry's write paths, and the MCP connection probe is wired to
 (every engine ward enter updates the session row), the research path
 (research sessions run the wrapped engine pipeline in their own
 transcript, completing as units), and the lean-chat composition (persona
-without custom sections + chitta recall as ## Context). Quick chat is
+without custom sections + khosha recall as ## Context). Quick chat is
 lean (no intent pipeline, no delegation) but carries the WARD plane —
 `chatplane.go` mounts `ward_use/ward_create/read/write/list/shell` +
 the live MCP tools on one sticky host for the default session, composes

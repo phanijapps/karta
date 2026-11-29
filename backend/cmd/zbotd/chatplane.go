@@ -3,7 +3,7 @@ package main
 // The quick-chat tool plane (operator direction, ward-v2 addendum):
 // the lean exchange offers the WARD plane — ward_use/ward_create/
 // read/write/ward_list/shell — plus the live MCP
-// retrieval tools. The builtins (clock, echo) and the chitta tools
+// retrieval tools. The builtins (clock, echo) and the khosha tools
 // are OFF this surface: memory still rides the ## Context section,
 // not tools. One sticky host serves the default session; entering a
 // ward composes the ## Active Ward section after the persona.
@@ -26,7 +26,7 @@ import (
 )
 
 // emptyProvider offers nothing (the chat base plane is the ward+MCP
-// set below — clock/echo/chitta stay off quick chat).
+// set below — clock/echo/khosha stay off quick chat).
 type emptyProvider struct{}
 
 func (emptyProvider) Tools() []tools.Tool { return nil }

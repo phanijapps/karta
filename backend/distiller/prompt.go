@@ -1,7 +1,7 @@
 package distiller
 
 // defaultPrompt is the adapted distillation prompt (reviewed from the
-// agentzero-lineage distillation-prompt.md): chitta's five kinds,
+// agentzero-lineage distillation-prompt.md): khosha's five kinds,
 // tags for dot-keys and epistemic classes, collapsed entity types,
 // generalized procedure steps, episode split (learnings only).
 const defaultPrompt = `You are a memory extraction system. Analyze the session transcript and extract durable observations, entities, and relationships for FUTURE sessions.

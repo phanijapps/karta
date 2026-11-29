@@ -96,11 +96,11 @@ grows.
 `--home` now reaches every file the daemon writes (the daemon honors its
 own flag); `zbot daemon start` still sets `ZBOT_HOME` in the child's
 environment as belt-and-braces. A daemon installed away from the
-checkout needs `chitta.extension_dir` in its `config.yaml` — the absolute
+checkout needs `khosha.extension_dir` in its `config.yaml` — the absolute
 path of the directory holding `libfts.lbug_extension` and
 `libvector.lbug_extension` (relative is a load error). The embedding model
 cache now lives at `<home>/data/cache/fastembed` (never `~/.cache`):
-after upgrading, run `task setup:chitta` once more (`embed-setup --home`
+after upgrading, run `task setup:khosha` once more (`embed-setup --home`
 for another home). The tokenizer library creates its cache directory at
 its own init; `daemon start` pins it under the home through
 `GO_TOKENIZER` — a directly launched `zbotd` still creates an empty
@@ -148,7 +148,7 @@ task test:conformance        # ZBOT_CONFORMANCE=1 go test ./internal/apiconforma
 ```
 
 It is opt-in (the budget gate never pays for the build) and part of
-`task verify`. Prerequisite: `task setup:chitta` once — the daemon's
+`task verify`. Prerequisite: `task setup:khosha` once — the daemon's
 embedded core loads its official `fts` extension from `~/.lbdb/`, which
 the fixture copies into its fake HOME. Nothing under your `~/.zbot` or
 `~/Documents` is written.

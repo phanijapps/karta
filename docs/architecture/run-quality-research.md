@@ -1,5 +1,7 @@
 # Run Quality — Research Record
 
+> *Renamed:* the Chitta capability is **Khosha** since 2026-11-30 (rename-chitta-khosha); this record keeps its original wording.
+
 > Evidence: the INR run `research-1795639221673033347-1` (2026-11-25,
 > glm-5.3-flash via Ollama cloud as the ward's orchestrator): one root
 > run, three delegations, 1.3M prompt tokens, one fabricated report.

@@ -19,9 +19,9 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
-	"zbot/backend/chitta"
 	"zbot/backend/distiller"
 	"zbot/backend/internal/domain"
+	"zbot/backend/khosha"
 
 	einoengine "zbot/backend/internal/engine/eino"
 
@@ -125,40 +125,47 @@ func run(ctx context.Context, homeFlag string) error {
 
 	bus := eventbus.New()
 
-	// Chitta (memory + knowledge core): opened per the `chitta:` config
+	// Khosha (memory + knowledge core): opened per the `khosha:` config
 	// section — the composition root wiring (review round 1). Consumers
 	// (distillation, briefing middleware) attach in later changes.
 	// The vendored LadybugDB extensions: a configured directory wins over
 	// the exe-dir and working-directory walks (daemon-parity-2 D-N2).
-	chitta.SetExtensionDir(cfg.Chitta.ExtensionDir) // "" keeps the walks
-	chittaSys, err := chitta.Open(filepath.Join(paths.DataDir, "chitta"), chitta.Options{
+	khosha.SetExtensionDir(cfg.Khosha.ExtensionDir) // "" keeps the walks
+	khoshaDir, err := khosha.DataDir(paths.DataDir) // the one-time rename of the pre-rename directory; the ONLY sanctioned resolver
+	if err != nil {
+		return err
+	}
+	if _, lerr := os.Stat(filepath.Join(paths.DataDir, "chitta")); lerr == nil {
+		log.Printf("zbotd: a legacy chitta/ directory sits next to khosha/ under %s and was left alone (both exist) — remove it by hand if it is not wanted", paths.DataDir)
+	}
+	khoshaSys, err := khosha.Open(khoshaDir, khosha.Options{
 		Bus:          bus,
-		EmbeddingDim: cfg.Chitta.Embedding.Dim,
+		EmbeddingDim: cfg.Khosha.Embedding.Dim,
 	})
 	if err != nil {
-		return fmt.Errorf("chitta: %w", err)
+		return fmt.Errorf("khosha: %w", err)
 	}
-	defer func() { _ = chittaSys.Close() }()
-	// Agent tool plane: builtin tools + the seven chitta tools
-	// (memory/knowledge), merged — spec add-chitta-engine-tools.
-	chittaTools := chittaSys.ToolProvider(domain.ChittaHostContext{Source: domain.SourceAgent, AgentID: "root"})
-	allTools := tools.Multi(tools.BuiltinProvider{}, chittaTools)
+	defer func() { _ = khoshaSys.Close() }()
+	// Agent tool plane: builtin tools + the seven khosha tools
+	// (memory/knowledge), merged — the add-chitta-engine-tools change (archived; the capability is Khosha).
+	khoshaTools := khoshaSys.ToolProvider(domain.KhoshaHostContext{Source: domain.SourceAgent, AgentID: "root"})
+	allTools := tools.Multi(tools.BuiltinProvider{}, khoshaTools)
 
 	rerank := true
-	if cfg.Chitta.Recall.Rerank != nil {
-		rerank = *cfg.Chitta.Recall.Rerank
+	if cfg.Khosha.Recall.Rerank != nil {
+		rerank = *cfg.Khosha.Recall.Rerank
 	}
-	chittaSys.ConfigureRecall(domain.RecallSettings{
-		WeightKeyword:       cfg.Chitta.Recall.Weights.Keyword,
-		WeightVector:        cfg.Chitta.Recall.Weights.Vector,
-		WeightGraph:         cfg.Chitta.Recall.Weights.Graph,
-		BlendRecency:        cfg.Chitta.Recall.BlendRecency,
-		BlendConfidence:     cfg.Chitta.Recall.BlendConfidence,
-		BlendMentions:       cfg.Chitta.Recall.BlendMentions,
-		RecencyHalfLifeDays: cfg.Chitta.Recall.HalflifeDays,
-		MMRLambda:           cfg.Chitta.Recall.MMRLambda,
+	khoshaSys.ConfigureRecall(domain.RecallSettings{
+		WeightKeyword:       cfg.Khosha.Recall.Weights.Keyword,
+		WeightVector:        cfg.Khosha.Recall.Weights.Vector,
+		WeightGraph:         cfg.Khosha.Recall.Weights.Graph,
+		BlendRecency:        cfg.Khosha.Recall.BlendRecency,
+		BlendConfidence:     cfg.Khosha.Recall.BlendConfidence,
+		BlendMentions:       cfg.Khosha.Recall.BlendMentions,
+		RecencyHalfLifeDays: cfg.Khosha.Recall.HalflifeDays,
+		MMRLambda:           cfg.Khosha.Recall.MMRLambda,
 		Rerank:              rerank,
-		RerankTop:           cfg.Chitta.Recall.RerankTop,
+		RerankTop:           cfg.Khosha.Recall.RerankTop,
 	})
 	// Embedding producer: attach ONLY when the setup-warmed model cache
 	// is present — a cold cache would download at runtime (local-first
@@ -167,23 +174,23 @@ func run(ctx context.Context, homeFlag string) error {
 	// D-N4). The tokenizer library's cache dir is created at ITS package
 	// init from GO_TOKENIZER — a launcher's job (`zbot daemon start` sets
 	// it; a directly launched zbotd creates an empty ~/.cache/tokenizer).
-	if chitta.EmbedModelCacheWarm(chitta.EmbedModelDir(home)) {
-		embedder, err := chitta.NewFastEmbedder(cfg.Chitta.Embedding.Model, chitta.EmbedModelDir(home))
+	if khosha.EmbedModelCacheWarm(khosha.EmbedModelDir(home)) {
+		embedder, err := khosha.NewFastEmbedder(cfg.Khosha.Embedding.Model, khosha.EmbedModelDir(home))
 		if err != nil {
-			chittaSys.SetEmbedder(embedder)
-			chittaSys.StartEmbedWorker(embedder, 30*time.Second, func(format string, args ...any) {
+			khoshaSys.SetEmbedder(embedder)
+			khoshaSys.StartEmbedWorker(embedder, 30*time.Second, func(format string, args ...any) {
 				log.Printf("zbotd: "+format, args...)
 			})
-			log.Printf("zbotd: chitta embedding producer active (%s)", cfg.Chitta.Embedding.Model)
+			log.Printf("zbotd: khosha embedding producer active (%s)", cfg.Khosha.Embedding.Model)
 		} else {
-			log.Printf("zbotd: chitta embedding producer off: %v", err)
+			log.Printf("zbotd: khosha embedding producer off: %v", err)
 		}
 	} else {
-		log.Printf("zbotd: chitta embedding producer off (cold cache — run `task setup:chitta`; keyword+graph recall)")
+		log.Printf("zbotd: khosha embedding producer off (cold cache — run `task setup:khosha`; keyword+graph recall)")
 	}
 
 	// Quick chat's BASE plane is EMPTY (operator direction: no clock,
-	// no echo, no chitta tools on the lean surface) — the ward + MCP
+	// no echo, no khosha tools on the lean surface) — the ward + MCP
 	// planes mount per exchange in wireChatToolPlane below. Memory
 	// rides the ## Context section, not tools.
 	chatSvc := chat.NewStoreBacked(db, provStore, providers.NewChatClient(), emptyProvider{}, bus, nil)
@@ -216,7 +223,7 @@ func run(ctx context.Context, homeFlag string) error {
 	// The lean persona + memory recall (the session model: quick chat is
 	// persona + Context and nothing more; the research discipline joins
 	// via the wrapper's composed prompt).
-	wireLeanChat(chatSvc, cfg, reg, chittaSys)
+	wireLeanChat(chatSvc, cfg, reg, khoshaSys)
 
 	// Engine: eino adapter over the provider plane + store + builtins;
 	// the registry snapshot supplies agent definitions (delegation).
@@ -259,12 +266,12 @@ func run(ctx context.Context, homeFlag string) error {
 		return compactor.For(compaction.ModelRef{Provider: providerName, Model: modelID})
 	})
 
-	// Resource index: registry snapshot + probed MCP tools → chitta
+	// Resource index: registry snapshot + probed MCP tools → khosha
 	// reserved kinds; reconciled on boot (the coalescing worker's
 	// initial signal) and on every registry change.
 	resIndex := &resourceindex.Indexer{
-		Sys:  chittaSys,
-		Host: domain.ChittaHostContext{Source: domain.SourceDistiller, AgentID: "resource-index"},
+		Sys:  khoshaSys,
+		Host: domain.KhoshaHostContext{Source: domain.SourceDistiller, AgentID: "resource-index"},
 	}
 
 	// Model catalog: warm from the store, persist every refresh — before
@@ -272,7 +279,7 @@ func run(ctx context.Context, homeFlag string) error {
 	catalog := restoreCatalog(db)
 	runEngine := wireIntentMiddleware(intentDeps{
 		cfg: cfg, reg: reg, db: db, bus: bus, eng: eng, provStore: provStore, catalog: catalog,
-		wardVault: wardVault, chitta: chittaSys, resIndex: resIndex, composePersona: composePersona,
+		wardVault: wardVault, khosha: khoshaSys, resIndex: resIndex, composePersona: composePersona,
 		configDir: paths.ConfigDir(""), ctx: ctx,
 	})
 
@@ -281,7 +288,7 @@ func run(ctx context.Context, homeFlag string) error {
 	mcpExec := wireRetrievalPlane(ctx, eng, reg.Snapshot)
 
 	// Quick chat's tool plane (operator direction): ward read/write/
-	// shell + the live MCP tools — no clock/echo/chitta tools.
+	// shell + the live MCP tools — no clock/echo/khosha tools.
 	wireChatToolPlane(chatSvc, wardVault, mcpExec, db, bus)
 
 	// The session model (add-chat-modes): research sessions run the
@@ -343,10 +350,10 @@ func run(ctx context.Context, homeFlag string) error {
 	// then the daemon exits. Provider config changes apply on restart.
 	go sched.Run(ctx)
 
-	// Distiller: sessions → chitta (trusted seam, source: distiller).
+	// Distiller: sessions → khosha (trusted seam, source: distiller).
 	// Settings re-read each pass from the daemon-managed
 	// distillation.json (Settings → Advanced); ticker-only in v1.
-	go distiller.New(chittaSys, storeSource{db}, llmCaller{provStore, providers.NewChatClient()},
+	go distiller.New(khoshaSys, storeSource{db}, llmCaller{provStore, providers.NewChatClient()},
 		&distiller.FileSettings{Dir: paths.ConfigDir("")},
 		func(format string, args ...any) { log.Printf("zbotd: "+format, args...) }).
 		Run(ctx)
@@ -366,7 +373,7 @@ func run(ctx context.Context, homeFlag string) error {
 	}
 	// Resource index follows the registry: every change SIGNALS a
 	// coalescing worker (the watcher callback must not block — sync
-	// does chitta I/O; the worker takes the latest snapshot).
+	// does khosha I/O; the worker takes the latest snapshot).
 	indexDirty := make(chan struct{}, 1)
 	indexDirty <- struct{}{} // register before startup sync: no gap at the seam
 	go func() {

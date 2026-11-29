@@ -22,7 +22,7 @@ type WardInfo struct {
 type WardIndex func() []WardInfo
 
 // Recall supplies recalled memory and knowledge lines for ## Context
-// (the daemon wires chitta; nil = no context section).
+// (the daemon wires khosha; nil = no context section).
 type Recall func(ctx context.Context, goal string) (memory, knowledge []string)
 
 // Config is the wrapper's wiring (static-sections composer, the intent

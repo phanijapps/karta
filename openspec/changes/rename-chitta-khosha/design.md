@@ -2,7 +2,8 @@
 
 ## Context
 
-"Chitta" reaches 168 tracked files (~952 mentions outside the archives):
+"Chitta" reaches 168 tracked files (~952 mentions outside the archives; six spec capabilities — `chitta`, `-recall`,
+`-distillation`, `-contracts`, `-tools`, `-binding` — among them):
 the package `backend/chitta` (+ `internal/ladybug`, `recalleval`), the
 generated identifiers `ChittaToolInvoked*`, the domain types
 `ChittaError`/`ChittaHostContext`/`ChittaErrorCode`, the config section
@@ -38,23 +39,27 @@ timeline rows carrying the old kind.
   proposal; nothing outside it.
 - **D-K2 Wire — rename, migrate the rows.** `khosha_tool_invoked` /
   `KhoshaToolInvokedPayload` (CONTRACT_CHANGE=1); all clients
-  regenerated. Persisted `timeline_events` rows with the old kind (and
-  the payload's key) are renamed by a guarded SQLite migration keyed on
-  `PRAGMA user_version` (1 → 2): the version is read BEFORE the
-  bootstrap sets it, the UPDATE runs once, idempotently. Clients learn
-  only the new name.
+  regenerated. **The conversations store needs no migration**: no code
+  path has ever persisted the kind — khosha tool events are published
+  on the bus only (live SSE; `khosha/events.go`), and git history shows
+  the identifier only in generated types — so no stored row carries the
+  old name (the operator's database holds zero). A persister that lands
+  later writes the new kind. Clients learn only the new name.
 - **D-K3 Disk — a one-time directory rename.** `khosha.DataDir(dataDir)`
   returns `<data-dir>/khosha`; when that path is absent and
   `<data-dir>/chitta` exists it is `os.Rename`d (same filesystem →
   atomic; the daemon is the only process under the home). The old path is
   never re-created. A fresh home creates only `khosha/`.
-- **D-K4 Graph schema v3 — copy, then drop.** The engine has no ALTER
-  (the v1 → v2 migration rebuilt `Memory` for the same reason), so v3
-  creates `KhoshaMeta`, copies `(key, value)` from `ChittaMeta`, drops
-  the old table and bumps `schema_version` to `3`; a v1 database runs
-  v1 → v2 → v3 in order. `schema.cypher` declares `KhoshaMeta` only.
-  Records, entities, relationships and the `distilled:*` markers are not
-  touched.
+- **D-K4 Graph schema v3 — rename the table, first.** One `ALTER TABLE
+  ChittaMeta RENAME TO KhoshaMeta` (verified on the real driver, G1 P2;
+  the engine cannot ALTER a column's TYPE — that is why v1 → v2 rebuilt
+  `Memory` — but it renames tables), run BEFORE `schema.cypher` (which
+  would pre-create an empty `KhoshaMeta`), before the dimension check
+  and before anything reads a marker. The order: legacy-meta probe →
+  rename → `schema.cypher` → dimension check → v1 → v2 → indexes →
+  `schema_version = 3`. Only when both tables exist (a state released
+  code cannot produce) does a copy-and-drop fallback run. Records,
+  entities, relationships and the `distilled:*` markers are not touched.
 - **D-K5 Config — `khosha:`, no alias.** The typed section is `KhoshaConfig`
   under `yaml:"khosha"`. The strict loader keeps rejecting unknown keys,
   but when the unknown key is `chitta` the error says so by name:
@@ -89,16 +94,30 @@ timeline rows carrying the old kind.
 - A missed mention renders as the old name somewhere: the gates get a
   one-line check (`rg -i chitta` outside the archives is empty) so it
   cannot come back silently.
-- The directory rename races a second daemon on the same home: the
-  daemon is single-instance per home by construction (the CLI's
-  `daemon start` refuses a second one); documented.
+- **The daemon has no lock** (no lockfile/pidfile/flock anywhere; the
+  only backstop is the TCP bind, long after `DataDir` and `Open`) — G1
+  P1. The rename must not race a still-running old process: on
+  Linux/macOS its open handles follow the inode (benign), but it could
+  re-create files by the old path; on Windows the rename fails with a
+  sharing violation (fail-closed). Migration step 1 therefore says:
+  stop EVERY daemon — air, `go run`, the tracked binary.
+- **The meta table must be renamed before anything reads it** (G1 P0):
+  reading `embedding_dim` from an empty `KhoshaMeta` would write the
+  configured dimension over the recorded one — the "never a silent
+  re-index" guard bypassed — and an empty marker table would
+  re-distill every session. The order above is load-bearing and tested
+  on a copy of the operator's real database (1,034 records, 83 entities,
+  69 relationships, 25 meta rows: identical before and after).
+- Both directories present: the old one is left alone and the daemon
+  logs it (never a silent orphan).
 - A v2 database opened by an OLD binary after the rename: the old binary
   finds no `chitta/` directory and would create an empty one — the
   downgrade story is "do not"; recorded.
 
 ## Migration
 
-1. Stop the daemon (the CLI's `daemon stop`).
+1. Stop EVERY daemon — the CLI's `daemon stop`, and also air, `go run`
+   and the tracked binary (the daemon has no lock).
 2. Build/run the renamed daemon once: it renames the directory, runs the
    graph migration, runs the SQLite migration, then opens normally.
 3. Update `config.yaml` by hand if it had a `chitta:` section (the

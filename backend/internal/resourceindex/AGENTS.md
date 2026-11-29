@@ -2,7 +2,7 @@
 
 The semantic resource index for intent analysis (change
 `add-intent-analysis`): registry skills + delegatable agents + probed
-MCP tools, embedded as chitta records of RESERVED kinds
+MCP tools, embedded as khosha records of RESERVED kinds
 (`resource_skill` / `resource_agent` / `resource_mcp_tool`,
 `domain.IsResourceKind`), recalled by query for the intent prompt's
 resource slots.
@@ -20,11 +20,11 @@ resource slots.
 
 ## Boundaries
 
-- Thin `System` seam over chitta's exported surface (Remember/Revise/
-  Recall/History) — the real `*chitta.System` in production,
-  `chitta.OpenInMemory` in tests. No chitta import in production code.
+- Thin `System` seam over khosha's exported surface (Remember/Revise/
+  Recall/History) — the real `*khosha.System` in production,
+  `khosha.OpenInMemory` in tests. No khosha import in production code.
 - Derived data ONLY: the registry snapshot and probe results are the
-  source of truth; chitta has no hard delete, so removals are
+  source of truth; khosha has no hard delete, so removals are
   tombstone-supersede + recall post-filter (recorded in the change
   design).
 - Keyword-lane limitation (fake BM25 is token-exact on hyphens;

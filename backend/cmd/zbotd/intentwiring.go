@@ -12,7 +12,6 @@ import (
 	"encoding/json"
 	"log"
 
-	"zbot/backend/chitta"
 	"zbot/backend/internal/config"
 	"zbot/backend/internal/domain"
 	einoengine "zbot/backend/internal/engine/eino"
@@ -23,6 +22,7 @@ import (
 	"zbot/backend/internal/resourceindex"
 	zbotstore "zbot/backend/internal/store"
 	"zbot/backend/internal/wards"
+	"zbot/backend/khosha"
 )
 
 // wireIntentMiddleware returns the engine goal runs use.
@@ -35,7 +35,7 @@ type intentDeps struct {
 	provStore      *providers.Store
 	catalog        *providers.Catalog
 	wardVault      *wards.Vault
-	chitta         *chitta.System
+	khosha         *khosha.System
 	resIndex       *resourceindex.Indexer
 	composePersona func() (string, error)
 	configDir      string
@@ -73,7 +73,7 @@ func wireIntentMiddleware(d intentDeps) domain.AgentEngine {
 		},
 		RecallFn: func(ctx context.Context, goal string) ([]string, []string) {
 			// Memory: fused recall minus resource-index records.
-			page, err := d.chitta.Recall(ctx, domain.RecallRequest{Query: goal, Limit: 8}, domain.ChittaHostContext{Source: domain.SourceAgent, AgentID: "root"})
+			page, err := d.khosha.Recall(ctx, domain.RecallRequest{Query: goal, Limit: 8}, domain.KhoshaHostContext{Source: domain.SourceAgent, AgentID: "root"})
 			if err != nil {
 				return nil, nil
 			}
@@ -85,7 +85,7 @@ func wireIntentMiddleware(d intentDeps) domain.AgentEngine {
 				memory = append(memory, h.Record.Content)
 			}
 			// Knowledge: the same fused recall's GRAPH-lane hits —
-			// both chitta domains in one query, attributed by lane
+			// both khosha domains in one query, attributed by lane
 			// (graph hits are knowledge-graph contributions).
 			var knowledge []string
 			for _, h := range page.Items {

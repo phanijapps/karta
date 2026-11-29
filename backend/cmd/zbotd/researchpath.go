@@ -6,8 +6,8 @@ import (
 	"log"
 	"path/filepath"
 
-	"zbot/backend/chitta"
 	einoengine "zbot/backend/internal/engine/eino"
+	"zbot/backend/khosha"
 
 	"zbot/backend/internal/chat"
 	"zbot/backend/internal/config"
@@ -112,15 +112,15 @@ func wireResearchPath(chatSvc *chat.Service, eng *einoengine.Adapter, runEngine 
 // wireLeanChat wires the quick-chat (chat-type session) composition:
 // the LEAN persona drops custom sections (research-protocol et al) —
 // a broken composed prompt FAILS the exchange — and memory recall
-// (chitta fused recall, minus resource-index records) injects as the
+// (khosha fused recall, minus resource-index records) injects as the
 // ## Context section. The session type gates the PIPELINE, never the
 // knowledge.
-func wireLeanChat(chatSvc *chat.Service, cfg config.Config, reg *registry.Registry, chittaSys *chitta.System) {
+func wireLeanChat(chatSvc *chat.Service, cfg config.Config, reg *registry.Registry, khoshaSys *khosha.System) {
 	leanCfg := cfg.SystemPrompt
 	leanCfg.Custom = nil
 	chatSvc.SetPersona(func() (string, error) { return sysprompt.Compose(leanCfg, reg.Snapshot()) })
 	chatSvc.SetContext(func(ctx context.Context, text string) []string {
-		page, err := chittaSys.Recall(ctx, domain.RecallRequest{Query: text, Limit: 6}, domain.ChittaHostContext{Source: domain.SourceAgent, AgentID: "root"})
+		page, err := khoshaSys.Recall(ctx, domain.RecallRequest{Query: text, Limit: 6}, domain.KhoshaHostContext{Source: domain.SourceAgent, AgentID: "root"})
 		if err != nil {
 			return nil
 		}

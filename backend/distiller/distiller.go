@@ -1,13 +1,13 @@
 // Package distiller closes the evolution loop's write path: finished
 // sessions from the conversation store are distilled (LLM extraction
-// through the provider plane) into chitta through the trusted seam —
+// through the provider plane) into khosha through the trusted seam —
 // source: distiller, transcripts never persisted, re-runs idempotent.
 //
 // Boundaries (zone rule extension, backend/AGENTS.md): a plugin-zone
 // composition component — imports kernel seams (store reads, eventbus,
-// providers, config paths) AND the chitta public surface; nothing
-// imports it but cmd/zbotd. chitta never imports the store; the store
-// never imports chitta; the loop closes here.
+// providers, config paths) AND the khosha public surface; nothing
+// imports it but cmd/zbotd. khosha never imports the store; the store
+// never imports khosha; the loop closes here.
 package distiller
 
 import (
@@ -43,11 +43,11 @@ type LLMCaller interface {
 	Complete(ctx context.Context, provider, model, systemPrompt, userPrompt string) (string, error)
 }
 
-// Chitta is the chitta surface the distiller needs (subset of the
+// Khosha is the khosha surface the distiller needs (subset of the
 // public System — keeps the dependency explicit).
-type Chitta interface {
-	Remember(ctx context.Context, observations []domain.Observation, host domain.ChittaHostContext) ([]domain.RememberResult, error)
-	Connect(ctx context.Context, req domain.ConnectRequest, host domain.ChittaHostContext) (domain.Relationship, error)
+type Khosha interface {
+	Remember(ctx context.Context, observations []domain.Observation, host domain.KhoshaHostContext) ([]domain.RememberResult, error)
+	Connect(ctx context.Context, req domain.ConnectRequest, host domain.KhoshaHostContext) (domain.Relationship, error)
 	UpsertEntity(ctx context.Context, req domain.EntityUpsert) (domain.Entity, error)
 	MarkDistilled(ctx context.Context, sessionID string, attempts int, deadLetter bool) error
 	DistillationMarkers(ctx context.Context) (map[string]domain.DistillationMarker, error)
@@ -96,7 +96,7 @@ func (f *FileSettings) Read(ctx context.Context) (Settings, error) {
 
 // Distiller is the serial background worker.
 type Distiller struct {
-	chitta   Chitta
+	khosha   Khosha
 	source   SessionSource
 	llm      LLMCaller
 	settings SettingsReader
@@ -106,11 +106,11 @@ type Distiller struct {
 }
 
 // New builds the worker (wired in cmd/zbotd; Run starts the loop).
-func New(c Chitta, src SessionSource, llm LLMCaller, settings SettingsReader, log func(string, ...any)) *Distiller {
+func New(c Khosha, src SessionSource, llm LLMCaller, settings SettingsReader, log func(string, ...any)) *Distiller {
 	if log == nil {
 		log = func(string, ...any) {}
 	}
-	return &Distiller{chitta: c, source: src, llm: llm, settings: settings, log: log,
+	return &Distiller{khosha: c, source: src, llm: llm, settings: settings, log: log,
 		interval: 5 * time.Minute, attempts: 3}
 }
 
@@ -155,7 +155,7 @@ func (d *Distiller) Pass(ctx context.Context) {
 		d.log("distiller: sessions: %v", err)
 		return
 	}
-	markers, err := d.chitta.DistillationMarkers(ctx)
+	markers, err := d.khosha.DistillationMarkers(ctx)
 	if err != nil {
 		d.log("distiller: markers: %v", err)
 		return
@@ -194,15 +194,15 @@ func (d *Distiller) distillOne(ctx context.Context, sess Session, settings Setti
 	if err != nil {
 		attempts++
 		if attempts >= d.attempts {
-			if err := d.chitta.MarkDistilled(ctx, sess.ID, attempts, true); err != nil {
+			if err := d.khosha.MarkDistilled(ctx, sess.ID, attempts, true); err != nil {
 				return fmt.Errorf("dead-letter marker: %w", err)
 			}
 			return fmt.Errorf("dead-lettered after %d attempts: %w", attempts, err)
 		}
-		_ = d.chitta.MarkDistilled(ctx, sess.ID, attempts, false)
+		_ = d.khosha.MarkDistilled(ctx, sess.ID, attempts, false)
 		return fmt.Errorf("attempt %d: %w", attempts, err)
 	}
-	host := domain.ChittaHostContext{
+	host := domain.KhoshaHostContext{
 		Source:      domain.SourceDistiller,
 		SessionID:   sess.ID,
 		ExecutionID: sess.ExecutionID,
@@ -213,7 +213,7 @@ func (d *Distiller) distillOne(ctx context.Context, sess Session, settings Setti
 	// but the session unmarked for retry (deliberate: entity upserts are
 	// idempotent and re-run cleanly).
 	if len(extraction.Observations) > 0 {
-		if _, err := d.chitta.Remember(ctx, extraction.Observations, host); err != nil {
+		if _, err := d.khosha.Remember(ctx, extraction.Observations, host); err != nil {
 			return fmt.Errorf("observations: %w", err)
 		}
 	}
@@ -222,18 +222,18 @@ func (d *Distiller) distillOne(ctx context.Context, sess Session, settings Setti
 		if t, ok := mapEntityType(e.Type); ok {
 			up.Type = t
 		}
-		if _, err := d.chitta.UpsertEntity(ctx, up); err != nil {
+		if _, err := d.khosha.UpsertEntity(ctx, up); err != nil {
 			return fmt.Errorf("entity %q: %w", e.Name, err)
 		}
 	}
 	for _, r := range extraction.Relationships {
-		if _, err := d.chitta.Connect(ctx, domain.ConnectRequest{From: r.From, To: r.To, Type: r.Type}, host); err != nil {
+		if _, err := d.khosha.Connect(ctx, domain.ConnectRequest{From: r.From, To: r.To, Type: r.Type}, host); err != nil {
 			return fmt.Errorf("relationship %s: %w", r.Type, err)
 		}
 	}
 	// Success resets the attempt count (a session that failed once then
 	// succeeded must be skipped on later passes, not retried forever).
-	return d.chitta.MarkDistilled(ctx, sess.ID, 0, false)
+	return d.khosha.MarkDistilled(ctx, sess.ID, 0, false)
 }
 
 // --- extraction ---
@@ -316,7 +316,7 @@ func renderTranscript(msgs []SessionMessage, newest int) string {
 	return b.String()
 }
 
-// mapEntityType collapses the prompt's vocabulary onto chitta's closed
+// mapEntityType collapses the prompt's vocabulary onto khosha's closed
 // enum; ok=false leaves EntityOther to the upsert default.
 func mapEntityType(t string) (domain.EntityType, bool) {
 	switch strings.ToLower(strings.TrimSpace(t)) {

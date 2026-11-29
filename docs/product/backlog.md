@@ -12,7 +12,7 @@
 Done: providers plane (CRUD, keyring secrets, live model catalog) · bounded
 goal runs behind the swappable `domain.AgentEngine` seam (with conformance
 suite) · skills (registry, marketplace, byte-bound import) · MCPs (CRUD,
-prober, paste-import) · hooks/wards · chitta memory + knowledge graph with
+prober, paste-import) · hooks/wards · khosha memory + knowledge graph with
 distillation and recall floors · Timeline Tree observability over the
 contract API · engineering rules with mechanical enforcement.
 
@@ -102,7 +102,7 @@ bypass) + one small-model intent call writing the typed contract
 budgets 4/8/16/24, index-validated skill/agent/MCP-tool
 recommendations with drop-and-warn, ward_recommendation with exact-
 match + reusable-domain naming, simple/graph approach gating). Semantic
-resource index (chitta reserved kinds via the ONNX seam; listing
+resource index (khosha reserved kinds via the ONNX seam; listing
 fallback). Task Analysis prompt section (fast-path instructions);
 prompts seeded from the operator's ~/Documents/zbot/config/ set
 (quality bar recorded in the exploration doc). Non-fatal degradation
@@ -141,9 +141,9 @@ roles; an orchestrator agent definition (ward discipline, delegates to
 specialists); end-to-end: intent → ward → skills run → tasks →
 specialists implement → canonical page accumulates.
 
-### add-chitta-ward-bridge — SLICE 5 (after 4, low priority)
+### add-khosha-ward-bridge — SLICE 5 (after 4, low priority)
 
-chitta indexes ward canonical pages as memory records (recall surfaces
+khosha indexes ward canonical pages as memory records (recall surfaces
 ward knowledge in chat/goals); distillation optionally writes session
 knowledge into the ward's pages. Both directions, own change.
 

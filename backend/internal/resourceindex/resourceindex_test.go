@@ -6,19 +6,19 @@ import (
 	"strings"
 	"testing"
 
-	"zbot/backend/chitta"
 	"zbot/backend/internal/domain"
 	"zbot/backend/internal/registry"
+	"zbot/backend/khosha"
 )
 
 func newTestIndexer(t *testing.T) *Indexer {
 	t.Helper()
-	sys, err := chitta.OpenInMemory(nil)
+	sys, err := khosha.OpenInMemory(nil)
 	if err != nil {
 		t.Fatalf("OpenInMemory: %v", err)
 	}
 	t.Cleanup(func() { _ = sys.Close() })
-	return &Indexer{Sys: sys, Host: domain.ChittaHostContext{Source: domain.SourceDistiller, AgentID: "resource-index"}}
+	return &Indexer{Sys: sys, Host: domain.KhoshaHostContext{Source: domain.SourceDistiller, AgentID: "resource-index"}}
 }
 
 func snapOf(skills, agents map[string]string) registry.Snapshot {
@@ -162,7 +162,7 @@ func countSubject(records []domain.MemoryRecord, subject string) int {
 
 var _ = strings.TrimSpace // keep strings if future edits drop its use
 
-// Pagination: reconciliation must see the WHOLE active set — chitta
+// Pagination: reconciliation must see the WHOLE active set — khosha
 // clamps History limits above 100 down to 10, the trap the phase-2
 // gate caught. Index 30 skills; a changed/removed pair beyond the
 // first page must reconcile correctly.
@@ -196,7 +196,7 @@ func TestSyncPaginatesActiveSet(t *testing.T) {
 	}
 }
 
-// Batches: a roster larger than chitta's 64-observation remember cap
+// Batches: a roster larger than khosha's 64-observation remember cap
 // still indexes completely.
 func TestSyncBatchesOver64(t *testing.T) {
 	ix := newTestIndexer(t)
@@ -299,7 +299,7 @@ func TestIndexToolsLifecycle(t *testing.T) {
 	}
 }
 
-// A retired tool that returns in a later probe REVIVES (chitta ignores
+// A retired tool that returns in a later probe REVIVES (khosha ignores
 // replayed content on superseded records — revival must revise the
 // tombstone, and identical re-probes must be no-ops).
 func TestIndexToolsRevival(t *testing.T) {

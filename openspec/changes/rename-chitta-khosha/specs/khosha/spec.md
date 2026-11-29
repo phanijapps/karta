@@ -19,11 +19,3 @@ A graph database at schema version 2 SHALL migrate to version 3 at open: a `Khos
 #### Scenario: The meta table is carried forward
 - **WHEN** a version 2 database with `distilled:<session>` markers is opened
 - **THEN** the version reads 3, `KhoshaMeta` holds the same markers, and the distilled session is still skipped
-
-### Requirement: Persisted timeline rows take the new kind
-
-Timeline rows persisted with the kind `chitta_tool_invoked` SHALL be renamed to `khosha_tool_invoked` — the kind and the payload's key — once, guarded by the conversations store's schema version (1 → 2).
-
-#### Scenario: Old timeline rows replay under the new kind
-- **WHEN** a conversations database with `chitta_tool_invoked` rows is opened
-- **THEN** the rows read `khosha_tool_invoked` and the store's schema version is 2

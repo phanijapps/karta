@@ -36,10 +36,10 @@ func Default() Config {
 		SystemPrompt: SystemPromptConfig{Role: "role", Soul: "soul", OS: "auto", Tools: "tools", Custom: []string{"research-protocol"}},
 		Intent:       IntentConfig{Enabled: boolPtrLocal(true)},
 		Providers:    []ProviderConfig{}, // marshals as `providers: []` so the key is discoverable
-		Chitta: ChittaConfig{
+		Khosha: KhoshaConfig{
 			Provider:  "local",
-			Embedding: ChittaEmbeddingConfig{Model: DefaultChittaEmbeddingModel, Dim: DefaultChittaEmbeddingDim},
-			Recall:    ChittaRecallConfig{Weights: RecallWeights{Keyword: 1.0, Vector: 1.0, Graph: 0.8}, HalflifeDays: 30, BlendRecency: 0.3, BlendConfidence: 0.15, BlendMentions: 0.1, MMRLambda: 0.7, Rerank: boolPtrLocal(true), RerankTop: 50},
+			Embedding: KhoshaEmbeddingConfig{Model: DefaultKhoshaEmbeddingModel, Dim: DefaultKhoshaEmbeddingDim},
+			Recall:    KhoshaRecallConfig{Weights: RecallWeights{Keyword: 1.0, Vector: 1.0, Graph: 0.8}, HalflifeDays: 30, BlendRecency: 0.3, BlendConfidence: 0.15, BlendMentions: 0.1, MMRLambda: 0.7, Rerank: boolPtrLocal(true), RerankTop: 50},
 		},
 	}
 }

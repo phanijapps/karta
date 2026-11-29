@@ -1,5 +1,7 @@
 # Goal Run Architecture (Research Mode)
 
+> *Renamed:* the Chitta capability is **Khosha** since 2026-11-30 (rename-chitta-khosha); this record keeps its original wording.
+
 Status: the engine loop and delegation are in the code. Intent
 analysis, skill provisioning, and ward hosting are planned in OpenSpec
 changes `add-intent-analysis` (slice 2) and `add-ward-hosting`

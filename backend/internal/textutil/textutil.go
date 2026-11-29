@@ -1,4 +1,4 @@
-// Package textutil holds the chitta text normalization — THE one
+// Package textutil holds the khosha text normalization — THE one
 // implementation shared by the service layer, the LadybugDB driver, and
 // the fake driver (review round 2: no local copies, no divergence).
 // It lives outside internal/domain so the domain package stays stdlib-

@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-// Contract tests for the chitta transfer objects (spec capability
-// chitta-contracts). Field names and omission behavior are normative.
+// Contract tests for the khosha transfer objects (spec capability
+// khosha-contracts). Field names and omission behavior are normative.
 
 func TestMemoryRecordJSONShape(t *testing.T) {
 	now := time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC)
@@ -51,12 +51,12 @@ func TestMemoryRecordJSONShape(t *testing.T) {
 	}
 }
 
-func TestDecodeChittaWriteRejectsUnknownFields(t *testing.T) {
-	err := DecodeChittaWrite([]byte(`{"kind":"fact","content":"x","id":"mem_hax"}`), &Observation{})
+func TestDecodeKhoshaWriteRejectsUnknownFields(t *testing.T) {
+	err := DecodeKhoshaWrite([]byte(`{"kind":"fact","content":"x","id":"mem_hax"}`), &Observation{})
 	if err == nil {
 		t.Fatal("unknown field id must be rejected on write")
 	}
-	var ce *ChittaError
+	var ce *KhoshaError
 	ok := errors.As(err, &ce)
 	if !ok || ce.Code != ErrInvalidInput {
 		t.Fatalf("want invalid_input, got %v", err)
@@ -150,15 +150,15 @@ func TestContributionIdentity(t *testing.T) {
 
 func TestHostContextStampsProvenance(t *testing.T) {
 	seq := int64(7)
-	host := ChittaHostContext{Source: SourceDistiller, SessionID: "s1", ExecutionID: "e1", AgentID: "root", MessageSeq: &seq}
+	host := KhoshaHostContext{Source: SourceDistiller, SessionID: "s1", ExecutionID: "e1", AgentID: "root", MessageSeq: &seq}
 	p := host.Provenance()
 	if p.Source != SourceDistiller || p.SessionID != "s1" || *p.MessageSeq != 7 {
 		t.Fatalf("provenance stamp wrong: %+v", p)
 	}
 }
 
-func TestChittaErrorShape(t *testing.T) {
-	e := NewChittaError(ErrNotFound, "record %s not found", "mem_x")
+func TestKhoshaErrorShape(t *testing.T) {
+	e := NewKhoshaError(ErrNotFound, "record %s not found", "mem_x")
 	data, _ := json.Marshal(e)
 	if !strings.Contains(string(data), `"code":"not_found"`) || !strings.Contains(string(data), "mem_x") {
 		t.Errorf("error envelope wrong: %s", data)
