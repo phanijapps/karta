@@ -1,5 +1,13 @@
 package distiller
 
+import (
+	"fmt"
+	"strings"
+
+	"zbot/backend/alaya"
+	"zbot/backend/internal/domain"
+)
+
 // defaultPrompt is the adapted distillation prompt (reviewed from the
 // agentzero-lineage distillation-prompt.md): alaya's five kinds,
 // tags for dot-keys and epistemic classes, collapsed entity types,
@@ -8,17 +16,20 @@ const defaultPrompt = `You are a memory extraction system. Analyze the session t
 
 IMPORTANT: Respond with ONLY a valid JSON object. No explanation, no markdown, no text before or after the JSON.
 
-Return a JSON object with EXACTLY these three fields:
+Return a JSON object with EXACTLY these four fields:
 
 {
   "observations": [
     {"kind": "fact|preference|correction|observation|procedure", "subject": "user", "content": "1-2 sentence statement", "tags": ["dot.key", "epistemic:archival"], "confidence": 0.0-1.0, "entities": ["entity name"]}
   ],
   "entities": [
-    {"name": "entity name", "type": "person|project|tool|organization|place|concept|other", "aliases": ["alt name"]}
+    {"name": "entity name", "type": "<an accepted entity type from the ontology, or one of your proposed_types>", "aliases": ["alt name"]}
   ],
   "relationships": [
     {"from": "entity name", "to": "entity name", "type": "snake_case_verb"}
+  ],
+  "proposed_types": [
+    {"kind": "entity", "name": "snake_case_name", "definition": "one sentence", "parent": "<the nearest accepted entity type>"}
   ]
 }
 
@@ -33,8 +44,8 @@ Return a JSON object with EXACTLY these three fields:
 - Dot-notation topic keys: "user.preferred_language", "pattern.rust.errors", "instruction.testing.always_check".
 - Epistemic class tag (REQUIRED per observation): "epistemic:archival" (historical, never changes), "epistemic:current" (state that can change), "epistemic:convention" (standing rule/preference), "epistemic:procedural" (reinforced by outcomes). Default when unsure: archival if from a document, otherwise current.
 
-## Entity types (choose the most specific)
-person, project, tool, organization, place, concept, other (files, events, artifacts → other).
+## Entity types (the ontology)
+The accepted entity types are listed in the ONTOLOGY section at the end of this prompt, each with its definition and aliases. Choose the most specific accepted type. Propose a new type ONLY when no accepted type fits (at most 3 per session): a snake_case name, a one-sentence definition, and the nearest accepted parent — then use the proposed name for the entities it describes. If a pending proposal already describes the type, reuse its definition EXACTLY.
 
 ## Relationship types (directional, snake_case)
 Prefer specific: member_of, author_of, located_in, part_of, uses, created, prefers, works_on, owns. Generic fallback: related_to. NEVER emit both A uses B and B uses A.
@@ -55,5 +66,79 @@ ALWAYS extract a procedure when the session had 2+ tool actions or a multi-step 
 CRITICAL: Your ENTIRE response must be a single valid JSON object. Start with { and end with }.`
 
 // DefaultPrompt returns the embedded distillation prompt (settings
-// surface + seeding use).
+// surface + seeding use) — the USER's part; the server-owned output
+// contract and the registry snapshot are appended by ComposePrompt.
 func DefaultPrompt() string { return defaultPrompt }
+
+// outputContract is the server-owned tail of every prompt (knowledge-
+// ontology D-O5, G1 P1-3): it supersedes whatever an older override
+// says about the output shape ("exactly three fields") and states the
+// type rules — reuse an accepted type, or propose at most 3 per session
+// and use the proposal as a reference.
+const outputContract = `
+## OUTPUT CONTRACT (authoritative — it supersedes any earlier wording about the output shape)
+Respond with ONLY one valid JSON object with EXACTLY these four top-level fields:
+{
+  "observations": [ {"kind": "fact|preference|correction|observation|procedure", "subject": "user", "content": "...", "tags": ["dot.key", "epistemic:class"], "confidence": 0.0-1.0, "entities": ["entity name"]} ],
+  "entities": [ {"name": "entity name", "type": "<an accepted entity type below, or one of your proposed_types names>", "aliases": ["alt name"]} ],
+  "relationships": [ {"from": "entity name", "to": "entity name", "type": "snake_case_verb"} ],
+  "proposed_types": [ {"kind": "entity", "name": "snake_case_name", "definition": "one sentence", "parent": "<an accepted entity type>"} ]
+}
+Type rules (entities):
+- USE an accepted entity type from the ontology below, exactly as written or by a listed alias. Never invent a type that is not listed and not in your own proposed_types.
+- PROPOSE a type only when no accepted type fits: at most 3 proposals per session in total, each with a one-sentence definition and an accepted parent (the nearest broader type). Then use the proposed name consistently for the entities it describes.
+- Every entity must have a type. "other" is a deliberate choice for a file, event, artifact or role — never a fallback for a type you are unsure about.
+
+## ONTOLOGY (the registry — accepted entity types with definitions and aliases, then pending proposals)
+`
+
+// ComposePrompt builds the full system prompt: the user's part (an
+// override or the embedded default), then the authoritative output
+// contract and the registry snapshot.
+func ComposePrompt(userPrompt string, snap alaya.OntologySnapshot) string {
+	if strings.TrimSpace(userPrompt) == "" {
+		userPrompt = defaultPrompt
+	}
+	return userPrompt + outputContract + RenderSnapshot(snap)
+}
+
+// RenderSnapshot renders the registry as the prompt's compact, ordered
+// text: accepted entity types (key — definition; aliases; parent), then
+// accepted relation types (keys only — relationships are unchanged in
+// this slice), then pending proposals with their definitions so a later
+// session can reuse a pending definition VERBATIM (a matching vote).
+func RenderSnapshot(snap alaya.OntologySnapshot) string {
+	var b strings.Builder
+	b.WriteString("Accepted entity types:\n")
+	for _, t := range snap.Accepted {
+		if t.Kind != domain.KindEntity {
+			continue
+		}
+		fmt.Fprintf(&b, "- %s — %s", t.Key, t.Definition)
+		if t.Parent != "" {
+			fmt.Fprintf(&b, " (a kind of %s)", t.Parent)
+		}
+		if len(t.Aliases) > 0 {
+			fmt.Fprintf(&b, "; aliases: %s", strings.Join(t.Aliases, ", "))
+		}
+		b.WriteString("\n")
+	}
+	b.WriteString("Accepted relation types (use these verbs; propose none in this version): ")
+	rels := []string{}
+	for _, t := range snap.Accepted {
+		if t.Kind == domain.KindRelation {
+			rels = append(rels, t.Key)
+		}
+	}
+	b.WriteString(strings.Join(rels, ", ") + "\n")
+	if len(snap.Pending) > 0 {
+		b.WriteString("Pending entity proposals (reuse the definition EXACTLY when you propose the same type):\n")
+		for _, t := range snap.Pending {
+			if t.Kind != domain.KindEntity {
+				continue
+			}
+			fmt.Fprintf(&b, "- %s — %s (parent %s; %d supporting session(s))\n", t.Key, t.Definition, t.Parent, t.Support)
+		}
+	}
+	return b.String()
+}

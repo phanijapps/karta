@@ -2,6 +2,7 @@ package distiller
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,14 +20,11 @@ type fakeAlaya struct {
 	sys *alaya.System
 }
 
-func (f fakeAlaya) Remember(ctx context.Context, obs []domain.Observation, host domain.AlayaHostContext) ([]domain.RememberResult, error) {
-	return f.sys.Remember(ctx, obs, host)
+func (f fakeAlaya) OntologySnapshot(ctx context.Context) (alaya.OntologySnapshot, error) {
+	return f.sys.OntologySnapshot(ctx)
 }
-func (f fakeAlaya) Connect(ctx context.Context, req domain.ConnectRequest, host domain.AlayaHostContext) (domain.Relationship, error) {
-	return f.sys.Connect(ctx, req, host)
-}
-func (f fakeAlaya) UpsertEntity(ctx context.Context, req domain.EntityUpsert) (domain.Entity, error) {
-	return f.sys.UpsertEntity(ctx, req)
+func (f fakeAlaya) ApplyDistillation(ctx context.Context, session string, x alaya.DistillationExtraction, host domain.AlayaHostContext) (domain.DistillationOutcome, error) {
+	return f.sys.ApplyDistillation(ctx, session, x, host)
 }
 func (f fakeAlaya) MarkDistilled(ctx context.Context, sessionID string, attempts int, deadLetter bool) error {
 	return f.sys.MarkDistilled(ctx, sessionID, attempts, deadLetter)
@@ -67,7 +65,10 @@ func newDistillerForTest(t *testing.T, llm LLMCaller, sessions []Session) (*Dist
 	sys, _ := alaya.OpenInMemory(bus)
 	d := New(fakeAlaya{sys}, &fakeSource{sessions}, llm,
 		staticSettings{Settings{Provider: "ollama", Model: "x", Prompt: defaultPrompt}}, nil)
-	return d, sys, llm.(*fakeLLM)
+	if f, ok := llm.(*fakeLLM); ok {
+		return d, sys, f
+	}
+	return d, sys, &fakeLLM{}
 }
 
 func sampleExtraction() string {
@@ -81,11 +82,13 @@ func sampleExtraction() string {
      "tags": ["episode", "epistemic:procedural"], "confidence": 0.7, "entities": []}
   ],
   "entities": [
-    {"name": "pnpm", "type": "tool", "aliases": ["npm alternative"]}
+    {"name": "pnpm", "type": "tool", "aliases": ["npm alternative"]},
+    {"name": "user", "type": "person"}
   ],
   "relationships": [
     {"from": "user", "to": "pnpm", "type": "uses"}
-  ]
+  ],
+  "proposed_types": []
 }`
 }
 
@@ -169,7 +172,8 @@ func TestRelationshipsAndEntitiesDistilled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// "user uses pnpm" edge exists (user auto-created by Connect).
+	// "user uses pnpm" edge exists (the distiller's endpoints are the
+	// extraction's declared entities — no create-on-miss on this path).
 	if len(dossier.Neighborhood.Edges) == 0 {
 		t.Fatal("relationship must be connected")
 	}
@@ -228,3 +232,101 @@ func writeFile(path, content string) error {
 }
 
 func filepathJoin(parts ...string) string { return filepath.Join(parts...) }
+
+// A scripted LLM: each call returns the next response.
+type scriptedLLM struct {
+	mu        sync.Mutex
+	responses []string
+	prompts   []string
+}
+
+func (f *scriptedLLM) Complete(ctx context.Context, provider, model, system, user string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.prompts = append(f.prompts, system+"\n\n"+user)
+	if len(f.responses) == 0 {
+		return "", errors.New("no scripted response")
+	}
+	r := f.responses[0]
+	f.responses = f.responses[1:]
+	return r, nil
+}
+
+// An undeclared entity type gets ONE correction completion within the
+// attempt; the corrected extraction commits (knowledge-ontology D-O5).
+func TestUndeclaredTypeGetsOneCorrection(t *testing.T) {
+	bad := strings.Replace(sampleExtraction(), `"type": "person"`, `"type": "human_being"`, 1)
+	llm := &scriptedLLM{responses: []string{bad, sampleExtraction()}}
+	sess := Session{ID: "s2", ExecutionID: "e2", Finished: true, Messages: []SessionMessage{{Role: "user", Content: "I use pnpm."}}}
+	d, sys, _ := newDistillerForTest(t, llm, []Session{sess})
+	d.Pass(context.Background())
+	if len(llm.prompts) != 2 {
+		t.Fatalf("two completions: %d", len(llm.prompts))
+	}
+	if !strings.Contains(llm.prompts[1], "CORRECTION:") || !strings.Contains(llm.prompts[1], "human_being") || !strings.Contains(llm.prompts[1], "accepted types instead (") {
+		t.Fatalf("the correction names the labels and the choices: %q", llm.prompts[1][:200])
+	}
+	markers, _ := sys.DistillationMarkers(context.Background())
+	if m, ok := markers["s2"]; !ok || m.DeadLetter || m.Attempts != 0 {
+		t.Fatalf("the corrected extraction committed: %+v", m)
+	}
+}
+
+// A second undeclared output fails the attempt naming the labels; at
+// the attempt limit the session is dead-lettered.
+func TestUndeclaredTwiceFailsTheAttempt(t *testing.T) {
+	bad := strings.Replace(sampleExtraction(), `"type": "person"`, `"type": "human_being"`, 1)
+	llm := &scriptedLLM{responses: []string{bad, bad}}
+	sess := Session{ID: "s3", ExecutionID: "e3", Finished: true, Messages: []SessionMessage{{Role: "user", Content: "I use pnpm."}}}
+	d, sys, _ := newDistillerForTest(t, llm, []Session{sess})
+	d.attempts = 1
+	d.Pass(context.Background())
+	markers, _ := sys.DistillationMarkers(context.Background())
+	if m, ok := markers["s3"]; !ok || !m.DeadLetter {
+		t.Fatalf("dead-lettered after the limit: %+v", m)
+	}
+	page, _ := sys.History(context.Background(), domain.HistoryRequest{Limit: 20})
+	if len(page.Items) != 0 {
+		t.Fatalf("nothing may persist: %d", len(page.Items))
+	}
+}
+
+// The prompt: the user's part, then the authoritative contract and the
+// registry — for the default AND for an older override that still says
+// "exactly three fields".
+func TestComposedPromptCarriesContractAndOntology(t *testing.T) {
+	snap := alaya.OntologySnapshot{Accepted: []alaya.SnapshotType{{Kind: domain.KindEntity, Key: "tool", Definition: "Software or an instrument used to do work."}},
+		Pending: []alaya.SnapshotType{{Kind: domain.KindEntity, Key: "editor", Definition: "A text editor.", Parent: "tool", Support: 2}}}
+	for name, user := range map[string]string{"default": "", "old override": "Return a JSON object with EXACTLY these three fields: observations, entities, relationships."} {
+		p := ComposePrompt(user, snap)
+		if !strings.Contains(p, "OUTPUT CONTRACT (authoritative") || !strings.Contains(p, "proposed_types") || !strings.Contains(p, "tool — Software or an instrument") || !strings.Contains(p, "editor — A text editor. (parent tool; 2 supporting") {
+			t.Fatalf("%s: the contract and the ontology must follow the user's part: %q", name, p[len(p)-600:])
+		}
+		if name == "old override" && strings.Index(p, "three fields") > strings.Index(p, "OUTPUT CONTRACT") {
+			t.Fatal("the contract must come AFTER the override's wording")
+		}
+	}
+}
+
+// A proposal flows through: entities typed with a pending proposal carry
+// its parent until the registry accepts it.
+func TestProposalFlowsThrough(t *testing.T) {
+	raw := `{"observations":[{"kind":"fact","content":"Uses Neovim","entities":["Neovim"]}],
+	  "entities":[{"name":"Neovim","type":"editor"}],
+	  "relationships":[],"proposed_types":[{"kind":"entity","name":"editor","definition":"A text editor.","parent":"tool"}]}`
+	llm := &scriptedLLM{responses: []string{raw}}
+	sess := Session{ID: "s4", ExecutionID: "e4", Finished: true, Messages: []SessionMessage{{Role: "user", Content: "Neovim."}}}
+	d, sys, _ := newDistillerForTest(t, llm, []Session{sess})
+	d.Pass(context.Background())
+	page, err := sys.FindEntities(context.Background(), domain.EntitySearchRequest{Prefix: "neovim", Limit: 5})
+	if err != nil || len(page.Items) != 1 {
+		t.Fatalf("Neovim: %v %+v", err, page)
+	}
+	if nv := page.Items[0]; nv.Type != "tool" || nv.OntologyType != "tool" {
+		t.Fatalf("a pending proposal's entities carry its parent: %+v", nv)
+	}
+	ty, _, _ := sys.GetOntologyType(context.Background(), "entity:editor")
+	if ty.Status != domain.TypeProposed || ty.Support != 1 {
+		t.Fatalf("the proposal is one vote: %+v", ty)
+	}
+}

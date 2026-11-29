@@ -8,17 +8,25 @@
 // providers, config paths) AND the alaya public surface; nothing
 // imports it but cmd/zbotd. alaya never imports the store; the store
 // never imports alaya; the loop closes here.
+//
+// knowledge-ontology: the extraction is typed against the ontology —
+// the prompt carries the registry, the model reuses or proposes types,
+// an undeclared label gets ONE correction completion before the attempt
+// fails, and the whole session commits through ApplyDistillation in one
+// transaction.
 package distiller
 
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"zbot/backend/alaya"
 	"zbot/backend/internal/domain"
 )
 
@@ -46,9 +54,12 @@ type LLMCaller interface {
 // Alaya is the alaya surface the distiller needs (subset of the
 // public System — keeps the dependency explicit).
 type Alaya interface {
-	Remember(ctx context.Context, observations []domain.Observation, host domain.AlayaHostContext) ([]domain.RememberResult, error)
-	Connect(ctx context.Context, req domain.ConnectRequest, host domain.AlayaHostContext) (domain.Relationship, error)
-	UpsertEntity(ctx context.Context, req domain.EntityUpsert) (domain.Entity, error)
+	// OntologySnapshot is the registry as the prompt sees it.
+	OntologySnapshot(ctx context.Context) (alaya.OntologySnapshot, error)
+	// ApplyDistillation validates and commits one session's extraction
+	// in one transaction; an undeclared type is a *domain.UndeclaredTypes
+	// before any write.
+	ApplyDistillation(ctx context.Context, session string, x alaya.DistillationExtraction, host domain.AlayaHostContext) (domain.DistillationOutcome, error)
 	MarkDistilled(ctx context.Context, sessionID string, attempts int, deadLetter bool) error
 	DistillationMarkers(ctx context.Context) (map[string]domain.DistillationMarker, error)
 }
@@ -73,6 +84,8 @@ type SettingsReader interface {
 
 // FileSettings reads the daemon-managed distillation.json each pass;
 // prompt resolution: json prompt > distillation-prompt.md > embedded.
+// The resolved prompt is the USER's part; the server-owned output
+// contract and the registry snapshot are appended by ComposePrompt.
 type FileSettings struct {
 	Dir string // config dir
 }
@@ -89,7 +102,7 @@ func (f *FileSettings) Read(ctx context.Context) (Settings, error) {
 		}
 	}
 	if strings.TrimSpace(s.Prompt) == "" {
-		s.Prompt = defaultPrompt
+		s.Prompt = DefaultPrompt()
 	}
 	return s, nil
 }
@@ -185,154 +198,68 @@ func (d *Distiller) Pass(ctx context.Context) {
 	d.log("distiller: pass complete: %d distilled, %d failed, %d dead-lettered", distilled, failed, dead)
 }
 
+// distillOne extracts and commits one session. The extraction may be
+// corrected ONCE for undeclared types; a second refusal fails the
+// attempt naming the labels. The success marker is written INSIDE
+// ApplyDistillation's transaction; failures count attempts and
+// dead-letter at the limit.
 func (d *Distiller) distillOne(ctx context.Context, sess Session, settings Settings, markers map[string]domain.DistillationMarker) error {
 	attempts := 0
 	if m, ok := markers[sess.ID]; ok {
 		attempts = m.Attempts
 	}
-	extraction, err := d.extract(ctx, sess, settings)
+	snapshot, err := d.alaya.OntologySnapshot(ctx)
 	if err != nil {
-		attempts++
-		if attempts >= d.attempts {
-			if err := d.alaya.MarkDistilled(ctx, sess.ID, attempts, true); err != nil {
-				return fmt.Errorf("dead-letter marker: %w", err)
-			}
-			return fmt.Errorf("dead-lettered after %d attempts: %w", attempts, err)
-		}
-		_ = d.alaya.MarkDistilled(ctx, sess.ID, attempts, false)
-		return fmt.Errorf("attempt %d: %w", attempts, err)
+		return fmt.Errorf("ontology snapshot: %w", err)
 	}
-	host := domain.AlayaHostContext{
-		Source:      domain.SourceDistiller,
-		SessionID:   sess.ID,
-		ExecutionID: sess.ExecutionID,
-		AgentID:     "distiller",
-	}
-	// Observations first (the atomic batch); entities + relationships
-	// follow — a failure there leaves the (already converging) evidence
-	// but the session unmarked for retry (deliberate: entity upserts are
-	// idempotent and re-run cleanly).
-	if len(extraction.Observations) > 0 {
-		if _, err := d.alaya.Remember(ctx, extraction.Observations, host); err != nil {
-			return fmt.Errorf("observations: %w", err)
-		}
-	}
-	for _, e := range extraction.Entities {
-		up := domain.EntityUpsert{Name: e.Name, Aliases: e.Aliases}
-		if t, ok := mapEntityType(e.Type); ok {
-			up.Type = t
-		}
-		if _, err := d.alaya.UpsertEntity(ctx, up); err != nil {
-			return fmt.Errorf("entity %q: %w", e.Name, err)
-		}
-	}
-	for _, r := range extraction.Relationships {
-		if _, err := d.alaya.Connect(ctx, domain.ConnectRequest{From: r.From, To: r.To, Type: r.Type}, host); err != nil {
-			return fmt.Errorf("relationship %s: %w", r.Type, err)
-		}
-	}
-	// Success resets the attempt count (a session that failed once then
-	// succeeded must be skipped on later passes, not retried forever).
-	return d.alaya.MarkDistilled(ctx, sess.ID, 0, false)
-}
-
-// --- extraction ---
-
-type extraction struct {
-	Observations []domain.Observation `json:"observations"`
-	Entities     []struct {
-		Name    string   `json:"name"`
-		Type    string   `json:"type"`
-		Aliases []string `json:"aliases"`
-	} `json:"entities"`
-	Relationships []struct {
-		From string `json:"from"`
-		To   string `json:"to"`
-		Type string `json:"type"`
-	} `json:"relationships"`
-}
-
-func (d *Distiller) extract(ctx context.Context, sess Session, settings Settings) (*extraction, error) {
+	prompt := ComposePrompt(settings.Prompt, snapshot)
 	transcript := renderTranscript(sess.Messages, 200)
-	raw, err := d.llm.Complete(ctx, settings.Provider, settings.Model, settings.Prompt, transcript)
+	out, err := d.extract(ctx, settings, prompt, transcript)
 	if err != nil {
-		return nil, fmt.Errorf("llm: %w", err)
+		return d.failAttempt(ctx, sess, attempts, err)
 	}
-	jsonStr := strings.TrimSpace(raw)
-	if idx := strings.Index(jsonStr, "{"); idx > 0 {
-		jsonStr = jsonStr[idx:]
-	}
-	if idx := strings.LastIndex(jsonStr, "}"); idx >= 0 {
-		jsonStr = jsonStr[:idx+1]
-	}
-	var out extraction
-	if err := json.Unmarshal([]byte(jsonStr), &out); err != nil {
-		return nil, fmt.Errorf("parse: %w", err)
-	}
-	// Bounds + validation (caps, closed enums, content trimming).
-	if len(out.Observations) > 20 {
-		out.Observations = out.Observations[:20]
-	}
-	valid := out.Observations[:0]
-	dropped := 0
-	for _, o := range out.Observations {
-		if !o.Kind.Valid() || strings.TrimSpace(o.Content) == "" {
-			dropped++
-			continue
+	host := domain.AlayaHostContext{Source: domain.SourceDistiller, SessionID: sess.ID, ExecutionID: sess.ExecutionID, AgentID: "distiller"}
+	x := out.toExtraction(sess)
+	_, err = d.alaya.ApplyDistillation(ctx, sess.ID, x, host)
+	var undeclared *domain.UndeclaredTypes
+	if errors.As(err, &undeclared) {
+		// one correction completion within this attempt: the labels, the choices
+		out, err = d.extract(ctx, settings, prompt, correctionInstruction(undeclared)+"\n\n"+transcript)
+		if err != nil {
+			return d.failAttempt(ctx, sess, attempts, err)
 		}
-		if len(o.Tags) > 8 {
-			o.Tags = o.Tags[:8]
+		if _, err = d.alaya.ApplyDistillation(ctx, sess.ID, out.toExtraction(sess), host); err != nil {
+			return d.failAttempt(ctx, sess, attempts, err)
 		}
-		valid = append(valid, o)
+		if notes := out.proposalNotes(); len(notes) > 0 {
+			d.log("distiller: session %s: committed after one correction; proposals: %s", sess.ID, strings.Join(notes, "; "))
+		}
+		return nil
 	}
-	// Schema-invalid output fails the attempt (spec: "Malformed or
-	// unparseable output SHALL fail that session's attempt") — dropping
-	// more than half the observations means the extraction is garbage.
-	if len(out.Observations) > 0 && dropped*2 > len(out.Observations) {
-		return nil, fmt.Errorf("extraction invalid: %d/%d observations failed schema validation", dropped, len(out.Observations))
+	if err != nil {
+		return d.failAttempt(ctx, sess, attempts, err)
 	}
-	out.Observations = valid
-	if len(out.Entities) > 20 {
-		out.Entities = out.Entities[:20]
-	}
-	if len(out.Relationships) > 20 {
-		out.Relationships = out.Relationships[:20]
-	}
-	return &out, nil
+	return nil
 }
 
-// renderTranscript renders the newest N messages as role: content lines.
-func renderTranscript(msgs []SessionMessage, newest int) string {
-	if len(msgs) > newest {
-		msgs = msgs[len(msgs)-newest:]
+// failAttempt counts the attempt; the limit dead-letters the session.
+func (d *Distiller) failAttempt(ctx context.Context, sess Session, attempts int, err error) error {
+	attempts++
+	if attempts >= d.attempts {
+		if merr := d.alaya.MarkDistilled(ctx, sess.ID, attempts, true); merr != nil {
+			return fmt.Errorf("dead-letter marker: %w (after: %v)", merr, err)
+		}
+		return fmt.Errorf("dead-lettered after %d attempts: %w", attempts, err)
 	}
-	var b strings.Builder
-	for _, m := range msgs {
-		fmt.Fprintf(&b, "%s: %s\n", strings.ToUpper(m.Role), m.Content)
-	}
-	if b.Len() == 0 {
-		b.WriteString("(empty session)")
-	}
-	return b.String()
+	_ = d.alaya.MarkDistilled(ctx, sess.ID, attempts, false)
+	return fmt.Errorf("attempt %d: %w", attempts, err)
 }
 
-// mapEntityType collapses the prompt's vocabulary onto alaya's closed
-// enum; ok=false leaves EntityOther to the upsert default.
-func mapEntityType(t string) (domain.EntityType, bool) {
-	switch strings.ToLower(strings.TrimSpace(t)) {
-	case "person":
-		return domain.EntityPerson, true
-	case "project":
-		return domain.EntityProject, true
-	case "tool":
-		return domain.EntityTool, true
-	case "organization", "org":
-		return domain.EntityOrganization, true
-	case "place", "location":
-		return domain.EntityPlace, true
-	case "concept":
-		return domain.EntityConcept, true
-	default:
-		return domain.EntityOther, true // file/event/artifact/role/... → other
-	}
+// correctionInstruction is the second completion's instruction: what
+// was wrong and what is allowed — the transcript follows it.
+func correctionInstruction(u *domain.UndeclaredTypes) string {
+	return "CORRECTION: your previous extraction used types that are not in the ontology: " +
+		strings.Join(u.Names, ", ") + ". Use one of the accepted types instead (" + strings.Join(u.Accepted, ", ") +
+		"), or propose the type in proposed_types with a definition and an accepted parent, and use that proposed name consistently. " +
+		"Return the COMPLETE corrected JSON object for the transcript below."
 }
