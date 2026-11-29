@@ -401,7 +401,7 @@ test('the peeked ward leaves the roster while the peek is open (a roster reload)
   expect(m.asked.length).toBeGreaterThanOrEqual(0);
 });
 
-test('a low icon flips the peek up: bottom-anchored inside a short viewport', async ({ page }) => {
+test('a low icon flips the peek up: bottom-anchored inside a short viewport (the footer leaves ≈221 px since the Memory row, less than the peek needs)', async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 480 });
   await inRail(page, { fillers: 9 });
   const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
@@ -413,8 +413,14 @@ test('a low icon flips the peek up: bottom-anchored inside a short viewport', as
   await expect(peek).toBeVisible();
   const ib = (await last.boundingBox())!;
   const box = (await peek.boundingBox())!;
-  expect(480 - (ib.y + ib.height) - 8).toBeLessThan(200); // the precondition: the footer leaves ≈181 px below the lowest icon
+  const below = 480 - (ib.y + ib.height) - 8;
+  // The rail's footer block (Wards · Memory · Schedules · Settings) leaves ≈221 px under the
+  // lowest visible icon at 768×480 (memory-browse added the Memory row; it was ≈181) — less than
+  // the peek needs, so the lowest icon still flips the peek up to the full viewport height.
+  expect(below).toBeGreaterThanOrEqual(200);
+  expect(below).toBeLessThan(240);
   expect(Math.round(box.y + box.height)).toBe(480 - 8); // bottom-anchored at the margin
+  expect(box.y + box.height).toBeLessThanOrEqual(480 - 8); // never crosses the margin
   expect(box.y).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(768);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(768);

@@ -147,6 +147,18 @@ gates recall-affecting changes with nDCG@10/MRR@10 floors.
   definitions (`ontologyRoots`); legacy names register verbatim as
   retired entries (frequency is not approval).
 
+## The browse reads (memory-browse)
+
+`browse.go` is the operator's read surface — the agent's reads, minus what
+an operator must never see by accident, all BELOW `Dispatch` (no tool
+event, no agent provenance; the producer embeds the query itself):
+`BrowseRecall` (the tool's recall minus the resource-index kinds, dropped
+after ranking), `BrowseHistory` (the revision chain walked both ways
+through `supersedes`/`superseded_by`, bounded at 20 with `truncated`, a
+reserved anchor reads as unknown), `BrowseAbout` (the dossier minus the
+resource kinds). The server consumes them through a narrow `AlayaReader`
+bound in `cmd/zbotd` (`alaya_reader.go`); the routes are loopback-only.
+
 ## The embedding producer (memory-recall-embeddings)
 
 - **Two artifacts under the home, fetched once by `zbotd --setup`** (the

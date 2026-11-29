@@ -368,7 +368,7 @@ async function callOperation<T>(
   url: string,
   init: RequestInit,
   fromResponse: (res: Response, body: unknown) => T | null,
-): Promise<T | { ok: false; error: string }> {
+): Promise<T | { ok: false; error: string; aborted?: boolean }> {
   try {
     const res = await fetch(`${BASE}${url}`, init);
     const body: unknown = res.status === 204 ? null : await res.json().catch(() => null);
@@ -377,6 +377,9 @@ async function callOperation<T>(
     const err = body as { message?: string; code?: string } | null;
     return { ok: false, error: err?.message ?? `daemon answered ${res.status}` };
   } catch (err) {
+    // An aborted call (a newer query superseded it, the pane unmounted) is
+    // SILENT — the caller drops it; it is never "unreachable" (memory-browse).
+    if (err instanceof DOMException && err.name === "AbortError") return { ok: false, aborted: true, error: "" };
     return { ok: false, error: `daemon unreachable (${String(err)})` };
   }
 }
@@ -1498,4 +1501,56 @@ export async function continueSession(
   } catch {
     return { ok: false, error: "daemon unreachable" };
   }
+}
+
+// --- The memory browse surface (memory-browse; contract 0.5.0) ---
+// Read-only: four GETs. Types alias the generated schemas. Every call takes
+// an optional AbortSignal — a superseded query is aborted and its answer
+// silently dropped by the caller (callOperation marks aborts `aborted`).
+export type MemoryRecord = components["schemas"]["MemoryRecord"];
+export type MemoryProvenance = components["schemas"]["MemoryProvenance"];
+export type RecallHit = components["schemas"]["RecallHit"];
+export type RecallHitPage = components["schemas"]["RecallHitPage"];
+export type MemoryHistoryPage = components["schemas"]["MemoryHistoryPage"];
+export type MemoryKind = components["schemas"]["MemoryKind"];
+export type Entity = components["schemas"]["Entity"];
+export type EntityPage = components["schemas"]["EntityPage"];
+export type Dossier = components["schemas"]["Dossier"];
+export type Subgraph = components["schemas"]["Subgraph"];
+export type Relationship = components["schemas"]["Relationship"];
+export type SearchMemoryRecordsParams = NonNullable<operations["searchMemoryRecords"]["parameters"]["query"]>;
+export type SearchKnowledgeEntitiesParams = NonNullable<operations["searchKnowledgeEntities"]["parameters"]["query"]>;
+export type GetKnowledgeEntityParams = NonNullable<operations["getKnowledgeEntity"]["parameters"]["query"]>;
+export const MEMORY_RECORDS_ROUTE = "/api/memory/records" as const satisfies keyof paths;
+export const KNOWLEDGE_ENTITIES_ROUTE = "/api/knowledge/entities" as const satisfies keyof paths;
+
+function browseQuery(p: Record<string, string | number | undefined>): string {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(p)) if (v !== undefined && v !== "") q.set(k, String(v));
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
+
+export type BrowseResult<T> = { ok: true; value: T } | { ok: false; aborted: boolean; error: string };
+
+async function browse<T extends object>(op: keyof operations, url: string, signal: AbortSignal | undefined, fromResponse: (res: Response, body: unknown) => T | null): Promise<BrowseResult<T>> {
+  const res = await callOperation<T>(op, url, { headers: { Accept: "application/json" }, signal }, fromResponse);
+  if ("ok" in res) return { ok: false, aborted: res.aborted === true, error: res.error };
+  return { ok: true, value: res };
+}
+
+export async function searchMemoryRecords(params: SearchMemoryRecordsParams, signal?: AbortSignal): Promise<BrowseResult<RecallHitPage>> {
+  return browse("searchMemoryRecords", MEMORY_RECORDS_ROUTE + browseQuery({ q: params.q, kinds: params.kinds, tags: params.tags, subject: params.subject, entity_id: params.entity_id, since: params.since, until: params.until, limit: params.limit }), signal, (r, body) => (r.ok ? (body as RecallHitPage) : null));
+}
+
+export async function getMemoryRecordHistory(id: string, signal?: AbortSignal): Promise<BrowseResult<MemoryHistoryPage>> {
+  return browse("getMemoryRecordHistory", `${MEMORY_RECORDS_ROUTE}/${encodeURIComponent(id)}/history`, signal, (r, body) => (r.ok ? (body as MemoryHistoryPage) : null));
+}
+
+export async function searchKnowledgeEntities(params: SearchKnowledgeEntitiesParams, signal?: AbortSignal): Promise<BrowseResult<EntityPage>> {
+  return browse("searchKnowledgeEntities", KNOWLEDGE_ENTITIES_ROUTE + browseQuery({ q: params.q, type: params.type, ontology_type: params.ontology_type, limit: params.limit }), signal, (r, body) => (r.ok ? (body as EntityPage) : null));
+}
+
+export async function getKnowledgeEntity(id: string, params: GetKnowledgeEntityParams, signal?: AbortSignal): Promise<BrowseResult<Dossier>> {
+  return browse("getKnowledgeEntity", `${KNOWLEDGE_ENTITIES_ROUTE}/${encodeURIComponent(id)}${browseQuery({ depth: params.depth, limit: params.limit })}`, signal, (r, body) => (r.ok ? (body as Dossier) : null));
 }

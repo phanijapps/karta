@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { PanelLeftClose, MessageSquare, Folder, FolderPlus, Settings, CalendarClock, FlaskConical } from '@lucide/svelte';
+  import { PanelLeftClose, MessageSquare, Folder, FolderPlus, Settings, CalendarClock, FlaskConical, Brain } from '@lucide/svelte';
   import ResizeMenu from '../shared/ui/ResizeMenu.svelte';
   import { RESIZE_STEP } from '../shared/ui/sizing';
   import { LEFT } from './layout-rules';
@@ -8,14 +8,16 @@
   import type { Sessions, SessionGroups, WardGroup } from '../entities/session/session.svelte';
 
   let {
-    sessions, rail = false, resizable = false, width = 0, onresize, ontoggle, onselect, onselectWard, onsettings, onschedules, onwards,
+    sessions, rail = false, resizable = false, width = 0, onresize, ontoggle, onselect, onselectWard, onsettings, onschedules, onwards, onmemory, current = 'chat',
   }: {
     sessions: Sessions; rail?: boolean;
+    /** The main area's view — the matching nav row is marked current (aria-current="page"). */
+    current?: 'chat' | 'schedules' | 'wards' | 'memory';
     /** Docked and expanded: the brand row offers the resize menu (the single-pointer alternative to dragging the separator). */
     resizable?: boolean; width?: number; onresize?: (width: number) => void;
     ontoggle: () => void;
     onselect: (id: string) => void; onselectWard: (ward: string) => void;
-    onsettings: () => void; onschedules: () => void; onwards: () => void;
+    onsettings: () => void; onschedules: () => void; onwards: () => void; onmemory: () => void;
   } = $props();
 
   let creating = $state(false);
@@ -364,8 +366,9 @@
   </button>
 
   <div class="nav-footer">
-    <button {...tipAttrs('wards', 'Wards — your documented-knowledge vault')} class="nav-row" onclick={onwards} aria-label="Wards" title={rail ? undefined : 'Wards — your documented-knowledge vault'}><Folder size={18} aria-hidden="true" /><span>Wards</span></button>
-    <button {...tipAttrs('schedules', 'Schedules')} class="nav-row" onclick={onschedules} aria-label="Schedules" title={rail ? undefined : 'Schedules'}><CalendarClock size={18} aria-hidden="true" /><span>Schedules</span></button>
+    <button {...tipAttrs('wards', 'Wards — your documented-knowledge vault')} class="nav-row" onclick={onwards} aria-label="Wards" aria-current={current === 'wards' ? 'page' : undefined} title={rail ? undefined : 'Wards — your documented-knowledge vault'}><Folder size={18} aria-hidden="true" /><span>Wards</span></button>
+    <button {...tipAttrs('memory', 'Memory — what Alaya knows')} class="nav-row" onclick={onmemory} aria-label="Memory" aria-current={current === 'memory' ? 'page' : undefined} title={rail ? undefined : 'Memory — what Alaya knows'}><Brain size={18} aria-hidden="true" /><span>Memory</span></button>
+    <button {...tipAttrs('schedules', 'Schedules')} class="nav-row" onclick={onschedules} aria-label="Schedules" aria-current={current === 'schedules' ? 'page' : undefined} title={rail ? undefined : 'Schedules'}><CalendarClock size={18} aria-hidden="true" /><span>Schedules</span></button>
     <button {...tipAttrs('settings', 'Settings')} class="nav-row" onclick={onsettings} aria-label="Settings" title={rail ? undefined : 'Settings'}><Settings size={18} aria-hidden="true" /><span>Settings</span></button>
   </div>
   {#if rail && tipKey && tipAt}

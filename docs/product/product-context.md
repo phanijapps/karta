@@ -95,6 +95,20 @@ The header model picker is live: it reads the daemon's in-memory model catalog (
 
 Pre-execution intent analysis runs as a real agent: the **Intent Analyst** (`~/.zbot/agents/intent-analyst.md`, seeded write-once — no tools, never delegated to) makes one validated decision before every research run, recorded on its own execution row with token accounting and an observable trail (`analysis_started` → `analysis_completed` / `analysis_bypassed` / `analysis_failed`, with model, tokens in/out, duration, attempts). Its limits are the selected model's own: the context window comes from Ollama's `/api/show` at catalog refresh, else the user-editable `~/.zbot/config/providers/model_limits.yaml`, else a 32k fallback; the analyst asks for the full window and the catalog packet shrinks only if the prompt would exceed window − 4k — no token knobs anywhere. The model follows one chain: the ward's orchestrator model when a ward hosts the session, else Settings → Advanced → **Intent Analysis** (a provider/model picker with each model's window, a read-only derivation line, and a **Test analysis** button that runs one real decision and reports tokens, duration, attempts, and whether trimming fired), else the agent file, else `config.yaml`, else the run's model. Decision document: [intent-analysis-enhancement-plan](../architecture/intent-analysis-enhancement-plan.md).
 
+**Memory is visible (memory-browse)**: a Memory view in the main navigation
+beside Wards — two panes over read-only endpoints. *Search* shows what an
+agent's `memory_recall` would find (same ranking, filters and lanes) as
+cards with provenance (who learned it, from which session — "Open session"
+when that session is in the roster), confirmations, linked entities and the
+revision chain; *Graph* browses entities (prefix, the coarse root — `other`
+included — or a precise type expanded to its descendants) and centres on
+one with its depth-1 neighbourhood (a drawing beside an accessible,
+keyboard-operable list), the records referencing it, and a breadcrumb. The
+routes are loopback-only (a daemon bound beyond the loopback answers 403
+`loopback_only`); the view is read-only, states its freshness, and never
+claims an empty database. In the chat's Work tab a `memory_recall` step
+shows **the memories each call returned** — not what the model used.
+
 ## Maintenance
 
 This document changes with the product: any change that alters product-level

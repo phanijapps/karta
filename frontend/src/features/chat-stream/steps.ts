@@ -359,3 +359,31 @@ export function openDelegationTracker() {
     },
   };
 }
+
+/**
+ * A `memory_recall` outcome is the page of hits the tool returned,
+ * marshalled as JSON. "Memories returned by recall" (memory-browse): the
+ * Work tab renders exactly what the call returned — never claiming the
+ * model used it. Validated: a malformed or non-page body returns null
+ * and the raw text stays.
+ */
+export type ReturnedHit = { id: string; content: string; score: number; lanes: string[] };
+export function parseRecallOutcome(output: string): { hits: ReturnedHit[] } | null {
+  let v: unknown;
+  try {
+    v = JSON.parse(output);
+  } catch {
+    return null;
+  }
+  if (v === null || typeof v !== 'object' || !('items' in v) || !Array.isArray((v as { items: unknown }).items)) return null;
+  const hits: ReturnedHit[] = [];
+  for (const h of (v as { items: unknown[] }).items) {
+    if (h === null || typeof h !== 'object') return null;
+    const rec = (h as { record?: { id?: unknown; content?: unknown } }).record;
+    if (!rec || typeof rec.id !== 'string' || typeof rec.content !== 'string') return null;
+    const score = (h as { score?: unknown }).score;
+    const lanes = (h as { lanes?: unknown }).lanes;
+    hits.push({ id: rec.id, content: rec.content, score: typeof score === 'number' ? score : 0, lanes: Array.isArray(lanes) ? lanes.filter((l): l is string => typeof l === 'string') : [] });
+  }
+  return { hits };
+}

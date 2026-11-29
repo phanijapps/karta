@@ -49,7 +49,11 @@ app → features → entities → shared
   Playwright steps time with `page.clock` (paused) where a delay matters —
   but axe's `analyze()` needs real timers.
 - Feature folders: `chat-stream`, `timeline-tree`, `wards`, `config-editor`,
-  `settings`. Entities: `session`, `agent`, `memory-fact`, `timeline-event`.
+  `settings`, `memory` (the Memory view — READ-ONLY by construction: it
+  issues only the browse endpoints' GETs and offers no edit, delete or
+  decide affordance; its search debounces and ABORTS the previous request,
+  and every async pane drops an answer that is not the latest —
+  `memory-rules.ts` holds the pure derivations, unit-tested). Entities: `session`, `agent`, `memory-fact`, `timeline-event`.
 
 ## API Client Rule
 

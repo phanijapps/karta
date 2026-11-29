@@ -1,0 +1,206 @@
+import { test, expect, type Page } from './helpers';
+
+// The memory browse surface over the contract (memory-browse;
+// @scenario:memory.search and @scenario:knowledge.entities for the web
+// client): the Memory view's Search pane (the agent's recall as cards with
+// provenance, "Open session" only for a resolvable session, the history
+// expander, the refine prompt), the Graph pane (browse, the root `other`,
+// a centred dossier with its neighbourhood list, keyboard traversal, back),
+// the entity chip → Graph, and the honest states. Route-mocked daemon.
+
+const NOW = '2026-11-30T12:00:00Z';
+
+const record = (over: Record<string, unknown> = {}) => ({
+  id: 'mem_1', kind: 'fact', subject: 'user', content: 'Uses pnpm as the package manager', tags: ['user.tooling'], confidence: 0.95, status: 'active',
+  provenance: { source: 'distiller', session_id: 'sess_3f' }, mention_count: 4, created_at: NOW, updated_at: NOW, entities: ['ent_1'], ...over,
+});
+const HIT = { record: record(), score: 0.42, lanes: ['keyword', 'vector'] };
+const HIT2 = { record: record({ id: 'mem_2', kind: 'preference', content: 'Prefers concise answers with code examples', tags: ['user.communication'], provenance: { source: 'agent', agent_id: 'researcher' }, entities: [] }), score: 0.3, lanes: ['keyword'] };
+const PNPM = { id: 'ent_1', type: 'tool', ontology_type: 'tool', name: 'pnpm', normalized_name: 'pnpm', aliases: ['pnpm'], confidence: 0.7, mention_count: 3 };
+const ACME = { id: 'ent_3', type: 'organization', name: 'Acme', normalized_name: 'acme', confidence: 0.7, mention_count: 1 };
+const USES = { id: 'r1', from: 'ent_3', to: 'ent_1', type: 'uses', confidence: 0.9, provenance: { source: 'distiller' } };
+
+function dossier(entity: Record<string, unknown>, entities: Record<string, unknown>[], relationships: Record<string, unknown>[], records: Record<string, unknown>[] = []) {
+  return { entity, records: { items: records }, neighborhood: { entities, relationships } };
+}
+
+export async function mockDaemon(page: Page, opts: { health?: 'on' | 'off' | 'down'; records?: 'ok' | 'empty' | 'down' | 'error' } = {}) {
+  await page.route((url) => url.pathname.startsWith('/api/') || url.pathname === '/healthz', (route) => route.abort('failed'));
+  await page.route('**/api/models', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ models: [{ provider: 'zai', id: 'glm-5.3' }], refreshed_at: { zai: NOW } }) }));
+  await page.route('**/api/chat/default-model', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ model: 'zai/glm-5.3' }) }));
+  await page.route('**/api/sessions?limit=100', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sessions: [
+    { id: 'default', type: 'chat', status: 'completed', updated_at: NOW },
+    { id: 'sess_3f', type: 'research', status: 'completed', title: 'Tooling notes', updated_at: NOW }, // resolvable → "Open session"
+  ], truncated: false }) }));
+  await page.route('**/api/wards', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ wards: [] }) }));
+  await page.route((url) => url.pathname === '/api/chat/messages', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ messages: [], next_cursor: 0, truncated: false }) }));
+  const health = opts.health ?? 'on';
+  if (health === 'down') await page.route((url) => url.pathname === '/healthz', (route) => route.abort('failed'));
+  else await page.route((url) => url.pathname === '/healthz', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ service: 'zbotd', status: 'ok', version: 'test', memory: { embeddings: { model: 'bge-small-en-v1.5', producer: health === 'on' ? 'on' : 'off', reason: health === 'on' ? '' : 'cold_cache', pending: 0 } } }) }));
+  const records = opts.records ?? 'ok';
+  await page.route((url) => url.pathname === '/api/memory/records', (route) => {
+    if (records === 'down') return route.abort('failed');
+    if (records === 'error') return route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ code: 'invalid_input', message: 'parameter q must be 1–512 characters, not blank' }) });
+    const q = new URL(route.request().url()).searchParams.get('q') ?? '';
+    if (records === 'empty' || !/package/.test(q)) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [HIT, HIT2] }) });
+  });
+  await page.route((url) => url.pathname === '/api/memory/records/mem_1/history', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [record({ id: 'mem_0', content: 'Uses npm', status: 'superseded', superseded_by: 'mem_1', created_at: '2026-11-01T10:00:00Z' }), record()], truncated: false }) }));
+  await page.route((url) => url.pathname === '/api/knowledge/entities', (route) => {
+    const u = new URL(route.request().url());
+    const items = u.searchParams.get('type') === 'other' ? [] : (u.searchParams.get('q') ?? '').startsWith('ac') ? [ACME] : [PNPM, ACME];
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items }) });
+  });
+  await page.route((url) => url.pathname === '/api/knowledge/entities/ent_1', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(dossier(PNPM, [PNPM, ACME], [USES], [record()])) }));
+  await page.route((url) => url.pathname === '/api/knowledge/entities/ent_3', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(dossier(ACME, [PNPM, ACME], [USES])) }));
+  await page.route((url) => url.pathname === '/api/knowledge/entities/ent_nope', (route) => route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'not_found', message: 'entity ent_nope does not exist' }) }));
+}
+
+export async function openMemory(page: Page) {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Memory', exact: true }).click();
+  return page.getByRole('region', { name: 'Memory' });
+}
+
+test('@scenario:memory.search the Search pane shows the agent\'s recall as cards with provenance, history and the refine prompt', async ({ page }) => {
+  await mockDaemon(page);
+  const view = await openMemory(page);
+  await expect(view.getByTestId('recall-state')).toContainText('semantic recall: on');
+  await page.getByRole('searchbox', { name: 'Query' }).fill('package manager');
+  const cards = view.getByRole('article');
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first()).toContainText('fact');
+  await expect(cards.first()).toContainText('high confidence (0.95)');
+  await expect(cards.first()).toContainText('distilled from sess_3f');
+  await expect(cards.first()).toContainText('Open session'); // the session is in the roster
+  await expect(cards.first().getByText('keyword')).toBeVisible();
+  await expect(cards.nth(1)).toContainText('learned by researcher');
+  await expect(cards.nth(1).getByRole('button', { name: 'Open session' })).toHaveCount(0); // no session to open
+  // the history expander: the chain, oldest first, superseded marked
+  await cards.first().getByRole('button', { name: /history/ }).click();
+  await expect(cards.first().getByRole('list', { name: 'Revision chain, oldest first' }).getByRole('listitem')).toHaveCount(2); // the whole chain
+  await expect(cards.first().getByRole('list', { name: 'Revision chain, oldest first' }).getByRole('listitem').first()).toContainText('Uses npm');
+  await expect(cards.first()).toContainText('superseded');
+  // "Open session" goes to that session
+  await cards.first().getByRole('button', { name: 'Open session' }).click();
+  await expect(page.getByRole('button', { name: /Tooling notes/ })).toHaveAttribute('aria-current', 'true');
+});
+
+test('@scenario:memory.search filters narrow the recall and a full page says so', async ({ page }) => {
+  await mockDaemon(page);
+  const view = await openMemory(page);
+  const params: string[] = [];
+  await page.route((url) => url.pathname === '/api/memory/records', (route) => {
+    params.push(new URL(route.request().url()).search);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: Array.from({ length: 20 }, (_, i) => ({ ...HIT, record: record({ id: `mem_${i}` }) })) }) });
+  });
+  await view.getByRole('searchbox', { name: 'Query' }).fill('package manager');
+  await view.locator('summary', { hasText: 'Filters' }).click();
+  await view.getByRole('checkbox', { name: 'fact' }).check();
+  await view.getByRole('checkbox', { name: 'preference' }).check();
+  await expect.poll(() => params.some((p) => p.includes('kinds=fact%2Cpreference'))).toBe(true);
+  await expect(view.getByText('Top 20 shown — refine to narrow.')).toBeVisible();
+});
+
+test('@scenario:knowledge.entities the Graph pane browses, filters by root, centres, and traverses by keyboard', async ({ page }) => {
+  await mockDaemon(page);
+  const view = await openMemory(page);
+  await view.getByRole('tab', { name: 'Graph' }).click();
+  const listing = view.getByRole('list', { name: 'Entities' });
+  await expect(listing.getByRole('button')).toHaveCount(2);
+  await expect(listing).toContainText('pnpm');
+  // the root `other` — how the unclassified entities are found
+  await view.getByRole('combobox', { name: 'Root' }).selectOption('other');
+  await expect(view.getByText('No entities match the root other.')).toBeVisible();
+  await view.getByRole('combobox', { name: 'Root' }).selectOption('');
+  // centre on pnpm: header, status line, the neighbour list, the records
+  await listing.getByRole('button', { name: /pnpm/ }).click();
+  await expect(view.getByRole('heading', { name: 'pnpm', exact: true })).toBeVisible();
+  await expect(view.getByText('Centred on pnpm (tool), 1 neighbour')).toBeVisible();
+  const neighbours = view.getByRole('list', { name: 'Neighbours' });
+  await expect(neighbours.getByRole('button')).toHaveCount(1);
+  await expect(neighbours).toContainText('Acme');
+  await expect(view.getByRole('region', { name: 'Records referencing pnpm' })).toContainText('Uses pnpm as the package manager');
+  // keyboard only: ↓ into the list, Enter opens Acme (re-centres, focus follows), Backspace goes back
+  await page.keyboard.press('ArrowDown');
+  await expect(neighbours.getByRole('button')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(view.getByRole('heading', { name: 'Acme', exact: true })).toBeVisible();
+  await expect(view.getByRole('group', { name: 'Centred entity' })).toBeFocused();
+  await expect(view.getByText('Centred on Acme (organization), 1 neighbour')).toBeVisible();
+  await page.keyboard.press('Backspace');
+  await expect(view.getByRole('heading', { name: 'pnpm', exact: true })).toBeVisible();
+  // the SVG mirrors the list and is hidden from assistive technology
+  await expect(view.locator('svg.neighbourhood[data-anchor="pnpm"]')).toHaveAttribute('aria-hidden', 'true');
+});
+
+test('@scenario:knowledge.entities a record\'s entity chip centres the Graph pane on it', async ({ page }) => {
+  await mockDaemon(page);
+  const view = await openMemory(page);
+  await page.getByRole('searchbox', { name: 'Query' }).fill('package manager');
+  await view.getByRole('article').first().getByRole('button', { name: 'ent_1' }).click();
+  await expect(view.getByRole('tab', { name: 'Graph' })).toHaveAttribute('aria-selected', 'true');
+  await expect(view.getByRole('heading', { name: 'pnpm', exact: true })).toBeVisible();
+});
+
+test('the Memory view states are explicit: no match, daemon unreachable, an HTTP error, recall off, unknown', async ({ page }) => {
+  await mockDaemon(page, { records: 'empty', health: 'off' });
+  let view = await openMemory(page);
+  await expect(view.getByTestId('recall-state')).toContainText('semantic recall off (cold_cache)');
+  await page.getByRole('searchbox', { name: 'Query' }).fill('nothing here');
+  await expect(view.getByText(/No memories match “nothing here”/)).toBeVisible();
+  await view.locator('summary', { hasText: 'Filters' }).click();
+  await view.getByRole('checkbox', { name: 'fact' }).check();
+  await expect(view.getByText(/No memories match “nothing here” with kinds fact/)).toBeVisible();
+  await view.getByRole('status').getByRole('button', { name: 'Clear filters' }).click();
+  await expect(view.getByText(/No memories match “nothing here”\./)).toBeVisible();
+
+  await page.unrouteAll({ behavior: 'wait' });
+  await mockDaemon(page, { records: 'down', health: 'down' });
+  view = await openMemory(page);
+  await expect(view.getByTestId('recall-state')).toHaveText('semantic recall: unknown');
+  await page.getByRole('searchbox', { name: 'Query' }).fill('package manager');
+  await expect(view.getByRole('alert')).toContainText('daemon unreachable');
+  await expect(view.getByRole('button', { name: 'retry' })).toBeVisible();
+
+  await page.unrouteAll({ behavior: 'wait' });
+  await mockDaemon(page, { records: 'error' });
+  view = await openMemory(page);
+  await page.getByRole('searchbox', { name: 'Query' }).fill('package manager');
+  await expect(view.getByRole('alert')).toContainText('parameter q must be 1–512 characters');
+  await expect(view.getByRole('alert')).not.toContainText('unreachable');
+});
+
+test('a stale answer never renders: the newer query owns the pane', async ({ page }) => {
+  await mockDaemon(page);
+  const view = await openMemory(page);
+  let releaseFirst: () => void = () => {};
+  const first = new Promise<void>((r) => { releaseFirst = r; });
+  let calls = 0;
+  await page.route((url) => url.pathname === '/api/memory/records', async (route) => {
+    calls += 1;
+    const q = new URL(route.request().url()).searchParams.get('q') ?? '';
+    if (calls === 1) { await first; } // the slow earlier answer
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [{ ...HIT, record: record({ id: `mem_${q}`, content: `result for ${q}` }) }] }) });
+  });
+  await page.getByRole('searchbox', { name: 'Query' }).fill('pack');
+  await page.getByRole('searchbox', { name: 'Query' }).fill('package');
+  await expect(view.getByRole('article')).toContainText('result for package');
+  releaseFirst();
+  await page.waitForTimeout(300);
+  await expect(view.getByRole('article')).toHaveCount(1);
+  await expect(view.getByText('result for pack', { exact: true })).toHaveCount(0);
+});
+
+test('the Memory row works in the rail and in the drawer, and marks itself current', async ({ page }) => {
+  await mockDaemon(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Collapse left sidebar' }).click();
+  await page.getByRole('button', { name: 'Memory', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Memory' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Memory', exact: true })).toHaveAttribute('aria-current', 'page');
+  // a session pick returns to the conversation
+  await page.getByRole('button', { name: 'Toggle left sidebar' }).click();
+  await page.getByRole('button', { name: /Tooling notes/ }).click();
+  await expect(page.getByRole('region', { name: 'Memory' })).toHaveCount(0);
+});

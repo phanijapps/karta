@@ -30,3 +30,21 @@ SQLite remains the only store. When the memory change lands it will:
 The `add-simple-chat` design's memory reservations (D8: range-based
 distillation, FTS/vector/graph referencing stable message ids) were
 written engine-agnostic and hold unchanged under this decision.
+
+## The read surface (memory-browse, 2026-11-30)
+
+The operator's reads are the agent's reads minus the daemon's own: the
+LadybugDB-backed `alaya.BrowseRecall` is the `memory_recall` pipeline
+(keyword, vector when the producer is on, graph → RRF → utility blend)
+with the resource-index kinds dropped after ranking; `BrowseHistory`
+walks `supersedes`/`superseded_by` both ways (linear by construction — a
+record is superseded once — with a visited set against malformed data);
+`BrowseAbout` is the dossier with the same exclusion. Neither recall nor
+entity search returns a cursor in the engine today (`QUERY_VECTOR_INDEX`
+answers a bounded top-N; the entity search is a prefix scan), so the
+browse contract is top-N and says so. The routes are loopback-only: on a
+bind beyond the loopback the guard answers 403 before any binding — the
+`:port` form (an empty host) binds every interface and is detected as
+exposed since memory-browse. The conformance fixture seeds memory through
+the real distillation path (`zbotd --seed-memory`), so the suite's memory
+looks exactly like a distilled one.

@@ -159,6 +159,29 @@ attempt (malformed output) counts toward the dead-letter limit but stays
 retryable — the next pass's success commits. Governance check: `go test
 ./distiller/ -run TestOntologyGovernance` (frozen extractions, no LLM).
 
+## Browsing memory — `GET /api/memory/records`, `GET /api/knowledge/entities`
+
+Contract 0.5.0 (memory-browse): four read-only endpoints over Alaya —
+`GET /api/memory/records` (the agent's hybrid recall with its filters:
+`q`, `kinds`, `tags`, `subject`, `entity_id`, `since`, `until`, `limit`
+1–100; top-N, no cursor), `GET /api/memory/records/{id}/history` (the
+revision chain both ways, bounded at 20 with `truncated`),
+`GET /api/knowledge/entities` (`q` prefix, `type` coarse root,`
+`ontology_type` precise with descendants, `limit`), `GET
+/api/knowledge/entities/{id}?depth=1&limit=24` (the dossier; a nil or
+non-matching anchor is 404). The daemon's resource-index kinds never
+surface; every generated binding failure is a typed 400 (`invalid_input`,
+naming the parameter) on every route. **Loopback-only**: on a bind beyond
+the loopback they answer 403 `loopback_only` — rebind on loopback to
+browse (the CLI and the TUI keep working on the exposed bind). Responses
+are `Cache-Control: no-store`; the query is never logged. The web client's
+Memory view lives in Settings' sibling — the main navigation's **Memory**
+row. Conformance scenarios `memory.search` and `knowledge.entities` run
+against a seeded fixture (`zbotd --seed-memory <file>`: the real
+distillation path into a fresh fixture home). A `zbot memory` command is a
+follow-up; today the CLI verifies the surface through the conformance
+suite only.
+
 ## The TUI
 
 ```

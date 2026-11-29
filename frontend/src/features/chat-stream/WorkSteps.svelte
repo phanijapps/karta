@@ -5,7 +5,8 @@
   // individual calls (args), result excerpts, the plan narration and
   // the thinking (the brain) — never at the top level.
   import { Brain, ChevronDown, Wrench, Users } from '@lucide/svelte';
-  import { buildSteps, describeCall, outcomeHint, taskGist, type Step } from './steps';
+  import { buildSteps, describeCall, outcomeHint, parseRecallOutcome, taskGist, type Step } from './steps';
+  import RecallOutcome from './RecallOutcome.svelte';
   import { renderMarkdown } from '../../shared/markdown/render';
   import type { ChatMessage } from '../../shared/api/client';
   import { isDelegationTool, delegationTarget } from './delegation';
@@ -142,6 +143,9 @@
                        the tool result is the same text (stored twice by
                        design) — a reference, not a second copy. -->
                   <p class="result ref">Report returned — open the agent's delegation pill in the thread to read it.</p>
+                {:else if c.name === 'memory_recall' && !o.isError && parseRecallOutcome(o.output)}
+                  <!-- Memories returned by recall (memory-browse): what the call returned — never "used". -->
+                  <RecallOutcome hits={parseRecallOutcome(o.output)!.hits} />
                 {:else if isMarkdownRead(c, o)}
                   <!-- A ward doc / wiki entry / report read back: prose,
                        rendered; still the sanitizer's output. -->

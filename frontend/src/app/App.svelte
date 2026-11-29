@@ -7,6 +7,7 @@
   import Chat from '../features/chat-stream/Chat.svelte';
   import Schedules from '../features/schedules/Schedules.svelte';
   import Wards from '../features/wards/Wards.svelte';
+  import Memory from '../features/memory/Memory.svelte';
   import Settings from '../features/settings/Settings.svelte';
   import Modal from '../shared/ui/Modal.svelte';
   import SplitHandle from '../shared/ui/SplitHandle.svelte';
@@ -27,7 +28,7 @@
   const shift = isMac ? '⇧⌘' : 'Ctrl+Shift+';
   let settings = $state(false);
   let confirmClear = $state(false);
-  let view = $state<'chat' | 'schedules' | 'wards'>('chat');
+  let view = $state<'chat' | 'schedules' | 'wards' | 'memory'>('chat');
   // Browser-only SPA (no SSR): the appearance store reads the OS scheme
   // synchronously so the first paint matches it instead of flashing.
   const appearance = createAppearance();
@@ -97,6 +98,7 @@
   }
   async function showSchedules() { layout.drawer = null; view = 'schedules'; await tick(); main.focus(); }
   async function showWards() { layout.drawer = null; view = 'wards'; await tick(); main.focus(); }
+  async function showMemory() { layout.drawer = null; view = 'memory'; await tick(); main.focus(); }
   async function openSettings() { layout.drawer = null; await tick(); settings = true; }
 </script>
 
@@ -105,7 +107,7 @@
 <div class="workspace" bind:this={workspace!} class:dragging style:grid-template-columns={tracks}>
   {#if layout.view.effLeft === 'expanded' || layout.view.effLeft === 'rail'}
     <div class="left-panel" id="left-sidebar">
-      <Sidebar {sessions} rail={layout.view.effLeft === 'rail'} resizable={layout.view.effLeft === 'expanded'} width={layout.view.leftW} onresize={layout.setLeftWidth} ontoggle={onToggleLeft} onselect={showSession} onselectWard={showWard} onsettings={openSettings} onschedules={showSchedules} onwards={showWards} />
+      <Sidebar {sessions} current={view} rail={layout.view.effLeft === 'rail'} resizable={layout.view.effLeft === 'expanded'} width={layout.view.leftW} onresize={layout.setLeftWidth} ontoggle={onToggleLeft} onselect={showSession} onselectWard={showWard} onsettings={openSettings} onschedules={showSchedules} onwards={showWards} onmemory={showMemory} />
       {#if layout.view.effLeft === 'expanded'}
         <SplitHandle side="left" label="Resize left sidebar" controls="left-sidebar" value={layout.view.leftW} min={layout.view.leftRange[0]} max={layout.view.leftRange[1]} onchange={layout.setLeftWidth} onreset={layout.resetLeftWidth} ondrag={(d) => (dragging = d)} />
       {/if}
@@ -118,7 +120,7 @@
       <div class="header-actions"><button class="icon-button" onclick={() => (confirmClear = true)} aria-label="Clear conversation" title="Clear conversation (deletes all messages)"><Trash2 size={18} strokeWidth={1.6} /></button><button class="icon-button" onclick={appearance.toggleScheme} aria-label={appearance.resolved === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>{#if appearance.resolved === 'dark'}<Sun size={18} />{:else}<Moon size={18} />{/if}</button><button class="icon-button" bind:this={rightToggle!} onclick={onToggleRight} aria-label="Toggle right sidebar" title={`Toggle right sidebar (${mod}J)`} aria-expanded={layout.rightExpanded} aria-controls={layout.view.effRight !== 'closed' ? 'right-sidebar' : undefined}><PanelRight size={20} strokeWidth={1.5} /></button></div>
     </header>
     <main id="workspace" bind:this={main!} tabindex="-1">
-      {#if view === 'schedules'}<Schedules onopenSession={() => { view = 'chat'; }} />{:else if view === 'wards'}<Wards />{:else}<Chat {sessions} onresearch={layout.openRight} />{/if}
+      {#if view === 'schedules'}<Schedules onopenSession={() => { view = 'chat'; }} />{:else if view === 'wards'}<Wards />{:else if view === 'memory'}<Memory onopenSession={showSession} sessionKnown={(id) => sessions.knows(id)} />{:else}<Chat {sessions} onresearch={layout.openRight} />{/if}
     </main>
   </div>
   {#if layout.view.effRight === 'docked'}
@@ -128,7 +130,7 @@
     </div>
   {/if}
 </div>
-{#if layout.drawer === 'left'}<Modal label="Workspace navigation" kind="left" onclose={() => (layout.drawer = null)}><div id="left-sidebar" class="drawer-content"><Sidebar {sessions} ontoggle={() => (layout.drawer = null)} onselect={showSession} onselectWard={showWard} onsettings={openSettings} onschedules={showSchedules} onwards={showWards} /></div></Modal>{:else if layout.drawer === 'right'}<Modal label="Session context" kind="right" onclose={() => (layout.drawer = null)}><div id="right-sidebar" class="drawer-content"><ContextPanel {sessions} {layout} onclose={() => (layout.drawer = null)} /></div></Modal>{/if}
+{#if layout.drawer === 'left'}<Modal label="Workspace navigation" kind="left" onclose={() => (layout.drawer = null)}><div id="left-sidebar" class="drawer-content"><Sidebar {sessions} current={view} ontoggle={() => (layout.drawer = null)} onselect={showSession} onselectWard={showWard} onsettings={openSettings} onschedules={showSchedules} onwards={showWards} onmemory={showMemory} /></div></Modal>{:else if layout.drawer === 'right'}<Modal label="Session context" kind="right" onclose={() => (layout.drawer = null)}><div id="right-sidebar" class="drawer-content"><ContextPanel {sessions} {layout} onclose={() => (layout.drawer = null)} /></div></Modal>{/if}
 {#if confirmClear}
   <div class="form-backdrop" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) confirmClear = false; }}>
     <div class="confirm-card" role="alertdialog" aria-label="Clear conversation">

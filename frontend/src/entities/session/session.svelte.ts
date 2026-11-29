@@ -390,6 +390,11 @@ export function createSessions() {
     clearedLocally,
     get groups() { return groups; },
     get sessions() { return sessions; },
+    /** Whether a session id is in the client's roster — the Memory view
+     *  offers "Open session" only then (memory-browse D-MB7). */
+    knows(id: string) {
+      return sessions.some((s) => s.id === id);
+    },
     get activeId() { return activeId; },
     get active() { return active; },
     get isResearch() { return isResearch; },
