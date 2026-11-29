@@ -13,7 +13,7 @@
 ## 1. Where everything stands
 
 **No active OpenSpec change. The queue is empty.** The newest archive:
-`openspec/changes/archive/2026-11-30-knowledge-ontology/` (before it:
+`openspec/changes/archive/2026-11-29-knowledge-ontology/` (before it:
 `memory-recall-embeddings`, `rename-khosha-alaya`, `rename-chitta-khosha`,
 `tui-observe`, the three parity changes). `origin/feature/provider-plane-and-model-catalog`
 is at `0f85030` + **84 unpushed commits** (NOT pushed — the operator
@@ -264,7 +264,7 @@ the card). Propose it when the operator says so.
 ## 5. Key files
 
 ```
-openspec/changes/archive/2026-11-30-knowledge-ontology/{proposal,design,tasks,findings (G1, G2, G2b–G2f tables),signoff}.md + specs/{alaya-distillation,api-contract}/spec.md + research-prior-art.md, research-design-draft.md
+openspec/changes/archive/2026-11-29-knowledge-ontology/{proposal,design,tasks,findings (G1, G2, G2b–G2f tables),signoff}.md + specs/{alaya-distillation,api-contract}/spec.md + research-prior-art.md, research-design-draft.md
 backend/alaya/{ontology.go (DecideOntologyType, checkAcceptableLocked, typeRefs),ontology_proposals.go (evaluateProposal, the cap, the sticky accepted_limit row),apply.go (prepareDistillationLocked, omittedIDs, dropOmittedMentions, affectedIDs, emitOutcome, proposalAccount, cappedProposals),kg.go (UpsertEntity resolves the reference first),store.go (the driver interface incl. Distilled/DistilledLocked/UpsertEntity),fake_apply.go (COW snapshot, bumpEntityLocked),fake_ontology.go (proposalLess),AGENTS.md}
 backend/alaya/internal/ladybug/{db.go (initSchema: effectiveVersionAtOpen → refuse → rename/carry → versionAtOpen → DDL → v5 step),legacy_meta.go,ontology_store.go (seed, legacy registration, resolveOntologyTypeLocked),ontology_write.go (proposals, markers),apply_store.go (the transaction; id-first upsertEntityLocked),kg_store.go,AGENTS.md}
 backend/internal/typeref/{typeref.go,typeref_test.go,AGENTS.md}   # THE resolver rule
