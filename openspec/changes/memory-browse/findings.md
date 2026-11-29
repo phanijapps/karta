@@ -17,3 +17,16 @@ smaller and more honest.
 | 8 | P1 | The Work tab can prove "returned", not "used"; mixed turns; raw output | **Taken**: "Memories returned by recall" per call (matched by id, validated, raw/error fallback); parity claimed for the same args/limit/embedding mode only |
 | 9 | P2 | Cancellation, focus and rail acceptance need concrete tests; abort reads as "unreachable"; SVG accessibility | **Taken**: abort-as-silent in `callOperation` + latest-response guards (tested with `page.clock`); rail `aria-current`, drawer, APG `aria-controls` tests; SVG `aria-hidden` with tokenized colours and a persistent status line; the list is the keyboard surface |
 | 10 | P2 | The conformance fixture has no memory seed; a server-package parity test would import alaya | **Taken**: `zbotd --seed-memory <file>` (composition-side) + a deterministic seed file in the fixture; HTTP mapping with a fake reader; tool parity tests in alaya; the verification tasks named |
+
+## G1b — confirmation of the revised plan (zbot-reviewer on gpt-6.2-sol, read-only, 2026-11-30)
+
+Verdict "revise": 2 P1 / 4 P2 — all folded before the contract work:
+
+| # | Sev | Finding | Disposition |
+|---|---|---|---|
+| 1 | P1 | Binding errors and the browse policy were in one task without precedence: the generated wrapper binds before any handler, so a malformed request on an exposed bind would get 400 instead of the promised 403 and miss `no-store` | **Taken**: `guardBrowse`, an outer middleware for the four route prefixes, runs before the generated wrapper; tested on both binds |
+| 2 | P1 | The dossier `limit` was described as records-only; `About` applies it to records AND the neighbourhood | **Taken**: documented and tested as one shared cap |
+| 3 | P2 | No real LAN recovery path stated | **Taken**: rebind/restart on loopback and open the UI locally; the CLI/TUI keep working but do not browse memory; bearer-backed LAN reads are deferred, not an override |
+| 4 | P2 | The global typed-400 change affects older routes (marketplace search binds a required param without a declared 400) | **Taken**: every operation that binds a parameter declares 400 (CONTRACT_CHANGE) and a legacy regression test pins the JSON body |
+| 5 | P2 | The seed was "config points at it" while the interface is a flag and the fixture launches with `-home` only | **Taken**: the conformance Driver passes `--seed-memory` and the helper refuses a home that already has an alaya database |
+| 6 | P2 | The outcome parser had two owners | **Taken**: `chat-stream` owns `parseRecallOutcome`; the Memory feature has no copy |

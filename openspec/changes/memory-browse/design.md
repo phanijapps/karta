@@ -26,7 +26,7 @@ default error handler). The exposed-bind detector treats an empty host
 | `GET /api/memory/records` | `alaya.BrowseRecall` | `q` required (trimmed, non-blank, ≤ 512 chars); `kinds` (CSV, enum), `tags` (CSV), `subject`, `entity_id`, `since`/`until` (RFC3339), `limit` 1–100 (default 10); **no cursor** — top-N; response `RecallHitPage` |
 | `GET /api/memory/records/{id}/history` | `alaya.BrowseHistory` | the revision chain walked both ways from the anchor via `supersedes`/`superseded_by` (bounded at 20; a truncated end says so), oldest first; `HistoryPage` |
 | `GET /api/knowledge/entities` | `alaya.FindEntities` | `q` → prefix (optional; blank browses), `type` = a coarse root (`other` is a valid, explicit filter — how the 26 `other` entities are found), `ontology_type` = a precise key expanded to accepted descendants, `limit` 1–100 (default 20); **no cursor**; `EntityPage` |
-| `GET /api/knowledge/entities/{id}` | `alaya.About` | `depth` 1–3 (default 1), `limit` (records, default 10); `Dossier`; **404 when the resolved entity is nil or its id does not equal the requested id** |
+| `GET /api/knowledge/entities/{id}` | `alaya.About` | `depth` 1–3 (default 1), `limit` 1–100 (default 10) — **one shared cap** for the records AND the neighbourhood, as `About` applies it (documented, tested); `Dossier`; **404 when the resolved entity is nil or its id does not equal the requested id** |
 
 - **Wire schemas are defined** in the contract from the domain types:
   `MemoryRecord`, `MemoryProvenance`, `RecallHit` (`record`, `score`,
@@ -35,10 +35,18 @@ default error handler). The exposed-bind detector treats an empty host
   `last_mentioned_at`), `Relationship` (`id`, `from`, `to`, `type`,
   `confidence`, `provenance`, `created_at`), `Subgraph`, `Dossier`, and the
   page shapes. `additionalProperties: false` on every schema.
+- **The browse policy runs BEFORE the generated wrapper**: an outer
+  middleware (`guardBrowse`) matches the four route prefixes, answers
+  403 `loopback_only` on an exposed bind and sets `Cache-Control:
+  no-store` before any binding — a malformed request on an exposed bind
+  gets the 403, never a 400; tested on both binds.
 - **Typed binding failures**: `Routes()` builds the generated glue with
   `HandlerWithOptions` and an `ErrorHandlerFunc` that writes the `Error`
-  envelope (400 `invalid_input`, naming the parameter) — for every route,
-  not only these four; tested through `Routes`.
+  envelope (400 `invalid_input`, naming the parameter) for every route.
+  Every operation with a bound parameter declares `400` in the contract
+  (the one found missing: marketplace search — CONTRACT_CHANGE); a
+  legacy regression test through `Routes` pins the JSON body on an older
+  route.
 - **Log hygiene**: handlers log neither the query string nor record
   content nor driver errors (status + count only); public errors carry
   the alaya typed codes, never the driver's words. `Cache-Control:
@@ -86,10 +94,10 @@ type AlayaReader interface {
   `shared/ui` only): `Memory.svelte` (the view), `SearchPane.svelte`,
   `RecordCard.svelte`, `GraphPane.svelte`, `Neighbourhood.svelte` (the SVG),
   `memory-rules.ts` (pure derivations: filters → params, hit → card model,
-  the radial layout, the keyboard model, the outcome parser — unit-tested
-  with `node --test`).
+  the radial layout, the keyboard model — unit-tested with `node --test`).
 - In `features/chat-stream/`: `RecallOutcome.svelte` + `parseRecallOutcome`
-  in `steps.ts`, used by `WorkSteps.svelte`.
+  in `steps.ts` (the parser's ONE owner — the Memory feature has no
+  copy), used by `WorkSteps.svelte`.
 - **App-owned callback**: the view receives `onopenSession(id)` from
   `App.svelte`; a provenance row shows "Open session" only when that
   session is in the client's list (resolvable), otherwise plain text.
@@ -168,9 +176,11 @@ Graph:  ‹ Neovim · editor ›      ← back     [ browse all ] [ type: other 
 - **The fixture's memory seed**: the conformance daemon is a fresh home
   with no model; the composition root gains `zbotd --seed-memory <file>`
   (a JSON of records/entities written through `alaya` at start — a
-  composition-side helper, never a server import), and the fixture's
-  config points at a deterministic seed file. Scenarios assert through
-  the generated client only.
+  composition-side helper, never a server import; it refuses a home that
+  already has an alaya database), and the conformance `Driver` passes the
+  flag when it launches the fixture, pointing at a deterministic seed
+  file under `internal/apiconformance/testdata/`. Scenarios assert
+  through the generated client only.
 - **Server**: HTTP mapping with a fake `AlayaReader` (no alaya import in
   the package); typed binding failures through `Routes`; the 403 on an
   exposed bind; the `:port` detector.
@@ -203,9 +213,12 @@ Graph:  ‹ Neovim · editor ›      ← back     [ browse all ] [ type: other 
 - **D-MB7 Top-N, no cursors.** The reads have none; a full page is a
   prompt to refine, stated in the UI, never a silent cut.
 - **D-MB8 Loopback-only.** On an exposed bind the four routes answer 403
-  `loopback_only`: the corpus is the user's most sensitive data and the
-  GET policy has no bearer; the operator on that machine keeps the CLI
-  and the TUI. A token-backed read policy is a separate decision.
+  `loopback_only`, enforced before any binding: the corpus is the user's
+  most sensitive data and the GET policy has no bearer. The recovery path
+  on a LAN setup is to rebind or restart the daemon on a loopback address
+  and open the UI locally; the CLI and the TUI keep working on the
+  exposed bind but do not browse memory. Bearer-backed LAN reads are
+  deferred, not an override.
 - **D-MB9 Discovery is explicit.** Browse-all with the coarse root filter
   (`other` included) and the precise type filter (descendants expanded);
   a dossier is 404 on a nil or non-matching entity — never a subject

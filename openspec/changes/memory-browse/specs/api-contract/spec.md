@@ -26,7 +26,7 @@ The daemon SHALL expose four read-only endpoints over Alaya through a narrow inj
 
 #### Scenario: The dossier of an entity
 - **WHEN** a client sends `GET /api/knowledge/entities/{id}?depth=1&limit=10`
-- **THEN** the daemon answers the anchor, the active records referencing it (resource-index kinds excluded) and its neighbourhood; a nil or non-matching anchor is 404
+- **THEN** the daemon answers the anchor, the active records referencing it (resource-index kinds excluded) and its neighbourhood, both capped by `limit`; a nil or non-matching anchor is 404
 
 #### Scenario: The daemon's internal index never surfaces
 - **WHEN** a resource-index record would appear in a recall, a history or a dossier
@@ -36,9 +36,9 @@ The daemon SHALL expose four read-only endpoints over Alaya through a narrow inj
 - **WHEN** a client sends `limit=abc`, `kinds=nope`, `since=yesterday` or a blank `q`, through the generated bindings or the handler
 - **THEN** the daemon answers 400 `invalid_input` in the `Error` envelope, naming the parameter
 
-#### Scenario: Loopback only
-- **WHEN** the daemon is bound beyond the loopback and one of the four routes is requested
-- **THEN** it answers 403 `loopback_only`; the other reads are unchanged
+#### Scenario: Loopback only, before anything else
+- **WHEN** the daemon is bound beyond the loopback and one of the four routes is requested — even with malformed parameters
+- **THEN** it answers 403 `loopback_only` before any binding; the other reads are unchanged
 
 #### Scenario: Nothing sensitive in the logs
 - **WHEN** any of the four routes is served
