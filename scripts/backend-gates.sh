@@ -61,8 +61,8 @@ note() { echo "GATE FAIL: $*" >&2; fail=1; }
 # and the tools/ one-shot mains (documented in the rule).
 LOC_BUDGET=500
 GRANDFATHER=(
-  "khosha/internal/ladybug/db.go"           # 726 — F-17 ctx-threading will reshape it (+16: the v3 migration call, rename-chitta-khosha)
-  "khosha/internal/ladybug/memory_store.go" # 666 — same
+  "alaya/internal/ladybug/db.go"           # 726 — F-17 ctx-threading will reshape it (+16: the v3 migration call, rename-chitta-khosha)
+  "alaya/internal/ladybug/memory_store.go" # 666 — same
   "internal/domain/memory.go"               # 546 — purity-guarded contracts+helpers
 )
 is_grandfathered() {
@@ -79,7 +79,7 @@ done < <(find . -name '*.go' ! -name '*_test.go' \
   ! -path './internal/server/apigen/*' \
   ! -path './internal/apiclient/gen.go' \
   ! -path './third_party/*' \
-  ! -path './khosha/fakedriver.go' \
+  ! -path './alaya/fakedriver.go' \
   ! -path './tools/*' -type f)
 
 # --- Rule 1.2: banned generic file names (name QUALITY is reviewer-owned) ----
@@ -93,16 +93,16 @@ done < <(find . -name '*.go' ! -path './third_party/*' | grep -E '/(util|utils|c
 # marker naming its owning follow-up, or sits in the ladybug directory
 # (F-17 owns the wholesale re-threading). Signature-shape enforcement
 # ("I/O funcs take ctx first") is reviewer-owned (see rule text).
-CTX_ALLOWLIST='(_test\.go|khosha/internal/ladybug/|internal/engine/contracttest/|testdata/)'
+CTX_ALLOWLIST='(_test\.go|alaya/internal/ladybug/|internal/engine/contracttest/|testdata/)'
 while IFS=$'\t' read -r f l; do
   note "rule 2.2: context.Background/TODO at $f:$l — thread the caller ctx or mark the line 'ctx-ok: <ledger-id>'"
-done < <(grep -rn -E 'context\.(Background|TODO)\(' --include='*.go' internal/ khosha/ distiller/ 2>/dev/null \
+done < <(grep -rn -E 'context\.(Background|TODO)\(' --include='*.go' internal/ alaya/ distiller/ 2>/dev/null \
   | grep -Ev "$CTX_ALLOWLIST" \
   | grep -v 'ctx-ok:' \
   | awk -F: '{print $1"\t"$2}' || true)
 
 # --- Rule 4.1: test floor (file existence; entrypoint exercise is reviewer+suite) --
-# Rule scope: internal/ + khosha/ + distiller/. Out of scope: cmd mains,
+# Rule scope: internal/ + alaya/ + distiller/. Out of scope: cmd mains,
 # tools/ one-shots, generated apigen, and the contracttest test-infra
 # package (its suite runs in consumers' tests).
 while IFS= read -r d; do
@@ -157,7 +157,7 @@ done < <(grep -rn --include='*.go' -E '"[^"]*(ui\.yaml|ui\.epoch)' . \
 #     module only through internal/apiclient (its subtree, any file — the
 #     generated client and its sse decoder) or, in _test.go files only,
 #     internal/apiconformance (the suite its tests run). The plugin zone
-#     is included (khosha, distiller own ~/.zbot data too). Matched on the
+#     is included (alaya, distiller own ~/.zbot data too). Matched on the
 #     import TOKEN, so a trailing comment naming an allowed package cannot
 #     hide a violation (the earlier grep -v chain dropped such lines).
 for d in cmd/*/; do
@@ -217,19 +217,20 @@ if [[ "$before" != "$after" ]]; then
   note "rule 5.3: codegen drift — regenerating changed generated output; run task codegen and commit the result"
 fi
 
-# Rule 5.7: the retired capability name "chitta" lives only in the
-# rename's own seams (the legacy directory/table/key it migrates, the
-# tests, the rule texts, the archives and the dated records) and in the
-# comments that POINT at archived change names. Anywhere else, it is a
-# missed rename. (rename-chitta-khosha)
-retired_allow='^(openspec/changes/archive/|openspec/changes/rename-chitta-khosha/|openspec/specs/khosha/spec\.md$|openspec/specs/config-plane/spec\.md$|docs/architecture/|docs/development/go-rules\.md$|docs/SESSION-HANDOFF\.md$|scripts/backend-gates\.sh$|backend/zbotd$|backend/AGENTS\.md$|backend/cmd/zbotd/main\.go$|backend/internal/domain/memory\.go$|backend/khosha/(AGENTS\.md|recallpipe\.go|open\.go|datadir_test\.go)$|backend/khosha/internal/ladybug/(AGENTS\.md|db\.go|legacy_meta\.go|legacy_meta_test\.go)$|backend/internal/config/config(_test)?\.go$)'
+# Rule 5.7: the retired capability names "chitta" and "khosha" (renamed
+# to Alaya; rename-chitta-khosha, rename-khosha-alaya) live only in the
+# renames' own seams — the legacy directories/table/config keys they
+# migrate, their tests, the rule texts, the archives and the dated
+# records — and in the comments that POINT at archived change names.
+# Anywhere else, either is a missed rename.
+retired_allow='^(openspec/changes/archive/|openspec/changes/rename-chitta-khosha/|openspec/changes/rename-khosha-alaya/|openspec/specs/alaya/spec\.md$|openspec/specs/config-plane/spec\.md$|docs/architecture/|docs/development/go-rules\.md$|docs/SESSION-HANDOFF\.md$|scripts/backend-gates\.sh$|backend/zbotd$|backend/AGENTS\.md$|backend/cmd/zbotd/main\.go$|backend/internal/domain/memory\.go$|backend/alaya/(AGENTS\.md|recallpipe\.go|open\.go|datadir_test\.go)$|backend/alaya/internal/ladybug/(AGENTS\.md|db\.go|legacy_meta\.go|legacy_meta_test\.go)$|backend/internal/config/config(_test)?\.go$)'
 # `|| true`: an empty hit list makes xargs exit 1 (123), which set -e would read as a gate crash.
 # -co --exclude-standard: tracked AND untracked files (a new file must not
 # slip past before its first `git add`).
-retired_hits=$(cd .. && git ls-files -co --exclude-standard | grep -v -E "$retired_allow" | xargs -r grep -l -i "chitta" 2>/dev/null | sort -u || true)
+retired_hits=$(cd .. && git ls-files -co --exclude-standard | grep -v -E "$retired_allow" | xargs -r grep -l -i -E "chitta|khosha" 2>/dev/null | sort -u || true)
 if [[ -n "$retired_hits" ]]; then
   fail=1
-  echo "GATE FAIL: rule 5.7: the retired name 'chitta' outside the rename's seams:" >&2
+  echo "GATE FAIL: rule 5.7: a retired name ('chitta'/'khosha') outside the renames' seams:" >&2
   echo "$retired_hits" | sed 's/^/  /' >&2
 fi
 

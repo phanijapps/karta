@@ -320,7 +320,7 @@ func TestLifecycleHomeAloneReachesEveryFile(t *testing.T) {
 	_ = pid
 }
 
-// D-N2: khosha.extension_dir lets a binary installed AWAY from the
+// D-N2: alaya.extension_dir lets a binary installed AWAY from the
 // checkout start from any cwd. Proven with a negative: the same binary
 // and cwd fail without the key.
 func TestLifecycleExtensionDirConfigured(t *testing.T) {
@@ -355,7 +355,7 @@ func TestLifecycleExtensionDirConfigured(t *testing.T) {
 		t.Fatalf("without extension_dir the relocated binary must fail for the missing extension: %v (err %q)", negErr2, negErr)
 	}
 	// with the key: healthy
-	cfg := fmt.Sprintf("engine: eino\nserver:\n  address: %s\nwards:\n  vault_root: %s\nkhosha:\n    extension_dir: %s\n", strings.TrimPrefix(e.address, "http://"), filepath.Join(e.root, "vault"), ext)
+	cfg := fmt.Sprintf("engine: eino\nserver:\n  address: %s\nwards:\n  vault_root: %s\nalaya:\n    extension_dir: %s\n", strings.TrimPrefix(e.address, "http://"), filepath.Join(e.root, "vault"), ext)
 	if err := os.WriteFile(filepath.Join(e.home, "config.yaml"), []byte(cfg), 0o600); err != nil {
 		t.Fatal(err)
 	}

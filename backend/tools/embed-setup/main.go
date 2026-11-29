@@ -10,8 +10,8 @@ import (
 	"fmt"
 	"os"
 
+	"zbot/backend/alaya"
 	"zbot/backend/internal/config"
-	"zbot/backend/khosha"
 )
 
 func main() {
@@ -22,8 +22,8 @@ func main() {
 		fmt.Fprintln(os.Stderr, "embed-setup:", err)
 		os.Exit(1)
 	}
-	dir := khosha.EmbedModelDir(home)
-	e, err := khosha.NewFastEmbedder("BAAI/bge-small-en-v1.5", dir)
+	dir := alaya.EmbedModelDir(home)
+	e, err := alaya.NewFastEmbedder("BAAI/bge-small-en-v1.5", dir)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "embed-setup:", err)
 		os.Exit(1)

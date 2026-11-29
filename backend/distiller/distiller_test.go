@@ -8,30 +8,30 @@ import (
 	"sync"
 	"testing"
 
+	"zbot/backend/alaya"
 	"zbot/backend/internal/domain"
 	"zbot/backend/internal/eventbus"
-	"zbot/backend/khosha"
 )
 
-// fakeKhosha implements the distiller's Khosha subset over a real fake
+// fakeAlaya implements the distiller's Alaya subset over a real fake
 // driver System (memory semantics for free).
-type fakeKhosha struct {
-	sys *khosha.System
+type fakeAlaya struct {
+	sys *alaya.System
 }
 
-func (f fakeKhosha) Remember(ctx context.Context, obs []domain.Observation, host domain.KhoshaHostContext) ([]domain.RememberResult, error) {
+func (f fakeAlaya) Remember(ctx context.Context, obs []domain.Observation, host domain.AlayaHostContext) ([]domain.RememberResult, error) {
 	return f.sys.Remember(ctx, obs, host)
 }
-func (f fakeKhosha) Connect(ctx context.Context, req domain.ConnectRequest, host domain.KhoshaHostContext) (domain.Relationship, error) {
+func (f fakeAlaya) Connect(ctx context.Context, req domain.ConnectRequest, host domain.AlayaHostContext) (domain.Relationship, error) {
 	return f.sys.Connect(ctx, req, host)
 }
-func (f fakeKhosha) UpsertEntity(ctx context.Context, req domain.EntityUpsert) (domain.Entity, error) {
+func (f fakeAlaya) UpsertEntity(ctx context.Context, req domain.EntityUpsert) (domain.Entity, error) {
 	return f.sys.UpsertEntity(ctx, req)
 }
-func (f fakeKhosha) MarkDistilled(ctx context.Context, sessionID string, attempts int, deadLetter bool) error {
+func (f fakeAlaya) MarkDistilled(ctx context.Context, sessionID string, attempts int, deadLetter bool) error {
 	return f.sys.MarkDistilled(ctx, sessionID, attempts, deadLetter)
 }
-func (f fakeKhosha) DistillationMarkers(ctx context.Context) (map[string]domain.DistillationMarker, error) {
+func (f fakeAlaya) DistillationMarkers(ctx context.Context) (map[string]domain.DistillationMarker, error) {
 	return f.sys.DistillationMarkers(ctx)
 }
 
@@ -61,11 +61,11 @@ type staticSettings struct{ s Settings }
 
 func (s staticSettings) Read(ctx context.Context) (Settings, error) { return s.s, nil }
 
-func newDistillerForTest(t *testing.T, llm LLMCaller, sessions []Session) (*Distiller, *khosha.System, *fakeLLM) {
+func newDistillerForTest(t *testing.T, llm LLMCaller, sessions []Session) (*Distiller, *alaya.System, *fakeLLM) {
 	t.Helper()
 	bus := eventbus.New()
-	sys, _ := khosha.OpenInMemory(bus)
-	d := New(fakeKhosha{sys}, &fakeSource{sessions}, llm,
+	sys, _ := alaya.OpenInMemory(bus)
+	d := New(fakeAlaya{sys}, &fakeSource{sessions}, llm,
 		staticSettings{Settings{Provider: "ollama", Model: "x", Prompt: defaultPrompt}}, nil)
 	return d, sys, llm.(*fakeLLM)
 }
@@ -181,7 +181,7 @@ func TestModelSwapIdempotent(t *testing.T) {
 	d, sys, _ := newDistillerForTest(t, llm, []Session{sess})
 	d.Pass(context.Background())
 	// "Swap model": same extraction content, different session →
-	// converges instead of duplicating (same khosha System).
+	// converges instead of duplicating (same alaya System).
 	sess2 := Session{ID: "s-swap-2", ExecutionID: "e2", Finished: true, Messages: sess.Messages}
 	d.source = &fakeSource{sessions: []Session{sess2}}
 	d.Pass(context.Background())

@@ -440,11 +440,11 @@ func TestConfigYAMLRejectsKeyringMarker(t *testing.T) {
 	}
 }
 
-func TestKhoshaProviderValidation(t *testing.T) {
-	base := func(khosha string) string {
+func TestAlayaProviderValidation(t *testing.T) {
+	base := func(alaya string) string {
 		content := "engine: eino\nserver:\n    address: 127.0.0.1:1\ncompaction:\n    max_context_tokens: 10\n    reserve_output_tokens: 2\nwards:\n    vault_root: ~/Documents/wards\n"
-		if khosha != "" {
-			content += khosha
+		if alaya != "" {
+			content += alaya
 		}
 		return content
 	}
@@ -454,7 +454,7 @@ func TestKhoshaProviderValidation(t *testing.T) {
 	}
 	t.Run("explicit local provider loads", func(t *testing.T) {
 		paths := newPaths(t)
-		writeConfig(t, paths, base("khosha:\n    provider: local\n"))
+		writeConfig(t, paths, base("alaya:\n    provider: local\n"))
 		if _, err := Load(paths); err != nil {
 			t.Fatalf("local provider must load: %v", err)
 		}
@@ -463,12 +463,12 @@ func TestKhoshaProviderValidation(t *testing.T) {
 		paths := newPaths(t)
 		writeConfig(t, paths, base(""))
 		if _, err := Load(paths); err != nil {
-			t.Fatalf("no khosha section must default: %v", err)
+			t.Fatalf("no alaya section must default: %v", err)
 		}
 	})
 	t.Run("unknown provider fails loudly", func(t *testing.T) {
 		paths := newPaths(t)
-		writeConfig(t, paths, base("khosha:\n    provider: wat\n"))
+		writeConfig(t, paths, base("alaya:\n    provider: wat\n"))
 		_, err := Load(paths)
 		if err == nil || !strings.Contains(err.Error(), "wat") {
 			t.Fatalf("unknown provider must fail naming it: %v", err)
@@ -476,7 +476,7 @@ func TestKhoshaProviderValidation(t *testing.T) {
 	})
 	t.Run("reserved mcps grammar fails until implemented", func(t *testing.T) {
 		paths := newPaths(t)
-		writeConfig(t, paths, base("khosha:\n    provider: mcps:memory-server\n"))
+		writeConfig(t, paths, base("alaya:\n    provider: mcps:memory-server\n"))
 		_, err := Load(paths)
 		if err == nil || !strings.Contains(err.Error(), "mcps:memory-server") {
 			t.Fatalf("reserved mcps provider must fail loudly: %v", err)
@@ -484,11 +484,11 @@ func TestKhoshaProviderValidation(t *testing.T) {
 	})
 }
 
-func TestKhoshaEmbeddingAdvancedConfig(t *testing.T) {
-	base := func(khosha string) string {
+func TestAlayaEmbeddingAdvancedConfig(t *testing.T) {
+	base := func(alaya string) string {
 		content := "engine: eino\nserver:\n    address: 127.0.0.1:1\ncompaction:\n    max_context_tokens: 10\n    reserve_output_tokens: 2\nwards:\n    vault_root: ~/Documents/wards\n"
-		if khosha != "" {
-			content += khosha
+		if alaya != "" {
+			content += alaya
 		}
 		return content
 	}
@@ -498,25 +498,25 @@ func TestKhoshaEmbeddingAdvancedConfig(t *testing.T) {
 	}
 	t.Run("defaults pin the decided model", func(t *testing.T) {
 		paths := newPaths(t)
-		writeConfig(t, paths, base("khosha:\n    provider: local\n"))
+		writeConfig(t, paths, base("alaya:\n    provider: local\n"))
 		cfg, err := Load(paths)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if cfg.Khosha.Embedding.Model != DefaultKhoshaEmbeddingModel || cfg.Khosha.Embedding.Dim != DefaultKhoshaEmbeddingDim {
-			t.Fatalf("defaults: %+v", cfg.Khosha.Embedding)
+		if cfg.Alaya.Embedding.Model != DefaultAlayaEmbeddingModel || cfg.Alaya.Embedding.Dim != DefaultAlayaEmbeddingDim {
+			t.Fatalf("defaults: %+v", cfg.Alaya.Embedding)
 		}
 	})
 	t.Run("replacement model with explicit dims is accepted (advanced)", func(t *testing.T) {
 		paths := newPaths(t)
-		writeConfig(t, paths, base("khosha:\n    provider: local\n    embedding:\n        model: BAAI/bge-base-en-v1.5\n        dim: 768\n"))
+		writeConfig(t, paths, base("alaya:\n    provider: local\n    embedding:\n        model: BAAI/bge-base-en-v1.5\n        dim: 768\n"))
 		if _, err := Load(paths); err != nil {
 			t.Fatalf("replacement model must be configurable: %v", err)
 		}
 	})
 	t.Run("replacement model without explicit dims is rejected", func(t *testing.T) {
 		paths := newPaths(t)
-		writeConfig(t, paths, base("khosha:\n    provider: local\n    embedding:\n        model: BAAI/bge-base-en-v1.5\n"))
+		writeConfig(t, paths, base("alaya:\n    provider: local\n    embedding:\n        model: BAAI/bge-base-en-v1.5\n"))
 		_, err := Load(paths)
 		if err == nil || !strings.Contains(err.Error(), "dim must be set explicitly") {
 			t.Fatalf("swap without dims must fail (no reindex yet): %v", err)
@@ -524,7 +524,7 @@ func TestKhoshaEmbeddingAdvancedConfig(t *testing.T) {
 	})
 	t.Run("out-of-range dims rejected", func(t *testing.T) {
 		paths := newPaths(t)
-		writeConfig(t, paths, base("khosha:\n    provider: local\n    embedding:\n        model: BAAI/bge-base-en-v1.5\n        dim: 9999\n"))
+		writeConfig(t, paths, base("alaya:\n    provider: local\n    embedding:\n        model: BAAI/bge-base-en-v1.5\n        dim: 9999\n"))
 		_, err := Load(paths)
 		if err == nil || !strings.Contains(err.Error(), "[2, 4096]") {
 			t.Fatalf("dim bounds: %v", err)
@@ -532,9 +532,9 @@ func TestKhoshaEmbeddingAdvancedConfig(t *testing.T) {
 	})
 }
 
-func TestKhoshaRecallValidation(t *testing.T) {
+func TestAlayaRecallValidation(t *testing.T) {
 	base := func(recall string) string {
-		content := "engine: eino\nserver:\n    address: 127.0.0.1:1\ncompaction:\n    max_context_tokens: 10\n    reserve_output_tokens: 2\nwards:\n    vault_root: ~/Documents/wards\nkhosha:\n    provider: local\n"
+		content := "engine: eino\nserver:\n    address: 127.0.0.1:1\ncompaction:\n    max_context_tokens: 10\n    reserve_output_tokens: 2\nwards:\n    vault_root: ~/Documents/wards\nalaya:\n    provider: local\n"
 		if recall != "" {
 			content += recall
 		}
@@ -784,56 +784,58 @@ func TestContextBudgetKnobs(t *testing.T) {
 	}
 }
 
-// daemon-parity-2 D-N2: khosha.extension_dir — absolute, or a load error
+// daemon-parity-2 D-N2: alaya.extension_dir — absolute, or a load error
 // naming the key; empty keeps the walks.
-func TestKhoshaExtensionDir(t *testing.T) {
+func TestAlayaExtensionDir(t *testing.T) {
 	paths := NewPaths(filepath.Join(t.TempDir(), "zbot-home"))
-	base := func(khosha string) string {
-		return "engine: eino\nserver:\n    address: 127.0.0.1:1\ncompaction:\n    max_context_tokens: 10\n    reserve_output_tokens: 2\nwards:\n    vault_root: ~/Documents/wards\n" + khosha
+	base := func(alaya string) string {
+		return "engine: eino\nserver:\n    address: 127.0.0.1:1\ncompaction:\n    max_context_tokens: 10\n    reserve_output_tokens: 2\nwards:\n    vault_root: ~/Documents/wards\n" + alaya
 	}
-	writeConfig(t, paths, base("khosha:\n    provider: local\n    extension_dir: /opt/karta/ladybug-ext\n    embedding:\n        model: BAAI/bge-small-en-v1.5\n        dim: 384\n"))
+	writeConfig(t, paths, base("alaya:\n    provider: local\n    extension_dir: /opt/karta/ladybug-ext\n    embedding:\n        model: BAAI/bge-small-en-v1.5\n        dim: 384\n"))
 	cfg, err := Load(paths)
 	if err != nil {
 		t.Fatalf("absolute extension_dir: %v", err)
 	}
-	if cfg.Khosha.ExtensionDir != "/opt/karta/ladybug-ext" {
-		t.Fatalf("extension_dir = %q", cfg.Khosha.ExtensionDir)
+	if cfg.Alaya.ExtensionDir != "/opt/karta/ladybug-ext" {
+		t.Fatalf("extension_dir = %q", cfg.Alaya.ExtensionDir)
 	}
-	writeConfig(t, paths, base("khosha:\n    provider: local\n    extension_dir: relative/dir\n    embedding:\n        model: BAAI/bge-small-en-v1.5\n        dim: 384\n"))
-	if _, err := Load(paths); err == nil || !strings.Contains(err.Error(), "khosha.extension_dir") {
+	writeConfig(t, paths, base("alaya:\n    provider: local\n    extension_dir: relative/dir\n    embedding:\n        model: BAAI/bge-small-en-v1.5\n        dim: 384\n"))
+	if _, err := Load(paths); err == nil || !strings.Contains(err.Error(), "alaya.extension_dir") {
 		t.Fatalf("a relative extension_dir must fail naming the key: %v", err)
 	}
 }
 
-// rename-chitta-khosha D-K5: the section is `khosha:`; the former
-// `chitta:` is rejected by name (no alias), and both present is still
-// the rename error.
-func TestLoadKhoshaSectionAndTheRenamedKey(t *testing.T) {
-	t.Run("the old key names the rename", func(t *testing.T) {
+// rename-khosha-alaya D-A5 (and rename-chitta-khosha D-K5): the section
+// is `alaya:`; both former keys are rejected by name (no alias); a
+// former key next to the new one is still the rename error.
+func TestLoadAlayaSectionAndTheRenamedKeys(t *testing.T) {
+	for _, former := range []string{"khosha", "chitta"} {
+		t.Run("the "+former+" key names the rename", func(t *testing.T) {
+			_, paths := tempHome(t)
+			writeConfig(t, paths, "engine: eino\n"+former+":\n    provider: local\n")
+			_, err := Load(paths)
+			if err == nil || !strings.Contains(err.Error(), "`"+former+":` section was renamed to `alaya:`") || !strings.Contains(err.Error(), "config.yaml") {
+				t.Fatalf("want the rename named, got: %v", err)
+			}
+		})
+	}
+	t.Run("a former key next to the new one is still the rename error", func(t *testing.T) {
 		_, paths := tempHome(t)
-		writeConfig(t, paths, "engine: eino\nchitta:\n    provider: local\n")
+		writeConfig(t, paths, "engine: eino\nkhosha:\n    provider: local\nalaya:\n    provider: local\n")
 		_, err := Load(paths)
-		if err == nil || !strings.Contains(err.Error(), "`chitta:` section was renamed to `khosha:`") || !strings.Contains(err.Error(), "config.yaml") {
-			t.Fatalf("want the rename named, got: %v", err)
-		}
-	})
-	t.Run("both keys present is still the rename error", func(t *testing.T) {
-		_, paths := tempHome(t)
-		writeConfig(t, paths, "engine: eino\nchitta:\n    provider: local\nkhosha:\n    provider: local\n")
-		_, err := Load(paths)
-		if err == nil || !strings.Contains(err.Error(), "was renamed to `khosha:`") {
+		if err == nil || !strings.Contains(err.Error(), "was renamed to `alaya:`") {
 			t.Fatalf("want the rename named before anything else, got: %v", err)
 		}
 	})
 	t.Run("the new key loads", func(t *testing.T) {
 		_, paths := tempHome(t)
-		writeConfig(t, paths, "engine: eino\nserver:\n    address: 127.0.0.1:1\ncompaction:\n    max_context_tokens: 10\n    reserve_output_tokens: 2\nkhosha:\n    provider: local\n    recall:\n        rerank: false\n        mmr_lambda: 0.5\n")
+		writeConfig(t, paths, "engine: eino\nserver:\n    address: 127.0.0.1:1\ncompaction:\n    max_context_tokens: 10\n    reserve_output_tokens: 2\nalaya:\n    provider: local\n    recall:\n        rerank: false\n        mmr_lambda: 0.5\n")
 		cfg, err := Load(paths)
 		if err != nil {
 			t.Fatalf("Load: %v", err)
 		}
-		if cfg.Khosha.Provider != "local" || cfg.Khosha.Recall.Rerank == nil || *cfg.Khosha.Recall.Rerank || cfg.Khosha.Recall.MMRLambda != 0.5 {
-			t.Fatalf("khosha section not applied: %+v", cfg.Khosha)
+		if cfg.Alaya.Provider != "local" || cfg.Alaya.Recall.Rerank == nil || *cfg.Alaya.Recall.Rerank || cfg.Alaya.Recall.MMRLambda != 0.5 {
+			t.Fatalf("alaya section not applied: %+v", cfg.Alaya)
 		}
 	})
 }

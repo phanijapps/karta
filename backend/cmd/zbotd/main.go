@@ -19,9 +19,9 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	"zbot/backend/alaya"
 	"zbot/backend/distiller"
 	"zbot/backend/internal/domain"
-	"zbot/backend/khosha"
 
 	einoengine "zbot/backend/internal/engine/eino"
 
@@ -125,47 +125,47 @@ func run(ctx context.Context, homeFlag string) error {
 
 	bus := eventbus.New()
 
-	// Khosha (memory + knowledge core): opened per the `khosha:` config
+	// Alaya (memory + knowledge core): opened per the `alaya:` config
 	// section — the composition root wiring (review round 1). Consumers
 	// (distillation, briefing middleware) attach in later changes.
 	// The vendored LadybugDB extensions: a configured directory wins over
 	// the exe-dir and working-directory walks (daemon-parity-2 D-N2).
-	khosha.SetExtensionDir(cfg.Khosha.ExtensionDir) // "" keeps the walks
-	khoshaDir, err := khosha.DataDir(paths.DataDir) // the one-time rename of the pre-rename directory; the ONLY sanctioned resolver
+	alaya.SetExtensionDir(cfg.Alaya.ExtensionDir) // "" keeps the walks
+	alayaDir, err := alaya.DataDir(paths.DataDir) // the one-time rename of the pre-rename directory; the ONLY sanctioned resolver
 	if err != nil {
 		return err
 	}
 	if _, lerr := os.Stat(filepath.Join(paths.DataDir, "chitta")); lerr == nil {
-		log.Printf("zbotd: khosha/ is in use; a legacy chitta/ directory sits next to it under %s and was left untouched — check which of the two holds your data before removing either", paths.DataDir)
+		log.Printf("zbotd: alaya/ is in use; a legacy chitta/ directory sits next to it under %s and was left untouched — check which of the two holds your data before removing either", paths.DataDir)
 	}
-	khoshaSys, err := khosha.Open(khoshaDir, khosha.Options{
+	alayaSys, err := alaya.Open(alayaDir, alaya.Options{
 		Bus:          bus,
-		EmbeddingDim: cfg.Khosha.Embedding.Dim,
+		EmbeddingDim: cfg.Alaya.Embedding.Dim,
 	})
 	if err != nil {
-		return fmt.Errorf("khosha: %w", err)
+		return fmt.Errorf("alaya: %w", err)
 	}
-	defer func() { _ = khoshaSys.Close() }()
-	// Agent tool plane: builtin tools + the seven khosha tools
-	// (memory/knowledge), merged — the add-chitta-engine-tools change (archived; the capability is Khosha).
-	khoshaTools := khoshaSys.ToolProvider(domain.KhoshaHostContext{Source: domain.SourceAgent, AgentID: "root"})
-	allTools := tools.Multi(tools.BuiltinProvider{}, khoshaTools)
+	defer func() { _ = alayaSys.Close() }()
+	// Agent tool plane: builtin tools + the seven alaya tools
+	// (memory/knowledge), merged — the add-chitta-engine-tools change (archived; the capability is Alaya).
+	alayaTools := alayaSys.ToolProvider(domain.AlayaHostContext{Source: domain.SourceAgent, AgentID: "root"})
+	allTools := tools.Multi(tools.BuiltinProvider{}, alayaTools)
 
 	rerank := true
-	if cfg.Khosha.Recall.Rerank != nil {
-		rerank = *cfg.Khosha.Recall.Rerank
+	if cfg.Alaya.Recall.Rerank != nil {
+		rerank = *cfg.Alaya.Recall.Rerank
 	}
-	khoshaSys.ConfigureRecall(domain.RecallSettings{
-		WeightKeyword:       cfg.Khosha.Recall.Weights.Keyword,
-		WeightVector:        cfg.Khosha.Recall.Weights.Vector,
-		WeightGraph:         cfg.Khosha.Recall.Weights.Graph,
-		BlendRecency:        cfg.Khosha.Recall.BlendRecency,
-		BlendConfidence:     cfg.Khosha.Recall.BlendConfidence,
-		BlendMentions:       cfg.Khosha.Recall.BlendMentions,
-		RecencyHalfLifeDays: cfg.Khosha.Recall.HalflifeDays,
-		MMRLambda:           cfg.Khosha.Recall.MMRLambda,
+	alayaSys.ConfigureRecall(domain.RecallSettings{
+		WeightKeyword:       cfg.Alaya.Recall.Weights.Keyword,
+		WeightVector:        cfg.Alaya.Recall.Weights.Vector,
+		WeightGraph:         cfg.Alaya.Recall.Weights.Graph,
+		BlendRecency:        cfg.Alaya.Recall.BlendRecency,
+		BlendConfidence:     cfg.Alaya.Recall.BlendConfidence,
+		BlendMentions:       cfg.Alaya.Recall.BlendMentions,
+		RecencyHalfLifeDays: cfg.Alaya.Recall.HalflifeDays,
+		MMRLambda:           cfg.Alaya.Recall.MMRLambda,
 		Rerank:              rerank,
-		RerankTop:           cfg.Khosha.Recall.RerankTop,
+		RerankTop:           cfg.Alaya.Recall.RerankTop,
 	})
 	// Embedding producer: attach ONLY when the setup-warmed model cache
 	// is present — a cold cache would download at runtime (local-first
@@ -174,23 +174,23 @@ func run(ctx context.Context, homeFlag string) error {
 	// D-N4). The tokenizer library's cache dir is created at ITS package
 	// init from GO_TOKENIZER — a launcher's job (`zbot daemon start` sets
 	// it; a directly launched zbotd creates an empty ~/.cache/tokenizer).
-	if khosha.EmbedModelCacheWarm(khosha.EmbedModelDir(home)) {
-		embedder, err := khosha.NewFastEmbedder(cfg.Khosha.Embedding.Model, khosha.EmbedModelDir(home))
+	if alaya.EmbedModelCacheWarm(alaya.EmbedModelDir(home)) {
+		embedder, err := alaya.NewFastEmbedder(cfg.Alaya.Embedding.Model, alaya.EmbedModelDir(home))
 		if err != nil {
-			khoshaSys.SetEmbedder(embedder)
-			khoshaSys.StartEmbedWorker(embedder, 30*time.Second, func(format string, args ...any) {
+			alayaSys.SetEmbedder(embedder)
+			alayaSys.StartEmbedWorker(embedder, 30*time.Second, func(format string, args ...any) {
 				log.Printf("zbotd: "+format, args...)
 			})
-			log.Printf("zbotd: khosha embedding producer active (%s)", cfg.Khosha.Embedding.Model)
+			log.Printf("zbotd: alaya embedding producer active (%s)", cfg.Alaya.Embedding.Model)
 		} else {
-			log.Printf("zbotd: khosha embedding producer off: %v", err)
+			log.Printf("zbotd: alaya embedding producer off: %v", err)
 		}
 	} else {
-		log.Printf("zbotd: khosha embedding producer off (cold cache — run `task setup:khosha`; keyword+graph recall)")
+		log.Printf("zbotd: alaya embedding producer off (cold cache — run `task setup:alaya`; keyword+graph recall)")
 	}
 
 	// Quick chat's BASE plane is EMPTY (operator direction: no clock,
-	// no echo, no khosha tools on the lean surface) — the ward + MCP
+	// no echo, no alaya tools on the lean surface) — the ward + MCP
 	// planes mount per exchange in wireChatToolPlane below. Memory
 	// rides the ## Context section, not tools.
 	chatSvc := chat.NewStoreBacked(db, provStore, providers.NewChatClient(), emptyProvider{}, bus, nil)
@@ -223,7 +223,7 @@ func run(ctx context.Context, homeFlag string) error {
 	// The lean persona + memory recall (the session model: quick chat is
 	// persona + Context and nothing more; the research discipline joins
 	// via the wrapper's composed prompt).
-	wireLeanChat(chatSvc, cfg, reg, khoshaSys)
+	wireLeanChat(chatSvc, cfg, reg, alayaSys)
 
 	// Engine: eino adapter over the provider plane + store + builtins;
 	// the registry snapshot supplies agent definitions (delegation).
@@ -266,12 +266,12 @@ func run(ctx context.Context, homeFlag string) error {
 		return compactor.For(compaction.ModelRef{Provider: providerName, Model: modelID})
 	})
 
-	// Resource index: registry snapshot + probed MCP tools → khosha
+	// Resource index: registry snapshot + probed MCP tools → alaya
 	// reserved kinds; reconciled on boot (the coalescing worker's
 	// initial signal) and on every registry change.
 	resIndex := &resourceindex.Indexer{
-		Sys:  khoshaSys,
-		Host: domain.KhoshaHostContext{Source: domain.SourceDistiller, AgentID: "resource-index"},
+		Sys:  alayaSys,
+		Host: domain.AlayaHostContext{Source: domain.SourceDistiller, AgentID: "resource-index"},
 	}
 
 	// Model catalog: warm from the store, persist every refresh — before
@@ -279,7 +279,7 @@ func run(ctx context.Context, homeFlag string) error {
 	catalog := restoreCatalog(db)
 	runEngine := wireIntentMiddleware(intentDeps{
 		cfg: cfg, reg: reg, db: db, bus: bus, eng: eng, provStore: provStore, catalog: catalog,
-		wardVault: wardVault, khosha: khoshaSys, resIndex: resIndex, composePersona: composePersona,
+		wardVault: wardVault, alaya: alayaSys, resIndex: resIndex, composePersona: composePersona,
 		configDir: paths.ConfigDir(""), ctx: ctx,
 	})
 
@@ -288,7 +288,7 @@ func run(ctx context.Context, homeFlag string) error {
 	mcpExec := wireRetrievalPlane(ctx, eng, reg.Snapshot)
 
 	// Quick chat's tool plane (operator direction): ward read/write/
-	// shell + the live MCP tools — no clock/echo/khosha tools.
+	// shell + the live MCP tools — no clock/echo/alaya tools.
 	wireChatToolPlane(chatSvc, wardVault, mcpExec, db, bus)
 
 	// The session model (add-chat-modes): research sessions run the
@@ -350,10 +350,10 @@ func run(ctx context.Context, homeFlag string) error {
 	// then the daemon exits. Provider config changes apply on restart.
 	go sched.Run(ctx)
 
-	// Distiller: sessions → khosha (trusted seam, source: distiller).
+	// Distiller: sessions → alaya (trusted seam, source: distiller).
 	// Settings re-read each pass from the daemon-managed
 	// distillation.json (Settings → Advanced); ticker-only in v1.
-	go distiller.New(khoshaSys, storeSource{db}, llmCaller{provStore, providers.NewChatClient()},
+	go distiller.New(alayaSys, storeSource{db}, llmCaller{provStore, providers.NewChatClient()},
 		&distiller.FileSettings{Dir: paths.ConfigDir("")},
 		func(format string, args ...any) { log.Printf("zbotd: "+format, args...) }).
 		Run(ctx)
@@ -373,7 +373,7 @@ func run(ctx context.Context, homeFlag string) error {
 	}
 	// Resource index follows the registry: every change SIGNALS a
 	// coalescing worker (the watcher callback must not block — sync
-	// does khosha I/O; the worker takes the latest snapshot).
+	// does alaya I/O; the worker takes the latest snapshot).
 	indexDirty := make(chan struct{}, 1)
 	indexDirty <- struct{}{} // register before startup sync: no gap at the seam
 	go func() {

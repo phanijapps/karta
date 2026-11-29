@@ -7,9 +7,9 @@ version: '3'
 vars:
   GO_PACKAGES: './...'
   CONTRACT: contracts/openapi.yaml
-  # The khosha memory capability embeds LadybugDB via cgo (vendored at
+  # The alaya memory capability embeds LadybugDB via cgo (vendored at
   # backend/third_party/go-ladybug — run its download_lbug.sh once after
-  # cloning; see backend/khosha/AGENTS.md). All backend build/test/lint
+  # cloning; see backend/alaya/AGENTS.md). All backend build/test/lint
   # tasks therefore run with CGO_ENABLED=1.
   CGO: 'CGO_ENABLED=1'
 
@@ -28,16 +28,16 @@ tasks:
       - "{{.CGO}} go test -race {{.GO_PACKAGES}}"
 
   test:conformance:
-    desc: Client conformance suite against a real daemon in a throwaway home (cli-foundation; opt-in, needs `task setup:khosha` once)
+    desc: Client conformance suite against a real daemon in a throwaway home (cli-foundation; opt-in, needs `task setup:alaya` once)
     dir: backend
     cmds:
       - "{{.CGO}} ZBOT_CONFORMANCE=1 go test -race -count=1 ./internal/apiconformance/ ./cmd/zbot/ ./cmd/zbot/tui/"
 
-  test:khosha:ladybug:
-    desc: Run the khosha suite against the real LadybugDB driver
+  test:alaya:ladybug:
+    desc: Run the alaya suite against the real LadybugDB driver
     dir: backend
     cmds:
-      - "{{.CGO}} KHOSHA_DRIVER=ladybug go test -race ./khosha/ ./khosha/internal/ladybug/ -timeout 600s"
+      - "{{.CGO}} ALAYA_DRIVER=ladybug go test -race ./alaya/ ./alaya/internal/ladybug/ -timeout 600s"
 
   lint:
     desc: Vet and gofmt-check the backend
@@ -68,7 +68,7 @@ tasks:
     cmds:
       - gofmt -w .
 
-  setup:khosha:
+  setup:alaya:
     desc: Vendor LadybugDB extensions + warm the fastembed model cache (once per machine; daemon never downloads at runtime)
     dir: backend
     cmds:
@@ -77,11 +77,11 @@ tasks:
         # Warm the fastembed model cache (downloads bge-small-en-v1.5 once).
         {{.CGO}} go run ./tools/embed-setup || echo "embed model warm-up skipped (optional)"
 
-  test:khosha:recall:
+  test:alaya:recall:
     desc: Golden recall evaluation with floors (nDCG@10, MRR@10)
     dir: backend
     cmds:
-      - "{{.CGO}} go test ./khosha/internal/recalleval/ -v -timeout 300s"
+      - "{{.CGO}} go test ./alaya/internal/recalleval/ -v -timeout 300s"
 
   codegen:
     desc: Validate the API contract and regenerate clients (always runs validation)
@@ -156,7 +156,7 @@ tasks:
       - task: test
       - task: budget:backend
       - task: test:conformance
-      - task: test:khosha:ladybug
+      - task: test:alaya:ladybug
       - task: build
       - task: check:frontend
       - task: test:frontend

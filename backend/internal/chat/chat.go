@@ -81,7 +81,7 @@ type Service struct {
 	// hosts a ward (nil = never).
 	activeWard func() string
 	// recall injects remembered facts as a ## Context system message
-	// (khosha fused recall; nil = no memory in the lean exchange).
+	// (alaya fused recall; nil = no memory in the lean exchange).
 	recall func(ctx context.Context, text string) []string
 	// researchPath routes research-SESSION exchanges through the
 	// engine (the wrapped RunGoal path) in the named session. Nil =

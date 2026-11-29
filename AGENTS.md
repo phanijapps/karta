@@ -17,8 +17,8 @@ the rebrand does not authorize an API or data migration.
 
 1. **Local-first storage.** All persistent state lives under `~/.zbot/`: the
    SQLite database at `~/.zbot/data/zbot.db` (sessions, Timeline Tree,
-   compactions — conversations only) and the khosha database at
-   `~/.zbot/data/khosha/` (ONE LadybugDB holding both khosha domains:
+   compactions — conversations only) and the alaya database at
+   `~/.zbot/data/alaya/` (ONE LadybugDB holding both alaya domains:
    memory records and the knowledge graph, with their cross-domain
    links), plus the configuration tree `~/.zbot/{agents,skills,hooks}/**`
    (skills and hooks are TOP-LEVEL user content, relocated from

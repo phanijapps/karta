@@ -92,7 +92,7 @@ func (m *Model) applyFrame(f sse.Frame) {
 		if ev.Intent != nil {
 			l.text = "analysis: " + string(ev.Intent.Status) + intentOf(ev.Intent)
 		}
-	case "khosha_tool_invoked":
+	case "alaya_tool_invoked":
 		l.mark = "◈"
 	case "ward_entered", "ward_created":
 		l.mark = "📁"

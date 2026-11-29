@@ -2,7 +2,7 @@
 
 Scope rules for all Go work in `backend/` (daemon `zbotd` + Bubbletea CLI
 `zbot`), on top of the root constitution. Target stack: Go 1.26+,
-`net/http` + `chi` + SSE; `zbot.db` (SQLite) for sessions/Timeline; khosha (LadybugDB: memory + knowledge graph) at `~/.zbot/data/khosha/`; local ONNX embeddings.
+`net/http` + `chi` + SSE; `zbot.db` (SQLite) for sessions/Timeline; alaya (LadybugDB: memory + knowledge graph) at `~/.zbot/data/alaya/`; local ONNX embeddings.
 
 ## Engine Isolation Rule
 
@@ -28,15 +28,15 @@ and emits a `CompactionTriggered` event (tokens before/after, strategy). The dae
 
 ## Downward Dependency Graph
 
-The tree has two zones (the `add-chitta` change made this explicit — archived under its former name; the capability is Khosha since rename-chitta-khosha):
+The tree has two zones (the `add-chitta` change made this explicit — archived under its former name; the capability is Alaya — Chitta → Khosha → Alaya, rename-chitta-khosha then rename-khosha-alaya):
 
 - **Kernel** — everything under `backend/internal/`: domain seams,
   config, registry, eventbus, store, server, mcpclient, chat, tools,
   skillhub. Kernel packages never import the plugin zone; the
   composition root (`cmd/zbotd`) wires plugins.
 - **Plugin zone** — capability packages directly under `backend/`, e.g.
-  `backend/khosha` (memory + knowledge graph over its own LadybugDB at
-  `~/.zbot/data/khosha/`). A plugin imports kernel seams downward and
+  `backend/alaya` (memory + knowledge graph over its own LadybugDB at
+  `~/.zbot/data/alaya/`). A plugin imports kernel seams downward and
   nothing imports it back. Relocating `internal/engine` into the zone
   (as `backend/engine`) is a planned follow-up; until then the eino
   adapter stays at `internal/engine/eino`.
@@ -50,8 +50,8 @@ domain                    (pure types & interfaces ONLY — zero internal import
 apiclient                (generated leaf: stdlib + oapi-codegen/runtime — the CLIENT)
 
 plugin zone (outside internal/):
-khosha → domain, config, eventbus, tools  (kernel never imports khosha)
-distiller → domain, khosha (public surface) + kernel seams via cmd adapters
+alaya → domain, config, eventbus, tools  (kernel never imports alaya)
+distiller → domain, alaya (public surface) + kernel seams via cmd adapters
 cmd/zbotd → server + plugins             (composition root — the ONE process that owns ~/.zbot)
 cmd/<client> → internal/apiclient only   (rule 5.5b: the CLI, adapters, tests included)
 
@@ -74,7 +74,7 @@ is ONE implementation behind `contracts/openapi.yaml`. A client therefore:
 - imports the backend module only through `internal/apiclient` — the
   generated typed client (`task codegen`; never hand-edited; rule 5.5b
   gates this per `cmd/`, `_test.go` included, the plugin zone included:
-  `khosha` and `distiller` own data under `~/.zbot/` too);
+  `alaya` and `distiller` own data under `~/.zbot/` too);
 - never opens the daemon's STATE under `~/.zbot/` itself — every package
   that does lives under `internal/` or the plugin zone, which a client
   cannot import; it gets everything through the contract, preferences
@@ -89,7 +89,7 @@ is ONE implementation behind `contracts/openapi.yaml`. A client therefore:
   the SIGTERM path) behind the mutation guard and the `api_token` bearer
   when set; an EXPOSED bind refuses without a token (403 `token_required`).
   Derived caches live under the home — the embedding model at
-  `<home>/data/cache/fastembed` (`khosha.EmbedModelDir`; the setup tool
+  `<home>/data/cache/fastembed` (`alaya.EmbedModelDir`; the setup tool
   warms it); the tokenizer library's dir is pinned under the home by the
   LAUNCHER's `GO_TOKENIZER` (its init creates the dir before main runs —
   a directly launched `zbotd` leaves an empty `~/.cache/tokenizer`;

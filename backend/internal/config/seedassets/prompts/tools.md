@@ -3,7 +3,7 @@
 Use only the tools present in your tool set. Anything listed here that
 you do not have is reference for what teammate agents can do.
 
-## memory (khosha)
+## memory (alaya)
 
 - `memory_remember`: store a durable fact. Use only for knowledge that
   matters across sessions. Do not store ephemeral values.

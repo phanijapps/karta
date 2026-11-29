@@ -1,5 +1,5 @@
 # Air config: live-reload zbotd for development. CGO is required
-# (khosha links LadybugDB); the daemon serves on :8787 and the Vite
+# (alaya links LadybugDB); the daemon serves on :8787 and the Vite
 # dev server (:9245) proxies /api to it — edit Go, watch the reload,
 # refresh the UI.
 root = "."

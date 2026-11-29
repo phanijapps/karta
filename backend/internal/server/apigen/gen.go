@@ -15,6 +15,69 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AlayaToolInvokedPayloadErrorCode.
+const (
+	AlayaToolInvokedPayloadErrorCodeConflict     AlayaToolInvokedPayloadErrorCode = "conflict"
+	AlayaToolInvokedPayloadErrorCodeInvalidInput AlayaToolInvokedPayloadErrorCode = "invalid_input"
+	AlayaToolInvokedPayloadErrorCodeNotFound     AlayaToolInvokedPayloadErrorCode = "not_found"
+	AlayaToolInvokedPayloadErrorCodeUnavailable  AlayaToolInvokedPayloadErrorCode = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the AlayaToolInvokedPayloadErrorCode enum.
+func (e AlayaToolInvokedPayloadErrorCode) Valid() bool {
+	switch e {
+	case AlayaToolInvokedPayloadErrorCodeConflict:
+		return true
+	case AlayaToolInvokedPayloadErrorCodeInvalidInput:
+		return true
+	case AlayaToolInvokedPayloadErrorCodeNotFound:
+		return true
+	case AlayaToolInvokedPayloadErrorCodeUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AlayaToolInvokedPayloadOutcome.
+const (
+	AlayaToolInvokedPayloadOutcomeError   AlayaToolInvokedPayloadOutcome = "error"
+	AlayaToolInvokedPayloadOutcomeSuccess AlayaToolInvokedPayloadOutcome = "success"
+)
+
+// Valid indicates whether the value is a known member of the AlayaToolInvokedPayloadOutcome enum.
+func (e AlayaToolInvokedPayloadOutcome) Valid() bool {
+	switch e {
+	case AlayaToolInvokedPayloadOutcomeError:
+		return true
+	case AlayaToolInvokedPayloadOutcomeSuccess:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AlayaToolInvokedPayloadProvenanceSource.
+const (
+	AlayaToolInvokedPayloadProvenanceSourceAgent     AlayaToolInvokedPayloadProvenanceSource = "agent"
+	AlayaToolInvokedPayloadProvenanceSourceDistiller AlayaToolInvokedPayloadProvenanceSource = "distiller"
+	AlayaToolInvokedPayloadProvenanceSourceUser      AlayaToolInvokedPayloadProvenanceSource = "user"
+)
+
+// Valid indicates whether the value is a known member of the AlayaToolInvokedPayloadProvenanceSource enum.
+func (e AlayaToolInvokedPayloadProvenanceSource) Valid() bool {
+	switch e {
+	case AlayaToolInvokedPayloadProvenanceSourceAgent:
+		return true
+	case AlayaToolInvokedPayloadProvenanceSourceDistiller:
+		return true
+	case AlayaToolInvokedPayloadProvenanceSourceUser:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChatDeltaKind.
 const (
 	Content   ChatDeltaKind = "content"
@@ -315,69 +378,6 @@ func (e IntentAnalysisTestResultWindowSource) Valid() bool {
 	case IntentAnalysisTestResultWindowSourceOllama:
 		return true
 	case IntentAnalysisTestResultWindowSourceTable:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for KhoshaToolInvokedPayloadErrorCode.
-const (
-	KhoshaToolInvokedPayloadErrorCodeConflict     KhoshaToolInvokedPayloadErrorCode = "conflict"
-	KhoshaToolInvokedPayloadErrorCodeInvalidInput KhoshaToolInvokedPayloadErrorCode = "invalid_input"
-	KhoshaToolInvokedPayloadErrorCodeNotFound     KhoshaToolInvokedPayloadErrorCode = "not_found"
-	KhoshaToolInvokedPayloadErrorCodeUnavailable  KhoshaToolInvokedPayloadErrorCode = "unavailable"
-)
-
-// Valid indicates whether the value is a known member of the KhoshaToolInvokedPayloadErrorCode enum.
-func (e KhoshaToolInvokedPayloadErrorCode) Valid() bool {
-	switch e {
-	case KhoshaToolInvokedPayloadErrorCodeConflict:
-		return true
-	case KhoshaToolInvokedPayloadErrorCodeInvalidInput:
-		return true
-	case KhoshaToolInvokedPayloadErrorCodeNotFound:
-		return true
-	case KhoshaToolInvokedPayloadErrorCodeUnavailable:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for KhoshaToolInvokedPayloadOutcome.
-const (
-	KhoshaToolInvokedPayloadOutcomeError   KhoshaToolInvokedPayloadOutcome = "error"
-	KhoshaToolInvokedPayloadOutcomeSuccess KhoshaToolInvokedPayloadOutcome = "success"
-)
-
-// Valid indicates whether the value is a known member of the KhoshaToolInvokedPayloadOutcome enum.
-func (e KhoshaToolInvokedPayloadOutcome) Valid() bool {
-	switch e {
-	case KhoshaToolInvokedPayloadOutcomeError:
-		return true
-	case KhoshaToolInvokedPayloadOutcomeSuccess:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for KhoshaToolInvokedPayloadProvenanceSource.
-const (
-	KhoshaToolInvokedPayloadProvenanceSourceAgent     KhoshaToolInvokedPayloadProvenanceSource = "agent"
-	KhoshaToolInvokedPayloadProvenanceSourceDistiller KhoshaToolInvokedPayloadProvenanceSource = "distiller"
-	KhoshaToolInvokedPayloadProvenanceSourceUser      KhoshaToolInvokedPayloadProvenanceSource = "user"
-)
-
-// Valid indicates whether the value is a known member of the KhoshaToolInvokedPayloadProvenanceSource enum.
-func (e KhoshaToolInvokedPayloadProvenanceSource) Valid() bool {
-	switch e {
-	case KhoshaToolInvokedPayloadProvenanceSourceAgent:
-		return true
-	case KhoshaToolInvokedPayloadProvenanceSourceDistiller:
-		return true
-	case KhoshaToolInvokedPayloadProvenanceSourceUser:
 		return true
 	default:
 		return false
@@ -1170,6 +1170,7 @@ func (e SkillInstallStatus) Valid() bool {
 // Defines values for TimelineEventKind.
 const (
 	TimelineEventKindAgentStep           TimelineEventKind = "agent_step"
+	TimelineEventKindAlayaToolInvoked    TimelineEventKind = "alaya_tool_invoked"
 	TimelineEventKindAnalysisBypassed    TimelineEventKind = "analysis_bypassed"
 	TimelineEventKindAnalysisCompleted   TimelineEventKind = "analysis_completed"
 	TimelineEventKindAnalysisFailed      TimelineEventKind = "analysis_failed"
@@ -1180,7 +1181,6 @@ const (
 	TimelineEventKindDelegationCompleted TimelineEventKind = "delegation_completed"
 	TimelineEventKindDelegationStarted   TimelineEventKind = "delegation_started"
 	TimelineEventKindHookDecision        TimelineEventKind = "hook_decision"
-	TimelineEventKindKhoshaToolInvoked   TimelineEventKind = "khosha_tool_invoked"
 	TimelineEventKindSession             TimelineEventKind = "session"
 	TimelineEventKindToolCall            TimelineEventKind = "tool_call"
 	TimelineEventKindWardCreated         TimelineEventKind = "ward_created"
@@ -1191,6 +1191,8 @@ const (
 func (e TimelineEventKind) Valid() bool {
 	switch e {
 	case TimelineEventKindAgentStep:
+		return true
+	case TimelineEventKindAlayaToolInvoked:
 		return true
 	case TimelineEventKindAnalysisBypassed:
 		return true
@@ -1211,8 +1213,6 @@ func (e TimelineEventKind) Valid() bool {
 	case TimelineEventKindDelegationStarted:
 		return true
 	case TimelineEventKindHookDecision:
-		return true
-	case TimelineEventKindKhoshaToolInvoked:
 		return true
 	case TimelineEventKindSession:
 		return true
@@ -1545,6 +1545,30 @@ type Agent struct {
 type AgentList struct {
 	Agents []Agent `json:"agents"`
 }
+
+// AlayaToolInvokedPayload One alaya tool invocation (memory_* / knowledge_* tools) — the observable heartbeat of the alaya capability.
+type AlayaToolInvokedPayload struct {
+	AffectedIds []string                          `json:"affected_ids"`
+	ErrorCode   *AlayaToolInvokedPayloadErrorCode `json:"error_code,omitempty"`
+	Outcome     AlayaToolInvokedPayloadOutcome    `json:"outcome"`
+	Provenance  *struct {
+		AgentId     *string                                  `json:"agent_id,omitempty"`
+		ExecutionId *string                                  `json:"execution_id,omitempty"`
+		MessageSeq  *int                                     `json:"message_seq,omitempty"`
+		SessionId   *string                                  `json:"session_id,omitempty"`
+		Source      *AlayaToolInvokedPayloadProvenanceSource `json:"source,omitempty"`
+	} `json:"provenance,omitempty"`
+	Tool string `json:"tool"`
+}
+
+// AlayaToolInvokedPayloadErrorCode defines model for AlayaToolInvokedPayload.ErrorCode.
+type AlayaToolInvokedPayloadErrorCode string
+
+// AlayaToolInvokedPayloadOutcome defines model for AlayaToolInvokedPayload.Outcome.
+type AlayaToolInvokedPayloadOutcome string
+
+// AlayaToolInvokedPayloadProvenanceSource defines model for AlayaToolInvokedPayload.Provenance.Source.
+type AlayaToolInvokedPayloadProvenanceSource string
 
 // ChatDelta defines model for ChatDelta.
 type ChatDelta struct {
@@ -1890,30 +1914,6 @@ type IntentAnalysisTestResultStatus string
 
 // IntentAnalysisTestResultWindowSource defines model for IntentAnalysisTestResult.WindowSource.
 type IntentAnalysisTestResultWindowSource string
-
-// KhoshaToolInvokedPayload One khosha tool invocation (memory_* / knowledge_* tools) — the observable heartbeat of the khosha capability.
-type KhoshaToolInvokedPayload struct {
-	AffectedIds []string                           `json:"affected_ids"`
-	ErrorCode   *KhoshaToolInvokedPayloadErrorCode `json:"error_code,omitempty"`
-	Outcome     KhoshaToolInvokedPayloadOutcome    `json:"outcome"`
-	Provenance  *struct {
-		AgentId     *string                                   `json:"agent_id,omitempty"`
-		ExecutionId *string                                   `json:"execution_id,omitempty"`
-		MessageSeq  *int                                      `json:"message_seq,omitempty"`
-		SessionId   *string                                   `json:"session_id,omitempty"`
-		Source      *KhoshaToolInvokedPayloadProvenanceSource `json:"source,omitempty"`
-	} `json:"provenance,omitempty"`
-	Tool string `json:"tool"`
-}
-
-// KhoshaToolInvokedPayloadErrorCode defines model for KhoshaToolInvokedPayload.ErrorCode.
-type KhoshaToolInvokedPayloadErrorCode string
-
-// KhoshaToolInvokedPayloadOutcome defines model for KhoshaToolInvokedPayload.Outcome.
-type KhoshaToolInvokedPayloadOutcome string
-
-// KhoshaToolInvokedPayloadProvenanceSource defines model for KhoshaToolInvokedPayload.Provenance.Source.
-type KhoshaToolInvokedPayloadProvenanceSource string
 
 // Mcp defines model for Mcp.
 type Mcp struct {
@@ -2640,8 +2640,11 @@ type SkillUpdate struct {
 // TimelineEvent defines model for TimelineEvent.
 type TimelineEvent struct {
 	// Agent The ACTING agent — `root`, a named root agent, the delegated sub-agent's name, or `intent-analyst`. Carried on every frame, replayed or live.
-	Agent      *string          `json:"agent,omitempty"`
-	Compaction *CompactionStats `json:"compaction,omitempty"`
+	Agent *string `json:"agent,omitempty"`
+
+	// AlayaToolInvoked One alaya tool invocation (memory_* / knowledge_* tools) — the observable heartbeat of the alaya capability.
+	AlayaToolInvoked *AlayaToolInvokedPayload `json:"alaya_tool_invoked,omitempty"`
+	Compaction       *CompactionStats         `json:"compaction,omitempty"`
 
 	// Delegation A delegation's lifecycle. `delegation_started` carries the agent, task and execution; `delegation_completed` adds the child's token usage, duration and terminal status.
 	Delegation  *DelegationPayload `json:"delegation,omitempty"`
@@ -2651,9 +2654,6 @@ type TimelineEvent struct {
 
 	// IntentAnalysis Carries the analysis payload for the four `analysis_*` kinds (the property keeps its name for the session-state and card consumers).
 	IntentAnalysis *IntentAnalysisPayload `json:"intent_analysis,omitempty"`
-
-	// KhoshaToolInvoked One khosha tool invocation (memory_* / knowledge_* tools) — the observable heartbeat of the khosha capability.
-	KhoshaToolInvoked *KhoshaToolInvokedPayload `json:"khosha_tool_invoked,omitempty"`
 
 	// Kind Mirrors the domain TimelineEventKind set. The analysis trail is `analysis_started` followed by exactly one terminal kind (`analysis_completed`, `analysis_bypassed`, `analysis_failed`); the pre-existing `intent_analysis` kind is gone (durable replay translates legacy rows to the terminal kind by status).
 	Kind      TimelineEventKind `json:"kind"`

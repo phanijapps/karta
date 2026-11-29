@@ -1,13 +1,13 @@
-// Package domain: khosha transfer objects and seams.
+// Package domain: alaya transfer objects and seams.
 //
-// Khosha is the mind-field — the core the harness uses to continuously
+// Alaya is the mind-field — the core the harness uses to continuously
 // evolve. It holds two first-class domains: memory (experiential,
 // subject-centric records about the user) and knowledge (the entity/
 // relationship graph of the user's world), in one LadybugDB database at
-// ~/.zbot/data/khosha/. These types are the wire contract (JSON tags are
+// ~/.zbot/data/alaya/. These types are the wire contract (JSON tags are
 // normative, see openspec/changes/archive/2026-11-21-add-chitta); every participant — the
 // tool surface, this seam, storage providers, future MCP adapters —
-// exchanges exactly these shapes. The backend/khosha package implements
+// exchanges exactly these shapes. The backend/alaya package implements
 // the interfaces; nothing here imports storage drivers.
 
 package domain
@@ -30,7 +30,7 @@ import (
 type MemoryKind string
 
 const (
-	// MemoryKindFact — MemoryKind values — the record kinds khosha stores.
+	// MemoryKindFact — MemoryKind values — the record kinds alaya stores.
 	MemoryKindFact MemoryKind = "fact"
 	// MemoryKindPreference — one of the MemoryKind values.
 	MemoryKindPreference MemoryKind = "preference"
@@ -118,7 +118,7 @@ const (
 
 // MemorySource names who wrote a record. Agents and users write through
 // the tool surface; the distillation backend job writes through the
-// trusted seam. Conversations never write khosha directly (design D10).
+// trusted seam. Conversations never write alaya directly (design D10).
 type MemorySource string
 
 const (
@@ -159,37 +159,37 @@ const (
 	DispositionIgnoredSuperseded RememberDisposition = "ignored_superseded"
 )
 
-// KhoshaErrorCode is the closed error-code set (contracts "Error envelope").
-type KhoshaErrorCode string
+// AlayaErrorCode is the closed error-code set (contracts "Error envelope").
+type AlayaErrorCode string
 
 const (
-	// ErrInvalidInput — KhoshaErrorCode values — typed khosha error codes.
-	ErrInvalidInput KhoshaErrorCode = "invalid_input"
-	// ErrNotFound — one of the KhoshaErrorCode values.
-	ErrNotFound KhoshaErrorCode = "not_found"
-	// ErrConflict — one of the KhoshaErrorCode values.
-	ErrConflict KhoshaErrorCode = "conflict"
-	// ErrUnavailable — one of the KhoshaErrorCode values.
-	ErrUnavailable KhoshaErrorCode = "unavailable"
+	// ErrInvalidInput — AlayaErrorCode values — typed alaya error codes.
+	ErrInvalidInput AlayaErrorCode = "invalid_input"
+	// ErrNotFound — one of the AlayaErrorCode values.
+	ErrNotFound AlayaErrorCode = "not_found"
+	// ErrConflict — one of the AlayaErrorCode values.
+	ErrConflict AlayaErrorCode = "conflict"
+	// ErrUnavailable — one of the AlayaErrorCode values.
+	ErrUnavailable AlayaErrorCode = "unavailable"
 )
 
-// KhoshaError is the typed error every khosha operation returns.
-type KhoshaError struct {
-	Code    KhoshaErrorCode `json:"code"`
-	Message string          `json:"message"`
-	Detail  string          `json:"detail,omitempty"`
+// AlayaError is the typed error every alaya operation returns.
+type AlayaError struct {
+	Code    AlayaErrorCode `json:"code"`
+	Message string         `json:"message"`
+	Detail  string         `json:"detail,omitempty"`
 }
 
-func (e *KhoshaError) Error() string {
+func (e *AlayaError) Error() string {
 	if e.Detail != "" {
-		return fmt.Sprintf("khosha %s: %s (%s)", e.Code, e.Message, e.Detail)
+		return fmt.Sprintf("alaya %s: %s (%s)", e.Code, e.Message, e.Detail)
 	}
-	return fmt.Sprintf("khosha %s: %s", e.Code, e.Message)
+	return fmt.Sprintf("alaya %s: %s", e.Code, e.Message)
 }
 
-// NewKhoshaError builds a typed error.
-func NewKhoshaError(code KhoshaErrorCode, format string, args ...any) *KhoshaError {
-	return &KhoshaError{Code: code, Message: fmt.Sprintf(format, args...)}
+// NewAlayaError builds a typed error.
+func NewAlayaError(code AlayaErrorCode, format string, args ...any) *AlayaError {
+	return &AlayaError{Code: code, Message: fmt.Sprintf(format, args...)}
 }
 
 // ---------------------------------------------------------------------------
@@ -206,10 +206,10 @@ type MemoryProvenance struct {
 	MessageSeq  *int64       `json:"message_seq,omitempty"`
 }
 
-// KhoshaHostContext carries the trust material the composition root and
+// AlayaHostContext carries the trust material the composition root and
 // tool dispatch layer stamp into provenance. It is the ONLY source of
 // provenance — agents cannot forge it.
-type KhoshaHostContext struct {
+type AlayaHostContext struct {
 	Source      MemorySource
 	SessionID   string
 	ExecutionID string
@@ -220,7 +220,7 @@ type KhoshaHostContext struct {
 }
 
 // Provenance stamps this context into a provenance object.
-func (c KhoshaHostContext) Provenance() MemoryProvenance {
+func (c AlayaHostContext) Provenance() MemoryProvenance {
 	return MemoryProvenance{
 		Source:      c.Source,
 		SessionID:   c.SessionID,
@@ -292,14 +292,14 @@ func seqString(seq *int64) string {
 	return fmt.Sprintf("%d", *seq)
 }
 
-// DecodeKhoshaWrite decodes a write payload strictly: unknown fields are
+// DecodeAlayaWrite decodes a write payload strictly: unknown fields are
 // invalid_input (contracts "Wire serialization rules" — writes reject,
 // reads tolerate). Every write surface uses this.
-func DecodeKhoshaWrite(data []byte, v any) error {
+func DecodeAlayaWrite(data []byte, v any) error {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
-		return NewKhoshaError(ErrInvalidInput, "unknown or malformed field: %v", err)
+		return NewAlayaError(ErrInvalidInput, "unknown or malformed field: %v", err)
 	}
 	return nil
 }
@@ -496,7 +496,7 @@ type Dossier struct {
 // ---------------------------------------------------------------------------
 
 // DistillationMarker is the distiller's checkpoint state for one
-// session (trusted host op; persisted in khosha's metadata).
+// session (trusted host op; persisted in alaya's metadata).
 type DistillationMarker struct {
 	Attempts   int       `json:"attempts"`
 	DeadLetter bool      `json:"dead"`
@@ -557,7 +557,7 @@ type Page[T any] struct {
 }
 
 // ---------------------------------------------------------------------------
-// Seams — implemented by backend/khosha; consumers depend only on these
+// Seams — implemented by backend/alaya; consumers depend only on these
 // ---------------------------------------------------------------------------
 
 // MemoryStore is the memory-domain seam: the tool operations plus the
@@ -566,11 +566,11 @@ type Page[T any] struct {
 // context; agents never supply it.
 type MemoryStore interface {
 	// Remember writes a bounded, all-or-nothing batch of observations.
-	Remember(ctx context.Context, observations []Observation, host KhoshaHostContext) ([]RememberResult, error)
+	Remember(ctx context.Context, observations []Observation, host AlayaHostContext) ([]RememberResult, error)
 	// Recall answers a ranked hybrid query with lane attribution.
-	Recall(ctx context.Context, req RecallRequest, host KhoshaHostContext) (Page[RecallHit], error)
+	Recall(ctx context.Context, req RecallRequest, host AlayaHostContext) (Page[RecallHit], error)
 	// Revise supersedes one active record (the only retirement path).
-	Revise(ctx context.Context, req ReviseRequest, host KhoshaHostContext) (MemoryRecord, error)
+	Revise(ctx context.Context, req ReviseRequest, host AlayaHostContext) (MemoryRecord, error)
 	// History returns the chronological audit view.
 	History(ctx context.Context, req HistoryRequest) (Page[MemoryRecord], error)
 	// GetRecord reads one record by id (seam-level direct read).
@@ -585,7 +585,7 @@ type MemoryStore interface {
 type KnowledgeGraph interface {
 	// Connect idempotently upserts one typed relationship; endpoints are
 	// names or ids, missing entities are created by name.
-	Connect(ctx context.Context, req ConnectRequest, host KhoshaHostContext) (Relationship, error)
+	Connect(ctx context.Context, req ConnectRequest, host AlayaHostContext) (Relationship, error)
 	// FindEntities searches names and aliases by prefix and type.
 	FindEntities(ctx context.Context, req EntitySearchRequest) (Page[Entity], error)
 	// About returns the dossier bridge for one target.

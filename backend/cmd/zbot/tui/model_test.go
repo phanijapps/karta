@@ -225,7 +225,7 @@ func TestComposerSendsAndStreams(t *testing.T) {
 }
 
 // The remaining marks and paths the G2 review named untested: --session,
-// the khosha mark, Ctrl-C, the tool_call payload shape, repeated id-less
+// the alaya mark, Ctrl-C, the tool_call payload shape, repeated id-less
 // deltas, a multi-row draft, and the trim's pending correction.
 func TestMarksPathsAndTrim(t *testing.T) {
 	m, _ := newModel(t)
@@ -235,7 +235,7 @@ func TestMarksPathsAndTrim(t *testing.T) {
 		t.Fatalf("--session must open the thread: %q %v", m.selected, m.focus)
 	}
 	m.Update(framesMsg{id: "ward-stock", frames: []sse.Frame{
-		frame("khosha_tool_invoked", `{"id":"c1","kind":"khosha_tool_invoked","text":"memory.search"}`),
+		frame("alaya_tool_invoked", `{"id":"c1","kind":"alaya_tool_invoked","text":"memory.search"}`),
 		frame("tool_call", `{"id":"t1","kind":"tool_call","tool_call":{"tool":"ward.lint"}}`), // the stored payload shape
 	}})
 	view := m.View()

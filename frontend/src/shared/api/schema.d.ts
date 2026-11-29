@@ -1528,7 +1528,7 @@ export interface components {
          * @description Mirrors the domain TimelineEventKind set. The analysis trail is `analysis_started` followed by exactly one terminal kind (`analysis_completed`, `analysis_bypassed`, `analysis_failed`); the pre-existing `intent_analysis` kind is gone (durable replay translates legacy rows to the terminal kind by status).
          * @enum {string}
          */
-        TimelineEventKind: "session" | "agent_step" | "delegation" | "delegation_started" | "delegation_completed" | "tool_call" | "hook_decision" | "compaction_triggered" | "khosha_tool_invoked" | "chat_delta" | "analysis_started" | "analysis_completed" | "analysis_bypassed" | "analysis_failed" | "ward_entered" | "ward_created";
+        TimelineEventKind: "session" | "agent_step" | "delegation" | "delegation_started" | "delegation_completed" | "tool_call" | "hook_decision" | "compaction_triggered" | "alaya_tool_invoked" | "chat_delta" | "analysis_started" | "analysis_completed" | "analysis_bypassed" | "analysis_failed" | "ward_entered" | "ward_created";
         TimelineEvent: {
             id: components["schemas"]["Id"];
             session_id: components["schemas"]["Id"];
@@ -1544,7 +1544,7 @@ export interface components {
             delegation?: components["schemas"]["DelegationPayload"];
             hook?: components["schemas"]["HookDecision"];
             compaction?: components["schemas"]["CompactionStats"];
-            khosha_tool_invoked?: components["schemas"]["KhoshaToolInvokedPayload"];
+            alaya_tool_invoked?: components["schemas"]["AlayaToolInvokedPayload"];
             /** @description Carries the analysis payload for the four `analysis_*` kinds (the property keeps its name for the session-state and card consumers). */
             intent_analysis?: components["schemas"]["IntentAnalysisPayload"];
             ward?: components["schemas"]["WardEventPayload"];
@@ -1611,8 +1611,8 @@ export interface components {
             /** @description Recommended names the runtime dropped because they are not in the index (drop-and-warn). */
             dropped?: string[];
         };
-        /** @description One khosha tool invocation (memory_* / knowledge_* tools) — the observable heartbeat of the khosha capability. */
-        KhoshaToolInvokedPayload: {
+        /** @description One alaya tool invocation (memory_* / knowledge_* tools) — the observable heartbeat of the alaya capability. */
+        AlayaToolInvokedPayload: {
             tool: string;
             /** @enum {string} */
             outcome: "success" | "error";

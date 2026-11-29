@@ -29,9 +29,9 @@ const (
 	EventHookDecision TimelineEventKind = "hook_decision"
 	// EventCompactionTriggered — the context window was compacted.
 	EventCompactionTriggered TimelineEventKind = "compaction_triggered"
-	// EventKhoshaToolInvoked — one khosha tool call (memory_*/knowledge_*),
-	// success or failure — every khosha operation is observable.
-	EventKhoshaToolInvoked TimelineEventKind = "khosha_tool_invoked"
+	// EventAlayaToolInvoked — one alaya tool call (memory_*/knowledge_*),
+	// success or failure — every alaya operation is observable.
+	EventAlayaToolInvoked TimelineEventKind = "alaya_tool_invoked"
 
 	// EventAnalysisStarted — the intent-analyst's call went out (the
 	// trail's first event; the payload rides IntentAnalysis on all four
@@ -82,9 +82,9 @@ type TimelineEvent struct {
 	Delegation *DelegationPayload `json:"delegation,omitempty"`
 	Hook       *HookDecision      `json:"hook,omitempty"`
 	Compaction *CompactionStats   `json:"compaction,omitempty"`
-	// KhoshaToolInvoked carries one khosha tool invocation's observability
+	// AlayaToolInvoked carries one alaya tool invocation's observability
 	// record (tool, outcome, affected ids, host provenance).
-	KhoshaToolInvoked *KhoshaToolInvokedPayload `json:"khosha_tool_invoked,omitempty"`
+	AlayaToolInvoked *AlayaToolInvokedPayload `json:"alaya_tool_invoked,omitempty"`
 	// IntentAnalysis carries the pre-execution analysis outcome
 	// (exactly one of analyzed/bypassed/failed).
 	IntentAnalysis *IntentAnalysisPayload `json:"intent_analysis,omitempty"`
@@ -177,9 +177,9 @@ const (
 	IntentStatusFailed IntentAnalysisStatus = "failed"
 )
 
-// KhoshaToolInvokedPayload details one khosha tool call. Publication is
+// AlayaToolInvokedPayload details one alaya tool call. Publication is
 // best-effort; a failed publication never fails the tool call.
-type KhoshaToolInvokedPayload struct {
+type AlayaToolInvokedPayload struct {
 	Tool        string            `json:"tool"`
 	Outcome     string            `json:"outcome"` // "success" | "error"
 	ErrorCode   string            `json:"error_code,omitempty"`

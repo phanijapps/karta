@@ -23,7 +23,7 @@ type Config struct {
 	Compaction   CompactionConfig   `yaml:"compaction"`
 	Wards        WardsConfig        `yaml:"wards"`
 	Providers    []ProviderConfig   `yaml:"providers"`
-	Khosha       KhoshaConfig       `yaml:"khosha"`
+	Alaya        AlayaConfig        `yaml:"alaya"`
 	SystemPrompt SystemPromptConfig `yaml:"system_prompt"`
 	Intent       IntentConfig       `yaml:"intent_analysis"`
 	Delegation   DelegationConfig   `yaml:"delegation"`
@@ -69,14 +69,14 @@ type ServerConfig struct {
 	ApiToken string `yaml:"api_token"`
 }
 
-// KhoshaConfig selects the memory/knowledge provider (design D7 of the
-// add-chitta change, archived — the capability is Khosha). "local" is the built-in LadybugDB provider at
-// <data-dir>/khosha/; the "mcps:<name>" grammar is reserved for the
+// AlayaConfig selects the memory/knowledge provider (design D7 of the
+// add-chitta change, archived — the capability is Alaya). "local" is the built-in LadybugDB provider at
+// <data-dir>/alaya/; the "mcps:<name>" grammar is reserved for the
 // future MCP-backed provider and fails loudly until it exists.
-type KhoshaConfig struct {
-	Provider  string                `yaml:"provider"`
-	Embedding KhoshaEmbeddingConfig `yaml:"embedding"`
-	Recall    KhoshaRecallConfig    `yaml:"recall"`
+type AlayaConfig struct {
+	Provider  string               `yaml:"provider"`
+	Embedding AlayaEmbeddingConfig `yaml:"embedding"`
+	Recall    AlayaRecallConfig    `yaml:"recall"`
 	// ExtensionDir names the directory that HOLDS the vendored LadybugDB
 	// extension files (libfts / libvector), for a daemon installed away
 	// from the checkout; absolute; empty = next to the binary, then the
@@ -84,9 +84,9 @@ type KhoshaConfig struct {
 	ExtensionDir string `yaml:"extension_dir"`
 }
 
-// KhoshaRecallConfig carries the pipeline tuning knobs; zeros mean the
+// AlayaRecallConfig carries the pipeline tuning knobs; zeros mean the
 // calibrated defaults (design D4/D5 of add-chitta-recall-quality, archived).
-type KhoshaRecallConfig struct {
+type AlayaRecallConfig struct {
 	Weights         RecallWeights `yaml:"weights"`
 	HalflifeDays    float64       `yaml:"halflife_days,omitempty"`
 	BlendRecency    float64       `yaml:"blend_recency,omitempty"`
@@ -104,22 +104,20 @@ type RecallWeights struct {
 	Graph   float64 `yaml:"graph,omitempty"`
 }
 
-// KhoshaEmbeddingConfig is the ADVANCED embedding contract: config-file
-// only — NOT exposed as an editable setting anywhere until reindex
-// support exists (swapping model/dim requires a database created at that
-// dimension; mismatched opens fail loudly, never a silent re-index).
-// Defaults pin the decided model (fastembed-go + BAAI/bge-small-en-v1.5,
-// 384-dim); any replacement model with its own dimension may be
-// configured here.
-type KhoshaEmbeddingConfig struct {
+// AlayaEmbeddingConfig is the ADVANCED embedding contract: config-file
+// only — not an editable setting until reindex support exists (swapping
+// model/dim requires a database created at that dimension; mismatched
+// opens fail loudly, never a silent re-index). Defaults pin fastembed-go
+// + BAAI/bge-small-en-v1.5 (384-dim); a replacement may be configured here.
+type AlayaEmbeddingConfig struct {
 	Model string `yaml:"model"`
 	Dim   int    `yaml:"dim"`
 }
 
 // Default embedding model constants (the add-chitta design, archived).
 const (
-	DefaultKhoshaEmbeddingModel = "BAAI/bge-small-en-v1.5"
-	DefaultKhoshaEmbeddingDim   = 384
+	DefaultAlayaEmbeddingModel = "BAAI/bge-small-en-v1.5"
+	DefaultAlayaEmbeddingDim   = 384
 )
 
 // CompactionConfig carries the token budgets consumed by the compactor.
@@ -288,12 +286,14 @@ func Load(paths Paths) (Config, error) {
 	if err != nil {
 		return Config{}, fmt.Errorf("config: read %s: %w", paths.ConfigFile, err)
 	}
-	// A renamed section is named by name — the strict decoder would only
-	// say "field chitta not found" (rename-chitta-khosha D-K5).
+	// A renamed section is named by name (the strict decoder would only say
+	// "field khosha not found") — both former keys, most recent first.
 	var top map[string]yaml.Node
 	if err := yaml.Unmarshal(raw, &top); err == nil {
-		if _, ok := top["chitta"]; ok {
-			return Config{}, fmt.Errorf("config: %s: the `chitta:` section was renamed to `khosha:` — update the file", paths.ConfigFile)
+		for _, former := range []string{"khosha", "chitta"} {
+			if _, ok := top[former]; ok {
+				return Config{}, fmt.Errorf("config: %s: the `%s:` section was renamed to `alaya:` — update the file", paths.ConfigFile, former)
+			}
 		}
 	}
 	var cfg Config
@@ -321,7 +321,7 @@ func Load(paths Paths) (Config, error) {
 	if err := validateProviders(cfg, paths.ConfigFile); err != nil {
 		return Config{}, err
 	}
-	if err := validateKhosha(&cfg, paths.ConfigFile); err != nil {
+	if err := validateAlaya(&cfg, paths.ConfigFile); err != nil {
 		return Config{}, err
 	}
 	if err := validateBind(cfg.Server.Address, paths.ConfigFile); err != nil {
@@ -385,56 +385,56 @@ func validateWards(cfg Config, file string) error {
 	return nil
 }
 
-// validateKhosha enforces the provider selection: unknown or
+// validateAlaya enforces the provider selection: unknown or
 // unimplemented providers fail loudly, never a silent fallback (spec
-// khosha "Provider selection via configuration").
-func validateKhosha(cfg *Config, file string) error {
-	provider := cfg.Khosha.Provider
+// alaya "Provider selection via configuration").
+func validateAlaya(cfg *Config, file string) error {
+	provider := cfg.Alaya.Provider
 	if provider == "" {
 		provider = "local"
-		cfg.Khosha.Provider = provider
+		cfg.Alaya.Provider = provider
 	}
-	if cfg.Khosha.ExtensionDir != "" && !filepath.IsAbs(cfg.Khosha.ExtensionDir) {
-		return fmt.Errorf("config: %s: khosha.extension_dir must be an absolute path (got %q)", file, cfg.Khosha.ExtensionDir)
+	if cfg.Alaya.ExtensionDir != "" && !filepath.IsAbs(cfg.Alaya.ExtensionDir) {
+		return fmt.Errorf("config: %s: alaya.extension_dir must be an absolute path (got %q)", file, cfg.Alaya.ExtensionDir)
 	}
 	if provider != "local" {
-		return fmt.Errorf("config: %s: khosha.provider %q is not known to the daemon (available: local; mcps:<name> is reserved for the MCP-backed provider)", file, provider)
+		return fmt.Errorf("config: %s: alaya.provider %q is not known to the daemon (available: local; mcps:<name> is reserved for the MCP-backed provider)", file, provider)
 	}
 	// Embedding contract (advanced, config-file only). A replacement
 	// model with a different dimension MAY be configured, but its dim
 	// must be explicit — reindex is not yet supported, so a database
 	// created at another dimension fails loudly at open.
-	if cfg.Khosha.Embedding.Model == "" {
-		cfg.Khosha.Embedding.Model = DefaultKhoshaEmbeddingModel
-	} else if cfg.Khosha.Embedding.Model != DefaultKhoshaEmbeddingModel && cfg.Khosha.Embedding.Dim == 0 {
-		return fmt.Errorf("config: %s: khosha.embedding.dim must be set explicitly when embedding.model is not the default %q (reindex is not yet supported)", file, DefaultKhoshaEmbeddingModel)
+	if cfg.Alaya.Embedding.Model == "" {
+		cfg.Alaya.Embedding.Model = DefaultAlayaEmbeddingModel
+	} else if cfg.Alaya.Embedding.Model != DefaultAlayaEmbeddingModel && cfg.Alaya.Embedding.Dim == 0 {
+		return fmt.Errorf("config: %s: alaya.embedding.dim must be set explicitly when embedding.model is not the default %q (reindex is not yet supported)", file, DefaultAlayaEmbeddingModel)
 	}
-	if cfg.Khosha.Embedding.Dim != 0 && (cfg.Khosha.Embedding.Dim < 2 || cfg.Khosha.Embedding.Dim > 4096) {
-		return fmt.Errorf("config: %s: khosha.embedding.dim must be within [2, 4096], got %d", file, cfg.Khosha.Embedding.Dim)
+	if cfg.Alaya.Embedding.Dim != 0 && (cfg.Alaya.Embedding.Dim < 2 || cfg.Alaya.Embedding.Dim > 4096) {
+		return fmt.Errorf("config: %s: alaya.embedding.dim must be within [2, 4096], got %d", file, cfg.Alaya.Embedding.Dim)
 	}
-	r := cfg.Khosha.Recall
+	r := cfg.Alaya.Recall
 	for name, v := range map[string]float64{
 		"weights.keyword": r.Weights.Keyword, "weights.vector": r.Weights.Vector, "weights.graph": r.Weights.Graph,
 		"blend_recency": r.BlendRecency, "blend_confidence": r.BlendConfidence, "blend_mentions": r.BlendMentions,
 	} {
 		if v < 0 {
-			return fmt.Errorf("config: %s: khosha.recall.%s must be >= 0, got %v", file, name, v)
+			return fmt.Errorf("config: %s: alaya.recall.%s must be >= 0, got %v", file, name, v)
 		}
 	}
 	if r.MMRLambda < 0 || r.MMRLambda > 1 {
-		return fmt.Errorf("config: %s: khosha.recall.mmr_lambda must be within [0, 1], got %v", file, r.MMRLambda)
+		return fmt.Errorf("config: %s: alaya.recall.mmr_lambda must be within [0, 1], got %v", file, r.MMRLambda)
 	}
 	if r.HalflifeDays < 0 {
-		return fmt.Errorf("config: %s: khosha.recall.halflife_days must be >= 0, got %v", file, r.HalflifeDays)
+		return fmt.Errorf("config: %s: alaya.recall.halflife_days must be >= 0, got %v", file, r.HalflifeDays)
 	}
 	if r.RerankTop < 0 || r.RerankTop > 100 {
-		return fmt.Errorf("config: %s: khosha.recall.rerank_top must be within [0, 100], got %d", file, r.RerankTop)
+		return fmt.Errorf("config: %s: alaya.recall.rerank_top must be within [0, 100], got %d", file, r.RerankTop)
 	}
 	// Normalize the default dimension last so the loaded config always
 	// carries the effective model/dimension (the composition root reads
 	// these).
-	if cfg.Khosha.Embedding.Dim == 0 {
-		cfg.Khosha.Embedding.Dim = DefaultKhoshaEmbeddingDim
+	if cfg.Alaya.Embedding.Dim == 0 {
+		cfg.Alaya.Embedding.Dim = DefaultAlayaEmbeddingDim
 	}
 	return nil
 }

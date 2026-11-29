@@ -1,6 +1,6 @@
 # Simple Run Architecture (Chat)
 
-> *Renamed:* the Chitta capability is **Khosha** since 2026-11-30 (rename-chitta-khosha); this record keeps its original wording.
+> *Renamed:* the Chitta capability became **Khosha**, then **Alaya**, on 2026-11-30 (rename-chitta-khosha, rename-khosha-alaya); this record keeps its original wording.
 
 Status: current behavior, plus the prompt composition that OpenSpec
 change `add-intent-analysis` defines. The section "Current and planned

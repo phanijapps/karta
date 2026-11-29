@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-// Contract tests for the khosha transfer objects (spec capability
-// khosha-contracts). Field names and omission behavior are normative.
+// Contract tests for the alaya transfer objects (spec capability
+// alaya-contracts). Field names and omission behavior are normative.
 
 func TestMemoryRecordJSONShape(t *testing.T) {
 	now := time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC)
@@ -51,12 +51,12 @@ func TestMemoryRecordJSONShape(t *testing.T) {
 	}
 }
 
-func TestDecodeKhoshaWriteRejectsUnknownFields(t *testing.T) {
-	err := DecodeKhoshaWrite([]byte(`{"kind":"fact","content":"x","id":"mem_hax"}`), &Observation{})
+func TestDecodeAlayaWriteRejectsUnknownFields(t *testing.T) {
+	err := DecodeAlayaWrite([]byte(`{"kind":"fact","content":"x","id":"mem_hax"}`), &Observation{})
 	if err == nil {
 		t.Fatal("unknown field id must be rejected on write")
 	}
-	var ce *KhoshaError
+	var ce *AlayaError
 	ok := errors.As(err, &ce)
 	if !ok || ce.Code != ErrInvalidInput {
 		t.Fatalf("want invalid_input, got %v", err)
@@ -150,15 +150,15 @@ func TestContributionIdentity(t *testing.T) {
 
 func TestHostContextStampsProvenance(t *testing.T) {
 	seq := int64(7)
-	host := KhoshaHostContext{Source: SourceDistiller, SessionID: "s1", ExecutionID: "e1", AgentID: "root", MessageSeq: &seq}
+	host := AlayaHostContext{Source: SourceDistiller, SessionID: "s1", ExecutionID: "e1", AgentID: "root", MessageSeq: &seq}
 	p := host.Provenance()
 	if p.Source != SourceDistiller || p.SessionID != "s1" || *p.MessageSeq != 7 {
 		t.Fatalf("provenance stamp wrong: %+v", p)
 	}
 }
 
-func TestKhoshaErrorShape(t *testing.T) {
-	e := NewKhoshaError(ErrNotFound, "record %s not found", "mem_x")
+func TestAlayaErrorShape(t *testing.T) {
+	e := NewAlayaError(ErrNotFound, "record %s not found", "mem_x")
 	data, _ := json.Marshal(e)
 	if !strings.Contains(string(data), `"code":"not_found"`) || !strings.Contains(string(data), "mem_x") {
 		t.Errorf("error envelope wrong: %s", data)

@@ -1,16 +1,16 @@
 // Package resourceindex keeps the semantic resource index for intent
-// analysis: skills, agents, and probed MCP tools embedded as khosha
+// analysis: skills, agents, and probed MCP tools embedded as alaya
 // records of RESERVED kinds, recalled by EmbedQuery of the user goal.
 // It is derived data: the registry snapshot (and probe results) are
 // the source of truth; the index is rebuilt to match on every sync.
 //
-// Deletion semantics: khosha has no hard delete — removed resources
+// Deletion semantics: alaya has no hard delete — removed resources
 // are SUPERSEDED with tombstone records (content prefix
 // `retired resource:`), and the recall path post-filters tombstones,
 // so retired entries never surface as recommendations.
 //
-// Boundaries: a thin seam interface over khosha's exported surface
-// (the real *khosha.System in production, khosha.OpenInMemory in the
+// Boundaries: a thin seam interface over alaya's exported surface
+// (the real *alaya.System in production, alaya.OpenInMemory in the
 // integration test); imports domain + registry only.
 package resourceindex
 
@@ -38,22 +38,22 @@ const (
 	indexTag = "resource-index"
 )
 
-// System is the khosha seam the indexer needs (the real System
+// System is the alaya seam the indexer needs (the real System
 // satisfies it; OpenInMemory serves tests).
 type System interface {
-	Remember(ctx context.Context, observations []domain.Observation, host domain.KhoshaHostContext) ([]domain.RememberResult, error)
-	Revise(ctx context.Context, req domain.ReviseRequest, host domain.KhoshaHostContext) (domain.MemoryRecord, error)
-	Recall(ctx context.Context, req domain.RecallRequest, host domain.KhoshaHostContext) (domain.Page[domain.RecallHit], error)
+	Remember(ctx context.Context, observations []domain.Observation, host domain.AlayaHostContext) ([]domain.RememberResult, error)
+	Revise(ctx context.Context, req domain.ReviseRequest, host domain.AlayaHostContext) (domain.MemoryRecord, error)
+	Recall(ctx context.Context, req domain.RecallRequest, host domain.AlayaHostContext) (domain.Page[domain.RecallHit], error)
 	History(ctx context.Context, req domain.HistoryRequest) (domain.Page[domain.MemoryRecord], error)
 }
 
 // Indexer reconciles the resource index against the registry. Host is
-// the trusted-host context for khosha writes (daemon-side machinery:
+// the trusted-host context for alaya writes (daemon-side machinery:
 // the distiller source with AgentID "resource-index" — provenance
 // names the true writer).
 type Indexer struct {
 	Sys  System
-	Host domain.KhoshaHostContext
+	Host domain.AlayaHostContext
 }
 
 // Hit is one relevant resource for the intent prompt's slots.
@@ -81,10 +81,10 @@ type entry struct {
 
 func (e entry) content() string { return e.name + " — " + e.description }
 
-// batchLimit mirrors khosha's remember-batch cap; writes are chunked.
+// batchLimit mirrors alaya's remember-batch cap; writes are chunked.
 const batchLimit = 64
 
-// pageLimit stays within khosha's History limit clamp (limits above
+// pageLimit stays within alaya's History limit clamp (limits above
 // RecallMaxLimit fall back to the default 10 — the pagination trap the
 // phase-2 gate caught).
 const pageLimit = 100
@@ -94,7 +94,7 @@ const pageLimit = 100
 // IndexTools (the registry does not know probed tools; a Sync here
 // must never retire them). New and changed resources are
 // remembered/revised; removed resources are superseded with
-// tombstones (khosha has no hard delete); an already-tombstoned record
+// tombstones (alaya has no hard delete); an already-tombstoned record
 // is left alone, so repeated syncs are true no-ops.
 func (ix *Indexer) Sync(ctx context.Context, snap registry.Snapshot) error {
 	want := wantEntries(snap)
@@ -145,7 +145,7 @@ func (ix *Indexer) Sync(ctx context.Context, snap registry.Snapshot) error {
 			continue // handled above (unchanged or revised)
 		}
 		// REVIVAL: the subject returned while its tombstone is active.
-		// khosha ignores replayed content whose record is superseded,
+		// alaya ignores replayed content whose record is superseded,
 		// so revival must revise the tombstone back to live content.
 		if _, err := ix.Sys.Revise(ctx, domain.ReviseRequest{Supersedes: rec.ID, Content: e.content(), Tags: []string{indexTag}}, ix.Host); err != nil {
 			return fmt.Errorf("resourceindex: revive %s: %w", e.subject, err)
@@ -154,7 +154,7 @@ func (ix *Indexer) Sync(ctx context.Context, snap registry.Snapshot) error {
 	return ix.rememberBatched(ctx, observations)
 }
 
-// rememberBatched writes observations in khosha-sized batches (a
+// rememberBatched writes observations in alaya-sized batches (a
 // single oversized Remember call is rejected outright).
 func (ix *Indexer) rememberBatched(ctx context.Context, observations []domain.Observation) error {
 	for len(observations) > 0 {
@@ -204,7 +204,7 @@ func (ix *Indexer) IndexTools(ctx context.Context, server string, tools []ToolIn
 		want, still := wantBySubject[subject]
 		if strings.HasPrefix(rec.Content, tombstonePrefix) {
 			if still {
-				// REVIVAL: the tool returned after retirement. khosha
+				// REVIVAL: the tool returned after retirement. alaya
 				// ignores replayed content whose record is superseded,
 				// so revival revises the tombstone.
 				if _, err := ix.Sys.Revise(ctx, domain.ReviseRequest{Supersedes: rec.ID, Content: want, Tags: []string{indexTag}}, ix.Host); err != nil {
@@ -268,7 +268,7 @@ func (ix *Indexer) Relevant(ctx context.Context, goal string, limit int) ([]Hit,
 }
 
 // activeResourceRecords lists the index's active records for the sync
-// diff, cursor-walking the WHOLE set at khosha's supported page size
+// diff, cursor-walking the WHOLE set at alaya's supported page size
 // (a limit above the clamp silently shrinks to the default — the
 // pagination trap the phase-2 gate caught).
 func (ix *Indexer) activeResourceRecords(ctx context.Context, kinds []domain.MemoryKind) ([]domain.MemoryRecord, error) {

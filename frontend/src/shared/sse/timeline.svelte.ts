@@ -150,7 +150,7 @@ export function createTimeline() {
       "delegation_completed",
       "hook_decision",
       "compaction_triggered",
-      "khosha_tool_invoked",
+      "alaya_tool_invoked",
       "analysis_started",
       "analysis_completed",
       "analysis_bypassed",

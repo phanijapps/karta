@@ -24,10 +24,10 @@ reviewer-only rules than that is aspiration).
    `-name gen.go`; the client's hand-written `sse/` package is budgeted),
    vendored code
    (`third_party/`), test files, declared test doubles (currently
-   `khosha/fakedriver.go`), and the `tools/` one-shot mains.
+   `alaya/fakedriver.go`), and the `tools/` one-shot mains.
    *Grandfather list (live in `scripts/backend-gates.sh`):*
-   `khosha/internal/ladybug/db.go` (726 — F-17 ctx-threading will reshape it; the v3 migration call added 16, its body lives in `legacy_meta.go`),
-   `khosha/internal/ladybug/memory_store.go` (666 — same),
+   `alaya/internal/ladybug/db.go` (726 — F-17 ctx-threading will reshape it; the v3 migration call added 16, its body lives in `legacy_meta.go`),
+   `alaya/internal/ladybug/memory_store.go` (666 — same),
    `internal/domain/memory.go` (546 — purity-guarded contracts+helpers).
 
 1.2 No `util`/`common`/`helpers`/`misc` packages or files; a file's name
@@ -63,7 +63,7 @@ reviewer-only rules than that is aspiration).
    every surviving site carries an inline `// ctx-ok: <ledger-id>` marker
    naming its owning follow-up — currently F-15 chat+adapter emits, F-19
    embedding worker, F-23 detach, plus the eval-harness root; the
-   `khosha/internal/ladybug/` directory is exempt wholesale pending F-17)
+   `alaya/internal/ladybug/` directory is exempt wholesale pending F-17)
    **+[reviewer]** (signature shape — "new I/O function takes ctx first" —
    is not mechanically checkable)
    *Why:* cancellation is a caller right; the F-23 detach bug is what an
@@ -97,7 +97,7 @@ reviewer-only rules than that is aspiration).
 
 ## 4. Testing floors and runtime budgets
 
-4.1 Every package under `internal/`, `khosha/`, and `distiller/` ships at
+4.1 Every package under `internal/`, `alaya/`, and `distiller/` ships at
    least one `_test.go`; that it exercises the public entrypoints is the
    reviewer's + suite's job, not the gate's. Exempt (documented): thin
    `cmd/` mains (via their `AGENTS.md`), `tools/` one-shots, generated
@@ -174,7 +174,7 @@ reviewer-only rules than that is aspiration).
    `internal/apiclient/…` (the generated client and its `sse` decoder, any
    file) and, in `_test.go` files only, `internal/apiconformance` (the
    suite the client's tests run); the cmd's own subtree is allowed; the
-   plugin zone is included (`khosha`, `distiller` own data under `~/.zbot/`
+   plugin zone is included (`alaya`, `distiller` own data under `~/.zbot/`
    too). The match is on the import TOKEN, so a trailing comment naming an
    allowed package cannot hide a violation. Three path-anchored greps;
    comments that do not quote the name, and generated type names, cannot
@@ -197,13 +197,15 @@ reviewer-only rules than that is aspiration).
    *Why:* "same behavior" across clients is a property of every adapter
    passing the same scenarios, not of them reading the same spec.
 
-5.7 The retired capability name "chitta" (renamed to Khosha,
-   rename-chitta-khosha) lives only in the rename's own seams: the legacy
-   directory, table and config key it migrates, their tests, the rule
-   texts, the archives and the dated records, and the comments that
-   point at archived change names. **[gate]**
+5.7 The retired capability names "chitta" and "khosha" (renamed to
+   Alaya — rename-chitta-khosha, rename-khosha-alaya) live only in the
+   renames' own seams: the legacy directories, the legacy meta table and
+   the former config keys they migrate, their tests, the rule texts, the
+   archives and the dated records, and the comments that point at
+   archived change names. **[gate]**
    (`scripts/backend-gates.sh` rule 5.7 greps tracked AND untracked files
-   minus an explicit allow-list — a new mention needs a deliberate entry.)
+   for either name minus an explicit allow-list — a new mention needs a
+   deliberate entry.)
    *Why:* a rename that silently leaves the old name in a user-facing
    string, a config key or a doc is not a rename; the allow-list keeps the
    exceptions visible instead of scattering them.

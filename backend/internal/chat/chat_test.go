@@ -534,12 +534,12 @@ func TestResearchSessionBusyGuard(t *testing.T) {
 
 // TestChatToolPlaneIsWardAndMCPOnly (operator direction): the lean
 // exchange's offered tools come from the EXTRA plane (ward + MCP
-// wired by the daemon) — the BASE provider (clock/echo/khosha) is
+// wired by the daemon) — the BASE provider (clock/echo/alaya) is
 // empty on quick chat.
 func TestChatToolPlaneIsWardAndMCPOnly(t *testing.T) {
 	fc := &fakeCompleter{responses: []providers.ChatResponse{plainResp("ok")}}
 	// Mirror the daemon wiring: an EMPTY base plane (no clock/echo/
-	// khosha on quick chat) + the extra plane.
+	// alaya on quick chat) + the extra plane.
 	st, err := store.Open(filepath.Join(t.TempDir(), "plane.db"))
 	if err != nil {
 		t.Fatal(err)

@@ -13,7 +13,7 @@ A single Go daemon (`zbotd`) runs autonomous agent work toward user goals, and
 multiple lightweight clients — a Svelte 5 web UI, a Wails v3 native desktop
 shell, and a Bubbletea TUI — observe and steer that work over a local HTTP/SSE
 API. Everything persistent stays on the user's machine: one SQLite database
-for conversations and the Timeline, one LadybugDB (khosha) for memory and
+for conversations and the Timeline, one LadybugDB (alaya) for memory and
 knowledge, one filesystem control plane, zero cloud dependency.
 
 The product promise: an agent system you *own* — goals in, observable autonomous
@@ -61,10 +61,10 @@ work out, all state inspectable and local.
   `PreCompact`, `SessionStart`, `SessionEnd`, `SubagentStop`) with exit-code
   semantics (0 allow, 2 block, other non-zero warn-and-continue) that let the
   user guard and steer agent behavior.
-- **Khosha — local-first memory & learning** — Khosha is the core the
+- **Alaya — local-first memory & learning** — Alaya is the core the
   harness uses to continuously evolve: one
   LadybugDB (graph + full-text + vector) holds durable memory and the
-  knowledge graph of the user's world in `~/.zbot/data/khosha/`, with
+  knowledge graph of the user's world in `~/.zbot/data/alaya/`, with
   hybrid recall; conversations are distilled into it asynchronously by
   a backend job (never written directly). Local fastembed BGE embeddings
   (bge-small-en-v1.5, 384-dim); no external embedding API;

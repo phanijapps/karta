@@ -1,7 +1,7 @@
 // Command lbug-setup warms the LadybugDB extension cache (INSTALL) and
 // copies the engine extension libraries into third_party/ladybug-ext so
 // the daemon never downloads at runtime (local-first). Run via
-// `task setup:khosha`.
+// `task setup:alaya`.
 package main
 
 import (

@@ -103,7 +103,7 @@ func buildDaemon(ctx context.Context, tb testing.TB) (string, error) {
 // environment per design D-L2: a temp ZBOT_HOME with config.yaml from
 // testdata, a temp fake HOME seeded with the operator's ~/.lbdb (the
 // embedded core's official-extension location — the documented
-// `task setup:khosha` prerequisite), a temp XDG cache, cwd = backend/,
+// `task setup:alaya` prerequisite), a temp XDG cache, cwd = backend/,
 // a free loopback port (three attempts). It fails the test when /healthz
 // does not answer.
 func StartDaemon(ctx context.Context, tb testing.TB) *Daemon {
@@ -346,7 +346,7 @@ func (d *Daemon) Stop(ctx context.Context) {
 }
 
 // ErrNoLbdb is returned by SeedFakeHome when ~/.lbdb/extension is absent.
-var ErrNoLbdb = errors.New("apiconformance: ~/.lbdb/extension is absent — run `task setup:khosha` once (the daemon's embedded core loads its official extensions from there)")
+var ErrNoLbdb = errors.New("apiconformance: ~/.lbdb/extension is absent — run `task setup:alaya` once (the daemon's embedded core loads its official extensions from there)")
 
 // LbdbDir is the operator's official-extension directory.
 func LbdbDir() string {

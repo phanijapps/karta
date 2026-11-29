@@ -21,7 +21,7 @@ transport (`RunAll`).
   cgo into a temp dir; `<home>/config.yaml` with `engine: eino` +
   `server.address` + `wards.vault_root`; a fake `HOME` seeded with a copy
   of the operator's `~/.lbdb` (the embedded core's official `fts`
-  extension — `task setup:khosha`; skipped with a message when absent),
+  extension — `task setup:alaya`; skipped with a message when absent),
   `ZBOT_HOME` and `XDG_CACHE_HOME` temp; cwd = `backend/` (the vendored
   preload walks relative to it); `/healthz` ≈0.7 s; stop = cancel streams
   → SIGTERM → wait → SIGKILL (exit 1 accepted only with a stream open).
