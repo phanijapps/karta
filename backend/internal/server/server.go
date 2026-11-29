@@ -153,7 +153,9 @@ func (s *Server) Routes() http.Handler {
 	// The memory browse routes are loopback-only and no-store BEFORE any
 	// binding (memory-browse D-MB8); every generated binding failure is a
 	// typed 400 (D-MB11).
-	return guardMutations(guardBrowse(apigen.HandlerWithOptions(s, apigen.ChiServerOptions{
+	// guardBrowse is OUTSIDE guardMutations: a browse request the Host guard
+	// rejects still carries no-store.
+	return guardBrowse(guardMutations(apigen.HandlerWithOptions(s, apigen.ChiServerOptions{
 		BaseRouter: r, ErrorHandlerFunc: typedBindingError,
 	})))
 }

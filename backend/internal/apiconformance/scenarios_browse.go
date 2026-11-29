@@ -38,8 +38,12 @@ func scenarioMemorySearch(ctx context.Context, d *Driver) error {
 	if h, err := d.Client.GetMemoryRecordHistoryWithResponse(ctx, "mem_nope"); err != nil || h.JSON404 == nil {
 		return fmt.Errorf("unknown anchor: %+v (%w)", h, err)
 	}
-	// the revision chain of a seeded record: itself, oldest first, not truncated
-	if h, err := d.Client.GetMemoryRecordHistoryWithResponse(ctx, top.Record.Id); err != nil || h.JSON200 == nil || len(h.JSON200.Items) != 1 || h.JSON200.Truncated {
+	// the revision chain of the seeded, corrected record: the npm original and the pnpm correction, oldest first, not truncated
+	if top.Record.Content != "Uses pnpm as the package manager" {
+		return fmt.Errorf("the active record is the correction: %q", top.Record.Content)
+	}
+	h, err := d.Client.GetMemoryRecordHistoryWithResponse(ctx, top.Record.Id)
+	if err != nil || h.JSON200 == nil || len(h.JSON200.Items) != 2 || h.JSON200.Truncated || h.JSON200.Items[0].Content != "Uses npm as the package manager" {
 		return fmt.Errorf("history: %+v (%w)", h, err)
 	}
 	return nil
@@ -58,12 +62,16 @@ func scenarioKnowledgeEntities(ctx context.Context, d *Driver) error {
 	if e.Name != "pnpm" || e.Type != "tool" || e.OntologyType == nil || *e.OntologyType != "tool" {
 		return fmt.Errorf("the seeded entity: %+v", e)
 	}
+	// the precise type filter (expanded to accepted descendants) answers too
+	if r, err := d.Client.SearchKnowledgeEntitiesWithResponse(ctx, &c.SearchKnowledgeEntitiesParams{OntologyType: ptr("tool")}); err != nil || r.JSON200 == nil || len(r.JSON200.Items) != 1 {
+		return fmt.Errorf("precise type: %+v (%w)", r, err)
+	}
 	if r, err := d.Client.SearchKnowledgeEntitiesWithResponse(ctx, &c.SearchKnowledgeEntitiesParams{Type: ptr("other")}); err != nil || r.JSON200 == nil || len(r.JSON200.Items) != 0 {
 		return fmt.Errorf("root other has none in the fixture: %+v (%w)", r, err)
 	}
 	depth, lim := 1, 10
 	g, err := d.Client.GetKnowledgeEntityWithResponse(ctx, e.Id, &c.GetKnowledgeEntityParams{Depth: &depth, Limit: &lim})
-	if err != nil || g.JSON200 == nil || g.JSON200.Entity == nil || g.JSON200.Entity.Id != e.Id || len(g.JSON200.Records.Items) != 1 || len(g.JSON200.Neighborhood.Relationships) != 1 {
+	if err != nil || g.JSON200 == nil || g.JSON200.Entity.Id != e.Id || len(g.JSON200.Records.Items) != 1 || len(g.JSON200.Neighborhood.Relationships) != 1 {
 		return fmt.Errorf("dossier: %+v (%w)", g, err)
 	}
 	if rel := g.JSON200.Neighborhood.Relationships[0]; rel.Type != "uses" || rel.To != e.Id {
@@ -71,6 +79,11 @@ func scenarioKnowledgeEntities(ctx context.Context, d *Driver) error {
 	}
 	if g, err := d.Client.GetKnowledgeEntityWithResponse(ctx, "ent_nope", &c.GetKnowledgeEntityParams{}); err != nil || g.JSON404 == nil {
 		return fmt.Errorf("unknown entity: %+v (%w)", g, err)
+	}
+	// the shared cap: limit=1 bounds the records AND the neighbourhood
+	one := 1
+	if g, err := d.Client.GetKnowledgeEntityWithResponse(ctx, e.Id, &c.GetKnowledgeEntityParams{Depth: &depth, Limit: &one}); err != nil || g.JSON200 == nil || len(g.JSON200.Records.Items) != 1 || len(g.JSON200.Neighborhood.Entities) > 2 {
+		return fmt.Errorf("the shared cap: records %d entities %d (%w)", len(g.JSON200.Records.Items), len(g.JSON200.Neighborhood.Entities), err)
 	}
 	return nil
 }

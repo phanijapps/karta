@@ -77,6 +77,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/KnowledgeTypeId'
       responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '200':
           description: The type.
           content:
@@ -184,6 +186,10 @@ paths:
           schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
       responses:
         '200':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+              description: The browse routes are never cached.
           description: Ranked hits (possibly empty).
           content:
             application/json:
@@ -195,6 +201,8 @@ paths:
           $ref: '#/components/responses/LoopbackOnly'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/memory/records/{id}/history:
     get:
       operationId: getMemoryRecordHistory
@@ -209,6 +217,10 @@ paths:
         - $ref: '#/components/parameters/MemoryRecordId'
       responses:
         '200':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+              description: The browse routes are never cached.
           description: The chain.
           content:
             application/json:
@@ -222,6 +234,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/knowledge/entities:
     get:
       operationId: searchKnowledgeEntities
@@ -249,6 +263,10 @@ paths:
           schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
       responses:
         '200':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+              description: The browse routes are never cached.
           description: Entities (possibly empty).
           content:
             application/json:
@@ -260,6 +278,8 @@ paths:
           $ref: '#/components/responses/LoopbackOnly'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/knowledge/entities/{id}:
     get:
       operationId: getKnowledgeEntity
@@ -280,6 +300,10 @@ paths:
           schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
       responses:
         '200':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+              description: The browse routes are never cached.
           description: The dossier.
           content:
             application/json:
@@ -293,6 +317,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/admin/shutdown:
     post:
       operationId: shutdownDaemon
@@ -430,6 +456,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/ProviderName'
       responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '204':
           description: Deleted.
         '404':
@@ -449,6 +477,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/ProviderName'
       responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '200':
           description: The provider's discovered models.
           content:
@@ -528,6 +558,8 @@ paths:
             type: string
             maxLength: 128
       responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '200':
           description: The schedule.
           content:
@@ -574,6 +606,8 @@ paths:
             type: string
             maxLength: 128
       responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '200':
           description: Deletion confirmed.
           content:
@@ -654,6 +688,8 @@ paths:
             type: string
             maxLength: 255
       responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '200':
           description: The ward detail.
           content:
@@ -692,6 +728,8 @@ paths:
             type: string
             maxLength: 255
       responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '200':
           description: The warden session (existing).
           content:
@@ -1240,6 +1278,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/ProviderName'
       responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '200':
           description: The fetched models; the catalog is updated.
           content:
@@ -1355,6 +1395,8 @@ paths:
           schema:
             $ref: '#/components/schemas/Id'
       responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '204':
           description: Cleared. No body.
         '404':
@@ -1591,6 +1633,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/SessionId'
       responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '200':
           description: The session.
           content:
@@ -1620,6 +1664,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/SessionId'
       responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '200':
           description: The session state.
           content:
@@ -1642,6 +1688,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/SessionId'
       responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '204':
           description: Unbound (or already unbound). No body.
         '404':
@@ -1659,6 +1707,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/SessionId'
       responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '200':
           description: The session, now cancelled (or already terminal).
           content:
@@ -1681,6 +1731,8 @@ paths:
             schema:
               $ref: '#/components/schemas/UserInput'
       responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '200':
           description: Input accepted; the run continues and streams events.
           content:
@@ -1722,6 +1774,8 @@ paths:
                   default: 25
                   description: Additional iterations to grant.
       responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '200':
           description: Extension granted.
           content:
@@ -1760,6 +1814,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/SessionId'
       responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '200':
           description: SSE event stream — TimelineEvent frames, plus the
             one `replay_done` control frame (its own event name).
@@ -2070,6 +2126,12 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
 
+  headers:
+    NoStore:
+      description: Never cached.
+      schema:
+        type: string
+        enum: [no-store]
   schemas:
     Id:
       type: string
@@ -4555,7 +4617,7 @@ components:
       properties:
         source:
           type: string
-          enum: [agent, distiller]
+          enum: [agent, user, distiller]
         session_id:
           type: string
         execution_id:
@@ -4563,7 +4625,7 @@ components:
         agent_id:
           type: string
         message_seq:
-          type: [integer, "null"]
+          type: integer
           format: int64
     MemoryRecord:
       type: object
@@ -4582,7 +4644,7 @@ components:
         entities: { type: array, items: { type: string } }
         provenance: { $ref: '#/components/schemas/MemoryProvenance' }
         mention_count: { type: integer, format: int64 }
-        last_confirmed_at: { type: [string, "null"], format: date-time }
+        last_confirmed_at: { type: string, format: date-time }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
     RecallLane:
@@ -4625,7 +4687,7 @@ components:
         aliases: { type: array, items: { type: string } }
         confidence: { type: number, format: double }
         mention_count: { type: integer, format: int64 }
-        last_mentioned_at: { type: [string, "null"], format: date-time }
+        last_mentioned_at: { type: string, format: date-time }
     EntityPage:
       type: object
       additionalProperties: false
@@ -4635,7 +4697,7 @@ components:
     Relationship:
       type: object
       additionalProperties: false
-      required: [id, from, to, type, confidence]
+      required: [id, from, to, type, confidence, provenance, created_at]
       properties:
         id: { type: string }
         from: { type: string }
@@ -4643,7 +4705,7 @@ components:
         type: { type: string }
         confidence: { type: number, format: double }
         provenance: { $ref: '#/components/schemas/MemoryProvenance' }
-        created_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time }
     Subgraph:
       type: object
       additionalProperties: false
@@ -4654,10 +4716,9 @@ components:
     Dossier:
       type: object
       additionalProperties: false
-      required: [records, neighborhood]
+      required: [entity, records, neighborhood]
       properties:
         entity: { $ref: '#/components/schemas/Entity' }
-        subject: { type: [string, "null"] }
         records:
           type: object
           additionalProperties: false

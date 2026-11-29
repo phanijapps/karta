@@ -40,8 +40,7 @@
 
   function refresh() {
     revision += 1;
-    asOf = new Date().toLocaleTimeString();
-    void loadHealth();
+    void loadHealth(); // the "as of" stamp moves only when a pane reports fresh data on screen
   }
 
   function markAsOf() {

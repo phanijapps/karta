@@ -183,6 +183,16 @@ func TestBrowseReaderErrorsAndAbsence(t *testing.T) {
 	if code, body := getRaw(t, hs.URL+"/api/memory/records?q=x"); code != 500 || strings.Contains(string(body), "secret words") {
 		t.Fatalf("a non-typed error never leaks the driver's words: %d %s", code, body)
 	}
+	// a TYPED error that wraps a driver detail (as About does) answers the fixed message with its code
+	fr.err = domain.NewAlayaError(domain.ErrUnavailable, "resolve target: lock file corrupted at /x/y")
+	if code, body := getRaw(t, hs.URL+"/api/knowledge/entities/ent_1"); code != 503 || !strings.Contains(string(body), "unavailable") || strings.Contains(string(body), "lock file") {
+		t.Fatalf("a typed error never echoes its driver detail: %d %s", code, body)
+	}
+	// the operator's own validation words pass through
+	fr.err = domain.NewAlayaError(domain.ErrInvalidInput, "depth must be 1..3")
+	if code, body := getRaw(t, hs.URL+"/api/knowledge/entities/ent_1?depth=1"); code != 400 || !strings.Contains(string(body), "depth must be 1") {
+		t.Fatalf("invalid input keeps its words: %d %s", code, body)
+	}
 	// nil reader → 503
 	srv2 := &Server{version: "test"}
 	hs2 := httptest.NewServer(srv2.Routes())

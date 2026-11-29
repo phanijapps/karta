@@ -9,6 +9,7 @@ import { test, expect, type Page } from './helpers';
 const NOW = '2026-11-30T12:00:00Z';
 const SID = 'r-recall';
 const ROOT = 'exec-root-recall';
+const CHILD = 'exec-child-research-agent-1';
 const call = (id: string, name: string, args: unknown) => ({ id, function: { name, arguments: JSON.stringify(args) } });
 const hit = (id: string, content: string, score: number, lanes: string[]) => ({ record: { id, kind: 'fact', subject: 'user', content, confidence: 0.9, status: 'active', provenance: { source: 'distiller', session_id: 's9' }, mention_count: 1, created_at: NOW, updated_at: NOW }, score, lanes });
 
@@ -20,7 +21,16 @@ const TRANSCRIPT = [
   { id: 't1', seq: 3, role: 'tool', agent: 'root', execution_id: ROOT, tool_name: 'memory_recall', tool_call_id: 'c1', content: PAGE, created_at: NOW },
   { id: 't2', seq: 4, role: 'tool', agent: 'root', execution_id: ROOT, tool_name: 'memory_recall', tool_call_id: 'c2', content: JSON.stringify({ items: [] }), created_at: NOW },
   { id: 't3', seq: 5, role: 'tool', agent: 'root', execution_id: ROOT, tool_name: 'memory_recall', tool_call_id: 'c3', content: 'error: alaya unavailable', created_at: NOW },
-  { id: 'a2', seq: 6, role: 'assistant', agent: 'root', execution_id: ROOT, content: 'You use pnpm.', created_at: NOW },
+  // a page-like body that is NOT the tool's page (a string score) — kept raw, no invented evidence
+  { id: 'a2', seq: 6, role: 'assistant', agent: 'root', execution_id: ROOT, content: 'One more check.', tool_calls: JSON.stringify([call('c4', 'memory_recall', { query: 'editor' })]), created_at: NOW },
+  { id: 't4', seq: 7, role: 'tool', agent: 'root', execution_id: ROOT, tool_name: 'memory_recall', tool_call_id: 'c4', content: JSON.stringify({ items: [{ record: { id: 'mem_c', content: 'Uses Neovim' }, score: '0.9', lanes: ['keyword'] }] }), created_at: NOW },
+  // a DELEGATED recall: the child agent's call renders under the delegation too
+  { id: 'a3', seq: 8, role: 'assistant', agent: 'root', execution_id: ROOT, content: 'Delegating a check.', tool_calls: JSON.stringify([call('c5', 'delegate_research-agent', { task: 'check editors' })]), created_at: NOW },
+  { id: 'u2', seq: 9, role: 'user', agent: 'research-agent', execution_id: CHILD, content: 'check editors', created_at: NOW },
+  { id: 'a4', seq: 10, role: 'assistant', agent: 'research-agent', execution_id: CHILD, content: '', tool_calls: JSON.stringify([call('c6', 'memory_recall', { query: 'editors' })]), created_at: NOW },
+  { id: 't5', seq: 11, role: 'tool', agent: 'research-agent', execution_id: CHILD, tool_name: 'memory_recall', tool_call_id: 'c6', content: JSON.stringify({ items: [hit('mem_d', 'Uses Neovim daily', 0.5, ['keyword', 'graph'])] }), created_at: NOW },
+  { id: 't6', seq: 12, role: 'tool', agent: 'root', execution_id: ROOT, tool_name: 'delegate_research-agent', tool_call_id: 'c5', content: 'Editors checked.', created_at: NOW },
+  { id: 'a5', seq: 13, role: 'assistant', agent: 'root', execution_id: ROOT, content: 'You use pnpm.', created_at: NOW },
 ];
 
 export async function mockDaemon(page: Page) {
@@ -42,7 +52,9 @@ export async function mockDaemon(page: Page) {
   });
   await page.route((url) => /^\/api\/sessions\/[^/]+\/state$/.test(url.pathname), (route) => {
     const sid = new URL(route.request().url()).pathname.split('/')[3];
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: sid, type: sid === 'default' ? 'chat' : 'research', status: 'completed', updated_at: NOW } }) });
+    const body: Record<string, unknown> = { session: { id: sid, type: sid === 'default' ? 'chat' : 'research', status: 'completed', updated_at: NOW } };
+    if (sid === SID) body.executions = [{ id: ROOT, agent: 'root', role: 'root', status: 'completed', started_at: NOW, finished_at: NOW }, { id: CHILD, parent_id: ROOT, agent: 'research-agent', role: 'delegated', status: 'completed', started_at: NOW, finished_at: NOW }];
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   });
 }
 
@@ -53,8 +65,9 @@ test('a recall step shows the memories each call returned — a page, an empty p
   const work = page.getByRole('tabpanel', { name: 'Work' });
   const step = work.locator('.step').first();
   await step.locator('button.step-row').first().click(); // expand: the calls list and the outcomes
-  const outcomes = work.locator('.recall-outcome'); // a labelled div (generic role) — located by class; its aria-label names it for AT
-  await expect(outcomes).toHaveCount(2); // the two successful calls, matched by call id; the failure keeps its raw text
+  // consecutive same-tool calls MERGE into one step (c1–c4): two valid pages render, the error and the page-like body stay raw
+  const outcomes = step.locator('.recall-outcome'); // a labelled div (generic role) — located by class; its aria-label names it for AT
+  await expect(outcomes).toHaveCount(2);
   await expect(outcomes.nth(0)).toContainText('2 memories returned by recall');
   await expect(outcomes.nth(0)).toContainText('Uses pnpm as the package manager');
   await expect(outcomes.nth(0)).toContainText('score 0.42');
@@ -62,5 +75,12 @@ test('a recall step shows the memories each call returned — a page, an empty p
   await expect(outcomes.nth(1)).toContainText('no memories matched');
   // the failed outcome is not a returned page: the raw error text stays
   await expect(step).toContainText('error: alaya unavailable');
-  await expect(step).not.toContainText('"items"'); // the valid page is rendered, not dumped as JSON
+  await expect(step).not.toContainText('"score":0.42'); // the valid page is rendered, not dumped as JSON
+  // a page-LIKE body with a string score is not the tool's page: raw text, no invented chips
+  await expect(step).toContainText('"score":"0.9"');
+  // a delegated recall renders under the delegation's child step
+  const delegation = work.locator('.step.delegation').first();
+  await delegation.locator('button.step-row').first().click();
+  await expect(delegation.locator('.children .recall-outcome')).toHaveCount(1);
+  await expect(delegation.locator('.children .recall-outcome')).toContainText('Uses Neovim daily');
 });

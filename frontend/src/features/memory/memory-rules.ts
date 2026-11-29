@@ -84,15 +84,27 @@ export function formatWhen(iso: string | null | undefined, now = Date.now()): st
   return `${Math.round(days / 365)} years ago`;
 }
 
-/** The list the keyboard and screen readers use: one row per neighbour. */
-export type NeighbourRow = { id: string; name: string; verb: string; direction: 'out' | 'in'; confidence: number };
+/** One relationship to a neighbour, as the list and the drawing show it. */
+export type NeighbourRel = { id: string; verb: string; direction: 'out' | 'in'; confidence: number };
+
+/** One NEIGHBOUR (entity): every relationship to it is grouped under the
+ *  row — parallel edges (two verbs to the same entity) never duplicate a
+ *  node or a row (memory-browse G2 P1-5). */
+export type NeighbourRow = { id: string; name: string; rels: NeighbourRel[] };
 
 export function neighbourRows(d: Dossier, anchorId: string, names: Map<string, string>): NeighbourRow[] {
-  const rows: NeighbourRow[] = [];
+  const byId = new Map<string, NeighbourRow>();
   for (const rel of d.neighborhood.relationships) {
-    if (rel.from === anchorId) rows.push({ id: rel.to, name: names.get(rel.to) ?? rel.to, verb: rel.type, direction: 'out', confidence: rel.confidence });
-    else if (rel.to === anchorId) rows.push({ id: rel.from, name: names.get(rel.from) ?? rel.from, verb: rel.type, direction: 'in', confidence: rel.confidence });
+    let other = '';
+    let direction: 'out' | 'in' = 'out';
+    if (rel.from === anchorId) { other = rel.to; direction = 'out'; }
+    else if (rel.to === anchorId) { other = rel.from; direction = 'in'; }
+    else continue; // an edge between two neighbours, not to the anchor
+    const row = byId.get(other) ?? { id: other, name: names.get(other) ?? other, rels: [] };
+    row.rels.push({ id: rel.id, verb: rel.type, direction, confidence: rel.confidence });
+    byId.set(other, row);
   }
+  const rows = [...byId.values()];
   rows.sort((a, b) => a.name.localeCompare(b.name));
   return rows;
 }
@@ -104,8 +116,10 @@ export function entityNames(d: Dossier): Map<string, string> {
   return m;
 }
 
-/** The depth-1 radial layout: the anchor at the centre, neighbours on a ring
- *  sorted by name — stable positions from the ids (never from physics). */
+/** The depth-1 radial layout: the anchor at the centre, one node per
+ *  neighbour on a ring sorted by name — stable positions from the ids
+ *  (never from physics). Parallel edges share a node; the drawing offsets
+ *  their labels along the line. */
 export type Placed = { id: string; x: number; y: number };
 export function radialLayout(anchorId: string, rows: NeighbourRow[], size: number): { anchor: Placed; nodes: Placed[] } {
   const c = size / 2;
@@ -120,7 +134,13 @@ export function radialLayout(anchorId: string, rows: NeighbourRow[], size: numbe
   };
 }
 
-/** The persistent status line: what is centred and how many neighbours. */
+/** A point along the anchor→node line at fraction t (for edge labels). */
+export function along(ax: number, ay: number, bx: number, by: number, t: number): { x: number; y: number } {
+  return { x: ax + (bx - ax) * t, y: ay + (by - ay) * t };
+}
+
+/** The persistent status line: what is centred and how many neighbours
+ *  (entities, not edges). */
 export function statusLine(name: string, typeLabel: string, count: number): string {
   return `Centred on ${name} (${typeLabel}), ${count} ${count === 1 ? 'neighbour' : 'neighbours'}`;
 }
@@ -143,4 +163,9 @@ export function createLatest() {
     next(): number { return ++current; },
     isCurrent(token: number): boolean { return token === current; },
   };
+}
+
+/** A per-instance SVG marker id (two drawings on one page must not share a def). */
+export function markerId(anchorName: string): string {
+  return 'mem-arrow-' + Math.abs(Array.from(anchorName).reduce((h, c) => h * 31 + c.charCodeAt(0), 7)).toString(36);
 }

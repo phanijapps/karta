@@ -5,6 +5,7 @@
   // states: loading, "no memories match" (the one empty state — an empty
   // database is not claimed), daemon unreachable vs an HTTP error, a full
   // page's refine prompt. Read-only.
+  import { untrack } from 'svelte';
   import { createLatest, DEFAULT_FILTERS, RECALL_KINDS, toRecallParams, type SearchFilters } from './memory-rules';
   import { searchMemoryRecords, type RecallHit } from '../../shared/api/client';
   import RecordCard from './RecordCard.svelte';
@@ -20,8 +21,7 @@
   let filters = $state<SearchFilters>({ ...DEFAULT_FILTERS });
   let hits = $state<RecallHit[] | null>(null);
   let loading = $state(false);
-  let error = $state(''); // an HTTP error: the daemon's typed message
-  let unreachable = $state(false); // a transport failure
+  let transport = $state(''); // a failed call's words (unreachable or HTTP); "" when the data is fresh
   let ran = $state(false);
   let tagsText = $state('');
   let debounce: ReturnType<typeof setTimeout> | undefined;
@@ -30,25 +30,29 @@
 
   async function run() {
     const q = filters.query.trim();
-    if (!q) { hits = null; ran = false; error = ''; unreachable = false; return; }
+    if (!q) { hits = null; ran = false; transport = ''; return; }
     controller?.abort();
     controller = new AbortController();
     const token = latest.next();
     loading = true;
-    error = '';
-    unreachable = false;
+    transport = ''; // a failed call's words go here; the last data stays
     const res = await searchMemoryRecords(toRecallParams(filters), controller.signal);
     if (!latest.isCurrent(token) || (!res.ok && res.aborted)) return; // a newer query owns the pane
     loading = false;
     ran = true;
     if (res.ok) {
       hits = res.value.items;
-    } else if (res.error.startsWith('daemon unreachable')) {
-      unreachable = true; // the last data stays
+      onloaded(); // freshness is stamped only for data on screen
     } else {
-      error = res.error;
+      transport = res.error; // shown inline; the previous hits stay
     }
-    onloaded();
+  }
+
+  /** The view's refresh: run now — outside the effect's tracking (run()
+   *  reads the filters synchronously; tracking them would re-run on every
+   *  keystroke and bypass the debounce). */
+  function rerun() {
+    untrack(() => void run());
   }
 
   function schedule() {
@@ -66,8 +70,8 @@
     schedule();
   }
 
-  $effect(() => { revision; void run(); }); // the view's refresh
-  $effect(() => () => controller?.abort()); // unmount cancels
+  $effect(() => { revision; rerun(); }); // the view's refresh
+  $effect(() => () => { controller?.abort(); clearTimeout(debounce); }); // unmount cancels and drops the pending run
 
   const full = $derived(!!hits && hits.length >= filters.limit);
   const activeFilters = $derived([
@@ -108,16 +112,15 @@
     <p class="muted hint">Type to search what Alaya knows. The ranking, filters and lanes are exactly what an agent's <code>memory_recall</code> gets.</p>
   {:else if loading && hits === null}
     <p class="muted" role="status">Searching…</p>
-  {:else if unreachable}
-    <p class="state" role="alert">daemon unreachable — {error} <button class="link" onclick={() => void run()}>retry</button></p>
-  {:else if error}
-    <p class="state" role="alert">{error}</p>
+  {:else if transport && hits === null}
+    <p class="state" role="alert">{transport} <button class="link" onclick={() => void run()}>retry</button></p>
   {:else if ran && hits && hits.length === 0}
     <div class="state" role="status">
       <p>{noMatchMessage}</p>
       <button class="link" onclick={clearFilters}>Clear filters</button>
     </div>
   {:else if hits}
+    {#if transport}<p class="state inline" role="alert">Could not refresh — showing the previous results. {transport} <button class="link" onclick={() => void run()}>retry</button></p>{/if}
     <div class="results" aria-label="Memory records" aria-busy={loading}>
       {#each hits as h (h.record.id)}
         <RecordCard hit={h} onopenSession={sessionKnown(h.record.provenance.session_id ?? '') ? onopenSession : undefined} {oncentre} />
@@ -139,6 +142,7 @@
   .check { display: inline-flex !important; gap: .35rem; align-items: center; margin-right: .7rem; }
   .results { display: grid; gap: .6rem; }
   .state { border: 1px dashed var(--ds-color-border); border-radius: var(--ds-radius-control); padding: .8rem 1rem; margin: 0; color: var(--ds-color-text); background: var(--ds-color-surface); }
+  .state.inline { font-size: .82rem; }
   .state p { margin: 0 0 .3rem; }
   .hint { margin: 0; }
   .refine { margin: 0; font-size: .8rem; }

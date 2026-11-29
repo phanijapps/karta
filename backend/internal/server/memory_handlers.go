@@ -9,9 +9,11 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"zbot/backend/internal/domain"
 	"zbot/backend/internal/server/apigen"
@@ -80,9 +82,14 @@ func (s *Server) SearchMemoryRecords(w http.ResponseWriter, r *http.Request, par
 		return
 	}
 	q := strings.TrimSpace(params.Q)
-	if q == "" || len(q) > 512 {
+	if q == "" || utf8.RuneCountInString(q) > 512 { // characters, as the contract's maxLength says
 		writeError(w, http.StatusBadRequest, string(domain.ErrInvalidInput), "parameter q must be 1–512 characters, not blank")
 		return
+	}
+	for name, v := range map[string]*string{"kinds": params.Kinds, "tags": params.Tags, "subject": params.Subject, "entity_id": params.EntityId} {
+		if !withinLength(name, v, map[string]int{"kinds": 128, "tags": 512, "subject": 128, "entity_id": 128}[name], w) {
+			return
+		}
 	}
 	req := domain.RecallRequest{Query: q, Limit: 10}
 	if params.Kinds != nil && *params.Kinds != "" {
@@ -114,7 +121,7 @@ func (s *Server) SearchMemoryRecords(w http.ResponseWriter, r *http.Request, par
 	}
 	page, err := s.alaya.Recall(r.Context(), req)
 	if err != nil {
-		writeAlayaError(w, err)
+		writeBrowseError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, apigen.RecallHitPage{Items: toWireHits(page.Items)})
@@ -128,7 +135,7 @@ func (s *Server) GetMemoryRecordHistory(w http.ResponseWriter, r *http.Request, 
 	}
 	chain, truncated, found, err := s.alaya.History(r.Context(), string(id))
 	if err != nil {
-		writeAlayaError(w, err)
+		writeBrowseError(w, err)
 		return
 	}
 	if !found {
@@ -147,6 +154,11 @@ func (s *Server) SearchKnowledgeEntities(w http.ResponseWriter, r *http.Request,
 	req := domain.EntitySearchRequest{Limit: 20}
 	if params.Q != nil {
 		req.Prefix = strings.TrimSpace(*params.Q) // blank browses
+	}
+	for name, v := range map[string]*string{"q": params.Q, "type": params.Type, "ontology_type": params.OntologyType} {
+		if !withinLength(name, v, map[string]int{"q": 512, "type": 64, "ontology_type": 64}[name], w) {
+			return
+		}
 	}
 	if params.Type != nil && *params.Type != "" {
 		if !domain.EntityType(*params.Type).Valid() || !domain.EntityType(*params.Type).IsRoot() {
@@ -167,7 +179,7 @@ func (s *Server) SearchKnowledgeEntities(w http.ResponseWriter, r *http.Request,
 	}
 	page, err := s.alaya.FindEntities(r.Context(), req)
 	if err != nil {
-		writeAlayaError(w, err)
+		writeBrowseError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, apigen.EntityPage{Items: toWireEntities(page.Items)})
@@ -198,7 +210,7 @@ func (s *Server) GetKnowledgeEntity(w http.ResponseWriter, r *http.Request, id a
 	}
 	d, err := s.alaya.About(r.Context(), req)
 	if err != nil {
-		writeAlayaError(w, err)
+		writeBrowseError(w, err)
 		return
 	}
 	if d.Entity == nil || d.Entity.ID != string(id) {
@@ -206,6 +218,38 @@ func (s *Server) GetKnowledgeEntity(w http.ResponseWriter, r *http.Request, id a
 		return
 	}
 	writeJSON(w, http.StatusOK, toWireDossier(d))
+}
+
+// writeBrowseError maps an alaya error for the browse routes: the
+// operator's own validation words (invalid input, not found) pass through;
+// everything else — unavailable, a conflict, a typed error that wraps a
+// driver's detail, an untyped error — answers a FIXED message, never the
+// driver's words (memory-browse G2 P1-2). The older knowledge routes keep
+// their own mapper.
+func writeBrowseError(w http.ResponseWriter, err error) {
+	var ce *domain.AlayaError
+	if !errors.As(err, &ce) {
+		writeError(w, http.StatusInternalServerError, "internal", "internal error")
+		return
+	}
+	switch ce.Code {
+	case domain.ErrNotFound:
+		writeError(w, http.StatusNotFound, string(ce.Code), ce.Error())
+	case domain.ErrInvalidInput:
+		writeError(w, http.StatusBadRequest, string(ce.Code), ce.Error())
+	default:
+		writeError(w, http.StatusServiceUnavailable, string(ce.Code), "memory is unavailable")
+	}
+}
+
+// withinLength enforces a parameter's documented maxLength in characters
+// (an absent parameter is fine).
+func withinLength(name string, v *string, max int, w http.ResponseWriter) bool {
+	if v == nil || utf8.RuneCountInString(*v) <= max {
+		return true
+	}
+	writeError(w, http.StatusBadRequest, string(domain.ErrInvalidInput), fmt.Sprintf("parameter %s must be at most %d characters", name, max))
+	return false
 }
 
 func splitCSV(s string) []string {
@@ -309,16 +353,8 @@ func toWireEntities(ents []domain.Entity) []apigen.Entity {
 }
 
 func toWireRelationship(rel domain.Relationship) apigen.Relationship {
-	out := apigen.Relationship{Id: rel.ID, From: rel.From, To: rel.To, Type: rel.Type, Confidence: rel.Confidence}
-	if rel.Provenance.Source != "" {
-		p := toWireProvenance(rel.Provenance)
-		out.Provenance = &p
-	}
-	if !rel.CreatedAt.IsZero() {
-		t := rel.CreatedAt
-		out.CreatedAt = &t
-	}
-	return out
+	return apigen.Relationship{Id: rel.ID, From: rel.From, To: rel.To, Type: rel.Type, Confidence: rel.Confidence,
+		Provenance: toWireProvenance(rel.Provenance), CreatedAt: rel.CreatedAt}
 }
 
 func toWireDossier(d domain.Dossier) apigen.Dossier {
@@ -329,13 +365,8 @@ func toWireDossier(d domain.Dossier) apigen.Dossier {
 	for _, e := range d.Neighborhood.Edges {
 		out.Neighborhood.Relationships = append(out.Neighborhood.Relationships, toWireRelationship(e))
 	}
-	if d.Entity != nil {
-		e := toWireEntity(*d.Entity)
-		out.Entity = &e
-	}
-	if d.Subject != nil {
-		s := *d.Subject
-		out.Subject = &s
+	if d.Entity != nil { // the handler 404s on a nil anchor before reaching here
+		out.Entity = toWireEntity(*d.Entity)
 	}
 	out.Records.Items = toWireRecords(d.Records.Items)
 	return out

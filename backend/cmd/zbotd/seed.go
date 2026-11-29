@@ -10,7 +10,9 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"time"
@@ -28,7 +30,15 @@ type seedSession struct {
 	Observations  []domain.Observation `json:"observations"`
 	Entities      []seedEntity         `json:"entities"`
 	Relationships []seedRelationship   `json:"relationships"`
-	CreatedAt     *time.Time           `json:"created_at,omitempty"`
+	// Revisions correct a record of this session by its content, through the
+	// real Revise path — so the fixture has a revision chain to browse.
+	Revisions []seedRevision `json:"revisions,omitempty"`
+	CreatedAt *time.Time     `json:"created_at,omitempty"`
+}
+
+type seedRevision struct {
+	Of      string `json:"of"` // the content of the record being corrected
+	Content string `json:"content"`
 }
 
 type seedEntity struct {
@@ -43,13 +53,26 @@ type seedRelationship struct {
 	Type string `json:"type"`
 }
 
-// seedMemory writes the seed and returns nil (the caller exits 0). It
-// refuses a home whose alaya database already has records — a seed is
-// for a fresh fixture home, never an operator's.
-func seedMemory(ctx context.Context, sys *alaya.System, alayaDir, file string) error {
-	if entries, err := os.ReadDir(filepath.Join(alayaDir, "db")); err == nil && len(entries) > 0 { // alaya's database is the db/ directory
-		return fmt.Errorf("--seed-memory: %s already has an alaya database (the seed is for a fresh fixture home)", alayaDir)
+// seedTargetFresh refuses a data directory that already holds an alaya
+// database (alaya's database is the db/ directory) — checked BEFORE the
+// database is opened, so nothing is migrated by a refused seed. It fails
+// closed on an unexpected filesystem error.
+func seedTargetFresh(dataDir string) error {
+	db := filepath.Join(dataDir, "db")
+	entries, err := os.ReadDir(db)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil // fresh
+	case err != nil:
+		return fmt.Errorf("--seed-memory: %s: %w (refusing to seed)", db, err)
+	case len(entries) > 0:
+		return fmt.Errorf("--seed-memory: %s already holds an alaya database (the seed is for a fresh fixture home)", db)
 	}
+	return nil // an empty db/ directory is fresh too
+}
+
+// seedMemory writes the seed and returns nil (the caller exits 0).
+func seedMemory(ctx context.Context, sys *alaya.System, alayaDir, file string) error {
 	raw, err := os.ReadFile(file)
 	if err != nil {
 		return fmt.Errorf("--seed-memory: %w", err)
@@ -73,6 +96,29 @@ func seedMemory(ctx context.Context, sys *alaya.System, alayaDir, file string) e
 		if _, err := sys.ApplyDistillation(ctx, s.ID, x, host); err != nil {
 			return fmt.Errorf("--seed-memory: session %s: %w", s.ID, err)
 		}
+		for _, rev := range s.Revisions {
+			id, found := seedRecordByContent(ctx, sys, rev.Of)
+			if !found {
+				return fmt.Errorf("--seed-memory: session %s: no record with content %q to revise", s.ID, rev.Of)
+			}
+			if _, err := sys.Revise(ctx, domain.ReviseRequest{Supersedes: id, Content: rev.Content}, host); err != nil {
+				return fmt.Errorf("--seed-memory: session %s: revise %q: %w", s.ID, rev.Of, err)
+			}
+		}
 	}
 	return nil
+}
+
+// seedRecordByContent finds an active record by its exact content (the newest).
+func seedRecordByContent(ctx context.Context, sys *alaya.System, content string) (string, bool) {
+	page, err := sys.History(ctx, domain.HistoryRequest{NewestFirst: true, Limit: 100})
+	if err != nil {
+		return "", false
+	}
+	for _, r := range page.Items {
+		if r.Content == content && r.Status == domain.MemoryStatusActive {
+			return r.ID, true
+		}
+	}
+	return "", false
 }

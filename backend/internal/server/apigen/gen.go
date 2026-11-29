@@ -712,6 +712,7 @@ func (e MemoryKind) Valid() bool {
 const (
 	MemoryProvenanceSourceAgent     MemoryProvenanceSource = "agent"
 	MemoryProvenanceSourceDistiller MemoryProvenanceSource = "distiller"
+	MemoryProvenanceSourceUser      MemoryProvenanceSource = "user"
 )
 
 // Valid indicates whether the value is a known member of the MemoryProvenanceSource enum.
@@ -720,6 +721,8 @@ func (e MemoryProvenanceSource) Valid() bool {
 	case MemoryProvenanceSourceAgent:
 		return true
 	case MemoryProvenanceSourceDistiller:
+		return true
+	case MemoryProvenanceSourceUser:
 		return true
 	default:
 		return false
@@ -1992,12 +1995,11 @@ type DistillationSettings struct {
 
 // Dossier defines model for Dossier.
 type Dossier struct {
-	Entity       *Entity  `json:"entity,omitempty"`
+	Entity       Entity   `json:"entity"`
 	Neighborhood Subgraph `json:"neighborhood"`
 	Records      struct {
 		Items []MemoryRecord `json:"items"`
 	} `json:"records"`
-	Subject *string `json:"subject,omitempty"`
 }
 
 // Entity defines model for Entity.
@@ -2793,13 +2795,13 @@ type RegistryLoadErrorKind string
 
 // Relationship defines model for Relationship.
 type Relationship struct {
-	Confidence float64           `json:"confidence"`
-	CreatedAt  *time.Time        `json:"created_at,omitempty"`
-	From       string            `json:"from"`
-	Id         string            `json:"id"`
-	Provenance *MemoryProvenance `json:"provenance,omitempty"`
-	To         string            `json:"to"`
-	Type       string            `json:"type"`
+	Confidence float64          `json:"confidence"`
+	CreatedAt  time.Time        `json:"created_at"`
+	From       string           `json:"from"`
+	Id         string           `json:"id"`
+	Provenance MemoryProvenance `json:"provenance"`
+	To         string           `json:"to"`
+	Type       string           `json:"type"`
 }
 
 // ReplayDone defines model for ReplayDone.

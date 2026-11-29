@@ -1,4 +1,5 @@
 import { test, expect, type Page } from './helpers';
+import AxeBuilder from '@axe-core/playwright';
 
 // The memory browse surface over the contract (memory-browse;
 // @scenario:memory.search and @scenario:knowledge.entities for the web
@@ -19,6 +20,7 @@ const HIT2 = { record: record({ id: 'mem_2', kind: 'preference', content: 'Prefe
 const PNPM = { id: 'ent_1', type: 'tool', ontology_type: 'tool', name: 'pnpm', normalized_name: 'pnpm', aliases: ['pnpm'], confidence: 0.7, mention_count: 3 };
 const ACME = { id: 'ent_3', type: 'organization', name: 'Acme', normalized_name: 'acme', confidence: 0.7, mention_count: 1 };
 const USES = { id: 'r1', from: 'ent_3', to: 'ent_1', type: 'uses', confidence: 0.9, provenance: { source: 'distiller' } };
+const SPONSORS = { id: 'r2', from: 'ent_3', to: 'ent_1', type: 'sponsors', confidence: 0.5, provenance: { source: 'distiller' } }; // a parallel edge: two verbs, one neighbour
 
 function dossier(entity: Record<string, unknown>, entities: Record<string, unknown>[], relationships: Record<string, unknown>[], records: Record<string, unknown>[] = []) {
   return { entity, records: { items: records }, neighborhood: { entities, relationships } };
@@ -51,7 +53,7 @@ export async function mockDaemon(page: Page, opts: { health?: 'on' | 'off' | 'do
     const items = u.searchParams.get('type') === 'other' ? [] : (u.searchParams.get('q') ?? '').startsWith('ac') ? [ACME] : [PNPM, ACME];
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items }) });
   });
-  await page.route((url) => url.pathname === '/api/knowledge/entities/ent_1', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(dossier(PNPM, [PNPM, ACME], [USES], [record()])) }));
+  await page.route((url) => url.pathname === '/api/knowledge/entities/ent_1', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(dossier(PNPM, [PNPM, ACME], [USES, SPONSORS], [record()])) }));
   await page.route((url) => url.pathname === '/api/knowledge/entities/ent_3', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(dossier(ACME, [PNPM, ACME], [USES])) }));
   await page.route((url) => url.pathname === '/api/knowledge/entities/ent_nope', (route) => route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'not_found', message: 'entity ent_nope does not exist' }) }));
 }
@@ -118,8 +120,11 @@ test('@scenario:knowledge.entities the Graph pane browses, filters by root, cent
   await expect(view.getByRole('heading', { name: 'pnpm', exact: true })).toBeVisible();
   await expect(view.getByText('Centred on pnpm (tool), 1 neighbour')).toBeVisible();
   const neighbours = view.getByRole('list', { name: 'Neighbours' });
-  await expect(neighbours.getByRole('button')).toHaveCount(1);
+  await expect(neighbours.getByRole('button')).toHaveCount(1); // ONE neighbour row: both verbs grouped under Acme
   await expect(neighbours).toContainText('Acme');
+  await expect(neighbours).toContainText('uses, sponsors');
+  await expect(view.locator('svg.neighbourhood .node')).toHaveCount(1); // one node per entity
+  await expect(view.locator('svg.neighbourhood .edge')).toHaveCount(2); // one edge per relationship
   await expect(view.getByRole('region', { name: 'Records referencing pnpm' })).toContainText('Uses pnpm as the package manager');
   // keyboard only: ↓ into the list, Enter opens Acme (re-centres, focus follows), Backspace goes back
   await page.keyboard.press('ArrowDown');
@@ -132,6 +137,10 @@ test('@scenario:knowledge.entities the Graph pane browses, filters by root, cent
   await expect(view.getByRole('heading', { name: 'pnpm', exact: true })).toBeVisible();
   // the SVG mirrors the list and is hidden from assistive technology
   await expect(view.locator('svg.neighbourhood[data-anchor="pnpm"]')).toHaveAttribute('aria-hidden', 'true');
+  // back at the root: the listing returns and takes focus
+  await view.getByRole('button', { name: '← all entities' }).click();
+  await expect(view.getByRole('list', { name: 'Entities' })).toBeVisible();
+  await expect(view.getByRole('searchbox', { name: 'Prefix' })).toBeFocused();
 });
 
 test('@scenario:knowledge.entities a record\'s entity chip centres the Graph pane on it', async ({ page }) => {
@@ -162,6 +171,21 @@ test('the Memory view states are explicit: no match, daemon unreachable, an HTTP
   await page.getByRole('searchbox', { name: 'Query' }).fill('package manager');
   await expect(view.getByRole('alert')).toContainText('daemon unreachable');
   await expect(view.getByRole('button', { name: 'retry' })).toBeVisible();
+  // a health answer WITHOUT an embeddings status is unknown too — never "off"
+  await page.unrouteAll({ behavior: 'wait' });
+  await mockDaemon(page);
+  await page.route((url) => url.pathname === '/healthz', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ service: 'zbotd', status: 'ok', version: 'test' }) }));
+  view = await openMemory(page);
+  await expect(view.getByTestId('recall-state')).toHaveText('semantic recall: unknown');
+  // a failed refresh keeps the previous results and says so; the stamp did not move
+  await page.getByRole('searchbox', { name: 'Query' }).fill('package manager');
+  await expect(view.getByRole('article')).toHaveCount(2);
+  const stamp = await view.getByTestId('as-of').innerText();
+  await page.route((url) => url.pathname === '/api/memory/records', (route) => route.abort('failed'));
+  await view.getByRole('button', { name: 'Refresh' }).click();
+  await expect(view.getByRole('alert')).toContainText('Could not refresh — showing the previous results');
+  await expect(view.getByRole('article')).toHaveCount(2);
+  await expect(view.getByTestId('as-of')).toHaveText(stamp);
 
   await page.unrouteAll({ behavior: 'wait' });
   await mockDaemon(page, { records: 'error' });
@@ -183,7 +207,16 @@ test('a stale answer never renders: the newer query owns the pane', async ({ pag
     if (calls === 1) { await first; } // the slow earlier answer
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [{ ...HIT, record: record({ id: `mem_${q}`, content: `result for ${q}` }) }] }) });
   });
+  let firstStarted: () => void = () => {};
+  const started = new Promise<void>((r) => { firstStarted = r; });
+  await page.route((url) => url.pathname === '/api/memory/records', async (route) => {
+    calls += 1;
+    const q = new URL(route.request().url()).searchParams.get('q') ?? '';
+    if (calls === 1) { firstStarted(); await first; } // the slow earlier answer — started, held
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [{ ...HIT, record: record({ id: `mem_${q}`, content: `result for ${q}` }) }] }) });
+  });
   await page.getByRole('searchbox', { name: 'Query' }).fill('pack');
+  await started; // the first request is in flight before the second exists
   await page.getByRole('searchbox', { name: 'Query' }).fill('package');
   await expect(view.getByRole('article')).toContainText('result for package');
   releaseFirst();
@@ -203,4 +236,33 @@ test('the Memory row works in the rail and in the drawer, and marks itself curre
   await page.getByRole('button', { name: 'Toggle left sidebar' }).click();
   await page.getByRole('button', { name: /Tooling notes/ }).click();
   await expect(page.getByRole('region', { name: 'Memory' })).toHaveCount(0);
+});
+
+test('the Memory view opens from the drawer on a narrow viewport', async ({ page }) => {
+  await mockDaemon(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Toggle left sidebar' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Workspace navigation' });
+  await drawer.getByRole('button', { name: 'Memory', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Memory' })).toBeVisible();
+  await expect(drawer).toHaveCount(0); // the drawer closed on navigation
+});
+
+test('the Memory view passes axe (both panes, centred) in light and dark', async ({ page }) => {
+  await mockDaemon(page);
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    let view = await openMemory(page);
+    await page.getByRole('searchbox', { name: 'Query' }).fill('package manager');
+    await expect(view.getByRole('article')).toHaveCount(2);
+    let audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+    expect(audit.violations.map((v) => v.id), scheme + ' search').toEqual([]);
+    await view.getByRole('tab', { name: 'Graph' }).click();
+    await view.getByRole('list', { name: 'Entities' }).getByRole('button', { name: /pnpm/ }).click();
+    await expect(view.getByRole('heading', { name: 'pnpm', exact: true })).toBeVisible();
+    audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+    expect(audit.violations.map((v) => v.id), scheme + ' graph').toEqual([]);
+    await page.goto('/');
+  }
 });

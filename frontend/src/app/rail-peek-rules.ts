@@ -16,9 +16,9 @@ export const PEEK = {
   /** Hang the peek from the icon unless at least this much room remains below
    *  its bottom edge. Measured (768×480): the rail's footer block (Wards ·
    *  Memory · Schedules · Settings) leaves ≈221 px under the lowest visible
-   *  icon (≈181 before the Memory row, memory-browse) — the peek needs more
-   *  than that, so the lowest icon(s) still flip it up to the full viewport
-   *  height; the reducer's unit table pins the 200 boundary itself. */
+   *  icon (≈181 before the Memory row, memory-browse) — at or above this
+   *  threshold, so the lowest icon HANGS there now; the flip-up branch is
+   *  the reducer unit table's. */
   minUsableHeight: 200,
   /** The flyout's width: the expanded sidebar's default. */
   width: LEFT.default,

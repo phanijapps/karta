@@ -62,16 +62,24 @@ const dossier: Dossier = {
   neighborhood: {
     entities: [anchor, vim, acme],
     relationships: [
-      { id: 'r1', from: 'ent_1', to: 'ent_2', type: 'similar_to', confidence: 0.5 },
-      { id: 'r2', from: 'ent_3', to: 'ent_1', type: 'uses', confidence: 0.9 },
+      { id: 'r1', from: 'ent_1', to: 'ent_2', type: 'similar_to', confidence: 0.5, provenance: { source: 'distiller' }, created_at: '2026-11-30T12:00:00Z' },
+      { id: 'r2', from: 'ent_3', to: 'ent_1', type: 'uses', confidence: 0.9, provenance: { source: 'distiller' }, created_at: '2026-11-30T12:00:00Z' },
     ],
   },
 };
 
-test('the neighbour list is sorted by name with the verb and direction', () => {
+test('the neighbour list groups parallel edges under one neighbour, sorted by name, with verb and direction', () => {
   const names = new Map(dossier.neighborhood.entities.map((e) => [e.id, e.name]));
   const rows = neighbourRows(dossier, 'ent_1', names);
-  assert.deepEqual(rows.map((r) => [r.name, r.verb, r.direction]), [['Acme', 'uses', 'in'], ['Vim', 'similar_to', 'out']]);
+  assert.deepEqual(rows.map((r) => [r.name, r.rels.map((x) => [x.verb, x.direction])]), [['Acme', [['uses', 'in']]], ['Vim', [['similar_to', 'out']]]]);
+  // two verbs to the same neighbour: ONE row, ONE node, two relationships
+  const parallel = { ...dossier, neighborhood: { entities: dossier.neighborhood.entities, relationships: [...dossier.neighborhood.relationships, { id: 'r3', from: 'ent_1', to: 'ent_2', type: 'forked_from', confidence: 0.6, provenance: { source: 'distiller' as const }, created_at: '2026-11-30T12:00:00Z' }] } };
+  const pr = neighbourRows(parallel, 'ent_1', names);
+  assert.equal(pr.length, 2);
+  assert.deepEqual(pr.find((r) => r.id === 'ent_2')?.rels.map((x) => x.verb), ['similar_to', 'forked_from']);
+  // an edge between two NEIGHBOURS (not to the anchor) is not a neighbour row
+  const side = { ...dossier, neighborhood: { entities: dossier.neighborhood.entities, relationships: [{ id: 'r9', from: 'ent_2', to: 'ent_3', type: 'knows', confidence: 0.5, provenance: { source: 'distiller' as const }, created_at: '2026-11-30T12:00:00Z' }] } };
+  assert.deepEqual(neighbourRows(side, 'ent_1', names), []);
 });
 
 test('the radial layout is stable and inside the canvas', () => {

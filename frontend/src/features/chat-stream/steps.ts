@@ -368,6 +368,14 @@ export function openDelegationTracker() {
  * and the raw text stays.
  */
 export type ReturnedHit = { id: string; content: string; score: number; lanes: string[] };
+const LANES = new Set(['keyword', 'vector', 'graph']);
+/**
+ * Strict: anything that does not look EXACTLY like the tool's page — a
+ * missing or non-numeric score, lanes that are not the known lane names,
+ * a duplicate record id, a record without id and content — returns null,
+ * so the raw text stays and no "evidence" is invented (memory-browse
+ * G2 P1-8).
+ */
 export function parseRecallOutcome(output: string): { hits: ReturnedHit[] } | null {
   let v: unknown;
   try {
@@ -375,15 +383,25 @@ export function parseRecallOutcome(output: string): { hits: ReturnedHit[] } | nu
   } catch {
     return null;
   }
-  if (v === null || typeof v !== 'object' || !('items' in v) || !Array.isArray((v as { items: unknown }).items)) return null;
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return null;
+  const items = (v as { items?: unknown }).items;
+  if (!Array.isArray(items)) return null;
   const hits: ReturnedHit[] = [];
-  for (const h of (v as { items: unknown[] }).items) {
+  const seen = new Set<string>();
+  for (const h of items) {
     if (h === null || typeof h !== 'object') return null;
-    const rec = (h as { record?: { id?: unknown; content?: unknown } }).record;
-    if (!rec || typeof rec.id !== 'string' || typeof rec.content !== 'string') return null;
+    const rec = (h as { record?: unknown }).record;
+    if (rec === null || typeof rec !== 'object') return null;
+    const id = (rec as { id?: unknown }).id;
+    const content = (rec as { content?: unknown }).content;
+    if (typeof id !== 'string' || typeof content !== 'string') return null;
     const score = (h as { score?: unknown }).score;
+    if (typeof score !== 'number' || !Number.isFinite(score)) return null;
     const lanes = (h as { lanes?: unknown }).lanes;
-    hits.push({ id: rec.id, content: rec.content, score: typeof score === 'number' ? score : 0, lanes: Array.isArray(lanes) ? lanes.filter((l): l is string => typeof l === 'string') : [] });
+    if (!Array.isArray(lanes) || !lanes.every((l): l is string => typeof l === 'string' && LANES.has(l))) return null;
+    if (seen.has(id)) return null;
+    seen.add(id);
+    hits.push({ id, content, score, lanes: lanes as string[] });
   }
   return { hits };
 }

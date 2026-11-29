@@ -167,6 +167,12 @@
                   {#if count(child) > 1}<span class="count">{count(child)} calls</span>{/if}
                   {#if ch}<span class="hint" class:err={ch.includes('error')}>{ch}</span>{/if}
                 </div>
+                {#if child.tool === 'memory_recall'}
+                  <!-- A delegated recall's outcomes render like a root one's (memory-browse G2 P1-8). -->
+                  {#each child.outcomes as o (o.callId)}
+                    {#if !o.isError && parseRecallOutcome(o.output)}<RecallOutcome hits={parseRecallOutcome(o.output)!.hits} />{/if}
+                  {/each}
+                {/if}
               {/each}
             </div>
           {/if}

@@ -2302,12 +2302,12 @@ export interface components {
         MemoryStatus: "active" | "superseded";
         MemoryProvenance: {
             /** @enum {string} */
-            source: "agent" | "distiller";
+            source: "agent" | "user" | "distiller";
             session_id?: string;
             execution_id?: string;
             agent_id?: string;
             /** Format: int64 */
-            message_seq?: number | null;
+            message_seq?: number;
         };
         MemoryRecord: {
             id: string;
@@ -2325,7 +2325,7 @@ export interface components {
             /** Format: int64 */
             mention_count: number;
             /** Format: date-time */
-            last_confirmed_at?: string | null;
+            last_confirmed_at?: string;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -2361,7 +2361,7 @@ export interface components {
             /** Format: int64 */
             mention_count: number;
             /** Format: date-time */
-            last_mentioned_at?: string | null;
+            last_mentioned_at?: string;
         };
         EntityPage: {
             items: components["schemas"]["Entity"][];
@@ -2373,17 +2373,16 @@ export interface components {
             type: string;
             /** Format: double */
             confidence: number;
-            provenance?: components["schemas"]["MemoryProvenance"];
+            provenance: components["schemas"]["MemoryProvenance"];
             /** Format: date-time */
-            created_at?: string | null;
+            created_at: string;
         };
         Subgraph: {
             entities: components["schemas"]["Entity"][];
             relationships: components["schemas"]["Relationship"][];
         };
         Dossier: {
-            entity?: components["schemas"]["Entity"];
-            subject?: string | null;
+            entity: components["schemas"]["Entity"];
             records: {
                 items: components["schemas"]["MemoryRecord"][];
             };
@@ -2501,7 +2500,10 @@ export interface components {
         SkillName: components["schemas"]["Id"];
     };
     requestBodies: never;
-    headers: never;
+    headers: {
+        /** @description Never cached. */
+        NoStore: "no-store";
+    };
     pathItems: never;
 }
 export type $defs = Record<string, never>;
@@ -2575,6 +2577,7 @@ export interface operations {
                     "application/json": components["schemas"]["KnowledgeTypeDetail"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -2651,6 +2654,8 @@ export interface operations {
             /** @description Ranked hits (possibly empty). */
             200: {
                 headers: {
+                    /** @description The browse routes are never cached. */
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -2659,6 +2664,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             403: components["responses"]["LoopbackOnly"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];
         };
     };
@@ -2677,6 +2683,8 @@ export interface operations {
             /** @description The chain. */
             200: {
                 headers: {
+                    /** @description The browse routes are never cached. */
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -2686,6 +2694,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             403: components["responses"]["LoopbackOnly"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];
         };
     };
@@ -2708,6 +2717,8 @@ export interface operations {
             /** @description Entities (possibly empty). */
             200: {
                 headers: {
+                    /** @description The browse routes are never cached. */
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -2716,6 +2727,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             403: components["responses"]["LoopbackOnly"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];
         };
     };
@@ -2737,6 +2749,8 @@ export interface operations {
             /** @description The dossier. */
             200: {
                 headers: {
+                    /** @description The browse routes are never cached. */
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -2746,6 +2760,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             403: components["responses"]["LoopbackOnly"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];
         };
     };
@@ -2859,6 +2874,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["ProviderMutationFailure"];
         };
@@ -2915,6 +2931,7 @@ export interface operations {
                     "application/json": components["schemas"]["ModelList"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
             502: components["responses"]["ProviderFailure"];
         };
@@ -3004,6 +3021,7 @@ export interface operations {
                     "application/json": components["schemas"]["Schedule"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -3055,6 +3073,7 @@ export interface operations {
                     "application/json": components["schemas"]["ScheduleDeleted"];
                 };
             };
+            400: components["responses"]["BadRequest"];
         };
     };
     listAgents: {
@@ -3135,6 +3154,7 @@ export interface operations {
                     "application/json": components["schemas"]["Ward"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
             /** @description Vault I/O failure (indexed mid-scan, permissions). */
             500: {
@@ -3185,6 +3205,7 @@ export interface operations {
                     "application/json": components["schemas"]["Session"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
             /** @description The ward vault is not wired (daemon wiring failure). */
             503: {
@@ -3767,6 +3788,7 @@ export interface operations {
                     "application/json": components["schemas"]["ModelList"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
             502: components["responses"]["ProviderFailure"];
         };
@@ -3864,6 +3886,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -4109,6 +4132,7 @@ export interface operations {
                     "application/json": components["schemas"]["Session"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -4132,6 +4156,7 @@ export interface operations {
                     "application/json": components["schemas"]["SessionState"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -4153,6 +4178,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
             /** @description The default chat session has no ward binding. */
             409: {
@@ -4185,6 +4211,7 @@ export interface operations {
                     "application/json": components["schemas"]["Session"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -4212,6 +4239,7 @@ export interface operations {
                     "application/json": components["schemas"]["Session"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
         };
@@ -4249,6 +4277,7 @@ export interface operations {
                     };
                 };
             };
+            400: components["responses"]["BadRequest"];
             /** @description The session has no active run to extend. */
             409: {
                 headers: {
@@ -4280,6 +4309,7 @@ export interface operations {
                     "text/event-stream": components["schemas"]["TimelineEvent"] | components["schemas"]["ReplayDone"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
         };
     };

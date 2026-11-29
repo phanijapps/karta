@@ -3,9 +3,12 @@
   // included — or a precise type expanded to its descendants) and a centred
   // view: the anchor, its depth-1 neighbourhood (drawing + list), the
   // records referencing it, a breadcrumb with back. The list is the
-  // keyboard surface: ↑/↓ move, Enter opens, Backspace/Alt+← goes back; a
-  // persistent status line names the centre. Read-only.
-  import { entityNames, neighbourRows, statusLine, typeLabel, type Entity, type NeighbourRow, type Dossier } from './memory-rules';
+  // keyboard surface: ↑/↓ move, Enter opens, Backspace/Alt+← goes back (at
+  // the root, back to the listing); a persistent status line names the
+  // centre. Every async path carries a captured signal and a latest check;
+  // refresh re-runs what is on screen. Read-only.
+  import { createLatest, entityNames, neighbourRows, statusLine, typeLabel, type Entity, type NeighbourRow, type Dossier } from './memory-rules';
+  import { untrack } from 'svelte';
   import { getKnowledgeEntity, searchKnowledgeEntities, type MemoryRecord } from '../../shared/api/client';
   import Neighbourhood from './Neighbourhood.svelte';
 
@@ -13,11 +16,13 @@
 
   // the seven coarse roots (domain.EntityRoots' canonical order); an empty value browses any
   const ROOTS = ['', 'person', 'project', 'tool', 'organization', 'place', 'concept', 'other'];
+  const BROWSE_LIMIT = 24;
 
   let query = $state('');
   let root = $state('');
   let precise = $state('');
-  let listing = $state<Entity[]>([]);
+  let listing = $state<Entity[] | null>(null);
+  let listingLoading = $state(false);
   let listingError = $state('');
   let centreId = $state<string | null>(null);
   let dossier = $state<Dossier | null>(null);
@@ -27,23 +32,33 @@
   let cursor = $state(-1);
   let listEls: HTMLButtonElement[] = [];
   let headerEl = $state<HTMLElement>();
+  let searchEl = $state<HTMLInputElement>();
   let listController: AbortController | undefined;
   let centreController: AbortController | undefined;
+  const listLatest = createLatest();
+  const centreLatest = createLatest();
 
   async function browse() {
     listController?.abort();
     listController = new AbortController();
+    const token = listLatest.next();
+    listingLoading = true;
     listingError = '';
-    const res = await searchKnowledgeEntities({ q: query.trim() || undefined, type: root || undefined, ontology_type: precise.trim() || undefined, limit: 24 }, listController.signal);
-    if (!res.ok && res.aborted) return;
-    if (res.ok) listing = res.value.items;
-    else listingError = res.error;
-    onloaded();
+    const res = await searchKnowledgeEntities({ q: query.trim() || undefined, type: root || undefined, ontology_type: precise.trim() || undefined, limit: BROWSE_LIMIT }, listController.signal);
+    if (!listLatest.isCurrent(token) || (!res.ok && res.aborted)) return;
+    listingLoading = false;
+    if (res.ok) {
+      listing = res.value.items;
+      onloaded();
+    } else {
+      listingError = res.error; // the last listing stays
+    }
   }
 
   async function centre(id: string, push = true) {
     centreController?.abort();
     centreController = new AbortController();
+    const token = centreLatest.next();
     if (push) { // the visited stack INCLUDING the current (its name fills in once loaded)
       history = [...history.slice(0, cursor + 1), { id, name: id }];
       cursor = history.length - 1;
@@ -52,37 +67,45 @@
     centreState = 'loading';
     dossier = null;
     const res = await getKnowledgeEntity(id, { depth: 1, limit: 24 }, centreController.signal);
-    if (!res.ok && res.aborted) return;
+    if (!centreLatest.isCurrent(token) || (!res.ok && res.aborted)) return;
     if (res.ok) {
       dossier = res.value;
       rows = res.value.entity ? neighbourRows(res.value, res.value.entity.id, entityNames(res.value)) : [];
       if (res.value.entity && history[cursor]?.id === id) history[cursor] = { id, name: res.value.entity.name };
       centreState = 'loaded';
+      onloaded();
       queueMicrotask(() => headerEl?.focus());
     } else {
       centreState = res.error.includes('does not exist') ? 'notfound' : 'failed';
       listingError = res.error;
     }
-    onloaded();
   }
 
+  /** Back: to the previous centre; at the root, to the listing. */
   function back() {
-    if (cursor <= 0) return;
-    cursor -= 1;
-    void centre(history[cursor].id, false); // back never pushes
-  }
-
-  function forward(id: string) {
-    void centre(id, true);
+    if (cursor > 0) {
+      cursor -= 1;
+      void centre(history[cursor].id, false);
+      return;
+    }
+    if (cursor === 0) {
+      centreController?.abort();
+      centreId = null;
+      centreState = 'idle';
+      dossier = null;
+      history = [];
+      cursor = -1;
+      queueMicrotask(() => searchEl?.focus());
+    }
   }
 
   /** Called by the view when a record's entity chip is activated: a name
    *  resolves through prefix search; an id centres directly. */
   export async function centreOn(ref: string) {
     if (ref.startsWith('ent_')) { void centre(ref); return; }
-    const res = await searchKnowledgeEntities({ q: ref, limit: 1 });
+    const res = await searchKnowledgeEntities({ q: ref, limit: 1 }, centreController?.signal);
     if (res.ok && res.value.items[0]) void centre(res.value.items[0].id);
-    else { query = ref; await browse(); }
+    else if (!res.ok && !res.aborted) { query = ref; void browse(); }
   }
 
   function onListKey(event: KeyboardEvent, index: number) {
@@ -92,19 +115,28 @@
       listEls[next]?.focus();
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      void forward(rows[index].id);
+      void centre(rows[index].id);
     } else if (event.key === 'Backspace' || (event.altKey && event.key === 'ArrowLeft')) {
       event.preventDefault();
       back();
     }
   }
 
+  // The header's shortcuts act only when the header ITSELF is the target —
+  // a button inside it keeps its own Enter/Space.
   function onHeaderKey(event: KeyboardEvent) {
+    if (event.target !== event.currentTarget) return;
     if (event.key === 'Backspace' || (event.altKey && event.key === 'ArrowLeft')) { event.preventDefault(); back(); }
     else if (event.key === 'ArrowDown' || event.key === 'Enter') { event.preventDefault(); listEls[0]?.focus(); }
   }
 
-  $effect(() => { revision; void browse(); });
+  $effect(() => {
+    revision;
+    untrack(() => { // the refresh re-runs what is on screen: the listing, or the dossier in place
+      if (centreId) void centre(centreId, false);
+      else void browse();
+    });
+  });
   $effect(() => () => { listController?.abort(); centreController?.abort(); });
 
   const listingMessage = $derived.by(() => {
@@ -113,33 +145,41 @@
   });
   const header = $derived(dossier?.entity ? { name: dossier.entity.name, type: typeLabel(dossier.entity), aliases: dossier.entity.aliases ?? [], mentions: dossier.entity.mention_count } : null);
   const records = $derived<MemoryRecord[]>(dossier?.records.items ?? []);
+  const backLabel = $derived(cursor > 0 ? '← back' : '← all entities');
 </script>
 
 <div class="pane">
   {#if !centreId}
     <form class="browse" aria-label="Browse entities" onsubmit={(e) => { e.preventDefault(); void browse(); }}>
-      <label class="q"><span>Prefix</span><input type="search" bind:value={query} oninput={() => void browse()} maxlength="512" placeholder="Browse entities by name" /></label>
+      <label class="q"><span>Prefix</span><input type="search" bind:this={searchEl} bind:value={query} oninput={() => void browse()} maxlength="512" placeholder="Browse entities by name" /></label>
       <label><span>Root</span>
         <select bind:value={root} onchange={() => void browse()}>
           {#each ROOTS as r (r)}<option value={r}>{r === '' ? 'any root' : r}</option>{/each}
         </select>
       </label>
-      <label><span>Precise type</span><input bind:value={precise} oninput={() => void browse()} placeholder="expanded to descendants" /></label>
+      <label><span>Precise type</span><input bind:value={precise} oninput={() => void browse()} maxlength="64" placeholder="expanded to descendants" /></label>
     </form>
-    {#if listingError}<p class="state" role="alert">{listingError}</p>{/if}
-    {#if !listingError && listing.length === 0}
-      <p class="state" role="status">{listingMessage}</p>
-    {:else}
-      <ul class="listing" aria-label="Entities">
-        {#each listing as e (e.id)}
-          <li><button class="entity-row" onclick={() => forward(e.id)}><span class="name">{e.name}</span><span class="muted"> · {typeLabel(e)} · {e.mention_count} mention{e.mention_count === 1 ? '' : 's'}</span></button></li>
-        {/each}
-      </ul>
+    {#if listingLoading && listing === null}
+      <p class="muted" role="status">Loading entities…</p>
+    {:else if listingError}
+      <p class="state" role="alert">{listingError} <button class="link" onclick={() => void browse()}>retry</button></p>
+    {/if}
+    {#if listing}
+      {#if listing.length === 0 && !listingError}
+        <p class="state" role="status">{listingMessage}</p>
+      {:else}
+        <ul class="listing" aria-label="Entities" aria-busy={listingLoading}>
+          {#each listing as e (e.id)}
+            <li><button class="entity-row" onclick={() => centre(e.id)}><span class="name">{e.name}</span><span class="muted"> · {typeLabel(e)} · {e.mention_count} mention{e.mention_count === 1 ? '' : 's'}</span></button></li>
+          {/each}
+        </ul>
+        {#if listing.length >= BROWSE_LIMIT}<p class="muted refine">Top {listing.length} shown — refine to narrow.</p>{/if}
+      {/if}
     {/if}
   {:else if centreState === 'loading'}
     <p class="muted" role="status">Loading entity…</p>
   {:else if centreState === 'notfound'}
-    <p class="state" role="alert">That entity no longer exists. <button class="link" onclick={back}>Back</button></p>
+    <p class="state" role="alert">That entity no longer exists. <button class="link" onclick={back}>{backLabel}</button></p>
   {:else if centreState === 'failed'}
     <p class="state" role="alert">{listingError} <button class="link" onclick={() => centreId && centre(centreId, false)}>retry</button></p>
   {:else if header && dossier}
@@ -149,8 +189,10 @@
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <div class="centre" role="group" aria-label="Centred entity" tabindex="-1" bind:this={headerEl} onkeydown={onHeaderKey} aria-describedby="mem-status">
       <div class="crumbs">
-        <button class="link" onclick={back} disabled={cursor <= 0}>← back</button>
-        <nav aria-label="Visited entities">{#each history.slice(0, cursor + 1) as h, i (h.id + i)}<span class="crumb">{#if i < cursor}<button class="link" onclick={() => { cursor = i; void centre(h.id, false); }}>{h.name}</button>{:else}<b>{header.name}</b>{/if}{#if i < cursor} ›{/if}</span>{/each}</nav>
+        <button class="link" onclick={back}>{backLabel}</button>
+        {#if history.length > 1}
+          <nav aria-label="Visited entities">{#each history.slice(0, cursor + 1) as h, i (h.id + i)}<span class="crumb">{#if i < cursor}<button class="link" onclick={() => { cursor = i; centre(h.id, false); }}>{h.name}</button>{:else}<b>{header.name}</b>{/if}{#if i < cursor} ›{/if}</span>{/each}</nav>
+        {/if}
       </div>
       <h2>{header.name}</h2>
       <p class="muted">{header.type}{#if header.aliases.length} · aliases: {header.aliases.join(', ')}{/if} · {header.mentions} mention{header.mentions === 1 ? '' : 's'}</p>
@@ -162,13 +204,13 @@
         <p class="muted">No relationships link this entity yet.</p>
       {:else}
         <ul class="neighbours" aria-label="Neighbours">
-          {#each rows as row, i (row.id + row.direction)}
+          {#each rows as row, i (row.id)}
             <li>
-              <button class="neighbour" bind:this={listEls[i]} onclick={() => forward(row.id)} onkeydown={(e) => onListKey(e, i)}>
-                <span class="dir" aria-label={row.direction === 'out' ? 'to' : 'from'}>{row.direction === 'out' ? '→' : '←'}</span>
+              <button class="neighbour" bind:this={listEls[i]} onclick={() => centre(row.id)} onkeydown={(e) => onListKey(e, i)}>
+                <span class="dir" aria-label={row.rels.every((r) => r.direction === 'out') ? 'to' : row.rels.every((r) => r.direction === 'in') ? 'from' : 'both'}>{row.rels.every((r) => r.direction === 'out') ? '→' : row.rels.every((r) => r.direction === 'in') ? '←' : '↔'}</span>
                 <span class="name">{row.name}</span>
-                <span class="verb">{row.verb}</span>
-                <span class="muted">confidence {row.confidence.toFixed(2)}</span>
+                <span class="verb">{row.rels.map((r) => r.verb).join(', ')}</span>
+                <span class="muted">confidence {Math.max(...row.rels.map((r) => r.confidence)).toFixed(2)}</span>
               </button>
             </li>
           {/each}
@@ -202,7 +244,6 @@
   .centre h2 { margin: .3rem 0 .1rem; font-size: 1.2rem; }
   .crumbs { display: flex; gap: .8rem; align-items: center; font-size: .8rem; flex-wrap: wrap; }
   .crumb .link, .link { background: none; border: none; color: var(--ds-color-accent-text); padding: 0; font: inherit; cursor: pointer; }
-  .link:disabled { color: var(--ds-color-muted); cursor: default; }
   .status { font-size: .8rem; margin: .2rem 0 0; }
   .neighbourhood { display: grid; grid-template-columns: minmax(220px, 320px) 1fr; gap: 1rem; align-items: start; }
   @media (max-width: 640px) { .neighbourhood { grid-template-columns: 1fr; } }
@@ -215,4 +256,5 @@
   .records ul { margin: 0; padding-left: 1.1rem; display: grid; gap: .3rem; font-size: .88rem; }
   .chip { font-size: .72rem; padding: .05rem .45rem; border-radius: var(--ds-radius-pill); border: 1px solid var(--ds-color-border); background: var(--ds-color-field); }
   .state { border: 1px dashed var(--ds-color-border); border-radius: var(--ds-radius-control); padding: .8rem 1rem; margin: 0; background: var(--ds-color-surface); }
+  .refine { margin: 0; font-size: .8rem; }
 </style>

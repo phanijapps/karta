@@ -101,22 +101,38 @@ func TestBrowseHistoryWalksBothWays(t *testing.T) {
 			t.Fatal("a reserved anchor reads as unknown")
 		}
 	}
-	// the bound: a chain longer than BrowseHistoryMax is cut and says so
+	// the bound: exactly BrowseHistoryMax links fit whole (not truncated); one more
+	// is cut and says so — from the oldest, the middle and the newest anchor alike
 	res2, err := s.Remember(ctx, []domain.Observation{{Kind: domain.MemoryKindFact, Content: "Uses yarn"}}, host)
 	if err != nil || len(res2) != 1 {
 		t.Fatalf("remember: %v %+v", err, res2)
 	}
-	long := res2[0].Record.ID
-	for i := 0; i < BrowseHistoryMax+3; i++ {
-		rec, err := s.Revise(ctx, domain.ReviseRequest{Supersedes: long, Content: fmt.Sprintf("revision %d", i)}, host)
+	first2 := res2[0].Record.ID
+	ids := []string{first2}
+	for i := 0; i < BrowseHistoryMax-1; i++ { // exactly 20 records in the chain
+		rec, err := s.Revise(ctx, domain.ReviseRequest{Supersedes: ids[len(ids)-1], Content: fmt.Sprintf("revision %d", i)}, host)
 		if err != nil {
 			t.Fatal(err)
 		}
-		long = rec.ID
+		ids = append(ids, rec.ID)
 	}
-	chainL, truncatedL, _, err := s.BrowseHistory(ctx, long)
-	if err != nil || !truncatedL || len(chainL) != BrowseHistoryMax {
-		t.Fatalf("bounded: %d items truncated=%v err=%v", len(chainL), truncatedL, err)
+	for _, anchor := range []string{ids[0], ids[BrowseHistoryMax/2], ids[len(ids)-1]} {
+		chain, truncated, found, err := s.BrowseHistory(ctx, anchor)
+		if err != nil || !found || truncated || len(chain) != BrowseHistoryMax || chain[0].ID != ids[0] || chain[len(chain)-1].ID != ids[len(ids)-1] {
+			t.Fatalf("exactly %d from %s: %d items truncated=%v err=%v", BrowseHistoryMax, anchor[:8], len(chain), truncated, err)
+		}
+	}
+	// one more correction: the chain is 21 — every anchor sees 20 and `truncated`
+	rec, err := s.Revise(ctx, domain.ReviseRequest{Supersedes: ids[len(ids)-1], Content: "one too many"}, host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tip := rec.ID
+	for _, anchor := range []string{ids[0], ids[BrowseHistoryMax/2], tip} {
+		chain, truncated, found, err := s.BrowseHistory(ctx, anchor)
+		if err != nil || !found || !truncated || len(chain) != BrowseHistoryMax {
+			t.Fatalf("over the bound from %s: %d items truncated=%v err=%v", anchor[:8], len(chain), truncated, err)
+		}
 	}
 }
 

@@ -3,7 +3,7 @@
     {
       "id": "seed-session-1",
       "observations": [
-        { "kind": "fact", "subject": "user", "content": "Uses pnpm as the package manager", "tags": ["user.tooling"], "confidence": 0.95, "entities": ["pnpm"] },
+        { "kind": "fact", "subject": "user", "content": "Uses npm as the package manager", "tags": ["user.tooling"], "confidence": 0.95, "entities": ["pnpm"] },
         { "kind": "preference", "subject": "user", "content": "Prefers concise answers with code examples", "tags": ["user.communication"], "confidence": 0.9, "entities": [] }
       ],
       "entities": [
@@ -12,6 +12,9 @@
       ],
       "relationships": [
         { "from": "Acme", "to": "pnpm", "type": "uses" }
+      ],
+      "revisions": [
+        { "of": "Uses npm as the package manager", "content": "Uses pnpm as the package manager" }
       ]
     }
   ]

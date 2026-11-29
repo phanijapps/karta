@@ -61,46 +61,71 @@ func (s *System) BrowseHistory(ctx context.Context, id string) (chain []domain.M
 	if err != nil || !ok {
 		return nil, false, false, err
 	}
+	seen := map[string]bool{anchor.ID: true} // guards against malformed data (a normal chain never forks or cycles)
 	// backwards: the records this one superseded
-	back := []domain.MemoryRecord{anchor}
-	seen := map[string]bool{anchor.ID: true}
-	for cur := anchor; cur.Supersedes != "" && len(back) < BrowseHistoryMax; {
-		prev, ok, err := browseRecord(ctx, drv, cur.Supersedes)
-		if err != nil {
-			return nil, false, false, err
-		}
-		if !ok || seen[prev.ID] {
-			break
-		}
-		seen[prev.ID] = true
-		back = append(back, prev)
-		cur = prev
+	back, err := walk(ctx, drv, anchor, seen, func(r domain.MemoryRecord) string { return r.Supersedes }, BrowseHistoryMax-1)
+	if err != nil {
+		return nil, false, false, err
 	}
-	truncated = len(back) == BrowseHistoryMax && back[len(back)-1].Supersedes != ""
-	// forwards: the corrections, from the anchor
-	fwd := []domain.MemoryRecord{}
-	for cur := anchor; cur.SupersededBy != "" && len(back)+len(fwd) < BrowseHistoryMax; {
-		next, ok, err := browseRecord(ctx, drv, cur.SupersededBy)
-		if err != nil {
-			return nil, false, false, err
-		}
-		if !ok || seen[next.ID] {
-			break
-		}
-		seen[next.ID] = true
-		fwd = append(fwd, next)
-		cur = next
+	// forwards: the corrections — only the room the backward walk left
+	fwd, err := walk(ctx, drv, anchor, seen, func(r domain.MemoryRecord) string { return r.SupersededBy }, BrowseHistoryMax-1-len(back))
+	if err != nil {
+		return nil, false, false, err
 	}
-	if cur := anchor; cur.SupersededBy != "" && len(back)+len(fwd) == BrowseHistoryMax {
-		truncated = true
+	// truncated when either END still points at a readable revision the bound left out
+	truncated = false
+	if len(back) > 0 {
+		tip := back[len(back)-1]
+		if tip.Supersedes != "" && !seen[tip.Supersedes] {
+			if _, more, err := browseRecord(ctx, drv, tip.Supersedes); err != nil {
+				return nil, false, false, err
+			} else if more {
+				truncated = true
+			}
+		}
 	}
-	// oldest first: reverse the backward walk, then the forward corrections
-	chain = make([]domain.MemoryRecord, 0, len(back)+len(fwd))
+	if len(fwd) > 0 {
+		tip := fwd[len(fwd)-1]
+		if tip.SupersededBy != "" && !seen[tip.SupersededBy] {
+			if _, more, err := browseRecord(ctx, drv, tip.SupersededBy); err != nil {
+				return nil, false, false, err
+			} else if more {
+				truncated = true
+			}
+		}
+	}
+	// oldest first: the backward walk reversed, the anchor, then the corrections
+	chain = make([]domain.MemoryRecord, 0, len(back)+1+len(fwd))
 	for i := len(back) - 1; i >= 0; i-- {
 		chain = append(chain, back[i])
 	}
+	chain = append(chain, anchor)
 	chain = append(chain, fwd...)
 	return chain, truncated, true, nil
+}
+
+// walk follows `next` from the anchor up to `max` steps, skipping ids
+// already seen; it stops early at a dangling or unreadable pointer.
+func walk(ctx context.Context, drv driver, from domain.MemoryRecord, seen map[string]bool, next func(domain.MemoryRecord) string, max int) ([]domain.MemoryRecord, error) {
+	var out []domain.MemoryRecord
+	cur := from
+	for len(out) < max {
+		ptr := next(cur)
+		if ptr == "" || seen[ptr] {
+			break
+		}
+		rec, ok, err := browseRecord(ctx, drv, ptr)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			break
+		}
+		seen[rec.ID] = true
+		out = append(out, rec)
+		cur = rec
+	}
+	return out, nil
 }
 
 // browseRecord reads one record by id through the history read; a

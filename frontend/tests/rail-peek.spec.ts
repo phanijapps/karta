@@ -401,7 +401,7 @@ test('the peeked ward leaves the roster while the peek is open (a roster reload)
   expect(m.asked.length).toBeGreaterThanOrEqual(0);
 });
 
-test('a low icon: the peek hangs from it or flips up (bottom-anchored) by its own height, never crossing the margin; the footer leaves ≈221 px since the Memory row', async ({ page }) => {
+test('a low icon with room (≈221 px since the Memory row): the peek hangs top-aligned with the icon and never crosses the margin', async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 480 });
   await inRail(page, { fillers: 9 });
   const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
@@ -416,16 +416,14 @@ test('a low icon: the peek hangs from it or flips up (bottom-anchored) by its ow
   const box = (await peek.boundingBox())!;
   const below = 480 - (ib.y + ib.height) - 8;
   // The rail's footer block (Wards · Memory · Schedules · Settings) leaves ≈221 px under the
-  // lowest visible icon at 768×480 (memory-browse added the Memory row; it was ≈181) — less than
-  // the peek needs, so the lowest icon still flips the peek up to the full viewport height.
+  // lowest visible icon at 768×480 (memory-browse added the Memory row; it was ≈181) — at or above
+  // PEEK.minUsableHeight (200), so the peek HANGS from the icon, top-aligned with it; the flip-up
+  // branch (room < 200 → bottom-anchored at the margin) is the reducer unit table's, which this
+  // fixture's footer can no longer reach.
   expect(below).toBeGreaterThanOrEqual(200);
   expect(below).toBeLessThan(240);
-  // Hangs from the icon's bottom edge when the peek fits in that room; flips up
-  // (bottom-anchored at the margin) when it does not — the roster decides the
-  // peek's height, so both placements are legitimate here; the margin never moves.
   const near = (a: number, b: number) => Math.abs(a - b) <= 3; // a 3 px tolerance on measured boxes
-  // Hangs = top-aligned with the icon; flipped up = bottom-anchored at the margin.
-  expect(near(box.y, ib.y) || near(box.y + box.height, 480 - 8)).toBe(true);
+  expect(near(box.y, ib.y)).toBe(true); // top-aligned with the icon
   const settled = box;
   expect(settled.y + settled.height).toBeLessThanOrEqual(480 - 8 + 3); // never crosses the margin
   expect(settled.y).toBeGreaterThanOrEqual(0);

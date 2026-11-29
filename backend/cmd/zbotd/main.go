@@ -140,6 +140,11 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 	// The vendored LadybugDB extensions: a configured directory wins over
 	// the exe-dir and working-directory walks (daemon-parity-2 D-N2).
 	alaya.SetExtensionDir(cfg.Alaya.ExtensionDir) // "" keeps the walks
+	if seedPath != "" {                           // the fixture seed refuses an existing database BEFORE anything opens it (G2 P1-4)
+		if err := seedTargetFresh(paths.DataDir); err != nil {
+			return err
+		}
+	}
 	alayaDir, err := alaya.DataDir(paths.DataDir) // the one-time rename of the pre-rename directory; the ONLY sanctioned resolver
 	if err != nil {
 		return err
@@ -476,13 +481,14 @@ func analysisWindow(store *providers.Store, catalog *providers.Catalog) func(pro
 }
 
 // exposedBindFor reports whether a bind host puts the daemon beyond the
-// loopback: a wildcard ("0.0.0.0", "::") — INCLUDING the empty host of
-// ":port", which listens on every interface — or any non-loopback IP
-// (memory-browse G1b: the empty host was read as loopback).
+// loopback — and FAILS CLOSED: a wildcard ("0.0.0.0", "::"), the empty
+// host of ":port" (every interface), any non-loopback IP, and anything the
+// daemon cannot prove is loopback (a hostname, a scoped IPv6 address) read
+// as exposed (memory-browse G1b, G2 P1-1).
 func exposedBindFor(host string) bool {
-	if host == "" || host == "0.0.0.0" || host == "::" {
-		return true
+	if host == "localhost" {
+		return false
 	}
 	ip := net.ParseIP(host)
-	return ip != nil && !ip.IsLoopback()
+	return ip == nil || !ip.IsLoopback()
 }
