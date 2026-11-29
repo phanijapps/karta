@@ -432,7 +432,9 @@ func (s *Service) emitEvent(m store.Message, execID, toolName string) {
 	payloadJSON, _ := json.Marshal(payload)
 	evt := store.Event{ID: s.idGen(), SessionID: m.SessionID, ExecutionID: execID, Kind: kind, Payload: string(payloadJSON)}
 	if err := s.store.AppendEvent(evt); err == nil && s.bus != nil {
-		_ = s.bus.Publish(context.Background(), domain.TimelineEvent{SessionID: m.SessionID, Kind: domain.TimelineEventKind(kind), Text: m.Content}) // ctx-ok: F-15 fire-and-forget emit
+		// The stored identity rides the live frame (web-replay-parity): an
+		// empty id would defeat every client's repeat-by-id dedupe.
+		_ = s.bus.Publish(context.Background(), domain.TimelineEvent{ID: evt.ID, SessionID: m.SessionID, ExecutionID: execID, Agent: "root", Timestamp: time.Now().UTC(), Kind: domain.TimelineEventKind(kind), Text: m.Content}) // ctx-ok: F-15 fire-and-forget emit
 	}
 }
 
@@ -441,7 +443,7 @@ func (s *Service) emitToolEvent(sessionID, execID, name string, result tools.Res
 	payload, _ := json.Marshal(map[string]any{"tool": name, "output": result.Output, "error": errString(result.Err)})
 	evt := store.Event{ID: s.idGen(), SessionID: sessionID, ExecutionID: execID, Kind: "tool_call", Payload: string(payload)}
 	if err := s.store.AppendEvent(evt); err == nil && s.bus != nil {
-		_ = s.bus.Publish(context.Background(), domain.TimelineEvent{SessionID: sessionID, Kind: domain.EventToolCall, Text: name}) // ctx-ok: F-15 fire-and-forget emit
+		_ = s.bus.Publish(context.Background(), domain.TimelineEvent{ID: evt.ID, SessionID: sessionID, ExecutionID: execID, Agent: "root", Timestamp: time.Now().UTC(), Kind: domain.EventToolCall, Text: name}) // ctx-ok: F-15 fire-and-forget emit
 	}
 }
 

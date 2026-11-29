@@ -24,6 +24,9 @@ type API interface {
 	GetSessionState(ctx context.Context, id string) (*c.SessionState, error)
 	// SyncChatMessages returns one transcript page from afterSeq on.
 	SyncChatMessages(ctx context.Context, id string, afterSeq int) (*c.ChatSync, error)
+	// SyncChatTail returns the transcript's LAST page (before_seq=0); its
+	// NextCursor pages further back when Truncated.
+	SyncChatTail(ctx context.Context, id string, limit int) (*c.ChatSync, error)
 	GetUiPreferences(ctx context.Context) (*c.UiPreferences, error)
 	// Shutdown asks the daemon to stop (POST /api/admin/shutdown): 202 is
 	// nil; 401 (a token set, none or a wrong one sent) and 403
@@ -178,6 +181,18 @@ func (g *genAPI) SyncChatMessages(ctx context.Context, id string, afterSeq int) 
 	r, err := g.typed.SyncChatMessagesWithResponse(ctx, &c.SyncChatMessagesParams{SessionId: &id, AfterSeq: &afterSeq})
 	if err := g.wrap(ctx, err); err != nil {
 		return nil, err
+	}
+	if r.JSON200 == nil {
+		return nil, apiErr(status(r.HTTPResponse), r.Body)
+	}
+	return r.JSON200, nil
+}
+
+func (g *genAPI) SyncChatTail(ctx context.Context, id string, limit int) (*c.ChatSync, error) {
+	before := 0
+	r, err := g.typed.SyncChatMessagesWithResponse(ctx, &c.SyncChatMessagesParams{SessionId: &id, BeforeSeq: &before, Limit: &limit})
+	if err != nil {
+		return nil, g.wrap(ctx, err)
 	}
 	if r.JSON200 == nil {
 		return nil, apiErr(status(r.HTTPResponse), r.Body)

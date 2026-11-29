@@ -17,6 +17,8 @@ observability, persisted before volatile notification).
   context view (latest in-scope marker + suffix, front-trimmed at tool
   exchange boundaries, `NeedsCompaction` signal). Display reads use
   `Replay`; only provider-facing context uses `HistoryWindow`.
+- `Tail` / `HasRowsBelow` (`messages_tail.go`) — the transcript's backward
+  page (`before_seq`, 0 = the last page; web-replay-parity).
 - `EnsureSession` idempotently creates the session row (typed at
   CREATION only — the type is immutable) and root execution.
   `SetSessionWard`/`SetSessionTitle` rebind/rename; `ListSessions`

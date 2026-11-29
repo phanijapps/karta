@@ -127,6 +127,27 @@ func (s *Service) SyncIn(sessionID string, afterSeq int64, limit int) ([]store.M
 	return rows, next, latest > next, nil
 }
 
+// TailIn is SyncIn's mirror: the LAST `limit` rows strictly below
+// beforeSeq (0 = from the end), ascending; next is the lowest returned seq
+// (the cursor for the page before it), truncated when rows exist below
+// (web-replay-parity D-W3).
+func (s *Service) TailIn(sessionID string, beforeSeq int64, limit int) ([]store.Message, int64, bool, error) {
+	sess, err := s.resolveSession(sessionID)
+	if err != nil {
+		return nil, 0, false, err
+	}
+	rows, err := s.store.Tail(sess.ID, beforeSeq, limit)
+	if err != nil || len(rows) == 0 {
+		return rows, 0, false, err
+	}
+	lowest := rows[0].Seq
+	more, err := s.store.HasRowsBelow(sess.ID, lowest)
+	if err != nil {
+		return nil, 0, false, err
+	}
+	return rows, lowest, more, nil
+}
+
 // researchLocked runs the research path under the session's busy
 // guard: ONE live engine run per research session (overlapping sends
 // would interleave transcripts and orphan cancellation ownership — the

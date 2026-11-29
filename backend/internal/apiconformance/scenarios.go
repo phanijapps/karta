@@ -198,6 +198,23 @@ func scenarioTranscriptPaging(ctx context.Context, d *Driver) error {
 	if len(empty.JSON200.Messages) != 0 || empty.JSON200.NextCursor != huge {
 		return fmt.Errorf("after_seq ignored: %+v", *empty.JSON200)
 	}
+	// backward (web-replay-parity): a fresh session's last page is empty,
+	// not truncated; both cursors together are a 400.
+	zero := 0
+	tail, err := d.Client.SyncChatMessagesWithResponse(ctx, &c.SyncChatMessagesParams{SessionId: &sid, BeforeSeq: &zero})
+	if err != nil {
+		return fmt.Errorf("the last page of a fresh session: %w", err)
+	}
+	if tail.JSON200 == nil || tail.JSON200.Truncated || len(tail.JSON200.Messages) != 0 {
+		return fmt.Errorf("the last page of a fresh session: status %s, %+v", status(tail.HTTPResponse), tail.JSON200)
+	}
+	both, err := d.Client.SyncChatMessagesWithResponse(ctx, &c.SyncChatMessagesParams{SessionId: &sid, AfterSeq: &huge, BeforeSeq: &zero})
+	if err != nil {
+		return fmt.Errorf("both cursors: %w", err)
+	}
+	if both.JSON400 == nil || both.JSON400.Code != "invalid_request" {
+		return fmt.Errorf("both cursors: status %s, typed 400 = %+v", status(both.HTTPResponse), both.JSON400)
+	}
 	return nil
 }
 
@@ -312,7 +329,22 @@ func scenarioEventsOpens(ctx context.Context, d *Driver) error {
 		if !open {
 			return fmt.Errorf("the stream closed at once")
 		}
-		_ = f // a replayed frame is fine; an empty session replays nothing
+		// The FIRST frame is the replay boundary's control frame for a fresh
+		// session (nothing to replay): `event: replay_done`, count 0.
+		if f.Event != "replay_done" {
+			return fmt.Errorf("the first frame is %q, want the replay_done control frame", f.Event)
+		}
+		var done struct {
+			Type        string `json:"type"`
+			LastEventID string `json:"last_event_id"`
+			Count       int    `json:"count"`
+		}
+		if err := json.Unmarshal([]byte(f.Data), &done); err != nil || done.Type != "replay_done" || done.Count != 0 || done.LastEventID != "" {
+			if err != nil {
+				return fmt.Errorf("the control frame's data does not decode: %w (%s)", err, f.Data)
+			}
+			return fmt.Errorf("the control frame = %+v, want type replay_done, count 0, no last id", done)
+		}
 	case err := <-errs:
 		return fmt.Errorf("the stream failed: %w", err)
 	case <-time.After(300 * time.Millisecond):

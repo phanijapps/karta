@@ -131,8 +131,19 @@ finding races. The conformance suite's manifest
 (`is_warden` is a field — clients tested the id), the sessions cursor
 (pass `next_cursor` through — clients built `page*100`), the events 404
 (a stream was opened for an unknown session), the sync send's 502 (typed
-now; the contract called it the wrong schema). Still open: the web replay gaps (`events.replay-marker`, `events.seam-dedupe`,
-`analysis.precedence`, `transcript.tail`, `provider.mutation-codes`).
+now; the contract called it the wrong schema), and — by
+`web-replay-parity` — the replay boundary (a `replay_done` control
+frame, not a quiet-timer guess), the transcript tail (`before_seq`, not
+a page loop) and the provider mutation codes (a contract enum, not a
+client's list). Still open: `analysis.precedence` — DEFERRED: the
+documented D-P5 comparison; a monotonic seq on live frames is a wide
+engine change for the lowest-value gap. The seam's repeat-by-id is a
+STATED client obligation (the subscription precedes the replay; ids are
+not persist-ordered, so the server cannot filter) — every client
+dedupes. `daemon-parity-2` closed the
+daemon-side gaps (`daemon.home-flag`, `daemon.extension-discovery`,
+`daemon.shutdown`; `tokenizer.cache-location` partially — see "Clients
+Are Contract-Only").
 
 ## Testing Rule
 

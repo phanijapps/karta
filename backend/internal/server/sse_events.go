@@ -79,6 +79,21 @@ func writeSSE(w http.ResponseWriter, e sseEvent) {
 	_, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", e.Kind, data)
 }
 
+// replayDone is the control frame the events stream emits ONCE after the
+// durable replay and before the live tail (web-replay-parity D-W1): not a
+// TimelineEvent — its own SSE event name, so per-kind listeners never see
+// it and a client ends its replay mode the moment it arrives.
+type replayDone struct {
+	Type        string `json:"type"`
+	LastEventID string `json:"last_event_id"`
+	Count       int    `json:"count"`
+}
+
+func writeReplayDone(w http.ResponseWriter, lastID string, count int) {
+	data, _ := json.Marshal(replayDone{Type: "replay_done", LastEventID: lastID, Count: count})
+	_, _ = fmt.Fprintf(w, "event: replay_done\ndata: %s\n\n", data)
+}
+
 // dbSessionEvents maps persisted rows to frames: a legacy
 // `intent_analysis` row becomes the terminal analysis kind its recorded
 // status names, so pre-upgrade sessions keep rendering their analysis

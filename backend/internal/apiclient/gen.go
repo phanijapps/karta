@@ -774,6 +774,36 @@ func (e ProviderFailureReason) Valid() bool {
 	}
 }
 
+// Defines values for ProviderMutationErrorCode.
+const (
+	DuplicateName      ProviderMutationErrorCode = "duplicate_name"
+	InvalidProvider    ProviderMutationErrorCode = "invalid_provider"
+	InvalidRequest     ProviderMutationErrorCode = "invalid_request"
+	KeyringUnavailable ProviderMutationErrorCode = "keyring_unavailable"
+	OriginProtected    ProviderMutationErrorCode = "origin_protected"
+	ProviderLimit      ProviderMutationErrorCode = "provider_limit"
+)
+
+// Valid indicates whether the value is a known member of the ProviderMutationErrorCode enum.
+func (e ProviderMutationErrorCode) Valid() bool {
+	switch e {
+	case DuplicateName:
+		return true
+	case InvalidProvider:
+		return true
+	case InvalidRequest:
+		return true
+	case KeyringUnavailable:
+		return true
+	case OriginProtected:
+		return true
+	case ProviderLimit:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProviderOrigin.
 const (
 	ProviderOriginConfig ProviderOrigin = "config"
@@ -819,6 +849,21 @@ func (e RegistryLoadErrorKind) Valid() bool {
 	case RegistryLoadErrorKindMcp:
 		return true
 	case RegistryLoadErrorKindSkill:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReplayDoneType.
+const (
+	ReplayDoneTypeReplayDone ReplayDoneType = "replay_done"
+)
+
+// Valid indicates whether the value is a known member of the ReplayDoneType enum.
+func (e ReplayDoneType) Valid() bool {
+	switch e {
+	case ReplayDoneTypeReplayDone:
 		return true
 	default:
 		return false
@@ -2228,6 +2273,20 @@ type ProviderList struct {
 	Providers []Provider `json:"providers"`
 }
 
+// ProviderMutationErrorCode Why a provider create, edit or delete failed — typed so every
+// generated client names the failure; no client keeps its own list
+// (web-replay-parity).
+type ProviderMutationErrorCode string
+
+// ProviderMutationFailure defines model for ProviderMutationFailure.
+type ProviderMutationFailure struct {
+	// Code Why a provider create, edit or delete failed — typed so every
+	// generated client names the failure; no client keeps its own list
+	// (web-replay-parity).
+	Code    ProviderMutationErrorCode `json:"code"`
+	Message string                    `json:"message"`
+}
+
 // ProviderOrigin Where the provider is declared. `file` entries live in `config/providers/` and are daemon-managed (editable); `config` entries live in the user-owned `config.yaml` (read-only via API).
 type ProviderOrigin string
 
@@ -2252,6 +2311,19 @@ type RegistryLoadError struct {
 
 // RegistryLoadErrorKind defines model for RegistryLoadError.Kind.
 type RegistryLoadErrorKind string
+
+// ReplayDone defines model for ReplayDone.
+type ReplayDone struct {
+	// Count How many durable events were replayed.
+	Count int `json:"count"`
+
+	// LastEventId The id of the last replayed event ("" for none).
+	LastEventId string         `json:"last_event_id"`
+	Type        ReplayDoneType `json:"type"`
+}
+
+// ReplayDoneType defines model for ReplayDone.Type.
+type ReplayDoneType string
 
 // Schedule defines model for Schedule.
 type Schedule struct {
@@ -2826,6 +2898,14 @@ type SyncChatMessagesParams struct {
 
 	// AfterSeq Return only rows with seq greater than this cursor.
 	AfterSeq *int `form:"after_seq,omitempty" json:"after_seq,omitempty"`
+
+	// BeforeSeq Page BACKWARD: the `limit` rows with the greatest seq below
+	// this value, in ascending order; `0` means from the end (the
+	// last page). `next_cursor` is the lowest returned seq (pass it
+	// as the next `before_seq` to page further back) and `truncated`
+	// is true when rows exist below. Mutually exclusive with a
+	// non-zero `after_seq` (web-replay-parity).
+	BeforeSeq *int `form:"before_seq,omitempty" json:"before_seq,omitempty"`
 
 	// Limit Maximum rows per page (1-500).
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
@@ -3684,7 +3764,12 @@ type ClientInterface interface {
 	// already-persisted events precedes live streaming. A session the
 	// store does not hold is 404 `not_found` BEFORE any stream header is
 	// written (the same existence check as the detail endpoint) — a
-	// stream is never opened for an unknown session.
+	// stream is never opened for an unknown session. After the last
+	// replayed event the stream emits ONE control frame `event:
+	// replay_done` whose data is a ReplayDone (not a TimelineEvent);
+	// live frames follow it. Because the live subscription precedes the
+	// replay, a frame persisted during the replay can arrive twice —
+	// clients drop repeats by `id` (web-replay-parity).
 	//
 	// Corresponds with GET /api/sessions/{sessionId}/events (the `StreamSessionEvents` operationId).
 	StreamSessionEvents(ctx context.Context, sessionId SessionId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5118,7 +5203,12 @@ func (c *Client) ContinueSession(ctx context.Context, sessionId string, body Con
 // already-persisted events precedes live streaming. A session the
 // store does not hold is 404 `not_found` BEFORE any stream header is
 // written (the same existence check as the detail endpoint) — a
-// stream is never opened for an unknown session.
+// stream is never opened for an unknown session. After the last
+// replayed event the stream emits ONE control frame `event:
+// replay_done` whose data is a ReplayDone (not a TimelineEvent);
+// live frames follow it. Because the live subscription precedes the
+// replay, a frame persisted during the replay can arrive twice —
+// clients drop repeats by `id` (web-replay-parity).
 //
 // Corresponds with GET /api/sessions/{sessionId}/events (the `StreamSessionEvents` operationId).
 func (c *Client) StreamSessionEvents(ctx context.Context, sessionId SessionId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -5933,6 +6023,18 @@ func NewSyncChatMessagesRequest(server string, params *SyncChatMessagesParams) (
 		if params.AfterSeq != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "after_seq", *params.AfterSeq, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BeforeSeq != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before_seq", *params.BeforeSeq, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -8570,7 +8672,12 @@ type ClientWithResponsesInterface interface {
 	// already-persisted events precedes live streaming. A session the
 	// store does not hold is 404 `not_found` BEFORE any stream header is
 	// written (the same existence check as the detail endpoint) — a
-	// stream is never opened for an unknown session.
+	// stream is never opened for an unknown session. After the last
+	// replayed event the stream emits ONE control frame `event:
+	// replay_done` whose data is a ReplayDone (not a TimelineEvent);
+	// live frames follow it. Because the live subscription precedes the
+	// replay, a frame persisted during the replay can arrive twice —
+	// clients drop repeats by `id` (web-replay-parity).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -9104,6 +9211,8 @@ type SyncChatMessagesResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *ChatSync
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
 }
@@ -9111,6 +9220,11 @@ type SyncChatMessagesResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r SyncChatMessagesResponse) GetJSON200() *ChatSync {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SyncChatMessagesResponse) GetJSON400() *BadRequest {
+	return r.JSON400
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
@@ -9977,11 +10091,11 @@ type CreateProviderResponse struct {
 	// JSON201 the response for an HTTP 201 `application/json` response
 	JSON201 *Provider
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *BadRequest
+	JSON400 *ProviderMutationFailure
 	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *Error
+	JSON409 *ProviderMutationFailure
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *Error
+	JSON503 *ProviderMutationFailure
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
@@ -9990,17 +10104,17 @@ func (r CreateProviderResponse) GetJSON201() *Provider {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r CreateProviderResponse) GetJSON400() *BadRequest {
+func (r CreateProviderResponse) GetJSON400() *ProviderMutationFailure {
 	return r.JSON400
 }
 
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r CreateProviderResponse) GetJSON409() *Error {
+func (r CreateProviderResponse) GetJSON409() *ProviderMutationFailure {
 	return r.JSON409
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r CreateProviderResponse) GetJSON503() *Error {
+func (r CreateProviderResponse) GetJSON503() *ProviderMutationFailure {
 	return r.JSON503
 }
 
@@ -10039,7 +10153,7 @@ type DeleteProviderResponse struct {
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
 	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *Error
+	JSON409 *ProviderMutationFailure
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
@@ -10048,7 +10162,7 @@ func (r DeleteProviderResponse) GetJSON404() *NotFound {
 }
 
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r DeleteProviderResponse) GetJSON409() *Error {
+func (r DeleteProviderResponse) GetJSON409() *ProviderMutationFailure {
 	return r.JSON409
 }
 
@@ -10087,13 +10201,13 @@ type UpdateProviderResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Provider
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *BadRequest
+	JSON400 *ProviderMutationFailure
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
 	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *Error
+	JSON409 *ProviderMutationFailure
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *Error
+	JSON503 *ProviderMutationFailure
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -10102,7 +10216,7 @@ func (r UpdateProviderResponse) GetJSON200() *Provider {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r UpdateProviderResponse) GetJSON400() *BadRequest {
+func (r UpdateProviderResponse) GetJSON400() *ProviderMutationFailure {
 	return r.JSON400
 }
 
@@ -10112,12 +10226,12 @@ func (r UpdateProviderResponse) GetJSON404() *NotFound {
 }
 
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r UpdateProviderResponse) GetJSON409() *Error {
+func (r UpdateProviderResponse) GetJSON409() *ProviderMutationFailure {
 	return r.JSON409
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r UpdateProviderResponse) GetJSON503() *Error {
+func (r UpdateProviderResponse) GetJSON503() *ProviderMutationFailure {
 	return r.JSON503
 }
 
@@ -12844,7 +12958,12 @@ func (c *ClientWithResponses) ContinueSessionWithResponse(ctx context.Context, s
 // already-persisted events precedes live streaming. A session the
 // store does not hold is 404 `not_found` BEFORE any stream header is
 // written (the same existence check as the detail endpoint) — a
-// stream is never opened for an unknown session.
+// stream is never opened for an unknown session. After the last
+// replayed event the stream emits ONE control frame `event:
+// replay_done` whose data is a ReplayDone (not a TimelineEvent);
+// live frames follow it. Because the live subscription precedes the
+// replay, a frame persisted during the replay can arrive twice —
+// clients drop repeats by `id` (web-replay-parity).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -13531,6 +13650,13 @@ func ParseSyncChatMessagesResponse(rsp *http.Response) (*SyncChatMessagesRespons
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFound
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -14152,21 +14278,21 @@ func ParseCreateProviderResponse(rsp *http.Response) (*CreateProviderResponse, e
 		response.JSON201 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest BadRequest
+		var dest ProviderMutationFailure
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Error
+		var dest ProviderMutationFailure
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest Error
+		var dest ProviderMutationFailure
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -14202,7 +14328,7 @@ func ParseDeleteProviderResponse(rsp *http.Response) (*DeleteProviderResponse, e
 		response.JSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Error
+		var dest ProviderMutationFailure
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -14235,7 +14361,7 @@ func ParseUpdateProviderResponse(rsp *http.Response) (*UpdateProviderResponse, e
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest BadRequest
+		var dest ProviderMutationFailure
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -14249,14 +14375,14 @@ func ParseUpdateProviderResponse(rsp *http.Response) (*UpdateProviderResponse, e
 		response.JSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Error
+		var dest ProviderMutationFailure
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest Error
+		var dest ProviderMutationFailure
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

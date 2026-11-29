@@ -74,6 +74,10 @@ export function createTimeline() {
   const frameListeners = new Set<(ev: TimelineEvent) => void>();
 
   function endReplay() {
+    // Runs from the quiet timer OR from the replay_done listener — which
+    // arrives while the last frame's timer is still pending: clear it, or
+    // it would run endReplay again ~150 ms later and wipe the view.
+    if (quietTimer !== null) clearTimeout(quietTimer);
     quietTimer = null;
     replaying = false;
     // The replayed view = the LAST MAX_EVENTS replayed frames.
@@ -155,12 +159,21 @@ export function createTimeline() {
       "ward_created",
     ];
     for (const k of kinds) es.addEventListener(k, handle(k) as EventListener);
+    // The replay boundary is ON THE WIRE (web-replay-parity D-W1): one
+    // `replay_done` control frame after the durable history — not a
+    // TimelineEvent, so it never reaches push(). The quiet timer stays
+    // as the bound for a daemon that does not send it.
+    es.addEventListener("replay_done", (() => {
+      if (mine !== generation || !replaying) return;
+      endReplay();
+    }) as EventListener);
     es.onopen = () => {
       if (mine !== generation) return;
       // Every (re)connection starts with the durable replay from the
       // first event: collect it fresh (a bounded `seen` could not tell a
       // long session's oldest replayed events from new ones) and publish
-      // it once the frames go quiet — until then the previous view stays.
+      // it once the daemon marks the boundary — until then the previous
+      // view stays.
       replaying = true;
       replay = [];
       replayStartedAt = Date.now();

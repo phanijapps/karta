@@ -17,16 +17,11 @@ export type ProviderCredentialKind = NonNullable<
 /** Explicit credential intent for create/edit (mirrors CredentialInput). */
 export type CredentialInput = components["schemas"]["CredentialInput"];
 
-/** A typed mutation failure the UI can render with guidance. */
+/** A typed mutation failure the UI can render with guidance. The codes
+ * come from the contract (ProviderMutationErrorCode — web-replay-parity
+ * closed the hand-written list); "daemon" is the transport label. */
 export type MutationFailure = {
-  code:
-    | "duplicate_name"
-    | "origin_protected"
-    | "provider_limit"
-    | "keyring_unavailable"
-    | "invalid_provider"
-    | "invalid_request"
-    | "daemon";
+  code: components["schemas"]["ProviderMutationErrorCode"] | "daemon";
   message: string;
 };
 

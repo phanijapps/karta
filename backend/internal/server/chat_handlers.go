@@ -36,11 +36,28 @@ func (s *Server) SyncChatMessages(w http.ResponseWriter, r *http.Request, params
 	if params.Limit != nil {
 		limit = int(*params.Limit)
 	}
-	if afterSeq < 0 || limit < 1 || limit > 500 {
-		writeError(w, http.StatusBadRequest, "invalid_request", "after_seq must be >= 0; limit must be 1-500")
+	beforeSeq := int64(0)
+	if params.BeforeSeq != nil {
+		beforeSeq = int64(*params.BeforeSeq)
+	}
+	if afterSeq < 0 || beforeSeq < 0 || beforeSeq > 1<<31-1 || limit < 1 || limit > 500 {
+		writeError(w, http.StatusBadRequest, "invalid_request", "after_seq and before_seq must be >= 0; limit must be 1-500")
 		return
 	}
-	rows, next, truncated, err := s.chat.SyncIn(sessionIDOf(params.SessionId), afterSeq, limit)
+	if params.BeforeSeq != nil && afterSeq != 0 {
+		writeError(w, http.StatusBadRequest, "invalid_request", "after_seq and before_seq are mutually exclusive")
+		return
+	}
+	sid := sessionIDOf(params.SessionId)
+	var rows []store.Message
+	var next int64
+	var truncated bool
+	var err error
+	if beforeSeq != 0 || params.BeforeSeq != nil {
+		rows, next, truncated, err = s.chat.TailIn(sid, beforeSeq, limit) // the backward page (0 = from the end)
+	} else {
+		rows, next, truncated, err = s.chat.SyncIn(sid, afterSeq, limit)
+	}
 	if err != nil {
 		if errors.Is(err, chat.ErrUnknownSession) {
 			writeError(w, http.StatusNotFound, "not_found", err.Error())

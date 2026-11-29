@@ -1385,3 +1385,53 @@ test('a FAILED state request is not a snapshot: the stream\'s decision stays and
   await page.waitForTimeout(250);
   await expect(page.locator('.analysis-chip')).toContainText('a-old'); // still ordered: the older one is rejected
 });
+
+// web-replay-parity D-W1: the replay boundary is ON THE WIRE — one
+// `replay_done` control frame ends the replay at once, and the quiet timer
+// the last replayed frame left pending must not wipe the view afterwards.
+test('the replay ends on the replay_done control frame; the pending quiet timer does not wipe the view; live frames follow', async ({ page }) => {
+  await mockBase(page);
+  await mockSessions(page);
+  await mockTranscripts(page);
+  await mockStates(page);
+  await mockEvents(page, null);
+  await page.goto('/');
+  const result = await page.evaluate(async () => {
+    const specifier = '/src/shared/sse/timeline.svelte.ts';
+    const { createTimeline } = await import(specifier);
+    class FakeEventSource {
+      static last: FakeEventSource | null = null;
+      listeners = new Map<string, Array<(ev: { data: string }) => void>>();
+      onopen: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor(_url: string) { FakeEventSource.last = this; setTimeout(() => this.onopen?.(), 0); }
+      addEventListener(kind: string, fn: (ev: { data: string }) => void) { this.listeners.set(kind, [...(this.listeners.get(kind) ?? []), fn]); }
+      close() {}
+      emit(kind: string, body: Record<string, unknown>) { for (const fn of this.listeners.get(kind) ?? []) fn({ data: JSON.stringify({ kind, ...body }) }); }
+    }
+    (window as unknown as { EventSource: unknown }).EventSource = FakeEventSource;
+    const t = createTimeline();
+    t.connect('sess');
+    await new Promise((r) => setTimeout(r, 20));
+    const ts = new Date().toISOString();
+    FakeEventSource.last?.emit('agent_step', { id: 'f0', text: 'replayed zero', timestamp: ts });
+    FakeEventSource.last?.emit('agent_step', { id: 'f1', text: 'replayed one', timestamp: ts });
+    const beforeBoundary = t.events.length; // still buffering (the previous view stays)
+    FakeEventSource.last?.emit('replay_done', { type: 'replay_done', last_event_id: 'f1', count: 2 });
+    await new Promise((r) => setTimeout(r, 30));
+    const atBoundary = t.events.length; // published at once
+    await new Promise((r) => setTimeout(r, 300)); // past the 150 ms quiet timer the last frame scheduled
+    const afterTheOrphanWouldHaveFired = t.events.length;
+    FakeEventSource.last?.emit('agent_step', { id: 'live-1', text: 'live after the boundary', timestamp: ts });
+    await new Promise((r) => setTimeout(r, 30));
+    const live = { count: t.events.length, last: t.events.at(-1)?.text, replayed: t.events.at(-1)?.replayed };
+    t.close();
+    return { beforeBoundary, atBoundary, afterTheOrphanWouldHaveFired, live };
+  });
+  expect(result.beforeBoundary).toBe(0);
+  expect(result.atBoundary).toBe(2);
+  expect(result.afterTheOrphanWouldHaveFired).toBe(2); // not wiped
+  expect(result.live.count).toBe(3);
+  expect(result.live.last).toBe('live after the boundary');
+  expect(result.live.replayed).toBe(false);
+});

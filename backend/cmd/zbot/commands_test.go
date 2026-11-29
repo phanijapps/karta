@@ -30,6 +30,7 @@ type fakeAPI struct {
 	shutdownErr  error
 	healthAfter  error
 	shutdownDone bool
+	tail         *c.ChatSync
 }
 
 func (f *fakeAPI) Address() string { return "http://fake" }
@@ -58,6 +59,9 @@ func (f *fakeAPI) SyncChatMessages(ctx context.Context, id string, afterSeq int)
 }
 func (f *fakeAPI) GetUiPreferences(ctx context.Context) (*c.UiPreferences, error) {
 	return f.prefs, f.err
+}
+func (f *fakeAPI) SyncChatTail(ctx context.Context, id string, limit int) (*c.ChatSync, error) {
+	return f.tail, f.err
 }
 func (f *fakeAPI) Shutdown(ctx context.Context, token string) error {
 	if f.shutdownErr == nil {
@@ -117,10 +121,7 @@ func TestSessionsListAndShow(t *testing.T) {
 			Session:        c.Session{Id: "r1", Type: "research", Status: "completed", Ward: &ward},
 			IntentAnalysis: &c.IntentAnalysisPayload{PrimaryIntent: sp("compare GPUs")},
 		}},
-		pages: map[int]*c.ChatSync{
-			0: {Messages: []c.ChatMessage{{Seq: 1, Role: "user", Content: "hi\nthere"}}, NextCursor: 1, Truncated: true},
-			1: {Messages: []c.ChatMessage{{Seq: 2, Role: "assistant", Content: "hello"}}},
-		},
+		tail: &c.ChatSync{Messages: []c.ChatMessage{{Seq: 1, Role: "user", Content: "hi\nthere"}, {Seq: 2, Role: "assistant", Content: "hello"}}},
 	}
 	out, err := run(t, f, "sessions", "list")
 	if err != nil || !strings.Contains(out, "r1") || !strings.Contains(out, "stock-analysis") || !strings.Contains(out, "… truncated (next cursor 100)") {
@@ -129,7 +130,13 @@ func TestSessionsListAndShow(t *testing.T) {
 	out, err = run(t, f, "sessions", "show", "r1")
 	if err != nil || !strings.Contains(out, "ward stock-analysis") || !strings.Contains(out, "intent analysis: compare GPUs") ||
 		!strings.Contains(out, "[1] user hi ⏎ there") || !strings.Contains(out, "[2] assistant hello") {
-		t.Fatalf("show (pages to the end): %q %v", out, err)
+		t.Fatalf("show (the tail in one request): %q %v", out, err)
+	}
+	// a truncated tail teaches the cursor
+	f.tail = &c.ChatSync{Messages: []c.ChatMessage{{Seq: 5, Role: "user", Content: "latest"}}, NextCursor: 5, Truncated: true}
+	out, err = run(t, f, "sessions", "show", "r1")
+	if err != nil || !strings.Contains(out, "[5] user latest") || !strings.Contains(out, "earlier messages (truncated; page back with before_seq=5)") {
+		t.Fatalf("show (truncated tail): %q %v", out, err)
 	}
 }
 
@@ -170,3 +177,44 @@ func TestWardsAndPrefs(t *testing.T) {
 }
 
 func sp2(i int) *int { return &i }
+
+// web-replay-parity D-W2: the control frame marks the boundary (once, to
+// stderr), never prints as an event; a seam repeat is dropped by the
+// frame's own id; the idle hint is not suppressed by the control frame.
+func TestWatchReplayBoundary(t *testing.T) {
+	f := &fakeAPI{frames: []sse.Frame{
+		{Event: "agent_step", Data: `{"id":"e1","kind":"agent_step","text":"replayed one"}`},
+		{Event: "agent_step", Data: `{"id":"e2","kind":"agent_step","text":"replayed two"}`},
+		{Event: "replay_done", Data: `{"type":"replay_done","last_event_id":"e2","count":2}`},
+		{Event: "agent_step", Data: `{"id":"e2","kind":"agent_step","text":"the seam repeat of a replayed frame"}`},
+		{Event: "agent_step", Data: `{"id":"e3","kind":"agent_step","text":"live"}`},
+	}}
+	out, err := run(t, f, "sessions", "watch", "r1")
+	if err != nil {
+		t.Fatalf("watch: %v", err)
+	}
+	if !strings.Contains(out, "-- replay done (2 events) --") || strings.Count(out, "replay done") != 1 {
+		t.Fatalf("the boundary marker once: %q", out)
+	}
+	if strings.Contains(out, "seam repeat") || !strings.Contains(out, "live") {
+		t.Fatalf("a seam repeat is dropped, a live frame prints: %q", out)
+	}
+	if strings.Contains(out, "no events yet") {
+		t.Fatalf("a control frame must not count as an event for the idle hint: %q", out)
+	}
+}
+
+// A LONE control frame is not an event: the idle hint still fires.
+func TestWatchLoneControlFrameStillHints(t *testing.T) {
+	old := idleHintDelay
+	idleHintDelay = 60 * time.Millisecond
+	t.Cleanup(func() { idleHintDelay = old })
+	f := &fakeAPI{frames: []sse.Frame{{Event: "replay_done", Data: `{"type":"replay_done","last_event_id":"","count":0}`}}}
+	out, err := run(t, f, "sessions", "watch", "r1")
+	if err != nil {
+		t.Fatalf("watch: %v", err)
+	}
+	if !strings.Contains(out, "no events yet") || strings.Contains(out, "replay done (0 events) --\nagent") {
+		t.Fatalf("a lone control frame must still hint, and print only the marker: %q", out)
+	}
+}

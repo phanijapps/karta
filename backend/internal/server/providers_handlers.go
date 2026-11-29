@@ -157,17 +157,24 @@ func (s *Server) writeMutationError(w http.ResponseWriter, err error) {
 	case errors.Is(err, providers.ErrUnknownProvider):
 		writeError(w, http.StatusNotFound, "not_found", err.Error())
 	case errors.Is(err, providers.ErrNameExists):
-		writeError(w, http.StatusConflict, "duplicate_name", err.Error())
+		writeMutationFailure(w, http.StatusConflict, apigen.DuplicateName, err.Error())
 	case errors.Is(err, providers.ErrOriginProtected):
-		writeError(w, http.StatusConflict, "origin_protected", err.Error())
+		writeMutationFailure(w, http.StatusConflict, apigen.OriginProtected, err.Error())
 	case errors.Is(err, providers.ErrCapacity):
-		writeError(w, http.StatusConflict, "provider_limit", err.Error())
+		writeMutationFailure(w, http.StatusConflict, apigen.ProviderLimit, err.Error())
 	case errors.Is(err, providers.ErrKeyringUnavailable):
-		writeError(w, http.StatusServiceUnavailable, "keyring_unavailable", "the platform keyring is unavailable (is the keyring service running and unlocked?)")
+		writeMutationFailure(w, http.StatusServiceUnavailable, apigen.KeyringUnavailable, "the platform keyring is unavailable (is the keyring service running and unlocked?)")
 	default:
 		// Validation and everything else: a bad request naming the rule.
-		writeError(w, http.StatusBadRequest, "invalid_provider", err.Error())
+		writeMutationFailure(w, http.StatusBadRequest, apigen.InvalidProvider, err.Error())
 	}
+}
+
+// writeMutationFailure writes the contract's typed ProviderMutationFailure
+// (web-replay-parity D-W4): the code is the generated enum constant, so a
+// typo cannot produce an untyped failure.
+func writeMutationFailure(w http.ResponseWriter, status int, code apigen.ProviderMutationErrorCode, message string) {
+	writeJSON(w, status, apigen.ProviderMutationFailure{Code: code, Message: message})
 }
 
 // writeProviderError emits the contract's typed provider-failure body.

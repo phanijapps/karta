@@ -40,8 +40,9 @@ func (s *Server) StreamSessionEvents(w http.ResponseWriter, r *http.Request, ses
 	busSub := s.bus.Subscribe(r.Context(), string(sessionId))
 	busCh := busSub.Events()
 
-	// Durable replay.
+	// Durable replay, then the boundary frame (web-replay-parity D-W1).
 	afterID := ""
+	replayed := 0
 	for {
 		events, err := s.dbSessionEvents(string(sessionId), afterID, 100)
 		if err != nil {
@@ -50,12 +51,14 @@ func (s *Server) StreamSessionEvents(w http.ResponseWriter, r *http.Request, ses
 		for _, evt := range events {
 			writeSSE(w, evt)
 			afterID = evt.ID
+			replayed++
 		}
-		flusher.Flush()
 		if len(events) < 100 {
 			break
 		}
 	}
+	writeReplayDone(w, afterID, replayed)
+	flusher.Flush()
 
 	// Heartbeat + live tail until disconnect.
 	ticker := time.NewTicker(20 * time.Second)

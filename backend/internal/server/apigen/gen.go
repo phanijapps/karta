@@ -771,6 +771,36 @@ func (e ProviderFailureReason) Valid() bool {
 	}
 }
 
+// Defines values for ProviderMutationErrorCode.
+const (
+	DuplicateName      ProviderMutationErrorCode = "duplicate_name"
+	InvalidProvider    ProviderMutationErrorCode = "invalid_provider"
+	InvalidRequest     ProviderMutationErrorCode = "invalid_request"
+	KeyringUnavailable ProviderMutationErrorCode = "keyring_unavailable"
+	OriginProtected    ProviderMutationErrorCode = "origin_protected"
+	ProviderLimit      ProviderMutationErrorCode = "provider_limit"
+)
+
+// Valid indicates whether the value is a known member of the ProviderMutationErrorCode enum.
+func (e ProviderMutationErrorCode) Valid() bool {
+	switch e {
+	case DuplicateName:
+		return true
+	case InvalidProvider:
+		return true
+	case InvalidRequest:
+		return true
+	case KeyringUnavailable:
+		return true
+	case OriginProtected:
+		return true
+	case ProviderLimit:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProviderOrigin.
 const (
 	ProviderOriginConfig ProviderOrigin = "config"
@@ -816,6 +846,21 @@ func (e RegistryLoadErrorKind) Valid() bool {
 	case RegistryLoadErrorKindMcp:
 		return true
 	case RegistryLoadErrorKindSkill:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReplayDoneType.
+const (
+	ReplayDoneTypeReplayDone ReplayDoneType = "replay_done"
+)
+
+// Valid indicates whether the value is a known member of the ReplayDoneType enum.
+func (e ReplayDoneType) Valid() bool {
+	switch e {
+	case ReplayDoneTypeReplayDone:
 		return true
 	default:
 		return false
@@ -2225,6 +2270,20 @@ type ProviderList struct {
 	Providers []Provider `json:"providers"`
 }
 
+// ProviderMutationErrorCode Why a provider create, edit or delete failed — typed so every
+// generated client names the failure; no client keeps its own list
+// (web-replay-parity).
+type ProviderMutationErrorCode string
+
+// ProviderMutationFailure defines model for ProviderMutationFailure.
+type ProviderMutationFailure struct {
+	// Code Why a provider create, edit or delete failed — typed so every
+	// generated client names the failure; no client keeps its own list
+	// (web-replay-parity).
+	Code    ProviderMutationErrorCode `json:"code"`
+	Message string                    `json:"message"`
+}
+
 // ProviderOrigin Where the provider is declared. `file` entries live in `config/providers/` and are daemon-managed (editable); `config` entries live in the user-owned `config.yaml` (read-only via API).
 type ProviderOrigin string
 
@@ -2249,6 +2308,19 @@ type RegistryLoadError struct {
 
 // RegistryLoadErrorKind defines model for RegistryLoadError.Kind.
 type RegistryLoadErrorKind string
+
+// ReplayDone defines model for ReplayDone.
+type ReplayDone struct {
+	// Count How many durable events were replayed.
+	Count int `json:"count"`
+
+	// LastEventId The id of the last replayed event ("" for none).
+	LastEventId string         `json:"last_event_id"`
+	Type        ReplayDoneType `json:"type"`
+}
+
+// ReplayDoneType defines model for ReplayDone.Type.
+type ReplayDoneType string
 
 // Schedule defines model for Schedule.
 type Schedule struct {
@@ -2823,6 +2895,14 @@ type SyncChatMessagesParams struct {
 
 	// AfterSeq Return only rows with seq greater than this cursor.
 	AfterSeq *int `form:"after_seq,omitempty" json:"after_seq,omitempty"`
+
+	// BeforeSeq Page BACKWARD: the `limit` rows with the greatest seq below
+	// this value, in ascending order; `0` means from the end (the
+	// last page). `next_cursor` is the lowest returned seq (pass it
+	// as the next `before_seq` to page further back) and `truncated`
+	// is true when rows exist below. Mutually exclusive with a
+	// non-zero `after_seq` (web-replay-parity).
+	BeforeSeq *int `form:"before_seq,omitempty" json:"before_seq,omitempty"`
 
 	// Limit Maximum rows per page (1-500).
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
@@ -3657,6 +3737,19 @@ func (siw *ServerInterfaceWrapper) SyncChatMessages(w http.ResponseWriter, r *ht
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after_seq"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after_seq", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "before_seq" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before_seq", r.URL.Query(), &params.BeforeSeq, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before_seq"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before_seq", Err: err})
 		}
 		return
 	}

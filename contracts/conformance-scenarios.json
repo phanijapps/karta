@@ -90,7 +90,7 @@
     },
     {
       "id": "transcript.paging",
-      "title": "GET /api/chat/messages pages forward with after_seq / next_cursor / truncated",
+      "title": "GET /api/chat/messages pages forward with after_seq / next_cursor / truncated, and BACKWARD with before_seq (0 = the last page; next_cursor = the lowest returned seq; truncated = rows below); both cursors together are 400",
       "endpoints": [
         "GET /api/chat/messages"
       ],
@@ -155,7 +155,7 @@
     },
     {
       "id": "events.opens",
-      "title": "GET /api/sessions/{id}/events opens a text/event-stream and stays open until cancelled (the scenario creates its own session)",
+      "title": "GET /api/sessions/{id}/events opens a text/event-stream: the durable replay, then ONE replay_done control frame (count, last_event_id), then live frames; the stream stays open until cancelled",
       "endpoints": [
         "GET /api/sessions/{sessionId}/events"
       ],
@@ -177,29 +177,9 @@
   ],
   "gaps": [
     {
-      "id": "provider.mutation-codes",
-      "derived": "The web client casts the daemon's free-string Error.code into a MutationFailure union (frontend/src/shared/api/client.ts:19-31, 170-176); the codes are emitted by providers_handlers.go:162-169 and appear in no contract.",
-      "fix": "An ErrorCode enum (or per-endpoint code unions) in the contract so generated clients type them."
-    },
-    {
-      "id": "events.seam-dedupe",
-      "derived": "The events stream subscribes before replay (events_handlers.go:40-41), so a frame persisted during replay can arrive twice; the web client drops repeats by id (shared/sse/timeline.svelte.ts:89).",
-      "fix": "The server suppresses live frames already replayed, or the contract states the client obligation."
-    },
-    {
-      "id": "events.replay-marker",
-      "derived": "Replay-vs-live is guessed with a quiet timer (timeline.svelte.ts:83-87) — the spec's 'replays then live' cannot be told from the wire.",
-      "fix": "A replay_done frame or a replay flag on frames."
-    },
-    {
       "id": "analysis.precedence",
-      "derived": "Newest-decision arbitration by execution identity then nanosecond stamps (entities/session/session.svelte.ts:134-166, shared/sse/stamps.ts).",
+      "derived": "Newest-decision arbitration by execution identity then nanosecond stamps (entities/session/session.svelte.ts:134–166). DEFERRED (web-replay-parity): the arbitration is the contract's documented protocol (ui-preferences D-P5 — SessionState.intent_analysis_event names the snapshot's decision); a monotonic seq on live frames would thread the store rowid through six engine persist sites, two chat sites and the domain event. The TUI re-implements the documented comparison if it shows the live chip.",
       "fix": "A monotonic analysis_seq on SessionState and the analysis frames."
-    },
-    {
-      "id": "transcript.tail",
-      "derived": "GET /api/chat/messages is forward-only; 'the last page' means looping until truncated is false (>=2 requests past 500 rows).",
-      "fix": "before_seq / last, or latest_seq on SessionState."
     },
     {
       "id": "tokenizer.cache-location",

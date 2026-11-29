@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"text/tabwriter"
 	"time"
 
@@ -110,31 +112,21 @@ func newSessionsShowCmd(api apiProvider) *cobra.Command {
 					_, _ = fmt.Fprintf(cmd.OutOrStdout(), "  %s · %s · %s\n", e.Id, e.Agent, e.Status)
 				}
 			}
-			// The transcript is forward-only in the contract (gap transcript.tail): page to the end.
-			after := 0
-			truncated := false
-			for page := 0; page < 50; page++ {
-				sync, err := a.SyncChatMessages(ctx, id, after)
-				if err != nil {
-					return err
-				}
-				truncated = sync.Truncated
-				for _, m := range sync.Messages {
-					text := strings.ReplaceAll(m.Content, "\n", " ⏎ ")
-					if len(text) > 120 {
-						text = text[:120] + "…"
-					}
-					_, _ = fmt.Fprintf(cmd.OutOrStdout(), "[%d] %s %s\n", m.Seq, m.Role, text)
-				}
-				if !sync.Truncated {
-					break
-				}
-				after = sync.NextCursor
+			// The tail in ONE request (web-replay-parity closed transcript.tail):
+			// before_seq=0 is the last page; its cursor pages further back.
+			tail, err := a.SyncChatTail(ctx, id, 100)
+			if err != nil {
+				return err
 			}
-			if truncated {
-				if _, err := fmt.Fprintln(cmd.ErrOrStderr(), "… transcript truncated after 50 pages (gap transcript.tail: the messages endpoint is forward-only)"); err != nil {
-					return err
+			for _, m := range tail.Messages {
+				text := strings.ReplaceAll(m.Content, "\n", " ⏎ ")
+				if len(text) > 120 {
+					text = text[:120] + "…"
 				}
+				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "[%d] %s %s\n", m.Seq, m.Role, text)
+			}
+			if tail.Truncated {
+				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "… earlier messages (truncated; page back with before_seq=%d)\n", tail.NextCursor)
 			}
 			return nil
 		}),
@@ -159,12 +151,16 @@ func newSessionsWatchCmd(api apiProvider) *cobra.Command {
 			// before returning (a caller may read its writers the moment
 			// RunE returns).
 			first := make(chan struct{}, 1)
+			seen := newRecentIds(4096)
+			// The hint goroutine and the loop both write the command's stderr
+			// (the marker): one lock around that writer, or the race is real.
+			errw := &lockedWriter{w: cmd.ErrOrStderr()}
 			hintDone := make(chan struct{})
 			go func() {
 				defer close(hintDone)
 				select {
-				case <-time.After(2 * time.Second):
-					if _, err := fmt.Fprintln(cmd.ErrOrStderr(), "(stream open, no events yet — a quiet session; Ctrl-C to stop)"); err != nil {
+				case <-time.After(idleHintDelay):
+					if _, err := fmt.Fprintln(errw, "(stream open, no events yet — a quiet session; Ctrl-C to stop)"); err != nil {
 						return // the hint is best-effort
 					}
 				case <-first:
@@ -173,6 +169,26 @@ func newSessionsWatchCmd(api apiProvider) *cobra.Command {
 			}()
 			defer func() { <-hintDone }()
 			for f := range frames {
+				if f.Event == "replay_done" {
+					// The seam's control frame (web-replay-parity): the boundary, not an event.
+					var done struct {
+						Count int `json:"count"`
+					}
+					_ = json.Unmarshal([]byte(f.Data), &done)
+					_, _ = fmt.Fprintf(errw, "-- replay done (%d events) --\n", done.Count)
+					continue
+				}
+				// Frames after the boundary may repeat replayed ones (the
+				// subscription precedes the replay): drop repeats by id — the
+				// TimelineEvent's own id (the daemon sends no SSE `id:` lines).
+				// The set holds the seam's repeats only — a bounded recent window.
+				var identified struct {
+					ID string `json:"id"`
+				}
+				_ = json.Unmarshal([]byte(f.Data), &identified)
+				if identified.ID != "" && !seen.Add(identified.ID) {
+					continue
+				}
 				select {
 				case first <- struct{}{}:
 				default:
@@ -190,6 +206,42 @@ func newSessionsWatchCmd(api apiProvider) *cobra.Command {
 			return nil
 		}),
 	}
+}
+
+// lockedWriter serializes writes to a shared writer (a command's stderr,
+// written by its hint goroutine and its frame loop).
+type lockedWriter struct {
+	mu sync.Mutex
+	w  io.Writer
+}
+
+func (l *lockedWriter) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.w.Write(p)
+}
+
+// recentIds is a bounded set of recently seen frame ids (the seam's repeats).
+type recentIds struct {
+	ids map[string]struct{}
+	q   []string
+	max int
+}
+
+func newRecentIds(max int) *recentIds { return &recentIds{ids: map[string]struct{}{}, max: max} }
+
+// Add returns false when id was seen in the window.
+func (r *recentIds) Add(id string) bool {
+	if _, ok := r.ids[id]; ok {
+		return false
+	}
+	r.ids[id] = struct{}{}
+	r.q = append(r.q, id)
+	if len(r.q) > r.max {
+		delete(r.ids, r.q[0])
+		r.q = r.q[1:]
+	}
+	return true
 }
 
 // errInterrupted ends `watch` on Ctrl-C with exit 130.

@@ -76,6 +76,16 @@ func TestEmitPersistsAndPublishes(t *testing.T) {
 	if len(published) != 2 {
 		t.Fatalf("expected 2 published events, got %d", len(published))
 	}
+	// The live frames carry the STORED identity (web-replay-parity): an
+	// empty id would defeat every client's repeat-by-id dedupe at the seam.
+	for i, ev := range published {
+		if ev.ID == "" || ev.ID != persisted[i].ID {
+			t.Errorf("published[%d].ID = %q, want the persisted %q", i, ev.ID, persisted[i].ID)
+		}
+		if ev.ExecutionID != "exec1" || ev.Agent != "root" || ev.Timestamp.IsZero() || ev.SessionID != DefaultSessionID {
+			t.Errorf("published[%d] lacks identity/attribution: %+v", i, ev)
+		}
+	}
 }
 
 // F-15 chat-side semantics, per method: a FAILED AppendEvent means NO

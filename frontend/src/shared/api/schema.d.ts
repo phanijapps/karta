@@ -974,7 +974,12 @@ export interface paths {
          *     already-persisted events precedes live streaming. A session the
          *     store does not hold is 404 `not_found` BEFORE any stream header is
          *     written (the same existence check as the detail endpoint) — a
-         *     stream is never opened for an unknown session.
+         *     stream is never opened for an unknown session. After the last
+         *     replayed event the stream emits ONE control frame `event:
+         *     replay_done` whose data is a ReplayDone (not a TimelineEvent);
+         *     live frames follow it. Because the live subscription precedes the
+         *     replay, a frame persisted during the replay can arrive twice —
+         *     clients drop repeats by `id` (web-replay-parity).
          */
         get: operations["streamSessionEvents"];
         put?: never;
@@ -1544,6 +1549,14 @@ export interface components {
             intent_analysis?: components["schemas"]["IntentAnalysisPayload"];
             ward?: components["schemas"]["WardEventPayload"];
         };
+        ReplayDone: {
+            /** @enum {string} */
+            type: "replay_done";
+            /** @description The id of the last replayed event ("" for none). */
+            last_event_id: string;
+            /** @description How many durable events were replayed. */
+            count: number;
+        };
         /** @description One pre-execution intent analysis outcome for a root goal run — started (the call is in flight), analyzed (with the contract summary and its cost), bypassed (trivial goal or disabled), or failed (non-fatal; the run proceeds). */
         IntentAnalysisPayload: {
             /** @enum {string} */
@@ -2001,6 +2014,17 @@ export interface components {
             skills: components["schemas"]["Skill"][];
             load_errors?: components["schemas"]["RegistryLoadError"][];
         };
+        /**
+         * @description Why a provider create, edit or delete failed — typed so every
+         *     generated client names the failure; no client keeps its own list
+         *     (web-replay-parity).
+         * @enum {string}
+         */
+        ProviderMutationErrorCode: "duplicate_name" | "origin_protected" | "provider_limit" | "keyring_unavailable" | "invalid_provider" | "invalid_request";
+        ProviderMutationFailure: {
+            code: components["schemas"]["ProviderMutationErrorCode"];
+            message: string;
+        };
         Error: {
             code: string;
             message: string;
@@ -2069,6 +2093,15 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description A typed provider mutation failure (duplicate name, origin-protected provider, list capacity, keyring unavailable, invalid provider, invalid request). */
+        ProviderMutationFailure: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ProviderMutationFailure"];
             };
         };
         /** @description The operation cannot run because a dependency is not wired (for the shutdown — no stop path was configured). */
@@ -2205,25 +2238,9 @@ export interface operations {
                     "application/json": components["schemas"]["Provider"];
                 };
             };
-            400: components["responses"]["BadRequest"];
-            /** @description Duplicate name, full provider list, or origin- protected provider. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description The platform keyring is unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            400: components["responses"]["ProviderMutationFailure"];
+            409: components["responses"]["ProviderMutationFailure"];
+            503: components["responses"]["ProviderMutationFailure"];
         };
     };
     deleteProvider: {
@@ -2246,15 +2263,7 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["NotFound"];
-            /** @description Origin-protected provider (declared in config.yaml). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            409: components["responses"]["ProviderMutationFailure"];
         };
     };
     updateProvider: {
@@ -2282,26 +2291,10 @@ export interface operations {
                     "application/json": components["schemas"]["Provider"];
                 };
             };
-            400: components["responses"]["BadRequest"];
+            400: components["responses"]["ProviderMutationFailure"];
             404: components["responses"]["NotFound"];
-            /** @description Target-name conflict or origin-protected provider. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description The platform keyring is unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            409: components["responses"]["ProviderMutationFailure"];
+            503: components["responses"]["ProviderMutationFailure"];
         };
     };
     listProviderModels: {
@@ -3187,6 +3180,15 @@ export interface operations {
                 session_id?: components["schemas"]["Id"];
                 /** @description Return only rows with seq greater than this cursor. */
                 after_seq?: number;
+                /**
+                 * @description Page BACKWARD: the `limit` rows with the greatest seq below
+                 *     this value, in ascending order; `0` means from the end (the
+                 *     last page). `next_cursor` is the lowest returned seq (pass it
+                 *     as the next `before_seq` to page further back) and `truncated`
+                 *     is true when rows exist below. Mutually exclusive with a
+                 *     non-zero `after_seq` (web-replay-parity).
+                 */
+                before_seq?: number;
                 /** @description Maximum rows per page (1-500). */
                 limit?: number;
             };
@@ -3205,6 +3207,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChatSync"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -3670,13 +3673,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description SSE event stream. */
+            /** @description SSE event stream — TimelineEvent frames, plus the one `replay_done` control frame (its own event name). */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/event-stream": components["schemas"]["TimelineEvent"];
+                    "text/event-stream": components["schemas"]["TimelineEvent"] | components["schemas"]["ReplayDone"];
                 };
             };
             404: components["responses"]["NotFound"];

@@ -33,6 +33,11 @@ var errAlreadyListening = errors.New("a daemon already answers there; not starti
 // errDetachedNeedsHome: the detached log lives under the home.
 var errDetachedNeedsHome = errors.New("detached mode needs --home (the daemon log lives there); or use --foreground")
 
+// idleHintDelay is how long a quiet stream waits before `watch` says so —
+// a variable so the unit test does not pay the real 2 s (the budget gate
+// counts every test).
+var idleHintDelay = 2 * time.Second
+
 const (
 	buildHint    = "build it with: cd backend && go build -o zbotd ./cmd/zbotd"
 	logName      = "zbotd.log"

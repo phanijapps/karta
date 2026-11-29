@@ -121,20 +121,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/Provider'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProviderMutationFailure'
         '409':
-          description: Duplicate name, full provider list, or origin-
-            protected provider.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/ProviderMutationFailure'
         '503':
-          description: The platform keyring is unavailable.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/ProviderMutationFailure'
 
   /api/providers/{name}:
     patch:
@@ -161,21 +152,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Provider'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ProviderMutationFailure'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: Target-name conflict or origin-protected provider.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/ProviderMutationFailure'
         '503':
-          description: The platform keyring is unavailable.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/ProviderMutationFailure'
     delete:
       operationId: deleteProvider
       summary: Delete a daemon-managed provider
@@ -190,11 +173,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: Origin-protected provider (declared in config.yaml).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/ProviderMutationFailure'
 
   /api/providers/{name}/models:
     get:
@@ -1031,6 +1010,19 @@ paths:
             type: integer
             minimum: 0
             default: 0
+        - name: before_seq
+          in: query
+          description: |
+            Page BACKWARD: the `limit` rows with the greatest seq below
+            this value, in ascending order; `0` means from the end (the
+            last page). `next_cursor` is the lowest returned seq (pass it
+            as the next `before_seq` to page further back) and `truncated`
+            is true when rows exist below. Mutually exclusive with a
+            non-zero `after_seq` (web-replay-parity).
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
         - name: limit
           in: query
           description: Maximum rows per page (1-500).
@@ -1046,6 +1038,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ChatSync'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
     post:
@@ -1493,16 +1487,24 @@ paths:
         already-persisted events precedes live streaming. A session the
         store does not hold is 404 `not_found` BEFORE any stream header is
         written (the same existence check as the detail endpoint) — a
-        stream is never opened for an unknown session.
+        stream is never opened for an unknown session. After the last
+        replayed event the stream emits ONE control frame `event:
+        replay_done` whose data is a ReplayDone (not a TimelineEvent);
+        live frames follow it. Because the live subscription precedes the
+        replay, a frame persisted during the replay can arrive twice —
+        clients drop repeats by `id` (web-replay-parity).
       parameters:
         - $ref: '#/components/parameters/SessionId'
       responses:
         '200':
-          description: SSE event stream.
+          description: SSE event stream — TimelineEvent frames, plus the
+            one `replay_done` control frame (its own event name).
           content:
             text/event-stream:
               schema:
-                $ref: '#/components/schemas/TimelineEvent'
+                oneOf:
+                  - $ref: '#/components/schemas/TimelineEvent'
+                  - $ref: '#/components/schemas/ReplayDone'
         '404':
           $ref: '#/components/responses/NotFound'
 
@@ -1764,6 +1766,14 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+    ProviderMutationFailure:
+      description: A typed provider mutation failure (duplicate name,
+        origin-protected provider, list capacity, keyring unavailable,
+        invalid provider, invalid request).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ProviderMutationFailure'
     ServiceUnavailable:
       description: The operation cannot run because a dependency is not
         wired (for the shutdown — no stop path was configured).
@@ -2869,6 +2879,21 @@ components:
         ward:
           $ref: '#/components/schemas/WardEventPayload'
 
+    ReplayDone:
+      type: object
+      additionalProperties: false
+      required: [type, last_event_id, count]
+      properties:
+        type:
+          type: string
+          enum: [replay_done]
+        last_event_id:
+          type: string
+          description: The id of the last replayed event ("" for none).
+        count:
+          type: integer
+          minimum: 0
+          description: How many durable events were replayed.
     IntentAnalysisPayload:
       type: object
       description: One pre-execution intent analysis outcome for a root
@@ -4029,6 +4054,24 @@ components:
           items:
             $ref: '#/components/schemas/RegistryLoadError'
 
+    ProviderMutationErrorCode:
+      type: string
+      description: |
+        Why a provider create, edit or delete failed — typed so every
+        generated client names the failure; no client keeps its own list
+        (web-replay-parity).
+      enum: [duplicate_name, origin_protected, provider_limit, keyring_unavailable, invalid_provider, invalid_request]
+    ProviderMutationFailure:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code:
+          $ref: '#/components/schemas/ProviderMutationErrorCode'
+        message:
+          type: string
+          minLength: 1
+          maxLength: 2048
     Error:
       type: object
       additionalProperties: false

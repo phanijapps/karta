@@ -191,7 +191,7 @@ func TestDaemonStop(t *testing.T) {
 	root2 := rootCmd(func() API { return f2 })
 	root2.SetOut(&bytes.Buffer{})
 	root2.SetErr(&bytes.Buffer{})
-	root2.SetArgs([]string{"daemon", "stop", "--timeout", "300ms"})
+	root2.SetArgs([]string{"daemon", "stop", "--timeout", "120ms"})
 	if err := root2.Execute(); err == nil || !strings.Contains(err.Error(), "still answering") {
 		t.Fatalf("a daemon that keeps answering must fail: %v", err)
 	}

@@ -123,6 +123,8 @@ type ChatService interface {
 	SendIn(ctx context.Context, sessionID, text, providerName, model string) chat.SendOutcome
 	SendStreamIn(ctx context.Context, sessionID, text, providerName, model string, onDelta func(chat.Delta)) chat.SendOutcome
 	SyncIn(sessionID string, afterSeq int64, limit int) ([]zbotstore.Message, int64, bool, error)
+	// TailIn pages backward: the last rows below beforeSeq (0 = the end).
+	TailIn(sessionID string, beforeSeq int64, limit int) ([]zbotstore.Message, int64, bool, error)
 	SessionBusy(sessionID string) bool
 }
 

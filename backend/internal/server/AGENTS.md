@@ -135,3 +135,12 @@ mcpclient; never imports clients, engine, or UI code.
   + `execution_id`; `GetSessionState` lists the session's executions
   (typed 500 on failure).
 
+- The events stream (`events_handlers.go`) emits ONE `replay_done` control
+  frame after the durable replay (`sse_events.go`: `writeReplayDone`,
+  `{type, last_event_id, count}` — its own event name, not a
+  TimelineEvent); the live subscription precedes the replay, so a frame
+  persisted during it can arrive twice — clients drop repeats by id
+  (web-replay-parity). `SyncChatMessages` pages backward with
+  `before_seq` (`store.Tail`; 0 = the last page) and answers a typed 400
+  for both cursors. `writeMutationFailure` writes the contract's typed
+  `ProviderMutationFailure` (the generated enum constants).

@@ -23,7 +23,7 @@ gets `http://`.
 |---|---|---|
 | `zbot health` | `service zbotd · status ok · version …` | 0 |
 | `zbot sessions list` | one line per session: id · type · ward · status · title · updated; `… truncated (next cursor …)` when the list is | 0 |
-| `zbot sessions show <id>` | the session's state (type, status, ward, intent analysis, executions) and its transcript, paged to the end | 0 / 1 (typed 404 → `not_found: no such session`) |
+| `zbot sessions show <id>` | the session's state (type, status, ward, intent analysis, executions) and the LAST 100 transcript rows (one request, `before_seq=0`); when more exist: `… earlier messages (truncated; page back with before_seq=N)` on stderr | 0 / 1 (typed 404 → `not_found: no such session`) |
 | `zbot sessions watch <id>` | one line per streamed event — the replay first, then the live frames — until the stream ends or Ctrl-C | 0 / 1 (typed 404 for an unknown id) / 130 (Ctrl-C) |
 | `zbot wards list` | one line per ward: name · title · lint · findings · archetype | 0 |
 | `zbot prefs get` | the stored layout, appearance and reserved epoch as the daemon returns them (saves nothing) | 0 |
@@ -37,8 +37,12 @@ start · **2** usage (unknown command, bad flag, bad address, `~` in
 `--home`, detached without `--home`) · **130** Ctrl-C during `watch` or
 `daemon start --foreground`.
 
-`watch` on an unknown id fails fast with the typed 404 (`not_found: no
-such session`) — the daemon answers it before opening any stream. A quiet
+`watch` prints `-- replay done (N events) --` to stderr once: the daemon's
+replay boundary is on the wire (the `replay_done` control frame). A frame
+that arrives twice around that boundary (the live subscription precedes
+the replay) is printed once. On an unknown id `watch` fails fast with the
+typed 404 (`not_found: no such session`) — the daemon answers it before
+opening any stream. A quiet
 session (nothing to replay, no live run) is reported after 2 s as
 `stream open, no events yet`; Ctrl-C stops it. The quick-chat `default`
 row is created by the first message, so before that `watch default` —

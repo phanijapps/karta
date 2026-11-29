@@ -49,6 +49,11 @@ the bus with a 20 s heartbeat (`:64–77`). `writeSSE` writes `event:
 
 ## Risks / Trade-offs
 
+0. **[The control frame after a mid-replay store error]** → the replay
+   loop stops on a page error and the frame is still written; its `count`
+   reflects what was sent, never the store's total — the client ends the
+   replay on what it got (the durable stream stays the truth; a reconnect
+   replays again).
 1. **[A control frame where a client expects only TimelineEvents]** → the
    web client's per-kind listeners never see it (it has its own event
    name); the CLI's decoder passes it as a frame with `Event ==

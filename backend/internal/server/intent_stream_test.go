@@ -198,8 +198,14 @@ func TestSSEFramesAttributed(t *testing.T) {
 		Delegation  *domain.DelegationPayload `json:"delegation"`
 	}
 	byID := map[string]frame{}
+	replayDone := 0
 	for _, line := range strings.Split(sb.String(), "\n") {
 		if !strings.HasPrefix(line, "data:") {
+			continue
+		}
+		if strings.Contains(line, `"type":"replay_done"`) {
+			// the seam's control frame (web-replay-parity) — not a TimelineEvent
+			replayDone++
 			continue
 		}
 		var f frame
@@ -207,6 +213,9 @@ func TestSSEFramesAttributed(t *testing.T) {
 			t.Fatalf("frame: %v (%s)", err, line)
 		}
 		byID[f.ID] = f
+	}
+	if replayDone != 1 {
+		t.Fatalf("exactly one replay_done control frame, got %d", replayDone)
 	}
 	want := map[string]frame{
 		"evt-legacy":     {Kind: "tool_call", Agent: "research-agent", ExecutionID: child}, // legacy row via the join

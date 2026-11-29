@@ -17,6 +17,7 @@ The session events endpoint SHALL stream that session's timeline events as SSE: 
 #### Scenario: Frames are attributed
 - **WHEN** a child's tool call is streamed and later replayed
 - **THEN** both frames carry the child's agent name and execution id
+
 #### Scenario: The replay boundary is on the wire
 - **WHEN** a client opens the session events endpoint for a session with durable events
 - **THEN** after the last replayed event it receives one `replay_done` control frame (`event: replay_done`, data `{type, last_event_id, count}` — not a TimelineEvent) whose `count` and `last_event_id` match the replay, and live frames follow it

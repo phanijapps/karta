@@ -31,8 +31,12 @@ The fifth, **analysis precedence** (newest-decision arbitration by
 execution identity then nanosecond stamps), is the contract's DOCUMENTED
 protocol since ui-preferences D-P5 (`SessionState.intent_analysis_event`
 names the snapshot's decision); a monotonic `seq` on live frames would
-thread the store rowid through five engine persist sites and the domain
-event — a wide change for the lowest-value gap. Deferred, recorded.
+thread the store rowid through six engine persist sites, two chat sites
+and the domain event — a wide change for the lowest-value gap. Deferred,
+recorded. One pre-existing defect surfaced and fixed on the way: the chat
+service published its live frames WITHOUT their stored identity
+(`id:""`), which defeated every client's repeat-by-id dedupe — the seam
+obligation assumes ids.
 
 ## What Changes
 
@@ -65,8 +69,9 @@ _None._
 ### Modified Capabilities
 
 - `api-contract`: "Timeline SSE stream" (the control frame + the seam
-  obligation); "Chat transcript sync endpoint" (`before_seq`); "Provider
-  create endpoint" and "Provider edit and delete endpoints" (typed codes).
+  obligation); "Chat transcript sync endpoint" (`before_seq`, and a
+  declared 400); a new requirement "Provider mutation failures are typed"
+  (the create/edit/delete endpoints' 400/409/503).
 
 ## Impact
 
