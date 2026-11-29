@@ -260,7 +260,7 @@ type legacyRows = []map[string]any
 func (d *Driver) renameLegacyMeta(ctx context.Context, legacy legacyRows) error {
 	if err := d.queryDirect("ALTER TABLE " + legacyTable + " RENAME TO KhoshaMeta"); err == nil {
 		return nil
-	} else if !strings.Contains(err.Error(), "exists") {
+	} else if !strings.Contains(err.Error(), "already exists") { // the engine's words when KhoshaMeta is there too; anything else is a real failure
 		return domain.NewKhoshaError(domain.ErrUnavailable, "rename legacy meta: %v", err)
 	}
 	return d.carryLegacyMeta(ctx, legacy)
