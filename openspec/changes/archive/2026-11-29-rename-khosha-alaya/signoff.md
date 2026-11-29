@@ -32,12 +32,17 @@
 - G1 (plan): 1 P1 / 8 P2 → fixed. The P1 (the exclusion list and the
   pointer check) became a permanent gate check; F-3 (a surviving second
   legacy table) and F-6 (a real v1 database) changed code and tests.
-- G2 (implementation): see findings.md.
+- G2 (implementation): 1 P1 / 7 P2 → fixed. The P1: the daemon never
+  consumed `LegacyDirs` (an edit lost in an aborted script) — now every
+  leftover is logged with its database's date. The column-faithful v1
+  fixture found a LATENT bug predating both renames: the v1 → v2
+  migration's index-drop tolerance never matched the engine's words, so a
+  true v1 database could never have migrated — fixed and tested.
 
 ## 3. Verification
 - `task verify` exit 0 after the last edit: gates OK (1.1, 5.3, 5.5,
   5.7 both halves), codegen zero drift, lint 0, `go test -race ./...`
-  green, budget 30.2 s of 32, the conformance suite green, svelte-check
+  green, budget 31.3 s of 32, the conformance suite green, svelte-check
   0 errors, Playwright 179, the frontend build.
 - `task test:alaya:ladybug` (the real driver; the migration tests gated
   and fatal on an open failure: v3, v2, v1, the three two-table pairs,

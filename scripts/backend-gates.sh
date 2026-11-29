@@ -223,7 +223,7 @@ fi
 # migrate, their tests, the rule texts, the archives and the dated
 # records — and in the comments that POINT at archived change names.
 # Anywhere else, either is a missed rename.
-retired_allow='^(openspec/changes/archive/|openspec/changes/rename-khosha-alaya/|openspec/specs/alaya/spec\.md$|openspec/specs/config-plane/spec\.md$|docs/architecture/|docs/development/go-rules\.md$|docs/SESSION-HANDOFF\.md$|scripts/backend-gates\.sh$|backend/zbotd$|backend/AGENTS\.md$|backend/cmd/zbotd/(AGENTS\.md|main\.go)$|backend/internal/domain/memory\.go$|backend/alaya/(AGENTS\.md|recallpipe\.go|open\.go|datadir_test\.go)$|backend/alaya/internal/ladybug/(AGENTS\.md|db\.go|legacy_meta\.go|legacy_meta_test\.go)$|backend/internal/config/config(_test)?\.go$)'
+retired_allow='^(openspec/changes/archive/|openspec/specs/alaya/spec\.md$|openspec/specs/config-plane/spec\.md$|docs/architecture/|docs/development/go-rules\.md$|docs/SESSION-HANDOFF\.md$|scripts/backend-gates\.sh$|backend/zbotd$|backend/AGENTS\.md$|backend/cmd/zbotd/(AGENTS\.md|main\.go)$|backend/internal/domain/memory\.go$|backend/alaya/(AGENTS\.md|recallpipe\.go|open\.go|datadir_test\.go)$|backend/alaya/internal/ladybug/(AGENTS\.md|db\.go|legacy_meta\.go|legacy_meta_test\.go)$|backend/internal/config/config(_test)?\.go$)'
 # `|| true`: an empty hit list makes xargs exit 1 (123), which set -e would read as a gate crash.
 # -co --exclude-standard: tracked AND untracked files (a new file must not
 # slip past before its first `git add`).
@@ -236,7 +236,7 @@ fi
 # The same rule, second half: a blanket replace mangles the PREVIOUS
 # change's name inside pointers ("rename-chitta-khosha" →
 # "rename-chitta-alaya") — never a valid name, anywhere outside the archives.
-mangled_hits=$(cd .. && git ls-files -co --exclude-standard | grep -v -E '^openspec/changes/archive/|^openspec/changes/rename-khosha-alaya/|^scripts/backend-gates\.sh$|^docs/development/go-rules\.md$|^docs/SESSION-HANDOFF\.md$' | xargs -r grep -l "rename-chitta-alaya" 2>/dev/null | sort -u || true)
+mangled_hits=$(cd .. && git ls-files -co --exclude-standard | grep -v -E '^openspec/changes/archive/|^scripts/backend-gates\.sh$|^docs/development/go-rules\.md$|^docs/SESSION-HANDOFF\.md$' | xargs -r grep -l "rename-chitta-alaya" 2>/dev/null | sort -u || true)
 if [[ -n "$mangled_hits" ]]; then
   fail=1
   echo "GATE FAIL: rule 5.7: the mangled change name 'rename-chitta-alaya' (a pointer meant rename-chitta-khosha):" >&2
