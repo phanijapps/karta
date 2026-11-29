@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"zbot/backend/alaya"
 )
 
 func netSplitHostPort(a string) (string, string, error) { return net.SplitHostPort(a) }
@@ -27,28 +29,45 @@ func TestExposedBindFor(t *testing.T) {
 	}
 }
 
-// The seed refuses an existing database BEFORE anything opens it, and
-// fails closed on filesystem surprises (G2 P1-4).
+// The seed refuses an existing database — current or legacy name — BEFORE
+// anything opens or renames it, and fails closed on filesystem surprises
+// (G2 P1-4).
 func TestSeedTargetFresh(t *testing.T) {
 	data := t.TempDir()
 	if err := seedTargetFresh(data); err != nil {
 		t.Fatalf("fresh: %v", err)
 	}
-	if err := os.MkdirAll(filepath.Join(data, "db"), 0o755); err != nil {
+	current := filepath.Join(data, "alaya", "db")
+	if err := os.MkdirAll(current, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := seedTargetFresh(data); err != nil {
 		t.Fatalf("an empty db/ is fresh: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(data, "db", "alaya.lbug"), []byte("x"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(current, "alaya.lbug"), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := seedTargetFresh(data); err == nil || !strings.Contains(err.Error(), "already holds an alaya database") {
 		t.Fatalf("an existing database is refused: %v", err)
 	}
+	// a LEGACY-named database is refused too — before DataDir would rename it
+	legacy := t.TempDir()
+	legacyDB := filepath.Join(legacy, alaya.LegacyDirNames()[0], "db") // the name itself lives in the rename's seam
+	if err := os.MkdirAll(legacyDB, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(legacyDB, "alaya.lbug"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := seedTargetFresh(legacy); err == nil {
+		t.Fatal("a legacy-named database is refused")
+	}
 	// a FILE named db is not a database directory — refused, not seeded over
 	other := t.TempDir()
-	if err := os.WriteFile(filepath.Join(other, "db"), nil, 0o644); err != nil {
+	if err := os.MkdirAll(filepath.Join(other, "alaya"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(other, "alaya", "db"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := seedTargetFresh(other); err == nil {

@@ -54,19 +54,23 @@ type seedRelationship struct {
 }
 
 // seedTargetFresh refuses a data directory that already holds an alaya
-// database (alaya's database is the db/ directory) — checked BEFORE the
-// database is opened, so nothing is migrated by a refused seed. It fails
+// database — under the current name or either legacy name (the pre-rename
+// directories DataDir would rename) — checked BEFORE the database is
+// opened, so nothing is renamed or migrated by a refused seed. It fails
 // closed on an unexpected filesystem error.
 func seedTargetFresh(dataDir string) error {
-	db := filepath.Join(dataDir, "db")
-	entries, err := os.ReadDir(db)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return nil // fresh
-	case err != nil:
-		return fmt.Errorf("--seed-memory: %s: %w (refusing to seed)", db, err)
-	case len(entries) > 0:
-		return fmt.Errorf("--seed-memory: %s already holds an alaya database (the seed is for a fresh fixture home)", db)
+	names := append([]string{alaya.DirName}, alaya.LegacyDirNames()...)
+	for _, name := range names {
+		db := filepath.Join(dataDir, name, "db")
+		entries, err := os.ReadDir(db)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			continue // fresh (or absent)
+		case err != nil:
+			return fmt.Errorf("--seed-memory: %s: %w (refusing to seed)", db, err)
+		case len(entries) > 0:
+			return fmt.Errorf("--seed-memory: %s already holds an alaya database (the seed is for a fresh fixture home)", db)
+		}
 	}
 	return nil // an empty db/ directory is fresh too
 }
