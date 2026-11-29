@@ -61,7 +61,7 @@ note() { echo "GATE FAIL: $*" >&2; fail=1; }
 # and the tools/ one-shot mains (documented in the rule).
 LOC_BUDGET=500
 GRANDFATHER=(
-  "alaya/internal/ladybug/db.go"           # 726 — F-17 ctx-threading will reshape it (+16: the v3 migration call, rename-chitta-khosha)
+  "alaya/internal/ladybug/db.go"           # 731 — F-17 ctx-threading will reshape it (+21: the v4 migration call and the v1 index-drop tolerance, rename-chitta-khosha/-khosha-alaya)
   "alaya/internal/ladybug/memory_store.go" # 666 — same
   "internal/domain/memory.go"               # 546 — purity-guarded contracts+helpers
 )

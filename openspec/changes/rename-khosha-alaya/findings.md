@@ -52,3 +52,19 @@ fixed (two changed code and tests).
 | 7 | P2 | Ordering: the kind renamed in `domain/event.go` before the contract (rule 2), and an unachievable build checkpoint | **Fixed**: the contract + codegen are the first step of 1.1; the build check after the seams |
 | 8 | P2 | Migration step 4 did not say what existing homes keep | Fixed |
 | 9 | P2 | "a alaya tool" in `alaya-binding` (the mechanical swap) | Fixed |
+
+## G2 — DoD review of the implementation (zbot-reviewer, read-only, 2026-11-30)
+
+1 P1 / 7 P2 / 2 nits — all fixed.
+
+| # | Sev | Finding (evidence) | Disposition |
+|---|---|---|---|
+| 1 | P1 | `alaya.LegacyDirs` was never called by the daemon: `main.go` still probed the one hardcoded old name and logged a fixed string without a date — the edit had been in a script that aborted mid-way during the G1 fold and was never re-applied; hidden from rule 5.7 only because `main.go` is allow-listed | **Fixed**: the daemon logs every leftover through `LegacyDirs` (name + its database file's date); the seam literal is gone from `main.go` (it stays allow-listed only for the archived-change pointer) |
+| 2 | P2 | The D-A6 inventory lacked `cmd/zbotd/AGENTS.md` | Fixed |
+| 3 | P2 | Grandfather LOC stale (728 → now 731) and the clause described v3 | Fixed in both places |
+| 4 | P2 | go-rules 5.7 omitted the gate's second half | Fixed |
+| 5 | P2 | The signoff was pre-filled before the final run | Rewritten after the final verify |
+| 6 | P2 | The v1 fixture was not column-faithful (`FLOAT[384]` kept) | **Fixed — and it found a latent bug**: `migrateV1toV2`'s index-drop tolerance matched "does not exist", but the engine says "Table Memory doesn't have an index with name …" — a TRUE v1 database (no indexes, `DOUBLE[]` column) could never migrate. The fixture now rebuilds Memory in the v1 shape (no indexes, no `Mentions`, `DOUBLE[384]`); the migration tolerates the engine's real words; the record and the marker survive |
+| 7 | P2 | The planned change slug in `backlog.md` (`add-alaya-ward-bridge`) and the dated record's `add-chitta-ward-bridge` disagree | The backlog heading notes the dated record plans it under the former name |
+| 8 | P2 | `ladybug/AGENTS.md` omitted the fold of a surviving second table | Fixed |
+| 9 | nit | Tasks skipped 1.2 (merged into 1.1) | Renumbered |

@@ -26,7 +26,7 @@ reviewer-only rules than that is aspiration).
    (`third_party/`), test files, declared test doubles (currently
    `alaya/fakedriver.go`), and the `tools/` one-shot mains.
    *Grandfather list (live in `scripts/backend-gates.sh`):*
-   `alaya/internal/ladybug/db.go` (726 — F-17 ctx-threading will reshape it; the v3 migration call added 16, its body lives in `legacy_meta.go`),
+   `alaya/internal/ladybug/db.go` (731 — F-17 ctx-threading will reshape it; the v4 migration call and the v1 index-drop tolerance added 21, the migration body lives in `legacy_meta.go`),
    `alaya/internal/ladybug/memory_store.go` (666 — same),
    `internal/domain/memory.go` (546 — purity-guarded contracts+helpers).
 
@@ -205,7 +205,9 @@ reviewer-only rules than that is aspiration).
    archived change names. **[gate]**
    (`scripts/backend-gates.sh` rule 5.7 greps tracked AND untracked files
    for either name minus an explicit allow-list — a new mention needs a
-   deliberate entry.)
+   deliberate entry — and also fails on the mangled change name a blanket
+   replace leaves behind, `rename-chitta-alaya`, anywhere outside the
+   archives, the renaming change, the rule texts and the handoff.)
    *Why:* a rename that silently leaves the old name in a user-facing
    string, a config key or a doc is not a rename; the allow-list keeps the
    exceptions visible instead of scattering them.

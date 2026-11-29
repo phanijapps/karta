@@ -141,7 +141,7 @@ roles; an orchestrator agent definition (ward discipline, delegates to
 specialists); end-to-end: intent → ward → skills run → tasks →
 specialists implement → canonical page accumulates.
 
-### add-alaya-ward-bridge — SLICE 5 (after 4, low priority)
+### add-alaya-ward-bridge — SLICE 5 (after 4, low priority; `goal-run-architecture.md` plans it under the capability's former name)
 
 alaya indexes ward canonical pages as memory records (recall surfaces
 ward knowledge in chat/goals); distillation optionally writes session

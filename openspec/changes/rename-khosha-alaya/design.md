@@ -63,8 +63,8 @@ rewriting archives; the tracked `backend/zbotd` (D-A8).
   allow-list inventory (G1 F-2): the archives; this change (dead at
   archive, removed with it); `openspec/specs/{alaya,config-plane}/spec.md`;
   `docs/architecture/`, `go-rules.md`, the handoff, the gates script,
-  `backend/zbotd`, `backend/AGENTS.md`, `backend/cmd/zbotd/main.go`,
-  `backend/internal/domain/memory.go`, `backend/alaya/{AGENTS.md,
+  `backend/zbotd`, `backend/AGENTS.md`, `backend/cmd/zbotd/{main.go (the
+  archived-change pointer), AGENTS.md}`, `backend/internal/domain/memory.go`, `backend/alaya/{AGENTS.md,
   recallpipe.go, open.go, datadir_test.go}`,
   `backend/alaya/internal/ladybug/{AGENTS.md, db.go, legacy_meta.go,
   legacy_meta_test.go}`, `backend/internal/config/config{,_test}.go`.

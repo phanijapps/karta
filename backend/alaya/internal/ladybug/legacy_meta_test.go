@@ -37,6 +37,28 @@ func reshapeToLegacy(t *testing.T, d *Driver, table, version string) {
 	}
 }
 
+// reshapeMemoryToV1 puts the memory table in its version 1 shape: the
+// embedding column DOUBLE[] (not FLOAT[E]), no native indexes, no
+// Mentions edge table — so the v1 → v2 migration rebuilds a table that
+// really has the old type, carrying the record through Go.
+func reshapeMemoryToV1(t *testing.T, d *Driver, id, content string) {
+	t.Helper()
+	for _, stmt := range []string{
+		"CALL DROP_VECTOR_INDEX('Memory', 'mem_vec')",
+		"CALL DROP_FTS_INDEX('Memory', 'mem_fts')",
+		"DROP TABLE Mentions",
+		"DROP TABLE Memory",
+		"CREATE NODE TABLE Memory(id STRING PRIMARY KEY, kind STRING, content STRING, normalized_content STRING, tags STRING[], confidence DOUBLE, subject STRING, status STRING, supersedes STRING, superseded_by STRING, entities STRING[], mention_count INT64, last_confirmed_at TIMESTAMP, source STRING, session_id STRING, execution_id STRING, agent_id STRING, message_seq INT64, created_at TIMESTAMP, updated_at TIMESTAMP, embedding DOUBLE[384])",
+	} {
+		if err := d.queryDirect(stmt); err != nil {
+			t.Fatalf("reshape to v1 (%s): %v", stmt, err)
+		}
+	}
+	if err := d.exec(context.Background(), fmt.Sprintf(probeRecord, id, content, content), nil); err != nil {
+		t.Fatalf("v1 record: %v", err)
+	}
+}
+
 // v3 → v4 (rename-khosha-alaya D-A4) and the order lock: a database
 // whose meta table is still KhoshaMeta opens at v4 with every row in
 // AlayaMeta, the old table gone, the record and the marker intact with
@@ -64,6 +86,9 @@ func TestLegacyMetaIsRenamedOnOpen(t *testing.T) {
 				t.Fatalf("mark: %v", err)
 			}
 			reshapeToLegacy(t, d, tc.table, tc.version)
+			if tc.version == "1" {
+				reshapeMemoryToV1(t, d, "rec-1", "written before the rename") // the old column type, no indexes, no Mentions
+			}
 			_ = d.Close()
 
 			// the order is load-bearing: the recorded dimension must be read

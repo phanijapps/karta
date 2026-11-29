@@ -135,8 +135,8 @@ func run(ctx context.Context, homeFlag string) error {
 	if err != nil {
 		return err
 	}
-	if _, lerr := os.Stat(filepath.Join(paths.DataDir, "chitta")); lerr == nil {
-		log.Printf("zbotd: alaya/ is in use; a legacy chitta/ directory sits next to it under %s and was left untouched — check which of the two holds your data before removing either", paths.DataDir)
+	for _, left := range alaya.LegacyDirs(paths.DataDir) {
+		log.Printf("zbotd: alaya/ is in use; a legacy directory sits next to it under %s, left untouched — %s — check which of the two holds your data before removing either", paths.DataDir, left)
 	}
 	alayaSys, err := alaya.Open(alayaDir, alaya.Options{
 		Bus:          bus,

@@ -441,7 +441,11 @@ func (d *Driver) migrateV1toV2(embeddingDim int) error {
 		"CALL DROP_FTS_INDEX('Memory', 'mem_fts')",
 	} {
 		if _, err := d.conn.Query(drop); err != nil {
-			if !strings.Contains(err.Error(), "does not exist") {
+			// A true v1 database never had the indexes, and the engine says so
+			// in its own words ("Table Memory doesn't have an index with name
+			// mem_vec") — found by the column-faithful v1 fixture
+			// (rename-khosha-alaya G2); anything else is a real failure.
+			if e := err.Error(); !strings.Contains(e, "does not exist") && !strings.Contains(e, "doesn't have an index") {
 				return domain.NewAlayaError(domain.ErrUnavailable, "migrate %s: %v", drop, err)
 			}
 		}

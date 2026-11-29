@@ -18,6 +18,8 @@ extensions, transaction discipline).
   meta probe (`KhoshaMeta`, else `ChittaMeta`) → the v2/v3 → v4 rename
   (`legacy_meta.go`: one `ALTER TABLE … RENAME TO AlayaMeta`, the
   copy-and-drop fallback only when the target already exists) →
+  a second legacy table that also survives is folded in — existing keys
+  kept, the more recent table's values win — and dropped) →
   `schema.cypher` → the dimension check → v1 → v2 → the indexes →
   `schema_version = 4`. The rename runs BEFORE any meta read: an empty
   meta table would bypass the never-a-silent-reindex guard and
