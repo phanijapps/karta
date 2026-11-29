@@ -290,11 +290,18 @@ func (d *Driver) GetOntologyType(ctx context.Context, id string) (domain.Ontolog
 // alias (normalized, case-insensitive). Only accepted types resolve for
 // assignment; callers that need pending ones use GetOntologyType.
 func (d *Driver) ResolveOntologyType(ctx context.Context, kind domain.OntologyKind, nameOrAlias string) (domain.OntologyType, bool, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.resolveOntologyTypeLocked(ctx, kind, nameOrAlias)
+}
+
+// resolveOntologyTypeLocked is ResolveOntologyType for a transaction body.
+func (d *Driver) resolveOntologyTypeLocked(ctx context.Context, kind domain.OntologyKind, nameOrAlias string) (domain.OntologyType, bool, error) {
 	n := strings.ToLower(textutil.NormalizeText(nameOrAlias))
 	if n == "" {
 		return domain.OntologyType{}, false, nil
 	}
-	rows, err := d.queryRows(ctx, "MATCH (t:OntologyType) WHERE t.kind = $kind AND t.status = $status RETURN "+ontologyColumns,
+	rows, err := d.queryRowsLocked(ctx, "MATCH (t:OntologyType) WHERE t.kind = $kind AND t.status = $status RETURN "+ontologyColumns,
 		map[string]any{"kind": string(kind), "status": string(domain.TypeAccepted)})
 	if err != nil {
 		return domain.OntologyType{}, false, domain.NewAlayaError(domain.ErrUnavailable, "resolve ontology type: %v", err)
@@ -319,8 +326,9 @@ func (d *Driver) ResolveOntologyType(ctx context.Context, kind domain.OntologyKi
 func (d *Driver) OntologyAncestors(ctx context.Context, id string) ([]string, error) {
 	chain := []string{}
 	cur := id
+	kind := ""
 	for i := 0; i <= domain.MaxTypeDepth+1 && cur != ""; i++ {
-		rows, err := d.queryRows(ctx, "MATCH (t:OntologyType {id: $id}) RETURN t.parent_key AS parent", map[string]any{"id": cur})
+		rows, err := d.queryRows(ctx, "MATCH (t:OntologyType {id: $id}) RETURN t.parent_key AS parent, t.kind AS kind", map[string]any{"id": cur})
 		if err != nil {
 			return nil, domain.NewAlayaError(domain.ErrUnavailable, "ontology ancestors: %v", err)
 		}
@@ -328,7 +336,11 @@ func (d *Driver) OntologyAncestors(ctx context.Context, id string) ([]string, er
 			return nil, domain.NewAlayaError(domain.ErrInvalidInput, "ontology type %q does not exist", cur)
 		}
 		chain = append(chain, cur)
+		kind = asString(rows[0]["kind"]) // parent_key is the parent's KEY: qualify it with the kind
 		parent := asString(rows[0]["parent"])
+		if parent != "" {
+			parent = kind + ":" + parent
+		}
 		for _, seen := range chain[:len(chain)-1] {
 			if seen == parent {
 				return nil, domain.NewAlayaError(domain.ErrInvalidInput, "ontology hierarchy has a cycle at %q", cur)

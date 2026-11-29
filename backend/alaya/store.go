@@ -62,6 +62,26 @@ type driver interface {
 	// stays conversations-only.
 	MarkDistilled(ctx context.Context, sessionID string, attempts int, deadLetter bool) error
 	DistillationMarkers(ctx context.Context) (map[string]domain.DistillationMarker, error)
+	// The ontology registry (knowledge-ontology D-O1): reads, and the
+	// writes the service layer drives — never agent-facing.
+	ListOntologyTypes(ctx context.Context, kind, status string, limit int, cursor string) (domain.OntologyTypePage, error)
+	GetOntologyType(ctx context.Context, id string) (domain.OntologyType, []domain.TypeProposal, bool, error)
+	ResolveOntologyType(ctx context.Context, kind domain.OntologyKind, nameOrAlias string) (domain.OntologyType, bool, error)
+	OntologyAncestors(ctx context.Context, id string) ([]string, error)
+	CountOntologyTypes(ctx context.Context, status domain.OntologyStatus) (int, error)
+	RecordProposals(ctx context.Context, proposals []domain.TypeProposal) error
+	InsertProposedType(ctx context.Context, t domain.OntologyType) error
+	SetOntologyStatus(ctx context.Context, id string, status domain.OntologyStatus, origin domain.OntologyOrigin, decidedBy string) error
+	// The transaction-scoped variants: only inside the driver's withTx
+	// (ApplyDistillation holds the lock for the whole session).
+	RecordProposalsLocked(ctx context.Context, proposals []domain.TypeProposal) error
+	InsertProposedTypeLocked(ctx context.Context, t domain.OntologyType) error
+	SetOntologyStatusLocked(ctx context.Context, id string, status domain.OntologyStatus, origin domain.OntologyOrigin, decidedBy string) error
+	MarkDistilledLocked(ctx context.Context, sessionID string, attempts int, deadLetter bool) error
+	DistilledLocked(ctx context.Context, sessionID string) (bool, int, error)
+	// ApplyDistillation commits a session's batch whole or not at all
+	// (knowledge-ontology D-O9).
+	ApplyDistillation(ctx context.Context, b domain.DistillationBatch) (domain.DistillationOutcome, error)
 
 	// Embeddings (trusted host writes only).
 	SetEmbeddings(ctx context.Context, embeddings []domain.RecordEmbedding) error

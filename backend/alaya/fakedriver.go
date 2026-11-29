@@ -23,8 +23,10 @@ type fakeDriver struct {
 	byNormalName  map[string]string // normalized name/alias -> entity id
 	relationships map[string]*domain.Relationship
 	embeddings    map[string][]float64
-	failNextWrite bool // test injection: next composite write fails
+	failNextWrite bool   // test injection: next composite write fails
+	failAt        string // test injection: ApplyDistillation fails at this step
 	markers       map[string]markerTuple
+	onto          *fakeOntology // the ontology registry (lazily seeded)
 }
 
 type markerTuple struct {
@@ -400,7 +402,7 @@ func (f *fakeDriver) UpsertEntityByName(ctx context.Context, name string, root, 
 		}
 		return *e, nil
 	}
-	id := newID("ent")
+	id := EntityIDForName(norm) // deterministic, like the real driver (the batch overlay depends on it)
 	conf := 0.5
 	if confidence != nil {
 		conf = domain.Clamp01(*confidence)

@@ -6,13 +6,14 @@ package ladybug
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"zbot/backend/internal/domain"
 )
 
-// RecordProposals stores votes: one row per (type, session) — a retry of
-// the same session is the same vote (MERGE keeps the first).
+// RecordProposals stores votes: one row per (type, session) — a session's
+// LATEST proposal wins (a corrected retry must be able to vote).
 func (d *Driver) RecordProposals(ctx context.Context, proposals []domain.TypeProposal) error {
 	return d.withTx(ctx, func() error { return d.RecordProposalsLocked(ctx, proposals) })
 }
@@ -33,11 +34,11 @@ func (d *Driver) recordProposalLocked(ctx context.Context, p *domain.TypeProposa
 	}
 	return d.execLocked(ctx, `
 		MERGE (p:TypeProposal {id: $id})
-		ON CREATE SET p.type_id = $type_id, p.type_key = $type_key, p.session_id = $session_id, p.definition = $definition,
-		              p.parent_key = $parent_key, p.valid = $valid, p.reason = $reason, p.source = $source,
-		              p.execution_id = $execution_id, p.agent_id = $agent_id, p.created_at = timestamp($created_at)`,
+		ON CREATE SET p.type_id = $type_id, p.type_key = $type_key, p.session_id = $session_id, p.created_at = timestamp($created_at)
+		SET p.definition = $definition, p.parent_key = $parent_key, p.valid = $valid, p.reason = $reason, p.source = $source,
+		    p.execution_id = $execution_id, p.agent_id = $agent_id`,
 		map[string]any{"id": p.TypeKey + "|" + p.SessionID, "type_id": p.TypeKey, "type_key": keyOf(p.TypeKey), "session_id": p.SessionID,
-			"definition": p.Definition, "parent_key": p.ParentKey, "valid": p.Valid, "reason": p.Reason, "source": p.Provenance.Source,
+			"definition": p.Definition, "parent_key": p.ParentKey, "valid": p.Valid, "reason": p.Reason, "source": string(p.Provenance.Source),
 			"execution_id": p.Provenance.ExecutionID, "agent_id": p.Provenance.AgentID, "created_at": p.CreatedAt.Format(time.RFC3339Nano)})
 }
 
@@ -204,4 +205,30 @@ func withoutEmpty(s []string) []string {
 func asBool(v any) bool {
 	b, _ := v.(bool)
 	return b
+}
+
+// MarkDistilledLocked is MarkDistilled for a transaction body (the
+// distiller's success marker, written last inside ApplyDistillation).
+func (d *Driver) MarkDistilledLocked(ctx context.Context, sessionID string, attempts int, deadLetter bool) error {
+	b, _ := json.Marshal(domain.DistillationMarker{Attempts: attempts, DeadLetter: deadLetter, At: time.Now().UTC()})
+	if err := d.execLocked(ctx, `MERGE (m:AlayaMeta {key: $key}) SET m.value = $value`,
+		map[string]any{"key": "distilled:" + sessionID, "value": string(b)}); err != nil {
+		return domain.NewAlayaError(domain.ErrUnavailable, "meta write: %v", err)
+	}
+	return nil
+}
+
+// DistilledLocked reports a session's marker for a transaction body:
+// marked (any marker exists), its attempt count.
+func (d *Driver) DistilledLocked(ctx context.Context, sessionID string) (bool, int, error) {
+	rows, err := d.queryRowsLocked(ctx, `MATCH (m:AlayaMeta {key: $key}) RETURN m.value AS value`, map[string]any{"key": "distilled:" + sessionID})
+	if err != nil {
+		return false, 0, domain.NewAlayaError(domain.ErrUnavailable, "meta read: %v", err)
+	}
+	if len(rows) == 0 {
+		return false, 0, nil
+	}
+	var m domain.DistillationMarker
+	_ = json.Unmarshal([]byte(asString(rows[0]["value"])), &m)
+	return true, m.Attempts, nil
 }

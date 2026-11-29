@@ -1,0 +1,58 @@
+package domain
+
+// The distiller's single transaction (knowledge-ontology D-O9): one
+// DistillationBatch carries everything a session's extraction becomes,
+// and the driver commits it whole or not at all. The service layer
+// (alaya) prepares it — validating types against the registry, resolving
+// entities, preparing observations, resolving endpoints — using reads;
+// the driver only writes, in this order.
+
+// DistillationBatch is one session's writes.
+type DistillationBatch struct {
+	Session string // the session id (the marker's key)
+	// Votes is the proposal evidence of this session (valid or refused).
+	Votes []TypeProposal
+	// NewTypes are the pending registry rows a first valid vote creates.
+	NewTypes []OntologyType
+	// Accepts are the type ids this batch promotes (the crossing batch).
+	Accepts []string
+	// Entities are the upserts: Type = the root, OntologyType = the
+	// precise accepted type ("" = the root).
+	Entities []EntityUpsert
+	// Observations are the prepared record writes (the Remember path's ops).
+	Observations []ObservationOp
+	// Relationships have resolved entity ids and accepted-or-free types.
+	Relationships []Relationship
+}
+
+// DistillationOutcome is what the commit produced.
+type DistillationOutcome struct {
+	Entities      []Entity
+	Results       []RememberResult
+	Relationships []Relationship
+	Votes         int
+	Accepted      []string // the type ids promoted by this batch
+	// Proposals is the batch's account of its proposals, "name: refusal
+	// or note" (empty when all were valid votes) — for logs and tests.
+	Proposals []string
+}
+
+// UndeclaredTypes is the typed refusal before any write: the type names
+// the extraction used that are neither accepted nor proposed in it.
+type UndeclaredTypes struct {
+	Names    []string `json:"names"`
+	Accepted []string `json:"accepted"`
+}
+
+func (u *UndeclaredTypes) Error() string { return "undeclared types: " + joinNames(u.Names) }
+
+func joinNames(s []string) string {
+	out := ""
+	for i, x := range s {
+		if i > 0 {
+			out += ", "
+		}
+		out += x
+	}
+	return out
+}

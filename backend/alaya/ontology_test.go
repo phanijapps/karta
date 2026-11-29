@@ -1,0 +1,309 @@
+package alaya
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	"zbot/backend/internal/domain"
+)
+
+// The registry rules on the fake driver (knowledge-ontology D-O4–D-O7,
+// D-O12): typed writes resolve or refuse; proposals validate, vote once
+// per session, promote at the third MATCHING vote, respect both caps;
+// the operator's decisions carry typed refusals; refinement is narrow.
+
+func hostFor(session string) domain.AlayaHostContext {
+	return domain.AlayaHostContext{Source: domain.SourceDistiller, SessionID: session, AgentID: "distiller"}
+}
+
+// runProps runs proposals through the real path — prepare (reads only),
+// then commit in one transaction — and returns the proposal report.
+func runProps(s *System, session string, props ...proposedType) (proposalReport, error) {
+	batch, _, report, err := s.prepareDistillation(context.Background(), session, DistillationExtraction{ProposedTypes: props}, hostFor(session)) // takes s.mu itself
+	if err != nil {
+		return report, err
+	}
+	_, err = s.storeSnapshot().ApplyDistillation(context.Background(), batch)
+	return report, err
+}
+
+// applyProps is runProps with a FRESH session every time (the marker
+// keys on it), for tests that count sessions.
+func applyProps(s *System, session string, props ...proposedType) proposalReport {
+	report, err := runProps(s, session+"-"+newID("run"), props...)
+	if err != nil {
+		panic(err)
+	}
+	return report
+}
+
+func lookup(s *System, id string) domain.OntologyType {
+	t, _, _ := s.GetOntologyType(context.Background(), id)
+	return t
+}
+
+func TestOntologyTypedWritesResolveOrRefuse(t *testing.T) {
+	s := newTestSystem(t)
+	ctx := context.Background()
+	drv := s.storeSnapshot()
+	for _, tc := range []struct{ name, want string }{{"tool", "tool"}, {"Org", "organization"}, {"organization", "organization"}} {
+		got, err := s.resolveTypeForWrite(ctx, drv, domain.KindEntity, tc.name)
+		if err != nil || got.Key != tc.want {
+			t.Fatalf("%s: %+v %v", tc.name, got, err)
+		}
+	}
+	_, err := s.resolveTypeForWrite(ctx, drv, domain.KindEntity, "database")
+	if err == nil || !strings.Contains(err.Error(), `"database" is not an accepted entity type`) || !strings.Contains(err.Error(), "accepted: ") {
+		t.Fatalf("an undeclared type is refused with the accepted list: %v", err)
+	}
+	// a retired type does not resolve for assignment
+	if _, err := s.DecideOntologyType(ctx, "entity:person", domain.DecisionRetire, 1, "test"); err == nil {
+		t.Fatal("a seed root cannot be retired")
+	}
+}
+
+func TestOntologyProposalsVotePromoteAndRefuse(t *testing.T) {
+	s := newTestSystem(t)
+	editor := proposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"}
+	r, err := runProps(s, "sess-a", editor)
+	if err != nil || r["editor|entity"].Refusal != "" || r["editor|entity"].Usable.Key != "tool" {
+		t.Fatalf("a first valid vote is a reference: %+v %v", r, err)
+	}
+	if ty := lookup(s, "entity:editor"); ty.Status != domain.TypeProposed || ty.Support != 1 || ty.Definition != "A text editor." || ty.ParentKey != "tool" {
+		t.Fatalf("pending row: %+v", ty)
+	}
+	// a committed session cannot be applied twice (idempotent re-runs)
+	if _, err := runProps(s, "sess-a", editor); err == nil {
+		t.Fatal("a committed session must be refused on re-run")
+	}
+	if ty := lookup(s, "entity:editor"); ty.Support != 1 {
+		t.Fatalf("a re-run must not add support: %+v", ty)
+	}
+	// a failed commit rolls everything back — the retry commits once (the
+	// fault injection is the fake driver's; the real driver takes the
+	// plain second session here and proves its rollback in apply_test)
+	if fake, isFake := s.store.(*fakeDriver); isFake {
+		fake.failAt = "marker"
+		if _, err := runProps(s, "sess-r", editor); err == nil {
+			t.Fatal("the injected marker failure must fail the batch")
+		}
+		if ty := lookup(s, "entity:editor"); ty.Support != 1 {
+			t.Fatalf("a rolled-back batch must leave no vote: %+v", ty)
+		}
+	}
+	if _, err := runProps(s, "sess-r", editor); err != nil {
+		t.Fatalf("the retry commits: %v", err)
+	}
+	if ty := lookup(s, "entity:editor"); ty.Support != 2 {
+		t.Fatalf("the retry is one vote: %+v", ty)
+	}
+	// a conflicting definition is recorded, does not count
+	r, err = runProps(s, "sess-c", proposedType{Kind: "entity", Name: "editor", Definition: "A person who edits.", Parent: "tool"})
+	if o := r["editor|entity"]; err != nil || o.Refusal == "" || !strings.Contains(o.Refusal, "conflicts") || o.Usable.Key != "tool" {
+		t.Fatalf("conflict: %+v %v", o, err)
+	}
+	if ty := lookup(s, "entity:editor"); ty.Support != 2 || ty.Status != domain.TypeProposed {
+		t.Fatalf("a conflict must not count: %+v", ty)
+	}
+	_, props, _ := s.GetOntologyType(context.Background(), "entity:editor")
+	if len(props) != 3 || props[2].Valid {
+		t.Fatalf("the evidence: %+v", props)
+	}
+	// the third matching vote promotes; the crossing batch may assign
+	r, err = runProps(s, "sess-d", editor)
+	if o := r["editor|entity"]; err != nil || o.Refusal != "" || o.Usable.Key != "editor" {
+		t.Fatalf("the crossing batch assigns: %+v %v", o, err)
+	}
+	if ty := lookup(s, "entity:editor"); ty.Status != domain.TypeAccepted || ty.Support != 3 || ty.Origin != domain.OriginProposal || ty.DecidedBy != "votes" {
+		t.Fatalf("promoted: %+v", ty)
+	}
+	// now it resolves for assignment
+	if got, err := s.resolveTypeForWrite(context.Background(), s.storeSnapshot(), domain.KindEntity, "editor"); err != nil || got.Key != "editor" {
+		t.Fatalf("accepted editor resolves: %+v %v", got, err)
+	}
+}
+
+func TestOntologyProposalValidation(t *testing.T) {
+	s := newTestSystem(t)
+	for _, tc := range []struct {
+		name string
+		p    proposedType
+		want string
+	}{
+		{"bad name", proposedType{Kind: "entity", Name: "Data Base!", Definition: "x", Parent: "tool"}, "snake_case"},
+		{"empty definition", proposedType{Kind: "entity", Name: "db", Definition: "  ", Parent: "tool"}, "definition"},
+		{"long definition", proposedType{Kind: "entity", Name: "db", Definition: strings.Repeat("x", domain.TypeDefinitionMax+1), Parent: "tool"}, "definition"},
+		{"unknown parent", proposedType{Kind: "entity", Name: "db", Definition: "x", Parent: "software"}, "not an accepted"},
+		{"bad kind", proposedType{Kind: "thing", Name: "db", Definition: "x", Parent: "tool"}, "kind"},
+		{"already accepted", proposedType{Kind: "entity", Name: "org", Definition: "x", Parent: "concept"}, "already accepted"},
+		{"too deep", proposedType{Kind: "entity", Name: "leaf", Definition: "x", Parent: "level3"}, "deeper"},
+	} {
+		// build a three-deep chain under tool for the depth case
+		if tc.name == "too deep" { // a three-deep accepted chain under tool
+			for _, lvl := range []struct{ name, def, parent string }{{"level1", "l1", "tool"}, {"level2", "l2", "level1"}, {"level3", "l3", "level2"}} {
+				applyProps(s, "s1", proposedType{Kind: "entity", Name: lvl.name, Definition: lvl.def, Parent: lvl.parent})
+				if _, err := s.DecideOntologyType(context.Background(), "entity:"+lvl.name, domain.DecisionAccept, 1, "test"); err != nil {
+					t.Fatalf("accept %s: %v", lvl.name, err)
+				}
+			}
+		}
+		r := applyProps(s, "sess-x", tc.p)
+		o := r[normalizeTypeName(tc.p.Name)+"|"+tc.p.Kind]
+		if o.Refusal == "" || !strings.Contains(o.Refusal, tc.want) {
+			t.Fatalf("%s: refusal %q must mention %q", tc.name, o.Refusal, tc.want)
+		}
+		if o.Usable.Key == "" && tc.p.Kind == "entity" {
+			t.Fatalf("%s: the dependents must have a usable type", tc.name)
+		}
+	}
+	if _, _, found, _ := s.storeSnapshot().GetOntologyType(context.Background(), "entity:db"); found {
+		t.Fatal("a refused proposal creates no type")
+	}
+}
+
+func TestOntologyCapsAreVisible(t *testing.T) {
+	s := newTestSystem(t)
+	ctx := context.Background()
+	drv := s.storeSnapshot()
+	// fill the pending cap with distinct pending types
+	for i := 0; i < domain.MaxPendingTypes; i++ {
+		_ = drv.InsertProposedType(ctx, domain.OntologyType{ID: "entity:pend" + strings.Repeat("x", i+1), Kind: domain.KindEntity,
+			Key: "pend" + strings.Repeat("x", i+1), Definition: "p", ParentKey: "tool"})
+	}
+	r := applyProps(s, "sess-a", proposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"})
+	if o := r["editor|entity"]; o.Refusal != ReasonPendingLimit || o.Usable.Key != "tool" {
+		t.Fatalf("pending cap: %+v", o)
+	}
+	if _, _, err := s.GetOntologyType(ctx, "entity:editor"); err == nil {
+		t.Fatal("no pending row beyond the cap")
+	}
+	// the accepted cap blocks promotion, keeps the vote: fill to exactly the cap
+	for i := 0; i < domain.MaxPendingTypes; i++ {
+		id := "entity:pend" + strings.Repeat("x", i+1)
+		_ = drv.SetOntologyStatus(ctx, id, domain.TypeAccepted, domain.OriginUser, "test")
+	}
+	n, _ := drv.CountOntologyTypes(ctx, domain.TypeAccepted)
+	for i := 0; n+i < domain.MaxAcceptedTypes; i++ {
+		id := "entity:cap" + strings.Repeat("y", i+1)
+		_ = drv.InsertProposedType(ctx, domain.OntologyType{ID: id, Kind: domain.KindEntity, Key: "cap" + strings.Repeat("y", i+1), Definition: "c", ParentKey: "tool"})
+		_ = drv.SetOntologyStatus(ctx, id, domain.TypeAccepted, domain.OriginUser, "test")
+	}
+	if n, _ := drv.CountOntologyTypes(ctx, domain.TypeAccepted); n != domain.MaxAcceptedTypes {
+		t.Fatalf("fill to the cap: %d", n)
+	}
+	applyProps(s, "sess-a", proposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"})
+	applyProps(s, "sess-b", proposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"})
+	r = applyProps(s, "sess-c", proposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"})
+	if o := r["editor|entity"]; len(o.Notes) != 1 || o.Notes[0] != ReasonAcceptedLimit || o.Usable.Key != "tool" {
+		t.Fatalf("accepted cap: %+v", o)
+	}
+	if ty := lookup(s, "entity:editor"); ty.Status != domain.TypeProposed || ty.Support != 3 {
+		t.Fatalf("the vote is kept, the type stays pending: %+v", ty)
+	}
+	// a manual accept at the cap is refused with the typed code
+	_, err := s.DecideOntologyType(ctx, "entity:editor", domain.DecisionAccept, lookup(s, "entity:editor").Revision, "test")
+	var rr *OntologyRefusal
+	if !errors.As(err, &rr) || rr.Code != ReasonAcceptedLimit {
+		t.Fatalf("manual accept at the cap: %v", err)
+	}
+	// retiring frees capacity: accept succeeds after one retirement
+	if _, err := s.DecideOntologyType(ctx, "entity:capy", domain.DecisionRetire, lookup(s, "entity:capy").Revision, "test"); err != nil {
+		t.Fatalf("retire: %v", err)
+	}
+	if _, err := s.DecideOntologyType(ctx, "entity:editor", domain.DecisionAccept, lookup(s, "entity:editor").Revision, "test"); err != nil {
+		t.Fatalf("accept after a retirement: %v", err)
+	}
+}
+
+func TestOntologyDecisionsAreTyped(t *testing.T) {
+	s := newTestSystem(t)
+	ctx := context.Background()
+	applyProps(s, "sess-a", proposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"})
+	_, err := s.DecideOntologyType(ctx, "entity:editor", domain.DecisionAccept, 99, "test")
+	var rr *OntologyRefusal
+	if !errors.As(err, &rr) || rr.Code != ReasonStaleRevision || rr.CurrentRevision != 1 {
+		t.Fatalf("stale revision refusal: %v", err)
+	}
+	_, err = s.DecideOntologyType(ctx, "entity:tool", domain.DecisionRetire, 1, "test")
+	rr = nil
+	if !errors.As(err, &rr) || rr.Code != ReasonProtectedRoot {
+		t.Fatalf("protected root: %v", err)
+	}
+	ty, err := s.DecideOntologyType(ctx, "entity:editor", domain.DecisionAccept, 1, "alice")
+	if err != nil || ty.Status != domain.TypeAccepted || ty.Origin != domain.OriginUser || ty.DecidedBy != "alice" || ty.Revision != 2 || ty.DecidedAt == nil {
+		t.Fatalf("accept: %+v %v", ty, err)
+	}
+	// a child makes retirement refused
+	applyProps(s, "sess-a", proposedType{Kind: "entity", Name: "modal_editor", Definition: "A modal editor.", Parent: "editor"})
+	_, err = s.DecideOntologyType(ctx, "entity:editor", domain.DecisionRetire, 2, "test")
+	rr = nil
+	if !errors.As(err, &rr) || rr.Code != ReasonLiveChildren || !strings.Contains(rr.Message, "entity:modal_editor") {
+		t.Fatalf("live children: %v", err)
+	}
+	_, _ = s.DecideOntologyType(ctx, "entity:modal_editor", domain.DecisionRetire, 1, "test")
+	if ty, err := s.DecideOntologyType(ctx, "entity:editor", domain.DecisionRetire, 2, "test"); err != nil || ty.Status != domain.TypeRetired {
+		t.Fatalf("retire after the child: %+v %v", ty, err)
+	}
+	if _, err := s.resolveTypeForWrite(ctx, s.storeSnapshot(), domain.KindEntity, "editor"); err == nil {
+		t.Fatal("a retired type no longer resolves for assignment")
+	}
+	// it still reads back
+	if ty := lookup(s, "entity:editor"); ty.Status != domain.TypeRetired {
+		t.Fatalf("historical read: %+v", ty)
+	}
+}
+
+func TestOntologyRefinementIsNarrow(t *testing.T) {
+	s := newTestSystem(t)
+	ctx := context.Background()
+	drv := s.storeSnapshot()
+	applyProps(s, "a", proposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"})
+	_, _ = s.DecideOntologyType(ctx, "entity:editor", domain.DecisionAccept, 1, "test")
+	applyProps(s, "a", proposedType{Kind: "entity", Name: "modal_editor", Definition: "A modal editor.", Parent: "editor"})
+	_, _ = s.DecideOntologyType(ctx, "entity:modal_editor", domain.DecisionAccept, 1, "test")
+	tool, _, _ := drv.ResolveOntologyType(ctx, domain.KindEntity, "tool")
+	editor, _, _ := drv.ResolveOntologyType(ctx, domain.KindEntity, "editor")
+	modal, _, _ := drv.ResolveOntologyType(ctx, domain.KindEntity, "modal_editor")
+	if got := s.refine(ctx, drv, tool, editor); got.ID != "entity:editor" {
+		t.Fatalf("an ancestor narrows to the named descendant: %+v", got)
+	}
+	if got := s.refine(ctx, drv, modal, editor); got.ID != "entity:modal_editor" {
+		t.Fatalf("an ancestor named for a descendant never widens: %+v", got)
+	}
+	if got := s.refine(ctx, drv, editor, modal); got.ID != "entity:modal_editor" {
+		t.Fatalf("tool → modal: %+v", got)
+	}
+	person, _, _ := drv.ResolveOntologyType(ctx, domain.KindEntity, "person")
+	if got := s.refine(ctx, drv, editor, person); got.ID != "entity:editor" {
+		t.Fatalf("an unrelated type never changes it: %+v", got)
+	}
+}
+
+func TestOntologySnapshotAndList(t *testing.T) {
+	s := newTestSystem(t)
+	ctx := context.Background()
+	applyProps(s, "a", proposedType{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"})
+	snap, err := s.OntologySnapshot(ctx)
+	if err != nil || len(snap.Accepted) != 17 || len(snap.Pending) != 1 || snap.Pending[0].Key != "editor" || snap.Pending[0].Parent != "tool" || snap.Pending[0].Support != 1 {
+		t.Fatalf("snapshot: %+v %v", snap, err)
+	}
+	var org *SnapshotType
+	for i := range snap.Accepted {
+		if snap.Accepted[i].Key == "organization" {
+			org = &snap.Accepted[i]
+		}
+	}
+	if org == nil || len(org.Aliases) != 1 || org.Aliases[0] != "org" || org.Definition == "" {
+		t.Fatalf("the seed with its alias and definition: %+v", org)
+	}
+	page, err := s.ListOntologyTypes(ctx, "entity", "proposed", 10, "")
+	if err != nil || len(page.Items) != 1 || page.Items[0].Usage != 0 {
+		t.Fatalf("list pending: %+v %v", page, err)
+	}
+	if _, err := s.ListOntologyTypes(ctx, "widgets", "", 10, ""); err == nil {
+		t.Fatal("an unknown kind is refused")
+	}
+	var _ OntologyService = s
+}

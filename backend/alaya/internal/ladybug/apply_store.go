@@ -1,0 +1,200 @@
+// The distiller's single transaction (knowledge-ontology D-O9): the
+// driver commits one DistillationBatch whole or not at all — the marker
+// check and the registry revalidation INSIDE, then votes → entities →
+// observations → relationships → the success marker, every step through
+// the locked helpers under withTx's lock. The service layer prepares the
+// batch; nothing here decides.
+package ladybug
+
+import (
+	"context"
+	"time"
+
+	"zbot/backend/internal/domain"
+	"zbot/backend/internal/textutil"
+)
+
+// ApplyDistillation commits a session's batch in one transaction. A
+// session already marked distilled is refused before any write (a
+// re-run cannot double-apply); an entity whose precise type is no longer
+// accepted is refused inside the transaction (the live registry wins).
+func (d *Driver) ApplyDistillation(ctx context.Context, b domain.DistillationBatch) (domain.DistillationOutcome, error) {
+	var out domain.DistillationOutcome
+	err := d.withTx(ctx, func() error {
+		if marked, _, err := d.DistilledLocked(ctx, b.Session); err != nil {
+			return err
+		} else if marked {
+			return domain.NewAlayaError(domain.ErrConflict, "session %s is already distilled", b.Session)
+		}
+		// the live registry wins: every precise type must still be accepted
+		for _, e := range b.Entities {
+			precise := e.OntologyType
+			if precise == "" {
+				precise = e.Type
+			}
+			if _, found, err := d.resolveOntologyTypeLocked(ctx, domain.KindEntity, string(precise)); err != nil {
+				return err
+			} else if !found {
+				return domain.NewAlayaError(domain.ErrInvalidInput, "type %q is no longer accepted", precise)
+			}
+		}
+		if err := d.RecordProposalsLocked(ctx, b.Votes); err != nil {
+			return err
+		}
+		for _, t := range b.NewTypes {
+			if err := d.InsertProposedTypeLocked(ctx, t); err != nil {
+				return err
+			}
+		}
+		for _, id := range b.Accepts {
+			if err := d.SetOntologyStatusLocked(ctx, id, domain.TypeAccepted, domain.OriginProposal, "votes"); err != nil {
+				return err
+			}
+		}
+		now := time.Now().UTC()
+		for _, e := range b.Entities {
+			got, err := d.upsertEntityLocked(ctx, e, now)
+			if err != nil {
+				return err
+			}
+			out.Entities = append(out.Entities, got)
+		}
+		if err := d.applyObservationsLocked(ctx, b.Observations); err != nil {
+			return err
+		}
+		for i := range b.Relationships {
+			rel, err := d.connectRelationshipLocked(ctx, &b.Relationships[i], now)
+			if err != nil {
+				return err
+			}
+			out.Relationships = append(out.Relationships, rel)
+		}
+		return d.MarkDistilledLocked(ctx, b.Session, 0, false)
+	})
+	if err != nil {
+		return domain.DistillationOutcome{}, err
+	}
+	out.Votes = len(b.Votes)
+	out.Accepted = append([]string(nil), b.Accepts...)
+	return out, nil
+}
+
+// upsertEntityLocked is UpsertEntityByName for a transaction body: the
+// same create-or-bump, with the reads through the locked helpers.
+func (d *Driver) upsertEntityLocked(ctx context.Context, e domain.EntityUpsert, now time.Time) (domain.Entity, error) {
+	root := e.Type
+	if root == "" {
+		root = domain.EntityOther
+	}
+	precise := e.OntologyType
+	if precise == "" {
+		precise = root
+	}
+	norm := textutil.NormalizeText(e.Name)
+	rows, err := d.queryRowsLocked(ctx, "MATCH (e:Entity {normalized_name: $norm}) RETURN "+entityColumns+" LIMIT 1", map[string]any{"norm": norm})
+	if err != nil {
+		return domain.Entity{}, err
+	}
+	if len(rows) == 0 {
+		rows, err = d.queryRowsLocked(ctx, "MATCH (e:Entity) WHERE $ref IN e.aliases RETURN "+entityColumns+" LIMIT 1", map[string]any{"ref": norm})
+		if err != nil {
+			return domain.Entity{}, err
+		}
+	}
+	var aliases []string
+	for _, a := range e.Aliases {
+		if an := textutil.NormalizeText(a); an != "" && an != norm {
+			aliases = appendUniqueStr(aliases, an)
+		}
+	}
+	if len(rows) > 0 { // bump
+		existing := rowToEntity(rows[0])
+		for _, a := range aliases {
+			existing.Aliases = appendUniqueStr(existing.Aliases, a)
+		}
+		existing.MentionCount++
+		existing.LastMentionedAt = &now
+		existing.OntologyType = precise // the service already decided this is a refinement (never a sibling)
+		sets := "e.mention_count = $mc, e.last_mentioned_at = $lm, e.ontology_type = $ot"
+		args := map[string]any{"id": existing.ID, "mc": existing.MentionCount, "lm": now, "ot": string(precise)}
+		if len(existing.Aliases) > 0 {
+			sets += ", e.aliases = $aliases"
+			args["aliases"] = existing.Aliases
+		}
+		if err := d.execLocked(ctx, "MATCH (e:Entity {id: $id}) SET "+sets, args); err != nil {
+			return domain.Entity{}, err
+		}
+		return existing, nil
+	}
+	conf := 0.5
+	if e.Confidence != nil {
+		conf = domain.Clamp01(*e.Confidence)
+	}
+	// Ladybug INTERNAL_ID strings are not stable across restarts: a
+	// deterministic id from the normalized name (as UpsertEntityByName).
+	id := "ent_" + hashHex(norm, 20)
+	if err := d.execLocked(ctx, `
+		CREATE (e:Entity {id: $id, type: $type, ontology_type: $ot, name: $name, normalized_name: $norm,
+		                  confidence: $confidence, mention_count: 1, last_mentioned_at: $lm})`,
+		map[string]any{"id": id, "type": string(root), "ot": string(precise), "name": e.Name, "norm": norm,
+			"confidence": conf, "lm": now}); err != nil {
+		return domain.Entity{}, err
+	}
+	created := domain.Entity{ID: id, Type: root, OntologyType: precise, Name: e.Name, NormalizedName: norm,
+		Aliases: aliases, Confidence: conf, MentionCount: 1, LastMentionedAt: &now}
+	if len(aliases) > 0 {
+		if err := d.execLocked(ctx, "MATCH (e:Entity {id: $id}) SET e.aliases = $aliases", map[string]any{"id": id, "aliases": aliases}); err != nil {
+			return domain.Entity{}, err
+		}
+	}
+	return created, nil
+}
+
+// connectRelationshipLocked is the service's Connect for a transaction
+// body: find (from, to, type) and converge its confidence, or create.
+func (d *Driver) connectRelationshipLocked(ctx context.Context, rel *domain.Relationship, now time.Time) (domain.Relationship, error) {
+	rows, err := d.queryRowsLocked(ctx, "MATCH (a:Entity {id: $from})-[r:Relates {type: $type}]->(b:Entity {id: $to}) RETURN "+relColumns+" LIMIT 1",
+		map[string]any{"from": rel.From, "to": rel.To, "type": rel.Type})
+	if err != nil {
+		return domain.Relationship{}, err
+	}
+	if len(rows) > 0 {
+		existing := rowToRelationship(rows[0])
+		existing.Confidence = domain.ConvergeConfidence(existing.Confidence, domain.DefaultConfidenceAlpha)
+		if err := d.execLocked(ctx, "MATCH ()-[r:Relates {id: $id}]->() SET r.confidence = $confidence",
+			map[string]any{"id": existing.ID, "confidence": existing.Confidence}); err != nil {
+			return domain.Relationship{}, err
+		}
+		return existing, nil
+	}
+	// A MATCH that finds nothing makes CREATE a silent no-op in this
+	// engine — a dangling endpoint must be an error inside the batch, or
+	// the relationship would vanish without a word.
+	for _, end := range []string{rel.From, rel.To} {
+		rows, err := d.queryRowsLocked(ctx, "MATCH (e:Entity {id: $id}) RETURN count(e) AS n", map[string]any{"id": end})
+		if err != nil {
+			return domain.Relationship{}, err
+		}
+		if len(rows) == 0 || asInt64(rows[0]["n"]) != 1 {
+			return domain.Relationship{}, domain.NewAlayaError(domain.ErrInvalidInput, "relationship endpoint %s does not exist", end)
+		}
+	}
+	rel.ID = newRelID(rel.From, rel.To, rel.Type)
+	rel.CreatedAt = now
+	if err := d.execLocked(ctx, `
+		MATCH (a:Entity {id: $from}), (b:Entity {id: $to})
+		CREATE (a)-[:Relates {id: $id, type: $type, confidence: $confidence, source: $source, session_id: $session_id,
+		                      execution_id: $execution_id, agent_id: $agent_id, created_at: $created_at}]->(b)`,
+		map[string]any{"from": rel.From, "to": rel.To, "id": rel.ID, "type": rel.Type, "confidence": rel.Confidence,
+			"source": string(rel.Provenance.Source), "session_id": rel.Provenance.SessionID,
+			"execution_id": rel.Provenance.ExecutionID, "agent_id": rel.Provenance.AgentID, "created_at": now}); err != nil {
+		return domain.Relationship{}, err
+	}
+	return *rel, nil
+}
+
+// newRelID derives a deterministic relationship id from its endpoints and
+// type (a re-run finds the same edge instead of creating a twin).
+func newRelID(from, to, typ string) string {
+	return "rel_" + hashHex(from+"|"+typ+"|"+to, 20)
+}

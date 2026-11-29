@@ -181,8 +181,8 @@ func TestTwoLegacyTablesFoldIntoOne(t *testing.T) {
 				t.Fatalf("reopen: %v", err)
 			}
 			defer func() { _ = d.Close() }()
-			if v, ok, _ := d.meta("schema_version"); !ok || v != "4" { // a renamed table's '3' is then bumped by the normal path
-				t.Fatalf("version = %q ok=%v (want 4)", v, ok)
+			if v, ok, _ := d.meta("schema_version"); !ok || v != schemaVersion { // a renamed table's '3' is then bumped by the normal path
+				t.Fatalf("version = %q ok=%v (want %s)", v, ok, schemaVersion)
 			}
 			for _, table := range legacyTables {
 				if rows, err := d.queryRows(ctx, "MATCH (m:"+table+") RETURN m.key", nil); err == nil {

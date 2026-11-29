@@ -156,22 +156,46 @@ func (s *System) About(ctx context.Context, req domain.ExploreRequest) (domain.D
 }
 
 // UpsertEntity is the trusted host entity write (never agent-facing).
+// UpsertEntity is the trusted host entity write (never agent-facing):
+// the type names resolve against the ontology registry — `Type` as the
+// coarse root (a key, name or alias), `OntologyType` as the precise type
+// — an undeclared or retired precise type is refused with the accepted
+// list, and an existing entity is at most NARROWED to a named accepted
+// descendant (knowledge-ontology D-O4).
 func (s *System) UpsertEntity(ctx context.Context, req domain.EntityUpsert) (domain.Entity, error) {
 	s.mu.Lock()
-	drv := s.store
-	s.mu.Unlock()
-	if drv == nil {
+	defer s.mu.Unlock()
+	if s.closed || s.store == nil {
 		return domain.Entity{}, closedErr
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	drv := s.store
 	if strings.TrimSpace(req.Name) == "" {
 		return domain.Entity{}, domain.NewAlayaError(domain.ErrInvalidInput, "name is required")
 	}
 	if req.Type != "" && !req.Type.Valid() {
 		return domain.Entity{}, domain.NewAlayaError(domain.ErrInvalidInput, "unknown entity type %q", req.Type)
 	}
-	return s.store.UpsertEntityByName(ctx, req.Name, req.Type, req.OntologyType, req.Aliases, req.Confidence, time.Now().UTC())
+	// the precise type: given, else the root's own type (a caller that
+	// names only the root means "exactly that root")
+	precise := req.OntologyType
+	if precise == "" {
+		precise = req.Type
+	}
+	named, err := s.resolveTypeForWrite(ctx, drv, domain.KindEntity, string(precise))
+	if err != nil {
+		return domain.Entity{}, err
+	}
+	if existing, found, err := drv.ResolveEntity(ctx, req.Name); err != nil {
+		return domain.Entity{}, err
+	} else if found && existing.OntologyType != "" {
+		if cur, ok, err := drv.ResolveOntologyType(ctx, domain.KindEntity, string(existing.OntologyType)); err != nil {
+			return domain.Entity{}, err
+		} else if ok {
+			named = s.refine(ctx, drv, cur, named)
+		}
+	}
+	root := s.rootOfLocked(ctx, drv, named)
+	return drv.UpsertEntityByName(ctx, req.Name, root, domain.EntityType(named.Key), req.Aliases, req.Confidence, time.Now().UTC())
 }
 
 func validRelType(t string) bool {

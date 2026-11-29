@@ -91,7 +91,14 @@ func recordArgs(rec *domain.MemoryRecord) map[string]any {
 // ONE engine transaction (review round 3: per-item commits leaked
 // partial batches on failure).
 func (d *Driver) ApplyObservations(ctx context.Context, ops []domain.ObservationOp) error {
-	return d.withTx(ctx, func() error {
+	return d.withTx(ctx, func() error { return d.applyObservationsLocked(ctx, ops) })
+}
+
+// applyObservationsLocked is ApplyObservations for a transaction body —
+// the distiller's batch applies its observations through it inside its
+// own transaction (never nested).
+func (d *Driver) applyObservationsLocked(ctx context.Context, ops []domain.ObservationOp) error {
+	{
 		for _, op := range ops {
 			if op.Create != nil {
 				if err := d.execLocked(ctx, createRecordCypher(), recordArgs(op.Create)); err != nil {
@@ -136,7 +143,7 @@ func (d *Driver) ApplyObservations(ctx context.Context, ops []domain.Observation
 			}
 		}
 		return nil
-	})
+	}
 }
 
 // GetRecord — exported library symbol.

@@ -1,0 +1,317 @@
+// The fake driver's distillation transaction: a snapshot of every map,
+// restored on any failure, with step-targeted fault injection — the
+// same contract as the real driver's withTx (knowledge-ontology D-O9).
+package alaya
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"zbot/backend/internal/domain"
+	"zbot/backend/internal/textutil"
+)
+
+// ApplyDistillation commits a session's batch in one transaction: the
+// maps are snapshotted and restored on any failure, so a mid-batch
+// failure leaves nothing behind — the same contract as the real driver.
+// failAt names the step whose write fails ("" = none), for the rollback
+// tests.
+func (f *fakeDriver) ApplyDistillation(ctx context.Context, b domain.DistillationBatch) (domain.DistillationOutcome, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	snap := f.snapshotLocked()
+	restore := func() { f.restoreLocked(snap) }
+	marked, _, merr := f.DistilledLocked(ctx, b.Session)
+	if merr != nil {
+		return domain.DistillationOutcome{}, merr
+	}
+	if marked {
+		return domain.DistillationOutcome{}, domain.NewAlayaError(domain.ErrConflict, "session %s is already distilled", b.Session)
+	}
+	fail := func(step string) error {
+		if f.failAt == step {
+			f.failAt = ""
+			restore()
+			return domain.NewAlayaError(domain.ErrUnavailable, "injected failure at %s", step)
+		}
+		return nil
+	}
+	var out domain.DistillationOutcome
+	for _, e := range b.Entities {
+		if precise := e.OntologyType; precise != "" {
+			if _, found, err := f.resolveOntologyTypeLocked(domain.KindEntity, string(precise)); err != nil {
+				restore()
+				return domain.DistillationOutcome{}, err
+			} else if !found {
+				restore()
+				return domain.DistillationOutcome{}, domain.NewAlayaError(domain.ErrInvalidInput, "type %q is no longer accepted", precise)
+			}
+		}
+	}
+	for i := range b.Votes {
+		f.recordProposalLocked(&b.Votes[i])
+	}
+	if err := fail("votes"); err != nil {
+		return domain.DistillationOutcome{}, err
+	}
+	for _, t := range b.NewTypes {
+		f.insertProposedTypeLocked(t)
+	}
+	for _, id := range b.Accepts {
+		if err := f.setOntologyStatusLocked(id, domain.TypeAccepted, domain.OriginProposal, "votes"); err != nil {
+			restore()
+			return domain.DistillationOutcome{}, err
+		}
+	}
+	now := time.Now().UTC()
+	for _, e := range b.Entities {
+		got, err := f.upsertEntityLocked(ctx, e, now)
+		if err != nil {
+			restore()
+			return domain.DistillationOutcome{}, err
+		}
+		out.Entities = append(out.Entities, got)
+	}
+	if err := fail("entities"); err != nil {
+		return domain.DistillationOutcome{}, err
+	}
+	for _, op := range b.Observations {
+		if err := f.applyObservationLocked(ctx, &op); err != nil {
+			restore()
+			return domain.DistillationOutcome{}, err
+		}
+	}
+	if err := fail("observations"); err != nil {
+		return domain.DistillationOutcome{}, err
+	}
+	for i := range b.Relationships {
+		rel, err := f.connectRelationshipLocked(ctx, &b.Relationships[i], now)
+		if err != nil {
+			restore()
+			return domain.DistillationOutcome{}, err
+		}
+		out.Relationships = append(out.Relationships, rel)
+	}
+	if err := fail("relationships"); err != nil {
+		return domain.DistillationOutcome{}, err
+	}
+	if err := f.MarkDistilledLocked(ctx, b.Session, 0, false); err != nil {
+		restore()
+		return domain.DistillationOutcome{}, err
+	}
+	if err := fail("marker"); err != nil { // the marker's own failure: the marker must not survive
+		_ = f.MarkDistilledLocked(ctx, b.Session, 0, false)
+		restore()
+		return domain.DistillationOutcome{}, domain.NewAlayaError(domain.ErrUnavailable, "injected failure at marker")
+	}
+	out.Votes = len(b.Votes)
+	out.Accepted = append([]string(nil), b.Accepts...)
+	return out, nil
+}
+
+type fakeSnapshot struct {
+	records, contributions, entities, relationships, embeddings, proposals, types, byName, markers map[string]any
+}
+
+func (f *fakeDriver) snapshotLocked() fakeSnapshot {
+	toAny := func(m map[string]*domain.TypeProposal) map[string]any {
+		out := map[string]any{}
+		for k, v := range m {
+			out[k] = v
+		}
+		return out
+	}
+	return fakeSnapshot{
+		records: copyRec(f.records), contributions: copyContrib(f.contributions), entities: copyEnt(f.entities),
+		relationships: copyRel(f.relationships), embeddings: copyEmb(f.embeddings), markers: copyMarkers(f.markers),
+		byName: copyStr(f.byNormalName), proposals: toAny(f.ontologyLocked().proposals), types: copyTypes(f.ontologyLocked().types),
+	}
+}
+
+func copyRec(m map[string]*domain.MemoryRecord) map[string]any {
+	out := map[string]any{}
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
+}
+
+func copyContrib(m map[string]*domain.MemoryContribution) map[string]any {
+	out := map[string]any{}
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
+}
+
+func copyEnt(m map[string]*domain.Entity) map[string]any {
+	out := map[string]any{}
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
+}
+
+func copyRel(m map[string]*domain.Relationship) map[string]any {
+	out := map[string]any{}
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
+}
+
+func copyEmb(m map[string][]float64) map[string]any {
+	out := map[string]any{}
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
+}
+
+func copyMarkers(m map[string]markerTuple) map[string]any {
+	out := map[string]any{}
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
+}
+
+func copyStr(m map[string]string) map[string]any {
+	out := map[string]any{}
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
+}
+
+func copyTypes(m map[string]*domain.OntologyType) map[string]any {
+	out := map[string]any{}
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
+}
+
+func (f *fakeDriver) restoreLocked(s fakeSnapshot) {
+	f.records = map[string]*domain.MemoryRecord{}
+	for k, v := range s.records {
+		f.records[k] = v.(*domain.MemoryRecord)
+	}
+	f.contributions = map[string]*domain.MemoryContribution{}
+	for k, v := range s.contributions {
+		f.contributions[k] = v.(*domain.MemoryContribution)
+	}
+	f.entities = map[string]*domain.Entity{}
+	for k, v := range s.entities {
+		f.entities[k] = v.(*domain.Entity)
+	}
+	f.relationships = map[string]*domain.Relationship{}
+	for k, v := range s.relationships {
+		f.relationships[k] = v.(*domain.Relationship)
+	}
+	f.embeddings = map[string][]float64{}
+	for k, v := range s.embeddings {
+		f.embeddings[k] = v.([]float64)
+	}
+	f.markers = map[string]markerTuple{}
+	for k, v := range s.markers {
+		f.markers[k] = v.(markerTuple)
+	}
+	f.byNormalName = map[string]string{}
+	for k, v := range s.byName {
+		f.byNormalName[k] = v.(string)
+	}
+	f.ontologyLocked().proposals = map[string]*domain.TypeProposal{}
+	for k, v := range s.proposals {
+		f.ontologyLocked().proposals[k] = v.(*domain.TypeProposal)
+	}
+	f.ontologyLocked().types = map[string]*domain.OntologyType{}
+	for k, v := range s.types {
+		f.ontologyLocked().types[k] = v.(*domain.OntologyType)
+	}
+}
+
+// upsertEntityLocked is UpsertEntityByName for a transaction body.
+func (f *fakeDriver) upsertEntityLocked(ctx context.Context, e domain.EntityUpsert, now time.Time) (domain.Entity, error) {
+	root := e.Type
+	if root == "" {
+		root = domain.EntityOther
+	}
+	precise := e.OntologyType
+	if precise == "" {
+		precise = root
+	}
+	norm := textutil.NormalizeText(e.Name)
+	if id, ok := f.byNormalName[norm]; ok {
+		ex := f.entities[id]
+		for _, a := range e.Aliases {
+			if an := textutil.NormalizeText(a); an != "" && an != norm {
+				f.byNormalName[an] = id
+				ex.Aliases = appendUnique(ex.Aliases, an)
+			}
+		}
+		ex.MentionCount++
+		ex.LastMentionedAt = &now
+		ex.OntologyType = precise
+		return *ex, nil
+	}
+	id := EntityIDForName(norm) // deterministic, like the real driver
+	conf := 0.5
+	if e.Confidence != nil {
+		conf = domain.Clamp01(*e.Confidence)
+	}
+	ex := &domain.Entity{ID: id, Type: root, OntologyType: precise, Name: strings.TrimSpace(e.Name), NormalizedName: norm,
+		Confidence: conf, MentionCount: 1, LastMentionedAt: &now}
+	for _, a := range e.Aliases {
+		if an := textutil.NormalizeText(a); an != "" && an != norm {
+			f.byNormalName[an] = id
+			ex.Aliases = appendUnique(ex.Aliases, an)
+		}
+	}
+	f.entities[id] = ex
+	f.byNormalName[norm] = id
+	return *ex, nil
+}
+
+// applyObservationLocked applies one prepared op (the fake's
+// ApplyObservations body, unlocked).
+func (f *fakeDriver) applyObservationLocked(ctx context.Context, op *domain.ObservationOp) error {
+	if op.Create != nil {
+		rec := *op.Create
+		f.records[rec.ID] = &rec
+	} else if op.MergeID != "" {
+		rec, ok := f.records[op.MergeID]
+		if !ok {
+			return domain.NewAlayaError(domain.ErrNotFound, "record %s not found", op.MergeID)
+		}
+		rec.Confidence = op.NewConfidence
+		rec.MentionCount++
+		rec.LastConfirmedAt = &op.LastConfirmed
+		rec.UpdatedAt = op.Updated
+		for _, e := range op.AddEntities {
+			rec.Entities = appendUnique(rec.Entities, e)
+		}
+	}
+	if op.Contribution != nil {
+		f.putContributionLocked(op.Contribution)
+	}
+	return nil
+}
+
+// connectRelationshipLocked is the service's Connect for a transaction body.
+func (f *fakeDriver) connectRelationshipLocked(ctx context.Context, rel *domain.Relationship, now time.Time) (domain.Relationship, error) {
+	for _, r := range f.relationships {
+		if r.From == rel.From && r.To == rel.To && r.Type == rel.Type {
+			r.Confidence = domain.ConvergeConfidence(r.Confidence, domain.DefaultConfidenceAlpha)
+			return *r, nil
+		}
+	}
+	rel.ID = newRelID(rel.From, rel.To, rel.Type)
+	rel.CreatedAt = now
+	cp := *rel
+	f.relationships[rel.ID] = &cp
+	return cp, nil
+}
+
+func newRelID(from, to, typ string) string { return newID("rel") }

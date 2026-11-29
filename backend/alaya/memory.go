@@ -118,6 +118,14 @@ type preparedObservation struct {
 // its write op — no storage writes happen here; the whole batch commits
 // atomically via ApplyObservations (review round 3).
 func (s *System) prepareObservation(ctx context.Context, drv driver, p preparedObservation, host domain.AlayaHostContext, now time.Time) (domain.RememberResult, *domain.ObservationOp, error) {
+	return s.prepareObservationWith(ctx, drv, p, host, now, nil)
+}
+
+// prepareObservationWith is prepareObservation with an overlay of entity
+// ids the batch is about to create (the distiller's single transaction
+// prepares observations before the commit but writes entities first —
+// a mention of a new entity must resolve against the overlay).
+func (s *System) prepareObservationWith(ctx context.Context, drv driver, p preparedObservation, host domain.AlayaHostContext, now time.Time, pending map[string]string) (domain.RememberResult, *domain.ObservationOp, error) {
 	obs, subject, conf, norm, identity := p.obs, p.subject, p.conf, p.norm, p.identity
 
 	if entry, exists, err := drv.GetContribution(ctx, identity); err != nil {
@@ -150,7 +158,7 @@ func (s *System) prepareObservation(ctx context.Context, drv driver, p preparedO
 		return domain.RememberResult{Disposition: domain.DispositionIgnoredSuperseded}, nil, nil
 	}
 
-	linked, err := s.resolveMentions(ctx, drv, obs.Content, obs.Entities)
+	linked, err := s.resolveMentionsWith(ctx, drv, obs.Content, obs.Entities, pending)
 	if err != nil {
 		return domain.RememberResult{}, nil, err
 	}
@@ -297,7 +305,9 @@ func (s *System) SetRecordEmbeddings(ctx context.Context, embeddings []domain.Re
 // resolveMentions links the observation to entities referenced
 // explicitly (names or ids) AND mentioned in its content (normalized
 // token match against existing entities — conservative: no creation).
-func (s *System) resolveMentions(ctx context.Context, drv driver, content string, refs []string) ([]string, error) {
+// resolveMentionsWith resolves against the store and, for names the
+// store does not know yet, against pending (normalized name → id).
+func (s *System) resolveMentionsWith(ctx context.Context, drv driver, content string, refs []string, pending map[string]string) ([]string, error) {
 	var linked []string
 	for _, ref := range refs {
 		e, found, err := drv.ResolveEntity(ctx, ref)
@@ -306,6 +316,10 @@ func (s *System) resolveMentions(ctx context.Context, drv driver, content string
 		}
 		if found {
 			linked = appendUnique(linked, e.ID)
+			continue
+		}
+		if id, ok := pending[textutil.NormalizeText(ref)]; ok {
+			linked = appendUnique(linked, id)
 		}
 	}
 	for _, tok := range splitTokens(textutil.NormalizeText(content)) {
