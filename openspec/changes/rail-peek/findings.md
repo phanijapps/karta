@@ -36,3 +36,57 @@ Reviewer questions it could not run itself, answered by the parent with
 command output: the per-package timings (`internal/hook` 1.063 s,
 `mcpclient` 4.81–5.37 s, `provider` 4.86 s) and `task budget:backend`
 after the edit (30.3 / 30.3 / 30.3 / 31.1 / 30.3 s — all OK at 32).
+
+## Implementation notes (apply, 2026-11-28 — operator: "Apply all", D-R1–D-R7 taken as recommended)
+
+The plan was right about the shape and wrong about three details; the
+tests (9 new, stepped time) found each one:
+
+| # | What the test showed | Cause | Fix (design.md amended) |
+|---|---|---|---|
+| 1 | Every test with two wards in the roster: no dialog, focus on `<body>` | the `{#if}` rendering `WardPeek` sat inside the per-ward `{#each}` and checked "a peek is open" but not "**this** ward's" — every `<li>` rendered a flyout, each focused its first row, each focus-out closed the other's | `peekGroup.ward === group.ward` |
+| 2 | The flyout's rows were nameless `button`s in Chromium's native a11y tree; `.name` measured 0×0 | the rail's label-hiding rule `.rail .session .meta { display: none }` reached through the `<li>` into the flyout (a DOM descendant of `nav.rail`); so did `.rail .session { justify-content: center; padding }` | `.rail .session:not(:global(.ward-peek) .session)` in both rules |
+| 3 | A click on a row timed out; focus on `.peek-start` dropped to `<body>` | the plan closed the peek on a `.sessions` scroll; the browser's own scrollIntoView (focus, Playwright's click) scrolls the flyout's nearest scrollable ANCESTOR — the rail list — and tripped it | the peek follows its icon (`scroll` → re-measure `peekBox`), `focus({ preventScroll: true })`; never closes on scroll |
+| 4 | The keyboard test's last step: → with focus on a ROW left focus there | the → handler lived on the icon only | `WardPeek` handles → too (`onforward` → the reducer's idempotent `focus-first`) |
+| 5 | "`toBeFocused` fails while the DOM says focused" | Playwright 1.65's check is `activeElement === node && document.hasFocus()` — it was right: focus was on the SECOND row after Tab (see 4) | — |
+
+Harness facts worth keeping (frontend/AGENTS.md): step time with
+`page.clock` (install → goto → `pauseAt`), make every "the pointer left"
+move step 130 ms itself, and never pause the clock around axe
+(`analyze()` runs on page timers). Playwright's role-name lookup of a row
+is the fastest way to catch a collapsed/hidden row (accname uses rendered
+text). The PUT-counter proof needs (a) the preferences GET mocked (an
+unanswered GET means "offline" and the store attempts no saves — by
+design), and (b) a baseline taken after the rail toggle's own save: the
+toggle is a layout change the daemon remembers, and a research-row
+activation docks the right panel (`layout.openRight`) — both legitimate
+saves, neither the peek's. After Escape the pointer still rests on the
+icon: a re-hover is a leave + an enter (the tooltip's rule, the peek's too).
+
+Verified: `node --test tests/unit/rail-peek-rules.test.ts` 8/8 (whole unit
+suite 58/58); `tests/rail-peek.spec.ts` 13/13 after G2; the tooltip spec
+passes under the stepped clock with every assertion unchanged;
+`pnpm check` 0 errors; `pnpm build` OK; `Sidebar.svelte` 441 lines,
+`WardPeek.svelte` 106, `rail-peek-rules.ts` 135.
+
+## G2 — DoD review of the implementation (zbot-reviewer, read-only, 2026-11-28)
+
+No P0. One P1, eleven P2s; all fixed or recorded.
+
+| # | Sev | Finding (evidence) | Disposition |
+|---|---|---|---|
+| 1 | P1 | Moving from the peeked ward's icon to ANOTHER ward's icon kept the first peek open and left the second ward neither tooltip nor peek (`rail-peek-rules.ts` open branch ignored `e.ward`) | **Fixed**: open + another ward's icon + focus not inside → `close` + that ward's `start-intent` (a →-opened peek is held by focus and stays); unit row + the two-ward e2e step (A open → pointer to B → A closes, B's tooltip, B opens) |
+| 2 | P2 | Checked task text contradicted the implementation (the scroll-close; `tooltipDismissed`/`rearmTooltip`; focus props) | Fixed: tasks.md wording matches the code |
+| 3 | P2 | design.md's placement formula said `viewportH − iconBottom`; the code (right) uses `− iconTop` | Fixed |
+| 4 | P2 | The intent cell for pointer-enter said "—"; the code restarts the timer | Fixed: **restartIntent** |
+| 5 | P2 | The 768 e2e's "a low icon flips it up" was not exercised — the icon was ~150 px down | **Measured**: the rail's footer block leaves ≈181 px under the lowest visible icon (768×480), so the plan's `minUsableHeight: 160` could NEVER flip (and neither could 180). Set to **200** (recorded as an apply amendment in design.md, the constant's comment and frontend-shell.md); the lowest icon(s) now flip up to the full viewport height; a 9-filler e2e pins the measured geometry (y 249–291 → bottom-anchored at 472) |
+| 6 | P2 | The ⌘B branch of the transience test was vacuous; the reset was never asserted | Fixed: hoverOpen before each closer; `toHaveCount(0)` after the rail returns, for ⌘B, ⇧⌘B and the breakpoint |
+| 7 | P2 | Untested scenarios: the ward leaving the roster; focus on the icon alone not holding a hover-opened peek | Fixed: two e2e tests (the roster reload via "New Research" with the ward gone from the vault list AND its sessions; `icon.focus()` then pointer leave → closed → → reopens) |
+| 8 | P2 | An empty ward's flyout offered two same-purpose actions; docs said "Start its warden comes first" | Fixed: "Open in sidebar" only when the ward has sessions; docs agree |
+| 9 | P2 | The rail-drop effect left `peekBox` stale (inert) | Fixed: reset |
+| 10 | P2 | → from CLOSED emitted `cancel-leave`, cancelling the TOOLTIP's grace for a pointer that had just left — a stale `hoverKey` would pop the tooltip later | Fixed: → from closed emits `focus-first` only (from intent, `cancel-intent`); unit row |
+| 11 | P2 | The diff under review mixed client-conformance's hunks (go-rules, ui-preferences) | Taken: separate commits per change |
+| 12 | P2 | The review diff was stale (9 tests) and findings said 9/9 | Fixed: regenerated; 13/13 |
+
+Post-G2: unit 9/9 (whole suite 58/58); `tests/rail-peek.spec.ts` 13/13;
+`pnpm check` 0 errors.

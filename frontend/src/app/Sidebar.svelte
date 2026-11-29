@@ -3,8 +3,9 @@
   import ResizeMenu from '../shared/ui/ResizeMenu.svelte';
   import { RESIZE_STEP } from '../shared/ui/sizing';
   import { LEFT } from './layout-rules';
+  import WardPeek, { type PeekEntry } from './WardPeek.svelte';
+  import { PEEK, initialPeek, peekPlace, reduce, type PeekEvent, type PeekState } from './rail-peek-rules';
   import type { Sessions, SessionGroups, WardGroup } from '../entities/session/session.svelte';
-  import type { SessionView } from '../shared/api/client';
 
   let {
     sessions, rail = false, resizable = false, width = 0, onresize, ontoggle, onselect, onselectWard, onsettings, onschedules, onwards,
@@ -59,10 +60,30 @@
   let dismissed = $state(new Set<string>());
   let overTip = $state(false);
   let leaveTimer: ReturnType<typeof setTimeout> | null = null;
+  // The ward peek (rail-peek design.md): a second transient surface beside
+  // the tooltip under the same rule — one at a time, dropped when the rail
+  // goes away. The reducer decides (rail-peek-rules.ts); this file performs
+  // its effects: two timers, one shared leave-cancel, focus.
+  let peek = $state<PeekState>(initialPeek);
+  /** The icon an intent or open peek is about: its rect places the flyout and it takes focus back. */
+  let peekTrigger = $state<HTMLElement | null>(null);
+  let intentTimer: ReturnType<typeof setTimeout> | null = null;
+  let graceTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The open peek was opened by →: its first row takes focus on mount (a hover never moves focus). */
+  let openedByKey = $state(false);
+  let peekEl = $state<WardPeek | null>(null);
+  /** The icon's viewport box — recorded when the peek opens, re-measured when the rail list scrolls (the peek follows its icon, like a tooltip; it never closes on a scroll). */
+  let peekBox = $state<DOMRect | null>(null);
+  function measureTrigger() {
+    const r = peekTrigger?.getBoundingClientRect();
+    if (r) peekBox = new DOMRect(r.x, r.y, r.width, r.height);
+  }
+  const peekGroup = $derived(peek.ward ? groups.wardBots.find((g) => g.ward === peek.ward) ?? null : null);
   // The shown tooltip: the hovered control's, else the focused control's —
   // whichever is not dismissed. Escape dismisses the SHOWN one; a second
   // Escape dismisses the next in line, never re-arming the first.
   const tipKey = $derived.by<string | null>(() => {
+    if (peek.phase === 'open') return null; // ONE surface: the peek's header carries the name
     if (hoverKey && !dismissed.has(hoverKey)) return hoverKey;
     if (focusKey && !dismissed.has(focusKey)) return focusKey;
     return null;
@@ -98,14 +119,64 @@
     if (focusKey === key) focusKey = null;
     rearm(key);
   }
+  function clearPeekTimers() {
+    if (intentTimer !== null) { clearTimeout(intentTimer); intentTimer = null; }
+    if (graceTimer !== null) { clearTimeout(graceTimer); graceTimer = null; }
+  }
+  /** One cancel for both machines — the tooltip's grace and the peek's — so
+   *  the pointer crossing icon → peek trips neither. */
+  function cancelLeave() {
+    if (leaveTimer !== null) { clearTimeout(leaveTimer); leaveTimer = null; }
+    if (graceTimer !== null) { clearTimeout(graceTimer); graceTimer = null; }
+  }
+  /** Apply one event to the peek reducer and perform its effects. */
+  function dispatch(e: PeekEvent) {
+    const wardKey = peek.ward ? `ward:${peek.ward}` : null;
+    const r = reduce(peek, e);
+    const wasOpen = peek.phase === 'open';
+    peek = r.state;
+    if (!wasOpen && peek.phase === 'open') measureTrigger();
+    for (const fx of r.effects) {
+      switch (fx) {
+        case 'start-intent':
+          clearPeekTimers();
+          openedByKey = false;
+          intentTimer = setTimeout(() => { intentTimer = null; dispatch({ type: 'intent-elapsed' }); }, PEEK.intentMs);
+          break;
+        case 'cancel-intent':
+          if (intentTimer !== null) { clearTimeout(intentTimer); intentTimer = null; }
+          break;
+        case 'start-grace':
+          if (graceTimer !== null) clearTimeout(graceTimer);
+          graceTimer = setTimeout(() => { graceTimer = null; dispatch({ type: 'grace-elapsed' }); }, PEEK.graceMs);
+          break;
+        case 'cancel-leave': cancelLeave(); break;
+        case 'close': clearPeekTimers(); break;
+        case 'focus-first': openedByKey = true; peekEl?.focusFirst(); break;
+        case 'focus-icon': peekTrigger?.focus(); break;
+        case 'dismiss-tooltip': if (wardKey) dismissed = new Set([...dismissed, wardKey]); break;
+      }
+    }
+  }
+  /** focusout of a ward <li>: where did focus go? Inside the li (icon ↔ peek) is not a leave;
+   *  nowhere (WKWebView buttons take no focus on click) is never a close. */
+  function liFocusOut(e: FocusEvent) {
+    const to = e.relatedTarget as Node | null;
+    if (to && (e.currentTarget as HTMLElement).contains(to)) return;
+    dispatch({ type: 'focus-out', related: to ? 'outside' : 'none' });
+  }
+  function liFocusIn(e: FocusEvent) {
+    dispatch({ type: 'focus-in', target: (e.target as HTMLElement).closest('.ward-peek') ? 'peek' : 'icon' });
+  }
   // Escape dismisses a shown tooltip wherever focus is (WCAG 1.4.13) —
   // the listener lives on the window only while a tooltip is visible.
   $effect(() => {
-    if (!tipKey) return;
+    if (!tipKey && peek.phase === 'closed') return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || !tipKey) return;
+      if (event.key !== 'Escape') return;
       event.preventDefault();
-      dismissed = new Set([...dismissed, tipKey]);
+      if (peek.phase !== 'closed') { dispatch({ type: 'escape' }); return; }
+      if (tipKey) dismissed = new Set([...dismissed, tipKey]);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -113,16 +184,35 @@
   // Leaving rail mode (a ward icon expands the sidebar) removes the
   // tooltip's anchors: drop it with them.
   $effect(() => {
-    if (!rail) { hoverKey = null; focusKey = null; dismissed = new Set(); overTip = false; }
+    if (!rail) {
+      hoverKey = null; focusKey = null; dismissed = new Set(); overTip = false;
+      if (leaveTimer !== null) { clearTimeout(leaveTimer); leaveTimer = null; }
+      clearPeekTimers(); peek = initialPeek; peekTrigger = null; peekBox = null; openedByKey = false;
+    }
   });
-  function tipAttrs(key: string, text: string) {
+  // The peeked ward left the roster: close.
+  $effect(() => {
+    if (peek.phase === 'open' && !peekGroup) dispatch({ type: 'rail-gone' });
+  });
+  function tipAttrs(key: string, text: string, ward?: string) {
     if (!rail) return {};
     return {
       'aria-describedby': tipKey === key ? 'rail-tip' : undefined,
-      onpointerenter: (e: PointerEvent) => { if (e.pointerType === 'mouse') enterTip(key, text, e.currentTarget as HTMLElement); },
-      onpointerleave: () => { if (hoverKey === key) leaveTip(key); },
-      onfocus: (e: FocusEvent) => { rearm(key); showTip(key, text, e.currentTarget as HTMLElement); focusKey = key; },
+      onpointerenter: (e: PointerEvent) => {
+        if (e.pointerType !== 'mouse') return;
+        enterTip(key, text, e.currentTarget as HTMLElement);
+        if (ward) { peekTrigger = e.currentTarget as HTMLElement; dispatch({ type: 'pointer-enter', ward }); }
+      },
+      onpointerleave: () => { if (hoverKey === key) leaveTip(key); if (ward) dispatch({ type: 'pointer-leave' }); },
+      onfocus: (e: FocusEvent) => {
+        rearm(key); showTip(key, text, e.currentTarget as HTMLElement); focusKey = key;
+        if (ward) { peekTrigger = e.currentTarget as HTMLElement; dispatch({ type: 'focus-in', target: 'icon' }); }
+      },
       onblur: () => blurTip(key),
+      // → on the focused icon opens the peek and moves focus in (the keyboard equivalent of hover).
+      onkeydown: ward ? (e: KeyboardEvent) => {
+        if (e.key === 'ArrowRight' && !e.defaultPrevented) { e.preventDefault(); peekTrigger = e.currentTarget as HTMLElement; dispatch({ type: 'arrow-right', ward }); }
+      } : undefined,
     };
   }
 
@@ -153,7 +243,7 @@
     </div>
   </div>
 
-  <ul class="sessions" aria-label="Sessions">
+  <ul class="sessions" aria-label="Sessions" onscroll={() => { if (peek.phase === 'open') measureTrigger(); }}>
     <!-- Chat: the one persistent quick-chat session (expanded only) -->
     <li class="chat-group" aria-labelledby="chat-group"><p class="group-label" id="chat-group">Chat</p>
     <ul class="group">
@@ -174,9 +264,26 @@
     <li aria-labelledby="ward-group"><p class="group-label" id="ward-group">Ward Bots</p>
     <ul class="group">
       {#each groups.wardBots as group (group.ward)}
-        <li>
+        <li onfocusin={liFocusIn} onfocusout={liFocusOut}>
+{#snippet wardRow(entry: PeekEntry, titled: boolean)}
+  <button
+    class="session child"
+    class:active={sessions.activeId === entry.session.id}
+    aria-current={sessions.activeId === entry.session.id ? 'true' : undefined}
+    onclick={() => { dispatch({ type: 'activate' }); onselect(entry.session.id); }}
+    title={titled ? (entry.isWarden ? `${group.ward} warden` : (entry.session.title ?? entry.session.id)) : undefined}
+  >
+    <span class="meta">
+      <span class="name">{entry.isWarden ? 'Warden' : (entry.session.title || entry.session.id.slice(0, 14))}</span>
+      <span class="sub">{entry.session.run === 'running' ? '● working' : timeHint(entry.session.updated_at)}</span>
+    </span>
+  </button>
+{/snippet}
+{#snippet peekRow(entry: PeekEntry)}{@render wardRow(entry, false)}{/snippet}
+          <!-- The rows: ONE snippet for the expanded block (titled) and the peek (no native title over the flyout). -->
           <button
-            {...tipAttrs(`ward:${group.ward}`, railName(group))}
+            {...tipAttrs(`ward:${group.ward}`, railName(group), group.ward)}
+            aria-haspopup={rail ? 'dialog' : undefined}
             class="session ward-row"
             class:active={sessions.activeWard === group.ward}
             aria-expanded={rail ? undefined : sessions.expandedWard === group.ward}
@@ -202,23 +309,31 @@
           </button>
           {#if !rail && sessions.expandedWard === group.ward}
             <ul class="ward-sessions">
-              {#each group.sessions as { session, isWarden } (session.id)}
-                <li>
-                  <button
-                    class="session child"
-                    class:active={sessions.activeId === session.id}
-                    aria-current={sessions.activeId === session.id ? 'true' : undefined}
-                    onclick={() => onselect(session.id)}
-                    title={isWarden ? `${group.ward} warden` : (session.title ?? session.id)}
-                  >
-                    <span class="meta">
-                      <span class="name">{isWarden ? 'Warden' : (session.title || session.id.slice(0, 14))}</span>
-                      <span class="sub">{session.run === 'running' ? '● working' : timeHint(session.updated_at)}</span>
-                    </span>
-                  </button>
-                </li>
+              {#each group.sessions as entry (entry.session.id)}
+                <li>{@render wardRow(entry, true)}</li>
               {/each}
             </ul>
+          {/if}
+          <!-- The peek lives in the <li> (DOM order: Tab from the icon enters
+               it) and is position: fixed — no ancestor here may create a
+               containing block (the list only scrolls/clips). -->
+          {#if rail && peek.phase === 'open' && peekGroup && peekGroup.ward === group.ward && peekBox}
+            {@const box = peekBox}
+            <WardPeek
+              bind:this={peekEl}
+              title={peekGroup.title}
+              count={peekGroup.sessions.length}
+              entries={peekGroup.sessions}
+              place={peekPlace(box.top, box.bottom, window.innerHeight)}
+              left={box.right + 8}
+              {openedByKey}
+              row={peekRow}
+              onopen={() => { const ward = peekGroup.ward; dispatch({ type: 'activate' }); onselectWard(ward); }}
+              onenter={() => dispatch({ type: 'peek-enter' })}
+              onleave={() => dispatch({ type: 'peek-leave' })}
+              onback={() => dispatch({ type: 'arrow-left' })}
+              onforward={() => { const ward = peekGroup.ward; dispatch({ type: 'arrow-right', ward }); }}
+            />
           {/if}
         </li>
       {:else}
@@ -312,9 +427,12 @@
    * an OVERLAID badge on the box's corner. Labels are hidden — every
    * control carries an explicit name. */
   .rail { padding: var(--ds-space-3) var(--ds-space-1); }
-  .rail .brand-text, .rail .collapse-left, .rail .nav-row span, .rail .group-label, .rail .session .meta, .rail .empty, .rail .chat-group, .rail .research-group { display: none; }
+  /* The peek is a DOM descendant of nav.rail (Tab order), so the rail's
+   * label-hiding and centring rules stop at its edge: its rows are the
+   * expanded block's rows. */
+  .rail .brand-text, .rail .collapse-left, .rail .nav-row span, .rail .group-label, .rail .session:not(:global(.ward-peek) .session) .meta, .rail .empty, .rail .chat-group, .rail .research-group { display: none; }
   .rail .brand-row { justify-content: center; padding: 0; }
-  .rail .nav-row, .rail .session { justify-content: center; padding: var(--ds-space-2) 0; }
+  .rail .nav-row, .rail .session:not(:global(.ward-peek) .session) { justify-content: center; padding: var(--ds-space-2) 0; }
   .rail .new-research { padding: var(--ds-space-2) 0; }
   .rail .icon { width: 24px; height: 24px; border-radius: 6px; }
   .rail .live-dot.badge { position: absolute; right: -3px; bottom: -3px; width: 8px; height: 8px; border: 2px solid var(--ds-color-sidebar); }

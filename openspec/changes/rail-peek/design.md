@@ -1,14 +1,21 @@
 # Design
 
-> Planning artifact. Revised after the adversarial review (G1, 2026-11-28,
+> Planning artifact. Amended at implementation (2026-11-28, "Apply all"):
+> a scroll of the rail list RE-ANCHORS the peek instead of closing it (the
+> close killed it under the browser's own focus/click scrollIntoView — the
+> flyout is a DOM child of the scrolling list, for Tab order), with
+> `preventScroll` on its programmatic focus; → is handled on the flyout too
+> (a row-focused → re-focuses the first row); the rail's label-hiding CSS
+> stops at the flyout's edge (it reached through the <li> and left the rows
+> 0×0 — nameless in Chromium's a11y tree); the flyout renders only in the
+> peeked ward's <li>. Revised after the adversarial review (G1, 2026-11-28,
 > zbot-reviewer): the Escape row dismisses the icon's tooltip too, the
 > Escape listener is alive while a peek is open, → is idempotent, the
 > interaction table is a pure reducer under unit test, the row markup is a
 > shared snippet, the transience proof reads the page-side stub counters,
 > and the tooltip spec's time is stepped with `page.clock`.
-> Decisions D-R1–D-R7 are RECOMMENDED; the operator takes them before
-> apply (the workspace-panels pattern — "I am good with all recommended
-> changes" — then they are recorded here as taken).
+> Decisions D-R1–D-R7 were RECOMMENDED and are TAKEN as recommended
+> (operator, 2026-11-28: "Apply all").
 
 ## Context (measured — file:line)
 
@@ -90,7 +97,7 @@ Side effects (timers, DOM focus) stay in the component; decisions do not.
 
 | Event | closed | intent | open |
 |---|---|---|---|
-| mouse pointer enters the icon | show tooltip; **startIntent** (400 ms) | — | stays |
+| mouse pointer enters the icon | show tooltip; **startIntent** (400 ms) | **restartIntent** | same ward: stays (**cancelLeave**); ANOTHER ward's icon while focus is not inside: **close** + that ward's **startIntent** (a →-opened peek is held by focus and stays) |
 | pointer leaves the icon | tooltip grace, as today | **cancelIntent** | **startGrace** (120 ms) |
 | pointer enters the peek | — | — | `overPeek = true`; **cancelLeave** (one shared cancel — the tooltip's `leaveTimer` AND the peek's grace, so icon → peek never trips either) |
 | pointer leaves the peek | — | — | `overPeek = false`; **startGrace** |
@@ -102,7 +109,8 @@ Side effects (timers, DOM focus) stay in the component; decisions do not.
 | focusin inside the peek | — | — | `focusInside = true` |
 | focusin on the icon | — | — | `focusInside = false` (the peek stays) |
 | activation inside (row / Open in sidebar / Start its warden) | — | — | **close**; the action's own focus move stands |
-| rail → not rail; a drawer opens; `.sessions` scrolls; the ward leaves the roster | — | **cancelIntent** | **close** |
+| rail → not rail; a drawer opens; the ward leaves the roster | — | **cancelIntent** | **close** |
+| `.sessions` scrolls | — | — | re-measure the icon: the peek FOLLOWS it (never closes — a focus/click scrollIntoView must not kill it under the user) |
 | another control's tooltip shows | as today | **cancelIntent** | **close**, then that tooltip |
 
 The rail-drop effect (:115–117) resets ALL of it: `intent`, `grace`,
@@ -111,29 +119,36 @@ after `rail` went false would otherwise open a peek with a stale rect the
 next time the rail returns.
 
 Constants: `PEEK = { intentMs: 400, graceMs: 120, margin: 8,
-minUsableHeight: 160 }`. **Placement needs no measurement**: `peekPlace(
+minUsableHeight: 200 }`. **Placement needs no measurement**: `peekPlace(
 iconTop, iconBottom, viewportH)` → when `viewportH − iconBottom − margin
 ≥ minUsableHeight` the peek hangs from the icon's top (`top = iconTop`,
-`maxHeight = viewportH − iconBottom − margin`); otherwise it is
+`maxHeight = viewportH − iconTop − margin`); otherwise it is
 bottom-anchored (`bottom = margin`, `maxHeight = calc(100dvh − 2·margin)`)
-— no first-frame jump. Width = `LEFT.default` (260): the rail exists only
-at ≥ `LEFT.dockAt` = 768 CSS px, so it always fits.
+— no first-frame jump. (Amended at apply: the plan's 160 was below the
+geometry — the rail's footer block leaves ≈181 px under the lowest visible
+icon, measured at 768×480 — so the flip never happened; 200 flips the
+lowest icon(s) up to the full viewport height.) Width = `LEFT.default`
+(260): the rail exists only at ≥ `LEFT.dockAt` = 768 CSS px, so it always
+fits.
 
 ## The component cut
 
 - **`app/rail-peek-rules.ts`** — `PEEK`, `reduce` (the table), `peekPlace`.
   Pure TS, erasable syntax, unit-tested under `pnpm test:unit`.
 - **`app/WardPeek.svelte`** — the flyout. Props: `group: WardGroup`,
-  `activeId`, `place`, `onselect(id)`, `onopen()`, `onenter()`,
-  `onleave()`, `onfocusin()`, `onfocusout(e)`, `onclose()`. A header
+  `title`, `count`, `entries`, `place`, `left`, `row` (the snippet),
+  `openedByKey`, `onopen()`, `onenter()`, `onleave()`, `onback()`,
+  `onforward()`; it exports `focusFirst()` (`preventScroll` — the flyout
+  lives inside the scrolling list for Tab order); focusin/out are handled
+  on the ward `<li>` (they bubble). A header
   (`<h3 id="peek-title">` with `group.title` and the count; an "Open in
-  sidebar" button — for an empty ward the action is "Start its warden"
-  and comes FIRST), then the rows through the shared snippet (below), or
-  "No sessions yet". `role="dialog"`, `aria-labelledby="peek-title"`,
+  sidebar" button, shown only when the ward HAS sessions — an empty
+  ward's one action is "Start its warden"), then the rows through the
+  shared snippet (below), or "No sessions yet" + "Start its warden".
+  `role="dialog"`, `aria-labelledby="peek-title"`,
   never `aria-modal`. `position: fixed` per `place`; the rows scroll
   (`overflow-y: auto; overscroll-behavior: contain` — a wheel at the
-  peek's end must not chain into `.sessions`, scroll the rail and trip
-  the scroll-close) under a sticky header. Surface and border roles =
+  peek's end must not chain into `.sessions`) under a sticky header. Surface and border roles =
   the `.rail-tip` set (`--ds-color-surface` / `--ds-color-border` /
   `--ds-shadow-tooltip`, :322); `z-index: 20` (the tooltip's — they
   never coexist). Rendered INSIDE the ward `<li>` right after the icon
@@ -156,9 +171,13 @@ at ≥ `LEFT.dockAt` = 768 CSS px, so it always fits.
   Escape listener's guard closes an open peek first and dismisses the
   icon's tooltip with it; one shared `cancelLeave()` clears the
   tooltip's `leaveTimer` and the peek's grace; the rail-drop effect
-  resets the reducer state; a `scroll` listener on `.sessions`
-  dispatches the close event. Stays well under the 500-LOC budget; a
-  store extraction is a follow-up only if it does not.
+  resets the reducer state; a `scroll` listener on `.sessions` re-measures
+  the icon (`peekBox` — the peek follows it); the rail's label-hiding and
+  centring rules exclude the flyout's rows
+  (`.rail .session:not(:global(.ward-peek) .session)`); the flyout renders
+  only in the peeked ward's `<li>` (`peekGroup.ward === group.ward`).
+  441 lines at apply — under the 500-LOC budget; a store extraction is a
+  follow-up only if that changes.
 
 ## The keyboard and screen-reader contract
 
@@ -186,10 +205,12 @@ open the icon carries no `aria-describedby` (one surface).
    the reducer ignores a null relatedTarget (the grace timer still closes
    after a pointer leave). Chromium (the test engine) always focuses
    buttons, so this is enforced by a reducer unit case, not by Playwright.
-3. **[The list scrolls under an open peek]** → a `scroll` event on
-   `.sessions` closes it; the icon moving away from the pointer also
-   fires pointerleave; the peek's own scroll container contains its
-   overscroll so scrolling the peek never scrolls the rail.
+3. **[The list scrolls under an open peek]** → the peek follows its icon
+   (`scroll` → re-measure; `preventScroll` on programmatic focus — at
+   apply, closing on scroll killed it under focus/click scrollIntoView);
+   the icon moving away from the pointer also fires pointerleave; the
+   peek's own scroll container contains its overscroll so scrolling the
+   peek never scrolls the rail.
 4. **[The tooltip spec hovers the ward icon (:704–718) and may outlive
    400 ms]** → decided (a): that spec installs `page.clock` and steps time
    explicitly — `clock.runFor(130)` at the three points where it already
@@ -208,7 +229,7 @@ open the icon carries no `aria-describedby` (one surface).
 7. **[Scope creep]** — pinning, resizing, row actions, footer peeks are
    their own proposals; this change ends at the peek + docs + the gate.
 
-## Decisions — RECOMMENDED (operator to take)
+## Decisions — all taken as recommended (operator, 2026-11-28: "Apply all")
 
 - **D-R1 Scope**: ward icons only; footer rows and New Research keep the
   text tooltip.

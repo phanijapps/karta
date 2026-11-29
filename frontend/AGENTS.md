@@ -40,6 +40,14 @@ app → features → entities → shared
   unit-tested by `pnpm test:unit`). Measure the viewport, never write a
   measured width back into a preference; `shared/ui/SplitHandle.svelte`
   knows nothing about the store (props + callbacks).
+- Rail surfaces are transient and ONE at a time (`app/rail-peek-rules.ts`,
+  the reducer behind the ward peek + the tooltip): a hover with focusable
+  content is a dialog popup (`app/WardPeek.svelte`), never a tooltip; its
+  decisions live in the reducer with a unit test per table row, the
+  component only performs effects. The flyout is a DOM child of the ward
+  `<li>` for Tab order, so rail CSS that hides labels must stop at its edge.
+  Playwright steps time with `page.clock` (paused) where a delay matters —
+  but axe's `analyze()` needs real timers.
 - Feature folders: `chat-stream`, `timeline-tree`, `wards`, `config-editor`,
   `settings`. Entities: `session`, `agent`, `memory-fact`, `timeline-event`.
 

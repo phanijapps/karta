@@ -28,6 +28,39 @@ Colours follow a three-tier token system: primitive OKLCH ramps (one neutral ram
 
 One app-owned layout model (`app/layout.svelte.ts`, runes) drives the grid: each panel has a PREFERRED state (left: expanded / rail / hidden with a width in 200–480, default 260; right: docked / closed with a width in 280–560, default 320) written only by user action, and an EFFECTIVE state derived from the measured viewport (`app/layout-rules.ts`, unit-tested on its worked numbers). At 1280px and above both panels dock; at 768–1279px the left docks and the right is a drawer; below 768px both are drawers. Each docked panel's width is its preference capped by what the window can give the centre (floor 360px) after the other panel's effective width; collapsing a panel never grows the other past its preference, and a capped panel returns to its preference once the window allows. A small window never overwrites the desktop preference. The active drawer is one discriminated state, so two modal drawers cannot coexist; crossing a breakpoint closes it. Each docked panel has a separator on its inner edge (`shared/ui/SplitHandle.svelte`: pointer drag, arrow keys ±16 (Shift ±4), Home/End, Enter or double-click to reset, `role=separator` with value/bounds). Shortcuts: ⌘/Ctrl+B toggles the left sidebar (expanded ↔ rail), ⇧⌘/Ctrl+Shift+B hides/shows it, ⌘/Ctrl+J toggles the right panel — exact chords only, never under an open dialog, during composition, on a repeated key, or for an event already handled. When a docked panel collapses or closes while focus is inside it, focus moves to its header toggle.
 
+### The rail peek (rail-peek)
+
+The 48px ward rail peeks: resting the pointer on a ward icon for 400 ms
+(hover intent — a pointer sweeping down the rail opens nothing) or pressing
+→ on a focused icon opens a non-modal flyout beside the rail with the ward's
+sessions — the expanded sidebar's own rows, through ONE snippet
+(`Sidebar.svelte` `wardRow`; no native `title` over the flyout) — plus "Open
+in sidebar" (an empty ward offers only "Start its warden"). A row activates
+that session and the rail stays a rail. The flyout is `app/WardPeek.svelte`
+(`role="dialog"`, `aria-labelledby` the ward; the icon carries
+`aria-haspopup="dialog"`, never `aria-expanded`); the decisions are a pure
+reducer, `app/rail-peek-rules.ts` (`reduce(state, event) → effects`; every
+row of design.md's table is a unit test), and `Sidebar.svelte` performs the
+effects (two timers, one shared leave-cancel with the tooltip, focus). ONE
+transient surface per control: while a peek is open the text tooltip yields
+and Escape dismisses both (the tooltip stays dismissed until the pointer
+leaves). WCAG 1.4.13: dismissible (Escape, focus returns to the icon when it
+was inside), hoverable (icon → flyout crosses a cancelled grace), persistent
+(focus inside holds it; focus on the icon alone does not — a hover-opened
+peek is hover's; → reopens it). Transient by construction: no store, no
+`ui.yaml` write (the Playwright proof reads the page-side PUT stub counters
+around a post-toggle baseline), no request to open or close; it closes on
+pointer leave, Escape, focus leaving the icon + flyout, activation, or any
+layout change; a scroll of the rail list re-anchors it (it follows its
+icon, `preventScroll` on its programmatic focus), never closes it; it hangs
+from the icon's top unless under 200 px remain below it (the rail's footer
+leaves ≈181 px under the lowest icon — those flip up, bottom-anchored). The
+flyout is a DOM child of the ward `<li>` (Tab from the icon enters it), so
+the rail's label-hiding CSS stops at its edge (`:not(:global(.ward-peek)
+.session)`). No motion. `tests/rail-peek.spec.ts` steps time with
+`page.clock` (paused) so the intent delay and the grace never race the test;
+axe runs un-paused (its `analyze()` uses page timers).
+
 ## Themes
 
 `app/appearance.svelte.ts` owns the look: the chosen theme and the scheme preference (System / Light / Dark; System follows `prefers-color-scheme` live) and the effect that writes the registry's colours onto `<html>` before first paint (`tokens.css` carries Graphite as the static fallback, kept equal to the registry by a test). Settings → Appearance (the first section) is an APG radio-group picker — theme cards with live swatches from the registry, arrows/Home/End, instant apply — beside the scheme control and a reset; the header sun/moon flips the shown variant and makes it the explicit choice; the PWA `theme-color` follows. The daemon remembers the choice: `app/preferences.svelte.ts` loads `GET /api/ui/preferences` once at start (a field the user already changed from its default is left alone) and saves the PREFERRED state on change — debounced 400 ms, coalesced, flushed on `pagehide` with `keepalive`; never a measured width, never a browser write; offline, defaults and no saves. The file is `~/.zbot/config/ui.yaml` (atomic, 0600, human-editable; missing or unparseable = no preferences). See `docs/development/ui-preferences.md`. Every theme × variant passes axe on the shell and Settings (`tests/workspace-themes.spec.ts`).

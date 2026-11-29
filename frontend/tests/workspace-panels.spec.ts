@@ -700,7 +700,15 @@ test('rail tooltips: hoverable (WCAG 1.4.13), shown on mouse hover and on focus,
   await mockTranscripts(page);
   await mockStates(page);
   await mockEvents(page, []);
+  // Time is stepped, not waited for (rail-peek task 2.2): with the page clock
+  // paused, a hover can never outlive the peek's 400 ms intent delay under
+  // this test, and the tooltip's own 120 ms grace fires exactly where the
+  // test already expected it to have settled. Every "the pointer left" move
+  // steps 130 ms itself; the assertions are unchanged.
+  await page.clock.install({ time: new Date('2026-11-28T12:00:00') });
   await page.goto('/');
+  await page.clock.pauseAt(new Date('2026-11-28T12:00:01'));
+  const leave = async () => { await page.mouse.move(600, 600); await page.clock.runFor(130); };
   const toggle = page.getByRole('button', { name: 'Toggle left sidebar' });
   await toggle.click();
   const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
@@ -718,8 +726,9 @@ test('rail tooltips: hoverable (WCAG 1.4.13), shown on mouse hover and on focus,
   expect(Math.abs(tb!.y + tb!.height / 2 - (wb!.y + wb!.height / 2))).toBeLessThan(2);
   // Hoverable: the pointer crosses the gap onto the tooltip and it stays.
   await page.mouse.move(tb!.x + tb!.width / 2, tb!.y + tb!.height / 2, { steps: 4 });
+  await page.clock.runFor(130);
   await expect(tip).toBeVisible();
-  await page.mouse.move(600, 600);
+  await leave();
   await expect(tip).toHaveCount(0);
   // Keyboard: focusing a rail control shows its tooltip; the pointer leaving
   // never hides a focused control's tooltip; Escape dismisses it (focus stays).
@@ -727,7 +736,7 @@ test('rail tooltips: hoverable (WCAG 1.4.13), shown on mouse hover and on focus,
   await expect(tip).toHaveText('New Research');
   await expect(nav.getByRole('button', { name: 'New Research' })).toHaveAttribute('aria-describedby', 'rail-tip');
   await ward.hover();
-  await page.mouse.move(600, 600);
+  await leave();
   await expect(tip).toHaveText('New Research');
   await page.keyboard.press('Escape');
   await expect(tip).toHaveCount(0);
@@ -752,23 +761,23 @@ test('rail tooltips: hoverable (WCAG 1.4.13), shown on mouse hover and on focus,
   await nav.getByRole('button', { name: 'New Research' }).focus();
   await expect(tip).toHaveText('New Research');
   const nrBox = (await nav.getByRole('button', { name: 'New Research' }).boundingBox())!;
-  await page.mouse.move(600, 600); // leave the dismissed ward first: a fresh hover
+  await leave(); // leave the dismissed ward first: a fresh hover
   await ward.hover();
   await expect(tip).toHaveText('stock-analysis — 1 session');
-  await page.mouse.move(600, 600);
+  await leave();
   await expect(tip).toHaveText('New Research');
   const backBox = (await tip.boundingBox())!;
   expect(Math.abs(backBox.y + backBox.height / 2 - (nrBox.y + nrBox.height / 2))).toBeLessThan(2);
   // Two different controls (hover + focus), two Escapes: the second dismisses
   // the next in line and never re-arms the first — nothing shows until the
   // pointer moves or focus changes.
-  await page.mouse.move(600, 600);
+  await leave();
   await ward.hover();
   await page.keyboard.press('Escape');
   await expect(tip).toHaveText('New Research');
   await page.keyboard.press('Escape');
   await expect(tip).toHaveCount(0);
-  await page.mouse.move(600, 600);
+  await leave();
   await ward.hover();
   await expect(tip).toHaveText('stock-analysis — 1 session'); // re-entering re-arms
   // Leaving rail mode drops the tooltip with its anchors — by the header
@@ -803,7 +812,7 @@ test('rail tooltips: hoverable (WCAG 1.4.13), shown on mouse hover and on focus,
   await expect(tip).toHaveText('settings — 1 session');
   await expect(wardSettings).toHaveAttribute('aria-describedby', 'rail-tip');
   await expect(footerSettings).not.toHaveAttribute('aria-describedby');
-  await page.mouse.move(600, 600);
+  await leave();
   await footerSettings.focus();
   await expect(tip).toHaveText('Settings');
   await expect(footerSettings).toHaveAttribute('aria-describedby', 'rail-tip');
