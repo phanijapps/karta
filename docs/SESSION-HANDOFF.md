@@ -1,7 +1,8 @@
-# Session Handoff — Karta, 2026-11-29 (early) — cli-foundation SHIPPED; next: cli-lifecycle, then the gaps' contract change, then the TUI
+# Session Handoff — Karta, 2026-11-29 (late) — cli-lifecycle SHIPPED; next: the gaps' contract change, then the TUI
 
-> Written at the end of the session that landed `cli-foundation` after
-> `rail-peek` and `client-conformance`. Delete after reading. Decision
+> Written at the end of the session that landed `cli-foundation` and
+> `cli-lifecycle` after `rail-peek` and `client-conformance`. Delete after
+> reading. Decision
 > records: `docs/architecture/run-quality-research.md` (§8),
 > `docs/architecture/intent-analysis-enhancement-plan.md` (S1 done, S2–S4
 > open), `run-legibility-plan.md` (shipped).
@@ -48,8 +49,10 @@ What `cli-foundation` shipped (`6cdce88`, archived `fc817a9`):
 ## 2. Operator decisions (binding)
 
 Unchanged: product/engine; D-U1…D-U7; D-T1…D-T6; D-P1–D-P6 + the D-P1
-amendment. **Taken (operator, 2026-11-29: "go recommended")**:
-cli-foundation **D-L1–D-L8** as recommended — lifecycle (`daemon
+amendment. **Taken (operator, 2026-11-29: "go recommended" / "apply")**:
+cli-lifecycle **D-M1–D-M6** as recommended (start|status; the child's env
+rule; detached requires `--home`; readiness semantics; the exe-dir lookup
+order; the test plan) and cli-foundation **D-L1–D-L8** as recommended — lifecycle (`daemon
 start|status`) is its own slice; the fixture recipe; the transport pieces'
 homes (non-test `daemon.go`/`driver.go` + AGENTS.md; the 1.1 exclusion
 narrowed to `gen.go`; the 5.5b tuple on the import token); the JSON
@@ -65,28 +68,24 @@ committed on request (`c3628f5`).
 
 ## 3. Open items (prioritized)
 
-1. **`cli-lifecycle`** — `zbot daemon start|status`. Its two known P1s
-   (from cli-foundation G1): the daemon's `--home` is IGNORED by
-   `uiPrefsHome()`/`distillationPath()` (`ZBOT_HOME` → `~/.zbot`), so the
-   CLI must set `ZBOT_HOME` in the child's env; a detached child with piped
-   stderr dies of SIGPIPE on its first log line — stdin → `/dev/null`,
-   stderr → a log file the CLI owns, `--print-pid`. Plus the exe-dir
-   extension lookup (`resolveVendored` gains the exe dir) and the fixture's
-   cwd. The CLI is built on `internal/apiclient` under rule 5.5b.
-2. **The gaps' contract-first change** (`CONTRACT_CHANGE=1`): the 13
-   entries in `contracts/conformance-scenarios.json` — first the sync
-   chat send's 502 `ChatExchange`-vs-`ProviderFailure` mismatch, the
-   events endpoint's 404-that-is-200, the warden marker, the replay
-   marker, the sessions cursor. Each removes a derivation from every
-   client; the web client follows in the same change.
-3. **The TUI slice** (Bubbletea + Lipgloss; the brief's stack) on
+1. **The gaps' contract-first change** (`CONTRACT_CHANGE=1`): the 13
+   entries in `contracts/conformance-scenarios.json` — first the sync chat
+   send's 502 `ChatExchange`-vs-`ProviderFailure` mismatch, the events
+   endpoint's 404-that-is-200, the warden marker, the replay marker, the
+   sessions cursor; then `daemon.shutdown` (an admin endpoint →
+   `daemon stop`), `daemon.home-flag` (thread the resolved home into
+   `server.New` — until then the CLI passes `ZBOT_HOME`), and
+   `daemon.extension-discovery` (a `chitta.extension_dir` key — until then
+   `~/go/bin/zbotd` cannot find its extensions from an arbitrary cwd;
+   `backend/zbotd` can). Each removes a derivation from every client; the
+   web client follows in the same change.
+2. **The TUI slice** (Bubbletea + Lipgloss; the brief's stack) on
    `internal/apiclient` + `sse`, under 5.5b.
-4. Small: the chat's analysis chip clips at the 360 px centre floor; the
-   6 px separator's WCAG 2.5.8 status; **the budget gate at 31.3 s of 32**
-   — the two new packages add ≈0 s to the budget gate (they skip) but
-   ≈2 s of `-race` package floor to `task test`; a quiet-box rerun decides
-   between "variance" and the operator's 33 s call.
-5. Then: soak on `adk`, delete the legacy loop (closes F-26); S2
+3. Small: the chat's analysis chip clips at the 360 px centre floor; the
+   6 px separator's WCAG 2.5.8 status; **the budget gate at 30.5–31.3 s of
+   32** across today's four verifies — a quiet-box rerun decides between
+   variance and the operator's 33 s call; the daemon log is not rotated.
+4. Then: soak on `adk`, delete the legacy loop (closes F-26); S2
    `intent-contract-v2`, the routing sibling (D7–D9); the receipts regex
    false positive; the operator's `research-agent.example.md` `tools: []`;
    the tokenizer cache under `$HOME/.cache` (gap `tokenizer.cache-location`).
@@ -106,6 +105,22 @@ committed on request (`c3628f5`).
   (`$HOME/.cache/tokenizer`), not `XDG_CACHE_HOME`; stop = cancel streams →
   SIGTERM → wait → SIGKILL (an open stream makes `Shutdown` time out and
   the daemon exit 1).
+- **A FOREGROUND child shares YOUR process group** — `kill(-pid, sig)`
+  targets a group NAMED by the pid and hits nothing for it; signal a direct
+  child through its handle (`Process.Signal`), and `Setsid` + the group
+  kill only for detached children (pid = pgid). **`exec.CommandContext`'s
+  cancellation is SIGKILL** — a graceful stop needs `exec.Command` + an
+  explicit signal. **`case <-ch:` on an `error` channel is a discard**
+  (errcheck): receive by name, or the status is silently 0.
+- **A detached-start test registers its reaper BEFORE any assertion that
+  can `Fatal`**, from ANY pid shape the command prints (the timeout report
+  says `zbotd <pid> has not answered`, not `zbotd <pid> at …`); a Setsid
+  child outlives `go test`, and a leaked daemon on 8787 makes the
+  fresh-home skip permanent. Reap with `Wait()`/`kill(pid, 0) == ESRCH`,
+  not `kill(pid, 0) != nil` (a zombie answers). Bound the busy probe;
+  Ctrl-C during it must spawn nothing.
+- **A test binary makes a portable stand-in for a daemon that exits at
+  once** (`--home` is an unknown flag → exit 2) — never `/bin/true`.
 - **The budget gate runs WITHOUT `-race`**; `task test:backend` and now
   `task test:conformance` have it. Run `task verify` with the stack
   STOPPED — but kill it with a pattern that cannot match your own shell
@@ -165,13 +180,15 @@ committed on request (`c3628f5`).
 ## 5. Key files
 
 ```
-openspec/changes/archive/2026-11-28-cli-foundation/{proposal,design,tasks,findings,signoff}.md + specs/cli/spec.md
-backend/internal/apiconformance/{daemon,driver,scenarios,proc_unix,proc_windows}.go + scenarios_test.go + testdata/config.yaml   # the suite
-backend/internal/apiclient/sse/sse.go; backend/cmd/zbot/{main,root,api,commands}.go + *_test.go                                       # the decoder + the CLI
+openspec/changes/archive/2026-11-28-cli-lifecycle/{proposal,design,tasks,findings,signoff}.md + specs/cli/spec.md
+backend/cmd/zbot/{lifecycle.go,proc_unix.go,proc_windows.go,lifecycle_test.go,lifecycle_conformance_test.go}   # the lifecycle + its tests
+backend/chitta/internal/ladybug/db.go (vendoredDirs/resolveVendoredFrom/exeDir) + vendored_test.go
+backend/internal/apiconformance/daemon.go (BuildDaemon, SeedFakeHome, UiPrefsFiles, LbdbDir)
+openspec/changes/archive/2026-11-28-cli-foundation/…; backend/cmd/zbot/{root,api,commands}.go; backend/internal/apiclient/sse/sse.go
 contracts/conformance-scenarios.json; frontend/tests/unit/conformance-coverage.test.ts; frontend/tests/*.spec.ts (@scenario: tags)
-Taskfile.yml (test:conformance, dir: backend, -race); scripts/backend-gates.sh (1.1 :80 gen.go, 5.5a′, 5.5b awk)
-docs/development/{cli.md,go-rules.md (1.1, 5.5, 5.6),ui-preferences.md}; backend/AGENTS.md; docs/product/product-context.md
-openspec/specs/{cli,desktop-shell (16 req),api-contract (27 req)}/spec.md
+Taskfile.yml (test:conformance, -race, dir: backend); scripts/backend-gates.sh (1.1 :80 gen.go, 5.5a′, 5.5b awk)
+docs/development/{cli.md,go-rules.md (1.1, 5.5, 5.6),ui-preferences.md}; backend/AGENTS.md; cmd/zbot/AGENTS.md; docs/product/product-context.md
+openspec/specs/{cli (5 req),desktop-shell (16 req),api-contract (27 req)}/spec.md
 frontend/src/app/{WardPeek.svelte,rail-peek-rules.ts,Sidebar.svelte}; frontend/src/app/{layout-rules,layout.svelte,preferences.svelte,appearance}.ts
 openspec/changes/archive/2026-11-28-{rail-peek,client-conformance,workspace-panels,workspace-themes,ui-preferences}/
 docs/architecture/frontend-shell.md; frontend/AGENTS.md
@@ -181,23 +198,24 @@ docs/architecture/frontend-shell.md; frontend/AGENTS.md
 
 ```
 Read docs/SESSION-HANDOFF.md first — it has everything from the last
-session: cli-foundation SHIPPED and archived (the client conformance
-suite against a real daemon in a throwaway home; cmd/zbot's observe
-commands; the manifest with 13 parity gaps; two-sided coverage as tests),
-after rail-peek and client-conformance; the binding decisions, the open
-items, the house rules (the seven-fact fixture recipe among them), the
-file map.
+session: cli-foundation and cli-lifecycle SHIPPED and archived (the client
+conformance suite against a real daemon in a throwaway home; cmd/zbot's
+observe commands and daemon start|status; the manifest with 13 parity gaps;
+two-sided coverage as tests), after rail-peek and client-conformance; the
+binding decisions, the open items, the house rules (the seven-fact fixture
+recipe, the foreground-pgid lesson, the reaper-before-Fatal rule among
+them), the file map.
 
-First: propose `cli-lifecycle` (openspec propose) — `zbot daemon
-start|status` on internal/apiclient under rule 5.5b, with its two known
-P1s handled (set ZBOT_HOME in the child's env — the daemon ignores --home
-for ui.yaml/distillation; a detached child's stderr goes to a log file the
-CLI owns, never a pipe) and the exe-dir extension lookup in
-resolveVendored. Then propose the gaps' contract-first change
-(CONTRACT_CHANGE=1) from contracts/conformance-scenarios.json.
+First: propose the gaps' contract-first change (openspec propose,
+CONTRACT_CHANGE=1) from contracts/conformance-scenarios.json — start with
+chat.send.502-shape, events.unknown-session, session.warden-marker,
+events.replay-marker, sessions.cursor; then daemon.shutdown (→ daemon
+stop), daemon.home-flag, daemon.extension-discovery. Every fix removes a
+derivation from every client; the web client follows in the same change.
+Then the TUI slice.
 
-Decisions already taken (D-U…, D-T…, D-P…, D-R…, D-C…, D-L1–D-L8) are not
-re-asked. Watch the budget gate: 31.3 s of 32 on the last verify — a
-quiet-box rerun decides; 33 s is my call. Stage files explicitly — never
-`git add -A`. Push only when I say.
+Decisions already taken (D-U…, D-T…, D-P…, D-R…, D-C…, D-L…, D-M…) are not
+re-asked. Watch the budget gate: 30.5–31.3 s of 32 across four verifies
+today — a quiet-box rerun decides; 33 s is my call. Stage files
+explicitly — never `git add -A`. Push only when I say.
 ```
