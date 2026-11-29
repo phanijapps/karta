@@ -39,7 +39,7 @@
 ## 3. Verification
 - `task verify` exit 0 after the last edit: gates OK (5.5b, 5.7, 1.1),
   codegen zero drift, lint 0, `go test -race ./...` green, budget
-  30.5 s of 32, the conformance suite (apiconformance, cmd/zbot, tui)
+  30.2 s of 32, the conformance suite (apiconformance, cmd/zbot, tui)
   green, svelte-check 0 errors, Playwright 179, the frontend build.
 - `task test:khosha:ladybug` (the real driver, now also the driver
   package's migration tests — gated, fatal on an open failure);

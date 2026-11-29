@@ -28,4 +28,4 @@
 ## 4. Gates
 
 - [x] 4.1 Lint, gates, the reviews (G1 plan, G2 DoD) folded; findings.md.
-- [ ] 4.2 `task verify` (stack stopped, restarted after); signoff.md; archive; the handoff.
+- [x] 4.2 `task verify` (stack stopped, restarted after) exit 0 on the settled tree; signoff.md; archive; the handoff.

@@ -258,3 +258,15 @@ The daemon's embedding model cache SHALL live under the daemon home's data direc
 #### Scenario: The setup tool warms the same place
 - **WHEN** the embedding setup tool runs with the same home for the default embedding model
 - **THEN** the daemon finds the warmed model there and its embedding producer is on
+
+### Requirement: Khosha configuration section
+
+The memory + knowledge configuration SHALL live under the `khosha:` key of `config.yaml` (`provider`, `embedding`, `recall`, `extension_dir`). The loader SHALL remain strict, and a config file carrying the former `chitta:` key SHALL fail to load with a message naming the rename. No alias SHALL exist.
+
+#### Scenario: The old key names the rename
+- **WHEN** `config.yaml` carries a `chitta:` section
+- **THEN** loading fails with a message that `chitta:` was renamed to `khosha:`
+
+#### Scenario: The new key loads
+- **WHEN** `config.yaml` carries a `khosha:` section with a `recall` block
+- **THEN** the daemon starts with those recall settings applied

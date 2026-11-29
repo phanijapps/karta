@@ -62,6 +62,7 @@ requested, and every hit SHALL attribute its matched lanes.
 #### Scenario: Vector recall participates when embeddings exist
 - **WHEN** records carry embeddings and the query supplies an embedding
 - **THEN** the ranked list reflects vector similarity fused with keyword matches, and does not error when some records lack embeddings
+
 ### Requirement: Knowledge graph storage
 
 The system SHALL store typed, named entities with aliases and confidence,
@@ -151,6 +152,7 @@ and maintain a native vector index over them.
 #### Scenario: Swap without explicit dimensions is rejected
 - **WHEN** configuration names a non-default model without `dim`
 - **THEN** configuration loading fails with an actionable error (reindex is not yet supported)
+
 ### Requirement: Local-first operation
 
 All memory and knowledge-graph operations SHALL execute locally with no
@@ -165,3 +167,31 @@ SHALL surface failures as typed errors rather than panics.
 #### Scenario: Closed or missing database yields a typed error
 - **WHEN** an operation is attempted against a closed or missing memory database
 - **THEN** a typed error is returned to the caller and no partial state is written
+
+### Requirement: Legacy chitta directory rename
+
+When `<data-dir>/khosha/` is absent and `<data-dir>/chitta/` exists, the daemon SHALL rename the old directory to the new one before opening (one `rename` on the same filesystem) and SHALL never re-create `chitta/`. When both exist, the daemon SHALL use `khosha/`, leave `chitta/` untouched, and log that both exist without advising removal.
+
+#### Scenario: The old directory becomes the new one
+- **WHEN** the daemon starts on a home with `<data-dir>/chitta/` and no `<data-dir>/khosha/`
+- **THEN** the memory database is opened at `<data-dir>/khosha/` with every record and marker intact and `chitta/` no longer exists
+
+#### Scenario: A fresh home creates only the new directory
+- **WHEN** the daemon starts on a home with neither directory
+- **THEN** `khosha/` is created and `chitta/` is not
+
+#### Scenario: Both directories exist
+- **WHEN** the daemon starts on a home with both `<data-dir>/chitta/` and `<data-dir>/khosha/`
+- **THEN** `khosha/` is used, `chitta/` is untouched, and the log names both without advising removal
+
+### Requirement: Graph schema version 3 renames the meta table first
+
+A graph database at schema version 2 SHALL migrate to version 3 at open by renaming `ChittaMeta` to `KhoshaMeta` BEFORE any meta read — the embedding-dimension check and the distiller markers — so the recorded dimension and the markers are read from where they now live. Only when both tables exist SHALL rows be copied (an existing key kept) and the old table dropped. A version 1 database SHALL run the version 2 migration after the rename.
+
+#### Scenario: The meta table is carried forward
+- **WHEN** a version 2 database with `distilled:<session>` markers and a recorded dimension is opened
+- **THEN** the version reads 3, `KhoshaMeta` holds the same markers, the session is still skipped, and a different configured dimension is refused with the RECORDED one
+
+#### Scenario: The old table is gone
+- **WHEN** the migration has run
+- **THEN** no `ChittaMeta` table remains
