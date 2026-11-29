@@ -2,7 +2,7 @@
 
 ## 0. Truth (propose time — D-K7)
 
-- [x] 0.1 `git mv` the spec capabilities `openspec/specs/chitta{,-recall,-distillation,-contracts,-tools}` → `khosha*`; rename the prose inside in place (word-boundary `chitta` → `khosha`); `openspec validate --specs` 38/38.
+- [x] 0.1 `git mv` the spec capabilities `openspec/specs/chitta{,-recall,-distillation,-contracts,-tools,-binding}` → `khosha*` (and the prose in `chat-modes`, `config-plane`, `intent-analysis`, `domain-model`, `system-prompt`); rename the prose inside in place (word-boundary `chitta` → `khosha`); `openspec validate --specs` 38/38.
 - [x] 0.2 The deltas in this change address the new names (`specs/khosha`, `specs/khosha-tools`, `specs/config-plane`); `openspec validate rename-chitta-khosha --strict`.
 
 ## 1. Mechanics

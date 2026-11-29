@@ -69,8 +69,8 @@ timeline rows carrying the old kind.
   boundaries; the Devanagari gloss goes ("Khosha — local-first memory &
   learning").
 - **D-K7 Truth — the capabilities are renamed at propose time.**
-  `openspec/specs/chitta{,-recall,-distillation,-contracts,-tools}` move
-  to `khosha*` with the proposal (git mv), so this change's deltas address
+  `openspec/specs/chitta{,-recall,-distillation,-contracts,-tools,-binding}`
+  move to `khosha*` with the proposal (git mv), so this change's deltas address
   the new names and archive into them; the prose inside is renamed in
   place (a rename is not a behavior delta); the behavioral deltas are
   the database root, the event name, the section key and the extension

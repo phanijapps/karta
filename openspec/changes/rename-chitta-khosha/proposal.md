@@ -33,7 +33,7 @@ user, a client or a config file meets it.
 - **Tooling**: `setup:khosha`, `test:khosha:ladybug`, `test:khosha:recall`,
   `KHOSHA_DRIVER`; `.air.toml`, `scripts/backend-gates.sh`,
   `openspec/config.yaml`, `.pi/agents` follow.
-- **Truth**: the spec capabilities `chitta*` → `khosha*`; the
+- **Truth**: the six spec capabilities `chitta*` → `khosha*` (incl. `chitta-binding`); the
   constitution's storage rule, `docs/product/product-context.md`'s pillar
   ("Khosha — local-first memory & learning"), every AGENTS.md, the
   development docs. Archived changes keep their historical names.
