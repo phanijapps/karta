@@ -11,8 +11,24 @@ here).
 - **Boundaries** (rule 5.5b, gated): imports of the backend module are
   limited to the `internal/apiclient` subtree (any file) and, in `_test.go`
   only, `internal/apiconformance` (the suite its tests run). External:
-  cobra. The Bubbletea TUI is a later slice; lifecycle (`daemon
-  start|status`) is `cli-lifecycle`.
+  cobra. The Bubbletea TUI is a later slice.
+- **Lifecycle** (`lifecycle.go`, `proc_unix.go` / `proc_windows.go`):
+  `daemon start` executes the binary and reads none of its state; the one
+  file it creates under the home is the detached mode's log (`<home>/
+  zbotd.log`, one `*os.File` `O_APPEND` — never a pipe). `--home` is
+  absolutized once and reaches every file as the flag AND `ZBOT_HOME`;
+  without it nothing is set. `setNewSession` runs right after
+  `exec.Command`, BEFORE anything is created under the home (Windows
+  refuses detached mode there). `exec.Command`, never `CommandContext` (its
+  cancel is SIGKILL); Ctrl-C in `--foreground` is `Process.Signal(SIGTERM)`
+  through the child's handle — a foreground child shares OUR process
+  group, so a group signal by pid would miss it. Readiness refuses a busy
+  address (the probe bounded by `--timeout`; Ctrl-C during it never
+  spawns), polls through the typed client, watches the child's exit, and
+  never kills on a timeout — detached prints the pid and the log path,
+  foreground stays attached and says so. `exitedMsg` / `timeoutMsg` are
+  the two failure reports, unit-tested. The health probe is the `newHealthAPI` seam
+  (the daemon it STARTS, not the root's provider).
 - **Entrypoints**: `NewRootCmd()` — `zbot [--address URL]` (flag →
   `ZBOT_ADDRESS` → `127.0.0.1:8787`) with `health`, `sessions list|show|
   watch`, `wards list`, `prefs get`. `root.go` resolves the address and
@@ -21,13 +37,18 @@ here).
   content-type check — never the `…WithResponse` variant, which reads the
   whole body); `commands.go` formats. Output goes to the command's writers.
 - **Exit codes**: 0 ok · 1 daemon (`code: message` from a contract
-  `Error`) or transport (`daemon unreachable at …`) · 2 usage · 130 Ctrl-C
-  during `watch`.
-- **Tests**: `root_test.go` (address precedence, usage errors),
-  `commands_test.go` (a fake `API` drives every command), and
-  `conformance_test.go` — opt-in (`ZBOT_CONFORMANCE=1`, `task
-  test:conformance`): the manifest through the suite's driver, then the
-  commands end to end against a throwaway daemon.
+  `Error`), transport (`daemon unreachable at …`), or a failed start ·
+  2 usage · 130 Ctrl-C during `watch` or `daemon start --foreground`.
+- **Tests** (all run under `task test` — there is no TestMain early
+  exit; each opt-in test skips itself): `root_test.go`,
+  `commands_test.go`, `lifecycle_test.go` (the env/args matrix, the
+  log-path rule, the busy refusal, usage errors), and — opt-in
+  (`ZBOT_CONFORMANCE=1`, `task test:conformance`) — `conformance_test.go`
+  (the manifest through the suite's driver, the commands end to end) and
+  `lifecycle_conformance_test.go` (the real daemon through the real
+  command: foreground graceful stop with the reaped status, detached +
+  status + the home reaching every file, the fresh home on the default
+  bind, the refusal of a second daemon).
 - Known gap this CLI lives with: `watch <unknown-id>` opens an empty
   stream like a quiet session (`events.unknown-session` in
   `contracts/conformance-scenarios.json`); it says so after 2 s.

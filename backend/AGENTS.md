@@ -75,9 +75,15 @@ is ONE implementation behind `contracts/openapi.yaml`. A client therefore:
   generated typed client (`task codegen`; never hand-edited; rule 5.5b
   gates this per `cmd/`, `_test.go` included, the plugin zone included:
   `chitta` and `distiller` own data under `~/.zbot/` too);
-- never opens a file under `~/.zbot/` itself — every package that does lives
-  under `internal/` or the plugin zone, which a client cannot import; it
-  gets everything through the contract, preferences included;
+- never opens the daemon's STATE under `~/.zbot/` itself — every package
+  that does lives under `internal/` or the plugin zone, which a client
+  cannot import; it gets everything through the contract, preferences
+  included. The one exception is `zbot daemon start`'s own redirection:
+  the detached daemon's stdout/stderr are appended to `<home>/zbotd.log`,
+  a file the CLI creates and reads only to report a failed start (a piped
+  child would die of SIGPIPE once the CLI exits); `--home` is passed as
+  the daemon's flag AND as `ZBOT_HOME`, because two server files honor
+  only the latter;
 - proves it: `cmd/zbot`'s tests run the client conformance suite
   (`internal/apiconformance`, opt-in `ZBOT_CONFORMANCE=1` — `task
   test:conformance`, in `task verify`): the manifest

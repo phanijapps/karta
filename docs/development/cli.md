@@ -7,7 +7,7 @@ the contract answers — nothing is derived, nothing under `~/.zbot/` is
 opened, and the daemon's address never comes from its configuration.
 
 ```
-cd backend && go build -o /tmp/zbot ./cmd/zbot    # or: task build (zbotd) + go build ./cmd/zbot
+cd backend && go build -o /tmp/zbot ./cmd/zbot    # `task build` is `go build ./...` and discards binaries — use -o
 /tmp/zbot --help
 ```
 
@@ -27,17 +27,60 @@ gets `http://`.
 | `zbot sessions watch <id>` | one line per streamed event — the replay first, then the live frames — until the stream ends or Ctrl-C | 0 / 130 (Ctrl-C) |
 | `zbot wards list` | one line per ward: name · title · lint · findings · archetype | 0 |
 | `zbot prefs get` | the stored layout, appearance and reserved epoch as the daemon returns them (saves nothing) | 0 |
+| `zbot daemon start` | detached: `zbotd <pid> at <address>` once health answers; `--foreground`: attached until Ctrl-C | 0 / 1 (busy address, early exit, timeout) / 2 / 130 (Ctrl-C) |
+| `zbot daemon status` | `zbotd ok · zbotd · version … at <address>` | 0 / 1 |
 
 Exit codes: **0** ok · **1** daemon (`code: message` from a contract
-`Error`) or transport (`daemon unreachable at <address>: …`) · **2** usage
-(unknown command, bad flag, bad address) · **130** Ctrl-C during `watch`.
+`Error`), transport (`daemon unreachable at <address>: …`) or a failed
+start · **2** usage (unknown command, bad flag, bad address, `~` in
+`--home`, detached without `--home`) · **130** Ctrl-C during `watch` or
+`daemon start --foreground`.
 
 `watch` on an unknown id opens an empty stream exactly like a quiet
 session (the daemon's events endpoint does not answer 404 — the
 `events.unknown-session` gap); the CLI says so after 2 s.
 
-Not yet (their own slices): `daemon start|status` (`cli-lifecycle`) and
-the Bubbletea TUI.
+## Lifecycle
+
+```
+cd backend && go build -o zbotd ./cmd/zbotd      # `task build` is `go build ./...` — it discards the binary
+zbot daemon start --home ~/.zbot --daemon backend/zbotd
+zbotd 12345 at http://127.0.0.1:8787
+zbot daemon status
+zbotd ok · zbotd · version dev at http://127.0.0.1:8787
+```
+
+`daemon start` runs `zbotd` as a separate process — **detached by
+default** (a new session; stdin on `/dev/null`; stdout and stderr appended
+to `<home>/zbotd.log`, the one file the CLI itself creates under the home,
+read only to report a failed start) or **attached with `--foreground`**
+(Ctrl-C is the daemon's graceful stop; exit 130). `--home` reaches every
+file the daemon writes: it is passed as the daemon's flag AND set as
+`ZBOT_HOME` (two of the daemon's files honor only the latter); without
+`--home` nothing is set and the daemon resolves its own home (flag →
+`ZBOT_HOME` → `~/.zbot`) — which is why **detached mode requires
+`--home`** (the log needs a home). `--address` is the address the CLI
+EXPECTS the daemon on (the daemon's own `config.yaml` decides where it
+listens — the CLI never reads it); `--daemon` names the binary (default
+`zbotd` on `PATH`); `--timeout` (15 s) bounds the wait for health.
+
+What `start` does, in order: refuses if something already answers at the
+expected address (no second daemon on a busy bind); spawns; polls health
+while watching the child — if it exits first, `zbotd exited with status
+N` plus what it appended to the log (exit 1); on success prints the pid
+and the address; on a timeout — detached or foreground — it says the
+daemon is STILL RUNNING with its pid, shows only this run's appended lines
+(the foreground has no log and says so, and stays attached), and never
+kills it (a slow start may still succeed — you decide). Ctrl-C during the
+pre-spawn probe spawns nothing.
+
+Stopping: there is no shutdown endpoint yet (gap `daemon.shutdown`);
+`kill -TERM <pid>` is the daemon's graceful stop (the pid was printed).
+The log is not rotated; point logrotate at it if it grows.
+
+On Windows only `--foreground` is available.
+
+Not yet: the Bubbletea TUI.
 
 ## The client conformance suite
 

@@ -2,7 +2,7 @@
 
 ## 0. Decisions (operator) — D-M1…D-M6 in design.md
 
-- [ ] 0.1 Decided (operator): D-M1…D-M6 as recommended, or amended here —
+- [x] 0.1 Decided (operator, 2026-11-29: "apply"): D-M1…D-M6 AS RECOMMENDED —
   scope (start|status; no stop), the child's env rule (ZBOT_HOME with
   --home, nothing without), detached on POSIX requires --home (the log),
   readiness/timeout semantics (never kill on timeout), the exe-dir
@@ -11,7 +11,7 @@
 
 ## 1. The daemon's exe-dir extension lookup
 
-- [ ] 1.1 `chitta/internal/ladybug/db.go`: `resolveVendoredFrom(exeDir,
+- [x] 1.1 `chitta/internal/ladybug/db.go`: `resolveVendoredFrom(exeDir,
   file)` with the order ExtensionDir → `<exe>/third_party/ladybug-ext` →
   `<exe>/../third_party/ladybug-ext` → the cwd walk; `exeDir` =
   `os.Executable()` + `EvalSymlinks`, the exe entries skipped when empty;
@@ -21,7 +21,7 @@
 
 ## 2. The fixture's exported helpers
 
-- [ ] 2.1 `internal/apiconformance`: export `BuildDaemon(ctx, tb)`,
+- [x] 2.1 `internal/apiconformance`: export `BuildDaemon(ctx, tb)`,
   `SeedFakeHome(ctx, tb, fakeHome)` (skips the test itself with the setup
   message when `~/.lbdb` is absent) and `UiPrefsFiles(home) (doc, epoch
   string)`; the fixture uses the first two. Verify: the suite green;
@@ -29,7 +29,7 @@
 
 ## 3. `zbot daemon start|status`
 
-- [ ] 3.1 `cmd/zbot/lifecycle.go` + `proc_unix.go` / `proc_windows.go`:
+- [x] 3.1 `cmd/zbot/lifecycle.go` + `proc_unix.go` / `proc_windows.go`:
   `daemon start` per D-M2/M3/M4 — `--home` absolutized once (`~`
   rejected: usage error); the busy-address refusal BEFORE spawning
   (through `API.Health`); detached = `exec.Command` + Setsid + stdin
@@ -47,21 +47,22 @@
   Windows message (defined in `lifecycle.go`), the timeout/exited/busy
   messages' shapes; `GOOS=windows go vet`; `go test ./cmd/zbot/` runs the
   unit tests without the env var.
-- [ ] 3.2 The opt-in lifecycle tests per D-M6: the harness clears
+- [x] 3.2 The opt-in lifecycle tests per D-M6: the harness clears
   `ZBOT_HOME`/`ZBOT_ADDRESS` (`t.Setenv`); (a) foreground + a real SIGTERM
   → the REAPED exit status 0 (`os.FindProcess(pid).Wait()`), 15 s bound;
   (b) detached: the printed pid group-killed from `t.Cleanup` BEFORE any
   Fatal-able assertion, `status` healthy, the log under the home, SIGTERM
   → reaped; (c) the fresh home on the default bind, skipped with a
-  message naming what listens on 8787; (d) after GET + PUT, the paths
-  from `UiPrefsFiles(home)` exist under the given home and
-  `<fakeHome>/.zbot` does NOT exist (the real `~/.zbot/config` snapshot as
-  belt-and-braces). Verify: `ZBOT_CONFORMANCE=1 go test -race ./cmd/zbot/`
+  message naming the address and the bind error (and how to name the
+  listener) when 8787 is taken; (d) after GET + PUT, the paths from
+  `UiPrefsFiles(home)` exist under the given home and `<fakeHome>/.zbot`
+  does NOT exist — the env-less target, the assertion G1 #3 asked for (a
+  real-home snapshot would be vacuous under the fake HOME; not taken). Verify: `ZBOT_CONFORMANCE=1 go test -race ./cmd/zbot/`
   green; `task test:conformance` green.
 
 ## 4. Docs
 
-- [ ] 4.1 `docs/development/cli.md` (the lifecycle commands, the log, the
+- [x] 4.1 `docs/development/cli.md` (the lifecycle commands, the log, the
   `--home` rule, `--daemon` and `cd backend && go build -o zbotd
   ./cmd/zbotd` — NOT `task build`, which discards; stopping by pid);
   `backend/AGENTS.md`
@@ -71,9 +72,9 @@
 
 ## 5. Final gate (integration only)
 
-- [ ] 5.1 `task lint:backend`, `task gates:backend`, zbot-reviewer
+- [x] 5.1 `task lint:backend`, `task gates:backend`, zbot-reviewer
   (terra); every P0/P1 fixed, P2s dispositioned in findings.md.
-- [ ] 5.2 `task verify` with the dev stack stopped (restart after); no
+- [x] 5.2 `task verify` with the dev stack stopped (restart after); no
   `CONTRACT_CHANGE`. Verify: green, or the exception in signoff.md.
 
 ## Workflow follow-up

@@ -61,8 +61,16 @@ func BackendDir() (string, error) {
 	return filepath.Abs(filepath.Join(filepath.Dir(file), "..", ".."))
 }
 
-// buildDaemon builds ./cmd/zbotd once per process, with cgo, into a temp
-// dir — never the tracked backend/zbotd artifact (it may be stale).
+// BuildDaemon builds ./cmd/zbotd once per process, with cgo, into a temp
+// dir — never the tracked backend/zbotd artifact (it may be stale) — and
+// returns the binary's path. Exported for cmd/zbot's lifecycle tests
+// (cli-lifecycle): they start the daemon through the real command.
+func BuildDaemon(ctx context.Context, tb testing.TB) (string, error) {
+	tb.Helper()
+	return buildDaemon(ctx, tb)
+}
+
+// buildDaemon is BuildDaemon's body (unexported for the package's own use).
 func buildDaemon(ctx context.Context, tb testing.TB) (string, error) {
 	buildOnce.Do(func() {
 		backend, err := BackendDir()
@@ -108,14 +116,7 @@ func StartDaemon(ctx context.Context, tb testing.TB) *Daemon {
 	if err != nil {
 		tb.Fatal(err)
 	}
-	realHome, err := os.UserHomeDir()
-	if err != nil {
-		tb.Fatalf("apiconformance: UserHomeDir: %v", err)
-	}
-	lbdb := filepath.Join(realHome, ".lbdb")
-	if st, err := os.Stat(filepath.Join(lbdb, "extension")); err != nil || !st.IsDir() {
-		tb.Skip("apiconformance: ~/.lbdb/extension is absent — run `task setup:chitta` once (the daemon's embedded core loads its official extensions from there)")
-	}
+	lbdb := LbdbDir()
 	var lastErr error
 	for attempt := 1; attempt <= 3; attempt++ {
 		d := &Daemon{tb: tb}
@@ -146,12 +147,8 @@ func (d *Daemon) start(ctx context.Context, bin, backend, lbdb string) error {
 			return err
 		}
 	}
-	// The official extensions, read-only in spirit: a copy, never the original.
-	if err := os.MkdirAll(filepath.Join(fakeHome, ".lbdb"), 0o755); err != nil {
+	if err := seedFakeHome(fakeHome, lbdb); err != nil {
 		return err
-	}
-	if err := os.CopyFS(filepath.Join(fakeHome, ".lbdb"), os.DirFS(lbdb)); err != nil {
-		return fmt.Errorf("copy ~/.lbdb/extension: %w", err)
 	}
 	port, err := freePort()
 	if err != nil {
@@ -340,4 +337,46 @@ func (d *Daemon) Stop(ctx context.Context) {
 	if err := d.cleanup(); err != nil {
 		d.tb.Logf("apiconformance: removing %s: %v", d.root, err)
 	}
+}
+
+// ErrNoLbdb is returned by SeedFakeHome when ~/.lbdb/extension is absent.
+var ErrNoLbdb = errors.New("apiconformance: ~/.lbdb/extension is absent — run `task setup:chitta` once (the daemon's embedded core loads its official extensions from there)")
+
+// LbdbDir is the operator's official-extension directory.
+func LbdbDir() string {
+	realHome, _ := os.UserHomeDir()
+	return filepath.Join(realHome, ".lbdb")
+}
+
+// SeedFakeHome copies the operator's ~/.lbdb into fakeHome — the embedded
+// core loads its official fts extension from there, so a daemon started
+// under HOME=fakeHome needs it. It skips the test (with the setup message)
+// when the directory is absent; the copy is a copy, never the original.
+func SeedFakeHome(ctx context.Context, tb testing.TB, fakeHome string) {
+	tb.Helper()
+	lbdb := LbdbDir()
+	if st, err := os.Stat(filepath.Join(lbdb, "extension")); err != nil || !st.IsDir() {
+		tb.Skip(ErrNoLbdb.Error())
+	}
+	if err := seedFakeHome(fakeHome, lbdb); err != nil {
+		tb.Fatal(err)
+	}
+}
+
+func seedFakeHome(fakeHome, lbdb string) error {
+	if err := os.MkdirAll(filepath.Join(fakeHome, ".lbdb"), 0o755); err != nil {
+		return err
+	}
+	if err := os.CopyFS(filepath.Join(fakeHome, ".lbdb"), os.DirFS(lbdb)); err != nil {
+		return fmt.Errorf("copy ~/.lbdb: %w", err)
+	}
+	return nil
+}
+
+// UiPrefsFiles names the daemon's preferences files under a home — the
+// document and the write-order counter. The one place outside
+// internal/{uiprefs,server} allowed to name them (rule 5.5a′): tests
+// elsewhere assert through these paths instead of writing the literals.
+func UiPrefsFiles(home string) (doc, epoch string) {
+	return filepath.Join(home, "config", "ui.yaml"), filepath.Join(home, "config", "ui.epoch")
 }

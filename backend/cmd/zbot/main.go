@@ -2,7 +2,7 @@
 // zbotd daemon. It reaches the daemon through the generated client
 // (internal/apiclient) and its SSE decoder only — never a file under the
 // daemon's home — and formats what the contract answers (no derivation).
-// Lifecycle commands (daemon start|status) are the cli-lifecycle slice.
+// The lifecycle commands (daemon start|status) are in lifecycle.go.
 package main
 
 import (

@@ -8,8 +8,8 @@
 > `task build` does NOT leave `backend/zbotd`; `--home` is absolutized;
 > only the appended log lines are shown; polling goes through the typed
 > client; `cmd/zbot`'s unit tests must run under `task test` (its TestMain
-> currently exits before them). Decisions D-M1–D-M6 are RECOMMENDED; the
-> operator takes them before apply, then they are recorded here as taken.
+> currently exits before them). Decisions D-M1–D-M6 were RECOMMENDED and are
+> TAKEN as recommended (operator, 2026-11-29: "apply").
 
 ## Context (measured — file:line)
 
@@ -48,7 +48,7 @@ that run the real daemon through the real command. **Non-Goals:**
 `daemon.extension-discovery`); a Windows detached mode; installing or
 supervising the daemon (launchd/systemd units).
 
-## Decisions — RECOMMENDED (operator to take)
+## Decisions — all taken as recommended (operator, 2026-11-29: "apply")
 
 - **D-M1 Scope.** `daemon start [--home DIR] [--daemon PATH] [--address
   URL] [--foreground] [--timeout 15s]` and `daemon status`. The binary is

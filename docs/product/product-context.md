@@ -74,7 +74,7 @@ work out, all state inspectable and local.
 
 - **Not cloud-hosted / not multi-tenant SaaS** — no server-side deployment
   story, no shared accounts, no remote storage of user data.
-- **Not a mobile product** — clients are web, desktop (Wails), and terminal (the `zbot` CLI's foundation slice — health, sessions list/show/watch, wards list, prefs get — is contract-only and passes the client conformance suite; `daemon start|status` and the Bubbletea TUI follow).
+- **Not a mobile product** — clients are web, desktop (Wails), and terminal (the `zbot` CLI — health, sessions list/show/watch, wards list, prefs get, and `daemon start|status` — is contract-only and passes the client conformance suite; the Bubbletea TUI follows).
 - **No cloud LLM lock-in at the product layer** — providers are configured, not
   baked in; and the agent engine is swappable by design.
 - **No server-side team features** (shared workspaces, RBAC, org management).

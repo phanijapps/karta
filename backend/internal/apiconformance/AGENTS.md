@@ -25,7 +25,12 @@ transport (`RunAll`).
   `ZBOT_HOME` and `XDG_CACHE_HOME` temp; cwd = `backend/` (the vendored
   preload walks relative to it); `/healthz` ≈0.7 s; stop = cancel streams
   → SIGTERM → wait → SIGKILL (exit 1 accepted only with a stream open).
-- Entrypoints: `StartDaemon(ctx, tb)` / `Daemon.Stop(ctx)`,
+- Entrypoints: `StartDaemon(ctx, tb)` / `Daemon.Stop(ctx)`, the exported
+  helpers for `cmd/zbot`'s lifecycle tests — `BuildDaemon(ctx, tb)` (the
+  cgo build), `SeedFakeHome(ctx, tb, dir)` (skips the calling test with
+  the setup message when `~/.lbdb` is absent), `UiPrefsFiles(home)` (the
+  one place outside the prefs packages that may NAME the files, so tests
+  elsewhere never hold the literals — rule 5.5a′),
   `NewDriver(d)` (`Client` typed, `Raw` for streams, `Stream` with the
   status/content-type check before decoding), `Scenarios` + `RunAll`,
   `BackendDir()`. `scenarios_test.go` holds the fixture test, the

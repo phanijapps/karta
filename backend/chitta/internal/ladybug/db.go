@@ -46,8 +46,9 @@ const embeddingDimKey = "embedding_dim"
 // matches the decided embedding model (fastembed-go + BAAI/bge-small-en-v1.5).
 const DefaultEmbeddingDim = 384
 
-// ExtensionDir overrides the vendored-extension search location (set by
-// the composition root from configuration; empty = cwd-relative walk).
+// ExtensionDir overrides the vendored-extension search location — the
+// directory that HOLDS the extension files (set by the composition root
+// from configuration; empty = the exe-dir entries, then the cwd walk).
 var ExtensionDir string
 
 // Driver implements chitta's package-private driver interface over a
@@ -474,26 +475,56 @@ func (d *Driver) migrateV1toV2(embeddingDim int) error {
 	return nil
 }
 
-// resolveVendored finds the extension library from any test working
-// directory inside the backend module.
-func resolveVendored(file string) string {
-	if ExtensionDir != "" {
-		p := filepath.Join(ExtensionDir, file)
-		if _, err := os.Stat(p); err == nil {
-			return p
-		}
+// exeDir is the directory of the running binary, symlinks resolved —
+// the daemon built in place (backend/zbotd) finds its extensions from
+// any working directory. Empty when neither can be determined; the exe
+// entries are then skipped (cli-lifecycle D-M5).
+var exeDir = func() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return ""
 	}
-	for _, rel := range []string{
+	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = resolved
+	}
+	return filepath.Dir(exe)
+}()
+
+// vendoredDirs lists where the vendored extensions may live, in order:
+// the override, then NEXT TO THE BINARY (the binary and its third_party
+// are version-coupled, so the exe dir outranks a cwd from another
+// checkout), then the working-directory walk of the test and air layouts.
+func vendoredDirs(exeDir string) []string {
+	var dirs []string
+	if ExtensionDir != "" {
+		dirs = append(dirs, ExtensionDir)
+	}
+	if exeDir != "" {
+		dirs = append(dirs, filepath.Join(exeDir, "third_party", "ladybug-ext"), filepath.Join(exeDir, "..", "third_party", "ladybug-ext"))
+	}
+	dirs = append(dirs,
 		filepath.Join("third_party", "ladybug-ext"),
 		filepath.Join("..", "third_party", "ladybug-ext"),
 		filepath.Join("..", "..", "..", "third_party", "ladybug-ext"),
-	} {
-		p := filepath.Join(rel, file)
+	)
+	return dirs
+}
+
+// resolveVendoredFrom finds the extension library given the binary's
+// directory; resolveVendored is the production caller.
+func resolveVendoredFrom(exeDir, file string) string {
+	for _, dir := range vendoredDirs(exeDir) {
+		p := filepath.Join(dir, file)
 		if _, err := os.Stat(p); err == nil {
 			return p
 		}
 	}
 	return ""
+}
+
+// resolveVendored finds the extension library (see vendoredDirs).
+func resolveVendored(file string) string {
+	return resolveVendoredFrom(exeDir, file)
 }
 
 // MarkDistilled records the distiller checkpoint in ChittaMeta.

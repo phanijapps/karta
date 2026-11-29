@@ -211,7 +211,8 @@ func scenarioPreferencesGetReserves(ctx context.Context, d *Driver) error {
 	if r.JSON200.Seq != nil {
 		return fmt.Errorf("GET carried a seq (%d)", *r.JSON200.Seq)
 	}
-	if _, err := os.Stat(filepath.Join(d.daemon.home, "config", "ui.yaml")); err == nil {
+	doc, _ := UiPrefsFiles(d.daemon.home)
+	if _, err := os.Stat(doc); err == nil {
 		return errors.New("a GET wrote the preferences document")
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("stat the preferences document: %w", err)

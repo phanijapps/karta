@@ -17,16 +17,20 @@ import (
 // tasks 3.2): the manifest's scenarios through the suite's driver (the
 // same generated client + sse decoder this CLI uses), and then the CLI's
 // OWN commands end to end through its wrapper against the throwaway
-// daemon. Opt-in with ZBOT_CONFORMANCE=1 (task test:conformance).
-func TestMain(m *testing.M) {
-	if os.Getenv("ZBOT_CONFORMANCE") != "1" {
-		println("cmd/zbot: set ZBOT_CONFORMANCE=1 to run the conformance suite (task test:conformance)")
-		os.Exit(0)
+// daemon. Each test skips itself unless ZBOT_CONFORMANCE=1 is set (task
+// test:conformance) — there is deliberately NO TestMain early exit: the
+// package's unit tests must run under `task test` (cli-lifecycle G1 #12).
+func optIn() bool { return os.Getenv("ZBOT_CONFORMANCE") == "1" }
+
+func requireOptIn(t *testing.T) {
+	t.Helper()
+	if !optIn() {
+		t.Skip("set ZBOT_CONFORMANCE=1 to run against a real daemon (task test:conformance)")
 	}
-	os.Exit(m.Run())
 }
 
 func TestConformanceSuite(t *testing.T) {
+	requireOptIn(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	d := apiconformance.StartDaemon(ctx, t)
@@ -39,6 +43,7 @@ func TestConformanceSuite(t *testing.T) {
 }
 
 func TestCommandsAgainstTheThrowawayDaemon(t *testing.T) {
+	requireOptIn(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	d := apiconformance.StartDaemon(ctx, t)

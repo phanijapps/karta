@@ -38,11 +38,15 @@ declared `ExtensionDir` is set by nothing), so `zbotd` started outside
   when it does not answer.
 - **The daemon finds its extensions next to itself** — `resolveVendored`
   also searches `<exe>/third_party/ladybug-ext` and `<exe>/../third_party/
-  ladybug-ext`, so `backend/zbotd` (built in place by `task build`) starts
-  from any directory; `ExtensionDir` still wins; the cwd walk stays.
-- **The suite's fixture exports two helpers** for the lifecycle tests:
-  `apiconformance.BuildDaemon` (the cgo build into a temp dir) and
-  `SeedFakeHome` (the read-only `~/.lbdb` copy).
+  ladybug-ext`, so `backend/zbotd` (built in place by `cd backend && go
+  build -o zbotd ./cmd/zbotd` — `task build` is `go build ./...` and
+  discards) starts from any directory; `ExtensionDir` still wins; the cwd
+  walk stays.
+- **The suite's fixture exports three helpers** for the lifecycle tests:
+  `apiconformance.BuildDaemon` (the cgo build into a temp dir),
+  `SeedFakeHome` (the read-only `~/.lbdb` copy; skips the calling test
+  when absent) and `UiPrefsFiles` (the prefs paths, so tests elsewhere
+  never hold the literals).
 - **Out of scope**: `daemon stop` (no contract endpoint — gap
   `daemon.shutdown`; SIGTERM the printed pid); the `chitta.extension_dir`
   config key (gap `daemon.extension-discovery`); a Windows detached mode
