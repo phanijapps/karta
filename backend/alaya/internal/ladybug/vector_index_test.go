@@ -12,9 +12,10 @@ import (
 // embeddings): the nearest record comes first whatever the insertion
 // order, and a stored embedding reads back intact (FLOAT[E] → float32).
 func TestVectorSearchRanksByDistance(t *testing.T) {
+	requireLadybug(t) // the real driver, outside the budget run (task test:alaya:ladybug)
 	d, err := Open(t.TempDir(), 384)
 	if err != nil {
-		t.Skipf("open: %v", err)
+		t.Fatalf("open: %v", err)
 	}
 	defer func() { _ = d.Close() }()
 	ctx := context.Background()

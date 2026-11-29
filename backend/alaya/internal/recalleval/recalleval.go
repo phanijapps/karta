@@ -227,13 +227,21 @@ func Run(suite *Suite) (*Result, error) {
 // are NOT enforced here (a double proves plumbing, not the lane's
 // quality — run(…, true) enforces them).
 func runWithEmbedder(suite *Suite, embedder alaya.Embedder) (*Result, error) {
-	return run(suite, embedder, false)
+	return runCases(suite, embedder, false, false)
 }
 
-// run evaluates; enforceVector decides whether the vector cases' floors
-// fail the run (only the real model's run does; the deterministic fake
-// never gets them enforced even when asked — it cannot paraphrase).
+// run evaluates the core and the vector cases; enforceVector decides
+// whether the vector floors fail the run (only the real model's run
+// does; the deterministic fake never gets them enforced even when asked
+// — it cannot paraphrase).
 func run(suite *Suite, embedder alaya.Embedder, enforceVector bool) (*Result, error) {
+	return runCases(suite, embedder, enforceVector, true)
+}
+
+// runCases is run with a switch for the vector cases: the plumbing tests
+// (a double, a poisoned backfill) skip them — they cost real LadybugDB
+// queries per run and say nothing those tests are about.
+func runCases(suite *Suite, embedder alaya.Embedder, enforceVector, withVector bool) (*Result, error) {
 	parent, err := os.MkdirTemp("", "alaya-recalleval-*")
 	if err != nil {
 		return nil, err
@@ -292,7 +300,11 @@ func run(suite *Suite, embedder alaya.Embedder, enforceVector bool) (*Result, er
 	// the deterministic fake cannot paraphrase, so a failure with it
 	// would say nothing about the lane.
 	enforce := enforceVector && !isFake
-	ndcgVec, mrrVec, verr := evaluate(ctx, sys, host, suite.VectorCases, "vector", enforce)
+	var ndcgVec, mrrVec float64
+	var verr error
+	if withVector {
+		ndcgVec, mrrVec, verr = evaluate(ctx, sys, host, suite.VectorCases, "vector", enforce)
+	}
 	res.Vector = VectorResult{NDCG10: ndcgVec, MRR10: mrrVec, Evaluated: enforce}
 	if verr != nil {
 		// an enforced floor that tripped: the result is still returned so a
