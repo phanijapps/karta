@@ -19,7 +19,7 @@ async function mockCatalog(page: Page, models: unknown[], refreshed: Record<stri
   );
 }
 
-test('picker groups catalog models by provider and selects in memory', async ({ page }) => {
+test('picker groups catalog models by provider and selects in memory @scenario:models.list', async ({ page }) => {
   await mockCatalog(page, [
     { provider: 'ollama', id: 'glm-4.7' },
     { provider: 'ollama', id: 'qwen:7b' },

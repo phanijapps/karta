@@ -22,12 +22,13 @@ specs, and nothing proves a second client matches the first.
   throwaway **real** daemon (`cmd/zbotd` built fresh into a temp dir,
   `ZBOT_HOME` temp, a free loopback port, `wards.vault_root` temp — the
   vault's default lives in the operator's Documents, outside the home),
-  a `Driver` (request + SSE stream), a `GoClientDriver` over
-  `internal/apiclient` (+ a hand-written `text/event-stream` decoder,
-  `internal/apiclient/sse`), and one Go test per scenario. Run only with
+  a `Driver` (the generated client + an SSE `Stream` with an `errs`
+  channel, over `internal/apiclient` and its hand-written
+  `text/event-stream` decoder `internal/apiclient/sse`), and one Go
+  scenario per id. Run only with
   `ZBOT_CONFORMANCE=1` (the LadybugDB suite's precedent; the budget gate
   stays untouched) as `task test:conformance`, wired into `task verify`.
-- **The manifest** — `contracts/conformance-scenarios.yaml`: every
+- **The manifest** — `contracts/conformance-scenarios.json`: every
   cross-client behavior with an id and a description; **two-sided
   coverage** as tests: the Go suite fails on an id without a scenario, a
   frontend unit test fails on an id without a `@scenario:<id>` tag in a

@@ -1,0 +1,103 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	c "zbot/backend/internal/apiclient"
+	"zbot/backend/internal/apiconformance"
+)
+
+// The CLI passes the client conformance suite twice over (cli-foundation
+// tasks 3.2): the manifest's scenarios through the suite's driver (the
+// same generated client + sse decoder this CLI uses), and then the CLI's
+// OWN commands end to end through its wrapper against the throwaway
+// daemon. Opt-in with ZBOT_CONFORMANCE=1 (task test:conformance).
+func TestMain(m *testing.M) {
+	if os.Getenv("ZBOT_CONFORMANCE") != "1" {
+		println("cmd/zbot: set ZBOT_CONFORMANCE=1 to run the conformance suite (task test:conformance)")
+		os.Exit(0)
+	}
+	os.Exit(m.Run())
+}
+
+func TestConformanceSuite(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	d := apiconformance.StartDaemon(ctx, t)
+	t.Cleanup(func() { d.Stop(ctx) })
+	driver, err := apiconformance.NewDriver(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	apiconformance.RunAll(ctx, t, driver)
+}
+
+func TestCommandsAgainstTheThrowawayDaemon(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	d := apiconformance.StartDaemon(ctx, t)
+	t.Cleanup(func() { d.Stop(ctx) })
+
+	// A session to show and watch, created through the typed client.
+	api, err := newGenAPI(d.Address())
+	if err != nil {
+		t.Fatal(err)
+	}
+	title := "cli conformance"
+	created, err := api.(*genAPI).typed.CreateSessionWithResponse(ctx, c.CreateSessionJSONRequestBody{Title: &title})
+	if err != nil || created.JSON201 == nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	run := func(args ...string) (string, string, error) {
+		root := NewRootCmd()
+		var out, errb bytes.Buffer
+		root.SetOut(&out)
+		root.SetErr(&errb)
+		root.SetArgs(append([]string{"--address", d.Address()}, args...))
+		err := root.Execute()
+		return out.String(), errb.String(), err
+	}
+
+	if out, _, err := run("health"); err != nil || !strings.Contains(out, "service zbotd · status ok") {
+		t.Fatalf("health: %q %v", out, err)
+	}
+	if out, _, err := run("sessions", "list"); err != nil || !strings.Contains(out, created.JSON201.Id) {
+		t.Fatalf("sessions list: %q %v", out, err)
+	}
+	if out, _, err := run("wards", "list"); err != nil || !strings.Contains(out, "NAME") {
+		t.Fatalf("wards list: %q %v", out, err)
+	}
+	if out, _, err := run("prefs", "get"); err != nil || !strings.Contains(out, "\"epoch\"") {
+		t.Fatalf("prefs get: %q %v", out, err)
+	}
+	if out, _, err := run("sessions", "show", created.JSON201.Id); err != nil || !strings.Contains(out, "type research") {
+		t.Fatalf("sessions show: %q %v", out, err)
+	}
+	if _, _, err := run("sessions", "show", "no-such-session"); err == nil || !strings.Contains(err.Error(), "not_found") {
+		t.Fatalf("an unknown id must be the typed 404: %v", err)
+	}
+	// watch on a quiet session: the stream opens, nothing arrives, the hint
+	// is printed, Ctrl-C (a cancelled context) ends it with 130 semantics.
+	root := NewRootCmd()
+	wout, werrb := bytes.Buffer{}, bytes.Buffer{}
+	root.SetOut(&wout)
+	root.SetErr(&werrb)
+	root.SetArgs([]string{"--address", d.Address(), "sessions", "watch", created.JSON201.Id})
+	wctx, wcancel := context.WithTimeout(context.Background(), 6*time.Second) // the idle hint fires at 2 s; leave room under -race
+	defer wcancel()
+	root.SetContext(wctx)
+	err = root.ExecuteContext(wctx)
+	if !errors.Is(err, errInterrupted) {
+		t.Fatalf("watch must end interrupted on Ctrl-C, got %v (out %q err %q)", err, wout.String(), werrb.String())
+	}
+	if !strings.Contains(werrb.String(), "stream open, no events yet") {
+		t.Fatalf("watch must explain an idle stream, got %q", werrb.String())
+	}
+}

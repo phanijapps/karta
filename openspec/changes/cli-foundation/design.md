@@ -107,7 +107,7 @@ the lifecycle commands (`cli-lifecycle`); the TUI; `send`; `prefs set`;
 any `contracts/openapi.yaml` change (the gap list proposes several —
 contract-first changes of their own).
 
-## Decisions — RECOMMENDED (operator to take)
+## Decisions — all taken as recommended (operator, 2026-11-29: "go recommended")
 
 - **D-L1 Scope = the foundation slice:** the suite + manifest + SSE
   decoder + `cmd/zbot` skeleton + the observe commands (`health`,
@@ -139,16 +139,20 @@ contract-first changes of their own).
   without `event:`, a non-JSON `data: [DONE]`); rule 1.1's exclusion
   narrows to the FILE `./internal/apiclient/gen.go` so `sse/` is
   budgeted. The suite is `internal/apiconformance` as NON-test files —
-  `daemon.go` (the fixture), `driver.go` (`Driver` + `GoClientDriver`),
-  `AGENTS.md`, `testdata/config.yaml` — plus `scenarios_test.go` and
-  `manifest_test.go`: `cmd/zbot`'s tests import the fixture (test files
+  `daemon.go` (the fixture), `driver.go` (the `Driver`: the typed
+  `Client`, the `Raw` client, `Stream` with the status/content-type check
+  and an `errs` channel), `scenarios.go` (the `Scenarios` registry +
+  `RunAll`), `AGENTS.md`, `testdata/config.yaml` — plus
+  `scenarios_test.go` (the fixture test, the scenario run and
+  `TestManifestCoverage`): `cmd/zbot`'s tests import the fixture (test files
   are not importable — the `contracttest` precedent); rule 1.1 applies to
   the two non-test files; no 4.1 exemption (the package has its own
   tests). Non-test fixture code takes `ctx` from the caller (rule 2.2).
   Rule 5.5b's allow-list becomes a tuple matched on the import TOKEN (the
   awk in findings G1-E): `internal/apiclient/…` any file;
   `internal/apiconformance` only in `_test.go`.
-- **D-L4 The manifest is `contracts/conformance-scenarios.yaml`:**
+- **D-L4 The manifest is `contracts/conformance-scenarios.json`** (JSON,
+  not YAML — the frontend's coverage test runs under bare Node):
   `scenarios: [{ id, title, endpoints, clients: [cli, web] }]` and `gaps:
   [{ id, what the web client derives today, proposed fix }]`. Two-sided
   coverage per `clients:` — the Go suite asserts every id has a scenario;

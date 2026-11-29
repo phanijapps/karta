@@ -1,0 +1,212 @@
+{
+  "$comment": "The client conformance manifest (cli-foundation D-L4). Every cross-client behavior has an id, the endpoints it exercises, and the clients that exercise it. The Go suite (backend/internal/apiconformance) must have a scenario per id; every id that lists 'web' must be tagged '@scenario:<id>' in a Playwright test title (frontend/tests/unit/conformance-coverage.test.ts). A 'gap' is something the web client derives today that a second client would have to copy, with the proposed contract fix — recorded, never copied. JSON, not YAML: both sides parse it with their standard library.",
+  "scenarios": [
+    {
+      "id": "health",
+      "title": "GET /healthz answers the daemon's service, status and version",
+      "endpoints": [
+        "GET /healthz"
+      ],
+      "clients": [
+        "cli"
+      ]
+    },
+    {
+      "id": "wards.list",
+      "title": "GET /api/wards lists the vault's wards",
+      "endpoints": [
+        "GET /api/wards"
+      ],
+      "clients": [
+        "cli",
+        "web"
+      ]
+    },
+    {
+      "id": "sessions.list",
+      "title": "GET /api/sessions lists sessions (id, type, ward, status, title, updated_at) and the truncated flag",
+      "endpoints": [
+        "GET /api/sessions"
+      ],
+      "clients": [
+        "cli",
+        "web"
+      ]
+    },
+    {
+      "id": "sessions.create",
+      "title": "POST /api/sessions creates a shell session and answers 201 with it",
+      "endpoints": [
+        "POST /api/sessions"
+      ],
+      "clients": [
+        "cli",
+        "web"
+      ]
+    },
+    {
+      "id": "sessions.get",
+      "title": "GET /api/sessions/{id} answers the session or a typed 404 Error",
+      "endpoints": [
+        "GET /api/sessions/{sessionId}"
+      ],
+      "clients": [
+        "cli"
+      ]
+    },
+    {
+      "id": "sessions.state",
+      "title": "GET /api/sessions/{id}/state answers the session with its executions",
+      "endpoints": [
+        "GET /api/sessions/{sessionId}/state"
+      ],
+      "clients": [
+        "cli",
+        "web"
+      ]
+    },
+    {
+      "id": "transcript.paging",
+      "title": "GET /api/chat/messages pages forward with after_seq / next_cursor / truncated",
+      "endpoints": [
+        "GET /api/chat/messages"
+      ],
+      "clients": [
+        "cli"
+      ],
+      "web_note": "The web client's transcript mock never truncates; its remount test (sessions.spec.ts) covers cursor continuity only — a tag stays as a ledger of the partial coverage."
+    },
+    {
+      "id": "preferences.get-reserves",
+      "title": "GET /api/ui/preferences reserves an epoch (no seq) and never writes the document",
+      "endpoints": [
+        "GET /api/ui/preferences"
+      ],
+      "clients": [
+        "cli",
+        "web"
+      ]
+    },
+    {
+      "id": "preferences.put-409",
+      "title": "PUT /api/ui/preferences with a non-greater (epoch, seq) is 409 stale_write",
+      "endpoints": [
+        "PUT /api/ui/preferences"
+      ],
+      "clients": [
+        "cli",
+        "web"
+      ]
+    },
+    {
+      "id": "models.list",
+      "title": "GET /api/models answers the catalog (empty when no provider is configured)",
+      "endpoints": [
+        "GET /api/models"
+      ],
+      "clients": [
+        "cli",
+        "web"
+      ]
+    },
+    {
+      "id": "chat.send.provider-failure",
+      "title": "POST /api/chat/send without a provider answers 502 — a ChatExchange body the contract calls ProviderFailure (see gap chat.send.502-shape); the web client never calls the sync endpoint",
+      "endpoints": [
+        "POST /api/chat/send"
+      ],
+      "clients": [
+        "cli"
+      ]
+    },
+    {
+      "id": "chat.stream.provider-failure",
+      "title": "POST /api/chat/stream without a provider answers 200 text/event-stream whose terminal chat_exchange frame carries the failure as error",
+      "endpoints": [
+        "POST /api/chat/send (Accept: text/event-stream)"
+      ],
+      "clients": [
+        "cli",
+        "web"
+      ]
+    },
+    {
+      "id": "events.opens",
+      "title": "GET /api/sessions/{id}/events opens a text/event-stream and stays open until cancelled",
+      "endpoints": [
+        "GET /api/sessions/{sessionId}/events"
+      ],
+      "clients": [
+        "cli",
+        "web"
+      ]
+    }
+  ],
+  "gaps": [
+    {
+      "id": "chat.send.502-shape",
+      "derived": "The sync chat send answers 502 with a ChatExchange body (internal/server/chat_handlers.go:76-85) while the contract declares 502 -> ProviderFailure; generated clients decode empty Code/Reason.",
+      "fix": "openapi.yaml: 502 -> ChatExchange with error required (CONTRACT_CHANGE=1)."
+    },
+    {
+      "id": "provider.mutation-codes",
+      "derived": "The web client casts the daemon's free-string Error.code into a MutationFailure union (frontend/src/shared/api/client.ts:19-31, 170-176); the codes are emitted by providers_handlers.go:162-169 and appear in no contract.",
+      "fix": "An ErrorCode enum (or per-endpoint code unions) in the contract so generated clients type them."
+    },
+    {
+      "id": "session.warden-marker",
+      "derived": "Clients mark the warden by id convention: id === 'ward-' + name (entities/session/session.svelte.ts:95); the daemon mints it (store/sessions.go:31); Session has no role field.",
+      "fix": "Session.role (or is_warden) on the contract."
+    },
+    {
+      "id": "events.seam-dedupe",
+      "derived": "The events stream subscribes before replay (engine_handlers.go:349-351), so a frame persisted during replay can arrive twice; the web client drops repeats by id (shared/sse/timeline.svelte.ts:89).",
+      "fix": "The server suppresses live frames already replayed, or the contract states the client obligation."
+    },
+    {
+      "id": "events.replay-marker",
+      "derived": "Replay-vs-live is guessed with a quiet timer (timeline.svelte.ts:83-87) — the spec's 'replays then live' cannot be told from the wire.",
+      "fix": "A replay_done frame or a replay flag on frames."
+    },
+    {
+      "id": "analysis.precedence",
+      "derived": "Newest-decision arbitration by execution identity then nanosecond stamps (entities/session/session.svelte.ts:134-166, shared/sse/stamps.ts).",
+      "fix": "A monotonic analysis_seq on SessionState and the analysis frames."
+    },
+    {
+      "id": "transcript.tail",
+      "derived": "GET /api/chat/messages is forward-only; 'the last page' means looping until truncated is false (>=2 requests past 500 rows).",
+      "fix": "before_seq / last, or latest_seq on SessionState."
+    },
+    {
+      "id": "sessions.cursor",
+      "derived": "The contract calls the sessions cursor 'opaque' (openapi.yaml:1247-1255); the server requires a decimal offset (engine_handlers.go:147-154) and the web client synthesizes page*100 (session.svelte.ts:179).",
+      "fix": "Document it as an offset, or make it opaque (next_cursor is already emitted)."
+    },
+    {
+      "id": "events.unknown-session",
+      "derived": "The events endpoint declares 404 for an unknown session (openapi.yaml:1445-1446) but opens a 200 empty stream (engine_handlers.go:334-358).",
+      "fix": "The handler answers 404."
+    },
+    {
+      "id": "daemon.shutdown",
+      "derived": "No shutdown endpoint; neither the UI nor a CLI can stop the daemon through the contract.",
+      "fix": "An admin shutdown endpoint (later)."
+    },
+    {
+      "id": "daemon.home-flag",
+      "derived": "uiPrefsHome() and distillationPath() resolve ZBOT_HOME -> ~/.zbot and ignore --home (internal/server/ui_preferences_handlers.go:32-41, distillation_handlers.go:17-24).",
+      "fix": "Thread the resolved home into server.New."
+    },
+    {
+      "id": "daemon.extension-discovery",
+      "derived": "The vendored LadybugDB extensions are found by a cwd-relative walk (chitta/internal/ladybug/db.go:486-489); ExtensionDir is declared and set by nothing; the embedded core loads the official fts from ~/.lbdb.",
+      "fix": "A chitta.extension_dir config key (and the exe dir in the walk); the setup prerequisite stays documented."
+    },
+    {
+      "id": "tokenizer.cache-location",
+      "derived": "The tokenizer cache is written to $HOME/.cache/tokenizer regardless of ZBOT_HOME (XDG_CACHE_HOME is ignored) — a derived cache outside the home, against rule 1's letter.",
+      "fix": "Redirect under the home's data dir, or say so in rule 1."
+    }
+  ]
+}

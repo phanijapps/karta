@@ -1,0 +1,158 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	c "zbot/backend/internal/apiclient"
+	"zbot/backend/internal/apiclient/sse"
+)
+
+// fakeAPI drives the commands without a daemon (the commands depend on
+// the API seam, not on the generated client).
+type fakeAPI struct {
+	health    *c.Health
+	wards     *c.WardList
+	sessions  *c.SessionList
+	states    map[string]*c.SessionState
+	pages     map[int]*c.ChatSync // afterSeq → page
+	prefs     *c.UiPreferences
+	frames    []sse.Frame
+	err       error
+	streamErr error
+}
+
+func (f *fakeAPI) Address() string { return "http://fake" }
+func (f *fakeAPI) Health(ctx context.Context) (*c.Health, error) {
+	return f.health, f.err
+}
+func (f *fakeAPI) ListWards(ctx context.Context) (*c.WardList, error) { return f.wards, f.err }
+func (f *fakeAPI) ListSessions(ctx context.Context) (*c.SessionList, error) {
+	return f.sessions, f.err
+}
+func (f *fakeAPI) GetSessionState(ctx context.Context, id string) (*c.SessionState, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	st, ok := f.states[id]
+	if !ok {
+		return nil, &APIError{Status: 404, Code: "not_found", Message: "no such session"}
+	}
+	return st, nil
+}
+func (f *fakeAPI) SyncChatMessages(ctx context.Context, id string, afterSeq int) (*c.ChatSync, error) {
+	return f.pages[afterSeq], f.err
+}
+func (f *fakeAPI) GetUiPreferences(ctx context.Context) (*c.UiPreferences, error) {
+	return f.prefs, f.err
+}
+func (f *fakeAPI) Stream(ctx context.Context, id string) (<-chan sse.Frame, <-chan error, func(), error) {
+	if f.streamErr != nil {
+		return nil, nil, nil, f.streamErr
+	}
+	ch := make(chan sse.Frame, len(f.frames)+1)
+	for _, fr := range f.frames {
+		ch <- fr
+	}
+	close(ch)
+	errs := make(chan error)
+	close(errs)
+	return ch, errs, func() {}, nil
+}
+
+func run(t *testing.T, f *fakeAPI, args ...string) (string, error) {
+	t.Helper()
+	root := rootCmd(func() API { return f })
+	var out bytes.Buffer
+	root.SetOut(&out)
+	root.SetErr(&out)
+	root.SetArgs(args)
+	err := root.Execute()
+	return out.String(), err
+}
+
+func sp(s string) *string { return &s }
+
+func TestHealthAndErrors(t *testing.T) {
+	out, err := run(t, &fakeAPI{health: &c.Health{Service: "zbotd", Status: "ok", Version: "dev"}}, "health")
+	if err != nil || !strings.Contains(out, "service zbotd · status ok · version dev") {
+		t.Fatalf("health: %q %v", out, err)
+	}
+	_, err = run(t, &fakeAPI{err: &transportError{addr: "http://x", err: errors.New("refused")}}, "health")
+	if err == nil || !strings.Contains(err.Error(), "daemon unreachable at http://x: refused") {
+		t.Fatalf("transport error: %v", err)
+	}
+	_, err = run(t, &fakeAPI{}, "sessions", "show", "nope")
+	var ae *APIError
+	if !errors.As(err, &ae) || ae.Code != "not_found" || err.Error() != "not_found: no such session" {
+		t.Fatalf("API error: %v", err)
+	}
+}
+
+func TestSessionsListAndShow(t *testing.T) {
+	ward := "stock-analysis"
+	title := "Latest"
+	f := &fakeAPI{
+		sessions: &c.SessionList{Sessions: []c.SessionSummary{{Id: "r1", Type: "research", Ward: &ward, Status: "completed", Title: &title, UpdatedAt: time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)}}, Truncated: true, NextCursor: sp("100")},
+		states: map[string]*c.SessionState{"r1": {
+			Session:        c.Session{Id: "r1", Type: "research", Status: "completed", Ward: &ward},
+			IntentAnalysis: &c.IntentAnalysisPayload{PrimaryIntent: sp("compare GPUs")},
+		}},
+		pages: map[int]*c.ChatSync{
+			0: {Messages: []c.ChatMessage{{Seq: 1, Role: "user", Content: "hi\nthere"}}, NextCursor: 1, Truncated: true},
+			1: {Messages: []c.ChatMessage{{Seq: 2, Role: "assistant", Content: "hello"}}},
+		},
+	}
+	out, err := run(t, f, "sessions", "list")
+	if err != nil || !strings.Contains(out, "r1") || !strings.Contains(out, "stock-analysis") || !strings.Contains(out, "… truncated (next cursor 100)") {
+		t.Fatalf("list: %q %v", out, err)
+	}
+	out, err = run(t, f, "sessions", "show", "r1")
+	if err != nil || !strings.Contains(out, "ward stock-analysis") || !strings.Contains(out, "intent analysis: compare GPUs") ||
+		!strings.Contains(out, "[1] user hi ⏎ there") || !strings.Contains(out, "[2] assistant hello") {
+		t.Fatalf("show (pages to the end): %q %v", out, err)
+	}
+}
+
+func TestWatchPrintsFramesAndFormats(t *testing.T) {
+	f := &fakeAPI{frames: []sse.Frame{
+		{Event: "agent_step", Data: `{"kind":"agent_step","text":"step one"}`},
+		{Event: "", Data: `{"kind":"tool_call","text":"x"}`}, // data-only: the kind comes from the data
+		{Event: "raw", Data: `not json`},
+	}}
+	out, err := run(t, f, "sessions", "watch", "r1")
+	if err != nil {
+		t.Fatalf("watch: %v", err)
+	}
+	for _, want := range []string{"agent_step step one", "tool_call x", "raw not json"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("watch output lacks %q:\n%s", want, out)
+		}
+	}
+	if _, err := run(t, &fakeAPI{streamErr: &APIError{Status: 404, Code: "not_found", Message: "no such session"}}, "sessions", "watch", "nope"); err == nil {
+		t.Fatal("a stream that fails to open is an error")
+	}
+}
+
+func TestWardsAndPrefs(t *testing.T) {
+	f := &fakeAPI{
+		wards: &c.WardList{Wards: []c.WardSummary{{Name: "stock-analysis", CanonicalTitle: sp("Stock Analysis"), LintStatus: "clean", FindingCount: 0, Archetype: "research"}, {Name: "bare"}}},
+		prefs: &c.UiPreferences{Epoch: sp2(7)},
+	}
+	out, err := run(t, f, "wards", "list")
+	if err != nil || !strings.Contains(out, "stock-analysis") || !strings.Contains(out, "Stock Analysis") || !strings.Contains(out, "bare") {
+		t.Fatalf("wards: %q %v", out, err)
+	}
+	out, err = run(t, f, "prefs", "get")
+	var printed map[string]any
+	if err != nil || json.Unmarshal([]byte(out), &printed) != nil || printed["epoch"] != float64(7) {
+		t.Fatalf("prefs get: %q %v", out, err)
+	}
+}
+
+func sp2(i int) *int { return &i }

@@ -129,7 +129,7 @@ async function mockTranscripts(page: Page) {
   });
 }
 
-test('sidebar groups sessions and switching swaps the transcript', async ({ page }) => {
+test('sidebar groups sessions and switching swaps the transcript @scenario:sessions.list', async ({ page }) => {
   await mockBase(page);
   await mockSessions(page);
   await mockTranscripts(page);
@@ -191,7 +191,7 @@ test('sidebar groups sessions and switching swaps the transcript', async ({ page
   await expect(page.locator('.analysis-chip')).toHaveCount(0); // chat: no analysis chip
 });
 
-test('new research creates a shell and activates it', async ({ page }) => {
+test('new research creates a shell and activates it @scenario:sessions.create', async ({ page }) => {
   await mockBase(page);
   await mockTranscripts(page);
   // One stateful roster route: POST creates, GET serves the roster
@@ -271,7 +271,7 @@ test('context tab: ward card + skills + agents for a ward-bound session; none fo
   await expect(ctx.getByLabel('Active ward')).toHaveCount(0);
 });
 
-test('remounting the chat surface keeps the full history (no cursor-blanking)', async ({ page }) => {
+test('remounting the chat surface keeps the full history (no cursor-blanking) @scenario:transcript.paging', async ({ page }) => {
   await mockBase(page);
   await mockSessions(page);
   await mockTranscripts(page);
@@ -416,7 +416,7 @@ test('unique ward rows: expand + latest selected; empty wards ensure their warde
   expect(ensured).toBe(1);
 });
 
-test('a live research run shows its latest thinking in the thread; the analysis lands in the chip mid-run', async ({ page }) => {
+test('a live research run shows its latest thinking in the thread; the analysis lands in the chip mid-run @scenario:events.opens', async ({ page }) => {
   await mockBase(page);
   await mockSessions(page);
   await mockTranscripts(page);

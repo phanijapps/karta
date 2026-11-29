@@ -77,7 +77,17 @@ is ONE implementation behind `contracts/openapi.yaml`. A client therefore:
   `chitta` and `distiller` own data under `~/.zbot/` too);
 - never opens a file under `~/.zbot/` itself — every package that does lives
   under `internal/` or the plugin zone, which a client cannot import; it
-  gets everything through the contract, preferences included. Lifecycle
+  gets everything through the contract, preferences included;
+- proves it: `cmd/zbot`'s tests run the client conformance suite
+  (`internal/apiconformance`, opt-in `ZBOT_CONFORMANCE=1` — `task
+  test:conformance`, in `task verify`): the manifest
+  (`contracts/conformance-scenarios.json`) through the generated client
+  against a real daemon in a throwaway home, then the commands end to
+  end. Every manifest id has a Go scenario; web ids are tagged
+  `@scenario:<id>` in Playwright titles (go-rules 5.6). The address
+  fallback is the daemon's documented default bind, a constant in
+  `cmd/zbot` — not a read of the contract (the generated client requires
+  a caller-supplied base). Lifecycle
   commands (`zbot daemon start`) exec the daemon binary and read none of
   its files;
 - reads `text/event-stream` from the response body with its own small

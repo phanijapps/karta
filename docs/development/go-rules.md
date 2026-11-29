@@ -19,8 +19,10 @@ reviewer-only rules than that is aspiration).
    a conversation, not automatic splits — a file over budget is either split
    along a natural seam or added to the grandfather list with a recorded
    cohesion verdict and a remediation task.
-   *Scope:* excludes generated code (`internal/server/apigen/`,
-   `internal/apiclient/` — by path, never by file name), vendored code
+   *Scope:* excludes generated code (the `internal/server/apigen/`
+   directory and the FILE `internal/apiclient/gen.go` — a path, never
+   `-name gen.go`; the client's hand-written `sse/` package is budgeted),
+   vendored code
    (`third_party/`), test files, declared test doubles (currently
    `chitta/fakedriver.go`), and the `tools/` one-shot mains.
    *Grandfather list (live in `scripts/backend-gates.sh`):*
@@ -160,26 +162,40 @@ reviewer-only rules than that is aspiration).
 5.4 A change that alters any rule encoded here updates this document in the
    same change (constitution: docs move with the code). **[reviewer]**
 
-5.5 The edges are gated (client-conformance): (a) the shell's preferences
-   are a server-only leaf — `internal/uiprefs` is imported only under
-   `internal/server` (`cmd/zbotd` and the agent's zone included in the ban),
-   and the file names `ui.yaml` / `ui.epoch` appear in no Go file outside
-   `internal/{uiprefs,server}` (the mechanical proxy for "no agent
-   surface": the agent's I/O boundary is its tool surface, and no tool
-   touches the file); (b) clients are contract-only — every `cmd/<name>`
-   other than `zbotd` imports the backend module only through
-   `internal/apiclient` (its own subtree aside), the plugin zone included
-   (`chitta`, `distiller` own data under `~/.zbot/` too), `_test.go`
-   included: a CLI test uses `httptest` or a dev daemon, never
-   `internal/server` in-process. Three path-anchored greps; comments that
-   do not quote the name, and generated type names, cannot match (the
-   generated client is excluded: its doc comments carry the contract's
-   text). **[gate]**
+5.5 The edges are gated (client-conformance, cli-foundation): (a) the
+   shell's preferences are a server-only leaf — `internal/uiprefs` is
+   imported only under `internal/server` (`cmd/zbotd` and the agent's zone
+   included in the ban), and the file names `ui.yaml` / `ui.epoch` appear
+   in no Go file outside `internal/{uiprefs,server,apiclient,apiconformance}`
+   (the generated client's doc comments carry the contract's text; the
+   conformance suite may NAME the file to assert it was not written — a
+   `Stat`, never an open); (b) clients are contract-only — every
+   `cmd/<name>` other than `zbotd` imports the backend module only through
+   `internal/apiclient/…` (the generated client and its `sse` decoder, any
+   file) and, in `_test.go` files only, `internal/apiconformance` (the
+   suite the client's tests run); the cmd's own subtree is allowed; the
+   plugin zone is included (`chitta`, `distiller` own data under `~/.zbot/`
+   too). The match is on the import TOKEN, so a trailing comment naming an
+   allowed package cannot hide a violation. Three path-anchored greps;
+   comments that do not quote the name, and generated type names, cannot
+   match. **[gate]**
    *Why:* "same behavior" across web, desktop, CLI and future A2A peers
    is a property of there being one implementation; the gate is "one
    process owns `~/.zbot/`" made mechanical for every `cmd/` (the one-shot
    `tools/` mains are out of scope by 1.1/4.1). The general dependency graph
    (`backend/AGENTS.md`) stays the reviewer's — a tier table would rot.
+
+5.6 The client conformance suite (`internal/apiconformance`) is opt-in
+   (`ZBOT_CONFORMANCE=1`, `task test:conformance`, inside `task verify`
+   after the budget gate): it builds the real daemon with cgo and starts
+   it in a throwaway home, so `go test ./...` — the budget gate — must
+   never pay for it (the suite decides in `TestMain`, before any build).
+   Every manifest id has a Go scenario; every id that lists the web client
+   is tagged `@scenario:<id>` in a Playwright title
+   (`frontend/tests/unit/conformance-coverage.test.ts`). **[test]** (both
+   sides fail on an uncovered id)
+   *Why:* "same behavior" across clients is a property of every adapter
+   passing the same scenarios, not of them reading the same spec.
 
 ## Characterization tests as rule enforcement
 

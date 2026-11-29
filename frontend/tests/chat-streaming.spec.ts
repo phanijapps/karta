@@ -103,7 +103,7 @@ test('a11y: working and streaming regions are aria-busy', async ({ page }) => {
   await expect(working).toHaveAttribute('aria-busy', 'true');
 });
 
-test('typed failure rides the terminal exchange and surfaces the error banner', async ({ page }) => {
+test('typed failure rides the terminal exchange and surfaces the error banner @scenario:chat.stream.provider-failure', async ({ page }) => {
   const rows = [{ id: 'u1', seq: 1, role: 'user', content: 'hi', created_at: '2026-01-01T00:00:00Z' }];
   await mockChat(page);
   await mockStream(page, rows, { reason: 'unreachable', message: 'provider unreachable' });

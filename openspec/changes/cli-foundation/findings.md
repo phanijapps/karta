@@ -32,3 +32,54 @@ Probe facts (parent, `/tmp`, nothing in the repo): fresh home →
 loaded from `~/.lbdb/extension/0.22.0/linux_amd64/fts/` (strace); the
 vendored preload is cwd-relative (`db.go:486–489`); the tokenizer cache
 follows `HOME` (`$HOME/.cache/tokenizer`), not `XDG_CACHE_HOME`.
+
+## Implementation notes (apply, 2026-11-29 — operator: "go recommended", D-L1–D-L8 taken as recommended)
+
+| # | What | Why |
+|---|---|---|
+| 1 | The manifest is **JSON** (`contracts/conformance-scenarios.json`), not YAML | both sides parse it with their standard library — the frontend's coverage test runs under bare Node with no dependencies |
+| 2 | `models.list`'s title corrected: the endpoint has no failure status; a no-provider catalog is a 200 | the contract (`GET /api/models` → 200/400 only) |
+| 3 | Rule 5.5a′ admits `internal/apiconformance` by path | its `preferences.get-reserves` scenario NAMEs `ui.yaml` in a `Stat` to assert the document was not written — never an open; the gate caught it on the first run |
+| 4 | `Stream` (the CLI's `API` and the suite's `Driver`) returns an `errs` channel with at most one terminal error | a stream that dies mid-flight is a transport failure the CLI must exit 1 on — not a discard; `watch` prints `daemon unreachable at …: <err>` |
+| 5 | The tokenizer cache follows `HOME`, not `XDG_CACHE_HOME` — the fixture test asserts `<root>/home/.cache/tokenizer` | the probe; the first assertion checked the wrong dir |
+| 6 | Commands write to the command's writers (`cmd.OutOrStdout()`), and a failed write is returned | a CLI should honor its writer; errcheck's check-blank is right to refuse `_, _ = fmt.Fprintln` |
+| 7 | Rule 5.5b is the import-token awk; the negative test plants `chitta`, `server` (with a decoy comment naming an allowed package), `apiconformance` in a non-test file — all flagged — and `apiclient/sse` + `apiconformance` in `_test.go` — passed | the reviewer's exact grep (G1-E) |
+
+Negative tests (tasks 4.1), one run: `cmd/zz-probe/main.go:4` (chitta),
+`:5` (server, trailing `// via "zbot/backend/internal/apiclient"`), `:7`
+(apiconformance, non-test) flagged; `:6` (`apiclient/sse`) and
+`x_test.go:3` (apiconformance in a test) not. Reverted; gates OK.
+
+Verified: `sse` 6 tests; `apiconformance` (opt-in) fixture + 12 scenarios
++ manifest coverage in 5.3 s incl. the daemon build; without the env var
+it skips in 8 ms; `cmd/zbot` 4 unit tests + (opt-in) the suite through
+the driver and the commands end to end; frontend unit 63/63 (the four
+coverage tests incl. a removed-tag negative); `lint:backend` 0 issues;
+`gates:backend` OK; `svelte-check` 0 errors.
+
+## G2 — DoD review of the implementation (zbot-reviewer, read-only, 2026-11-29)
+
+No P0. One P1, fifteen P2s; every one fixed (none merely recorded).
+
+| # | Sev | Finding (evidence) | Disposition |
+|---|---|---|---|
+| 1 | P1 | `watch` against an unreachable daemon printed `context canceled`: `Stream` cancelled the (shadowed) ctx before `wrap`, and `wrap` preferred `ctx.Err()` | **Fixed + reproduced first** (`ZBOT_ADDRESS=http://127.0.0.1:1 zbot sessions watch x` → `context canceled`): the transport error is built before the cancel; now `daemon unreachable at …: dial tcp …: connect: connection refused`, exit 1 |
+| 2 | P2 | The fixture broke `go build ./...` on Windows (`Setpgid`, `syscall.Kill`) | Fixed: `proc_unix.go` / `proc_windows.go` (the `internal/hooks` pattern); `GOOS=windows go vet` green |
+| 3 | P2 | Temp leaks: the binary dir, a failed attempt's root, the `ctx.Done()` branch | Fixed: `Cleanup()` from `TestMain`; `kill()` removes the attempt's root; the ctx branch cleans before returning |
+| 4 | P2 | "Exited early" was dead code (`ProcessState` is set only by `Wait`) | Fixed: the `Wait` goroutine starts in `start()`; `waitHealthy` and `Stop` share its `done` channel |
+| 5 | P2 | The decoder capped a `data:` line at 64 KiB (`ErrBufferFull`) | Fixed: `readLine` joins pieces past the buffer; a 200 KiB line is read whole (test) |
+| 6 | P2 | `Stream` swallowed `ErrTruncated` | Fixed: only `io.EOF` ends cleanly; a stream cut mid-frame reaches `errs` and `watch` exits 1 |
+| 7 | P2 | Scenario error paths dereferenced a nil response on transport failure (a panic instead of a failure) | Fixed: 13 sites split into `err != nil` / `JSON… == nil` branches |
+| 8 | P2 | Go coverage was one-directional | Fixed: `TestManifestCoverage` also fails on a scenario absent from the manifest |
+| 9 | P2 | Test filler (`TestGoBuildFromBackendDir`) | Removed |
+| 10 | P2 | `show`'s 50-page cap was silent | Fixed: `… transcript truncated after 50 pages` on stderr |
+| 11 | P2 | `resolveAddress`'s error quoted `flag+env` | Fixed: quotes the chosen input |
+| 12 | P2 | Usage errors printed no usage | Fixed: `UsageString()` on stderr with exit 2 |
+| 13 | P2 | `test:conformance` ran without `-race` | Fixed — **and `-race` found a real race**: `watch`'s idle-hint timer could fire after RunE returned, writing to a writer the caller was reading. Rewritten as a goroutine selecting on first-frame / timer / ctx, which the command waits for. (A first attempt with `Timer.Stop` deadlocked — `Stop` returns false for both "fired" and "already stopped"; the test hung under `-race` and the goroutine dump showed it.) |
+| 14 | P2 | Gate hygiene: 5.5a′'s message and comment | Fixed |
+| 15 | P2 | Doc drift (`.yaml`, `Driver.Do`, `GoClientDriver`, `manifest_test.go`) | Fixed in design/tasks/proposal |
+| 16 | P2 | `cli.md` not in the review diff (untracked) | Staged explicitly with the commit |
+| 17 | P2 | Two tagged Playwright titles weaker than their ids: the web client streams (`/api/chat/send` with `Accept: text/event-stream`), never the sync 502; its transcript mock never truncates | Fixed honestly: `chat.send.provider-failure` is `[cli]`; a NEW scenario `chat.stream.provider-failure` `[cli, web]` exercises the streamed failure on the wire (the Go suite decodes the terminal `chat_exchange` frame), and `chat-streaming.spec.ts:106` is tagged with it; `transcript.paging` is `[cli]` with a `web_note` in the manifest (its tag stays as a ledger of partial coverage) |
+| 18 | P2 | No trailing newline in the manifest | Fixed |
+
+Post-G2: unit 63/63; `sse` 7 tests; the suite (13 scenarios) + the CLI's commands green under `-race`; lint 0; gates OK; `task verify` exit 0 with the suite inside (`-race`: apiconformance 6.7 s, cmd/zbot 12.7 s; budget 31.3 s at the 32 s line).

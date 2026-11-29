@@ -176,7 +176,7 @@ test('thinking is the final step\'s reasoning', async ({ page }) => {
   await expect(thinking.locator('p')).toHaveText('The report ranks oil and FPI flows first; I will lead with the ranked drivers and flag the reserve-figure divergence.');
 });
 
-test('the Work tab attributes steps, shows delegation cards with cost, and totals the run', async ({ page }) => {
+test('the Work tab attributes steps, shows delegation cards with cost, and totals the run @scenario:sessions.state', async ({ page }) => {
   await mockBase(page);
   await mockDaemon(page);
   await openInrSession(page);

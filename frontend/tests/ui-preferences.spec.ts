@@ -85,7 +85,7 @@ const lastPut = (s: { puts: Record<string, any>[] }) => s.puts.at(-1)!;
 /** The bodies the shared page stub swallowed (keepalive flushes), with their flags. */
 const stubbedPuts = (page: Page) => page.evaluate(() => (window as unknown as { __prefBodies: { body: Record<string, any>; keepalive: boolean }[] }).__prefBodies);
 
-test('reload restores the preferred layout and appearance from the daemon', async ({ page }) => {
+test('reload restores the preferred layout and appearance from the daemon @scenario:preferences.get-reserves', async ({ page }) => {
   await mockShell(page);
   const prefs = await mockPreferences(page);
   await page.goto('/');
@@ -240,7 +240,7 @@ test('a reversal while a PUT is in flight is sent after it: the daemon ends on t
   expect(lastPut(prefs.state).seq).toBeGreaterThan(prefs.state.puts[0].seq);
 });
 
-test('a newer page outranks an older one whatever the clock: the reload reserved a higher epoch, and an old page\'s late write is stale', async ({ page, context }) => {
+test('a newer page outranks an older one whatever the clock: the reload reserved a higher epoch, and an old page\'s late write is stale @scenario:preferences.put-409', async ({ page, context }) => {
   await mockShell(page);
   const prefs = await mockPreferences(page);
   await page.goto('/');

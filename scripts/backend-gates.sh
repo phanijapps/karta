@@ -77,7 +77,7 @@ while IFS= read -r f; do
   fi
 done < <(find . -name '*.go' ! -name '*_test.go' \
   ! -path './internal/server/apigen/*' \
-  ! -path './internal/apiclient/*' \
+  ! -path './internal/apiclient/gen.go' \
   ! -path './third_party/*' \
   ! -path './chitta/fakedriver.go' \
   ! -path './tools/*' -type f)
@@ -147,24 +147,32 @@ while IFS= read -r f; do
   note "rule 5.5a: internal/uiprefs imported outside internal/server: $f"
 done < <(grep -rln --include='*.go' '"zbot/backend/internal/uiprefs"' . \
   | grep -v -E '^\./internal/(server|uiprefs|apiclient)/' || true)
+#     internal/apiconformance may NAME the file: its scenario asserts the
+#     document was not written (a Stat, never an open).
 while IFS=$'\t' read -r f l; do
-  note "rule 5.5a: a preferences file name outside internal/{uiprefs,server}: $f:$l"
+  note "rule 5.5a: a preferences file name outside internal/{uiprefs,server,apiclient,apiconformance}: $f:$l"
 done < <(grep -rn --include='*.go' -E '"[^"]*(ui\.yaml|ui\.epoch)' . \
-  | grep -v -E '^\./internal/(server|uiprefs|apiclient)/' | awk -F: '{print $1"\t"$2}' || true)
+  | grep -v -E '^\./internal/(server|uiprefs|apiclient|apiconformance)/' | awk -F: '{print $1"\t"$2}' || true)
 # (b) Clients are contract-only: every cmd/ but zbotd reaches the backend
-#     module only through internal/apiclient (its own subtree aside) — the
-#     plugin zone included, since chitta and distiller own data under
-#     ~/.zbot too. _test.go is in scope by design: a CLI test uses
-#     httptest or a dev daemon, never internal/server in-process.
+#     module only through internal/apiclient (its subtree, any file — the
+#     generated client and its sse decoder) or, in _test.go files only,
+#     internal/apiconformance (the suite its tests run). The plugin zone
+#     is included (chitta, distiller own ~/.zbot data too). Matched on the
+#     import TOKEN, so a trailing comment naming an allowed package cannot
+#     hide a violation (the earlier grep -v chain dropped such lines).
 for d in cmd/*/; do
   n="${d#cmd/}"; n="${n%/}"
   if [[ "$n" == "zbotd" ]]; then continue; fi
   while IFS=$'\t' read -r f l; do
-    note "rule 5.5b: cmd/$n imports the backend module outside internal/apiclient at $f:$l"
+    note "rule 5.5b: cmd/$n imports the backend module outside internal/apiclient (any file) / internal/apiconformance (_test.go) at $f:$l"
   done < <(grep -rn --include='*.go' -E '^\s*((import\s+)?([A-Za-z_][A-Za-z0-9_]*|[._])\s+)?"zbot/backend/' "cmd/$n" \
-    | grep -v '"zbot/backend/internal/apiclient"' \
-    | grep -v -E "\"zbot/backend/cmd/$n[\"/]" \
-    | awk -F: '{print $1"\t"$2}' || true)
+    | awk -F: -v n="$n" '
+        { if (!match($0, /"zbot\/backend\/[^"]*"/)) next
+          p = substr($0, RSTART+1, RLENGTH-2)
+          if (p ~ /^zbot\/backend\/internal\/apiclient(\/|$)/) next
+          if (p == "zbot/backend/cmd/" n || index(p, "zbot/backend/cmd/" n "/") == 1) next
+          if (p == "zbot/backend/internal/apiconformance" && $1 ~ /_test\.go$/) next
+          print $1 "\t" $2 }' || true)
 done
 
 # --- Rule 5.2: every package carries an AGENTS.md (content is reviewer-owned) -

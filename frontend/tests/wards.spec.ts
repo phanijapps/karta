@@ -26,7 +26,7 @@ async function mockChat(page: Page) {
   );
 }
 
-test('wards page lists the roster with lint states and canonical titles', async ({ page }) => {
+test('wards page lists the roster with lint states and canonical titles @scenario:wards.list', async ({ page }) => {
   await mockChat(page);
   await page.route('**/api/wards', (route) =>
     route.fulfill({

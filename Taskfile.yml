@@ -27,6 +27,12 @@ tasks:
     cmds:
       - "{{.CGO}} go test -race {{.GO_PACKAGES}}"
 
+  test:conformance:
+    desc: Client conformance suite against a real daemon in a throwaway home (cli-foundation; opt-in, needs `task setup:chitta` once)
+    dir: backend
+    cmds:
+      - "{{.CGO}} ZBOT_CONFORMANCE=1 go test -race -count=1 ./internal/apiconformance/ ./cmd/zbot/"
+
   test:chitta:ladybug:
     desc: Run the chitta suite against the real LadybugDB driver
     dir: backend
@@ -149,6 +155,7 @@ tasks:
       - task: lint:backend
       - task: test
       - task: budget:backend
+      - task: test:conformance
       - task: test:chitta:ladybug
       - task: build
       - task: check:frontend
