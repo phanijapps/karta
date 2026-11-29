@@ -13,8 +13,8 @@ func TestMatches(t *testing.T) {
 	if !Matches("tool", "tool", "Something Else", nil) {
 		t.Fatal("the stored key compares verbatim")
 	}
-	if Matches("Tool", "tool", "x", nil) {
-		t.Fatal("a reference that is not normalized does not match a key")
+	if Matches("Tool", "tool", "x", nil) || Matches("tool", "Tool", "x", nil) {
+		t.Fatal("the stored key compares verbatim — a mixed-case stored key is not matched")
 	}
 	for _, ref := range []string{"text editor", "editor"} {
 		if !Matches(ref, "unrelated", "x", aliases) {
@@ -25,7 +25,7 @@ func TestMatches(t *testing.T) {
 		t.Fatal("names compare normalized (the reference must be normalized too)")
 	}
 	// Unicode simple folding: final sigma folds to sigma; lower-casing ς gives ς
-	if !Matches(Normalize("ΟΣ"), "k", "οσ", nil) { // lower-casing alone would keep ς apart from σ
+	if !Matches(Normalize("ος"), "k", "οσ", nil) { // the reference keeps ς under lower-casing; the fold matches it to σ
 		t.Fatal("ς and σ are one letter under case folding")
 	}
 	if Matches("editors", "k", "editor", []string{"editor"}) {

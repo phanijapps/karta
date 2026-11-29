@@ -313,7 +313,7 @@ func (s *System) checkAcceptableLocked(ctx context.Context, drv driver, t *domai
 			continue
 		}
 		for _, n := range refs {
-			if typeref.Matches(n, o.Key, o.Name, o.Aliases) { // THE resolver's rule (domain.TypeRefMatches)
+			if typeref.Matches(n, o.Key, o.Name, o.Aliases) { // THE resolver's rule (typeref.Matches)
 				return &OntologyRefusal{Code: ReasonNameCollision, CurrentRevision: t.Revision,
 					Message: "cannot accept " + t.ID + ": " + strconv.Quote(n) + " is already the key, name or alias of accepted " + o.ID}
 			}

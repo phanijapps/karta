@@ -11,7 +11,7 @@ import (
 	"zbot/backend/internal/textutil"
 )
 
-// Normalize is the reference form TypeRefMatches compares: NFC,
+// Normalize is the reference form Matches compares: NFC,
 // whitespace-collapsed, lower-cased (the ontology registry's one rule for
 // resolving a name or alias — knowledge-ontology).
 func Normalize(s string) string { return strings.ToLower(textutil.NormalizeText(s)) }
@@ -21,7 +21,7 @@ func Normalize(s string) string { return strings.ToLower(textutil.NormalizeText(
 // drivers' resolvers: a blank reference matches nothing; the stored key
 // compares verbatim (keys are already normalized); the canonical name and
 // the aliases compare normalized and case-folded. `ref` arrives from
-// NormalizeTypeRef.
+// Normalize.
 func Matches(ref, key, name string, aliases []string) bool {
 	if ref == "" {
 		return false

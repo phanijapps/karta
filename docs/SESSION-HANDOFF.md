@@ -1,124 +1,135 @@
-# Session Handoff — Karta, 2026-11-30 — SEMANTIC RECALL IS ON (memory-recall-embeddings shipped; three lane defects fixed; the memory capability is ALAYA); the queue is empty; next: knowledge-ontology, then distill-relations
+# Session Handoff — Karta, 2026-11-30 — THE ONTOLOGY IS DATA (knowledge-ontology shipped after six review rounds; the capability is Alaya, semantic recall is on); the queue is empty; next: distill-relations on the operator's word
 
-> Written at the end of the session that turned the memory's vector lane
-> on for real (operator: "go with memory_recall plan"), after the two
-> renames (Chitta → Khosha → Alaya), the TUI and the three parity
-> changes. Delete after reading. Decision records:
-> `docs/architecture/run-quality-research.md` (§8),
+> Written at the end of the session that shipped `knowledge-ontology`
+> (operator: "memory layer + recall — (1) embeddings, (2) dynamic
+> ontology, (3) better graph relationships"), after
+> `memory-recall-embeddings`, the two renames (Chitta → Khosha → Alaya),
+> the TUI and the three parity changes. Delete after reading. Decision
+> records: `docs/architecture/run-quality-research.md` (§8),
 > `docs/architecture/intent-analysis-enhancement-plan.md` (S1 done, S2–S4
-> open), `run-legibility-plan.md` (shipped).
+> open), `run-legibility-plan.md` (shipped),
+> `docs/architecture/memory-graph-ladybugdb.md`.
 
 ## 1. Where everything stands
 
 **No active OpenSpec change. The queue is empty.** The newest archive:
-`openspec/changes/archive/2026-11-29-memory-recall-embeddings/` (before
-it: `rename-khosha-alaya`, `rename-chitta-khosha`, `tui-observe`, the
-three parity changes). `origin/feature/provider-plane-and-model-catalog`
-is at `6dd7638` + **67 unpushed commits** (NOT pushed — the operator
-pushes). The dev stack is RUNNING on the renamed daemon with the producer
-ON. `openspec validate --specs` 38/38.
+`openspec/changes/archive/2026-11-30-knowledge-ontology/` (before it:
+`memory-recall-embeddings`, `rename-khosha-alaya`, `rename-chitta-khosha`,
+`tui-observe`, the three parity changes). `origin/feature/provider-plane-and-model-catalog`
+is at `0f85030` + **84 unpushed commits** (NOT pushed — the operator
+pushes). The dev stack is STOPPED (verify ran with it stopped). `openspec
+validate --specs` green. Budget gate **28.9–29.3 s of 32** warm.
 
-**Semantic recall is ON** (`209fe75`, `bdcfb2a`, `eed273f`, `0cc054e`;
-archived `2026-11-29-memory-recall-embeddings`). `zbot daemon setup` runs
-`zbotd --setup`, which fetches two digest-pinned artifacts once under
-the home — the ONNX Runtime from Microsoft's NuGet package
-(`Microsoft.ML.OnnxRuntime/1.16.1`: the only official source with the C
-API this network reaches — PyPI/conda link it statically, the GitHub repo
-404s, fastembed-go's model bucket answers 403) and
-`BAAI/bge-small-en-v1.5` from Hugging Face (five files, each SHA-256
-pinned) — stages, verifies, smoke-embeds, moves into place. The daemon's
-gate attaches the producer only when the model maps, the artifact is
-complete, the runtime is installed, the embedder initializes and a smoke
-embedding succeeds; otherwise `/healthz` says `memory.embeddings: off`
-with a closed reason (`cold_cache | init_failed | no_model`), the model
-and `pending` — `zbot daemon status` and the new Settings → Advanced
-"Semantic recall" card show it. The worker drains at start (110 records
-in ≈10 s on this machine), survives a poison record (3 attempts, then
-skipped until restart), and `Close` waits for the batch in flight without
-releasing the model under a live recall. Contract 0.3.0 (CONTRACT_CHANGE);
-conformance scenario `health.memory-embeddings` for both clients.
+**The memory's types are data** (`knowledge-ontology`, archived; six
+review rounds — G1 8P1/1P2, G2 7P1/2P2, G2b 8P1/3P2, G2c 5P1/3P2, G2d
+1P1/3P2, G2e/f ready). An `OntologyType` registry in the alaya LadybugDB
+(schema v5, identity `(kind,key)`, id `kind:key`) seeded with the seven
+entity roots and ten relation roots, each with a definition; every type
+name already stored is registered verbatim as a **retired, legacy** entry
+for review (frequency is not approval). `Entity.type` stays the coarse
+root; `Entity.ontology_type` carries the precise key, searched by a type
+or any accepted descendant. The distiller's prompt carries the registry
+and an authoritative output contract; the model reuses or proposes ≤ 3
+entity types per session (the cap enforced by the SERVICE — the fourth
+and later refused by name, no vote); a proposal is one vote per session
+and counts only when name + parent + definition match; the third matching
+session accepts it and the crossing batch assigns the promoted type; the
+operator accepts earlier, and re-accepts a retired name after review
+(after revalidating the hierarchy and the alias space — typed 409s
+`ancestor_not_accepted`, `name_collision`). An undeclared type gets ONE
+correction completion, then a named failure — never `other`. Caps are
+visible (128 accepted / 64 pending); at the accepted cap a candidate is
+BLOCKED — a persisted `accepted_limit` row a later vote does not
+override. One transaction per session (`s.mu` held through preparation
+and the driver commit; the marker read through the driver lock, rechecked
+in the transaction; every entity assignment rechecked after the batch's
+own promotions), one outcome event with the committed ids; marker rule:
+success and dead-letter terminal, a failed attempt retryable. Contract
+**0.4.0** (`GET /api/knowledge/types[?kind&status]`, `GET …/{id}` with
+its proposals, `PATCH …/{id}` with six typed 409 codes, `token_required`
+403 on an exposed bind); the eighth agent tool `knowledge_schema`;
+Settings → Advanced "Knowledge types" card (quota, evidence, both
+decisions, validated answers) through the shared transport; conformance
+scenario `knowledge.types` on both clients. Rollout proven on a CLONE of
+the operator's graph (24 types = 17 roots + 7 legacy relation labels;
+every field hashed and identical) and on a synthetic v4 SHAPE; the
+operator's live database is at the intermediate v5 shape the dev stack
+wrote — the first start of the final daemon recreates the registry tables
+(it is the REPAIR proof, run on the clone). **The stack has not been
+restarted on the final build yet** — do it (§4) when work resumes.
 
-**Three defects the real model exposed, fixed at the source** — the
-reason the lane had looked useless (F-30): LadybugDB's
-`QUERY_VECTOR_INDEX` returns rows in INSERTION order with correct
-distances and the driver took position for rank (the lane had NEVER
-ranked); MMR replaced the fused relevance with a raw cosine on a different
-scale (the diversity term swamped it — now the normalized fused score is
-the relevance, embeddings feed diversity only); `FLOAT[E]` columns read
-back as float32 and `asFloat` returned zero (MMR ran on zero vectors).
-With the fixes: six stem-disjoint paraphrase fixtures nDCG@10 **0.938**,
-the core cases **0.877** (was 0.829).
+**Semantic recall is ON** (`memory-recall-embeddings`): `zbot daemon
+setup` provisions the ONNX runtime (NuGet) and `bge-small-en-v1.5`
+(Hugging Face), digest-pinned; the daemon's gate attaches the producer
+only when the pipeline is proven; health / `zbot daemon status` / Settings
+→ Advanced show the state with closed reason codes; three lane defects
+fixed (vector index ranked by insertion; MMR swamped the fused relevance;
+`FLOAT[]` read as zeros) — the real model scores the paraphrase fixtures
+nDCG@10 0.938.
 
-**The harness tells the truth**: `task test:alaya:recall:real`
-(`ALAYA_RECALL_REAL=1`) runs the real model and enforces the paraphrase
-floors, failing closed when the cache is cold; `task test:alaya:recall`
-and the plain `go test` stay on the deterministic fake (budget) and report
-the vector cases as not evaluated; a garbage embedder fails them.
-
-**The capability is Alaya** (two renames this session; `backend/alaya`,
-`alaya_tool_invoked`, `alaya:`, `<data-dir>/alaya`, graph schema v4, six
-spec capabilities; gates rule 5.7 keeps both retired names inside the
-renames' seams). Earlier: the TUI, `web-replay-parity`, `daemon-parity-2`,
-`contract-parity`. The conformance manifest: 17 scenarios / 3 gaps
-(`analysis.precedence` deferred, `tokenizer.cache-location` partial,
+**The capability is Alaya** (`backend/alaya`, `alaya_tool_invoked`,
+`alaya:`, `<data-dir>/alaya`, gates rule 5.7 keeps both retired names
+inside the renames' seams). The conformance manifest: 18 scenarios / 3
+gaps (`analysis.precedence` deferred, `tokenizer.cache-location` partial,
 `chat.default-model` open).
-
-**The knowledge graph's truth today** (grounded for slice 2): entity
-types are a closed 7-value enum, relationship types are free snake_case
-with a suggested list — no registry, no hierarchy; distillation writes
-relationships by NAME (`resolveOrCreate` creates an `other` entity on a
-typo), with no confidence/evidence/properties, max 20, inverse duplicates
-trusted to the prompt; the `Mentions` edge table is declared but never
-written. Re-derive from `backend/alaya/kg.go`, `backend/distiller`.
 
 ## 2. Operator decisions (binding)
 
-Unchanged: product/engine; D-U1…D-U7; D-T1…D-T6; D-P1–D-P6 + the D-P1
-amendment; D-R1–D-R7; D-C1–D-C6; D-L1–D-L8; D-M1–D-M6; D-G1–D-G6;
-D-N1–D-N6; D-W1–D-W6; D-K1–K8; D-A1–A8. **Taken this session (operator:
-"go with memory_recall plan") — as recommended**: memory-recall-embeddings
-**D-MR1–D-MR3** (the model stays bge-small-en-v1.5; the reranker stays
-off; setup is explicit, never automatic) and **D-E1–D-E8** (the state
-rides health with a closed reason enum; the drain; the five-file cache
-check with staged verified fetches; the shutdown handshake that never
-releases the model; the opt-in real-mode harness with one embedder per
-process; nothing changes for the agent; the two lane defects fixed).
-**Settle names before renaming** — Alaya is final unless the operator
-writes a decision.
+Unchanged: D-U1…U7; D-T1…T6; D-P1–P6 + the D-P1 amendment; D-R1–R7;
+D-C1–C6; D-L1–L8; D-M1–M6; D-G1–G6; D-N1–N6; D-W1–W6; D-K1–K8;
+D-A1–A8; D-MR1–3; D-E1–8. **Taken as recommended this session — D-O1–D-O12
+(knowledge-ontology)**: ontology-as-data in the same LadybugDB; the
+coarse root non-breaking + the precise key; legacy names retired, readable,
+non-assignable; the distiller reuses or proposes ≤ 3/session (enforced by
+the service); one correction completion then a named failure; a pending
+proposal is a reference, the crossing batch assigns; votes match
+name + parent + definition, promotion at the third; quotas visible with a
+sticky cap block; one transaction per session and ONE event; a narrow
+`OntologyService` injected into the server with typed 409s and the
+shutdown token pattern; rename, relation proposals, the relation write
+gate, `Mentions`, traversal → slice 3. Plus the fold-ins the reviews
+forced into the design: the retryable failed-attempt marker; `s.mu`
+through the commit; the omitted-entity rule (refused with no ancestor →
+omitted and reported, no links under any spelling); the newer-schema
+refusal before ANY write (read from every meta table, the highest
+refuses, the SURVIVING marker selects the migration); the id-first typed
+upsert; retired-name acceptance with revalidation. **Settle names before
+renaming** — Alaya is final unless the operator writes a decision.
 
-**Proposed to the operator, NOT yet decided** (slices 2 and 3 of the
-memory-recall plan, in order): `knowledge-ontology` (a dynamic ontology +
-taxonomy registry — entity AND relationship types with definition,
-aliases, parent — auto-grown by the distiller) then `distill-relations`
-(relationships with confidence + evidence + properties, typed by the
-registry, alias-aware, `Mentions` written). Propose slice 2 when the
-operator says so.
+**Proposed to the operator, NOT yet decided**: slice 3 `distill-relations`
+(relationship types proposed and gated by the registry, relationships
+with confidence + evidence + properties, alias-aware endpoints,
+`Mentions` written, rename, traversal, a "refused proposals" listing on
+the card). Propose it when the operator says so.
 
 ## 3. Open items (prioritized)
 
-1. **The operator's call — the tracked `backend/zbotd`** (2026-11-25)
-   predates both renames AND the health change: it emits a three-names-old
-   wire kind and reports no memory state; NOT rebuilt (the standing rule:
-   never commit a rebuild). Rebuild and commit once (`cd backend &&
-   CGO_ENABLED=1 go build -o zbotd ./cmd/zbotd`) or drop the artifact —
-   the dev stack (air → `tmp/air/zbotd`) and `go run` build their own.
-2. **The memory-recall plan, slices 2 and 3** (§2) — propose
-   `knowledge-ontology` on the operator's word.
-3. **Recall follow-ups from the G2 review**: the worker embeds and counts
-   resource-index records too (a kind predicate on the scan); a
-   kind-scoped recall's vector candidates come from a kind-agnostic
-   top-100 (a larger k for `Kinds`-scoped recalls).
-4. **`chat.default-model`** — the one open contract gap (small,
-   contract-first).
-5. Small: the operator's write-once seed `~/.zbot/config/prompts/tools.md`
-   still heads its memory section `## memory (chitta)` — user content,
-   edit by hand; the chat's analysis chip clips at the 360 px centre
-   floor; the 6 px separator's WCAG 2.5.8 status; **the budget gate at
-   28.7–28.9 s of 32 warm** after the planned mcpclient shave (headroom
-   for the next slice); the daemon log is not rotated; TUI slice 2; the
-   macOS runtime entry path is unverified; linux-arm64 is not provisioned
-   by the setup.
-6. Then: the parked `agent-behavior-hardening` (delete the legacy loop —
+1. **Restart the dev stack on the final build** (stopped for verify):
+   `(cd backend && setsid nohup env CGO_ENABLED=1 ~/go/bin/air -c
+   .air.toml > /tmp/air.log 2>&1 < /dev/null &); (cd frontend && setsid
+   nohup pnpm dev > /tmp/vite.log 2>&1 < /dev/null &)` — in a command
+   SEPARATE from any kill. The first daemon start recreates the
+   operator's registry tables (the intermediate v5 shape → the final
+   one; proven on the clone).
+2. **The operator's call — the tracked `backend/zbotd`** (2026-11-25)
+   predates both renames, the health change and the types surface. NOT
+   rebuilt (never commit a rebuild). Rebuild and commit once or drop the
+   artifact.
+3. **Slice 3 `distill-relations`** (§2) — on the operator's word.
+4. **Recall follow-ups**: the worker embeds resource-index records too
+   (no kind predicate); kind-scoped recall's vector candidates come from
+   a kind-agnostic top-100.
+5. **`chat.default-model`** — the one open contract gap.
+6. Small: the operator's write-once seed
+   `~/.zbot/config/prompts/tools.md` still heads its memory section with
+   the first retired capability name — user content, edit by hand; the
+   chat's analysis chip clips at the 360 px centre floor; the 6 px
+   separator's WCAG 2.5.8 status; the daemon log is not rotated; TUI
+   slice 2; the macOS runtime entry path is unverified; linux-arm64 is
+   not provisioned by the setup; **not done from G2c** — a lock-entry
+   regression test for `Distilled` (the transaction's recheck makes the
+   lock an efficiency property, not a correctness one).
+7. Then: the parked `agent-behavior-hardening` (delete the legacy loop —
    closes F-26; pin fabrication); soak on `adk`; S2
    `intent-contract-v2`; the receipts regex false positive; the
    operator's `research-agent.example.md` `tools: []`; vendoring the
@@ -126,281 +137,180 @@ operator says so.
 
 ## 4. House rules (learned the hard way, again)
 
-**New this session (turning the vector lane on):**
+**New this session (the ontology as data — six review rounds):**
 
-- **A lane that "runs" is not a lane that ranks.** F-30 ("vector-
-  insensitive floors") was a symptom: LadybugDB's `QUERY_VECTOR_INDEX`
-  returns rows in INSERTION order with correct distances and the driver
-  took the row position for the rank. A probe with three axis vectors
-  (one query per axis) shows it in a minute. Any index query: `ORDER BY`
-  the distance yourself and sort again. `FLOAT[E]` columns read back as
-  **float32** — `asFloat` knew only float64 and returned zero, so MMR
-  had run on zero vectors since it was built.
-- **MMR's relevance is the pipeline's fused score**, normalized to the
-  candidates' best so relevance and diversity share a scale; the
-  embeddings feed the diversity term ONLY. A raw cosine on a different
-  scale (cosines ~0.6 vs fused ~0.03) lets the diversity term pick the
-  page.
-- **Real embeddings expose what a fake cannot** — but the REAL model is
-  opt-in by the task (`ALAYA_RECALL_REAL=1`), never by cache presence:
-  an ONNX init inside the plain `go test ./...` is the budget gate. ONE
-  real embedder per test process (`sync.Once`), never closed
-  (`DestroyEnvironment` unloads the library under live sessions); the
-  tests stay parallel — the instance opens a session per call. Dropping
-  `t.Parallel()` from a five-run harness cost 5 s; parallelism IS the
-  budget.
-- **The sources are what the network serves — probe them live before
-  designing a fetch.** fastembed-go v1.0.0's model bucket answers 403
-  (its issue #14); `github.com/microsoft/onnxruntime` 404s from here
-  while other repos answer; PyPI and conda-forge link the runtime
-  statically into Python (no `libonnxruntime.so`). Microsoft's NuGet
-  `Microsoft.ML.OnnxRuntime/1.16.1` carries the C-API library (≈112 MB
-  for every platform); Hugging Face `BAAI/bge-small-en-v1.5` is public
-  (the `Qdrant/*` repos answer 401). Pin every digest; stage inside the
-  cache, verify, smoke-embed through the staged copy, then `os.Rename`
-  into place — so "directory present" implies "complete and working",
-  the invariant fastembed assumes (its own check is "directory exists").
-  fastembed OPENS `model_optimized.onnx` + four tokenizer/config files —
-  name THOSE in a completeness check.
-- **The setup lives in the daemon binary** (`zbotd --setup`); the CLI
-  spawns it with `daemon start`'s spec and returns its status — rule
-  5.5b bans alaya/config imports in `cmd/zbot`, the CLI is contract-only
-  by spec, and the tokenizer's package init would write `~/.cache` on
-  every `zbot` run. `daemon setup` has NO detached-needs-home guard (it
-  never detaches) — the G2 P1 was exactly that guard refusing the
-  documented bare command; test the documented invocation, not just the
-  flag-bearing one.
-- **A fetch-able artifact is a two-part question**: the model AND the
-  runtime it dlopens. Nothing provisioned the ONNX runtime before this
-  slice, so the producer could never have started on a fresh machine —
-  `ldconfig -p | grep onnxruntime` is the first probe.
-- **Never close the embedder's model in `System.Close`**: a recall's
-  `EmbedQuery` may be in flight on another goroutine and
-  `DestroyEnvironment` unloads the shared library under live sessions (a
-  native use-after-free). Process exit reclaims it; a single-threaded
-  owner (the setup step) may close it.
-- **A poison record must not end the drain**: a batch the model rejects
-  falls back to one-by-one AND the fallback must return the batch's
-  fullness (a "short" return ended the drain on every poison batch —
-  G2 P2); a record failing 3 times is skipped until the next start.
-- **The budget is a living constraint**: this slice added ~0.5 s to a
-  suite at the line; the planned shave was `internal/mcpclient`'s two
-  deadline tests (a real 2 s product timer each → `StragglerGrace` is a
-  prober field now, the tests run with 300 ms + 300 ms; 5.3 s → 2.4 s).
-  Keep the harness's seeded runs parallel and the real-driver tests
-  gated (`ALAYA_DRIVER=ladybug`), or the budget pays for a LadybugDB
-  open per test.
-- **The tokenizer library's init logs `CachedDir` to stderr and creates
-  `~/.cache/tokenizer`** on every process that imports alaya (the
-  `tokenizer.cache-location` gap, unchanged) — expect the noise in CLI
-  output; `GO_TOKENIZER` pins it under the home for launched daemons.
-- **A kill loop in a compound command kills its own shell**: `pgrep -f
-  "[a]ir -c|…"` matched the restart text later in the SAME command line
-  (exit 143). Kill in one invocation, restart in the next.
-
-**From the two renames (earlier this session):**
-
-
-
-- **The name is Alaya. Chitta → Khosha → Alaya cost two wire changes and
-  two migrations in one day; each rename is a full change (propose → G1
-  → apply → G2 → verify → archive). Settle a name BEFORE renaming.**
-- **A rename's own literals are its seams** — and the second rename
-  made each a two-generation seam: `DataDir` (`khosha/` else `chitta/`),
-  the meta-table probe (`KhoshaMeta` else `ChittaMeta`), the config
-  pre-pass (both former keys), rule 5.7 (both names + the mangled change
-  name). The blanket replace skips them BY AN EXPLICIT LIST (design
-  D-A6), never "the seams" — and it also mangles the PREVIOUS change's
-  name inside pointers (`rename-chitta-khosha` → `rename-chitta-alaya`);
-  the gate now catches that permanently.
-- **A meta table rename runs BEFORE anything reads meta**, and a
-  surviving second legacy table is folded in (existing keys kept — the
-  more recent table wins) and dropped. LOCK the order with the assertion
-  that fails under the buggy order (a different configured dimension
-  refused with the recorded one). Make fixtures column-faithful: the v1
-  fixture that only flipped a version marker hid, for weeks, that
-  `migrateV1toV2`'s index-drop tolerance never matched the engine's real
-  words ("Table Memory doesn't have an index with name …") — a true v1
-  database could never have migrated.
-- **Prove a data migration on a copy of the real database before the
-  daemon touches it**: the raw driver (`openDriver(dir, dim, raw=true)`)
-  counts without migrating, `Open` migrates, the counts must match.
-- **The daemon has no lock** (no lockfile/pidfile/flock; the TCP bind is
-  the only backstop and it comes late). Stop EVERY daemon before the
-  first start of a renamed build; leftovers are logged neutrally with
-  their database's date ("check which holds your data"), never removed.
-- **An edit script that aborts on one bad anchor silently skips every
-  edit AFTER it** — the G2 P1 of the second rename was exactly that (the
-  daemon's `LegacyDirs` log line never landed). After every scripted
-  fold-in, `git diff --stat` against the intended list; verify the
-  claim, not the intention.
-- **A negative gate check must not touch files that `git checkout` would
-  restore from an INDEX holding older content** — after `git mv` + an
-  unstaged sed, `git checkout -- file` resurrects the pre-sed file. Strip
-  the planted line with `sed` instead, or stage first. And `xargs grep -l`
-  exits 123 on an empty hit list — `|| true` inside the substitution.
-- **Spec capability renames happen at propose time** (`git mv` + prose in
-  place; deltas cannot rename), and the final requirement text goes into
-  BOTH the main spec and the delta, so the archive is a no-op merge.
-  `openspec validate --all --strict` fails 21 old main specs on any tree
-  (long requirement texts) — the project's gates are `validate --specs`
-  and `validate <change> --strict`.
-- **LadybugDB renames tables** (`ALTER TABLE x RENAME TO y`; errors:
-  "Table X already exists." / "Table X does not exist."; a missing
-  index: "Table Memory doesn't have an index with name X."); it cannot
-  alter a column's TYPE. Run a rename BEFORE `schema.cypher`, whose
-  `IF NOT EXISTS` would pre-create an empty target.
-
-**From the TUI and the reviews (earlier this session):**
-
-
-
-
-
-- **A `tea.Cmd` never touches the `Model`.** Bubbletea runs every Cmd on
-  its own goroutine; `Update` copies the values a Cmd needs (the ctx,
-  the program, the ids) into it, and anything the Cmd must hand back
-  (a stream's cancel) returns as a message. `-race` passing is NOT
-  evidence — nothing interleaved in the tests. **Every stream message
-  names its session**; `Update` renders it only while that thread is
-  open (a send that outlives a move to another thread ends silently).
-- **Never `tea.NewProgram` in a unit test, and never run a stream Cmd
-  there**: `Program.Send` to a never-run program BLOCKS FOREVER (unbuffered
-  `msgs`, `ctx` never cancelled) — the earlier tests "passed" while
-  leaking goroutines. Drive `Update`/`View` with the messages directly;
-  the conformance test pumps real frames by hand.
-- **A package-level `TestMain` that exits 0 without the opt-in runs ZERO
-  tests and prints `ok`.** The TUI's did; `task verify`'s `test` task was
-  green on an empty run. Gate the opt-in per test (`t.Skip`), never in
-  `TestMain`. Check `-v` for the SKIP/PASS lines of a new package once.
-- **Charmbracelet: the stable trio is bubbletea v1 + lipgloss v1 +
-  bubbles** (v2 is a different API). "▸" is three BYTES and one rune —
-  pad/slice marks and text by RUNES. `KeyRunes` carries any number of
-  runes ("hi" is one message). The SSE **event name is the kind** for
-  timeline frames; a chat delta's data `kind` is its sub-kind. A
-  `-race` test binary of a bubbletea package costs ≈1 s of runtime startup
-  (an empty test too) — the budget gate runs WITHOUT `-race` and never
-  sees it.
-- **A fixture user must `t.Cleanup(func() { d.Stop(ctx) })`** — the TUI's
-  conformance test forgot it and leaked one throwaway daemon per run
-  (five were found alive; `pgrep -f "[a]piconformance-bin-"`).
-- **Rule 1.1's 500-LOC budget counts `_test.go`? No — but `model.go`
-  hit it at 511**: split by cohesion (`render.go`: frames → lines).
-- **The budget gate is a WARM-run budget**: the first run after edits
-  rebuilds test binaries and can read 32.3 s where three warm runs read
-  31.0 — warm it (`go test ./...` once) before judging; never raise the
-  line on a cold reading.
+- **Review rounds converge; each one finds smaller things — budget for
+  them.** G2 → G2b → G2c → G2d → G2e/f: 7, 8, 5, 1, 0 P1s. Ask each
+  confirmation round the SAME narrow question (fixed? test that fails
+  without it? NEW defects only) and give it the fold-in diff + the
+  dispositions. The round that found the real bug was the FOURTH (a stale
+  legacy marker selecting the migration). Do not skip it to save time.
+- **"Atomic", "fixed", "proven" are claims until a test fails without the
+  fix.** Every disposition names its test; when a reviewer says
+  "partial", the gap was always a test that passed under the old code.
+  Build the fixture that FAILS first (the v4 SHAPE, the raw v10 meta
+  table, the legacy-named marker), then fix.
+- **The migration has TWO questions, not one**: REFUSE a newer database
+  (the HIGHEST marker across every meta table that exists — current and
+  legacy names — read BEFORE any rename/carry/DDL/write) and SELECT the
+  migration (the marker that SURVIVED the carry — the current table's).
+  Using the highest for both let a stale legacy `5` skip the v5 step on a
+  v4 shape and stamp it v5. Both have raw fixtures.
+- **A whole-node digest can be vacuous**: `RETURN m` comes back as a
+  typed `lbug.Node` (`Properties map[string]any`), not a map — a type
+  assertion to `map[string]any` yields nil and hashes nothing. Hash
+  every field per table (JSON-encode values — `fmt.Sprint` + `|` cannot
+  tell `['x','y']` from `['x y']`), print per-table digests so a mismatch
+  names its table, and ASSERT the digest is mutation-sensitive (one
+  changed field, one ambiguous list pair).
+- **A second LadybugDB connection can read an older snapshot than a live
+  writer**: a raw connection opened while another driver held the
+  database did not see that driver's latest write. Proof and test helpers
+  close the writer before reading through another connection.
+- **`DROP TABLE` for a faithful fixture, never `DETACH DELETE`**: an
+  emptied v5 is not v4. Probe the starting shape raw (the queries that
+  MUST fail) before migrating it.
+- **One rule, one place**: resolving a type reference (key verbatim,
+  name/aliases normalized + case-folded, blanks excluded) lives in
+  `internal/typeref` and is used by the service's collision check AND
+  both drivers' resolvers — three copies drifted within one slice.
+  `internal/domain` is stdlib-pure (`TestPurity`); `internal/textutil`
+  stays one function — a new leaf package with an AGENTS.md and a test
+  file is the right home (the gates require both).
+- **Enforce a cap at ONE boundary** and count structured verdicts, never
+  prose (`strings.Contains(refusal, "beyond the cap")` inflated the count
+  when an unrelated refusal mentioned the cap). A snapshot that keeps
+  pointers is not copy-on-write — a status mutation in place leaked a
+  promotion through the fake's rollback.
+- **A lock-bypassing "Locked" helper is for transaction bodies only**;
+  preparation reads through the driver-locking variant and the
+  transaction rechecks. Hold the service mutex through the driver COMMIT
+  (an operator decision could retire a type between preparation and
+  commit); the driver still revalidates every assignment, new rows too,
+  after the batch's own promotions — defense in depth is a test
+  ("prepare → retire on the driver → commit refused").
+- **Contract-first means the contract carries EVERY behaviour the handler
+  has**: the 403 on an exposed bind and the typed acceptance codes were
+  P1s twice. `CONTRACT_CHANGE=1 task codegen`, then exercise the new
+  response through the GENERATED client in the server test.
+- **The web client sends no bearer by design** — say so in the card
+  (401 → the token hint; 403 `token_required` → the exposed-bind hint)
+  and test both; validate every PATCH answer (the decided id + the fields
+  shown; enum codes) before showing success.
+- **Limits clamp silently**: both drivers clamp a list limit above 500 to
+  100 — a collision scan with 1000 read 100 of 128 accepted types. Pass
+  the domain constant.
+- **An edit script that aborts on one bad anchor skips every edit AFTER
+  it — and a conditional `edit(...) if False else None` skips the whole
+  call**: two design.md fold-ins silently never ran and were caught only
+  by a later grep. After every scripted fold: `git diff --stat` against
+  the intended list AND grep for the key phrases.
 
 **Carried forward (still true):**
 
-- **The fixture recipe for a throwaway daemon** (seven facts, probe-proven;
-  `internal/apiconformance/daemon.go`): build with `CGO_ENABLED=1`; the
-  config file is `<home>/config.yaml` (NOT `config/config.yaml`) and
-  STRICT — `engine: eino` is mandatory; pin `wards.vault_root`; the
-  embedded core loads its OFFICIAL `fts` extension from
-  `~/.lbdb/extension/<ver>/<platform>/fts/` — a fake `HOME` must be seeded
-  from it (`task setup:khosha` is the prerequisite); the vendored preload
-  walks `third_party/ladybug-ext` relative to the CWD — start the daemon
-  from `backend/`; the tokenizer cache follows `HOME`, not
-  `XDG_CACHE_HOME`; stop = cancel streams → SIGTERM → wait → SIGKILL.
-- **A FOREGROUND child shares YOUR process group** — signal a direct child
-  through its handle; `Setsid` + the group kill only for detached
-  children. **`exec.CommandContext`'s cancellation is SIGKILL**. **`case
-  <-ch:` on an `error` channel is a discard** (errcheck).
-- **A detached-start test registers its reaper BEFORE any assertion that
-  can `Fatal`**; reap with `Wait()`/`kill(pid, 0) == ESRCH`. **A test
-  binary makes a portable stand-in for a daemon that exits at once** —
-  never `/bin/true`.
-- **The budget gate runs WITHOUT `-race`**; `task test:backend` and `task
-  test:conformance` have it. Run `task verify` with the stack STOPPED —
-  kill it with a bracket pattern that cannot match your own shell:
-  `pgrep -f "[a]ir -c|[t]mp/air/zbotd|[v]ite.js"` (a bare `pkill -f` on the
-  literal pattern killed the tool shell: exit 143). Restart: `cd backend
-  && setsid nohup env CGO_ENABLED=1 ~/go/bin/air -c .air.toml > /tmp/air.log
-  2>&1 < /dev/null &` and `cd frontend && setsid nohup pnpm dev >
-  /tmp/vite.log 2>&1 < /dev/null &`.
-- **`scripts/backend-gates.sh` calls bare `task`** — `PATH="$HOME/go/bin:$PATH"`.
-  Every backend Taskfile task needs `dir: backend`. **`go build ./cmd/x/`
-  without `-o` drops a binary in the cwd** — never commit it
-  (`backend/zbotd` is the only tracked artifact).
-- **errcheck's `check-blank` flags `_, _ = f()` too**; errorlint wants
-  `%w` whenever the arg is an error — branch on nil first.
-- **Any suite with goroutines runs under `-race`.** **`Timer.Stop()`
-  returns false for BOTH "fired" and "already stopped"** — never build a
-  wait on it.
-- **Rule 5.5b matches the import TOKEN** — the awk in the script; a
-  package inside a generated subtree needs rule 1.1's exclusion narrowed
-  to the generated FILE.
+- **A lane that "runs" is not a lane that ranks** — `QUERY_VECTOR_INDEX`
+  returns insertion order; `ORDER BY distance` yourself; `FLOAT[E]` reads
+  back float32. **Real embeddings are opt-in by the task**
+  (`ALAYA_RECALL_REAL=1`), one real embedder per test process, never
+  closed under a live recall. **The sources are what the network serves**
+  — probe them live; pin every digest; stage → verify → smoke → rename.
+  **The setup lives in the daemon binary** (`zbotd --setup`; the CLI
+  spawns it). **The budget is a living constraint** (parallelism IS the
+  budget; real-driver tests gated by `ALAYA_DRIVER=ladybug`).
+- **The name is Alaya.** Each rename is a full change with two-generation
+  seams (rule 5.7's explicit list). **A meta table rename runs BEFORE
+  anything reads meta** (`legacy_meta_test.go` locks the order). **Prove
+  a data migration on a COPY of the real database** — now: clone the
+  supplied copy, never migrate it in place. **The daemon has no lock** —
+  stop every daemon before the first start of a renamed build.
+- **A `tea.Cmd` never touches the `Model`**; never `tea.NewProgram` in a
+  unit test; a package-level `TestMain` that exits 0 runs ZERO tests and
+  prints `ok` — gate per test. **A fixture user `t.Cleanup`s its stop.**
+- **The budget gate is a WARM-run budget** without `-race`; warm the
+  suite once before judging; never raise the line on a cold reading.
+- **The fixture recipe for a throwaway daemon**
+  (`internal/apiconformance/daemon.go`): `CGO_ENABLED=1`; `<home>/config.yaml`
+  STRICT (`engine: eino`); the embedded core loads its official `fts`
+  extension from `~/.lbdb/extension/…` (seed a fake `HOME` from it;
+  `task setup:alaya`); start from `backend/`; the tokenizer cache follows
+  `HOME`; stop = cancel → SIGTERM → wait → SIGKILL.
+- **A FOREGROUND child shares your process group**; `exec.CommandContext`
+  cancels with SIGKILL; `case <-ch:` on an `error` channel is a discard.
+  **A detached-start test registers its reaper BEFORE any `Fatal`**; a
+  test binary is the stand-in for a daemon that exits at once.
+- **Run `task verify` with the stack STOPPED** — kill with the bracket
+  pattern `pgrep -f "[a]ir -c|[t]mp/air/zbotd|[v]ite.js"` in a command of
+  its own (a kill loop in a compound command killed its own shell, exit
+  143); a concurrent Playwright run starves verify of inotify handles.
+- **`scripts/backend-gates.sh` calls bare `task`** — `PATH="$HOME/go/bin:$PATH"`;
+  every backend task needs `dir: backend`; `go build ./cmd/x/` without
+  `-o` drops a binary in the cwd. **errcheck's `check-blank` flags `_, _ =
+  f()`**; errorlint wants `%w`. **Goroutine suites run under `-race`.**
+- **Rule 5.5b matches the import TOKEN**; rule 5.7 flags the retired
+  names ANYWHERE outside the seam files — including a test's legacy
+  table name and a signoff quoting the operator's seed heading: put
+  legacy-named fixtures in the seam file and paraphrase.
 - **The generated client's `…WithResponse` variant of a stream does
-  `io.ReadAll`** — streams use the raw `Client` method + `sse.Stream`,
-  with the status AND content type checked BEFORE decoding (both streams);
-  a stream's terminal error goes to an `errs` channel. The streaming chat
-  send shares `/api/chat/send` (selected by `Accept: text/event-stream`).
-  The events stream: replay → ONE `replay_done` control frame (own SSE
-  event name) → live; seam repeats dedupe by frame id (a stated client
-  obligation). `sse.Stream`'s contract: the CALLER closes the body via
-  cancel; `errs` carries ≤1 terminal error, closed before `out`.
-- **Two-sided coverage is per `clients:`**; the manifest is JSON.
-  **Spec deltas assert only what the handler does.**
-- `openspec validate <name> --strict` takes the name positionally;
-  requirement text ≤ 500 chars. Reviewers are read-only with NO shell:
-  diffs to `/tmp/*.diff` (regenerate after the last edit; untracked files
-  need `git add -N`), SUPPLY the command output they ask for. Expect a G1
-  (plan) and a G2 (DoD) round; **a python heredoc edit with `assert
-  count==1` per pair skips the WHOLE file's edit when one anchor misses —
-  re-check which files applied.**
-- Frontend: three-tier colours; `node --test` needs `.ts` extensions in
-  unit-tested modules' own imports. **Stage explicitly** — never `git add
-  -A`. Push when the operator says.
+  `io.ReadAll`** — streams use the raw `Client` + `sse.Stream`.
+  **Two-sided coverage is per `clients:`.** **Spec deltas assert only what
+  the handler does.**
+- `openspec validate <name> --strict` is positional; requirement text ≤
+  500 chars (move the code lists into scenarios). Reviewers are read-only
+  with NO shell: diffs to `/tmp/*.diff`, SUPPLY the command output they
+  ask for. **Stage explicitly** — never `git add -A`; **`git checkout --
+  file` on an UNSTAGED edit discards it** (it ate a Playwright spec once).
+  Push when the operator says.
 
 ## 5. Key files
 
 ```
-openspec/changes/archive/2026-11-29-memory-recall-embeddings/{proposal,design,tasks,findings,signoff}.md + specs/{api-contract,alaya-recall,cli,settings-shell}/spec.md
-backend/alaya/{model.go (artifactFiles, ArtifactComplete, FetchModel — staged/verified/smoked/moved; modelSources: HF paths + sha256),ort.go (NuGet source, two pinned digests, UseORTLibrary, FetchORT),embed.go (NewFastEmbedder, the worker: drain, poison fallback, Close handshake),store.go,recallpipe.go (mmr: normalized fused relevance),AGENTS.md}
-backend/alaya/internal/ladybug/{memory_store.go (VectorSearch: ORDER BY distance + sort; CountRecordsLackingEmbeddings),db.go (asFloat: float32),vector_index_test.go (gated),legacy_meta.go,AGENTS.md}
-backend/alaya/internal/recalleval/{recalleval.go (RealModeEnv opt-in; one real embedder per process),recalleval_test.go,fixtures.yaml (vector_cases, floors),AGENTS.md}
-backend/cmd/zbotd/{setup.go (--setup),embedding.go (the gate, memoryStatusProvider),main.go,AGENTS.md}; backend/cmd/zbot/{setup.go (spawns zbotd --setup; setupOptsFrom),lifecycle.go (memoryLine),AGENTS.md}
-backend/internal/server/server.go (MemoryStatus, SetMemoryStatus, GetHealth); backend/internal/mcpclient/mcpclient.go (StragglerGrace)
-frontend/src/features/settings/advanced/{EmbeddingsCard.svelte,Advanced.svelte}; frontend/src/shared/api/client.ts (getHealth); frontend/tests/semantic-recall.spec.ts
-contracts/openapi.yaml (0.3.0: Health.memory); contracts/conformance-scenarios.json (17 scenarios / 3 gaps); Taskfile.yml (setup:alaya → go run ./cmd/zbotd --setup; test:alaya:recall; test:alaya:recall:real)
-scripts/backend-gates.sh (rule 5.7; grandfather numbers); docs/development/{cli.md (Semantic recall section),go-rules.md}
-openspec/specs/{alaya,alaya-binding,alaya-contracts,alaya-distillation,alaya-recall,alaya-tools}/spec.md; docs/product/product-context.md
-openspec/changes/archive/2026-11-29-{rename-khosha-alaya,rename-chitta-khosha,tui-observe}/; openspec/changes/archive/2026-11-28-{contract-parity,daemon-parity-2,web-replay-parity,cli-foundation,cli-lifecycle,rail-peek,client-conformance}/
-~/.zbot/data/cache/{onnxruntime/1.16.1/linux-amd64/libonnxruntime.so.1.16.1, fastembed/fast-bge-small-en-v1.5/}   # the operator's provisioned home
+openspec/changes/archive/2026-11-30-knowledge-ontology/{proposal,design,tasks,findings (G1, G2, G2b–G2f tables),signoff}.md + specs/{alaya-distillation,api-contract}/spec.md + research-prior-art.md, research-design-draft.md
+backend/alaya/{ontology.go (DecideOntologyType, checkAcceptableLocked, typeRefs),ontology_proposals.go (evaluateProposal, the cap, the sticky accepted_limit row),apply.go (prepareDistillationLocked, omittedIDs, dropOmittedMentions, affectedIDs, emitOutcome, proposalAccount, cappedProposals),kg.go (UpsertEntity resolves the reference first),store.go (the driver interface incl. Distilled/DistilledLocked/UpsertEntity),fake_apply.go (COW snapshot, bumpEntityLocked),fake_ontology.go (proposalLess),AGENTS.md}
+backend/alaya/internal/ladybug/{db.go (initSchema: effectiveVersionAtOpen → refuse → rename/carry → versionAtOpen → DDL → v5 step),legacy_meta.go,ontology_store.go (seed, legacy registration, resolveOntologyTypeLocked),ontology_write.go (proposals, markers),apply_store.go (the transaction; id-first upsertEntityLocked),kg_store.go,AGENTS.md}
+backend/internal/typeref/{typeref.go,typeref_test.go,AGENTS.md}   # THE resolver rule
+backend/internal/domain/{ontology.go,distillation.go,memory.go (EntityUpsert.ID)}; backend/distiller/{distiller.go (logBatch),extract.go (no slicing),prompt.go,governance_test.go,testdata/ontology-governance.json,AGENTS.md}
+backend/internal/server/{knowledge_handlers.go,knowledge_test.go (the 403 and the typed 409s through the generated client)}; backend/internal/apiconformance/scenarios.go (scenarioKnowledgeTypes)
+contracts/openapi.yaml (0.4.0: knowledge types, six conflict codes, the 403); contracts/conformance-scenarios.json (18 scenarios / 3 gaps)
+frontend/src/features/settings/advanced/KnowledgeTypesCard.svelte; frontend/src/shared/api/client.ts (decideKnowledgeType: the validated discriminated result); frontend/tests/knowledge-types.spec.ts (5 tests)
+docs/development/cli.md (The knowledge ontology); docs/architecture/memory-graph-ladybugdb.md
+openspec/specs/{alaya,alaya-binding,alaya-contracts,alaya-distillation,alaya-recall,alaya-tools}/spec.md
+openspec/changes/archive/2026-11-29-{memory-recall-embeddings,rename-khosha-alaya,rename-chitta-khosha,tui-observe}/; openspec/changes/archive/2026-11-28-{contract-parity,daemon-parity-2,web-replay-parity,cli-foundation,cli-lifecycle,rail-peek,client-conformance}/
+~/.zbot/data/alaya   # the operator's graph: 1,172 records / 83 entities / 69 relationships / 110 contributions; at the INTERMEDIATE v5 shape until the final daemon's first start
+~/.zbot/data/cache/{onnxruntime/1.16.1/linux-amd64/libonnxruntime.so.1.16.1, fastembed/fast-bge-small-en-v1.5/}
 ```
 
 ## 6. Starter prompt (paste into the new session)
 
 ```
 Read docs/SESSION-HANDOFF.md first — it has everything from the last
-session: SEMANTIC RECALL IS ON (zbot daemon setup provisions the ONNX
-runtime (NuGet) and bge-small-en-v1.5 (Hugging Face) under the home, both
-digest-pinned; the daemon's gate attaches the producer only when the
-pipeline is proven; health/daemon status/Settings → Advanced show the
-state with closed reason codes; the worker drains and survives poison
-records; three lane defects fixed — the vector index ranked by insertion,
-MMR swamped the fused relevance, FLOAT[] read back as zeros — so the real
-model scores the paraphrase fixtures nDCG@10 0.938), after the two
-renames (the capability is Alaya), the TUI and the three parity changes;
-the queue is EMPTY; the binding decisions, the open items, the house
-rules (a lane that runs is not a lane that ranks; real mode is opt-in by
-the task; the sources are what the network serves — probe them live; the
-setup lives in the daemon binary; never close the model under a live
-recall; the budget is a living constraint), the file map.
+session: THE ONTOLOGY IS DATA (knowledge-ontology shipped after six
+review rounds: an OntologyType registry in the alaya database, the
+distiller proposes and votes types into it, one transaction per session,
+contract 0.4.0 with the knowledge types surface and the Settings card;
+semantic recall is on; the capability is Alaya); the queue is EMPTY; the
+binding decisions (D-O1–D-O12 taken), the open items, the house rules
+(review rounds converge — budget for them; "fixed" is a claim until a
+test fails without the fix; a migration answers two questions — refuse
+the highest marker, follow the surviving one; hash every field and
+assert the digest is mutation-sensitive; one rule, one place; a cap at
+one boundary counted structurally; the contract carries every behaviour
+the handler has), the file map.
+
+First: restart the dev stack (separate command from any kill); its first
+daemon start repairs the operator's registry tables (proven on a clone).
 
 Two things are mine to decide, do not do them for me: (1) the tracked
-backend/zbotd is three wire kinds old — rebuild and commit once, or drop
-the artifact; (2) the next change. The candidate is slice 2 of the
-memory-recall plan (§2): knowledge-ontology — a dynamic ontology +
-taxonomy registry (entity AND relationship types with definition,
-aliases, parent) auto-grown by the distiller — then distill-relations.
-Propose it (openspec propose, G1 → apply → G2 → verify) on my word.
-Decisions D-MR1–D-MR3 and D-E1–D-E8 are taken; slice 2's are not.
+backend/zbotd is four wire kinds old — rebuild and commit once, or drop
+the artifact; (2) the next change. The candidate is slice 3 of the
+memory-recall plan (§2): distill-relations — relationship types proposed
+and gated by the registry, relationships with confidence + evidence +
+properties, alias-aware endpoints, Mentions written, rename, traversal.
+Propose it (openspec propose, G1 → apply → G2 → confirmation rounds →
+verify) on my word. Decisions D-O1–D-O12 are taken; slice 3's are not.
 
 Decisions already taken (D-U…, D-T…, D-P…, D-R…, D-C…, D-L…, D-M…,
-D-G…, D-N…, D-W…, D-T1–T6, D-K1–K8, D-A1–A8, D-MR1–3, D-E1–8) are not
-re-asked. Watch the budget gate: 28.7–28.9 s of 32 warm now; never raise
-the line; 33 s is my call. Stage files explicitly — never `git add -A`.
-Push only when I say (67 commits are waiting).
+D-G…, D-N…, D-W…, D-T1–T6, D-K1–K8, D-A1–A8, D-MR1–3, D-E1–8,
+D-O1–O12) are not re-asked. Watch the budget gate: 28.9–29.3 s of 32
+warm; never raise the line; 33 s is my call. Stage files explicitly —
+never `git add -A`. Push only when I say (84 commits are waiting).
 ```

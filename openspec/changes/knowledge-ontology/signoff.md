@@ -64,6 +64,9 @@
   precise types/affected ids on secondary reads; clean code + honest
   docs/checkboxes (the legacy definition now promises only what the
   service does — and the service accepts a retired name).
+- G2f (final, on the G2e fold-in, gpt-6.2-sol): **ready for sign-off**
+  — no P0/P1; 3 non-blocking P2s folded (the resolver test's two missed
+  regressions, the comparator's timestamp precedence, stale helper names).
 - G2e (confirmation on the G2d fold-in, gpt-6.2-sol): **ready for
   sign-off** — no P0/P1; 4 P2s folded (the resolver's rule shared from
   `internal/typeref`; the collision scan over the whole accepted set; the
@@ -92,7 +95,7 @@
 - `CONTRACT_CHANGE=1 task verify` **exit 0** after the final edit (stack
   stopped): gates OK (1.1, 5.3, 5.5, 5.7), codegen zero drift (the 403 and
   the two acceptance codes in both clients), lint 0, `go test -race
-  ./...` green, budget **29.1 s of 32**, conformance green (incl.
+  ./...` green, budget **28.7 s of 32** (the final edit), conformance green (incl.
   `knowledge.types` on both clients), svelte-check 0 errors, Playwright
   **187**, the frontend build.
 - `task test:alaya:ladybug`: green (alaya 125 s, ladybug 13 s under

@@ -506,9 +506,9 @@ func TestProposalOrderIsTotal(t *testing.T) {
 	if !proposalLess(y, x) || proposalLess(x, y) {
 		t.Fatal("an equal stamp orders by session id")
 	}
-	x.CreatedAt = time.Unix(1, 0).UTC()
-	if !proposalLess(y, x) || proposalLess(x, y) {
-		t.Fatal("an earlier stamp orders first")
+	x.CreatedAt, y.CreatedAt = time.Unix(0, 0).UTC(), time.Unix(1, 0).UTC() // the earlier one now has the LARGER session id
+	if !proposalLess(x, y) || proposalLess(y, x) {
+		t.Fatal("an earlier stamp orders first, whatever the session ids")
 	}
 }
 
