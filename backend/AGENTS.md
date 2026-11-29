@@ -113,10 +113,16 @@ the UI** is a contract gap: fix the contract (an `openspec` change to
 `contracts/openapi.yaml` — a state-snapshot field or an event), never copy
 the derivation. Precedent: `SessionState.intent_analysis_event` moved the
 analysis-chip ordering into the contract after a reviewer chain kept
-finding races. Known first inputs for the CLI change's conformance suite
-(every adapter passes the same scenarios through its own transport):
-`frontend/src/shared/api/client.ts`'s `MutationFailure` and
-`ModelsFailureReason = … | "unknown" | "daemon"`.
+finding races. The conformance suite's manifest
+(`contracts/conformance-scenarios.json`) lists the open gaps; CLOSED by
+`contract-parity`, as the rule's worked examples: the warden marker
+(`is_warden` is a field — clients tested the id), the sessions cursor
+(pass `next_cursor` through — clients built `page*100`), the events 404
+(a stream was opened for an unknown session), the sync send's 502 (typed
+now; the contract called it the wrong schema). Still open: the daemon-side
+gaps (`daemon.home-flag`, `daemon.extension-discovery`, `daemon.shutdown`,
+`tokenizer.cache-location`) and the web replay gaps (`events.replay-marker`, `events.seam-dedupe`,
+`analysis.precedence`, `transcript.tail`, `provider.mutation-codes`).
 
 ## Testing Rule
 

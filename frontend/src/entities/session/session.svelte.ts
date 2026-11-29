@@ -92,7 +92,7 @@ export function createSessions() {
       g.wardBots.push({
         ward: name,
         title: meta?.title ?? name,
-        sessions: bound.map((s) => ({ session: s, isWarden: s.id === `ward-${name}` })),
+        sessions: bound.map((s) => ({ session: s, isWarden: s.is_warden })),
         latestId: bound[0]?.id ?? '',
       });
     }
@@ -174,12 +174,17 @@ export function createSessions() {
   async function loadRoster() {
     let all: SessionView[] | null = null;
     // Page the roster until complete (bounded: 5 pages x 100 — beyond
-    // that the cap holds and a "show all" control lands later).
+    // that the cap holds and a "show all" control lands later). The
+    // cursor is the server's `next_cursor`, passed through — never
+    // constructed here (contract-parity); a truncated page without one
+    // ends the loop.
+    let cursor: string | undefined;
     for (let page = 0; page < 5; page++) {
-      const res = await listSessions(100, page > 0 ? String(page * 100) : undefined);
+      const res = await listSessions(100, cursor);
       if (!res.ok) break;
       all = page === 0 ? res.sessions : [...(all ?? []), ...res.sessions];
-      if (!res.truncated) break;
+      if (!res.truncated || !res.nextCursor) break;
+      cursor = res.nextCursor;
     }
     if (all !== null) {
       sessions = all;
@@ -206,6 +211,7 @@ export function createSessions() {
           id: 'default',
           type: 'chat',
           status: 'created',
+          is_warden: false,
           updated_at: new Date().toISOString(),
         },
         ...sessions,

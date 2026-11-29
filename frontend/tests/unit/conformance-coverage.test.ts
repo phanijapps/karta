@@ -53,5 +53,5 @@ test('every @scenario tag names a manifest id', () => {
 test('cli-only scenarios are exactly the ones the web client cannot exercise', () => {
   const cliOnly = manifest.scenarios.filter((s) => !s.clients.includes('web')).map((s) => s.id).sort();
   // The web client never calls these endpoints (shared/api/client.ts): a tag would be unattainable.
-  assert.deepEqual(cliOnly, ['chat.send.provider-failure', 'health', 'sessions.get', 'transcript.paging']);
+  assert.deepEqual(cliOnly, ['chat.send.provider-failure', 'events.unknown-session', 'health', 'sessions.cursor', 'sessions.get', 'transcript.paging']);
 });

@@ -504,7 +504,7 @@
         <FolderOpen size={14} aria-hidden="true" />
         <span>{ward}</span>
         <span class="muted">· research</span>
-        {#if sessions.activeId.startsWith('ward-')}
+        {#if sessions.active?.is_warden}
           <span class="muted ward-note">· the warden always lives here</span>
         {:else}
           <button type="button" class="leave-ward" aria-label={`Leave ward ${ward}`} onclick={() => void leaveWard()}>Leave</button>

@@ -34,6 +34,16 @@
       ]
     },
     {
+      "id": "sessions.cursor",
+      "title": "The sessions cursor is next_cursor passed through (pages to the end); non-numeric, negative or 32-bit-overflow cursors are 400 invalid_request",
+      "endpoints": [
+        "GET /api/sessions"
+      ],
+      "clients": [
+        "cli"
+      ]
+    },
+    {
       "id": "sessions.create",
       "title": "POST /api/sessions creates a shell session and answers 201 with it",
       "endpoints": [
@@ -52,6 +62,19 @@
       ],
       "clients": [
         "cli"
+      ]
+    },
+    {
+      "id": "session.warden-marker",
+      "title": "Session representations carry is_warden — true for a ward's warden (list, detail, state), false for every other session",
+      "endpoints": [
+        "GET /api/sessions",
+        "GET /api/sessions/{sessionId}",
+        "GET /api/sessions/{sessionId}/state"
+      ],
+      "clients": [
+        "cli",
+        "web"
       ]
     },
     {
@@ -111,9 +134,9 @@
     },
     {
       "id": "chat.send.provider-failure",
-      "title": "POST /api/chat/send without a provider answers 502 — a ChatExchange body the contract calls ProviderFailure (see gap chat.send.502-shape); the web client never calls the sync endpoint",
+      "title": "POST /api/chat/messages (sync send) without a provider answers 502 as ChatExchangeFailure — the exchange with error present; a generated client decodes code and reason typed",
       "endpoints": [
-        "POST /api/chat/send"
+        "POST /api/chat/messages"
       ],
       "clients": [
         "cli"
@@ -121,7 +144,7 @@
     },
     {
       "id": "chat.stream.provider-failure",
-      "title": "POST /api/chat/stream without a provider answers 200 text/event-stream whose terminal chat_exchange frame carries the failure as error",
+      "title": "POST /api/chat/send (Accept: text/event-stream) without a provider answers 200 text/event-stream whose terminal chat_exchange frame carries the failure as error",
       "endpoints": [
         "POST /api/chat/send (Accept: text/event-stream)"
       ],
@@ -132,7 +155,7 @@
     },
     {
       "id": "events.opens",
-      "title": "GET /api/sessions/{id}/events opens a text/event-stream and stays open until cancelled",
+      "title": "GET /api/sessions/{id}/events opens a text/event-stream and stays open until cancelled (the scenario creates its own session)",
       "endpoints": [
         "GET /api/sessions/{sessionId}/events"
       ],
@@ -140,27 +163,27 @@
         "cli",
         "web"
       ]
+    },
+    {
+      "id": "events.unknown-session",
+      "title": "GET /api/sessions/{id}/events for an unknown id answers 404 not_found before any stream header",
+      "endpoints": [
+        "GET /api/sessions/{sessionId}/events"
+      ],
+      "clients": [
+        "cli"
+      ]
     }
   ],
   "gaps": [
-    {
-      "id": "chat.send.502-shape",
-      "derived": "The sync chat send answers 502 with a ChatExchange body (internal/server/chat_handlers.go:76-85) while the contract declares 502 -> ProviderFailure; generated clients decode empty Code/Reason.",
-      "fix": "openapi.yaml: 502 -> ChatExchange with error required (CONTRACT_CHANGE=1)."
-    },
     {
       "id": "provider.mutation-codes",
       "derived": "The web client casts the daemon's free-string Error.code into a MutationFailure union (frontend/src/shared/api/client.ts:19-31, 170-176); the codes are emitted by providers_handlers.go:162-169 and appear in no contract.",
       "fix": "An ErrorCode enum (or per-endpoint code unions) in the contract so generated clients type them."
     },
     {
-      "id": "session.warden-marker",
-      "derived": "Clients mark the warden by id convention: id === 'ward-' + name (entities/session/session.svelte.ts:95); the daemon mints it (store/sessions.go:31); Session has no role field.",
-      "fix": "Session.role (or is_warden) on the contract."
-    },
-    {
       "id": "events.seam-dedupe",
-      "derived": "The events stream subscribes before replay (engine_handlers.go:349-351), so a frame persisted during replay can arrive twice; the web client drops repeats by id (shared/sse/timeline.svelte.ts:89).",
+      "derived": "The events stream subscribes before replay (events_handlers.go:40-41), so a frame persisted during replay can arrive twice; the web client drops repeats by id (shared/sse/timeline.svelte.ts:89).",
       "fix": "The server suppresses live frames already replayed, or the contract states the client obligation."
     },
     {
@@ -177,16 +200,6 @@
       "id": "transcript.tail",
       "derived": "GET /api/chat/messages is forward-only; 'the last page' means looping until truncated is false (>=2 requests past 500 rows).",
       "fix": "before_seq / last, or latest_seq on SessionState."
-    },
-    {
-      "id": "sessions.cursor",
-      "derived": "The contract calls the sessions cursor 'opaque' (openapi.yaml:1247-1255); the server requires a decimal offset (engine_handlers.go:147-154) and the web client synthesizes page*100 (session.svelte.ts:179).",
-      "fix": "Document it as an offset, or make it opaque (next_cursor is already emitted)."
-    },
-    {
-      "id": "events.unknown-session",
-      "derived": "The events endpoint declares 404 for an unknown session (openapi.yaml:1445-1446) but opens a 200 empty stream (engine_handlers.go:334-358).",
-      "fix": "The handler answers 404."
     },
     {
       "id": "daemon.shutdown",

@@ -5,6 +5,7 @@ package store
 
 import (
 	"fmt"
+	"strings"
 )
 
 // SetSessionTitleIfUntitled names a session only when it has no title
@@ -21,6 +22,12 @@ func (s *Store) SetSessionTitleIfUntitled(sessionID, title string) (bool, error)
 	}
 	return n > 0, nil
 }
+
+// IsWardenID reports whether a session id is a ward's persistent warden —
+// the mint's exact inverse (EnsureWardenSession below). By PREFIX, not by
+// the row's ward: LeaveWard can clear a warden's binding, and the role
+// must not flip under it. The one owner of the convention (contract-parity).
+func IsWardenID(id string) bool { return strings.HasPrefix(id, "ward-") }
 
 // EnsureWardenSession ensures the ward's persistent home session
 // exists (id ward-<name>, type research, ward-bound) and returns its

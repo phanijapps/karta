@@ -1510,6 +1510,15 @@ type ChatExchange struct {
 	Messages []ChatMessage `json:"messages"`
 }
 
+// ChatExchangeFailure defines model for ChatExchangeFailure.
+type ChatExchangeFailure struct {
+	EndCursor int           `json:"end_cursor"`
+	Error     ProviderError `json:"error"`
+
+	// Messages Every row this exchange appended, in order.
+	Messages []ChatMessage `json:"messages"`
+}
+
 // ChatMessage defines model for ChatMessage.
 type ChatMessage struct {
 	// Agent The acting agent — `root` for root and chat rows (rows that predate attribution arrive as `root` too), the delegated sub-agent's name for a child's rows.
@@ -2284,6 +2293,9 @@ type Session struct {
 	CreatedAt time.Time `json:"created_at"`
 	Id        Id        `json:"id"`
 
+	// IsWarden True for a ward's persistent warden session. A field, not an identifier convention (contract-parity).
+	IsWarden bool `json:"is_warden"`
+
 	// Run The session's live run state — `running` when an engine run is executing, absent when idle.
 	Run    *SessionRun   `json:"run,omitempty"`
 	Status SessionStatus `json:"status"`
@@ -2352,6 +2364,9 @@ type SessionStatus string
 type SessionSummary struct {
 	Agent *string `json:"agent,omitempty"`
 	Id    Id      `json:"id"`
+
+	// IsWarden True for a ward's persistent warden session. A field, not an identifier convention (contract-parity).
+	IsWarden bool `json:"is_warden"`
 
 	// Run The session's live run state — `running` when an engine run is executing (the sidebar's working badge), absent when idle.
 	Run    *SessionSummaryRun `json:"run,omitempty"`
@@ -2789,7 +2804,11 @@ type ListSessionsParams struct {
 	// Limit Maximum number of sessions to return (1-200).
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Cursor Opaque pagination cursor from a previous truncated response.
+	// Cursor The `next_cursor` of a previous truncated response, passed
+	// through unchanged — never constructed by a client. Opaque to
+	// clients (today the server reads it as a decimal offset; a cursor
+	// it cannot read is a typed 400). Paging stops when a truncated
+	// page carries no `next_cursor`.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
@@ -3593,7 +3612,10 @@ type ClientInterface interface {
 	//
 	// Server-Sent Events stream of timeline events for one session. Each
 	// SSE `data:` line carries one TimelineEvent as JSON. Replay of
-	// already-persisted events precedes live streaming.
+	// already-persisted events precedes live streaming. A session the
+	// store does not hold is 404 `not_found` BEFORE any stream header is
+	// written (the same existence check as the detail endpoint) — a
+	// stream is never opened for an unknown session.
 	//
 	// Corresponds with GET /api/sessions/{sessionId}/events (the `StreamSessionEvents` operationId).
 	StreamSessionEvents(ctx context.Context, sessionId SessionId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -4970,7 +4992,10 @@ func (c *Client) ContinueSession(ctx context.Context, sessionId string, body Con
 //
 // Server-Sent Events stream of timeline events for one session. Each
 // SSE `data:` line carries one TimelineEvent as JSON. Replay of
-// already-persisted events precedes live streaming.
+// already-persisted events precedes live streaming. A session the
+// store does not hold is 404 `not_found` BEFORE any stream header is
+// written (the same existence check as the detail endpoint) — a
+// stream is never opened for an unknown session.
 //
 // Corresponds with GET /api/sessions/{sessionId}/events (the `StreamSessionEvents` operationId).
 func (c *Client) StreamSessionEvents(ctx context.Context, sessionId SessionId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -8345,7 +8370,10 @@ type ClientWithResponsesInterface interface {
 	//
 	// Server-Sent Events stream of timeline events for one session. Each
 	// SSE `data:` line carries one TimelineEvent as JSON. Replay of
-	// already-persisted events precedes live streaming.
+	// already-persisted events precedes live streaming. A session the
+	// store does not hold is 404 `not_found` BEFORE any stream header is
+	// written (the same existence check as the detail endpoint) — a
+	// stream is never opened for an unknown session.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -8865,7 +8893,7 @@ type SendChatMessageResponse struct {
 	// JSON409 the response for an HTTP 409 `application/json` response
 	JSON409 *Error
 	// JSON502 the response for an HTTP 502 `application/json` response
-	JSON502 *ProviderFailure
+	JSON502 *ChatExchangeFailure
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -8889,7 +8917,7 @@ func (r SendChatMessageResponse) GetJSON409() *Error {
 }
 
 // GetJSON502 returns the response for an HTTP 502 `application/json` response
-func (r SendChatMessageResponse) GetJSON502() *ProviderFailure {
+func (r SendChatMessageResponse) GetJSON502() *ChatExchangeFailure {
 	return r.JSON502
 }
 
@@ -12501,7 +12529,10 @@ func (c *ClientWithResponses) ContinueSessionWithResponse(ctx context.Context, s
 //
 // Server-Sent Events stream of timeline events for one session. Each
 // SSE `data:` line carries one TimelineEvent as JSON. Replay of
-// already-persisted events precedes live streaming.
+// already-persisted events precedes live streaming. A session the
+// store does not hold is 404 `not_found` BEFORE any stream header is
+// written (the same existence check as the detail endpoint) — a
+// stream is never opened for an unknown session.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -13189,7 +13220,7 @@ func ParseSendChatMessageResponse(rsp *http.Response) (*SendChatMessageResponse,
 		response.JSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
-		var dest ProviderFailure
+		var dest ChatExchangeFailure
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

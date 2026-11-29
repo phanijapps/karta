@@ -346,7 +346,7 @@ test('the draft clears the instant a send starts (not on completion)', async ({ 
   await expect(input).toHaveValue('');
 });
 
-test('unique ward rows: expand + latest selected; empty wards ensure their warden', async ({ page }) => {
+test('unique ward rows: expand + latest selected; empty wards ensure their warden @scenario:session.warden-marker', async ({ page }) => {
   await mockBase(page);
   // Two wards: stock-analysis (one bound session r-stock) and
   // empty-ward (no sessions — selecting it must ENSURE the warden).
@@ -367,7 +367,7 @@ test('unique ward rows: expand + latest selected; empty wards ensure their warde
       { id: 'r-stock', type: 'research', status: 'completed', ward: 'stock-analysis', updated_at: NOW },
     ];
     if (ensured > 0) {
-      sessions.push({ id: 'ward-empty-ward', type: 'research', status: 'created', ward: 'empty-ward', updated_at: NOW });
+      sessions.push({ id: 'ward-empty-ward', type: 'research', status: 'created', ward: 'empty-ward', is_warden: true, updated_at: NOW });
     }
     return route.fulfill({
       status: 200, contentType: 'application/json',
@@ -379,7 +379,7 @@ test('unique ward rows: expand + latest selected; empty wards ensure their warde
     ensured++;
     return route.fulfill({
       status: 201, contentType: 'application/json',
-      body: JSON.stringify({ id: 'ward-empty-ward', type: 'research', status: 'created', ward: 'empty-ward', created_at: NOW, updated_at: NOW }),
+      body: JSON.stringify({ id: 'ward-empty-ward', type: 'research', status: 'created', ward: 'empty-ward', is_warden: true, created_at: NOW, updated_at: NOW }),
     });
   });
   await mockTranscripts(page);

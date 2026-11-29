@@ -1,7 +1,7 @@
 # Design
 
-> Planning artifact. Decisions D-G1–D-G6 are RECOMMENDED; the operator
-> takes them before apply, then they are recorded here as taken.
+> Planning artifact. Decisions D-G1–D-G6 were RECOMMENDED and are TAKEN as
+> recommended (operator, 2026-11-29: "go finish the queues").
 
 ## Context (measured — file:line)
 
@@ -35,14 +35,15 @@ shrinks. **Non-Goals:** the daemon-side and web-replay gaps (their own
 changes); changing how the server reads the cursor (clients no longer
 care); the streaming send's shape.
 
-## Decisions — RECOMMENDED (operator to take)
+## Decisions — all taken as recommended (operator, 2026-11-29: "go finish the queues")
 
 - **D-G1 Scope:** the four contract-side gaps + the manifest corrections.
   The remaining nine split by where they live: `daemon-parity-2`
   (`daemon.home-flag`: thread the resolved home into `server.New`;
   `daemon.extension-discovery`: a `chitta.extension_dir` key;
   `daemon.shutdown`: an admin endpoint — a security call for the
-  operator) and `web-replay-parity` (the five replay/analysis/transcript
+  operator; `tokenizer.cache-location`: redirect under the home's data
+  dir, or record the derived cache in rule 1) and `web-replay-parity` (the five replay/analysis/transcript
   gaps — the web client's replay logic).
 - **D-G2 The 502 shape:** a STANDALONE `ChatExchangeFailure` schema
   (`type: object`, `additionalProperties: false`, `required: [messages,

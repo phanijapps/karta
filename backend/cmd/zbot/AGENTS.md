@@ -49,6 +49,6 @@ here).
   command: foreground graceful stop with the reaped status, detached +
   status + the home reaching every file, the fresh home on the default
   bind, the refusal of a second daemon).
-- Known gap this CLI lives with: `watch <unknown-id>` opens an empty
-  stream like a quiet session (`events.unknown-session` in
-  `contracts/conformance-scenarios.json`); it says so after 2 s.
+- An unknown id is the typed `404 not_found` BEFORE any stream
+  (contract-parity closed `events.unknown-session`); `watch`'s 2 s hint is
+  for a genuinely quiet session.

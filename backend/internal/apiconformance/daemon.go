@@ -254,6 +254,9 @@ func (d *Daemon) Address() string { return d.address }
 // Home is the throwaway ZBOT_HOME.
 func (d *Daemon) Home() string { return d.home }
 
+// VaultRoot is the throwaway ward vault (a ward is a directory under it).
+func (d *Daemon) VaultRoot() string { return filepath.Join(d.root, "vault") }
+
 // track registers a stream's cancel so Stop can end it before SIGTERM
 // (http.Server.Shutdown does not cancel request contexts).
 func (d *Daemon) track(cancel context.CancelFunc) {

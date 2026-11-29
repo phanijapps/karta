@@ -1507,6 +1507,15 @@ type ChatExchange struct {
 	Messages []ChatMessage `json:"messages"`
 }
 
+// ChatExchangeFailure defines model for ChatExchangeFailure.
+type ChatExchangeFailure struct {
+	EndCursor int           `json:"end_cursor"`
+	Error     ProviderError `json:"error"`
+
+	// Messages Every row this exchange appended, in order.
+	Messages []ChatMessage `json:"messages"`
+}
+
 // ChatMessage defines model for ChatMessage.
 type ChatMessage struct {
 	// Agent The acting agent — `root` for root and chat rows (rows that predate attribution arrive as `root` too), the delegated sub-agent's name for a child's rows.
@@ -2281,6 +2290,9 @@ type Session struct {
 	CreatedAt time.Time `json:"created_at"`
 	Id        Id        `json:"id"`
 
+	// IsWarden True for a ward's persistent warden session. A field, not an identifier convention (contract-parity).
+	IsWarden bool `json:"is_warden"`
+
 	// Run The session's live run state — `running` when an engine run is executing, absent when idle.
 	Run    *SessionRun   `json:"run,omitempty"`
 	Status SessionStatus `json:"status"`
@@ -2349,6 +2361,9 @@ type SessionStatus string
 type SessionSummary struct {
 	Agent *string `json:"agent,omitempty"`
 	Id    Id      `json:"id"`
+
+	// IsWarden True for a ward's persistent warden session. A field, not an identifier convention (contract-parity).
+	IsWarden bool `json:"is_warden"`
 
 	// Run The session's live run state — `running` when an engine run is executing (the sidebar's working badge), absent when idle.
 	Run    *SessionSummaryRun `json:"run,omitempty"`
@@ -2786,7 +2801,11 @@ type ListSessionsParams struct {
 	// Limit Maximum number of sessions to return (1-200).
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Cursor Opaque pagination cursor from a previous truncated response.
+	// Cursor The `next_cursor` of a previous truncated response, passed
+	// through unchanged — never constructed by a client. Opaque to
+	// clients (today the server reads it as a decimal offset; a cursor
+	// it cannot read is a typed 400). Paging stops when a truncated
+	// page carries no `next_cursor`.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 

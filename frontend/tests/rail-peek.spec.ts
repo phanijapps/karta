@@ -67,8 +67,8 @@ async function mockAll(page: Page, opts: { emptyWard?: boolean; fillers?: number
   await page.route((url) => url.pathname === '/api/wards/empty-ward/warden', (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
     ensured++;
-    roster.push({ id: 'ward-empty-ward', type: 'research', status: 'created', ward: 'empty-ward', updated_at: NOW });
-    return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'ward-empty-ward', type: 'research', status: 'created', ward: 'empty-ward', created_at: NOW, updated_at: NOW }) });
+    roster.push({ id: 'ward-empty-ward', type: 'research', status: 'created', ward: 'empty-ward', is_warden: true, updated_at: NOW });
+    return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'ward-empty-ward', type: 'research', status: 'created', ward: 'empty-ward', is_warden: true, created_at: NOW, updated_at: NOW }) });
   });
   return { asked, ensuredCount: () => ensured };
 }

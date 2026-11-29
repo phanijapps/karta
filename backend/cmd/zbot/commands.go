@@ -152,18 +152,19 @@ func newSessionsWatchCmd(api apiProvider) *cobra.Command {
 				return err
 			}
 			defer cancel()
-			// The events endpoint opens an empty stream for an unknown id too
-			// (gap events.unknown-session): say so once if no frame arrives in
-			// 2 s. The hint goroutine exits on the first frame, the timer or
-			// the context, and the command waits for it before returning (a
-			// caller may read its writers the moment RunE returns).
+			// A genuinely quiet session (nothing to replay, no live run) says
+			// so once after 2 s; an unknown id is the typed 404 before any
+			// stream (contract-parity). The hint goroutine exits on the first
+			// frame, the timer or the context, and the command waits for it
+			// before returning (a caller may read its writers the moment
+			// RunE returns).
 			first := make(chan struct{}, 1)
 			hintDone := make(chan struct{})
 			go func() {
 				defer close(hintDone)
 				select {
 				case <-time.After(2 * time.Second):
-					if _, err := fmt.Fprintln(cmd.ErrOrStderr(), "(stream open, no events yet — an unknown id also opens an empty stream; Ctrl-C to stop)"); err != nil {
+					if _, err := fmt.Fprintln(cmd.ErrOrStderr(), "(stream open, no events yet — a quiet session; Ctrl-C to stop)"); err != nil {
 						return // the hint is best-effort
 					}
 				case <-first:

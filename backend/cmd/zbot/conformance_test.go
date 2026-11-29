@@ -49,6 +49,15 @@ func TestCommandsAgainstTheThrowawayDaemon(t *testing.T) {
 	d := apiconformance.StartDaemon(ctx, t)
 	t.Cleanup(func() { d.Stop(ctx) })
 
+	// An unknown id is the typed 404 before any stream (contract-parity).
+	wroot := NewRootCmd()
+	var wout, werr bytes.Buffer
+	wroot.SetOut(&wout)
+	wroot.SetErr(&werr)
+	wroot.SetArgs([]string{"--address", d.Address(), "sessions", "watch", "no-such-session"})
+	if err := wroot.Execute(); err == nil || !strings.Contains(err.Error(), "not_found") {
+		t.Fatalf("watch <unknown> must be the typed 404: %v", err)
+	}
 	// A session to show and watch, created through the typed client.
 	api, err := newGenAPI(d.Address())
 	if err != nil {

@@ -943,7 +943,10 @@ export interface paths {
          * Stream the session's Timeline Tree events over SSE
          * @description Server-Sent Events stream of timeline events for one session. Each
          *     SSE `data:` line carries one TimelineEvent as JSON. Replay of
-         *     already-persisted events precedes live streaming.
+         *     already-persisted events precedes live streaming. A session the
+         *     store does not hold is 404 `not_found` BEFORE any stream header is
+         *     written (the same existence check as the detail endpoint) — a
+         *     stream is never opened for an unknown session.
          */
         get: operations["streamSessionEvents"];
         put?: never;
@@ -1174,6 +1177,12 @@ export interface components {
             end_cursor: number;
             error?: components["schemas"]["ProviderError"];
         };
+        ChatExchangeFailure: {
+            /** @description Every row this exchange appended, in order. */
+            messages: components["schemas"]["ChatMessage"][];
+            end_cursor: number;
+            error: components["schemas"]["ProviderError"];
+        };
         ChatSync: {
             messages: components["schemas"]["ChatMessage"][];
             /** @description Last DELIVERED seq — pass back as after_seq. */
@@ -1205,6 +1214,8 @@ export interface components {
             title?: string;
             /** @description The sticky ward binding (research sessions; absent when the session is a shell or a chat session). */
             ward?: string;
+            /** @description True for a ward's persistent warden session. A field, not an identifier convention (contract-parity). */
+            is_warden: boolean;
             agent?: string;
             /**
              * @description The session's live run state — `running` when an engine run is executing, absent when idle.
@@ -1352,6 +1363,8 @@ export interface components {
             title?: string;
             /** @description The sticky ward binding, when the session is ward-bound. */
             ward?: string;
+            /** @description True for a ward's persistent warden session. A field, not an identifier convention (contract-parity). */
+            is_warden: boolean;
             agent?: string;
             /**
              * @description The session's live run state — `running` when an engine run is executing (the sidebar's working badge), absent when idle.
@@ -1988,6 +2001,15 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["ProviderError"];
+            };
+        };
+        /** @description The completion failed upstream; the body is the exchange itself (the persisted rows and cursor) with `error` present and typed — what the sync send returns (contract-parity). */
+        ChatExchangeFailure: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ChatExchangeFailure"];
             };
         };
         /** @description Missing or wrong bearer token (server.api_token). */
@@ -3134,7 +3156,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            502: components["responses"]["ProviderFailure"];
+            502: components["responses"]["ChatExchangeFailure"];
         };
     };
     clearChat: {
@@ -3324,7 +3346,13 @@ export interface operations {
             query?: {
                 /** @description Maximum number of sessions to return (1-200). */
                 limit?: number;
-                /** @description Opaque pagination cursor from a previous truncated response. */
+                /**
+                 * @description The `next_cursor` of a previous truncated response, passed
+                 *     through unchanged — never constructed by a client. Opaque to
+                 *     clients (today the server reads it as a decimal offset; a cursor
+                 *     it cannot read is a typed 400). Paging stops when a truncated
+                 *     page carries no `next_cursor`.
+                 */
                 cursor?: string;
             };
             header?: never;

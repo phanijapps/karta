@@ -79,6 +79,7 @@ func (s *Server) CreateGoal(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusCreated, apigen.Session{
 		Id: apigen.Id(sess), Status: apigen.SessionStatusRunning,
+		IsWarden:  zbotstore.IsWardenID(sess),
 		CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
 	})
 }
@@ -146,7 +147,9 @@ func (s *Server) ListSessions(w http.ResponseWriter, r *http.Request, params api
 	offset := 0
 	if params.Cursor != nil && *params.Cursor != "" {
 		o, err := strconv.Atoi(string(*params.Cursor))
-		if err != nil || o < 0 {
+		// Bounded to the 32-bit range: a huge value wraps offset+limit+1
+		// negative and panics in the slice below (contract-parity).
+		if err != nil || o < 0 || o > 1<<31-1 {
 			writeError(w, http.StatusBadRequest, "invalid_request", "invalid cursor")
 			return
 		}
@@ -178,6 +181,7 @@ func (s *Server) ListSessions(w http.ResponseWriter, r *http.Request, params api
 			Id: apigen.Id(info.ID), Type: apigen.SessionSummaryType(info.Type),
 			Status: sessionStatus(info.HasMessages),
 			Title:  nilStrPtr(info.Title), Ward: nilStrPtr(info.Ward),
+			IsWarden:  zbotstore.IsWardenID(info.ID),
 			UpdatedAt: parseTime(info.UpdatedAt),
 		}
 		if s.activeRuns != nil && s.activeRuns[info.ID] {
@@ -245,6 +249,7 @@ func (s *Server) sessionView(sess *zbotstore.Session, hasMessages bool, updatedA
 		Id: apigen.Id(sess.ID), Type: apigen.SessionType(sess.Type),
 		Status: sessionStatus(hasMessages),
 		Title:  nilStrPtr(sess.Title), Ward: nilStrPtr(sess.Ward),
+		IsWarden:  zbotstore.IsWardenID(sess.ID),
 		CreatedAt: sess.CreatedAt, UpdatedAt: updatedAt,
 	}
 	if s.activeRuns != nil && s.activeRuns[sess.ID] {
@@ -321,6 +326,7 @@ func (s *Server) CancelSession(w http.ResponseWriter, r *http.Request, sessionId
 	}
 	writeJSON(w, http.StatusOK, apigen.Session{
 		Id: sessionId, Status: apigen.SessionStatusCancelled,
+		IsWarden:  zbotstore.IsWardenID(string(sessionId)),
 		CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
 	})
 }
@@ -328,60 +334,6 @@ func (s *Server) CancelSession(w http.ResponseWriter, r *http.Request, sessionId
 // ResumeSession is typed not-yet.
 func (s *Server) ResumeSession(w http.ResponseWriter, r *http.Request, sessionId apigen.SessionId) {
 	writeError(w, http.StatusNotImplemented, "not_yet", "resume is not yet implemented — interactive goals arrive with the next engine change")
-}
-
-// StreamSessionEvents streams the session's timeline as SSE:
-// durable replay first, then live from the bus.
-func (s *Server) StreamSessionEvents(w http.ResponseWriter, r *http.Request, sessionId apigen.SessionId) {
-	flusher, ok := w.(http.Flusher)
-	if !ok {
-		writeError(w, http.StatusInternalServerError, "internal", "streaming not supported")
-		return
-	}
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Connection", "keep-alive")
-
-	// Subscribe to live events BEFORE replay (no gap at the seam).
-	busSub := s.bus.Subscribe(r.Context(), string(sessionId))
-	busCh := busSub.Events()
-
-	// Durable replay.
-	afterID := ""
-	for {
-		events, err := s.dbSessionEvents(string(sessionId), afterID, 100)
-		if err != nil {
-			break
-		}
-		for _, evt := range events {
-			writeSSE(w, evt)
-			afterID = evt.ID
-		}
-		flusher.Flush()
-		if len(events) < 100 {
-			break
-		}
-	}
-
-	// Heartbeat + live tail until disconnect.
-	ticker := time.NewTicker(20 * time.Second)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-r.Context().Done():
-			return
-		case <-ticker.C:
-			_, _ = fmt.Fprintf(w, ": heartbeat\n\n")
-			flusher.Flush()
-		case evt := <-busCh:
-			live := sseEvent{ID: evt.ID, SessionID: evt.SessionID, Kind: string(evt.Kind), Text: evt.Text, Ward: evt.Ward, Agent: evt.Agent, ExecutionID: evt.ExecutionID, Delegation: evt.Delegation, Timestamp: evt.Timestamp}
-			if isAnalysisKind(evt.Kind) {
-				live.Intent = evt.IntentAnalysis
-			}
-			writeSSE(w, live)
-			flusher.Flush()
-		}
-	}
 }
 
 // legacyAnalysisKind picks the terminal analysis kind for a legacy

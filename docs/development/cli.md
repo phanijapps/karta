@@ -24,7 +24,7 @@ gets `http://`.
 | `zbot health` | `service zbotd · status ok · version …` | 0 |
 | `zbot sessions list` | one line per session: id · type · ward · status · title · updated; `… truncated (next cursor …)` when the list is | 0 |
 | `zbot sessions show <id>` | the session's state (type, status, ward, intent analysis, executions) and its transcript, paged to the end | 0 / 1 (typed 404 → `not_found: no such session`) |
-| `zbot sessions watch <id>` | one line per streamed event — the replay first, then the live frames — until the stream ends or Ctrl-C | 0 / 130 (Ctrl-C) |
+| `zbot sessions watch <id>` | one line per streamed event — the replay first, then the live frames — until the stream ends or Ctrl-C | 0 / 1 (typed 404 for an unknown id) / 130 (Ctrl-C) |
 | `zbot wards list` | one line per ward: name · title · lint · findings · archetype | 0 |
 | `zbot prefs get` | the stored layout, appearance and reserved epoch as the daemon returns them (saves nothing) | 0 |
 | `zbot daemon start` | detached: `zbotd <pid> at <address>` once health answers; `--foreground`: attached until Ctrl-C | 0 / 1 (busy address, early exit, timeout) / 2 / 130 (Ctrl-C) |
@@ -36,9 +36,12 @@ start · **2** usage (unknown command, bad flag, bad address, `~` in
 `--home`, detached without `--home`) · **130** Ctrl-C during `watch` or
 `daemon start --foreground`.
 
-`watch` on an unknown id opens an empty stream exactly like a quiet
-session (the daemon's events endpoint does not answer 404 — the
-`events.unknown-session` gap); the CLI says so after 2 s.
+`watch` on an unknown id fails fast with the typed 404 (`not_found: no
+such session`) — the daemon answers it before opening any stream. A quiet
+session (nothing to replay, no live run) is reported after 2 s as
+`stream open, no events yet`; Ctrl-C stops it. The quick-chat `default`
+row is created by the first message, so before that `watch default` —
+like `show default` — is a 404.
 
 ## Lifecycle
 

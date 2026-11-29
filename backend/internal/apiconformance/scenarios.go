@@ -21,8 +21,9 @@ type Scenario struct {
 	Run func(ctx context.Context, d *Driver) error
 }
 
-// Scenarios holds one entry per id in contracts/conformance-scenarios.json,
-// in the manifest's order. manifest_test.go fails on an id without one.
+// Scenarios holds one entry per id in contracts/conformance-scenarios.json
+// (TestManifestCoverage in scenarios_test.go fails on an id without one, and
+// on a scenario without an id).
 var Scenarios = []Scenario{
 	{"health", scenarioHealth},
 	{"wards.list", scenarioWardsList},
@@ -37,6 +38,9 @@ var Scenarios = []Scenario{
 	{"chat.send.provider-failure", scenarioChatSendProviderFailure},
 	{"chat.stream.provider-failure", scenarioChatStreamProviderFailure},
 	{"events.opens", scenarioEventsOpens},
+	{"events.unknown-session", scenarioEventsUnknownSession},
+	{"session.warden-marker", scenarioSessionWardenMarker},
+	{"sessions.cursor", scenarioSessionsCursor},
 }
 
 // RunAll runs every scenario as a subtest named by id.
@@ -264,10 +268,10 @@ func scenarioModelsList(ctx context.Context, d *Driver) error {
 	return nil
 }
 
-// scenarioChatSendProviderFailure asserts what the server DOES (finding
-// G1-F): 502 with a ChatExchange body carrying `error`, which the contract
-// declares as ProviderFailure — so the typed decode yields empty Code and
-// Reason. The mismatch is the gap `chat.send.502-shape`, not this test.
+// scenarioChatSendProviderFailure: the sync send's 502 is the exchange
+// itself — ChatExchangeFailure, `error` present and TYPED in a client
+// generated from the contract (contract-parity closed the gap where the
+// contract called it ProviderFailure and the decode came out empty).
 func scenarioChatSendProviderFailure(ctx context.Context, d *Driver) error {
 	r, err := d.Client.SendChatMessageWithResponse(ctx, c.SendChatMessageJSONRequestBody{Model: "nope/model-1", Text: "hello"})
 	if err != nil {
@@ -276,23 +280,29 @@ func scenarioChatSendProviderFailure(ctx context.Context, d *Driver) error {
 	if r.JSON502 == nil {
 		return fmt.Errorf("status %s", status(r.HTTPResponse))
 	}
-	var exchange c.ChatExchange
-	if err := json.Unmarshal(r.Body, &exchange); err != nil {
-		return fmt.Errorf("the 502 body is not a ChatExchange: %w (%s)", err, r.Body)
+	// the persisted rows and cursor travel with the failure
+	if len(r.JSON502.Messages) == 0 || r.JSON502.EndCursor < 1 {
+		return fmt.Errorf("the 502 exchange lost its rows/cursor: %d rows, cursor %d", len(r.JSON502.Messages), r.JSON502.EndCursor)
 	}
-	if exchange.Error == nil {
-		return fmt.Errorf("the 502 ChatExchange carries no error: %s", r.Body)
-	}
-	if r.JSON502.Code != "" || r.JSON502.Reason != "" {
-		return fmt.Errorf("the typed 502 decoded a code/reason (%q/%q) — the contract was fixed; update gap chat.send.502-shape", r.JSON502.Code, r.JSON502.Reason)
+	// and the error is typed — a non-empty code and reason, decoded by the GENERATED client
+	if r.JSON502.Error.Code == "" || r.JSON502.Error.Reason == "" || r.JSON502.Error.Message == "" {
+		return fmt.Errorf("the typed 502 error is incomplete: %+v", r.JSON502.Error)
 	}
 	return nil
 }
 
 func scenarioEventsOpens(ctx context.Context, d *Driver) error {
+	title := "conformance events"
+	created, err := d.Client.CreateSessionWithResponse(ctx, c.CreateSessionJSONRequestBody{Title: &title})
+	if err != nil {
+		return fmt.Errorf("create: %w", err)
+	}
+	if created.JSON201 == nil {
+		return fmt.Errorf("create: status %s", status(created.HTTPResponse))
+	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	frames, errs, stop, err := d.Stream(ctx, "default")
+	frames, errs, stop, err := d.Stream(ctx, created.JSON201.Id)
 	if err != nil {
 		return err
 	}

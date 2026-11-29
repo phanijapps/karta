@@ -1031,7 +1031,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '502':
-          $ref: '#/components/responses/ProviderFailure'
+          $ref: '#/components/responses/ChatExchangeFailure'
     delete:
       operationId: clearChat
       summary: Clear a session's transcript (user-initiated, destructive)
@@ -1252,8 +1252,12 @@ paths:
             default: 50
         - name: cursor
           in: query
-          description: Opaque pagination cursor from a previous truncated
-            response.
+          description: |
+            The `next_cursor` of a previous truncated response, passed
+            through unchanged — never constructed by a client. Opaque to
+            clients (today the server reads it as a decimal offset; a cursor
+            it cannot read is a typed 400). Paging stops when a truncated
+            page carries no `next_cursor`.
           schema:
             type: string
             maxLength: 256
@@ -1435,7 +1439,10 @@ paths:
       description: |
         Server-Sent Events stream of timeline events for one session. Each
         SSE `data:` line carries one TimelineEvent as JSON. Replay of
-        already-persisted events precedes live streaming.
+        already-persisted events precedes live streaming. A session the
+        store does not hold is 404 `not_found` BEFORE any stream header is
+        written (the same existence check as the detail endpoint) — a
+        stream is never opened for an unknown session.
       parameters:
         - $ref: '#/components/parameters/SessionId'
       responses:
@@ -1676,6 +1683,14 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ProviderError'
+    ChatExchangeFailure:
+      description: The completion failed upstream; the body is the exchange
+        itself (the persisted rows and cursor) with `error` present and
+        typed — what the sync send returns (contract-parity).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ChatExchangeFailure'
     Unauthorized:
       description: Missing or wrong bearer token (server.api_token).
       content:
@@ -2049,6 +2064,25 @@ components:
           minimum: 0
         error:
           $ref: '#/components/schemas/ProviderError'
+    ChatExchangeFailure:
+      # A standalone schema, NOT allOf(ChatExchange)+required: both
+      # generators render a single-$ref allOf with `error` still optional.
+      # The sync send's 502 is the exchange itself with the failure present.
+      type: object
+      additionalProperties: false
+      required: [messages, end_cursor, error]
+      properties:
+        messages:
+          type: array
+          maxItems: 64
+          description: Every row this exchange appended, in order.
+          items:
+            $ref: '#/components/schemas/ChatMessage'
+        end_cursor:
+          type: integer
+          minimum: 0
+        error:
+          $ref: '#/components/schemas/ProviderError'
 
     ChatSync:
       type: object
@@ -2095,7 +2129,7 @@ components:
     Session:
       type: object
       additionalProperties: false
-      required: [id, type, status, created_at, updated_at]
+      required: [id, type, status, created_at, updated_at, is_warden]
       properties:
         id:
           $ref: '#/components/schemas/Id'
@@ -2116,6 +2150,10 @@ components:
           maxLength: 255
           description: The sticky ward binding (research sessions;
             absent when the session is a shell or a chat session).
+        is_warden:
+          type: boolean
+          description: True for a ward's persistent warden session. A field,
+            not an identifier convention (contract-parity).
         agent:
           type: string
           maxLength: 128
@@ -2383,7 +2421,7 @@ components:
     SessionSummary:
       type: object
       additionalProperties: false
-      required: [id, type, status, updated_at]
+      required: [id, type, status, updated_at, is_warden]
       properties:
         id:
           $ref: '#/components/schemas/Id'
@@ -2402,6 +2440,10 @@ components:
           maxLength: 255
           description: The sticky ward binding, when the session is
             ward-bound.
+        is_warden:
+          type: boolean
+          description: True for a ward's persistent warden session. A field,
+            not an identifier convention (contract-parity).
         agent:
           type: string
           maxLength: 128

@@ -33,6 +33,11 @@ func TestIntentAnalysisPayloadStreams(t *testing.T) {
 		Model:   "zai/glm-5.3-flash", TokensIn: 1200, TokensOut: 180, Attempts: 2, DurationMS: 1400,
 	}
 	payload, _ := json.Marshal(map[string]any{"text": "Task Analysis: do-research", "intent_analysis": analysis})
+	// The events endpoint is a typed 404 for a session the store does not hold
+	// (contract-parity): the row must exist before its events can replay.
+	if _, err := db.EnsureSession("sess-1", "research"); err != nil {
+		t.Fatal(err)
+	}
 	if err := db.AppendEvent(zbotstore.Event{
 		ID: "evt-i1", SessionID: "sess-1", Kind: string(domain.EventAnalysisCompleted), Payload: string(payload),
 	}); err != nil {
@@ -78,6 +83,11 @@ func TestReplayTranslatesLegacyIntentAnalysis(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
+	// The events endpoint is a typed 404 for a session the store does not hold
+	// (contract-parity): the row must exist before its events can replay.
+	if _, err := db.EnsureSession("sess-l", "research"); err != nil {
+		t.Fatal(err)
+	}
 	persist := func(id, status string) {
 		t.Helper()
 		payload, _ := json.Marshal(map[string]any{"text": "t", "intent_analysis": map[string]any{"status": status, "primary_intent": id}})

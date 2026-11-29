@@ -2,7 +2,7 @@
 
 ## 0. Decisions (operator) — D-G1…D-G6 in design.md
 
-- [ ] 0.1 Decided (operator): D-G1…D-G6 as recommended, or amended here —
+- [x] 0.1 Decided (operator, 2026-11-29: "go finish the queues"): D-G1–D-G6 AS RECOMMENDED —
   scope (the four contract-side gaps; the other nine → `daemon-parity-2`
   and `web-replay-parity`), the 502 as `ChatExchangeFailure`, the 404
   before the stream, `is_warden` required from the store's convention,
@@ -11,7 +11,7 @@
 
 ## 1. The contract first
 
-- [ ] 1.1 `contracts/openapi.yaml`: a STANDALONE schema
+- [x] 1.1 `contracts/openapi.yaml`: a STANDALONE schema
   `ChatExchangeFailure` (object, `additionalProperties: false`, required
   `[messages, end_cursor, error]`, the three properties) and a NEW response
   component `ChatExchangeFailure` referenced ONLY by `sendChatMessage`'s
@@ -27,14 +27,14 @@
 
 ## 2. Handlers and the store
 
-- [ ] 2.1 `store.IsWardenID(id)` beside the mint (`sessions.go:31`), by
+- [x] 2.1 `store.IsWardenID(id)` beside the mint (`sessions.go:31`), by
   prefix (the comment says why not the row) + a unit test; ALL FOUR
   construction sites set `IsWarden` from it — `engine_handlers.go:80`
   (CreateGoal), `:177` (the list's summary), `:244` (sessionView), `:322`
   (CancelSession; a warden can be cancelled). Verify: handler tests — a
   warden session lists, reads and cancels with `is_warden: true`; others
   false. (Keyed literals: an omission compiles — the tests are the net.)
-- [ ] 2.2 `StreamSessionEvents`: as its FIRST statement mirror the
+- [x] 2.2 `StreamSessionEvents`: as its FIRST statement mirror the
   siblings' `s.db == nil → 503` guard, then `s.db.Session(id)` → `404
   not_found` before any header (a `writeError` after the SSE headers would
   append JSON to a 200 stream). `ListSessions`: the cursor is `400` when
@@ -45,7 +45,7 @@
 
 ## 3. The clients and the manifest
 
-- [ ] 3.1 TS entity: page with `res.nextCursor` (no `page*100`; still
+- [x] 3.1 TS entity: page with `res.nextCursor` (no `page*100`; still
   capped at 5 pages; stop when a truncated page has no `nextCursor`);
   `isWarden: s.is_warden`; the injected `default` literal gets
   `is_warden: false`; `Chat.svelte:507` reads `sessions.active?.is_warden`
@@ -53,11 +53,11 @@
   `sessions.spec.ts` green — its warden mock row gains `is_warden: true`
   (else the "Warden" label no longer matches); grep `ward-` under
   `frontend/src` → only the daemon's mint remains (none in src).
-- [ ] 3.2 `cmd/zbot`: `watch`'s hint/doc wording (an unknown id is now the
+- [x] 3.2 `cmd/zbot`: `watch`'s hint/doc wording (an unknown id is now the
   typed 404); `cmd/zbot/AGENTS.md`, `docs/development/cli.md`. Verify: the
   conformance test's "unknown id" expectation (already the typed 404 via
   `show`; add `watch`).
-- [ ] 3.3 The manifest: remove the four gaps; add `events.unknown-session`
+- [x] 3.3 The manifest: remove the four gaps; add `events.unknown-session`
   [cli], `session.warden-marker` [cli, web], `sessions.cursor` [cli];
   flip `chat.send.provider-failure` (typed decode; TITLE and endpoint →
   `POST /api/chat/messages`); `chat.stream.provider-failure`'s TITLE →
@@ -65,7 +65,7 @@
   test's cli-only set gains the two new cli-only ids. Verify: the Go
   coverage test + the frontend coverage test green;
   `@scenario:session.warden-marker` on `sessions.spec.ts:349`.
-- [ ] 3.4 `internal/apiconformance`: the three new scenarios
+- [x] 3.4 `internal/apiconformance`: the three new scenarios
   (`events.unknown-session` streams a fixed id and asserts the typed 404;
   `session.warden-marker` ensures a warden and reads `is_warden: true`
   on list + detail while another session reads false; `sessions.cursor`
@@ -78,16 +78,16 @@
 
 ## 4. Docs
 
-- [ ] 4.1 `backend/AGENTS.md` ("The Second-Client Test": the warden
+- [x] 4.1 `backend/AGENTS.md` ("The Second-Client Test": the warden
   marker and the cursor as CLOSED examples — "were derivations, now
   fields"); `docs/development/cli.md`; `docs/product/product-context.md`
   if it names the convention. Verify: no stale "gap" claim.
 
 ## 5. Final gate (integration only)
 
-- [ ] 5.1 `task lint:backend`, `task gates:backend`, zbot-reviewer (terra);
+- [x] 5.1 `task lint:backend`, `task gates:backend`, zbot-reviewer (terra);
   every P0/P1 fixed, P2s dispositioned in findings.md.
-- [ ] 5.2 `CONTRACT_CHANGE=1 task verify` with the dev stack stopped
+- [x] 5.2 `CONTRACT_CHANGE=1 task verify` with the dev stack stopped
   (restart after); the contract diff recorded in findings.md. Verify:
   green, or the exception in signoff.md.
 
