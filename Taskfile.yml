@@ -96,6 +96,12 @@ tasks:
         cd backend && go tool oapi-codegen \
           --config internal/server/apigen/oapi-codegen.yaml \
           ../{{.CONTRACT}}
+      # Go CLIENT (client-conformance D-C1): the typed Client every cmd/ but
+      # zbotd uses; models + client from the same contract; output committed.
+      - |
+        cd backend && go tool oapi-codegen \
+          --config internal/apiclient/oapi-codegen.yaml \
+          ../{{.CONTRACT}}
 
   dev:
     desc: Start the frontend-only workspace preview

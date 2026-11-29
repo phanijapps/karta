@@ -43,23 +43,64 @@ The tree has two zones (the add-chitta change made this explicit):
 
 ```
 domain                    (pure types & interfaces ONLY — zero internal imports)
-  → config, registry, eventbus, uiprefs (a leaf: stdlib + yaml only)
+  → config, registry, eventbus, uiprefs (a leaf: stdlib + yaml only; imported by
+    server alone — go-rules 5.5a)
     → compaction, hooks, tools, wards
       → server, channels
+apiclient                (generated leaf: stdlib + oapi-codegen/runtime — the CLIENT)
 
 plugin zone (outside internal/):
 chitta → domain, config, eventbus, tools  (kernel never imports chitta)
 distiller → domain, chitta (public surface) + kernel seams via cmd adapters
-cmd/* → server + plugins                   (composition root)
+cmd/zbotd → server + plugins             (composition root — the ONE process that owns ~/.zbot)
+cmd/<client> → internal/apiclient only   (rule 5.5b: the CLI, adapters, tests included)
 
 Zone rule extension (add-chitta-distillation): a plugin-zone composition
 component (distiller) may import other plugins' public surfaces and
 kernel seams; nothing imports it but cmd. Kernel stays clean.
 ```
 
-`cmd/zbotd` and `cmd/zbot` wire everything; they import `server` and below,
-never bypassing the graph. A new package's placement in this graph determines
-what it may import.
+`cmd/zbotd` wires everything; it imports `server` and the plugin zone,
+never bypassing the graph. Every other `cmd/` is a **client** (see
+"Clients Are Contract-Only" below). A new package's placement in this graph
+determines what it may import.
+
+## Clients Are Contract-Only
+
+The daemon is the single point of contact: web, desktop, the CLI and every
+future adapter (A2A/A2C, a peer zbot) get the SAME behavior because there
+is ONE implementation behind `contracts/openapi.yaml`. A client therefore:
+
+- imports the backend module only through `internal/apiclient` — the
+  generated typed client (`task codegen`; never hand-edited; rule 5.5b
+  gates this per `cmd/`, `_test.go` included, the plugin zone included:
+  `chitta` and `distiller` own data under `~/.zbot/` too);
+- never opens a file under `~/.zbot/` itself — every package that does lives
+  under `internal/` or the plugin zone, which a client cannot import; it
+  gets everything through the contract, preferences included. Lifecycle
+  commands (`zbot daemon start`) exec the daemon binary and read none of
+  its files;
+- reads `text/event-stream` from the response body with its own small
+  decoder (the generated client returns SSE as a raw `*http.Response`, as
+  `frontend/src/shared/sse/` does on the web); "no hand-rolled bindings"
+  governs request/response shapes, not stream parsing;
+- takes the daemon's address from config (`--address` / env), never from
+  the contract's `servers:` entry — the same knob points a client at a
+  peer;
+- tests against `httptest` or a dev daemon — a client test cannot start
+  `internal/server` in-process (the rule covers `_test.go`).
+
+## The Second-Client Test
+
+Anything a second client would have to **re-derive from raw events to match
+the UI** is a contract gap: fix the contract (an `openspec` change to
+`contracts/openapi.yaml` — a state-snapshot field or an event), never copy
+the derivation. Precedent: `SessionState.intent_analysis_event` moved the
+analysis-chip ordering into the contract after a reviewer chain kept
+finding races. Known first inputs for the CLI change's conformance suite
+(every adapter passes the same scenarios through its own transport):
+`frontend/src/shared/api/client.ts`'s `MutationFailure` and
+`ModelsFailureReason = … | "unknown" | "daemon"`.
 
 ## Testing Rule
 
@@ -93,7 +134,12 @@ name their owning follow-up, never left as silent comments.
   hot-reload; zero hardcoded agents, prompts, skills, hooks, or MCPs.
 - Shell preferences (`internal/uiprefs`): `~/.zbot/config/ui.yaml` — the
   layout and appearance the user chose, behind `GET/PUT /api/ui/preferences`
-  (contract `UiPreferences`). Missing or unparseable = no preferences
+  (contract `UiPreferences`; the daemon's behavior is specified in
+  `openspec/specs/api-contract`). A leaf imported by `server` alone, its
+  file names in no other Go file (go-rules 5.5a): no agent reads or writes
+  them — the agent's I/O boundary is its tool surface, and the shell
+  interprets session events (auto-dock, auto-open), it never writes the
+  layout. Missing or unparseable = no preferences
   (never an error for the shell); validated by field; written atomically;
   write order is clock-free — GET reserves the page an `epoch` (the counter
   file `config/ui.epoch`; the document is never written on a read), PUT

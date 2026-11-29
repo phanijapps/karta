@@ -77,6 +77,7 @@ while IFS= read -r f; do
   fi
 done < <(find . -name '*.go' ! -name '*_test.go' \
   ! -path './internal/server/apigen/*' \
+  ! -path './internal/apiclient/*' \
   ! -path './third_party/*' \
   ! -path './chitta/fakedriver.go' \
   ! -path './tools/*' -type f)
@@ -133,6 +134,39 @@ while IFS= read -r f; do
   note "rule 5.1: internal/ imports a client package: $f"
 done < <(grep -rln -E '"([^"]*/)?(frontend|desktop)(/[^"]*)?"|zbot/backend/cmd/' --include='*.go' internal/ || true)
 
+# --- Rule 5.5: the edges are gated (client-conformance) ----------------------
+# (a) Preferences are a server-only leaf: the uiprefs import appears only
+#     under internal/server (and the package itself) — cmd/zbotd and the
+#     agent's zone included in the ban — and the file names appear nowhere
+#     else in Go: the mechanical proxy for "no agent surface". Path-anchored
+#     on the quoted import, so comments that do not quote the name cannot
+#     match; the generated client (internal/apiclient) is excluded too — its
+#     doc comments carry the contract's text and, as a leaf, it cannot open
+#     the file.
+while IFS= read -r f; do
+  note "rule 5.5a: internal/uiprefs imported outside internal/server: $f"
+done < <(grep -rln --include='*.go' '"zbot/backend/internal/uiprefs"' . \
+  | grep -v -E '^\./internal/(server|uiprefs|apiclient)/' || true)
+while IFS=$'\t' read -r f l; do
+  note "rule 5.5a: a preferences file name outside internal/{uiprefs,server}: $f:$l"
+done < <(grep -rn --include='*.go' -E '"[^"]*(ui\.yaml|ui\.epoch)' . \
+  | grep -v -E '^\./internal/(server|uiprefs|apiclient)/' | awk -F: '{print $1"\t"$2}' || true)
+# (b) Clients are contract-only: every cmd/ but zbotd reaches the backend
+#     module only through internal/apiclient (its own subtree aside) — the
+#     plugin zone included, since chitta and distiller own data under
+#     ~/.zbot too. _test.go is in scope by design: a CLI test uses
+#     httptest or a dev daemon, never internal/server in-process.
+for d in cmd/*/; do
+  n="${d#cmd/}"; n="${n%/}"
+  if [[ "$n" == "zbotd" ]]; then continue; fi
+  while IFS=$'\t' read -r f l; do
+    note "rule 5.5b: cmd/$n imports the backend module outside internal/apiclient at $f:$l"
+  done < <(grep -rn --include='*.go' -E '^\s*((import\s+)?([A-Za-z_][A-Za-z0-9_]*|[._])\s+)?"zbot/backend/' "cmd/$n" \
+    | grep -v '"zbot/backend/internal/apiclient"' \
+    | grep -v -E "\"zbot/backend/cmd/$n[\"/]" \
+    | awk -F: '{print $1"\t"$2}' || true)
+done
+
 # --- Rule 5.2: every package carries an AGENTS.md (content is reviewer-owned) -
 while IFS= read -r d; do
   note "rule 5.2: package dir ${d#zbot/backend/} lacks AGENTS.md"
@@ -160,7 +194,12 @@ if [[ "${CONTRACT_CHANGE:-0}" != "1" ]]; then
 fi
 # (b) generated output must MATCH the contract: regenerate and compare —
 #     any delta means the working generated code is stale.
-gen_hash() { md5sum internal/server/apigen/gen.go ../frontend/src/shared/api/client.ts ../frontend/src/shared/api/schema.d.ts 2>/dev/null | md5sum | cut -d' ' -f1; }
+gen_hash() { md5sum internal/server/apigen/gen.go internal/apiclient/gen.go ../frontend/src/shared/api/client.ts ../frontend/src/shared/api/schema.d.ts 2>/dev/null | md5sum | cut -d' ' -f1; }
+# A missing generated file hashes as nothing (2>/dev/null) and would hide
+# the drift: name it before hashing.
+for gen in internal/server/apigen/gen.go internal/apiclient/gen.go ../frontend/src/shared/api/client.ts ../frontend/src/shared/api/schema.d.ts; do
+  [[ -f "$gen" ]] || note "rule 5.3: generated file $gen missing — run task codegen"
+done
 before=$(gen_hash)
 if ! (cd .. && task codegen >/dev/null 2>&1); then
   note "rule 5.3: task codegen itself failed — contract or toolchain broken"

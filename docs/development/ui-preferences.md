@@ -78,3 +78,19 @@ flush (a later `seq`) always wins over the save it pre-empted; a page
 loaded later (a higher `epoch`) always outranks an older page. You never
 edit `epoch`, `write_epoch` or `write_seq` by hand — a hand edit of the
 layout/appearance keys is read on the next start regardless of them.
+
+## Who reads the file
+
+One process owns `~/.zbot/`: the daemon. `ui.yaml` is read by
+`internal/uiprefs` alone, behind `GET/PUT /api/ui/preferences` — every
+client (the web shell, the desktop shell, the CLI to come, any future
+adapter or peer) goes through that endpoint pair and the generated
+clients; nothing else opens the file. The agent never reads or writes it:
+the agent's I/O boundary is its tool surface, and no tool touches
+preferences (`openspec/specs/api-contract`, "No agent surface"; gated by
+`scripts/backend-gates.sh` rule 5.5a — the import and the file names
+appear nowhere outside `internal/{uiprefs,server}`). Two facts worth
+knowing when hand-editing: a PUT never reads the counter (it is judged
+against the last accepted write only), and a theme slug that is
+well-formed but unknown is stored as-is — the shell falls back to its
+default theme.

@@ -35,3 +35,61 @@ with command output: (1) the contract/codegen tree is clean (`git status
 true` → **15,145 lines, 80 `Client` methods**, imports only stdlib +
 `oapi-codegen/runtime` (+ `runtime/types`); compiles and vets clean
 inside the module (a scratch `internal/zzprobe`, removed; tree clean).
+
+## Scenario audit for the archive (tasks 2.3) — nothing is lost
+
+Original `desktop-shell` requirement "The daemon remembers the workspace
+layout and appearance" (four scenarios) → its MODIFIED block and the
+`api-contract` ADDED "Preferences endpoints":
+
+| Original (desktop-shell) | Where it lives after archive |
+|---|---|
+| Scenario: Reload restores the workspace | desktop-shell — verbatim |
+| Scenario: Offline keeps the defaults | desktop-shell — verbatim |
+| Scenario: A broken file never blocks startup | desktop-shell — re-worded to the shell's view ("WHEN the daemon reports no preferences because the file is missing or cannot be parsed THEN the shell uses its defaults, and the next save replaces the file through the daemon"); the daemon's half → api-contract "A missing or unparseable file is no preferences" |
+| Scenario: An action that races the load is kept | desktop-shell — verbatim |
+
+Daemon behaviors that were only implied by the original requirement
+text ("own … in one file … validate … atomically … missing or
+unparseable = no preferences") and are now explicit in `api-contract`:
+GET reserves an epoch and never writes the document · PUT outranks only
+a greater order (409 `stale_write`) · two pages, no clock · what a PUT
+refuses (strict decoding, validation precedes order, the slug is a
+pattern — catalog membership is the shell's fallback, D-P3) · a missing
+or unparseable file is no preferences · an unreadable, malformed or
+unwritable counter is a 500, never a reset (PUTs never read the counter)
+· no agent surface. Each was checked against
+`ui_preferences_handlers.go` (`:84` rejectNulls → `:93`
+DisallowUnknownFields → `:100` epoch/seq required → `:108` Validate →
+`:121` IsStale) and `uiprefs.go:35, :201` (the slug pattern).
+
+Negative tests (tasks 3.1/3.2), one run with all five planted:
+`rule 5.5a: internal/uiprefs imported outside internal/server:
+./internal/tools/zz_probe_neg.go` · `rule 5.5a: a preferences file name
+outside internal/{uiprefs,server}: ./internal/engine/zz_probe_neg.go:3`
+· `rule 5.5b: cmd/zz-probe imports the backend module outside
+internal/apiclient at cmd/zz-probe/main.go:4` (chitta) `:6` (config)
+`:7` (server) — and NOT `:5` (`internal/apiclient`) or `:8` (the cmd's
+own subtree). Reverted; `task gates:backend` → OK.
+
+## DoD review (zbot-reviewer, 2026-11-28) — no P0/P1, five P2s
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | The literals grep did not exclude the generated client (its doc comment quotes `ui.yaml` from the contract) — passed by wording luck | Fixed: both 5.5a filters exclude `internal/(server\|uiprefs\|apiclient)/` |
+| 2 | 5.5b's regex missed one-line aliased (`import cfg "zbot/…"`) and dot imports | Fixed: `^\s*((import\s+)?([A-Za-z_][A-Za-z0-9_]*\|[._])\s+)?"zbot/backend/`; re-proven below |
+| 3 | "comments cannot match" over-stated for the literals grep | Reworded (script + go-rules): comments that do not quote the name |
+| 4 | 5.5's Why over-claimed scope (`tools/embed-setup` imports chitta; out of every gate by 1.1/4.1) | Reworded: "for every cmd/ (the one-shot tools/ mains are out of scope by 1.1/4.1)" |
+| 5 | Three [x] tasks lacked recorded verification | Recorded below |
+
+Verification outputs (tasks 1.2, 2.1/2.2):
+
+```
+$ go test -race -count=1 ./internal/apiclient/
+ok  	zbot/backend/internal/apiclient	1.040s
+$ openspec validate client-conformance --strict
+Change 'client-conformance' is valid
+$ task test:backend (-race) → exit 0; task lint:backend → 0 issues (/tmp/cc-backend-checks.log)
+```
+
+Negative tests, second run (the widened 5.5b regex): a probe with\ncase 4 (one-line aliased config), 5 (chitta), 6 (dot-imported distiller)\nflagged; line 7 (`internal/apiclient`) not. Reverted; gates OK.

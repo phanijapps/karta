@@ -22,8 +22,12 @@ the rebrand does not authorize an API or data migration.
    memory records and the knowledge graph, with their cross-domain
    links), plus the configuration tree `~/.zbot/{agents,skills,hooks}/**`
    (skills and hooks are TOP-LEVEL user content, relocated from
-   config/ — migrateLegacySkillsHooks moves classic installs once) and
-   `~/.zbot/config/{prompts,mcps,providers}/**`. Two scoped
+   config/ — migrateLegacySkillsHooks moves classic installs once),
+   `~/.zbot/config/{prompts,mcps,providers,schedules}/**`, and the
+   daemon-owned shell preferences `~/.zbot/config/ui.yaml` + `ui.epoch`
+   (behind `GET/PUT /api/ui/preferences`; written only by the daemon, read
+   by every client through the contract, never by the agent — go-rules
+   5.5a). Two scoped
    exceptions: (a) provider credential VALUES for daemon-managed providers
    live in the platform keyring (Linux Secret Service, macOS Keychain,
    Windows Credential Manager), namespaced per home root — never under

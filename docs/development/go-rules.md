@@ -19,7 +19,8 @@ reviewer-only rules than that is aspiration).
    a conversation, not automatic splits — a file over budget is either split
    along a natural seam or added to the grandfather list with a recorded
    cohesion verdict and a remediation task.
-   *Scope:* excludes generated code (`internal/server/apigen/`), vendored code
+   *Scope:* excludes generated code (`internal/server/apigen/`,
+   `internal/apiclient/` — by path, never by file name), vendored code
    (`third_party/`), test files, declared test doubles (currently
    `chitta/fakedriver.go`), and the `tools/` one-shot mains.
    *Grandfather list (live in `scripts/backend-gates.sh`):*
@@ -151,12 +152,34 @@ reviewer-only rules than that is aspiration).
 5.3 Contract drift gate: `contracts/openapi.yaml` must be unchanged in a
    change that does not declare contract modification (opt-in:
    `CONTRACT_CHANGE=1` with the diff recorded in the change); and the
-   generated bindings (apigen + frontend client) must MATCH the contract —
-   the gate regenerates via `task codegen` and fails on any delta.
-   **[gate]**
+   generated bindings (apigen + apiclient + frontend client) must MATCH the
+   contract — the gate regenerates via `task codegen`, names a missing
+   generated file (a missing file hashes as nothing), and fails on any
+   delta. **[gate]**
 
 5.4 A change that alters any rule encoded here updates this document in the
    same change (constitution: docs move with the code). **[reviewer]**
+
+5.5 The edges are gated (client-conformance): (a) the shell's preferences
+   are a server-only leaf — `internal/uiprefs` is imported only under
+   `internal/server` (`cmd/zbotd` and the agent's zone included in the ban),
+   and the file names `ui.yaml` / `ui.epoch` appear in no Go file outside
+   `internal/{uiprefs,server}` (the mechanical proxy for "no agent
+   surface": the agent's I/O boundary is its tool surface, and no tool
+   touches the file); (b) clients are contract-only — every `cmd/<name>`
+   other than `zbotd` imports the backend module only through
+   `internal/apiclient` (its own subtree aside), the plugin zone included
+   (`chitta`, `distiller` own data under `~/.zbot/` too), `_test.go`
+   included: a CLI test uses `httptest` or a dev daemon, never
+   `internal/server` in-process. Three path-anchored greps; comments that
+   do not quote the name, and generated type names, cannot match (the
+   generated client is excluded: its doc comments carry the contract's
+   text). **[gate]**
+   *Why:* "same behavior" across web, desktop, CLI and future A2A peers
+   is a property of there being one implementation; the gate is "one
+   process owns `~/.zbot/`" made mechanical for every `cmd/` (the one-shot
+   `tools/` mains are out of scope by 1.1/4.1). The general dependency graph
+   (`backend/AGENTS.md`) stays the reviewer's — a tier table would rot.
 
 ## Characterization tests as rule enforcement
 

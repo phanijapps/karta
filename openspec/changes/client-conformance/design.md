@@ -8,9 +8,8 @@
 > a third grep proxies "no agent surface", the 500-LOC gate excludes the
 > 15k-line generated client by path, and `backend/AGENTS.md`'s
 > composition-root sentences are amended in the same change.
-> Decisions D-C1–D-C6 are RECOMMENDED; the operator takes them before
-> apply (the workspace-panels pattern), then they are recorded here as
-> taken.
+> Decisions D-C1–D-C6 were RECOMMENDED and are TAKEN as recommended
+> (operator, 2026-11-28: "Apply all").
 
 ## Context (measured — file:line)
 
@@ -81,7 +80,7 @@ A2A/A2C adapters; mesh identity, addressing, or transport security; any
 `contracts/openapi.yaml` change; making PUT read the counter (a
 contract change if ever wanted — not here).
 
-## Decisions — RECOMMENDED (operator to take)
+## Decisions — all taken as recommended (operator, 2026-11-28: "Apply all")
 
 - **D-C1 — the Go client is its own generated package, `internal/apiclient`**
   (`package apiclient`, `models: true, client: true`, output
