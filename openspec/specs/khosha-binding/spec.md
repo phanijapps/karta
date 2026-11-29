@@ -40,7 +40,7 @@ the existing typed unknown-tool error.
 
 ### Requirement: Provenance stamped from the execution context
 
-Every khosha tool invocation SHALL stamp its `ChittaHostContext` from
+Every khosha tool invocation SHALL stamp its `KhoshaHostContext` from
 context values supplied by the calling layer (session id, execution id,
 agent id); the binding SHALL NOT accept provenance from tool arguments.
 When the calling context carries no identity, the binding SHALL use
