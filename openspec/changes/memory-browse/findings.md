@@ -78,3 +78,11 @@ Verdict "not ready": 3 P1 / 3 P2 — all folded.
 | 4 | P2 | Graph alerts survived a successful retry (one error field for listing and dossier) | **Taken**: separate `listingError`/`dossierError`; the dossier error clears on its success |
 | 5 | P2 | The debounce test proved coalescing, not stamp ordering | **Taken**: fetch starts counted in-page, the answer held; nothing fires before 200 ms, one request after, the stamp stays "loading…" until the held answer lands |
 | 6 | P2 | The 403 descriptions omitted Host rejection (`host_forbidden`) | **Taken**: both codes documented on the four routes' 403 |
+
+## G2d — confirmation of the G2c fold-in (zbot-reviewer on gpt-6.2-sol, read-only, 2026-11-30)
+
+Verdict **"ready for sign-off"** — no P0/P1; 3 non-blocking P2s, folded:
+the late-lookup test asserts the held request was ABORTED (`net::ERR_ABORTED`)
+before the route is released instead of sleeping; the debounce test asserts
+the in-page fetch count immediately after crossing 200 ms (no extra
+advance); the sign-off carries one budget figure.

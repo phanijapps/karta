@@ -34,5 +34,5 @@
 ## 5. Review and hardening
 
 - [x] 5.1 G1 (plan): the zbot-reviewer subagent (read-only; gpt-6.2-sol as the second mind) over proposal/design/specs/tasks — every P0/P1 folded into the plan before 0.1 (done once; re-confirmed after the fold).
-- [ ] 5.2 G2 (DoD): the zbot-reviewer subagent over the change scope (code, tests, docs, the five constitution boundaries) — every P0/P1 fixed; P2s fixed or recorded in findings.md; confirmation rounds until "ready for sign-off".
-- [ ] 5.3 Re-run `CONTRACT_CHANGE=1 task verify` green after the fixes; `signoff.md` written; archive.
+- [x] 5.2 G2 (DoD): the zbot-reviewer subagent over the change scope (code, tests, docs, the five constitution boundaries) — every P0/P1 fixed; P2s fixed or recorded in findings.md; confirmation rounds until "ready for sign-off".
+- [x] 5.3 Re-run `CONTRACT_CHANGE=1 task verify` green after the fixes; `signoff.md` written; archive.

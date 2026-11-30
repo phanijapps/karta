@@ -62,6 +62,9 @@
   wrong path — caught in flight); parallel edges duplicated nodes; the
   debounce was bypassed and cancellation incomplete; freshness could
   mislead; the Work tab could invent evidence.
+- G2d (final, on the G2c fold-in, gpt-6.2-sol): **ready for sign-off**
+  — no P0/P1; 3 non-blocking P2s folded (the aborted-lookup assertion, the
+  debounce count right after 200 ms, one budget figure).
 - G2c (confirmation on the G2b fold-in, gpt-6.2-sol): 3 P1 / 3 P2 →
   folded: the anchor-#20 regression test; Back/breadcrumb to another
   entity is never a refresh (a failed Back shows the failure for the
@@ -72,7 +75,7 @@
 ## 3. Verification
 - `CONTRACT_CHANGE=1 task verify` exit 0 after the final edit (stack
   stopped): gates OK, codegen zero drift (contract 0.5.0 in both clients),
-  lint 0, `go test -race ./...` green, budget **29.5 s of 32**, conformance
+  lint 0, `go test -race ./...` green, budget **29.7 s of 32** (the final edit's run), conformance
   green (incl. `memory.search` and `knowledge.entities`), svelte-check 0
   errors, Playwright **201** (13 for this change: both scenarios, every
   state, keyboard-only traversal, the rail and the drawer, axe on both
@@ -102,5 +105,5 @@
 - The vector lane's parity is the recall pipeline's own suite (the system
   tests attach no embedder); a resource-index record cannot be seeded
   through the real path — that exclusion is proven at the alaya layer.
-- The budget: 29.1 s of 32 after this slice (the two scenarios, the
+- The budget: 29.7 s of 32 after this slice (the two scenarios, the
   Playwright additions); the next slice should plan its shave.

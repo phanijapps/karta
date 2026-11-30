@@ -292,9 +292,8 @@ test('the search debounces 200 ms and stamps freshness only after the answer lan
   await box.pressSequentially('ackage', { delay: 0 }); // two inputs within the window
   await page.clock.runFor(199);
   expect(await page.evaluate(() => (window as unknown as { __starts: number }).__starts)).toBe(0); // nothing before the debounce elapses
-  await page.clock.runFor(2);
-  await page.clock.fastForward(50);
-  expect(await page.evaluate(() => (window as unknown as { __starts: number }).__starts)).toBe(1); // ONE request for the settled query
+  await page.clock.runFor(2); // 201 ms: past the debounce, nothing more
+  expect(await page.evaluate(() => (window as unknown as { __starts: number }).__starts)).toBe(1); // ONE request for the settled query — counted in-page, synchronously at the fetch call
   await expect(view.getByRole('article')).toHaveCount(0); // its answer is held…
   await expect(view.getByTestId('as-of')).toHaveText('loading…'); // …so nothing is stamped as fresh
   await page.evaluate(() => (window as unknown as { __release: () => void }).__release());
@@ -399,10 +398,11 @@ test('Graph: a failed Back never shows the wrong entity; a late chip lookup neve
   await view.getByRole('article').first().getByRole('button', { name: 'Acme' }).click(); // the chip → Graph, lookup held
   await inFlight;
   await expect(view.getByRole('tab', { name: 'Graph' })).toHaveAttribute('aria-selected', 'true');
+  const aborted = page.waitForEvent('requestfailed', (req) => req.url().includes('q=Acme') && req.failure()?.errorText === 'net::ERR_ABORTED');
   await view.getByRole('list', { name: 'Entities' }).getByRole('button', { name: /pnpm/ }).click(); // the user's newer selection
   await expect(view.getByRole('heading', { name: 'pnpm', exact: true })).toBeVisible();
+  await aborted; // the newer navigation ABORTED the held lookup — its late answer cannot arrive
   release();
-  await page.waitForTimeout(300);
   await expect(view.getByRole('heading', { name: 'pnpm', exact: true })).toBeVisible();
   await expect(view.getByRole('heading', { name: 'Acme', exact: true })).toHaveCount(0);
 });
