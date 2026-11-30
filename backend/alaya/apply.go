@@ -210,7 +210,11 @@ func (s *System) prepareDistillationLocked(ctx context.Context, session string, 
 			omittedIDs[e.ID] = true
 		}
 	}
-	// 3. the entities, with refinement against what exists
+	// 3. the entities, with refinement against what exists (the declaration
+	//    check first — distill-relations D-R3)
+	if err := s.refuseAliasedDeclarations(ctx, drv, x.Entities, omitted); err != nil {
+		return batch, nil, nil, err
+	}
 	pending := map[string]string{} // normalized name → the id a new entity will have
 	now := time.Now().UTC()
 	seen := map[string]bool{}
@@ -249,6 +253,7 @@ func (s *System) prepareDistillationLocked(ctx context.Context, session string, 
 				t = s.refine(ctx, drv, cur, t)
 				upsert.Type, upsert.OntologyType = s.rootOfLocked(ctx, drv, t), domain.EntityType(t.Key)
 			}
+			pending[norm] = existing.ID // the declaration's own id (the relationship index resolves against it)
 		} else {
 			pending[norm] = EntityIDForName(norm)
 		}
@@ -280,6 +285,7 @@ func (s *System) prepareDistillationLocked(ctx context.Context, session string, 
 	if err != nil {
 		return batch, nil, nil, err
 	}
+	folded := map[string]int{} // edge key → its index in the batch
 	for _, r := range x.Relationships {
 		key := "relationship " + r.From + "->" + r.To + " (" + r.Type + ")"
 		switch {
@@ -293,6 +299,9 @@ func (s *System) prepareDistillationLocked(ctx context.Context, session string, 
 		from, okF := index[r.From]
 		to, okT := index[r.To]
 		switch {
+		case s.namesOmitted(ctx, drv, omittedIDs, r.From) || s.namesOmitted(ctx, drv, omittedIDs, r.To):
+			report[key] = proposalOutcome{Refusal: "skipped: an endpoint is omitted from this batch (its proposed type was refused with no accepted ancestor)"}
+			continue
 		case !okF || !okT:
 			report[key] = proposalOutcome{Refusal: "skipped: an endpoint is not a declared entity of this extraction"}
 			continue
@@ -310,10 +319,20 @@ func (s *System) prepareDistillationLocked(ctx context.Context, session string, 
 			continue
 		}
 		v := verdicts[r.Type]
-		batch.Relationships = append(batch.Relationships, domain.Relationship{From: from, To: to, Type: v.effective.Key,
-			Confidence: domain.BasisConfidence(r.Basis), Provenance: host.Provenance(), CreatedAt: now})
-		batch.Contributions = append(batch.Contributions, domain.RelationshipContribution{Provenance: host.Provenance(),
-			RecordIDs: recordIDs, Basis: r.Basis, RequestedType: v.requested, AssertedFrom: from, AssertedTo: to, CreatedAt: now})
+		// same-batch citations of ONE edge fold into one unit (D-R5): the
+		// strongest basis, the union of the record ids
+		foldKey := from + "\x00" + to + "\x00" + v.effective.Key
+		if j, ok := folded[foldKey]; ok {
+			batch.Contributions[j].Basis = domain.StrongerBasis(batch.Contributions[j].Basis, r.Basis)
+			batch.Contributions[j].RecordIDs = unionStrings(batch.Contributions[j].RecordIDs, recordIDs)
+			batch.Relationships[j].Confidence = domain.BasisConfidence(batch.Contributions[j].Basis)
+		} else {
+			folded[foldKey] = len(batch.Relationships)
+			batch.Relationships = append(batch.Relationships, domain.Relationship{From: from, To: to, Type: v.effective.Key,
+				Confidence: domain.BasisConfidence(r.Basis), Provenance: host.Provenance(), CreatedAt: now})
+			batch.Contributions = append(batch.Contributions, domain.RelationshipContribution{Provenance: host.Provenance(),
+				RecordIDs: recordIDs, Basis: r.Basis, RequestedType: v.requested, AssertedFrom: from, AssertedTo: to, CreatedAt: now})
+		}
 		if v.requested != "" {
 			report[key] = proposalOutcome{Notes: []string{"recorded under " + v.effective.Key + " (requested " + v.requested + ")"}}
 		}
@@ -354,33 +373,6 @@ func (s *System) proposalAccount(x DistillationExtraction, report proposalReport
 		rest = append(rest, fmt.Sprintf("proposed_types: %d dropped (the cap is %d per session)", n, domain.MaxProposalsPerSession))
 	}
 	return append(lines, rest...)
-}
-
-// acceptedKeysLocked lists the accepted keys of a kind (the refusal's
-// "accepted:" list and the correction's choices).
-func (s *System) acceptedKeysLocked(ctx context.Context, drv driver, kind domain.OntologyKind) []string {
-	page, err := drv.ListOntologyTypes(ctx, string(kind), string(domain.TypeAccepted), 500, "")
-	if err != nil {
-		return nil
-	}
-	keys := []string{}
-	for _, t := range page.Items {
-		keys = append(keys, t.Key)
-	}
-	return keys
-}
-
-// rootOfLocked walks a type's ancestors to its root.
-func (s *System) rootOfLocked(ctx context.Context, drv driver, t domain.OntologyType) domain.EntityType {
-	chain, err := drv.OntologyAncestors(ctx, t.ID)
-	if err != nil || len(chain) == 0 {
-		return domain.EntityOther
-	}
-	root := chain[len(chain)-1]
-	if r, _, found, err := drv.GetOntologyType(ctx, root); err == nil && found {
-		return domain.EntityType(r.Key)
-	}
-	return domain.EntityOther
 }
 
 // emitOutcome publishes the batch's ONE event (best-effort): the logical
@@ -426,29 +418,6 @@ func EntityIDForName(norm string) string {
 // dropOmittedMentions removes the omitted entities' ids from a prepared
 // observation op (a new record's entity list, a merge's additions) and
 // returns how many it dropped.
-func dropOmittedMentions(op *domain.ObservationOp, omittedIDs map[string]bool) int {
-	if len(omittedIDs) == 0 {
-		return 0
-	}
-	n := 0
-	keep := func(ids []string) []string {
-		out := ids[:0:0]
-		for _, id := range ids {
-			if omittedIDs[id] {
-				n++
-				continue
-			}
-			out = append(out, id)
-		}
-		return out
-	}
-	if op.Create != nil {
-		op.Create.Entities = keep(op.Create.Entities)
-	}
-	op.AddEntities = keep(op.AddEntities)
-	return n
-}
-
 // obsID names the record a prepared op touches (for its report line).
 func obsID(op *domain.ObservationOp) string {
 	if op.Create != nil {
@@ -489,3 +458,21 @@ func (s *System) validateObservation(o domain.Observation, host domain.AlayaHost
 	return preparedObservation{obs: o, subject: subject, conf: conf, norm: norm,
 		identity: domain.ContributionIdentity(host.Source, host.SessionID, host.ExecutionID, host.MessageSeq, subject, o.Kind, norm)}, nil
 }
+
+func unionStrings(a, b []string) []string {
+	seen := map[string]bool{}
+	for _, x := range a {
+		seen[x] = true
+	}
+	for _, x := range b {
+		if !seen[x] {
+			seen[x] = true
+			a = append(a, x)
+		}
+	}
+	sort.Strings(a)
+	return a
+}
+
+// namesOmitted reports whether an endpoint spelling (any spelling — an
+// alias, an id) resolves to an entity omitted from this batch.

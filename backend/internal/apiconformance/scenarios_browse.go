@@ -86,7 +86,7 @@ func scenarioKnowledgeEntities(ctx context.Context, d *Driver) error {
 			rels[rel.Type+"←"] = rel.From
 		}
 	}
-	if rels["uses←"] == "" || rels["similar_to→"] == "" {
+	if rels["uses←"] == "" || rels["related_to→"] == "" {
 		return fmt.Errorf("both seeded relationships meet the entity: %v", rels)
 	}
 	if g, err := d.Client.GetKnowledgeEntityWithResponse(ctx, "ent_nope", &c.GetKnowledgeEntityParams{}); err != nil || g.JSON404 == nil {
@@ -107,3 +107,37 @@ func scenarioKnowledgeEntities(ctx context.Context, d *Driver) error {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// knowledge.relationship (distill-relations): the seeded edge's detail —
+// its summary, its type's definition and status, its contribution with
+// the supporting records — and the 404 of an unknown edge. Generated
+// client only.
+func scenarioKnowledgeRelationship(ctx context.Context, d *Driver) error {
+	rk := "organization"
+	r, err := d.Client.SearchKnowledgeEntitiesWithResponse(ctx, &c.SearchKnowledgeEntitiesParams{Q: ptr("ac"), Type: &rk})
+	if err != nil || r.JSON200 == nil || len(r.JSON200.Items) != 1 {
+		return fmt.Errorf("acme: %v (%w)", r, err)
+	}
+	acme := r.JSON200.Items[0]
+	depth, lim := 1, 10
+	g, err := d.Client.GetKnowledgeEntityWithResponse(ctx, acme.Id, &c.GetKnowledgeEntityParams{Depth: &depth, Limit: &lim})
+	if err != nil || g.JSON200 == nil || len(g.JSON200.Neighborhood.Relationships) != 1 {
+		return fmt.Errorf("acme's edge: %v (%w)", g, err)
+	}
+	edge := g.JSON200.Neighborhood.Relationships[0]
+	if edge.Support != 1 || edge.Basis["stated"] != 1 || edge.TypeStatus != "accepted" || edge.FirstSupportedAt.IsZero() {
+		return fmt.Errorf("the edge carries its summary: %+v", edge)
+	}
+	k, err := d.Client.GetKnowledgeRelationshipWithResponse(ctx, edge.Id, &c.GetKnowledgeRelationshipParams{Limit: &lim})
+	if err != nil || k.JSON200 == nil || k.JSON200.Truncated || len(k.JSON200.Contributions) != 1 || k.JSON200.TypeDefinition == "" {
+		return fmt.Errorf("detail: %v (%w)", k, err)
+	}
+	unit := k.JSON200.Contributions[0]
+	if unit.Basis != c.Stated || len(unit.RecordIds) != 2 || unit.Records == nil || len(*unit.Records) != 2 {
+		return fmt.Errorf("the contribution carries both records: %+v", unit)
+	}
+	if n, err := d.Client.GetKnowledgeRelationshipWithResponse(ctx, "rel_nope", &c.GetKnowledgeRelationshipParams{}); err != nil || n.JSON404 == nil {
+		return fmt.Errorf("unknown edge: %v (%w)", n, err)
+	}
+	return nil
+}

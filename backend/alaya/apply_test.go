@@ -90,7 +90,7 @@ func TestApplyDistillationCommitsWhole(t *testing.T) {
 		t.Fatalf("apply: %v", err)
 	}
 	if len(out.Entities) != 3 || len(out.Relationships) != 2 || len(out.Results) != 2 || out.Votes != 1 {
-		t.Fatalf("outcome: %+v", out)
+		t.Fatalf("outcome: ents %d rels %d results %d votes %d proposals %v", len(out.Entities), len(out.Relationships), len(out.Results), out.Votes, out.Proposals)
 	}
 	neovim, found, _ := s.storeSnapshot().ResolveEntity(ctx, "nvim")
 	if !found || neovim.Type != "tool" || neovim.OntologyType != "tool" { // editor is pending: the reference carries its parent
@@ -402,16 +402,24 @@ func TestApplyDistillationSafeguards(t *testing.T) {
 		t.Fatal(err)
 	}
 	gizmo, _, _ := s.storeSnapshot().ResolveEntity(ctx, "gizmo")
-	// the omitted entity appears under its ALIAS everywhere in this batch (G2c P1-3)
+	// a declaration under the omitted entity's ALIAS is an ambiguity of the
+	// extraction (distill-relations D-R3): refused before any write
 	x = DistillationExtraction{ProposedTypes: []ProposedType{{Kind: "entity", Name: "widget", Definition: "A widget.", Parent: "software"}},
-		Entities:      []DistillationEntity{{Name: "Gizmo", Type: "widget"}, {Name: "giz", Type: "tool"}, {Name: "Alice", Type: "person"}},
+		Entities: []DistillationEntity{{Name: "Gizmo", Type: "widget"}, {Name: "giz", Type: "tool"}, {Name: "Alice", Type: "person"}}}
+	if _, err := s.ApplyDistillation(ctx, "sess-g2", x, hostFor("sess-g2")); err == nil || !strings.Contains(err.Error(), `"giz" is ambiguous`) {
+		t.Fatalf("a declared alias of another entity refuses the batch: %v", err)
+	}
+	// the omitted entity appears under its ALIAS in a RELATIONSHIP and an
+	// observation only (not declared): skipped and dropped, reported (G2c P1-3)
+	x = DistillationExtraction{ProposedTypes: []ProposedType{{Kind: "entity", Name: "widget", Definition: "A widget.", Parent: "software"}},
+		Entities:      []DistillationEntity{{Name: "Gizmo", Type: "widget"}, {Name: "Alice", Type: "person"}},
 		Observations:  []domain.Observation{{Kind: domain.MemoryKindFact, Content: "Alice uses the giz", Entities: []string{"giz"}}},
 		Relationships: []DistillationRelationship{{From: "Alice", To: "giz", Type: "uses", EvidenceSlots: []int{0}, Basis: domain.BasisStated}}}
 	out, err = s.ApplyDistillation(ctx, "sess-g2", x, hostFor("sess-g2"))
 	if err != nil {
 		t.Fatalf("the batch commits without the omitted entity's links: %v", err)
 	}
-	for _, want := range []string{"entity Gizmo: omitted", "entity giz: skipped: it names an entity omitted", "an endpoint is omitted", "mention(s) of an entity omitted"} {
+	for _, want := range []string{"entity Gizmo: omitted", "an endpoint is omitted", "mention(s) of an entity omitted"} {
 		if !hasLine(out.Proposals, want) {
 			t.Fatalf("the omitted entity's dropped links are reported (missing %q): %v", want, out.Proposals)
 		}

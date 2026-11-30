@@ -89,6 +89,7 @@ func (f *fakeDriver) addContributionLocked(relID string, c *domain.RelationshipC
 func (f *fakeDriver) ConnectObserved(ctx context.Context, req domain.ConnectRequest, host domain.AlayaHostContext) (domain.Relationship, []string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	snap := f.snapshotLocked() // ONE transaction: a later failure restores everything
 	typ, found, err := f.resolveOntologyTypeLocked(domain.KindRelation, req.Type)
 	if err != nil {
 		return domain.Relationship{}, nil, err
@@ -99,16 +100,19 @@ func (f *fakeDriver) ConnectObserved(ctx context.Context, req domain.ConnectRequ
 	var created []string
 	from, err := f.endpointForConnectLocked(ctx, req.From, &created)
 	if err != nil {
+		f.restoreLocked(snap)
 		return domain.Relationship{}, nil, err
 	}
 	to, err := f.endpointForConnectLocked(ctx, req.To, &created)
 	if err != nil {
+		f.restoreLocked(snap)
 		return domain.Relationship{}, nil, err
 	}
 	rel := domain.Relationship{From: from, To: to, Type: typ.Key, Confidence: domain.BasisConfidence(domain.BasisAgentAssertion), Provenance: host.Provenance()}
 	unit := &domain.RelationshipContribution{Provenance: host.Provenance(), Basis: domain.BasisAgentAssertion, AssertedFrom: from, AssertedTo: to}
 	got, _, err := f.observeLocked(&rel, unit, time.Now().UTC())
 	if err != nil {
+		f.restoreLocked(snap)
 		return domain.Relationship{}, nil, err
 	}
 	return got, created, nil
@@ -203,6 +207,29 @@ func (f *fakeDriver) ListRelationshipContributions(ctx context.Context, relID st
 	return units, truncated, nil
 }
 
+// ListRelationships returns up to `limit` edges with their summaries.
+func (f *fakeDriver) ListRelationships(ctx context.Context, limit int) ([]domain.Relationship, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := make([]domain.Relationship, 0, len(f.relationships))
+	for _, r := range f.relationships {
+		out = append(out, *r)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if !out[i].CreatedAt.Equal(out[j].CreatedAt) {
+			return out[i].CreatedAt.Before(out[j].CreatedAt)
+		}
+		return out[i].ID < out[j].ID
+	})
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	if err := f.fillRelationshipSummaryLocked(out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // FillRelationshipSummary completes edges with the derived summary.
 func (f *fakeDriver) FillRelationshipSummary(ctx context.Context, rels []domain.Relationship) error {
 	f.mu.Lock()
@@ -279,24 +306,24 @@ func (f *fakeDriver) RecordsFor(ctx context.Context, units []domain.Relationship
 }
 
 // EntityClaimants lists the distinct stored ids each spelling claims.
-func (f *fakeDriver) EntityClaimants(ctx context.Context, spellings []string) (map[string][]string, error) {
+func (f *fakeDriver) EntityClaimants(ctx context.Context, spellings []string) (map[string]domain.EntityClaims, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	out := map[string][]string{}
+	out := map[string]domain.EntityClaims{}
 	for _, s := range spellings {
 		norm := textutilNormalize(s)
 		if norm == "" {
 			continue
 		}
-		seen := map[string]bool{}
+		c := domain.EntityClaims{}
 		for id, e := range f.entities {
-			if e.NormalizedName == norm || slicesContains(e.Aliases, norm) || id == s {
-				if !seen[id] {
-					seen[id] = true
-					out[s] = append(out[s], id)
-				}
+			if e.NormalizedName == norm || id == s {
+				c.Canonical = append(c.Canonical, id)
+			} else if slicesContains(e.Aliases, norm) {
+				c.Aliases = append(c.Aliases, id)
 			}
 		}
+		out[s] = c
 	}
 	return out, nil
 }

@@ -5,6 +5,7 @@ import (
 
 	"zbot/backend/alaya"
 	"zbot/backend/internal/domain"
+	"zbot/backend/internal/server"
 )
 
 // The memory browse surface's adapter (memory-browse): the server consumes
@@ -29,4 +30,9 @@ func (a alayaReader) FindEntities(ctx context.Context, req domain.EntitySearchRe
 
 func (a alayaReader) About(ctx context.Context, req domain.ExploreRequest) (domain.Dossier, error) {
 	return a.sys.BrowseAbout(ctx, req)
+}
+
+func (a alayaReader) Relationship(ctx context.Context, id string, limit int) (server.RelationshipDetail, error) {
+	d, err := a.sys.BrowseRelationship(ctx, id, limit)
+	return server.RelationshipDetail{Relationship: d.Relationship, TypeDefinition: d.TypeDefinition, Contributions: d.Contributions, Truncated: d.Truncated}, err
 }

@@ -57,3 +57,32 @@ func (s *System) BrowseRelationship(ctx context.Context, id string, limit int) (
 	}
 	return RelationshipDetail{Relationship: rel, TypeDefinition: rel.TypeDefinition, Contributions: units, Truncated: truncated}, nil
 }
+
+// RelationshipContributions pages a relationship's units (the inspector's
+// evidence list and the governance harness's assertion surface).
+func (s *System) RelationshipContributions(ctx context.Context, relID string, limit int) ([]domain.RelationshipContribution, bool, error) {
+	drv := s.storeSnapshot()
+	if drv == nil {
+		return nil, false, closedErr
+	}
+	return drv.ListRelationshipContributions(ctx, relID, limit)
+}
+
+// GraphEdges lists the graph's edges (bounded) with their summaries.
+func (s *System) GraphEdges(ctx context.Context, limit int) ([]domain.Relationship, error) {
+	drv := s.storeSnapshot()
+	if drv == nil {
+		return nil, closedErr
+	}
+	return drv.ListRelationships(ctx, limit)
+}
+
+// EntityByReference resolves an entity reference (name, alias or id) — a
+// read for callers outside the tool plane.
+func (s *System) EntityByReference(ctx context.Context, ref string) (domain.Entity, bool, error) {
+	drv := s.storeSnapshot()
+	if drv == nil {
+		return domain.Entity{}, false, closedErr
+	}
+	return drv.ResolveEntity(ctx, ref)
+}

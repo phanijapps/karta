@@ -30,6 +30,7 @@ var Scenarios = []Scenario{
 	{"knowledge.types", scenarioKnowledgeTypes},
 	{"memory.search", scenarioMemorySearch},
 	{"knowledge.entities", scenarioKnowledgeEntities},
+	{"knowledge.relationship", scenarioKnowledgeRelationship},
 	{"wards.list", scenarioWardsList},
 	{"sessions.list", scenarioSessionsList},
 	{"sessions.create", scenarioSessionsCreate},

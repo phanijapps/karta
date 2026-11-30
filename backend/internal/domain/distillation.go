@@ -55,7 +55,12 @@ type UndeclaredTypes struct {
 	AcceptedRelations []string `json:"accepted_relations,omitempty"`
 }
 
-func (u *UndeclaredTypes) Error() string { return "undeclared types: " + joinNames(u.Names) }
+func (u *UndeclaredTypes) Error() string {
+	if len(u.Relations) > 0 {
+		return "undeclared types: " + joinNames(u.Names) + " (relations: " + joinNames(u.Relations) + ")"
+	}
+	return "undeclared types: " + joinNames(u.Names)
+}
 
 func joinNames(s []string) string {
 	out := ""

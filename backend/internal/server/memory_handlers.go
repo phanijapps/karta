@@ -20,6 +20,16 @@ import (
 	"zbot/backend/internal/server/apigen"
 )
 
+// RelationshipDetail is the relationship inspector's read (distill-relations
+// D-R7): the edge with its summary and type, its contributions with their
+// records, and the page flag.
+type RelationshipDetail struct {
+	Relationship   domain.Relationship
+	TypeDefinition string
+	Contributions  []domain.RelationshipContribution
+	Truncated      bool
+}
+
 // AlayaReader is the registry of reads the Memory view needs — the agent's
 // own reads, minus the daemon-internal kinds. Wired in cmd/zbotd.
 type AlayaReader interface {
@@ -27,13 +37,14 @@ type AlayaReader interface {
 	History(ctx context.Context, id string) ([]domain.MemoryRecord, bool, bool, error) // chain, truncated, found
 	FindEntities(ctx context.Context, req domain.EntitySearchRequest) (domain.Page[domain.Entity], error)
 	About(ctx context.Context, req domain.ExploreRequest) (domain.Dossier, error)
+	Relationship(ctx context.Context, id string, limit int) (RelationshipDetail, error) // distill-relations
 }
 
 // SetAlayaReader registers the reads (nil = the surface answers 503).
 func (s *Server) SetAlayaReader(r AlayaReader) { s.alaya = r }
 
 // browsePrefixes are the memory browse routes.
-var browsePrefixes = []string{"/api/memory/records", "/api/knowledge/entities"}
+var browsePrefixes = []string{"/api/memory/records", "/api/knowledge/entities", "/api/knowledge/relationships"}
 
 // guardBrowse sets Cache-Control: no-store on the browse routes BEFORE the
 // generated wrapper binds anything — also on a request the Host guard is
@@ -261,6 +272,54 @@ func withinLength(name string, v *string, max int, w http.ResponseWriter) bool {
 	return false
 }
 
+// GetKnowledgeRelationship — GET /api/knowledge/relationships/{id}: the
+// inspector's read (distill-relations D-R7).
+func (s *Server) GetKnowledgeRelationship(w http.ResponseWriter, r *http.Request, id apigen.RelationshipId, params apigen.GetKnowledgeRelationshipParams) {
+	if !browseID("id", string(id), w) {
+		return
+	}
+	if s.alaya == nil {
+		writeError(w, http.StatusServiceUnavailable, string(domain.ErrUnavailable), "memory is not available")
+		return
+	}
+	limit := 20
+	if params.Limit != nil {
+		if *params.Limit < 1 || *params.Limit > 100 {
+			writeError(w, http.StatusBadRequest, string(domain.ErrInvalidInput), "parameter limit must be 1–100")
+			return
+		}
+		limit = *params.Limit
+	}
+	d, err := s.alaya.Relationship(r.Context(), string(id), limit)
+	if err != nil {
+		writeBrowseError(w, err)
+		return
+	}
+	if d.Relationship.ID == "" {
+		writeError(w, http.StatusNotFound, string(domain.ErrNotFound), "relationship "+string(id)+" does not exist")
+		return
+	}
+	out := apigen.RelationshipDetail{Relationship: toWireRelationship(d.Relationship), TypeDefinition: d.TypeDefinition, Truncated: d.Truncated,
+		Contributions: make([]apigen.RelationshipContribution, 0, len(d.Contributions))}
+	for _, c := range d.Contributions {
+		wc := apigen.RelationshipContribution{Id: c.ID, Provenance: toWireProvenance(c.Provenance), Basis: apigen.RelationshipContributionBasis(c.Basis),
+			AssertedFrom: c.AssertedFrom, AssertedTo: c.AssertedTo, RecordIds: c.RecordIDs, CreatedAt: c.CreatedAt}
+		if c.RequestedType != "" {
+			v := c.RequestedType
+			wc.RequestedType = &v
+		}
+		if len(c.Records) > 0 {
+			recs := toWireRecords(c.Records)
+			wc.Records = &recs
+		}
+		if wc.RecordIds == nil {
+			wc.RecordIds = []string{}
+		}
+		out.Contributions = append(out.Contributions, wc)
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
 func splitCSV(s string) []string {
 	var out []string
 	for _, p := range strings.Split(s, ",") {
@@ -362,8 +421,17 @@ func toWireEntities(ents []domain.Entity) []apigen.Entity {
 }
 
 func toWireRelationship(rel domain.Relationship) apigen.Relationship {
+	status := apigen.RelationshipTypeStatus(rel.TypeStatus)
+	if status == "" {
+		status = apigen.RelationshipTypeStatusUnregistered // a bare write result carries no summary; reads always do
+	}
+	basis := rel.Basis
+	if basis == nil {
+		basis = map[string]int{domain.BasisUnrecorded: 1}
+	}
 	return apigen.Relationship{Id: rel.ID, From: rel.From, To: rel.To, Type: rel.Type, Confidence: rel.Confidence,
-		Provenance: toWireProvenance(rel.Provenance), CreatedAt: rel.CreatedAt}
+		Provenance: toWireProvenance(rel.Provenance), CreatedAt: rel.CreatedAt, Support: rel.Support, Basis: basis,
+		FirstSupportedAt: rel.FirstSupportedAt, LastSupportedAt: rel.LastSupportedAt, TypeStatus: status}
 }
 
 func toWireDossier(d domain.Dossier) apigen.Dossier {

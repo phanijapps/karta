@@ -92,10 +92,11 @@ type driver interface {
 	// declaration resolver's claimant listing.
 	ConnectObserved(ctx context.Context, req domain.ConnectRequest, host domain.AlayaHostContext) (domain.Relationship, []string, error)
 	GetRelationship(ctx context.Context, id string) (domain.Relationship, bool, error)
+	ListRelationships(ctx context.Context, limit int) ([]domain.Relationship, error)
 	ListRelationshipContributions(ctx context.Context, relID string, limit int) ([]domain.RelationshipContribution, bool, error)
 	FillRelationshipSummary(ctx context.Context, rels []domain.Relationship) error
 	RecordsFor(ctx context.Context, units []domain.RelationshipContribution, max int) (map[string]domain.MemoryRecord, error)
-	EntityClaimants(ctx context.Context, spellings []string) (map[string][]string, error)
+	EntityClaimants(ctx context.Context, spellings []string) (map[string]domain.EntityClaims, error)
 	// ApplyDistillation commits a session's batch whole or not at all
 	// (knowledge-ontology D-O9).
 	ApplyDistillation(ctx context.Context, b domain.DistillationBatch) (domain.DistillationOutcome, error)

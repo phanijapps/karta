@@ -55,18 +55,25 @@ func (d *Driver) addContributionLocked(ctx context.Context, relID string, c *dom
 		c.ID = contributionID(relID, c)
 	}
 	c.RelID, c.CreatedAt = relID, now
-	ids := c.RecordIDs
-	if len(ids) == 0 {
-		ids = []string{}
-	}
-	if err := d.execLocked(ctx, `
+	// this engine cannot bind an EMPTY list value: a unit without records
+	// (an agent's assertion) omits the property (it reads back as no ids)
+	args := map[string]any{"rel": relID, "id": c.ID, "source": string(c.Provenance.Source), "session_id": c.Provenance.SessionID,
+		"execution_id": c.Provenance.ExecutionID, "agent_id": c.Provenance.AgentID, "basis": c.Basis,
+		"requested_type": c.RequestedType, "asserted_from": c.AssertedFrom, "asserted_to": c.AssertedTo, "created_at": now}
+	stmt := `
+		MATCH ()-[r:Relates {id: $rel}]->()
+		CREATE (c:RelationshipContribution {id: $id, rel_id: $rel, source: $source, session_id: $session_id, execution_id: $execution_id,
+		                                   agent_id: $agent_id, basis: $basis, requested_type: $requested_type,
+		                                   asserted_from: $asserted_from, asserted_to: $asserted_to, created_at: $created_at})`
+	if len(c.RecordIDs) > 0 {
+		stmt = `
 		MATCH ()-[r:Relates {id: $rel}]->()
 		CREATE (c:RelationshipContribution {id: $id, rel_id: $rel, source: $source, session_id: $session_id, execution_id: $execution_id,
 		                                   agent_id: $agent_id, record_ids: $record_ids, basis: $basis, requested_type: $requested_type,
-		                                   asserted_from: $asserted_from, asserted_to: $asserted_to, created_at: $created_at})`,
-		map[string]any{"rel": relID, "id": c.ID, "source": string(c.Provenance.Source), "session_id": c.Provenance.SessionID,
-			"execution_id": c.Provenance.ExecutionID, "agent_id": c.Provenance.AgentID, "record_ids": ids, "basis": c.Basis,
-			"requested_type": c.RequestedType, "asserted_from": c.AssertedFrom, "asserted_to": c.AssertedTo, "created_at": now}); err != nil {
+		                                   asserted_from: $asserted_from, asserted_to: $asserted_to, created_at: $created_at})`
+		args["record_ids"] = c.RecordIDs
+	}
+	if err := d.execLocked(ctx, stmt, args); err != nil {
 		return err
 	}
 	rows, err := d.queryRowsLocked(ctx, "MATCH (c:RelationshipContribution {id: $id}) RETURN count(c) AS n", map[string]any{"id": c.ID})
@@ -261,7 +268,7 @@ func (d *Driver) GetRelationship(ctx context.Context, id string) (domain.Relatio
 }
 
 func (d *Driver) getRelationshipLocked(ctx context.Context, id string) (domain.Relationship, bool, error) {
-	rows, err := d.queryRowsLocked(ctx, "MATCH ()-[r:Relates {id: $id}]->() RETURN "+relColumns+" LIMIT 1", map[string]any{"id": id})
+	rows, err := d.queryRowsLocked(ctx, "MATCH (a:Entity)-[r:Relates {id: $id}]->(b:Entity) RETURN "+relColumns+" LIMIT 1", map[string]any{"id": id})
 	if err != nil || len(rows) == 0 {
 		return domain.Relationship{}, false, err
 	}
@@ -297,6 +304,26 @@ func (d *Driver) listContributionsLocked(ctx context.Context, relID string, limi
 	return out, truncated, nil
 }
 
+// ListRelationships returns up to `limit` edges (bounded, deterministic
+// order: created_at then id) with their summaries filled — the graph's
+// edge list for reads that need every edge (counts, exports).
+func (d *Driver) ListRelationships(ctx context.Context, limit int) ([]domain.Relationship, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	rows, err := d.queryRowsLocked(ctx, "MATCH (a:Entity)-[r:Relates]->(b:Entity) RETURN "+relColumns+" ORDER BY r.created_at, r.id LIMIT $lim", map[string]any{"lim": limit})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.Relationship, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, rowToRelationship(r))
+	}
+	if err := d.fillRelationshipSummaryLocked(ctx, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // FillRelationshipSummary completes relationships with their derived
 // summary: distinct non-empty sessions over the contributions and the
 // creating provenance, the basis mix (`unrecorded` for a legacy edge),
@@ -308,6 +335,10 @@ func (d *Driver) FillRelationshipSummary(ctx context.Context, rels []domain.Rela
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	return d.fillRelationshipSummaryLocked(ctx, rels)
+}
+
+func (d *Driver) fillRelationshipSummaryLocked(ctx context.Context, rels []domain.Relationship) error {
 	ids := make([]string, 0, len(rels))
 	for _, r := range rels {
 		ids = append(ids, r.ID)
@@ -386,7 +417,7 @@ func (d *Driver) RecordsFor(ctx context.Context, units []domain.RelationshipCont
 	if len(ids) == 0 {
 		return out, nil
 	}
-	rows, err := d.queryRowsLocked(ctx, "MATCH (m:Memory) WHERE m.id IN $ids RETURN m AS m", map[string]any{"ids": ids})
+	rows, err := d.queryRowsLocked(ctx, "MATCH (m:Memory) WHERE m.id IN $ids RETURN "+memoryColumns+" ORDER BY m.id", map[string]any{"ids": ids})
 	if err != nil {
 		return nil, err
 	}
@@ -401,36 +432,31 @@ func (d *Driver) RecordsFor(ctx context.Context, units []domain.RelationshipCont
 // by canonical name first, then by alias across ALL rows (the read-path
 // resolver returns the first hit; the declaration resolver needs every
 // claimant to refuse ambiguity).
-func (d *Driver) EntityClaimants(ctx context.Context, spellings []string) (map[string][]string, error) {
+func (d *Driver) EntityClaimants(ctx context.Context, spellings []string) (map[string]domain.EntityClaims, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	out := map[string][]string{}
+	out := map[string]domain.EntityClaims{}
 	for _, s := range spellings {
 		n := strings.ToLower(strings.TrimSpace(s))
 		if n == "" {
 			continue
 		}
+		c := domain.EntityClaims{}
 		rows, err := d.queryRowsLocked(ctx, "MATCH (e:Entity {normalized_name: $n}) RETURN e.id AS id", map[string]any{"n": n})
 		if err != nil {
 			return nil, err
 		}
-		seen := map[string]bool{}
 		for _, r := range rows {
-			if id := asString(r["id"]); !seen[id] {
-				seen[id] = true
-				out[s] = append(out[s], id)
-			}
+			c.Canonical = append(c.Canonical, asString(r["id"]))
 		}
 		rows, err = d.queryRowsLocked(ctx, "MATCH (e:Entity) WHERE $n IN e.aliases RETURN e.id AS id", map[string]any{"n": n})
 		if err != nil {
 			return nil, err
 		}
 		for _, r := range rows {
-			if id := asString(r["id"]); !seen[id] {
-				seen[id] = true
-				out[s] = append(out[s], id)
-			}
+			c.Aliases = append(c.Aliases, asString(r["id"]))
 		}
+		out[s] = c
 	}
 	return out, nil
 }

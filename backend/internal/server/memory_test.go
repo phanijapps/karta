@@ -19,14 +19,16 @@ import (
 // fakeReader is the AlayaReader the browse handlers are tested against —
 // this package never imports alaya (the plugin boundary).
 type fakeReader struct {
-	hits      []domain.RecallHit
-	chain     []domain.MemoryRecord
-	truncated bool
-	found     bool
-	recall    domain.RecallRequest
-	entities  []domain.Entity
-	dossier   domain.Dossier
-	err       error
+	hits          []domain.RecallHit
+	chain         []domain.MemoryRecord
+	truncated     bool
+	found         bool
+	recall        domain.RecallRequest
+	entities      []domain.Entity
+	dossier       domain.Dossier
+	detail        RelationshipDetail
+	relationLimit int
+	err           error
 }
 
 func (f *fakeReader) Recall(_ context.Context, req domain.RecallRequest) (domain.Page[domain.RecallHit], error) {
@@ -44,6 +46,14 @@ func (f *fakeReader) FindEntities(context.Context, domain.EntitySearchRequest) (
 
 func (f *fakeReader) About(context.Context, domain.ExploreRequest) (domain.Dossier, error) {
 	return f.dossier, f.err
+}
+
+func (f *fakeReader) Relationship(_ context.Context, id string, limit int) (RelationshipDetail, error) {
+	f.relationLimit = limit
+	if f.detail.Relationship.ID == "" || f.detail.Relationship.ID != id {
+		return RelationshipDetail{}, domain.NewAlayaError(domain.ErrNotFound, "relationship %s does not exist", id)
+	}
+	return f.detail, f.err
 }
 
 func TestBrowseSearchMapsTheQuery(t *testing.T) {
@@ -302,4 +312,65 @@ func getRaw(t *testing.T, url string) (int, []byte) {
 		t.Fatal(err)
 	}
 	return res.StatusCode, b
+}
+
+// The relationship detail (distill-relations): the edge with its summary
+// (support, basis mix, first/last, type_status), its type definition, the
+// bounded contributions with hydrated records; the bounds; the 404.
+func TestBrowseRelationshipDetail(t *testing.T) {
+	now := time.Unix(0, 0).UTC()
+	rec := domain.MemoryRecord{ID: "mem_1", Kind: domain.MemoryKindFact, Subject: "user", Content: "Alice uses Acme", Status: domain.MemoryStatusActive,
+		Provenance: domain.MemoryProvenance{Source: domain.SourceDistiller, SessionID: "sess_a"}, CreatedAt: now, UpdatedAt: now}
+	fr := &fakeReader{detail: RelationshipDetail{
+		Relationship: domain.Relationship{ID: "rel_1", From: "ent_1", To: "ent_2", Type: "uses", Confidence: 0.9, TypeStatus: domain.TypeStatusAccepted, TypeDefinition: "X uses Y.",
+			Provenance: domain.MemoryProvenance{Source: domain.SourceDistiller, SessionID: "sess_a"}, Support: 2, Basis: map[string]int{"stated": 2}, FirstSupportedAt: now, LastSupportedAt: now, CreatedAt: now},
+		TypeDefinition: "X uses Y.", Truncated: true,
+		Contributions: []domain.RelationshipContribution{
+			{ID: "distiller:aa", RelID: "rel_1", Provenance: domain.MemoryProvenance{Source: domain.SourceDistiller, SessionID: "sess_a"}, RecordIDs: []string{"mem_1"}, Records: []domain.MemoryRecord{rec}, Basis: domain.BasisStated, AssertedFrom: "ent_1", AssertedTo: "ent_2", CreatedAt: now},
+			{ID: "agent:bb", RelID: "rel_1", Provenance: domain.MemoryProvenance{Source: domain.SourceAgent, ExecutionID: "exec_1"}, RecordIDs: nil, Basis: domain.BasisAgentAssertion, RequestedType: "hangs_out_with", CreatedAt: now},
+		}}}
+	srv := &Server{version: "test"}
+	srv.SetAlayaReader(fr)
+	hs := httptest.NewServer(srv.Routes())
+	t.Cleanup(hs.Close)
+	code, body := getRaw(t, hs.URL+"/api/knowledge/relationships/rel_1?limit=5")
+	var d struct {
+		Relationship struct {
+			Support    int            `json:"support"`
+			Basis      map[string]int `json:"basis"`
+			TypeStatus string         `json:"type_status"`
+		} `json:"relationship"`
+		TypeDefinition string `json:"type_definition"`
+		Truncated      bool   `json:"truncated"`
+		Contributions  []struct {
+			ID            string                `json:"id"`
+			Basis         string                `json:"basis"`
+			RecordIds     []string              `json:"record_ids"`
+			Records       []struct{ ID string } `json:"records"`
+			RequestedType string                `json:"requested_type"`
+		} `json:"contributions"`
+	}
+	if err := json.Unmarshal(body, &d); err != nil || code != 200 {
+		t.Fatalf("detail: %d %s %v", code, body, err)
+	}
+	if d.Relationship.Support != 2 || d.Relationship.Basis["stated"] != 2 || d.Relationship.TypeStatus != "accepted" || d.TypeDefinition != "X uses Y." || !d.Truncated {
+		t.Fatalf("summary: %+v", d)
+	}
+	if len(d.Contributions) != 2 || d.Contributions[0].Basis != "stated" || len(d.Contributions[0].Records) != 1 || d.Contributions[1].RequestedType != "hangs_out_with" || d.Contributions[1].RecordIds == nil {
+		t.Fatalf("contributions: %+v", d.Contributions)
+	}
+	if fr.relationLimit != 5 {
+		t.Fatalf("the limit reaches the reader: %d", fr.relationLimit)
+	}
+	for path, want := range map[string]struct {
+		status int
+		code   string
+	}{"/api/knowledge/relationships/rel_nope": {404, "not_found"}, "/api/knowledge/relationships/rel_1?limit=0": {400, "invalid_input"}, "/api/knowledge/relationships/rel_1?limit=abc": {400, "invalid_input"}, "/api/knowledge/relationships/" + strings.Repeat("x", 129): {400, "invalid_input"}} {
+		code, body := getRaw(t, hs.URL+path)
+		var e struct{ Code string }
+		_ = json.Unmarshal(body, &e)
+		if code != want.status || e.Code != want.code {
+			t.Fatalf("%s: %d %q", path, code, e.Code)
+		}
+	}
 }

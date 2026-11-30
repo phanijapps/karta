@@ -48,9 +48,11 @@ type seedEntity struct {
 }
 
 type seedRelationship struct {
-	From string `json:"from"`
-	To   string `json:"to"`
-	Type string `json:"type"`
+	From                 string `json:"from"`
+	To                   string `json:"to"`
+	Type                 string `json:"type"`
+	EvidenceObservations []int  `json:"evidence_observations"`
+	Basis                string `json:"basis"`
 }
 
 // seedTargetFresh refuses a data directory that already holds an alaya
@@ -94,7 +96,7 @@ func seedMemory(ctx context.Context, sys *alaya.System, alayaDir, file string) e
 			x.Entities = append(x.Entities, alaya.DistillationEntity{Name: e.Name, Type: e.Type, Aliases: e.Aliases})
 		}
 		for _, r := range s.Relationships {
-			x.Relationships = append(x.Relationships, alaya.DistillationRelationship{From: r.From, To: r.To, Type: r.Type})
+			x.Relationships = append(x.Relationships, alaya.DistillationRelationship{From: r.From, To: r.To, Type: r.Type, EvidenceSlots: r.EvidenceObservations, Basis: r.Basis})
 		}
 		host := domain.AlayaHostContext{Source: domain.SourceDistiller, SessionID: s.ID, AgentID: "distiller"}
 		if _, err := sys.ApplyDistillation(ctx, s.ID, x, host); err != nil {

@@ -193,12 +193,31 @@ func TestOntologyOperatorCopy(t *testing.T) {
 			t.Fatal(err)
 		}
 		// the starting shape: a recorded v4 (the real migration) or the
-		// intermediate v5 (the dev stack's shape, recreated) — nothing else
-		if v, ok, err := rd.meta("schema_version"); err != nil || !ok || (v != "4" && v != "5") {
-			t.Fatalf("the copy must be a v4 or v5 database (got %q, %v)", v, err)
-		} else {
-			t.Logf("the copy is at schema version %s", v)
+		// intermediate v5 (the dev stack's shape, recreated) — nothing else.
+		// A copy the running daemon already took to v6 is DOWNGRADED on the
+		// clone to the v5 shape (the ledger dropped, the marker 5) so the
+		// real v5 → v6 step runs here (distill-relations D-R10).
+		v, ok, err := rd.meta("schema_version")
+		if err != nil || !ok {
+			t.Fatalf("the copy's version: %q %v", v, err)
 		}
+		if v == "6" {
+			if n, err := rd.countRaw("MATCH (c:RelationshipContribution) RETURN count(c) AS n"); err != nil || n != 0 {
+				t.Fatalf("a v6 copy carries contributions (%d) — it cannot be downgraded to v5 without losing evidence; supply a v4/v5 copy", n)
+			}
+			if err := rd.queryDirect("DROP TABLE RelationshipContribution"); err != nil {
+				t.Fatal(err)
+			}
+			if err := rd.setMeta("schema_version", "5"); err != nil {
+				t.Fatal(err)
+			}
+			v = "5"
+			t.Logf("the copy was at 6 with an empty ledger — downgraded on the clone to the v5 shape")
+		}
+		if v != "4" && v != "5" {
+			t.Fatalf("the copy must be a v4 or v5 database (got %q)", v)
+		}
+		t.Logf("the copy is at schema version %s", v)
 		hist, _ := rd.LegacyTypeHistogram(ctx)
 		for _, kind := range []domain.OntologyKind{domain.KindEntity, domain.KindRelation} {
 			for name, n := range hist[kind] {
@@ -287,7 +306,10 @@ func TestOntologyOperatorCopy(t *testing.T) {
 	if err != nil || len(rows) != 1 || asInt64(rows[0]["n"]) != 0 {
 		t.Fatalf("ontology_type must be backfilled from the root everywhere: %v %v", rows, err)
 	}
-	t.Logf("records=%d entities=%d relationships=%d contributions=%d markers=%d digest=%s", before.records, before.entities, before.relationships, before.contributions, before.markers, before.digest[:16])
+	if after.units != 0 || before.units != 0 {
+		t.Fatalf("the v6 migration fabricates no relationship contribution: before %d after %d", before.units, after.units)
+	}
+	t.Logf("records=%d entities=%d relationships=%d contributions=%d markers=%d ledger=%d digest=%s", before.records, before.entities, before.relationships, before.contributions, before.markers, after.units, before.digest[:16])
 	// the digest is SENSITIVE, and the probes run through RAW connections
 	// (a second connection may read an older snapshot than a live writer):
 	// one changed record field must move it, and a LIST pair the old
@@ -447,6 +469,7 @@ func TestOntologyVersionGuardAndIntermediateShape(t *testing.T) {
 // `AlayaMeta.schema_version`) and the registry tables it creates.
 type graphSummary struct {
 	records, entities, relationships, contributions, markers int
+	units                                                    int // relationship contributions (the v6 ledger)
 	types                                                    map[domain.OntologyKind]map[string]int
 	digest                                                   string
 	tables                                                   []string
@@ -540,6 +563,12 @@ func graphDigest(ctx context.Context, dir string) (graphSummary, error) {
 	}
 	s.contributions = len(con)
 	meta, err := hashRows("MATCH (m:AlayaMeta) RETURN m AS meta ORDER BY m.key", "meta", nil, func(m map[string]any) bool { return m["key"] == "schema_version" }) // the one intended write
+	// the relationship ledger (v6): counted and hashed — the migration fabricates none
+	units, uerr := hashRows("MATCH (c:RelationshipContribution) RETURN c AS unit ORDER BY c.id", "unit", nil, nil)
+	if uerr != nil {
+		return s, uerr
+	}
+	s.units = len(units)
 	if err != nil {
 		return s, err
 	}

@@ -221,6 +221,17 @@
         "cli",
         "web"
       ]
+    },
+    {
+      "id": "knowledge.relationship",
+      "title": "The relationship detail (distill-relations): a seeded edge carries its support summary and type status, its contribution lists the supporting records, an unknown edge is 404",
+      "endpoints": [
+        "GET /api/knowledge/relationships/{id}"
+      ],
+      "clients": [
+        "cli",
+        "web"
+      ]
     }
   ],
   "gaps": [

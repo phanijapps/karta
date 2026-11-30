@@ -703,3 +703,18 @@ type KnowledgeGraph interface {
 	// UpsertEntity is the trusted host entity write (never agent-facing).
 	UpsertEntity(ctx context.Context, req EntityUpsert) (Entity, error)
 }
+
+// ProvenanceFor is a host context's provenance for a distiller-side
+// session (tests and the composition root build units with it).
+func ProvenanceFor(source MemorySource, session string) MemoryProvenance {
+	return MemoryProvenance{Source: source, SessionID: session}
+}
+
+// EntityClaims is what a spelling claims in the store: the entities whose
+// canonical name it is, and the entities that carry it as an alias
+// (distill-relations D-R3 — the declaration resolver refuses a spelling
+// that is only another row's alias).
+type EntityClaims struct {
+	Canonical []string
+	Aliases   []string
+}

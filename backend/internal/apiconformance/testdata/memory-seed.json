@@ -12,8 +12,8 @@
         { "name": "Acme", "type": "organization", "aliases": [] }
       ],
       "relationships": [
-        { "from": "Acme", "to": "pnpm", "type": "uses" },
-        { "from": "pnpm", "to": "Vim", "type": "similar_to" }
+        { "from": "Acme", "to": "pnpm", "type": "uses", "evidence_observations": [0, 1], "basis": "stated" },
+        { "from": "pnpm", "to": "Vim", "type": "related_to", "evidence_observations": [0], "basis": "implied" }
       ],
       "revisions": [
         { "of": "Uses npm as the package manager", "content": "Uses pnpm as the package manager" }
