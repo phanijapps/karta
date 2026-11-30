@@ -428,10 +428,10 @@ test('@scenario:knowledge.relationship the inspector shows an edge\'s evidence, 
   await mockDaemon(page);
   let release: () => void = () => {};
   const held = new Promise<void>((r) => { release = r; });
-  let first = true;
+  let heldRequests = 0;
   await page.route((url) => url.pathname === '/api/knowledge/relationships/r1', async (route) => {
-    if (first) { // the FIRST selection's answer is held (the late one)
-      first = false;
+    if (heldRequests < 2) { // the first TWO selections' answers are held (the late ones)
+      heldRequests++;
       await held;
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(REL_DETAIL_HELD) }).catch(() => undefined);
     }
@@ -444,17 +444,25 @@ test('@scenario:knowledge.relationship the inspector shows an edge\'s evidence, 
   await view.getByRole('list', { name: 'Entities' }).getByRole('button', { name: /pnpm/ }).click();
   await expect(view.getByRole('heading', { name: 'pnpm', exact: true })).toBeVisible();
   const inspector = view.getByRole('region', { name: 'Relationship evidence' });
-  // the first selection: its answer is HELD; the status says loading
+  const acmeRow = view.getByRole('list', { name: 'Neighbours' }).getByRole('button', { name: /Acme uses, sponsors/ });
+  // a CLICK-ONLY selection before any keyboard use: the answer is held; Escape from
+  // the inspector's own Close button returns the focus to the row that holds the chip
+  await view.getByRole('button', { name: 'uses from Acme — evidence' }).click();
+  await expect(inspector.getByRole('status')).toHaveText('Loading the relationship…');
+  await inspector.getByRole('button', { name: 'Close the inspector' }).focus();
+  await page.keyboard.press('Escape');
+  await expect(inspector).toHaveCount(0);
+  await expect(acmeRow).toBeFocused(); // the click set the focus-return row
+  // a second selection: its answer is HELD too; the status says loading
   await view.getByRole('button', { name: 'uses from Acme — evidence' }).click();
   await expect(inspector.getByRole('status')).toHaveText('Loading the relationship…');
   // rapid re-selection by keyboard: → on the row, → to the second chip, Enter
-  const acmeRow = view.getByRole('list', { name: 'Neighbours' }).getByRole('button', { name: /Acme uses, sponsors/ });
   await acmeRow.focus();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Enter');
   await expect(inspector.getByRole('status')).toHaveText(/Selected: sponsors \(retired\) — support 1 session/);
-  release(); // the FIRST answer arrives now — it must never render
+  release(); // the two HELD answers arrive now — neither must render
   await page.waitForTimeout(300);
   await expect(inspector.getByText('retired — in use, cannot assign')).toBeVisible();
   await expect(inspector.getByText('unregistered')).toHaveCount(0);
@@ -495,17 +503,9 @@ test('@scenario:knowledge.relationship the inspector shows an edge\'s evidence, 
   // axe while the inspector is OPEN (real timers)
   const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
   expect(audit.violations.map((v) => v.id)).toEqual([]);
-  // Escape from INSIDE the inspector: the focus returns to the row that holds the chip
+  // Escape from INSIDE the inspector (after keyboard selection): the focus returns to the row
   await inspector.getByRole('button', { name: 'Close the inspector' }).focus();
   await page.keyboard.press('Escape');
   await expect(inspector).toHaveCount(0);
   await expect(acmeRow).toBeFocused();
-  // a FRESH click-only selection on another entity — no keyboard priming: click the row, click the chip, Escape
-  await acmeRow.click();
-  await expect(view.getByRole('heading', { name: 'Acme', exact: true })).toBeVisible();
-  await view.getByRole('button', { name: 'uses to pnpm — evidence' }).click();
-  await expect(inspector.getByRole('status')).toHaveText(/Selected: uses \(accepted\)/);
-  await page.keyboard.press('Escape');
-  await expect(inspector).toHaveCount(0);
-  await expect(view.getByRole('list', { name: 'Neighbours' }).getByRole('button', { name: /pnpm uses/ })).toBeFocused();
 });

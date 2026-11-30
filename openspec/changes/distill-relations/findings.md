@@ -123,3 +123,14 @@ Verdict "not ready": 8 of 8 G2b findings confirmed fixed (two as verification ga
 | 3 | P2 | The fake's Neighborhood dedup had no regression assertion | **Taken**: a parallel verb beside the first; depth two lists three edges, each once (`edgeIDs`) |
 | 4 | P2 | The inspector test primed the row by keyboard before the click check and ran axe after closing | **Taken**: axe runs while the inspector is OPEN; Escape from inside the inspector returns focus to the row; a fresh click-only selection on another entity (click row, click chip, Escape) returns focus to its row |
 | 5 | P2 | The pending attribution was accepted on either unit | **Taken**: `requested_session` pins it to that session's unit alone (the direct session's unit carries none) |
+
+## G2d — confirmation of the G2c fold (zbot-reviewer on gpt-6.2-sol, read-only, 2026-11-30)
+
+Verdict **"ready for sign-off"**: all five G2c findings confirmed (two as
+partial test proofs), 3 P2 test gaps — folded before closing.
+
+| # | Sev | Finding | Disposition |
+|---|---|---|---|
+| 1 | P2 | `edgeIDs` discarded duplicates, so removing the fake's dedup still passed | **Taken**: the raw count AND the distinct ids at both depths |
+| 2 | P2 | The click-only leg ran after a keyboard selection had primed the same row | **Taken**: the click-only leg runs FIRST (no keyboard before it; `selectedRow` starts at −1, so without the click setting it Escape focuses nothing); Escape from the Close button |
+| 3 | P2 | The direct session's unit could still carry a DIFFERENT non-empty requested type | **Taken**: the exact expected string per unit (`hangs_out_with` on d2, empty elsewhere) |

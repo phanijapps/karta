@@ -69,19 +69,37 @@
   → folded (the preflight sequence; `ConnectObserved`'s own `withTx`;
   existing-store ambiguity; the node-pattern mistake — caught by the
   engine probe; the retired-verb semantics; a deterministic detail).
-- G2 (implementation, gpt-6.2-sol): see findings.md.
+- G2 (implementation, gpt-6.2-sol): 7 P1 / 5 P2 → folded (a sessionless
+  connect deduplicated and converged; a refused proposal authorized a
+  verb; the declaration index dropped spellings and ids; malformed
+  evidence; the event's ids; the migration proof; the harness compared no
+  evidence; Work labels; the inspector; the summary's aggregation; test
+  helpers on the production surface). G2b: 5 P1 / 3 P2 → folded (null →
+  slot 0; the clone proof on genuine v4; the ledger rollback read; empty
+  sessions counted; one spelling probed; the fake's parallel edges; the
+  per-edge lookup; unpinned tests). G2c: 2 P1 / 3 P2 → folded (the
+  rollback had no ledger row to undo; the v4 fixture kept the v6 ledger;
+  the neighborhood dedup unpinned; the click-only focus and axe while
+  open; the attribution pinned to its unit). G2d: **ready for sign-off**
+  (3 P2 test gaps folded: raw + distinct edge counts, the click-only leg
+  before any keyboard use, the exact per-unit attribution).
 
 ## 3. Verification
 - `CONTRACT_CHANGE=1 task verify` **exit 0** after the final edit (stack
-  stopped): gates OK, codegen zero drift (0.6.0 in both clients), lint 0,
-  `go test -race ./...` green, budget **29.6 s of 32** (baseline 29.6 —
-  no shave needed), conformance green (incl. `knowledge.relationship` — 21
-  scenarios / 3 gaps), svelte-check 0 errors, Playwright **203**, the
-  frontend build.
-- `task test:alaya:ladybug`: the transactional and replay cases and the
-  migration on the real engine; the clone proof (a v6 copy downgraded on
-  the clone to the v5 shape; relationships, precise types and the ledger
-  hashed; no contribution fabricated; reopen twice).
+  stopped; the last run after the G2d fold): gates OK, codegen zero
+  drift (0.6.0 in both clients), lint 0, `go test -race ./...` green,
+  budget **29.6 s of 32** (baseline 29.6 — no shave needed), conformance
+  green (incl. `knowledge.relationship` — 21 scenarios / 3 gaps),
+  svelte-check 0 errors, Playwright **203**, the frontend build.
+- The real-driver suite (`ALAYA_DRIVER=ladybug`): the transactional and
+  replay cases (the ledger's rollback unfiltered — a valid edge's unit
+  written, then the dangling edge; nothing survives), sessionless units
+  (corroboration, not sessions), every raw spelling probed, and the
+  migration proofs — the operator's copy (a v6 copy with an empty ledger
+  downgraded on the clone to the v5 shape; relationships, precise types
+  and the ledger hashed; no contribution fabricated; reopen twice) AND a
+  synthetic genuine-v4 fixture on every run (no registry, no column, no
+  ledger; the backfill; the ledger recreated empty).
 - The engine probe (2026-11-30): a node table with a derived string PK;
   no secondary index; a duplicate PK is a runtime error; a relationship
   table cannot be matched as a node pattern; an empty list cannot be bound.

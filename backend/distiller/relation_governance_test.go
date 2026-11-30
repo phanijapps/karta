@@ -124,10 +124,13 @@ func TestRelationGovernance(t *testing.T) {
 					carried := false
 					for _, u := range units {
 						carried = carried || u.RequestedType == want.Requested
-						if want.RequestedSession != "" { // …and it is THAT session's unit alone
-							wantReq := u.Provenance.SessionID == want.RequestedSession
-							if (u.RequestedType == want.Requested) != wantReq {
-								t.Fatalf("edge %d: the pending attribution belongs to session %q's unit alone — session %q carries %q: %+v", i, want.RequestedSession, u.Provenance.SessionID, u.RequestedType, units)
+						if want.RequestedSession != "" { // …and EXACTLY: that session's unit carries it, every other unit carries nothing
+							expected := ""
+							if u.Provenance.SessionID == want.RequestedSession {
+								expected = want.Requested
+							}
+							if u.RequestedType != expected {
+								t.Fatalf("edge %d: the pending attribution belongs to session %q's unit alone — session %q carries %q (want %q): %+v", i, want.RequestedSession, u.Provenance.SessionID, u.RequestedType, expected, units)
 							}
 						}
 					}

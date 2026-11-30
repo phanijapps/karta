@@ -325,8 +325,10 @@ func TestDossierKnownUnknownAndDepth(t *testing.T) {
 	if len(d.Neighborhood.Nodes) != 1 { // zbot only at depth 1; postgres at 2
 		t.Fatalf("depth-1 neighborhood: %+v", d.Neighborhood)
 	}
-	if ids := edgeIDs(d.Neighborhood.Edges); len(ids) != 2 { // BOTH parallel verbs, once each
-		t.Fatalf("depth-1 neighborhood lists every parallel verb: %+v", d.Neighborhood.Edges)
+	// BOTH parallel verbs, each listed once: the raw count AND the distinct ids
+	// (a listed-twice edge would otherwise hide behind the distinct count)
+	if ids := edgeIDs(d.Neighborhood.Edges); len(d.Neighborhood.Edges) != 2 || len(ids) != 2 {
+		t.Fatalf("depth-1 neighborhood lists every parallel verb once: %+v", d.Neighborhood.Edges)
 	}
 	// Depth 2 reaches postgres.
 	if err := json.Unmarshal(mustDispatch(t, s, ToolAbout, `{"target":"alice","depth":2}`, agentHost()), &d); err != nil {
@@ -337,7 +339,7 @@ func TestDossierKnownUnknownAndDepth(t *testing.T) {
 	}
 	// three edges, each listed ONCE: the two alice–zbot verbs are not rediscovered
 	// from zbot at hop two (the real driver's seenEdges rule)
-	if ids := edgeIDs(d.Neighborhood.Edges); len(ids) != 3 {
+	if ids := edgeIDs(d.Neighborhood.Edges); len(d.Neighborhood.Edges) != 3 || len(ids) != 3 {
 		t.Fatalf("depth-2 neighborhood lists each edge once: %+v", d.Neighborhood.Edges)
 	}
 	// Unknown target: empty dossier, no error.
