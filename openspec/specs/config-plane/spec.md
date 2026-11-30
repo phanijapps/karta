@@ -163,7 +163,7 @@ The config schema SHALL accept a `providers` list whose entries carry `name`, `t
 
 ### Requirement: Server address is loopback only
 
-The daemon SHALL reject a configured `server.address` whose host is not a loopback address (`127.0.0.0/8`, `::1`, or the `localhost` name) with a startup error naming the file and the address. The daemon is local-first and unauthenticated; binding a non-loopback interface SHALL be a hard error, not a warning.
+The daemon SHALL default `server.address` to the loopback and SHALL treat a wider bind — a wildcard (`0.0.0.0`, `::`, `:port`'s empty host) or a non-loopback IP — as an explicit operator opt-in, logged with the file and the address; a hostname other than `localhost` is a startup error (memory-browse-exposed: the code always accepted the opt-in; the spec claimed otherwise).
 
 #### Scenario: Wildcard address rejected
 

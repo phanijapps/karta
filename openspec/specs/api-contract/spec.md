@@ -625,9 +625,9 @@ The daemon SHALL expose `GET /api/knowledge/types` (kind/status filters, a page)
 - **WHEN** the operator accepts a retired legacy type with its current revision
 - **THEN** it becomes accepted (decided by the operator, revision +1) and resolves for assignment again — unless an ancestor is not accepted (`ancestor_not_accepted`) or its key or an alias collides with an accepted type of the same kind (`name_collision`)
 
-### Requirement: The memory browse endpoints
+### Requirement: The memory browse endpoints follow the GET policy
 
-The daemon SHALL expose four read-only endpoints over Alaya through a narrow injected reader: `GET /api/memory/records` (hybrid recall with the agent's filters, top-N), `GET /api/memory/records/{id}/history` (the revision chain), `GET /api/knowledge/entities` (prefix search or browse, typed filters, top-N) and `GET /api/knowledge/entities/{id}` (the dossier). Their wire schemas are defined in the contract; responses carry `Cache-Control: no-store`.
+The daemon SHALL expose four read-only endpoints over Alaya through a narrow injected reader: `GET /api/memory/records` (hybrid recall, top-N), `GET /api/memory/records/{id}/history`, `GET /api/knowledge/entities` and `GET /api/knowledge/entities/{id}`, with their wire schemas in the contract and `Cache-Control: no-store` on every response. They follow the GET policy of every other read: the Host guard on a loopback bind, served on an exposed bind (memory-browse-exposed).
 
 #### Scenario: A query returns ranked records with lane attribution
 - **WHEN** a client sends `GET /api/memory/records?q=package%20manager&limit=5`
@@ -661,9 +661,9 @@ The daemon SHALL expose four read-only endpoints over Alaya through a narrow inj
 - **WHEN** a client sends `limit=abc`, `kinds=nope`, `since=yesterday` or a blank `q`, through the generated bindings or the handler
 - **THEN** the daemon answers 400 `invalid_input` in the `Error` envelope, naming the parameter
 
-#### Scenario: Loopback only, before anything else
+#### Scenario: Served on an exposed bind like every other read
 - **WHEN** the daemon is bound beyond the loopback and one of the four routes is requested — even with malformed parameters
-- **THEN** it answers 403 `loopback_only` before any binding; the other reads are unchanged
+- **THEN** it answers as on loopback (a malformed request is the typed 400) with `Cache-Control: no-store`; a loopback bind still refuses a foreign Host with `host_forbidden`
 
 #### Scenario: Nothing sensitive in the logs
 - **WHEN** any of the four routes is served
