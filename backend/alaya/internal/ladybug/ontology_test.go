@@ -350,6 +350,11 @@ func proveCopyMigration(t *testing.T, clone string) {
 	if after.units != 0 || before.units != 0 {
 		t.Fatalf("the v6 migration fabricates no relationship contribution: before %d after %d", before.units, after.units)
 	}
+	// a v4 copy had NO ledger (a zero count is also what an absent table
+	// reads as): the migrated database must HAVE the table, empty (G2c P1-2)
+	if rows, err := d.queryRows(ctx, "MATCH (c:RelationshipContribution) RETURN count(c) AS n", nil); err != nil || len(rows) != 1 || asInt64(rows[0]["n"]) != 0 {
+		t.Fatalf("the ledger exists and is empty after the migration: %v %v", rows, err)
+	}
 	t.Logf("records=%d entities=%d relationships=%d contributions=%d markers=%d ledger=%d digest=%s", before.records, before.entities, before.relationships, before.contributions, before.markers, after.units, before.digest[:16])
 	// the digest is SENSITIVE, and the probes run through RAW connections
 	// (a second connection may read an older snapshot than a live writer):
@@ -447,7 +452,8 @@ func TestOntologyCopyProofOnAV4Fixture(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, stmt := range []string{"DROP TABLE TypeProposal", "DROP TABLE TypeProposal", "DROP TABLE OntologyType", "ALTER TABLE Entity DROP ontology_type"}[1:] {
+	// the v4 SHAPE: no registry tables, no precise-type column, NO LEDGER (v6)
+	for _, stmt := range []string{"DROP TABLE TypeProposal", "DROP TABLE OntologyType", "DROP TABLE RelationshipContribution", "ALTER TABLE Entity DROP ontology_type"} {
 		if err := d.queryDirect(stmt); err != nil {
 			t.Fatal(err)
 		}
@@ -460,7 +466,7 @@ func TestOntologyCopyProofOnAV4Fixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, probe := range []string{"MATCH (t:OntologyType) RETURN count(t)", "MATCH (e:Entity) RETURN e.ontology_type LIMIT 1"} {
+	for _, probe := range []string{"MATCH (t:OntologyType) RETURN count(t)", "MATCH (e:Entity) RETURN e.ontology_type LIMIT 1", "MATCH (c:RelationshipContribution) RETURN count(c)"} {
 		if err := raw.queryDirect(probe); err == nil {
 			t.Fatalf("the fixture must be the v4 shape (%s must fail)", probe)
 		}

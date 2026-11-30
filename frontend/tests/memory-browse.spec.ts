@@ -492,11 +492,20 @@ test('@scenario:knowledge.relationship the inspector shows an edge\'s evidence, 
   await expect(inspector.getByRole('status')).toHaveText(/Selected: legacy_verb \(unregistered\) — support 1 session/);
   await expect(inspector.getByText('unregistered').first()).toBeVisible();
   await expect(inspector.getByRole('button', { name: 'Review relation types' })).toBeVisible();
-  // a CLICK-only selection, then Escape: the focus returns to the row that holds the chip
+  // axe while the inspector is OPEN (real timers)
+  const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+  expect(audit.violations.map((v) => v.id)).toEqual([]);
+  // Escape from INSIDE the inspector: the focus returns to the row that holds the chip
+  await inspector.getByRole('button', { name: 'Close the inspector' }).focus();
   await page.keyboard.press('Escape');
   await expect(inspector).toHaveCount(0);
   await expect(acmeRow).toBeFocused();
-  // axe on the inspector (real timers)
-  const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
-  expect(audit.violations.map((v) => v.id)).toEqual([]);
+  // a FRESH click-only selection on another entity — no keyboard priming: click the row, click the chip, Escape
+  await acmeRow.click();
+  await expect(view.getByRole('heading', { name: 'Acme', exact: true })).toBeVisible();
+  await view.getByRole('button', { name: 'uses to pnpm — evidence' }).click();
+  await expect(inspector.getByRole('status')).toHaveText(/Selected: uses \(accepted\)/);
+  await page.keyboard.press('Escape');
+  await expect(inspector).toHaveCount(0);
+  await expect(view.getByRole('list', { name: 'Neighbours' }).getByRole('button', { name: /pnpm uses/ })).toBeFocused();
 });

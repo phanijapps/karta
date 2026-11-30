@@ -1064,7 +1064,8 @@
        "A and B talk",
        "A and B hang out"
       ],
-      "requested": "hangs_out_with"
+      "requested": "hangs_out_with",
+      "requested_session": "d2"
      }
     ],
     "units": 2,

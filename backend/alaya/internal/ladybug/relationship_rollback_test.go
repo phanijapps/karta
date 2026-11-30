@@ -49,7 +49,14 @@ func TestApplyDistillationLedgerRollsBack(t *testing.T) {
 			Contributions: []domain.RelationshipContribution{unit(to)},
 		}
 	}
-	if _, err := d.ApplyDistillation(ctx, batch("ent_missing")); err == nil {
+	// ONE batch: a valid edge with its unit, THEN the dangling edge — the
+	// first edge's unit is written before the second fails, so the rollback
+	// has a ledger row to undo (an edge that fails validation before any
+	// write would prove nothing)
+	doomed := batch(ids[1])
+	doomed.Relationships = append(doomed.Relationships, domain.Relationship{From: ids[1], To: "ent_missing", Type: "uses", Confidence: 0.6, Provenance: prov, CreatedAt: now})
+	doomed.Contributions = append(doomed.Contributions, unit("ent_missing"))
+	if _, err := d.ApplyDistillation(ctx, doomed); err == nil {
 		t.Fatal("a relationship to a missing entity must fail the batch")
 	}
 	for _, q := range []string{ // unfiltered: the whole ledger, every edge

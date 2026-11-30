@@ -111,3 +111,15 @@ Verdict "not ready": 8 of 12 confirmed fixed, 4 partial, 5 new P1 / 3 P2 — all
 Also found while folding: `basis` other than stated/implied is reported as skipped
 (fixture `invalid-basis-is-skipped`); a direct citation beside a pending one keeps
 the pending attribution on its own unit (fixture `direct-then-pending-attribution`).
+
+## G2c — confirmation of the G2b fold (zbot-reviewer on gpt-6.2-sol, read-only, 2026-11-30)
+
+Verdict "not ready": 8 of 8 G2b findings confirmed fixed (two as verification gaps), 2 P1 / 3 P2 — all folded.
+
+| # | Sev | Finding | Disposition |
+|---|---|---|---|
+| 1 | P1 | The ledger rollback test's failing edge failed validation BEFORE any write — nothing to roll back | **Taken**: one batch writes a valid edge with its unit FIRST, then the dangling edge; the unfiltered counts, the restored bumps, no marker; the corrected batch leaves one unit |
+| 2 | P1 (new) | The synthetic v4 fixture kept the v6 ledger table, and the proof accepted a missing ledger afterwards (a zero count reads the same as an absent table) | **Taken**: the fixture drops `RelationshipContribution` and asserts its absence raw; the migrated database must HAVE the table, empty |
+| 3 | P2 | The fake's Neighborhood dedup had no regression assertion | **Taken**: a parallel verb beside the first; depth two lists three edges, each once (`edgeIDs`) |
+| 4 | P2 | The inspector test primed the row by keyboard before the click check and ran axe after closing | **Taken**: axe runs while the inspector is OPEN; Escape from inside the inspector returns focus to the row; a fresh click-only selection on another entity (click row, click chip, Escape) returns focus to its row |
+| 5 | P2 | The pending attribution was accepted on either unit | **Taken**: `requested_session` pins it to that session's unit alone (the direct session's unit carries none) |

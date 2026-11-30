@@ -305,8 +305,9 @@ func TestEntitySearchAliasPrefix(t *testing.T) {
 
 func TestDossierKnownUnknownAndDepth(t *testing.T) {
 	s := newTestSystem(t)
-	// alice works_on zbot; zbot uses postgres; a memory mentions alice.
+	// alice works_on zbot (and, in parallel, related_to zbot); zbot uses postgres; a memory mentions alice.
 	mustDispatch(t, s, ToolConnect, `{"from":"alice","to":"zbot","type":"works_on"}`, agentHost())
+	mustDispatch(t, s, ToolConnect, `{"from":"alice","to":"zbot","type":"related_to"}`, agentHost())
 	mustDispatch(t, s, ToolConnect, `{"from":"zbot","to":"postgres","type":"uses"}`, agentHost())
 	alice, _, _ := s.store.ResolveEntity(context.Background(), "alice")
 	mustDispatch(t, s, ToolRemember, `{"observations":[{"kind":"observation","content":"alice ships fast","entities":["alice"]}]}`, agentHost())
@@ -324,12 +325,20 @@ func TestDossierKnownUnknownAndDepth(t *testing.T) {
 	if len(d.Neighborhood.Nodes) != 1 { // zbot only at depth 1; postgres at 2
 		t.Fatalf("depth-1 neighborhood: %+v", d.Neighborhood)
 	}
+	if ids := edgeIDs(d.Neighborhood.Edges); len(ids) != 2 { // BOTH parallel verbs, once each
+		t.Fatalf("depth-1 neighborhood lists every parallel verb: %+v", d.Neighborhood.Edges)
+	}
 	// Depth 2 reaches postgres.
 	if err := json.Unmarshal(mustDispatch(t, s, ToolAbout, `{"target":"alice","depth":2}`, agentHost()), &d); err != nil {
 		t.Fatal(err)
 	}
 	if len(d.Neighborhood.Nodes) != 2 {
 		t.Fatalf("depth-2 neighborhood: %+v", d.Neighborhood)
+	}
+	// three edges, each listed ONCE: the two alice–zbot verbs are not rediscovered
+	// from zbot at hop two (the real driver's seenEdges rule)
+	if ids := edgeIDs(d.Neighborhood.Edges); len(ids) != 3 {
+		t.Fatalf("depth-2 neighborhood lists each edge once: %+v", d.Neighborhood.Edges)
 	}
 	// Unknown target: empty dossier, no error.
 	var dUnknown domain.Dossier
@@ -1080,4 +1089,18 @@ func TestRememberShapeTolerance(t *testing.T) {
 	if !strings.Contains(out, "empty batch") {
 		t.Fatalf("empty must fail typed: %s", out)
 	}
+}
+
+// edgeIDs returns the DISTINCT edge ids of a neighbourhood (a listed-twice
+// edge would otherwise hide behind the node count).
+func edgeIDs(edges []domain.Relationship) []string {
+	seen := map[string]bool{}
+	var ids []string
+	for _, e := range edges {
+		if !seen[e.ID] {
+			seen[e.ID] = true
+			ids = append(ids, e.ID)
+		}
+	}
+	return ids
 }

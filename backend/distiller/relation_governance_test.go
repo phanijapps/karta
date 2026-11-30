@@ -31,13 +31,16 @@ type relationCase struct {
 	} `json:"sessions"`
 	Expect struct {
 		Edges []struct {
-			From       string         `json:"from"`
-			To         string         `json:"to"`
-			Type       string         `json:"type"`
-			Requested  string         `json:"requested"`
-			Basis      map[string]int `json:"basis"`
-			Support    int            `json:"support"`
-			TypeStatus string         `json:"type_status"`
+			From      string `json:"from"`
+			To        string `json:"to"`
+			Type      string `json:"type"`
+			Requested string `json:"requested"`
+			// RequestedSession pins WHICH session's unit carries the pending
+			// attribution (the others carry none) — the mixed direct+pending case
+			RequestedSession string         `json:"requested_session"`
+			Basis            map[string]int `json:"basis"`
+			Support          int            `json:"support"`
+			TypeStatus       string         `json:"type_status"`
 			// Evidence lists the CONTENTS of the records the edge's units must
 			// cite — compared by id against records found independently
 			Evidence []string `json:"evidence"`
@@ -121,6 +124,12 @@ func TestRelationGovernance(t *testing.T) {
 					carried := false
 					for _, u := range units {
 						carried = carried || u.RequestedType == want.Requested
+						if want.RequestedSession != "" { // …and it is THAT session's unit alone
+							wantReq := u.Provenance.SessionID == want.RequestedSession
+							if (u.RequestedType == want.Requested) != wantReq {
+								t.Fatalf("edge %d: the pending attribution belongs to session %q's unit alone — session %q carries %q: %+v", i, want.RequestedSession, u.Provenance.SessionID, u.RequestedType, units)
+							}
+						}
 					}
 					if len(units) == 0 || !carried {
 						t.Fatalf("edge %d: a unit records the requested type %q: %+v", i, want.Requested, units)
