@@ -130,7 +130,7 @@ test('@scenario:knowledge.entities the Graph pane browses, filters by root, cent
   await expect(view.getByRole('region', { name: 'Records referencing pnpm' })).toContainText('Uses pnpm as the package manager');
   // keyboard only: ↓ into the list, Enter opens Acme (re-centres, focus follows), Backspace goes back
   await page.keyboard.press('ArrowDown');
-  await expect(neighbours.getByRole('button')).toBeFocused();
+  await expect(neighbours.locator('.neighbour')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(view.getByRole('heading', { name: 'Acme', exact: true })).toBeVisible();
   await expect(view.getByRole('group', { name: 'Centred entity' })).toBeFocused();
