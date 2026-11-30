@@ -31,6 +31,27 @@ The `add-simple-chat` design's memory reservations (D8: range-based
 distillation, FTS/vector/graph referencing stable message ids) were
 written engine-agnostic and hold unchanged under this decision.
 
+## ## The relationship ledger (distill-relations, schema v6)
+
+`RelationshipContribution` is a node table beside `Relates` (a derived
+string primary key; no secondary index exists in this engine — the lookup
+is the bounded scan `ORDER BY created_at DESC, id LIMIT n+1`). One
+corroboration unit per edge per session for distilled writes
+(`distiller:` + hash(edge, session)), one per edge per host execution for
+an agent's (`agent:` + hash(edge, execution); without an execution each
+call records one non-deduplicated unit and the edge's confidence does not
+increase). The unit's identity is checked BEFORE any convergence, so a
+retry or re-execution never inflates support. A contribution is created
+only through `MATCH ()-[r:Relates {id}]->() CREATE (c …)` — a
+relationship table cannot be matched as a node pattern, and a missing
+edge is a silent no-op that the read-back count turns into an error (an
+orphan is impossible). An empty `record_ids` list cannot be bound — the
+property is omitted (it reads back as no ids). The edge's summary
+(support, basis mix, first/last support, type status) is derived by query
+at read time, never counted in Go; a duplicate primary key is a runtime
+error. The v5 → v6 step has no backfill: legacy edges gain no fabricated
+evidence (`unrecorded`).
+
 ## The read surface (memory-browse, 2026-11-30)
 
 The operator's reads are the agent's reads minus the daemon's own: the

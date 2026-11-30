@@ -50,3 +50,22 @@ Verdict "revise before apply": 6 P1 / 4 P2 — all folded before the work.
 | 8 | P2 | The status mapping (retired vs unregistered) and the absent definition | **Taken**: by the STORED key regardless of status; absent → `unregistered`, empty definition; the requested type shown separately |
 | 9 | P2 | The baseline sat in group 6 and the gate prints only the total | **Taken**: task 0.0 captures `task budget:backend` AND the warm per-package `go test` timings before any work |
 | 10 | P2 | The no-execution wording said "none" where a unit is required | **Taken**: one non-deduplicated unit per call, no confidence increase — consistent everywhere |
+
+## Budget baseline (task 0.0, before any work; 2026-11-30; stack running, warm)
+
+`task budget:backend`: suite total **29.6 s** (per-pkg sum, wall 7 s). Warm
+`go test -count=1 ./...` per package (s): providers 4.85, wardtools 4.25,
+server 3.63, registry 3.62, recalleval 2.86, engine/eino 2.25, mcpclient
+2.04, chat 1.62, hooks 1.06, ladybug 0.84, domain 0.45, cmd/zbot 0.40,
+eventbus 0.33, alaya 0.20 (the rest < 0.2). This slice's budgeted
+additions land in alaya (the governance fixtures, fake driver) and server
+(the detail handler) — the real-driver cases go to `task test:alaya:ladybug`.
+
+## Budget after the work (task 6.1; stack running, warm; 2026-11-30)
+
+`task budget:backend`: suite total **29.4 s** (baseline 29.6 s — within
+noise, under the 32 s line). Warm `go test -count=1 ./...` per package (s):
+providers 4.87, wardtools 4.24, registry 3.82, server 3.67, recalleval 2.74,
+engine/eino 2.28 — the relation fixtures run on the fake driver in `alaya`
+and `distiller` (0.2 s / 1.1 s), the transactional cases in
+`task test:alaya:ladybug` (outside the budget). No shave was needed.

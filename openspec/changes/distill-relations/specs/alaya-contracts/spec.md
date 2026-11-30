@@ -22,7 +22,7 @@ A contribution SHALL record one corroboration of an edge: a derived id (`distill
 
 #### Scenario: An agent's repeated connect converges once per execution
 - **WHEN** `knowledge_connect` repeats the same edge within one execution
-- **THEN** one contribution exists, the edge's confidence converged once, and a later execution adds a second unit
+- **THEN** one contribution exists, a repeat adds no convergence, and a later execution adds a second unit that converges once
 
 #### Scenario: Same-batch citations fold into one unit
 - **WHEN** one session's extraction asserts the same edge twice, once `stated` and once `implied`, citing different records

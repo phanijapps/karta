@@ -108,6 +108,18 @@ routes follow the GET policy of every other read (served on an exposed
 bind too — memory-browse-exposed); the view is read-only, states its
 freshness, and never claims an empty database. In the chat's Work tab a `memory_recall` step
 shows **the memories each call returned** — not what the model used.
+**Relationships are auditable** (distill-relations): every new edge is
+typed by the registry (relation types are proposed and voted into it like
+entity types; a retired verb is refused until the operator re-accepts it),
+written only between the extraction's declared entities, and backed by at
+least one distilled observation — recorded as a contribution (who, from
+which session, on which records, on what basis: stated, implied, or an
+agent's assertion); a retry never inflates support. Each edge in the
+Graph pane is selectable: its inspector shows the verb's definition and
+registry status, the support count and basis mix, and the evidence
+records; an edge written before this slice reads "evidence not
+recorded". `knowledge_connect` commits endpoints, edge and evidence in one
+transaction and refuses an unaccepted verb with the accepted list.
 
 ## Maintenance
 

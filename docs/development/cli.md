@@ -183,6 +183,30 @@ distillation path into a fresh fixture home). A `zbot memory` command is a
 follow-up; today the CLI verifies the surface through the conformance
 suite only.
 
+## Relationship evidence — `GET /api/knowledge/relationships/{id}`
+
+Contract 0.6.0 (distill-relations): one edge with its derived summary —
+`support` (distinct sessions), the `basis` mix (`unrecorded` for a legacy
+edge), first/last support and `type_status` (`accepted`, `proposed`,
+`retired`, `unregistered` for a label the registry never took) — its
+type's definition, and its contributions (bounded by `limit`, newest
+first, `truncated`): each with its provenance, basis, the requested type
+when the edge was written under a pending type's parent, the asserted
+endpoints, the record ids and the records themselves (superseded ones are
+historical). Schema v6 adds the `RelationshipContribution` ledger (no
+backfill: legacy edges keep their fields and gain no fabricated evidence).
+On the daemon side: relation types go through the registry's proposal
+loop (`kind: relation`, the parent an accepted relation type); the
+distiller's relationship cites `evidence_observations` (original slots)
+and a `basis`; an `inferred` edge is a candidate, never written; a
+`stated`/`implied` edge without usable evidence is skipped and reported;
+`knowledge_connect` accepts only accepted verbs (refusal lists them),
+treats an unresolved `ent_…` as a dangling reference, still creates a
+missing endpoint by name (reported as `created_endpoints`), ignores its
+`confidence` argument, and commits in one transaction. The frozen
+governance set: `go test ./distiller/ -run TestRelationGovernance`; the
+driver rules on the real engine under `task test:alaya:ladybug`.
+
 ## The TUI
 
 ```
