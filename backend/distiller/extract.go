@@ -53,12 +53,12 @@ func (x *extraction) toExtraction(sess Session) alaya.DistillationExtraction {
 	for _, r := range x.Relationships {
 		rel := alaya.DistillationRelationship{From: r.From, To: r.To, Type: r.Type, Basis: strings.ToLower(strings.TrimSpace(r.Basis))}
 		for _, raw := range r.EvidenceObservations { // remap ORIGINAL slots to the compacted ones; unusable → -1
-			var slot int
-			if err := json.Unmarshal(raw, &slot); err != nil || slot < 0 || slot >= len(x.slotMap) {
+			var slot *int // a pointer: JSON null decodes to nil, never to 0 (G2b P1-1)
+			if err := json.Unmarshal(raw, &slot); err != nil || slot == nil || *slot < 0 || *slot >= len(x.slotMap) {
 				rel.EvidenceSlots = append(rel.EvidenceSlots, -1)
 				continue
 			}
-			rel.EvidenceSlots = append(rel.EvidenceSlots, x.slotMap[slot])
+			rel.EvidenceSlots = append(rel.EvidenceSlots, x.slotMap[*slot])
 		}
 		out.Relationships = append(out.Relationships, rel)
 	}

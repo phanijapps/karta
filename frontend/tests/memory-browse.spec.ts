@@ -21,6 +21,7 @@ const PNPM = { id: 'ent_1', type: 'tool', ontology_type: 'tool', name: 'pnpm', n
 const ACME = { id: 'ent_3', type: 'organization', name: 'Acme', normalized_name: 'acme', confidence: 0.7, mention_count: 1 };
 const SUMMARY = { support: 1, basis: { stated: 1 }, first_supported_at: '2026-11-30T12:00:00Z', last_supported_at: '2026-11-30T12:00:00Z', type_status: 'accepted' } as const;
 const USES = { id: 'r1', from: 'ent_3', to: 'ent_1', type: 'uses', confidence: 0.9, provenance: { source: 'distiller', session_id: 'seed-session-1' }, created_at: '2026-11-30T12:00:00Z', ...SUMMARY };
+const LEGACY = { id: 'r3', from: 'ent_1', to: 'ent_3', type: 'legacy_verb', confidence: 0.3, provenance: { source: 'distiller', session_id: 'seed-session-2' }, created_at: '2026-11-30T12:00:00Z', support: 1, basis: { unrecorded: 1 }, first_supported_at: '2026-11-30T12:00:00Z', last_supported_at: '2026-11-30T12:00:00Z', type_status: 'unregistered' }; // a label the registry never knew
 const SPONSORS = { id: 'r2', from: 'ent_3', to: 'ent_1', type: 'sponsors', confidence: 0.5, provenance: { source: 'distiller', session_id: 'seed-session-1' }, created_at: '2026-11-30T12:00:00Z', ...SUMMARY, type_status: 'retired' }; // a parallel edge: two verbs, one neighbour; a retired verb in use
 
 function dossier(entity: Record<string, unknown>, entities: Record<string, unknown>[], relationships: Record<string, unknown>[], records: Record<string, unknown>[] = []) {
@@ -54,7 +55,7 @@ export async function mockDaemon(page: Page, opts: { health?: 'on' | 'off' | 'do
     const items = u.searchParams.get('type') === 'other' ? [] : (u.searchParams.get('q') ?? '').startsWith('ac') ? [ACME] : [PNPM, ACME];
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items }) });
   });
-  await page.route((url) => url.pathname === '/api/knowledge/entities/ent_1', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(dossier(PNPM, [PNPM, ACME], [USES, SPONSORS], [record()])) }));
+  await page.route((url) => url.pathname === '/api/knowledge/entities/ent_1', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(dossier(PNPM, [PNPM, ACME], [USES, SPONSORS, LEGACY], [record()])) }));
   await page.route((url) => url.pathname === '/api/knowledge/entities/ent_3', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(dossier(ACME, [PNPM, ACME], [USES])) }));
   await page.route((url) => url.pathname === '/api/knowledge/entities/ent_nope', (route) => route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'not_found', message: 'entity ent_nope does not exist' }) }));
 }
@@ -122,11 +123,11 @@ test('@scenario:knowledge.entities the Graph pane browses, filters by root, cent
   await expect(view.getByText('Centred on pnpm (tool), 1 neighbour')).toBeVisible();
   const neighbours = view.getByRole('list', { name: 'Neighbours' });
   await expect(neighbours.locator('.neighbour')).toHaveCount(1); // ONE neighbour row: both verbs grouped under Acme (its two chips are the evidence entries)
-  await expect(neighbours.locator('.chip.rel')).toHaveCount(2);
+  await expect(neighbours.locator('.chip.rel')).toHaveCount(3); // uses, sponsors (retired), legacy_verb (unregistered)
   await expect(neighbours).toContainText('Acme');
   await expect(neighbours).toContainText('uses, sponsors');
   await expect(view.locator('svg.neighbourhood .node')).toHaveCount(1); // one node per entity
-  await expect(view.locator('svg.neighbourhood .edge')).toHaveCount(2); // one edge per relationship
+  await expect(view.locator('svg.neighbourhood .edge')).toHaveCount(3); // one edge per relationship
   await expect(view.getByRole('region', { name: 'Records referencing pnpm' })).toContainText('Uses pnpm as the package manager');
   // keyboard only: ↓ into the list, Enter opens Acme (re-centres, focus follows), Backspace goes back
   await page.keyboard.press('ArrowDown');
@@ -416,6 +417,8 @@ const REL_DETAIL = {
   contributions: [
     { id: 'distiller:aa', provenance: { source: 'distiller', session_id: 'sess_3f' }, basis: 'stated', asserted_from: 'ent_3', asserted_to: 'ent_1', record_ids: ['mem_1'], records: [{ ...record(), status: 'active' }], created_at: '2026-11-30T12:00:00Z' },
     { id: 'distiller:bb', provenance: { source: 'distiller', session_id: 'sess_7' }, basis: 'implied', asserted_from: 'ent_3', asserted_to: 'ent_1', record_ids: ['mem_2'], records: [{ ...record({ id: 'mem_2', content: 'Acme depends on pnpm', status: 'superseded' }) }], created_at: '2026-11-29T12:00:00Z' },
+    // an AGENT's assertion in a known session, for a pending type: recorded under the accepted parent
+    { id: 'agent:cc', provenance: { source: 'agent', session_id: 'sess_3f', agent_id: 'root' }, basis: 'agent_assertion', asserted_from: 'ent_3', asserted_to: 'ent_1', record_ids: [], requested_type: 'hangs_out_with', created_at: '2026-11-30T13:00:00Z' },
   ],
 };
 
@@ -435,6 +438,7 @@ test('@scenario:knowledge.relationship the inspector shows an edge\'s evidence, 
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(REL_DETAIL) });
   });
   await page.route((url) => url.pathname === '/api/knowledge/relationships/r2', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ relationship: { ...SPONSORS, basis: { unrecorded: 1 }, support: 1 }, type_definition: 'X sponsors Y.', truncated: false, contributions: [] }) }));
+  await page.route((url) => url.pathname === '/api/knowledge/relationships/r3', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ relationship: LEGACY, type_definition: '', truncated: false, contributions: [] }) }));
   const view = await openMemory(page);
   await view.getByRole('tab', { name: 'Graph' }).click();
   await view.getByRole('list', { name: 'Entities' }).getByRole('button', { name: /pnpm/ }).click();
@@ -478,8 +482,20 @@ test('@scenario:knowledge.relationship the inspector shows an edge\'s evidence, 
   await expect(inspector.getByText('stated ×1, implied ×1')).toBeVisible();
   await expect(inspector.getByText('Acme depends on pnpm')).toBeVisible();
   await expect(inspector.getByText(/historical \(superseded\)/)).toBeVisible();
-  await expect(inspector.getByRole('button', { name: 'Open session' })).toHaveCount(1); // sess_3f is in the roster, sess_7 is not
+  await expect(inspector.getByText('requested hangs_out_with, recorded under uses')).toBeVisible(); // the pending attribution
+  await expect(inspector.getByText(/asserted by root/)).toBeVisible();
+  await expect(inspector.getByText(/in sess_3f/)).toBeVisible();
+  await expect(inspector.getByRole('button', { name: 'Open session' })).toHaveCount(2); // sess_3f (twice — distilled and asserted) is in the roster, sess_7 is not
   await expect(view.locator('svg.neighbourhood .edge.selected')).toHaveCount(1);
+  // an UNREGISTERED label, rendered: honest, with the registry link and no definition
+  await view.getByRole('button', { name: 'legacy_verb to Acme — evidence' }).click();
+  await expect(inspector.getByRole('status')).toHaveText(/Selected: legacy_verb \(unregistered\) — support 1 session/);
+  await expect(inspector.getByText('unregistered').first()).toBeVisible();
+  await expect(inspector.getByRole('button', { name: 'Review relation types' })).toBeVisible();
+  // a CLICK-only selection, then Escape: the focus returns to the row that holds the chip
+  await page.keyboard.press('Escape');
+  await expect(inspector).toHaveCount(0);
+  await expect(acmeRow).toBeFocused();
   // axe on the inspector (real timers)
   const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
   expect(audit.violations.map((v) => v.id)).toEqual([]);

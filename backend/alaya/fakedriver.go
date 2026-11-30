@@ -505,6 +505,7 @@ func (f *fakeDriver) Neighborhood(ctx context.Context, entityID string, depth in
 	defer f.mu.Unlock()
 	sub := domain.Subgraph{Nodes: []domain.Entity{}, Edges: []domain.Relationship{}}
 	seen := map[string]bool{entityID: true}
+	seenEdges := map[string]bool{} // an edge met again at a later hop is listed once (the real driver's rule)
 	frontier := []string{entityID}
 	for hop := 0; hop < depth && len(frontier) > 0; hop++ {
 		var next []string
@@ -520,7 +521,10 @@ func (f *fakeDriver) Neighborhood(ctx context.Context, entityID string, depth in
 			} else {
 				continue
 			}
-			sub.Edges = append(sub.Edges, *rel) // EVERY edge (parallel verbs included — the real driver's rule)
+			if !seenEdges[rel.ID] {
+				seenEdges[rel.ID] = true
+				sub.Edges = append(sub.Edges, *rel) // EVERY edge (parallel verbs included), once
+			}
 			if seen[other] {
 				continue
 			}

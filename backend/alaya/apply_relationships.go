@@ -88,7 +88,9 @@ func (s *System) declarationIndex(ctx context.Context, drv driver, declared []Di
 	// pass 1 — the declaration index over NORMALIZED spellings: a spelling
 	// claimed by two declarations (a shared alias) is refused here, whatever
 	// the store says (G2 P1-3)
-	ownerOf := map[string]map[string]bool{} // spelling → declaring entity names
+	ownerOf := map[string]map[string]bool{} // normalized spelling → declaring entity names
+	spellingsOf := map[string][]string{}    // normalized spelling → EVERY raw spelling seen (probed as written)
+	probed := map[string]bool{}             // raw spelling → probed once
 	var probes []string
 	for _, e := range declared {
 		if omitted[e.Name] {
@@ -101,11 +103,21 @@ func (s *System) declarationIndex(ctx context.Context, drv driver, declared []Di
 			}
 			if ownerOf[norm] == nil {
 				ownerOf[norm] = map[string]bool{}
-				probes = append(probes, sp)
 			}
 			ownerOf[norm][e.Name] = true
+			// the store keeps its own normalization (trim + lowercase); the
+			// resolver collapses whitespace too — so EVERY raw spelling is
+			// probed as written, and a stored claimant of `x y` is found even
+			// when the declaration first wrote `x  y` (G2b P1-5)
+			if !probed[sp] {
+				probed[sp] = true
+				probes = append(probes, sp)
+				spellingsOf[norm] = append(spellingsOf[norm], sp)
+			}
 		}
 	}
+	// pass 1 verdict — a spelling claimed by two declarations (a shared
+	// alias) is refused here, whatever the store says (G2 P1-3)
 	for norm, owners := range ownerOf {
 		if len(owners) > 1 {
 			names := make([]string, 0, len(owners))
@@ -123,25 +135,26 @@ func (s *System) declarationIndex(ctx context.Context, drv driver, declared []Di
 	if err != nil {
 		return nil, err
 	}
-	for _, sp := range probes {
-		norm := textutil.NormalizeText(sp)
+	for norm, owners := range ownerOf {
 		var owner string
-		for n := range ownerOf[norm] {
+		for n := range owners {
 			owner = n
 		}
-		id, ok := own[textutil.NormalizeText(owner)]
-		if !ok {
+		id, known := own[textutil.NormalizeText(owner)] // the DECLARED NAME's id
+		if !known {
 			continue // the declaration's own id is unknown (skipped upstream)
 		}
-		c := claimants[sp]
-		owners := append(append([]string(nil), c.Canonical...), c.Aliases...)
-		for _, cid := range owners {
-			if cid != id {
-				return nil, domain.NewAlayaError(domain.ErrInvalidInput, "relationship endpoint %q is ambiguous: it names a stored entity other than the declared %q", sp, owner)
+		for _, sp := range spellingsOf[norm] {
+			c := claimants[sp]
+			claiming := append(append([]string(nil), c.Canonical...), c.Aliases...)
+			for _, cid := range claiming {
+				if cid != id {
+					return nil, domain.NewAlayaError(domain.ErrInvalidInput, "relationship endpoint %q is ambiguous: it names a stored entity other than the declared %q", sp, owner)
+				}
 			}
-		}
-		if len(c.Canonical) > 1 {
-			return nil, domain.NewAlayaError(domain.ErrInvalidInput, "relationship endpoint %q is ambiguous: %d stored entities claim it", sp, len(c.Canonical))
+			if len(c.Canonical) > 1 {
+				return nil, domain.NewAlayaError(domain.ErrInvalidInput, "relationship endpoint %q is ambiguous: %d stored entities claim it", sp, len(c.Canonical))
+			}
 		}
 		index[norm] = id
 	}

@@ -99,8 +99,10 @@ func (d *Driver) fillRelationshipSummaryLocked(ctx context.Context, rels []domai
 	}
 	// aggregated IN THE DATABASE over the edges' units only (never the whole
 	// ledger materialized — G2 P2-11): distinct sessions and first/last per edge…
+	// an empty session id (a sessionless unit) is NOT a session — excluded here,
+	// never from the basis counts or the timestamps (G2b P1-4)
 	agg, err := d.queryRowsLocked(ctx, `MATCH (c:RelationshipContribution) WHERE c.rel_id IN $ids
-		RETURN c.rel_id AS rel_id, count(DISTINCT c.session_id) AS sessions, min(c.created_at) AS first, max(c.created_at) AS last`,
+		RETURN c.rel_id AS rel_id, count(DISTINCT CASE WHEN c.session_id = '' THEN NULL ELSE c.session_id END) AS sessions, min(c.created_at) AS first, max(c.created_at) AS last`,
 		map[string]any{"ids": ids})
 	if err != nil {
 		return err
@@ -110,6 +112,18 @@ func (d *Driver) fillRelationshipSummaryLocked(ctx context.Context, rels []domai
 		RETURN c.rel_id AS rel_id, c.basis AS basis, count(c) AS n`, map[string]any{"ids": ids})
 	if err != nil {
 		return err
+	}
+	// …and which edges have a unit naming their creating session (so the
+	// edge's own provenance is not double-counted) — one batched lookup
+	// (a relationship table is never a node pattern in this engine)
+	creator, err := d.queryRowsLocked(ctx, `MATCH ()-[r:Relates]->() WHERE r.id IN $ids
+		MATCH (c:RelationshipContribution) WHERE c.rel_id = r.id AND c.session_id = r.session_id RETURN DISTINCT r.id AS rel_id`, map[string]any{"ids": ids})
+	if err != nil {
+		return err
+	}
+	creatorHasUnit := map[string]bool{}
+	for _, r := range creator {
+		creatorHasUnit[asString(r["rel_id"])] = true
 	}
 	trows, err := d.queryRowsLocked(ctx, "MATCH (t:OntologyType) WHERE t.kind = $kind RETURN t.key AS key, t.status AS status, t.definition AS def", map[string]any{"kind": string(domain.KindRelation)})
 	if err != nil {
@@ -141,15 +155,9 @@ func (d *Driver) fillRelationshipSummaryLocked(ctx context.Context, rels []domai
 			mix = map[string]int{domain.BasisUnrecorded: 1}
 		}
 		if a := aggByRel[r.ID]; a != nil {
-			support := int(asInt64(a["sessions"])) // distinct across the edge's units
-			if r.Provenance.SessionID != "" {
-				// the edge's creating session counts unless a unit already carries it
-				hasSession, err := d.contributionHasSessionLocked(ctx, r.ID, r.Provenance.SessionID)
-				if err != nil {
-					return err
-				} else if !hasSession {
-					support++
-				}
+			support := int(asInt64(a["sessions"])) // distinct non-empty sessions across the edge's units
+			if r.Provenance.SessionID != "" && !creatorHasUnit[r.ID] {
+				support++ // the edge's creating session, when no unit carries it
 			}
 			r.Support = support
 			first, _ := asTime(a["first"])
@@ -173,16 +181,6 @@ func (d *Driver) fillRelationshipSummaryLocked(ctx context.Context, rels []domai
 		}
 	}
 	return nil
-}
-
-// contributionHasSession reports whether one of the edge's units already
-// names the session (so the edge's own provenance is not double-counted).
-func (d *Driver) contributionHasSessionLocked(ctx context.Context, relID, session string) (bool, error) {
-	rows, err := d.queryRowsLocked(ctx, "MATCH (c:RelationshipContribution {rel_id: $rel, session_id: $s}) RETURN count(c) AS n", map[string]any{"rel": relID, "s": session})
-	if err != nil {
-		return false, err
-	}
-	return len(rows) == 1 && asInt64(rows[0]["n"]) > 0, nil
 }
 
 // RecordsFor hydrates the first `max` DISTINCT record ids in page order

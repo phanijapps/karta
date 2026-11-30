@@ -92,3 +92,22 @@ Verdict "not ready": 7 P1 / 5 P2 — all folded; each fix has a test.
 Also found while folding: the fake driver's `Neighborhood` returned only
 ONE edge per neighbour pair (parallel verbs dropped) — it now mirrors the
 real driver (every edge, nodes deduped).
+
+## G2b — confirmation of the G2 fold (zbot-reviewer on gpt-6.2-sol, read-only, 2026-11-30)
+
+Verdict "not ready": 8 of 12 confirmed fixed, 4 partial, 5 new P1 / 3 P2 — all folded.
+
+| # | Sev | Finding | Disposition |
+|---|---|---|---|
+| 1 | P1 | JSON `null` still decoded to slot 0 (`Unmarshal(null, &int)` leaves the zero value) | **Taken**: slots decode as `*int`, nil is unusable — fixture `null-citation-is-unusable` (only citation null → no edge, reported) |
+| 2 | P1 | The clone proof could not run on a genuine v4 copy (it planted `ontology_type` before the column existed) | **Taken**: the plant happens only when the raw copy has the column; the same digest rule on both sides; the proof now ALSO runs on a synthetic v4 fixture on every run (`TestOntologyCopyProofOnAV4Fixture`) |
+| 3 | P1 | The ledger's rollback was proven by a filtered read that could match nothing | **Taken**: `ladybug.TestApplyDistillationLedgerRollsBack` — unfiltered ledger, edge and entity-bump counts, no marker; a good batch leaves exactly one unit |
+| 4 | P1 (new) | A sessionless unit's `""` counted as a session on the real driver | **Taken**: the aggregate counts distinct NON-EMPTY sessions (basis and timestamps keep the unit) — `TestSessionlessUnitsAreNotSessions` (both drivers) |
+| 5 | P1 (new) | The declaration index probed only the first raw spelling per normalized key (the store only trims/lowercases) | **Taken**: every raw spelling is probed — `TestDeclarationResolverProbesEverySpelling` (a stored row claiming `x y` refuses a declaration written `x  y`) |
+| 6 | P2 | The fake's `Neighborhood` repeated an edge met again at a later hop | **Taken**: an edge-id set, nodes deduped (the real driver's rule) |
+| 7 | P2 | The summary did one lookup per edge for the creator session | **Taken**: one batched lookup (a relationship table is never a node pattern — found by the real driver) |
+| 8 | P2 | The inspector fixes and the dropped-retired-verb success were not pinned | **Taken**: a VISIBLE `unregistered` edge, a contribution with `requested_type` from a known agent session, Open session count 2, a click-only selection returning focus; the retired-verb drop requires a PRESENT success marker |
+
+Also found while folding: `basis` other than stated/implied is reported as skipped
+(fixture `invalid-basis-is-skipped`); a direct citation beside a pending one keeps
+the pending attribution on its own unit (fixture `direct-then-pending-attribution`).

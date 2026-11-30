@@ -127,7 +127,7 @@
               {:else}
                 · asserted by {c.provenance.agent_id || 'an agent'}{#if sid} in {sid}{/if}
               {/if}
-              {#if sid && sessionKnown(sid) && onopenSession}<button class="link" onclick={() => onopenSession(sid)}>Open session</button>{/if}
+              {#if sid && sessionKnown(sid) && onopenSession} <button class="link" onclick={() => onopenSession(sid)}>Open session</button>{/if}
             </div>
             {#if c.records?.length}
               <ul class="records" aria-label="Supporting records">

@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"zbot/backend/internal/domain"
 )
@@ -388,5 +389,67 @@ func TestSupersededCitationIsUnusable(t *testing.T) {
 	out, err := s.ApplyDistillation(ctx, "s1", x, hostFor("s1"))
 	if err != nil || len(out.Relationships) != 0 || !hasLine(out.Proposals, "unsupported") {
 		t.Fatalf("a superseded citation is not support: %v %+v %v", err, out.Relationships, out.Proposals)
+	}
+}
+
+// The resolver collapses whitespace; the store only trims and lowercases.
+// A declaration written `x  y` with the alias `x y` must probe EVERY raw
+// spelling against the store, so a second stored row claiming `x y` is
+// seen and the batch refuses (G2b P1-5 — the old index probed only the
+// first spelling and let the batch through).
+func TestDeclarationResolverProbesEverySpelling(t *testing.T) {
+	s := newTestSystem(t)
+	ctx := context.Background()
+	// the ambiguity is seeded through the store (the distiller's own gate
+	// refuses to CREATE it): "X Y" canonical, "Zed" aliasing "x y"
+	drv := s.storeSnapshot()
+	now := time.Now().UTC()
+	for _, e := range []struct {
+		name    string
+		aliases []string
+	}{{"X Y", nil}, {"Zed", []string{"x y"}}} {
+		if _, err := drv.UpsertEntityByName(ctx, e.name, domain.EntityTool, domain.EntityTool, e.aliases, nil, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err := s.ApplyDistillation(ctx, "sess-space", DistillationExtraction{
+		Entities:      []DistillationEntity{{Name: "x  y", Type: "tool", Aliases: []string{"x y"}}, {Name: "Alice", Type: "person"}},
+		Observations:  []domain.Observation{{Kind: domain.MemoryKindFact, Content: "Alice uses x y"}},
+		Relationships: []DistillationRelationship{{From: "Alice", To: "x  y", Type: "uses", EvidenceSlots: []int{0}, Basis: domain.BasisStated}}}, hostFor("sess-space"))
+	if err == nil || !strings.Contains(err.Error(), "ambiguous") || !strings.Contains(err.Error(), "x y") {
+		t.Fatalf("a stored row claiming the alias under another spelling refuses the batch: %v", err)
+	}
+	if edges := edgesOf(t, s, ctx); len(edges) != 0 {
+		t.Fatalf("no edge: %+v", edges)
+	}
+}
+
+// A unit without a session (a sessionless agent call) is corroboration but
+// NOT a session: the support count excludes the empty session id while the
+// basis counts and the timestamps include the unit (G2b P1-4 — the real
+// driver bound "" as a string and counted it).
+func TestSessionlessUnitsAreNotSessions(t *testing.T) {
+	s := newTestSystem(t)
+	ctx := context.Background()
+	first, err := s.ConnectReporting(ctx, domain.ConnectRequest{From: "Alice", To: "Acme", Type: "works_on"}, agentCtx("e1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sessionless := domain.AlayaHostContext{Source: domain.SourceAgent, AgentID: "root"}
+	for i := 0; i < 2; i++ {
+		if _, err := s.ConnectReporting(ctx, domain.ConnectRequest{From: "Alice", To: "Acme", Type: "works_on"}, sessionless); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d, err := s.BrowseRelationship(ctx, first.ID, 20)
+	if err != nil || len(d.Contributions) != 3 || d.Relationship.Support != 1 || d.Relationship.Basis[domain.BasisAgentAssertion] != 3 {
+		t.Fatalf("two sessionless units are corroboration, not sessions: %+v %v", d, err)
+	}
+	if _, err := s.ConnectReporting(ctx, domain.ConnectRequest{From: "Alice", To: "Acme", Type: "works_on"}, domain.AlayaHostContext{Source: domain.SourceAgent, SessionID: "s-agent-2", ExecutionID: "e9"}); err != nil {
+		t.Fatal(err)
+	}
+	d, err = s.BrowseRelationship(ctx, first.ID, 20)
+	if err != nil || d.Relationship.Support != 2 || len(d.Contributions) != 4 {
+		t.Fatalf("a second named session counts once more: %+v %v", d, err)
 	}
 }

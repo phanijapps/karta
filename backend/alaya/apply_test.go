@@ -241,9 +241,9 @@ func TestApplyDistillationRollsBackOnTheRealDriver(t *testing.T) {
 	if edges, _ := drv.ListRelationships(ctx, 100); len(edges) != 0 {
 		t.Fatalf("no edge survived the rollback: %+v", edges)
 	}
-	if units, _, _ := drv.ListRelationshipContributions(ctx, "rel_any", 100); len(units) != 0 {
-		t.Fatalf("no ledger unit survived the rollback: %+v", units)
-	}
+	// the LEDGER's rollback is proven unfiltered in the driver's own package
+	// (ladybug.TestApplyDistillationLedgerRollsBack) — a filtered read here
+	// would match nothing and prove nothing (G2b P1-3)
 	// and a SUCCESSFUL batch leaves the edge with its unit (the same driver path)
 	ok, _, _, err := s.prepareDistillation(ctx, "sess-real-ok", extractionFixture(), hostFor("sess-real-ok"))
 	if err != nil {

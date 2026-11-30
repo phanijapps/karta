@@ -182,19 +182,19 @@ func TestOntologyOperatorCopy(t *testing.T) {
 	if err := copyDir(src, clone); err != nil {
 		t.Fatalf("clone: %v", err)
 	}
+	proveCopyMigration(t, clone)
+}
+
+// proveCopyMigration runs the real migration on a CLONE and proves it: the
+// digests match (every preserved field), every stored name is registered,
+// precise types survive (v5 copies) or are backfilled from the root (v4
+// copies), and the database reopens twice. The same proof runs on the
+// operator's copy (above) and on a synthetic v4 fixture (below) — the
+// genuine-v4 path is exercised on every run (G2b P1-2).
+func proveCopyMigration(t *testing.T, clone string) {
 	var plantedID string
+	hasTypeColumn := false // set once the raw copy is open and the column is seen
 	ctx := context.Background()
-	// the operator's copy may be v4 (no column) — then the compare drops the
-	// column on both sides and the explicit check below covers the backfill
-	probe, err := graphDigest(ctx, clone, false)
-	if err != nil {
-		t.Fatalf("probe: %v", err)
-	}
-	before, err := graphDigest(ctx, clone, !probe.hadPrecise)
-	if err != nil {
-		t.Fatalf("before: %v", err)
-	}
-	before.hadPrecise = probe.hadPrecise
 	{
 		rd, err := openDriver(clone, 384, true)
 		if err != nil {
@@ -233,18 +233,25 @@ func TestOntologyOperatorCopy(t *testing.T) {
 			}
 		}
 		// a non-root precise type planted BEFORE the step (the v6 step must
-		// preserve precise types, not rewrite them — G2 P1-6)
-		if prow, err := rd.queryRows(context.Background(), "MATCH (e:Entity) RETURN e.id AS id ORDER BY e.id LIMIT 1", nil); err != nil || len(prow) != 1 {
+		// preserve precise types, not rewrite them — G2 P1-6). The column
+		// exists from v5 on; a genuine v4 copy has none, so nothing is
+		// planted and both digests drop the column (G2b P1-2).
+		if _, err := rd.queryRows(context.Background(), "MATCH (e:Entity) RETURN e.ontology_type AS t LIMIT 1", nil); err != nil {
+			t.Logf("no ontology_type column (a v4 copy): nothing planted, the digest drops the column — %v", err)
+		} else if prow, err := rd.queryRows(context.Background(), "MATCH (e:Entity) RETURN e.id AS id ORDER BY e.id LIMIT 1", nil); err != nil || len(prow) != 1 {
 			t.Fatalf("an entity to plant on: %v %v", prow, err)
 		} else {
 			plantedID = asString(prow[0]["id"])
+			hasTypeColumn = true
 			if err := rd.queryDirect("MATCH (e:Entity {id: '" + plantedID + "'}) SET e.ontology_type = 'editor'"); err != nil {
 				t.Fatal(err)
 			}
 		}
 		_ = rd.Close()
 	}
-	before, err = graphDigest(ctx, clone, false)
+	// the operator's copy may be v4 (no column) — then the compare drops the
+	// column on both sides and the explicit check below covers the backfill
+	before, err := graphDigest(ctx, clone, !hasTypeColumn)
 	if err != nil {
 		t.Fatalf("before: %v", err)
 	}
@@ -314,7 +321,7 @@ func TestOntologyOperatorCopy(t *testing.T) {
 		_ = d.Close()
 		t.Logf("open %d: %d types in the registry (%d legacy)", i+1, len(page.Items), legacy)
 	}
-	after, err := graphDigest(ctx, clone, !before.hadPrecise)
+	after, err := graphDigest(ctx, clone, !hasTypeColumn)
 	if err != nil {
 		t.Fatalf("after: %v", err)
 	}
@@ -329,7 +336,7 @@ func TestOntologyOperatorCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = d.Close() }()
-	if before.hadPrecise {
+	if hasTypeColumn {
 		rows, err := d.queryRows(ctx, "MATCH (e:Entity {id: $id}) RETURN e.ontology_type AS ot, e.type AS t", map[string]any{"id": plantedID})
 		if err != nil || len(rows) != 1 || asString(rows[0]["ot"]) != "editor" {
 			t.Fatalf("a non-root precise type survives the v6 step: %v %v", rows, err)
@@ -359,7 +366,11 @@ func TestOntologyOperatorCopy(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	rawMut("MATCH (m:Memory) WITH m LIMIT 1 SET m.content = m.content + ' '")
+	if after.records > 0 {
+		rawMut("MATCH (m:Memory) WITH m LIMIT 1 SET m.content = m.content + ' '")
+	} else { // a fixture without records (the synthetic v4 copy): one changed entity field
+		rawMut("MATCH (e:Entity) WITH e LIMIT 1 SET e.mention_count = e.mention_count + 1")
+	}
 	mutated, err := graphDigest(ctx, clone, true)
 	if err != nil || mutated.digest == after.digest {
 		t.Fatalf("one changed field must change the digest: %v", err)
@@ -414,6 +425,51 @@ func seedKey(kind domain.OntologyKind, name string) bool {
 		}
 	}
 	return false
+}
+
+// TestOntologyCopyProofOnAV4Fixture runs the copy proof on a synthetic
+// genuine-v4 database (no registry tables, no precise-type column, the
+// marker at 4) — the path an operator's older install takes.
+func TestOntologyCopyProofOnAV4Fixture(t *testing.T) {
+	requireLadybug(t)
+	clone := filepath.Join(t.TempDir(), "alaya")
+	d, err := Open(clone, 0)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	ctx := context.Background()
+	for _, stmt := range []string{
+		`CREATE (a:Entity {id: 'ent_x', type: 'widget', name: 'x', normalized_name: 'x', aliases: [], confidence: 0.5, mention_count: 1})`,
+		`CREATE (b:Entity {id: 'ent_y', type: 'tool', name: 'y', normalized_name: 'y', aliases: [], confidence: 0.5, mention_count: 1})`,
+		`MATCH (a:Entity {id: 'ent_x'}), (b:Entity {id: 'ent_y'}) CREATE (a)-[:Relates {id: 'rel_1', type: 'custom_verb', confidence: 0.5, created_at: timestamp('2026-11-21 12:00:00')}]->(b)`,
+	} {
+		if err := d.exec(ctx, stmt, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, stmt := range []string{"DROP TABLE TypeProposal", "DROP TABLE TypeProposal", "DROP TABLE OntologyType", "ALTER TABLE Entity DROP ontology_type"}[1:] {
+		if err := d.queryDirect(stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := d.setMeta("schema_version", "4"); err != nil {
+		t.Fatal(err)
+	}
+	_ = d.Close()
+	raw, err := openDriver(clone, 0, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, probe := range []string{"MATCH (t:OntologyType) RETURN count(t)", "MATCH (e:Entity) RETURN e.ontology_type LIMIT 1"} {
+		if err := raw.queryDirect(probe); err == nil {
+			t.Fatalf("the fixture must be the v4 shape (%s must fail)", probe)
+		}
+	}
+	if v, ok, _ := raw.meta("schema_version"); !ok || v != "4" {
+		t.Fatalf("the fixture is at v4: %q %v", v, ok)
+	}
+	_ = raw.Close()
+	proveCopyMigration(t, clone)
 }
 
 // copyDir copies a database directory's files (db + its sidecars) into dst.

@@ -116,10 +116,14 @@ func TestRelationGovernance(t *testing.T) {
 				if got.Support != want.Support || got.TypeStatus != want.TypeStatus || !basisEqual(got.Basis, want.Basis) {
 					t.Fatalf("edge %d: support %d (want %d), status %s (want %s), basis %v (want %v)", i, got.Support, want.Support, got.TypeStatus, want.TypeStatus, got.Basis, want.Basis)
 				}
-				if want.Requested != "" {
+				if want.Requested != "" { // SOME unit records the pending attribution (a direct citation beside it carries none)
 					units := unitsOf(t, sys, ctx, got.ID)
-					if len(units) == 0 || units[0].RequestedType != want.Requested {
-						t.Fatalf("edge %d: the unit records the requested type %q: %+v", i, want.Requested, units)
+					carried := false
+					for _, u := range units {
+						carried = carried || u.RequestedType == want.Requested
+					}
+					if len(units) == 0 || !carried {
+						t.Fatalf("edge %d: a unit records the requested type %q: %+v", i, want.Requested, units)
 					}
 				}
 				// the evidence: the union of the units' record ids equals the ids of
@@ -236,8 +240,9 @@ func TestRetiredVerbCorrectionOutcomes(t *testing.T) {
 	}
 	retire(sys1)
 	d1.Pass(context.Background())
-	if m, _ := sys1.DistillationMarkers(context.Background()); m["drop"].DeadLetter {
-		t.Fatalf("the corrected output that drops the edge commits: %+v", m["drop"])
+	m, _ := sys1.DistillationMarkers(context.Background())
+	if mk, ok := m["drop"]; !ok || mk.DeadLetter || mk.Attempts != 0 {
+		t.Fatalf("the corrected output that drops the edge commits — a PRESENT success marker (attempts reset): %+v (present %v)", mk, ok) // a MISSING marker is not success
 	}
 	if !strings.Contains(llm1.prompts[1], "RETIRED") || !strings.Contains(llm1.prompts[1], "hangs_out_with") || !strings.Contains(llm1.prompts[1], "related_to") {
 		t.Fatalf("the correction names the retired verb and the accepted relation types: %q", llm1.prompts[1][len(llm1.prompts[1])-400:])
