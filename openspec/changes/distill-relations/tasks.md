@@ -41,7 +41,7 @@
 
 - [x] 6.1 Warm per-package timings BEFORE the work (`task budget:backend`) recorded in findings.md; the real-driver cases out of the budgeted suite; the conformance fixture reused; the summaries batched; after the work the same measurement — under 32 s, else the measured regression removed before G2 (the relation fixtures' transactional cases move to the real-driver task).
 - [x] 6.2 `task lint:backend`, `CONTRACT_CHANGE=1 task gates:backend`, `go test -race ./...`, `pnpm check`, `pnpm test:unit`, `task test:conformance`.
-- [ ] 6.3 `CONTRACT_CHANGE=1 task verify` green (stack stopped, restarted after).
+- [x] 6.3 `CONTRACT_CHANGE=1 task verify` green (stack stopped, restarted after).
 
 ## 7. Review and hardening
 
