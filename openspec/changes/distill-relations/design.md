@@ -1,219 +1,262 @@
-# Design: distill-relations
+# Design: distill-relations (revised after G1)
 
 ## Context (what the code does today)
 
 - `kg.go Connect`: `resolveOrCreate` creates an `other` entity on a name
-  miss (also for an `ent_…` id that does not resolve); any snake_case
-  verb; `(from,to,type)` repeats converge confidence — no deduplication;
-  only the creation keeps provenance.
-- `apply.go` relationships: `endpointID` resolves ANY stored entity first,
-  then the batch's pending map — a store-wide bypass of the declared-only
-  rule; the batch writes edges with `baseConfidence`; skipped edges
-  (dangling/self/bad verb) are reported, not written.
-- `distiller/prompt.go`: `relationships: [{from,to,type}]`, max 20; the
-  authoritative tail forbids relation proposals; `RenderSnapshot` lists
-  relation keys only.
-- The registry: ten relation roots seeded; `kind: relation` proposals are
-  refused at the boundary ("relation types are not proposed in this
-  version"); seven legacy labels sit retired for review.
-- Storage: `Relates(id, type, confidence, source, session_id, execution_id,
-  agent_id, created_at)`; `Mentions` declared, unwritten; `Memory.entities`
-  is the record→entity link. Schema v5.
-- UI: the Graph pane's list and drawing show verb, direction, confidence;
-  the dossier's edges come from `Neighborhood` (depth ≤ 3, shared cap).
+  miss — also for an `ent_…` id that does not resolve; endpoints are
+  created sequentially BEFORE the edge (a later failure can orphan one);
+  any snake_case verb; `(from,to,type)` repeats converge confidence with
+  no deduplication; only the creation keeps provenance; `Dispatch` emits
+  only the edge id.
+- `apply.go` relationships: `endpointID` resolves ANY stored entity first
+  (the store-wide bypass of "declared entities of this extraction"), then
+  the pending map, which indexes NAMES only; the Ladybug alias lookup is
+  `LIMIT 1` (an ambiguous alias resolves arbitrarily); the batch writes
+  edges with `baseConfidence`; skipped edges are reported.
+- `ontology_proposals.go`: `kind: relation` is refused at the boundary;
+  `fallbackForLocked` reads the STORE, not the overlay; a retired requested
+  key can still receive a parent fallback; the correction receives ONE
+  untyped label list for both kinds.
+- `distiller/extract.go`: observations are capped at 20 and invalid entries
+  compacted — a raw index into the output can silently shift.
+- `memory.go prepareObservationWith`: an identical replay returns `Merged`
+  with a NIL operation (no write) — the record still resolves.
+- Storage v5: `Relates(id, type, confidence, source, session_id,
+  execution_id, agent_id, created_at)`; no contribution ledger; no
+  secondary index proven beyond the primary keys.
 
 ## The design
 
 ### 1. Relation types through the existing proposal loop (D-R1)
 
-`evaluateProposal` accepts `kind: relation` under the same rules as entity
-types: name/parent/definition matching for votes, one vote per distinct
-session, the third promotes, caps shared (`accepted_limit`/`pending_limit`
-count both kinds), retire/re-accept with the ancestor and collision checks
-(kind-scoped). The parent must be an accepted RELATION type (the ten roots
-or an accepted child); a child must narrow its parent's meaning with the
-same direction (a prompt rule, adjudicated by fixtures — not mechanically
-provable). The prompt's snapshot lists accepted relation keys WITH their
-definitions (so the model reuses or proposes); `knowledge_schema` already
-returns them.
+`evaluateProposal` accepts `kind: relation` with the entity rules: the
+parent must be an accepted RELATION type (a root or an accepted child);
+votes match name + parent + definition; the third DISTINCT session
+promotes; caps are shared; retire/re-accept is kind-scoped with the
+ancestor and collision checks. The registry writer is the same one
+(Ladybug keys votes by `kind:key` + session; `OntologyAncestors` walks
+within the kind). `RenderSnapshot` lists accepted relation keys WITH their
+definitions and pending relation proposals with theirs, so the model
+reuses, re-votes verbatim, or proposes.
 
-**Pending occurrences**: a relationship typed with a pending relation type
-is written under its verified accepted parent (the pending type's
-`ParentKey` chain, resolved through `registryOverlay` exactly as entities
-are) — the contribution records the `requested_type`; the edge is never
-relabelled on promotion (no retroactive rewriting — the same rule as
-entities, and the inspector shows "requested X, recorded under Y").
+**Pending, retired, undeclared — three distinct verdicts at the gate**
+(D-R2a): a KINDED preflight collects both label sets (entity and relation)
+before anything returns. A relationship typed with a relation type that is
+PENDING is usable ONLY when its matching proposal (name + parent +
+definition) is in the CURRENT extraction — then the edge is written under
+the pending type's verified accepted parent (through `registryOverlay`,
+the entity path's resolver), the contribution recording `requested_type`;
+a RETIRED key is refused ("retired — the user can accept it again") and
+never reaches the parent fallback; an UNDECLARED key joins the correction's
+kinded list. Inside both drivers the relationship write rechecks the
+effective key against the live registry after `b.Accepts` and before the
+marker (a type retired between preparation and commit fails the batch).
+Legacy labels stay retired: no seeded proposals, no manufactured votes.
 
 ### 2. The write gate (D-R2)
 
 - `Connect` (agent): the verb resolves through `ResolveOntologyType(kind
-  relation)` (key, name or alias, accepted only) — else a typed
-  `InvalidInput` carrying the accepted list ("relation type %q is not
-  accepted; accepted: …"); an `ent_…` reference that does not resolve is
-  a dangling-reference error (never a new entity named by an id); a NAME
-  miss still creates the endpoint under `other` (compatibility) and the
-  result reports `created_endpoints`. Basis `agent_assertion`, host
-  provenance; a contribution is recorded (an agent's repeated connect
-  converges once per execution).
-- The distiller: an undeclared verb is an `UndeclaredTypes` label like an
-  entity label (one correction completion names both kinds); unresolved →
-  the attempt fails by name. Inside the batch every verb is revalidated
-  against the registry AFTER the batch's own promotions (a proposal
-  promoted by this batch is usable by this batch — the crossing rule).
+  relation)` — key, name or alias, accepted only — else a typed
+  `InvalidInput` listing the accepted relation types; an `ent_…` that does
+  not resolve is a dangling-reference error (never a new entity named by an
+  id); a NAME miss creates the endpoint under `other` (compatibility).
+  **One transaction** (D-R5): endpoint creation, the edge and the
+  contribution commit together — a later failure orphans nothing; one
+  `AlayaToolInvoked` per call whose affected ids are the edge and the newly
+  committed endpoint ids (a failure reports none); the tool result carries
+  the endpoint ids/names and, on refusal, the accepted choices. The
+  `confidence` argument is IGNORED (host policy by basis) and documented so.
+- The distiller: the kinded correction names both lists once; unresolved →
+  the attempt fails by name. A frequent retired verb on the operator's
+  graph therefore fails those sessions visibly until the operator re-accepts
+  the label (D-R11) — the card shows retired labels in use.
 
-### 3. Declared-only endpoints, for real (D-R3)
+### 3. Declared-only endpoints with an ambiguity-safe resolver (D-R3)
 
-The relationship path builds the allowlist of resolved ids: the
-extraction's declared entities (existing ones resolved by name/alias/id,
-new ones through the batch overlay) minus omitted ones; a relationship
-endpoint must resolve (name, alias or id) to an id IN that set — the
-store-wide resolution goes. A declared entity reachable only through an
-alias of a NEW declaration resolves through the overlay. Ambiguity (one
-name, two declared entities) refuses the batch (an extraction defect).
-Regression: the bypass case (an existing, undeclared entity as endpoint)
-is skipped and reported; aliases, a dangling id, a self-loop after
-resolution.
+Two passes at preparation. Pass 1 — the DECLARATION resolver: every
+declared entity resolves (existing by name/alias/id, new through the batch
+overlay) into a batch-local index `id → {names, aliases}`; a name or alias
+that resolves to two declared ids, or two declarations that resolve to one
+id, REFUSES the batch (an extraction defect, named); omitted ids are
+subtracted under every spelling. Pass 2 — relationship endpoints resolve
+against that index ONLY (never the store): the store-wide bypass goes, and
+an alias of a NEW declaration resolves through the overlay. The resolved
+ids are carried into the upserts (no second resolution). A self-loop after
+resolution is skipped (as today). Regression: the bypass case (an existing,
+undeclared entity as endpoint), a new alias colliding with another
+declaration, an omitted existing entity referenced by id.
 
-### 4. Evidence and contributions (D-R4, D-R5; schema v6)
+### 4. Evidence (D-R4) — slots, not positions
 
-- Extraction edges: `{from, to, type, evidence_observations: [indices],
-  basis: "stated"|"implied"|"inferred"}`; the indices point into the SAME
-  output's `observations` (0-based). The host validates: indices in range,
-  pointing at observations that were created or merged by this batch (not
-  omitted, not ignored-superseded); at least one for a `stated`/`implied`
-  edge. The host CANNOT prove entailment — the statement must assert the
-  predicate; the fixtures adjudicate it.
-- `inferred` edges are not written as facts: reported in the outcome as
-  candidates ("inferred, not written").
-- `RelationshipContribution(id, rel_id, source, session_id, execution_id,
-  agent_id, record_ids STRING[], basis, requested_type, created_at)`;
-  identity = `sha(rel_id | session | basis | sorted record_ids)` for
-  distiller writes (a retry or a re-execution of the same session with the
-  same evidence is the same unit), `sha(rel_id | execution)` for agent
-  writes. One unit per session per edge regardless of how many statements
-  in it support the edge (the statements are listed in `record_ids`).
-- The edge keeps `confidence` (a corroboration heuristic): initial by
-  basis — `stated` 0.9, `implied` 0.7 (the existing bands), the agent's
-  assertion 0.6 — then `ConvergeConfidence` at most once per NEW unit; the
-  edge gains `support` (distinct sessions), `basis` (the mix), `first/last
-  supported at`, derived by query (never counted in Go — the ontology's
-  rule: fillCounts by query).
-- Migration v5 → v6: `CREATE NODE TABLE RelationshipContribution(…)`, the
-  index on `rel_id`; `ALTER TABLE OntologyType ADD symmetric BOOLEAN DEFAULT
-  false`; seed `related_to.symmetric = true`. Existing edges: unchanged
-  fields; `support` derives as 1 (the creating provenance's session) —
-  shown as "evidence not recorded" (no contribution rows). Proven on a
-  clone of the operator's graph (ids, labels, confidence, provenance
-  identical; contributions 0; `related_to` symmetric).
+The extraction's `relationships[i].evidence_observations` are ORIGINAL
+zero-based slots into the model's `observations` array. The parser
+preserves the slots: capped (beyond 20) and invalid entries stay as
+UNUSABLE placeholders instead of being compacted away. At preparation
+(observations are prepared in step 4, relationships in step 5) each cited
+slot maps to an active record id only when that observation's outcome in
+THIS batch is `created`, `merged` or `ignored_duplicate` (the record is
+active and known); a slot that is capped, invalid, omitted, or
+`ignored_superseded` is not support. A `stated` or `implied` edge needs at
+least one valid slot; `inferred` edges are not written — reported as
+candidates. The host cannot prove entailment: the statement must assert
+the predicate; the fixtures adjudicate it.
 
-### 5. Symmetry and direction (D-R6)
+### 5. The contribution ledger (D-R5; schema v6)
 
-`OntologyType.symmetric` (operator-controlled; `related_to` by default).
-For a symmetric verb the stored edge is keyed by `(min(id), max(id))` with
-the display direction kept on the contribution; a reverse paraphrase
-converges the same edge. No inverses in this slice (an inverse spelling
-creates the reverse edge — visible in the inspector as two edges, a
-review item for the operator); no transitivity.
+`RelationshipContribution(id STRING PRIMARY KEY, rel_id, source,
+session_id, execution_id, agent_id, record_ids STRING[], basis,
+requested_type, asserted_from, asserted_to, created_at)` — the asserted
+direction is kept on the unit. **Identity**: a distilled unit is
+`distiller:<sha(rel_id | session)>` — one per edge per session, whatever
+the basis or the record ids of its citations; same-batch citations fold
+into ONE unit with a deterministic basis rule (the strongest: `stated` >
+`implied`); a unit's `record_ids` are the union of its citations. An agent
+unit is `agent:<sha(rel_id | execution_id)>` when the host supplies an
+execution; without one there is NO deduplication — the call records its own
+unit and does NOT converge the edge (honest: no execution, no corroboration).
+**Order inside the transaction**: write the edge, look up the unit's
+identity, and ONLY a new unit converges (`ConvergeConfidence` raises on
+every call — the check comes first). The first unit initializes the edge's
+confidence by basis (`stated` 0.9, `implied` 0.7, `agent_assertion` 0.6).
 
-### 6. Contract 0.6.0 (D-R7)
+**The edge's summary (derived by query, never counted in Go)**:
+`support` = distinct non-empty session ids over the contributions ∪ the
+creating provenance's session (a legacy edge: 1 when its provenance names a
+session, else 0); `basis` = the mix over contributions, plus
+`unrecorded: 1` for a legacy edge with no contribution;
+`first_supported_at`/`last_supported_at` over the contributions' and the
+edge's timestamps; `type_status` ∈ `accepted | proposed | retired |
+unregistered` (the last for a stored label the registry never took — the
+v5 migration's rule). Legacy edges gain NO contributions ("evidence not
+recorded"); supporting records that are superseded are labelled
+`historical` in the detail.
 
-- `GET /api/knowledge/relationships/{id}` → `RelationshipDetail`:
-  `relationship` (with `support`, `basis`, `first_supported_at`,
-  `last_supported_at`, `type_definition`, `type_status`),
-  `contributions[]` (`id`, provenance, `record_ids`, `records[]` (the
-  supporting records, bounded), `basis`, `requested_type`, `created_at`,
-  `session_resolvable` is the client's business). Unknown id → 404. A
-  `LoopbackOnly`-free GET like the other browse routes, `no-store`.
-- The dossier's `neighborhood.relationships[]` carry the summary fields;
-  `OntologyType` gains `symmetric`; the `Relationship` schema gains the
-  summary fields (required — derived for legacy edges too). The
-  conformance manifest gains `knowledge.relationship`.
-- `knowledge_schema` returns `symmetric`; `Connect`'s result reports
-  `created_endpoints` and `support`.
+**DDL on the pinned driver, proven first**: a derived string primary key
+(no composite PK in LadybugDB); the contribution write is `MATCH (r:Relates
+{id: $rel}) CREATE (c:RelationshipContribution {…})` so a missing edge can
+never leave an orphan (a silent no-op is detected by the read-back count);
+a secondary index on `rel_id` is ATTEMPTED and its use proven, with a
+bounded fallback — `MATCH (c:RelationshipContribution {rel_id: $id}) RETURN
+… ORDER BY created_at DESC LIMIT n+1` — named if the engine refuses the
+index. The detail's contributions are bounded (`limit` 1–100, default 20,
+newest first, `truncated`); the hydrated `records` are bounded to the
+first 50 record ids of the page (the rest by id).
 
-### 7. The UI — the relationship inspector (D-R8)
+### 6. Direction (D-R6, reduced)
 
-- **Selecting an edge**: the Graph pane's neighbour rows become
-  "edge groups" (one row per neighbour, as today; each row lists its
-  relationships as chips `verb ←/→`); a chip opens the **inspector** — a
-  panel below the drawing (or the right side on wide viewports): the verb
-  with its definition and a status badge (`accepted` / `retired — in use,
-  cannot assign` with a link to the Knowledge types card / `pending:
-  requested X, recorded under Y`), the basis mix as text ("stated ×3,
-  implied ×1"), `support: 3 sessions`, first/last support, and the
-  contributions list: each with its provenance (agent or distilled from
-  session N — "Open session" when resolvable), its supporting records as
-  compact cards (content, kind, confidence) and the requested type when it
-  differs. A legacy edge (no contributions) shows "evidence not recorded"
-  with its single provenance. The drawing highlights the selected edge;
-  the keyboard reaches the chips from the neighbour list (→ on a row
-  focuses its chips); `aria-pressed` on the selected chip; the inspector
-  region is `aria-live="polite"` on change.
-- **The registry card** (Knowledge types) shows the `symmetric` flag and
-  lets the operator toggle it (a decision on the type: PATCH action
-  `set_symmetric`? — no: keep the card read-only for flags in this slice;
-  the flag is seeded and shown; editing is a follow-up).
-- **The Work tab**: `knowledge_connect` steps show the verb and
-  "created endpoint: <name>" when one was created, and a refusal's
-  accepted list.
+No symmetry, no inverses, no transitivity in this slice: the stored edge
+keeps the asserted direction; the contribution records the asserted
+endpoints; the inspector presents the stored direction. Symmetry is a
+follow-up with its own migration question (a legacy reverse edge beside a
+new symmetric one).
 
-### 8. Harness (D-R9)
+### 7. Contract 0.6.0 (D-R7)
 
-`backend/distiller/testdata/relation-governance.json` (frozen synthetic
-extractions, no model) replayed through validation, preparation and the
-commit on the fake driver (and the real one under `ALAYA_DRIVER=ladybug`):
-promotion (third DISTINCT session), same-session retry, mismatched
-definition, entity/relation same key, shared caps, retire-in-use (the
-gate's refusal), declared-only endpoints (the bypass case, alias, dangling
-id, self-loop), evidence (co-mention without a predicate → no edge; a bad
-index; superseded support; replay), symmetric paraphrase, the adversarial
-semantics set (negation/quotation/hypothetical/plan/correction → the
-expected edges are EMPTY or the basis is right), atomicity (edge +
-contribution + marker roll back together). Release gate: zero unsupported
-affirmative writes, zero replay inflation, every invariant. Metrics
-printed (triple precision/recall on the frozen set — tiny-set counts, not
-a universal F1 gate).
+- `GET /api/knowledge/relationships/{id}?limit=` → `RelationshipDetail`:
+  `relationship` (the v5 fields + `support`, `basis` (an object of
+  counts incl. `unrecorded`), `first_supported_at`, `last_supported_at`,
+  `type_definition`, `type_status`), `contributions[]` (each: `id`,
+  provenance, `basis`, `requested_type`, `asserted_from`, `asserted_to`,
+  `record_ids`, `records[]` (hydrated, with `status`), `created_at`),
+  `truncated`. Unknown id → 404. `/api/knowledge/relationships` joins
+  `browsePrefixes` (no-store on every response, Host rejection included).
+- The dossier's `neighborhood.relationships[]` carry the summary — filled
+  by ONE batched query over the returned edge ids (never per edge).
+- `knowledge_schema` already returns relation definitions; the tool DTO
+  `DistillationExtraction.relationships` gains the two fields (no HTTP
+  schema — the distiller's contract is the prompt).
+
+### 8. The UI — the relationship inspector (D-R8)
+
+- Neighbour rows carry their relationships as **chips** (`verb →/←`,
+  `aria-pressed` on the selected one); → on a focused row moves focus to
+  its chips, Enter opens the inspector, Escape returns to the row; a rapid
+  re-selection cancels the stale detail request (the pane's latest guard).
+- The **inspector** (a region below the drawing; the right column on wide
+  viewports): the verb with its definition and a status badge —
+  `accepted`; `retired — in use, cannot assign` with a link to the
+  Knowledge types card THROUGH AN APP CALLBACK (never a cross-feature
+  import); `proposed — requested X, recorded under Y`; `unregistered`;
+  the basis mix as text, `support: N sessions`, first/last support, and
+  the contributions (provenance with "Open session" when resolvable — the
+  existing callback; the records as compact cards with their status;
+  `requested_type` when it differs). A legacy edge: "evidence not
+  recorded" with its single provenance; never a support count above 1.
+- Announcements: a SHORT persistent status element under the inspector's
+  heading (`role="status"`) says "Loading the relationship…", the error,
+  or "Selected: pnpm uses Acme" — the inspector body is NOT a live region.
+- The Knowledge types card: no change in this slice (symmetry deferred).
+  The Work tab: a `knowledge_connect` step shows the verb, the created
+  endpoints and a refusal's accepted list from the tool result.
+
+### 9. The harness (D-R9) — frozen BEFORE the prompts change
+
+`backend/distiller/testdata/relation-governance.json`: hand-adjudicated
+extractions with the EXPECTED committed edges and evidence record ids —
+including positive controls (a well-evidenced `stated` edge) and
+malformed AFFIRMATIVE inputs (an edge citing a co-mention, a hole before a
+valid observation, index 20, a superseded citation, a retired verb, a
+pending verb with and without its proposal, a dangling id, a self-loop, a
+new alias colliding with another declaration, an omitted entity referenced
+by id) and the adversarial semantics set (negation, quotation,
+hypothetical, a plan, a correction — the expected edges EMPTY or the basis
+right). The gate distinguishes STRUCTURAL rejections (the host proves
+them: counts and ids equal the expectation) from SEMANTIC judgments (the
+host cannot; the fixtures adjudicate). Replayed through the fake driver in
+the budgeted suite; the TRANSACTIONAL cases (rollback across edge +
+contribution + marker; the ledger replay — the same batch applied TWICE at
+the DRIVER level, below the terminal marker — and the migration) under
+`ALAYA_DRIVER=ladybug` in the existing real-driver task, never in the
+budget. Metrics printed: triple precision/recall on the frozen set with
+tiny-set counts.
+
+### 10. Migration v5 → v6 on a copy first (D-R10)
+
+The clone proof (`TestOntologyOperatorCopy`'s successor): every
+relationship's id, endpoints, type, confidence and provenance identical;
+every entity's precise type identical; contributions **0**; reopen twice;
+the DDL re-run is a no-op. The synthetic v5-shape fixture too.
 
 ## Decisions
 
-- **D-R1 Relation types via the existing proposal loop**; pending
-  occurrences under the accepted parent, the requested type on the
-  contribution; no relabelling.
-- **D-R2 The write gate**: accepted keys/names/aliases only; typed
-  refusal with the accepted list; `ent_` miss = dangling error; name miss
-  creates (compat) and is reported; the distiller's one correction covers
-  both kinds; revalidation after the batch's promotions.
-- **D-R3 Declared-only endpoints enforced** by an id allowlist (the
-  bypass closed); ambiguity refuses the batch.
-- **D-R4 Evidence required** for distilled `stated`/`implied` edges (at
-  least one active, non-omitted observation of the same batch); the host
-  validates references, fixtures adjudicate entailment; `inferred` edges
-  are candidates, not facts.
-- **D-R5 A contribution ledger** (one unit per session per edge; replay
-  safe); confidence = corroboration heuristic by basis, converged once per
-  unit; support/basis/first/last derived by query.
-- **D-R6 Symmetric verbs** by an operator-controlled flag, endpoints
-  ordered by id; no inverses, no transitivity.
-- **D-R7 Contract-first**: the relationship detail endpoint, the summary
-  fields, `symmetric`; `knowledge.relationship` on both clients.
-- **D-R8 The inspector** in the Graph pane with the registry status,
-  basis mix, support, contributions, records and session links; legacy
-  edges honest ("evidence not recorded"); keyboard and screen-reader
-  parity.
-- **D-R9 The harness before the prompts**: frozen fixtures and the
-  release gate; no live model in tests.
-- **D-R10 Migration v6 on a copy first**; legacy edges untouched, no
-  fabricated evidence.
+- **D-R1** Relation types via the existing proposal loop; pending
+  occurrences under the accepted parent with `requested_type`; no
+  relabelling; legacy labels stay retired.
+- **D-R2** The write gate: accepted keys/names/aliases only (typed refusal
+  with the accepted list); `ent_` miss = dangling error; name miss creates
+  (compat) and is reported; the kinded correction; revalidation after the
+  batch's promotions.
+- **D-R2a** Pending, retired and undeclared are three verdicts; a pending
+  type is usable only with its matching proposal in the current
+  extraction; a retired key never falls back.
+- **D-R3** Declared-only endpoints by a two-pass, ambiguity-safe
+  declaration resolver; ambiguity refuses the batch.
+- **D-R4** Evidence by preserved slots; valid only when the cited
+  observation is created/merged/duplicate in this batch; `inferred` edges
+  are candidates.
+- **D-R5** The ledger: distilled units keyed by edge + session, agent
+  units by edge + execution (none without one); the identity check before
+  convergence; one transaction for Connect's endpoints + edge + unit.
+- **D-R6** No symmetry, inverses or transitivity in this slice.
+- **D-R7** Contract-first: the detail endpoint with bounded contributions
+  and hydrated records, the status enum incl. `unregistered`, the basis
+  mix incl. `unrecorded`; batched dossier summaries.
+- **D-R8** The inspector with the status badge, the app-callback links, the
+  short status element, cancelled stale requests, keyboard parity.
+- **D-R9** Fixtures frozen first; structural vs semantic; real-driver
+  cases in the real-driver task.
+- **D-R10** Migration v6 proven on a clone; DDL proven first.
+- **D-R11** The operator's retired labels in use: visible on the card (in
+  use, cannot assign) with the re-accept path; no manufactured proposals.
 
-## Risks and their answers
+## Budget (D-R12)
 
-- **The model rarely fills evidence well** → the correction completion
-  names edges without evidence; a `stated` edge without evidence is
-  reported, not written; the fixtures measure the empty-output cases.
-- **Edges that were fine before now skipped** (an endpoint that exists but
-  is undeclared) → reported in the outcome and the log, with the entity
-  name; the operator sees it; the bypass was a spec violation.
-- **The budget** → the contribution write is one table; the harness is
-  fake-driver fixtures; the real-driver tests gated.
-- **Registry churn** → relation proposals share the entity caps and the
-  sticky block; the card shows both kinds (already does).
+Today 29.7–29.9 s of 32 warm. This slice adds one table, one transaction
+write and the summary query. Plan: warm per-package timings before/after
+(`task budget:backend`); the real-driver cases out of the budgeted suite;
+the conformance daemon and seed REUSED (no second fixture); the dossier
+summaries batched; the governance fixtures on the fake driver. If the
+suite exceeds 32 s, the measured regression is removed BEFORE G2 —
+candidates: the conformance fixture's seed step (one process) and the
+Playwright additions are outside the Go budget; inside it, the relation
+fixtures' transactional cases go to the real-driver task.

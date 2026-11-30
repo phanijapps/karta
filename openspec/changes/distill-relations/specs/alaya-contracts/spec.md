@@ -12,14 +12,21 @@ entity ids, a snake_case verb `type` (open vocabulary, e.g. `works_on`,
 
 #### Scenario: A legacy edge is honest
 - **WHEN** an edge created before contributions is read
-- **THEN** it keeps its fields, reports `support: 1` from its creating provenance, and shows no contribution
+- **THEN** it keeps its fields, shows `unrecorded: 1` in its basis mix, and reports support from its creating provenance's session only
+
+#### Scenario: A stored label the registry never took
+- **WHEN** an edge carries a label that is not a valid key and so was never registered
+- **THEN** its `type_status` is `unregistered`; nothing is rewritten
 
 ## ADDED Requirements
 
 ### Requirement: Relationship contribution
+A contribution SHALL record one corroboration of an edge: a derived id (`distiller:` edge+session; `agent:` edge+host execution), the relationship id, the host-stamped provenance, the union of supporting record ids, the strongest basis, the requested type when it differs, the asserted endpoints, and `created_at`. Contributions SHALL be append-only; an agent call without an execution records a unit and does not converge the edge.
 
-A contribution SHALL record one corroboration of an edge: its id (derived from the edge, the session and the evidence so a replay is the same unit), the relationship id, the host-stamped provenance, the supporting record ids, the basis (`stated`, `implied`, `agent_assertion`), the requested type when it differs from the recorded one, and `created_at`. Contributions SHALL be append-only.
-
-#### Scenario: An agent's repeated connect converges once
+#### Scenario: An agent's repeated connect converges once per execution
 - **WHEN** `knowledge_connect` repeats the same edge within one execution
 - **THEN** one contribution exists, the edge's confidence converged once, and a later execution adds a second unit
+
+#### Scenario: Same-batch citations fold into one unit
+- **WHEN** one session's extraction asserts the same edge twice, once `stated` and once `implied`, citing different records
+- **THEN** one contribution exists with the union of the record ids and the basis `stated`

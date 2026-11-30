@@ -1,13 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Connect tool semantics
-
-`knowledge_connect` SHALL be idempotent on `(from, to, type)` — a repeat
-converges confidence once per execution instead of duplicating — SHALL
-accept only an accepted relation type (key, name or alias; a refusal lists
-the accepted ones), SHALL treat an unresolved `ent_…` id as a dangling
-reference (never a new entity named by an id), and SHALL still create a
-missing endpoint by NAME, reporting the created endpoints.
+`knowledge_connect` SHALL be idempotent on `(from, to, type)` within one execution, SHALL accept only an accepted relation type (a refusal lists them), SHALL treat an unresolved `ent_…` id as a dangling reference, SHALL create a missing endpoint by NAME only, SHALL ignore a supplied `confidence`, and SHALL commit endpoints, edge and contribution in ONE transaction, reporting the committed ids.
 
 #### Scenario: Connect by names creates and links once
 - **WHEN** `knowledge_connect` links two names that have no entities yet, twice
@@ -21,8 +15,12 @@ missing endpoint by NAME, reporting the created endpoints.
 - **WHEN** `knowledge_connect` names an endpoint `ent_missing` that does not resolve
 - **THEN** the call fails as a dangling reference; no entity named `ent_missing` is created
 
+#### Scenario: A later failure orphans nothing
+- **WHEN** the edge write fails after an endpoint was created in the same call
+- **THEN** the endpoint is not committed; the event reports no committed ids
+
 ### Requirement: Dossier tool semantics
-`knowledge_about` SHALL resolve one target as an entity (name, alias, or id) first, else as a subject, and return: the entity with aliases or the subject summary, a page of active memory records referencing the target (newest first), and the knowledge neighborhood to a bounded depth (1–3, default 1), each relationship with its support summary. An unresolvable target returns an empty dossier, not an error.
+`knowledge_about` SHALL resolve one target as an entity (name, alias, or id) first, else as a subject, and return: the entity with aliases or the subject summary, a page of active memory records referencing the target (newest first), and the knowledge neighborhood to a bounded depth (1–3, default 1), each relationship with its support summary filled by one batched query. An unresolvable target returns an empty dossier.
 
 #### Scenario: Orientation on a known entity
 - **WHEN** `knowledge_about` targets an entity with memories and relationships
