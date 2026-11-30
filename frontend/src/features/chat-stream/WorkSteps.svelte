@@ -66,7 +66,8 @@
 
   /** Top-level label: verb + object, deduped across merged calls. */
   function label(s: Step): { verb: string; object: string } {
-    const described = s.calls.map((c) => describeCall(c));
+    // each call described WITH its own outcome — a connect's created endpoints (distill-relations P2-8)
+    const described = s.calls.map((c) => describeCall(c, s.outcomes.find((o) => o.callId === c.id)));
     const objects = [...new Set(described.map((d) => d.object).filter(Boolean))];
     // The verb comes from the STEP's own tool (the first call's) — a
     // merged group is one kind of action even if a stray call differs.
@@ -128,7 +129,7 @@
             </details>
           {/if}
           {#each s.calls as c, i (c.id)}
-            {@const d = describeCall(c)}
+            {@const d = describeCall(c, s.outcomes.find((o) => o.callId === c.id))}
             {@const outs = s.outcomes.filter((o) => o.callId === c.id)}
             <div class="call">
               <div class="call-head">

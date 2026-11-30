@@ -419,42 +419,68 @@ const REL_DETAIL = {
   ],
 };
 
-test('@scenario:knowledge.relationship the inspector shows an edge\'s evidence, status and contributions; a legacy edge is honest', async ({ page }) => {
+const REL_DETAIL_HELD = { ...REL_DETAIL, relationship: { ...REL_DETAIL.relationship, id: 'r1', type: 'uses', type_status: 'unregistered' } }; // a late answer that must never render
+
+test('@scenario:knowledge.relationship the inspector shows an edge\'s evidence, status and contributions; a legacy edge is honest; a late answer never renders', async ({ page }) => {
   await mockDaemon(page);
-  await page.route((url) => url.pathname === '/api/knowledge/relationships/r1', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(REL_DETAIL) }));
+  let release: () => void = () => {};
+  const held = new Promise<void>((r) => { release = r; });
+  let first = true;
+  await page.route((url) => url.pathname === '/api/knowledge/relationships/r1', async (route) => {
+    if (first) { // the FIRST selection's answer is held (the late one)
+      first = false;
+      await held;
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(REL_DETAIL_HELD) }).catch(() => undefined);
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(REL_DETAIL) });
+  });
   await page.route((url) => url.pathname === '/api/knowledge/relationships/r2', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ relationship: { ...SPONSORS, basis: { unrecorded: 1 }, support: 1 }, type_definition: 'X sponsors Y.', truncated: false, contributions: [] }) }));
   const view = await openMemory(page);
   await view.getByRole('tab', { name: 'Graph' }).click();
   await view.getByRole('list', { name: 'Entities' }).getByRole('button', { name: /pnpm/ }).click();
   await expect(view.getByRole('heading', { name: 'pnpm', exact: true })).toBeVisible();
-  // keyboard: → on the Acme row reaches its chips; Enter opens the inspector
-  const acmeRow = view.getByRole('list', { name: 'Neighbours' }).getByRole('button', { name: /Acme uses, sponsors/ }); // the row button (its chips are named by the verb)
+  const inspector = view.getByRole('region', { name: 'Relationship evidence' });
+  // the first selection: its answer is HELD; the status says loading
+  await view.getByRole('button', { name: 'uses from Acme — evidence' }).click();
+  await expect(inspector.getByRole('status')).toHaveText('Loading the relationship…');
+  // rapid re-selection by keyboard: → on the row, → to the second chip, Enter
+  const acmeRow = view.getByRole('list', { name: 'Neighbours' }).getByRole('button', { name: /Acme uses, sponsors/ });
   await acmeRow.focus();
   await page.keyboard.press('ArrowRight');
-  await expect(view.getByRole('button', { name: 'uses from Acme — evidence' })).toBeFocused();
+  await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Enter');
-  const inspector = view.getByRole('region', { name: 'Relationship evidence' });
+  await expect(inspector.getByRole('status')).toHaveText(/Selected: sponsors \(retired\) — support 1 session/);
+  release(); // the FIRST answer arrives now — it must never render
+  await page.waitForTimeout(300);
+  await expect(inspector.getByText('retired — in use, cannot assign')).toBeVisible();
+  await expect(inspector.getByText('unregistered')).toHaveCount(0);
+  await expect(inspector.getByText('Evidence not recorded')).toBeVisible();
+  await expect(inspector.getByRole('button', { name: 'Review relation types' })).toBeVisible(); // the registry link through the app
+  await expect(view.getByRole('button', { name: 'sponsors from Acme — evidence' })).toHaveAttribute('aria-pressed', 'true');
+  // Escape from the inspector returns to the row it was opened from
+  await page.keyboard.press('Escape');
+  await expect(inspector).toHaveCount(0);
+  await expect(acmeRow).toBeFocused();
+  // the registry link opens Settings on Advanced (through the app)
+  await view.getByRole('button', { name: 'sponsors from Acme — evidence' }).click();
+  await inspector.getByRole('button', { name: 'Review relation types' }).click();
+  const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
+  await expect(settings).toBeVisible();
+  await expect(settings.getByRole('button', { name: /Advanced/ })).toHaveAttribute('aria-current', 'page'); // opened on Advanced, where the registry lives
+  await settings.getByRole('heading', { level: 1 }).first().click();
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+  await inspector.getByRole('button', { name: 'Close the inspector' }).click();
+  // the first edge: the evidence, both contributions, the records, Open session only for a resolvable session
+  await view.getByRole('button', { name: 'uses from Acme — evidence' }).click();
   await expect(inspector.getByRole('status')).toHaveText(/Selected: uses \(accepted\) — support 2 sessions/);
   await expect(inspector.getByText('X uses Y as a tool or a dependency.')).toBeVisible();
   await expect(inspector.getByText('stated ×1, implied ×1')).toBeVisible();
-  await expect(view.getByRole('button', { name: 'uses from Acme — evidence' })).toHaveAttribute('aria-pressed', 'true'); // the chip (on the row), not inside the inspector
   await expect(inspector.getByText('Acme depends on pnpm')).toBeVisible();
   await expect(inspector.getByText(/historical \(superseded\)/)).toBeVisible();
   await expect(inspector.getByRole('button', { name: 'Open session' })).toHaveCount(1); // sess_3f is in the roster, sess_7 is not
   await expect(view.locator('svg.neighbourhood .edge.selected')).toHaveCount(1);
-  // rapid re-selection: the retired verb's chip; the first's late answer never replaces it
-  await page.keyboard.press('ArrowRight'); // → moves to the next chip of the row
-  await page.keyboard.press('Enter');
-  await expect(inspector.getByRole('status')).toHaveText(/Selected: sponsors \(retired\)/);
-  await expect(inspector.getByText('retired — in use, cannot assign')).toBeVisible();
-  await expect(inspector.getByRole('button', { name: 'Review relation types' })).toBeVisible(); // the registry link through the app
-  await expect(inspector.getByText('Evidence not recorded')).toBeVisible();
-  await expect(inspector.getByText(/sess_3f/)).toHaveCount(0);
-  // the registry link opens Settings on Advanced
-  await inspector.getByRole('button', { name: 'Review relation types' }).click();
-  await expect(page.getByRole('dialog', { name: 'Settings', exact: true })).toBeVisible();
-  await page.keyboard.press('Escape');
-  // Escape from the inspector returns to the row
-  await page.keyboard.press('Escape');
-  await expect(inspector).toHaveCount(0);
+  // axe on the inspector (real timers)
+  const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+  expect(audit.violations.map((v) => v.id)).toEqual([]);
 });

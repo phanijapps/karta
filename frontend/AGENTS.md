@@ -53,7 +53,12 @@ app → features → entities → shared
   issues only the browse endpoints' GETs and offers no edit, delete or
   decide affordance; its search debounces and ABORTS the previous request,
   and every async pane drops an answer that is not the latest —
-  `memory-rules.ts` holds the pure derivations, unit-tested). Entities: `session`, `agent`, `memory-fact`, `timeline-event`.
+  `memory-rules.ts` holds the pure derivations, unit-tested). Its
+  relationship inspector (`RelationshipInspector.svelte`) is fed by the
+  chips on the Graph pane's neighbour rows (`aria-pressed`; → on a row
+  reaches its chips, Enter opens, ← / Escape returns); the registry link
+  and "Open session" go through APP callbacks — never a cross-feature
+  import; announcements use a short status element, not a live body. Entities: `session`, `agent`, `memory-fact`, `timeline-event`.
 
 ## API Client Rule
 

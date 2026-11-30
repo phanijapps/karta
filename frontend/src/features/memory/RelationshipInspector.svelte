@@ -60,12 +60,11 @@
   const badge = $derived.by(() => {
     if (!detail) return { text: '', tone: 'neutral' };
     const r = detail.relationship;
-    const requested = detail.contributions.find((c) => c.requested_type)?.requested_type;
     switch (r.type_status) {
       case 'retired':
         return { text: 'retired — in use, cannot assign', tone: 'warn' };
       case 'proposed':
-        return { text: requested ? `proposed — requested ${requested}, recorded under ${r.type}` : 'proposed', tone: 'warn' };
+        return { text: `proposed — recorded under its accepted parent`, tone: 'warn' };
       case 'unregistered':
         return { text: 'unregistered — never in the registry', tone: 'bad' };
       default:
@@ -73,11 +72,13 @@
     }
   });
 
+  // Escape closes the inspector — unless a modal (Settings) is open above it:
+  // the topmost surface owns Escape.
   function keydown(event: KeyboardEvent) {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      onclose();
-    }
+    if (event.key !== 'Escape') return;
+    if (document.querySelector('dialog[open]')) return;
+    event.preventDefault();
+    onclose();
   }
 </script>
 
@@ -119,14 +120,14 @@
           <li>
             <div class="unit-head">
               <span class="chip">{c.basis}</span>
-              {#if c.requested_type && c.requested_type !== detail.relationship.type}<span class="muted">requested {c.requested_type}</span>{/if}
+              {#if c.requested_type}<span class="muted">requested {c.requested_type}, recorded under {detail.relationship.type}</span>{/if}
               <span class="muted"> · {formatWhen(c.created_at)}</span>
               {#if c.provenance.source === 'distiller'}
                 · distilled{#if sid} from {sid}{/if}
-                {#if sid && sessionKnown(sid) && onopenSession}<button class="link" onclick={() => onopenSession(sid)}>Open session</button>{/if}
               {:else}
-                · asserted by {c.provenance.agent_id || 'an agent'}
+                · asserted by {c.provenance.agent_id || 'an agent'}{#if sid} in {sid}{/if}
               {/if}
+              {#if sid && sessionKnown(sid) && onopenSession}<button class="link" onclick={() => onopenSession(sid)}>Open session</button>{/if}
             </div>
             {#if c.records?.length}
               <ul class="records" aria-label="Supporting records">

@@ -175,6 +175,7 @@
       case 'Enter':
       case ' ':
         event.preventDefault();
+        selectedRow = rowIndex;
         selected = rel.id;
         break;
       case 'ArrowLeft':
@@ -302,7 +303,7 @@
                       bind:this={chips[j]}
                       aria-pressed={selected === rel.id ? 'true' : 'false'}
                       aria-label={`${rel.verb} ${rel.direction === 'out' ? 'to' : 'from'} ${row.name} — evidence`}
-                      onclick={() => (selected = rel.id)}
+                      onclick={() => { selectedRow = i; selected = rel.id; }}
                       onkeydown={(e) => onChipKey(e, i, j, rel)}
                       title="Inspect the evidence">{rel.verb}</button>
                   {/each}
