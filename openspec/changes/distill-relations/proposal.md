@@ -21,8 +21,8 @@ gated by the registry with the same evidence model as entity types; a
 write gate for the agent tool; declared-only endpoints (the gap closed);
 every distilled edge backed by at least one distilled observation and
 recorded as a **contribution** (who, from which session, on which records,
-on what basis); replay-safe corroboration; symmetric verbs normalized; a
-relationship **inspector** in the Memory view; and a frozen governance
+on what basis); replay-safe corroboration; a relationship **inspector**
+in the Memory view; and a frozen governance
 fixture set that proves the rules without a model. Research:
 `research-prior-art.md` (gpt-6.1-sol): the prior art's lesson is "closed at
 write, proposal-open, with an auditable contribution ledger — repeated
@@ -110,9 +110,8 @@ extraction is corroboration, not calibrated probability".
   migration) run under `ALAYA_DRIVER=ladybug` in the real-driver task —
   never in the budget. No live model in tests.
 - **Migration v5 → v6** on a COPY of the operator's graph first (the
-  relationship fields and ids identical; contributions empty; the
-  `symmetric` flag seeded on `related_to`); the newer-schema refusal and
-  the surviving-marker rule hold.
+  relationship fields and ids identical; contributions empty); the newer-
+  schema refusal and the surviving-marker rule hold.
 - **Docs**: product-context, the memory-graph record, cli.md, the alaya /
   distiller / frontend AGENTS.
 
@@ -122,8 +121,8 @@ The smallest principled design (research §"Smallest principled design"):
 vocabulary governance reuses the entity-type machinery; evidence is a
 contribution ledger beside the edge (not reified facts, not opaque
 arrays); confidence stays numeric for compatibility but is exposed as
-corroboration; symmetric handling is one flag. **Deferred**: symmetric verbs (a legacy reverse edge beside a new
-symmetric one is a migration question of its own), inverse mappings
+corroboration. **Deferred**: symmetric verbs (a legacy reverse edge
+beside a new symmetric one is a migration question of its own), inverse mappings
 (`works_on` ↔ `assigned_to` need participant roles), temporal validity,
 arbitrary edge properties, inference/transitivity, a path tool, multi-hop
 recall expansion (benchmarked first), agent strict endpoint creation (a

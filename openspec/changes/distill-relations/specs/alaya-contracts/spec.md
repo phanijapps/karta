@@ -1,10 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Relationship object
-
-A relationship SHALL carry: an id (prefixed `rel_`), `from` and `to`
-entity ids, a snake_case verb `type` (open vocabulary, e.g. `works_on`,
-`prefers`, `located_in`), a `confidence`, `provenance`, and `created_at`.
+A relationship SHALL carry: an id (`rel_`), `from`/`to` entity ids, a `type` that is a registry relation key for every NEW write (a stored label is grandfathered on reads), `confidence` (a corroboration heuristic), the creating `provenance`, `created_at`, and the derived summary `support`, `basis`, `first_supported_at`, `last_supported_at`, `type_status`.
 
 #### Scenario: Relationship endpoints are entity ids
 - **WHEN** a relationship created via name references is read back

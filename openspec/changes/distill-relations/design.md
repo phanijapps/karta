@@ -40,17 +40,32 @@ definitions and pending relation proposals with theirs, so the model
 reuses, re-votes verbatim, or proposes.
 
 **Pending, retired, undeclared — three distinct verdicts at the gate**
-(D-R2a): a KINDED preflight collects both label sets (entity and relation)
-before anything returns. A relationship typed with a relation type that is
+(D-R2a). The sequence in `prepareDistillationLocked`, stated once: (1)
+`applyProposalsLocked` runs read-only as today and its result — the
+`registryOverlay` AND the proposal verdicts — is RETAINED; (2) a KINDED
+preflight collects BOTH label sets (entity types and verbs) over the whole
+extraction before the entity/upsert loop can return anything (today the
+overlay is discarded and the entity check returns first); (3) only then
+the loops run. Verdicts: a relationship typed with a relation type that is
 PENDING is usable ONLY when its matching proposal (name + parent +
 definition) is in the CURRENT extraction — then the edge is written under
 the pending type's verified accepted parent (through `registryOverlay`,
 the entity path's resolver), the contribution recording `requested_type`;
-a RETIRED key is refused ("retired — the user can accept it again") and
-never reaches the parent fallback; an UNDECLARED key joins the correction's
-kinded list. Inside both drivers the relationship write rechecks the
-effective key against the live registry after `b.Accepts` and before the
-marker (a type retired between preparation and commit fails the batch).
+a CROSSING promotion (this batch's third vote) uses the promoted key
+itself; a RETIRED key is refused ("retired — the user can accept it
+again") and never reaches the parent fallback; an UNDECLARED or RETIRED
+key joins the correction's kinded list (see the failure semantics below).
+Inside both drivers the relationship write rechecks the effective key
+against the live registry after `b.Accepts` and before the marker (a type
+retired between preparation and commit fails the batch).
+
+**Retired-verb failure semantics** (D-R2b): the first output's retired
+verb enters the ONE kinded correction ("retired — the user can accept it
+again" with the accepted relation types); the corrected output decides —
+if it drops the edge (or retypes it), the batch COMMITS with its valid
+observations and the outcome reports the dropped edge; if it repeats the
+retired verb, the attempt FAILS by name (the same branch as an unresolved
+entity label) and nothing is written. Fixtures assert both.
 Legacy labels stay retired: no seeded proposals, no manufactured votes.
 
 ### 2. The write gate (D-R2)
@@ -60,12 +75,17 @@ Legacy labels stay retired: no seeded proposals, no manufactured votes.
   `InvalidInput` listing the accepted relation types; an `ent_…` that does
   not resolve is a dangling-reference error (never a new entity named by an
   id); a NAME miss creates the endpoint under `other` (compatibility).
-  **One transaction** (D-R5): endpoint creation, the edge and the
-  contribution commit together — a later failure orphans nothing; one
-  `AlayaToolInvoked` per call whose affected ids are the edge and the newly
-  committed endpoint ids (a failure reports none); the tool result carries
-  the endpoint ids/names and, on refusal, the accepted choices. The
-  `confidence` argument is IGNORED (host policy by basis) and documented so.
+  **One transaction** (D-R5): a standalone DRIVER operation
+  (`ConnectObserved`) owns its own `withTx` and uses only transaction-local
+  helpers for the verb validation, the endpoint resolution/creation, the
+  edge, the identity check, the confidence update and the contribution —
+  `s.store` is never touched outside it (today `resolveOrCreate` uses
+  `s.store` directly). A later failure orphans nothing; one
+  `AlayaToolInvoked` per call, emitted AFTER commit or rollback, whose
+  affected ids are the edge and the newly committed endpoint ids (a
+  failure reports none); the tool result carries the endpoint ids/names
+  and, on refusal, the accepted choices. The `confidence` argument is
+  IGNORED (host policy by basis) and documented so.
 - The distiller: the kinded correction names both lists once; unresolved →
   the attempt fails by name. A frequent retired verb on the operator's
   graph therefore fails those sessions visibly until the operator re-accepts
@@ -74,15 +94,19 @@ Legacy labels stay retired: no seeded proposals, no manufactured votes.
 ### 3. Declared-only endpoints with an ambiguity-safe resolver (D-R3)
 
 Two passes at preparation. Pass 1 — the DECLARATION resolver: every
-declared entity resolves (existing by name/alias/id, new through the batch
-overlay) into a batch-local index `id → {names, aliases}`; a name or alias
-that resolves to two declared ids, or two declarations that resolve to one
-id, REFUSES the batch (an extraction defect, named); omitted ids are
-subtracted under every spelling. Pass 2 — relationship endpoints resolve
-against that index ONLY (never the store): the store-wide bypass goes, and
-an alias of a NEW declaration resolves through the overlay. The resolved
-ids are carried into the upserts (no second resolution). A self-loop after
-resolution is skipped (as today). Regression: the bypass case (an existing,
+declared entity resolves into a batch-local index `id → {names, aliases}`;
+for each declaration spelling the resolver collects the DISTINCT stored
+claimants (canonical name first, then aliases across ALL rows — today the
+canonical-name hit returns before aliases are checked and the alias lookup
+is `LIMIT 1`) plus the batch's new declarations; a spelling with two or
+more claimant ids REFUSES the batch even when only one of them is
+declared, as do two declarations that resolve to one id (an extraction
+defect, named); omitted ids are subtracted under every spelling. Pass 2 —
+relationship endpoints resolve against that index ONLY (never the store):
+the store-wide bypass goes, and an alias of a NEW declaration resolves
+through the overlay. The resolved ids are carried into the upserts (no
+second resolution). A self-loop after resolution is skipped (as today).
+Fixture: a declared canonical name that is another stored row's alias. Regression: the bypass case (an existing,
 undeclared entity as endpoint), a new alias colliding with another
 declaration, an omitted existing entity referenced by id.
 
@@ -112,8 +136,9 @@ the basis or the record ids of its citations; same-batch citations fold
 into ONE unit with a deterministic basis rule (the strongest: `stated` >
 `implied`); a unit's `record_ids` are the union of its citations. An agent
 unit is `agent:<sha(rel_id | execution_id)>` when the host supplies an
-execution; without one there is NO deduplication — the call records its own
-unit and does NOT converge the edge (honest: no execution, no corroboration).
+execution; without one each call records ONE non-deduplicated unit and the
+edge's confidence does NOT increase (honest: no execution, no
+corroboration).
 **Order inside the transaction**: write the edge, look up the unit's
 identity, and ONLY a new unit converges (`ConvergeConfidence` raises on
 every call — the check comes first). The first unit initializes the edge's
@@ -131,16 +156,26 @@ v5 migration's rule). Legacy edges gain NO contributions ("evidence not
 recorded"); supporting records that are superseded are labelled
 `historical` in the detail.
 
-**DDL on the pinned driver, proven first**: a derived string primary key
-(no composite PK in LadybugDB); the contribution write is `MATCH (r:Relates
-{id: $rel}) CREATE (c:RelationshipContribution {…})` so a missing edge can
-never leave an orphan (a silent no-op is detected by the read-back count);
-a secondary index on `rel_id` is ATTEMPTED and its use proven, with a
-bounded fallback — `MATCH (c:RelationshipContribution {rel_id: $id}) RETURN
-… ORDER BY created_at DESC LIMIT n+1` — named if the engine refuses the
-index. The detail's contributions are bounded (`limit` 1–100, default 20,
-newest first, `truncated`); the hydrated `records` are bounded to the
-first 50 record ids of the page (the rest by id).
+**DDL on the pinned driver — PROVEN (probe, 2026-11-30)**: a node table
+with a derived string primary key works and `IF NOT EXISTS` re-runs are
+idempotent; a duplicate primary key is a RUNTIME error (uniqueness
+enforced); `record_ids STRING[]` round-trips; there is NO secondary index
+(`CREATE INDEX … ON` and the Kùzu form are both refused) — the lookup is
+the bounded scan `MATCH (c:RelationshipContribution {rel_id: $id}) RETURN
+… ORDER BY created_at DESC, id LIMIT n+1`; and a relationship table
+cannot be matched as a node pattern — the contribution write is
+`MATCH ()-[r:Relates {id: $rel}]->() CREATE (c:RelationshipContribution
+{…})`, so a missing edge is a silent no-op that the read-back count
+detects (an orphan is impossible; the count must equal the intended
+writes). The detail's contributions are bounded (`limit` 1–100, default
+20, newest first — ties broken by contribution id — `truncated`); the
+hydrated `records` are the first 50 DISTINCT record ids in page order
+(each contribution's ids sorted); the rest stay ids.
+
+**Status mapping** (exact): `type_status` comes from the registry by the
+STORED key regardless of status — registered legacy-retired → `retired`;
+an absent row → `unregistered` with an empty definition; the requested
+type of a contribution is shown separately from the stored edge's status.
 
 ### 6. Direction (D-R6, reduced)
 

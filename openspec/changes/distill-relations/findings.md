@@ -33,3 +33,20 @@ smaller (symmetry deferred) and more exact.
 | 10 | P1 | The v6 DDL (a Boolean default, a secondary index) was unproven on the pinned driver; a MATCH-dependent create can silently no-op | **Taken**: DDL proven first; a derived string PK; the contribution write MATCHes the edge (an orphan impossible, detected by read-back); the index attempted with a named bounded fallback; the clone proof extended (precise types, zero contributions, no-op re-run, reopen twice) |
 | 11 | P2 | The inspector's announcement and navigation ownership | **Taken**: `aria-pressed` chips; a SHORT persistent status element (not the whole inspector live); stale detail requests cancelled; the registry link via an app callback; a rapid-selection keyboard test |
 | 12 | P2 | "Plan the shave" was not a budget plan | **Taken (D-R12)**: warm per-package timings before/after; the real-driver cases out of the budget; the fixture reused; summaries batched; the regression removed before G2 if the suite exceeds 32 s |
+
+## G1b — confirmation of the revised plan (zbot-reviewer on gpt-6.2-sol, read-only, 2026-11-30)
+
+Verdict "revise before apply": 6 P1 / 4 P2 — all folded before the work.
+
+| # | Sev | Finding | Disposition |
+|---|---|---|---|
+| 1 | P1 | The preflight order was not explicit (today the overlay is discarded and the entity check returns first) | **Taken (D-R2a)**: `applyProposalsLocked` read-only with overlay AND verdicts retained → the kinded collection of both label sets → only then the loops; a crossing promotion uses the promoted key |
+| 2 | P1 | The public `Connect` path had no driver transaction of its own (`resolveOrCreate` uses `s.store`) | **Taken (D-R5)**: a standalone `ConnectObserved` owning its own `withTx` with transaction-local helpers only; `Connect` emits after commit or rollback |
+| 3 | P1 | Pass 1 did not reject ambiguity among EXISTING rows (canonical-name hit before aliases; aliases `LIMIT 1`) | **Taken (D-R3)**: distinct stored claimants collected for every spelling; two or more ids refuse the batch even when one is declared; the canonical-name/other-row-alias fixture |
+| 4 | P1 | The contribution write matched a relationship table as a node pattern | **Taken**: `MATCH ()-[r:Relates {id: $rel}]->() CREATE (c …)` with the read-back count — PROVEN by the engine probe along with: no secondary index (the bounded scan is the lookup), a duplicate PK is a runtime error, `IF NOT EXISTS` idempotent, `STRING[]` round-trips |
+| 5 | P1 | Two normative paragraphs still said "open vocabulary"/"free snake_case"; the proposal still seeded symmetry | **Taken**: new writes use a registry relation key, stored labels grandfathered on reads; every symmetry remnant removed |
+| 6 | P1 | Retired-verb failure semantics were contradictory (preserve observations vs fail the session) | **Taken (D-R2b)**: the first retired verb enters the one correction; the corrected output commits without the edge, or the attempt fails by name if the verb repeats; fixtures assert both |
+| 7 | P2 | The hydrated-record cutoff was not deterministic | **Taken**: ties by contribution id, record ids sorted, the first 50 distinct ids in page order |
+| 8 | P2 | The status mapping (retired vs unregistered) and the absent definition | **Taken**: by the STORED key regardless of status; absent → `unregistered`, empty definition; the requested type shown separately |
+| 9 | P2 | The baseline sat in group 6 and the gate prints only the total | **Taken**: task 0.0 captures `task budget:backend` AND the warm per-package `go test` timings before any work |
+| 10 | P2 | The no-execution wording said "none" where a unit is required | **Taken**: one non-deduplicated unit per call, no confidence increase — consistent everywhere |

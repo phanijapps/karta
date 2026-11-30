@@ -28,8 +28,11 @@ The distiller SHALL send each unprocessed session's transcript with the distilla
 - **THEN** the one kinded correction names it with the entity labels; unresolved, the attempt fails naming both kinds and nothing is written
 
 ### Requirement: Mapping to alaya contracts
+Observations SHALL map onto alaya's closed kind enum and tags; an entity's type SHALL resolve to the accepted ontology type it names, or to the accepted parent of a pending proposal the extraction itself made — never collapsed to `other`; a relationship's type likewise to an accepted relation type or a pending proposal's accepted parent (recorded as the requested type); procedures become `kind=procedure` observations.
 
-Observations SHALL map onto alaya's closed kind enum and tags; an entity's type SHALL resolve to the accepted ontology type it names (root and precise type), or to the accepted parent of a pending proposal the extraction itself made — never collapsed to `other`; relationship types are unchanged in this slice (free snake_case, registered for review); procedures become `kind=procedure` observations. The distiller emits evidence only.
+#### Scenario: A stored label is grandfathered on reads
+- **WHEN** a relationship written before this slice carries a label that is not an accepted relation type
+- **THEN** it reads back unchanged with its `type_status` (`retired` if registered as legacy, `unregistered` if never registered); no new write uses it
 
 #### Scenario: A distilled update converges instead of overwriting
 - **WHEN** a session restates a known preference in different words
