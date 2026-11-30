@@ -150,9 +150,9 @@ func (s *Server) Routes() http.Handler {
 	r := chi.NewRouter()
 	// Small non-contract endpoint: the chat's default model (last-used).
 	r.Get("/api/chat/default-model", s.GetDefaultModel)
-	// The memory browse routes are loopback-only and no-store BEFORE any
-	// binding (memory-browse D-MB8); every generated binding failure is a
-	// typed 400 (D-MB11).
+	// The memory browse routes are no-store BEFORE any binding (also when
+	// the Host guard rejects them — memory-browse-exposed withdrew the
+	// loopback-only refusal); every generated binding failure is a typed 400 (D-MB11).
 	// guardBrowse is OUTSIDE guardMutations: a browse request the Host guard
 	// rejects still carries no-store.
 	return guardBrowse(guardMutations(apigen.HandlerWithOptions(s, apigen.ChiServerOptions{

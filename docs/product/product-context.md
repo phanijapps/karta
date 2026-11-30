@@ -104,9 +104,9 @@ revision chain; *Graph* browses entities (prefix, the coarse root — `other`
 included — or a precise type expanded to its descendants) and centres on
 one with its depth-1 neighbourhood (a drawing beside an accessible,
 keyboard-operable list), the records referencing it, and a breadcrumb. The
-routes are loopback-only (a daemon bound beyond the loopback answers 403
-`loopback_only`); the view is read-only, states its freshness, and never
-claims an empty database. In the chat's Work tab a `memory_recall` step
+routes follow the GET policy of every other read (served on an exposed
+bind too — memory-browse-exposed); the view is read-only, states its
+freshness, and never claims an empty database. In the chat's Work tab a `memory_recall` step
 shows **the memories each call returned** — not what the model used.
 
 ## Maintenance

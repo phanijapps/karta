@@ -205,8 +205,9 @@ func TestBrowseReaderErrorsAndAbsence(t *testing.T) {
 	}
 }
 
-// The browse policy runs BEFORE the generated wrapper: on an exposed bind
-// even a malformed request gets the 403, never a 400; no-store everywhere.
+// The browse policy runs BEFORE the generated wrapper: no-store on every
+// browse request (also one the Host guard rejects); an exposed bind serves
+// them like every other read — a malformed request is the typed 400.
 func TestBrowsePolicyBeforeBinding(t *testing.T) {
 	srv := &Server{version: "test"}
 	srv.SetAlayaReader(&fakeReader{})
@@ -241,16 +242,15 @@ func TestBrowsePolicyBeforeBinding(t *testing.T) {
 	}
 	SetExposedBind(true)
 	t.Cleanup(func() { SetExposedBind(false) })
-	for _, path := range []string{"/api/memory/records?q=x&limit=abc", "/api/memory/records/mem_1/history", "/api/knowledge/entities", "/api/knowledge/entities/ent_1?depth=9"} {
+	// served like every other read, with no-store; malformed still typed 400, unknown still 404
+	for path, want := range map[string]int{"/api/memory/records?q=x&limit=abc": 400, "/api/memory/records/mem_nope/history": 404, "/api/knowledge/entities": 200, "/api/knowledge/entities/ent_1?depth=9": 400} {
 		res, err := http.Get(hs.URL + path)
 		if err != nil {
 			t.Fatal(err)
 		}
-		var e struct{ Code string }
-		_ = json.NewDecoder(res.Body).Decode(&e)
 		_ = res.Body.Close()
-		if res.StatusCode != 403 || e.Code != "loopback_only" || res.Header.Get("Cache-Control") != "no-store" {
-			t.Fatalf("%s on an exposed bind: %d %q %q", path, res.StatusCode, e.Code, res.Header.Get("Cache-Control"))
+		if res.StatusCode != want || res.Header.Get("Cache-Control") != "no-store" {
+			t.Fatalf("%s on an exposed bind: %d (want %d) %q", path, res.StatusCode, want, res.Header.Get("Cache-Control"))
 		}
 	}
 	// the other reads are unchanged

@@ -161,7 +161,7 @@ retryable — the next pass's success commits. Governance check: `go test
 
 ## Browsing memory — `GET /api/memory/records`, `GET /api/knowledge/entities`
 
-Contract 0.5.0 (memory-browse): four read-only endpoints over Alaya —
+Contract 0.5.1 (memory-browse, memory-browse-exposed): four read-only endpoints over Alaya —
 `GET /api/memory/records` (the agent's hybrid recall with its filters:
 `q`, `kinds`, `tags`, `subject`, `entity_id`, `since`, `until`, `limit`
 1–100; top-N, no cursor), `GET /api/memory/records/{id}/history` (the
@@ -171,10 +171,11 @@ revision chain both ways, bounded at 20 with `truncated`),
 /api/knowledge/entities/{id}?depth=1&limit=24` (the dossier; a nil or
 non-matching anchor is 404). The daemon's resource-index kinds never
 surface; every generated binding failure is a typed 400 (`invalid_input`,
-naming the parameter) on every route. **Loopback-only**: on a bind beyond
-the loopback they answer 403 `loopback_only` — rebind on loopback to
-browse (the CLI and the TUI keep working on the exposed bind). Responses
-are `Cache-Control: no-store`; the query is never logged. The web client's
+naming the parameter) on every route. They follow the GET policy of every
+other read — the Host guard on a loopback bind, served on an exposed bind
+(the loopback-only refusal was withdrawn by the operator's decision: the
+daemon and the frontend run on `0.0.0.0`). Responses are `Cache-Control:
+no-store`; the query is never logged. The web client's
 Memory view lives in Settings' sibling — the main navigation's **Memory**
 row. Conformance scenarios `memory.search` and `knowledge.entities` run
 against a seeded fixture (`zbotd --seed-memory <file>`: the real

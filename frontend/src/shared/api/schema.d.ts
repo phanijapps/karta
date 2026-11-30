@@ -98,11 +98,10 @@ export interface paths {
          *     the tool's filters, so the operator sees what a run would see:
          *     each hit carries its score and the lanes that found it. Top-N
          *     (no cursor): a full page is a prompt to refine. The daemon's
-         *     internal resource-index kinds never surface. Loopback-only: on a
-         *     bind beyond the loopback the route answers 403 `loopback_only`
-         *     (the memory corpus is the user's most sensitive data and reads
-         *     carry no bearer) — rebind on loopback to browse. Responses are
-         *     `Cache-Control: no-store`; the query is never logged.
+         *     internal resource-index kinds never surface. Responses are
+         *     `Cache-Control: no-store`; the query is never logged. The route
+         *     follows the GET policy of every other read (the Host guard on a
+         *     loopback bind; served on an exposed bind).
          */
         get: operations["searchMemoryRecords"];
         put?: never;
@@ -126,7 +125,7 @@ export interface paths {
          *     `supersedes` and `superseded_by` — the record's whole correction
          *     history, oldest first, superseded records included. Bounded at 20
          *     (`truncated` says so). A resource-index record or an unknown id is
-         *     404. Loopback-only like every browse route; `Cache-Control: no-store`.
+         *     404. `Cache-Control: no-store`; the GET policy of every other read.
          */
         get: operations["getMemoryRecordHistory"];
         put?: never;
@@ -150,7 +149,7 @@ export interface paths {
          *     entities); `type` is a coarse root (`other` included — how the
          *     unclassified entities are found); `ontology_type` is a precise
          *     registry key expanded to its accepted descendants. Top-N, no
-         *     cursor. Loopback-only like every browse route; `Cache-Control: no-store`.
+         *     cursor. `Cache-Control: no-store`; the GET policy of every other read.
          */
         get: operations["searchKnowledgeEntities"];
         put?: never;
@@ -174,7 +173,7 @@ export interface paths {
          *     (resource-index kinds excluded) and its graph neighbourhood, both
          *     capped by `limit` (one shared cap, as the `knowledge_about` tool
          *     applies it). A nil or non-matching anchor is 404 — never a subject
-         *     fallback. Loopback-only like every browse route; `Cache-Control: no-store`.
+         *     fallback. `Cache-Control: no-store`; the GET policy of every other read.
          */
         get: operations["getKnowledgeEntity"];
         put?: never;
@@ -2462,15 +2461,6 @@ export interface components {
                 "application/json": components["schemas"]["ProviderMutationFailure"];
             };
         };
-        /** @description The daemon is bound beyond the loopback (`loopback_only`), or the request's Host is not a trusted loopback address (`host_forbidden`). */
-        LoopbackOnly: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["Error"];
-            };
-        };
         /** @description The operation cannot run because a dependency is not wired (for the shutdown — no stop path was configured). */
         ServiceUnavailable: {
             headers: {
@@ -2672,7 +2662,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The daemon is bound beyond the loopback (`loopback_only`), or the request's Host is not a trusted loopback address (`host_forbidden`). */
+            /** @description The request's Host is not a trusted loopback address (`host_forbidden`) — the request guard's rule for every route on a loopback bind. */
             403: {
                 headers: {
                     "Cache-Control": components["headers"]["NoStore"];
@@ -2737,7 +2727,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The daemon is bound beyond the loopback (`loopback_only`), or the request's Host is not a trusted loopback address (`host_forbidden`). */
+            /** @description The request's Host is not a trusted loopback address (`host_forbidden`) — the request guard's rule for every route on a loopback bind. */
             403: {
                 headers: {
                     "Cache-Control": components["headers"]["NoStore"];
@@ -2816,7 +2806,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The daemon is bound beyond the loopback (`loopback_only`), or the request's Host is not a trusted loopback address (`host_forbidden`). */
+            /** @description The request's Host is not a trusted loopback address (`host_forbidden`) — the request guard's rule for every route on a loopback bind. */
             403: {
                 headers: {
                     "Cache-Control": components["headers"]["NoStore"];
@@ -2884,7 +2874,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The daemon is bound beyond the loopback (`loopback_only`), or the request's Host is not a trusted loopback address (`host_forbidden`). */
+            /** @description The request's Host is not a trusted loopback address (`host_forbidden`) — the request guard's rule for every route on a loopback bind. */
             403: {
                 headers: {
                     "Cache-Control": components["headers"]["NoStore"];

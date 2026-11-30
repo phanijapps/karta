@@ -3981,7 +3981,7 @@ type ClientInterface interface {
 	// entities); `type` is a coarse root (`other` included — how the
 	// unclassified entities are found); `ontology_type` is a precise
 	// registry key expanded to its accepted descendants. Top-N, no
-	// cursor. Loopback-only like every browse route; `Cache-Control: no-store`.
+	// cursor. `Cache-Control: no-store`; the GET policy of every other read.
 	//
 	// Corresponds with GET /api/knowledge/entities (the `SearchKnowledgeEntities` operationId).
 	SearchKnowledgeEntities(ctx context.Context, params *SearchKnowledgeEntitiesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -3992,7 +3992,7 @@ type ClientInterface interface {
 	// (resource-index kinds excluded) and its graph neighbourhood, both
 	// capped by `limit` (one shared cap, as the `knowledge_about` tool
 	// applies it). A nil or non-matching anchor is 404 — never a subject
-	// fallback. Loopback-only like every browse route; `Cache-Control: no-store`.
+	// fallback. `Cache-Control: no-store`; the GET policy of every other read.
 	//
 	// Corresponds with GET /api/knowledge/entities/{id} (the `GetKnowledgeEntity` operationId).
 	GetKnowledgeEntity(ctx context.Context, id EntityId, params *GetKnowledgeEntityParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -4217,11 +4217,10 @@ type ClientInterface interface {
 	// the tool's filters, so the operator sees what a run would see:
 	// each hit carries its score and the lanes that found it. Top-N
 	// (no cursor): a full page is a prompt to refine. The daemon's
-	// internal resource-index kinds never surface. Loopback-only: on a
-	// bind beyond the loopback the route answers 403 `loopback_only`
-	// (the memory corpus is the user's most sensitive data and reads
-	// carry no bearer) — rebind on loopback to browse. Responses are
-	// `Cache-Control: no-store`; the query is never logged.
+	// internal resource-index kinds never surface. Responses are
+	// `Cache-Control: no-store`; the query is never logged. The route
+	// follows the GET policy of every other read (the Host guard on a
+	// loopback bind; served on an exposed bind).
 	//
 	// Corresponds with GET /api/memory/records (the `SearchMemoryRecords` operationId).
 	SearchMemoryRecords(ctx context.Context, params *SearchMemoryRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -4232,7 +4231,7 @@ type ClientInterface interface {
 	// `supersedes` and `superseded_by` — the record's whole correction
 	// history, oldest first, superseded records included. Bounded at 20
 	// (`truncated` says so). A resource-index record or an unknown id is
-	// 404. Loopback-only like every browse route; `Cache-Control: no-store`.
+	// 404. `Cache-Control: no-store`; the GET policy of every other read.
 	//
 	// Corresponds with GET /api/memory/records/{id}/history (the `GetMemoryRecordHistory` operationId).
 	GetMemoryRecordHistory(ctx context.Context, id MemoryRecordId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5211,7 +5210,7 @@ func (c *Client) TestIntentAnalysis(ctx context.Context, body TestIntentAnalysis
 // entities); `type` is a coarse root (`other` included — how the
 // unclassified entities are found); `ontology_type` is a precise
 // registry key expanded to its accepted descendants. Top-N, no
-// cursor. Loopback-only like every browse route; `Cache-Control: no-store`.
+// cursor. `Cache-Control: no-store`; the GET policy of every other read.
 //
 // Corresponds with GET /api/knowledge/entities (the `SearchKnowledgeEntities` operationId).
 func (c *Client) SearchKnowledgeEntities(ctx context.Context, params *SearchKnowledgeEntitiesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -5232,7 +5231,7 @@ func (c *Client) SearchKnowledgeEntities(ctx context.Context, params *SearchKnow
 // (resource-index kinds excluded) and its graph neighbourhood, both
 // capped by `limit` (one shared cap, as the `knowledge_about` tool
 // applies it). A nil or non-matching anchor is 404 — never a subject
-// fallback. Loopback-only like every browse route; `Cache-Control: no-store`.
+// fallback. `Cache-Control: no-store`; the GET policy of every other read.
 //
 // Corresponds with GET /api/knowledge/entities/{id} (the `GetKnowledgeEntity` operationId).
 func (c *Client) GetKnowledgeEntity(ctx context.Context, id EntityId, params *GetKnowledgeEntityParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -5597,11 +5596,10 @@ func (c *Client) TestMcp(ctx context.Context, name McpName, reqEditors ...Reques
 // the tool's filters, so the operator sees what a run would see:
 // each hit carries its score and the lanes that found it. Top-N
 // (no cursor): a full page is a prompt to refine. The daemon's
-// internal resource-index kinds never surface. Loopback-only: on a
-// bind beyond the loopback the route answers 403 `loopback_only`
-// (the memory corpus is the user's most sensitive data and reads
-// carry no bearer) — rebind on loopback to browse. Responses are
-// `Cache-Control: no-store`; the query is never logged.
+// internal resource-index kinds never surface. Responses are
+// `Cache-Control: no-store`; the query is never logged. The route
+// follows the GET policy of every other read (the Host guard on a
+// loopback bind; served on an exposed bind).
 //
 // Corresponds with GET /api/memory/records (the `SearchMemoryRecords` operationId).
 func (c *Client) SearchMemoryRecords(ctx context.Context, params *SearchMemoryRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -5622,7 +5620,7 @@ func (c *Client) SearchMemoryRecords(ctx context.Context, params *SearchMemoryRe
 // `supersedes` and `superseded_by` — the record's whole correction
 // history, oldest first, superseded records included. Bounded at 20
 // (`truncated` says so). A resource-index record or an unknown id is
-// 404. Loopback-only like every browse route; `Cache-Control: no-store`.
+// 404. `Cache-Control: no-store`; the GET policy of every other read.
 //
 // Corresponds with GET /api/memory/records/{id}/history (the `GetMemoryRecordHistory` operationId).
 func (c *Client) GetMemoryRecordHistory(ctx context.Context, id MemoryRecordId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -9665,7 +9663,7 @@ type ClientWithResponsesInterface interface {
 	// entities); `type` is a coarse root (`other` included — how the
 	// unclassified entities are found); `ontology_type` is a precise
 	// registry key expanded to its accepted descendants. Top-N, no
-	// cursor. Loopback-only like every browse route; `Cache-Control: no-store`.
+	// cursor. `Cache-Control: no-store`; the GET policy of every other read.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -9678,7 +9676,7 @@ type ClientWithResponsesInterface interface {
 	// (resource-index kinds excluded) and its graph neighbourhood, both
 	// capped by `limit` (one shared cap, as the `knowledge_about` tool
 	// applies it). A nil or non-matching anchor is 404 — never a subject
-	// fallback. Loopback-only like every browse route; `Cache-Control: no-store`.
+	// fallback. `Cache-Control: no-store`; the GET policy of every other read.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -9915,11 +9913,10 @@ type ClientWithResponsesInterface interface {
 	// the tool's filters, so the operator sees what a run would see:
 	// each hit carries its score and the lanes that found it. Top-N
 	// (no cursor): a full page is a prompt to refine. The daemon's
-	// internal resource-index kinds never surface. Loopback-only: on a
-	// bind beyond the loopback the route answers 403 `loopback_only`
-	// (the memory corpus is the user's most sensitive data and reads
-	// carry no bearer) — rebind on loopback to browse. Responses are
-	// `Cache-Control: no-store`; the query is never logged.
+	// internal resource-index kinds never surface. Responses are
+	// `Cache-Control: no-store`; the query is never logged. The route
+	// follows the GET policy of every other read (the Host guard on a
+	// loopback bind; served on an exposed bind).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -9932,7 +9929,7 @@ type ClientWithResponsesInterface interface {
 	// `supersedes` and `superseded_by` — the record's whole correction
 	// history, oldest first, superseded records included. Bounded at 20
 	// (`truncated` says so). A resource-index record or an unknown id is
-	// 404. Loopback-only like every browse route; `Cache-Control: no-store`.
+	// 404. `Cache-Control: no-store`; the GET policy of every other read.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -14617,7 +14614,7 @@ func (c *ClientWithResponses) TestIntentAnalysisWithResponse(ctx context.Context
 // entities); `type` is a coarse root (`other` included — how the
 // unclassified entities are found); `ontology_type` is a precise
 // registry key expanded to its accepted descendants. Top-N, no
-// cursor. Loopback-only like every browse route; `Cache-Control: no-store`.
+// cursor. `Cache-Control: no-store`; the GET policy of every other read.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -14636,7 +14633,7 @@ func (c *ClientWithResponses) SearchKnowledgeEntitiesWithResponse(ctx context.Co
 // (resource-index kinds excluded) and its graph neighbourhood, both
 // capped by `limit` (one shared cap, as the `knowledge_about` tool
 // applies it). A nil or non-matching anchor is 404 — never a subject
-// fallback. Loopback-only like every browse route; `Cache-Control: no-store`.
+// fallback. `Cache-Control: no-store`; the GET policy of every other read.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -14957,11 +14954,10 @@ func (c *ClientWithResponses) TestMcpWithResponse(ctx context.Context, name McpN
 // the tool's filters, so the operator sees what a run would see:
 // each hit carries its score and the lanes that found it. Top-N
 // (no cursor): a full page is a prompt to refine. The daemon's
-// internal resource-index kinds never surface. Loopback-only: on a
-// bind beyond the loopback the route answers 403 `loopback_only`
-// (the memory corpus is the user's most sensitive data and reads
-// carry no bearer) — rebind on loopback to browse. Responses are
-// `Cache-Control: no-store`; the query is never logged.
+// internal resource-index kinds never surface. Responses are
+// `Cache-Control: no-store`; the query is never logged. The route
+// follows the GET policy of every other read (the Host guard on a
+// loopback bind; served on an exposed bind).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -14980,7 +14976,7 @@ func (c *ClientWithResponses) SearchMemoryRecordsWithResponse(ctx context.Contex
 // `supersedes` and `superseded_by` — the record's whole correction
 // history, oldest first, superseded records included. Bounded at 20
 // (`truncated` says so). A resource-index record or an unknown id is
-// 404. Loopback-only like every browse route; `Cache-Control: no-store`.
+// 404. `Cache-Control: no-store`; the GET policy of every other read.
 //
 // Returns a wrapper object for the known response body format(s).
 //

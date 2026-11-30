@@ -1,10 +1,11 @@
 package server
 
-// The memory browse surface (memory-browse, contract 0.5.0): four
+// The memory browse surface (memory-browse, contract 0.5.1): four
 // read-only GETs over Alaya through a narrow AlayaReader injected from
-// the composition root — this package never imports alaya. Loopback-only
-// (guardBrowse runs before the generated wrapper), Cache-Control:
-// no-store, status+count logging only (never a query or a record).
+// the composition root — this package never imports alaya. Cache-Control:
+// no-store before any binding; the GET policy of every other read
+// (memory-browse-exposed: the loopback-only refusal was withdrawn by the
+// operator's decision — the daemon and the frontend run on 0.0.0.0).
 
 import (
 	"context"
@@ -31,29 +32,22 @@ type AlayaReader interface {
 // SetAlayaReader registers the reads (nil = the surface answers 503).
 func (s *Server) SetAlayaReader(r AlayaReader) { s.alaya = r }
 
-// browsePrefixes are the loopback-only routes (memory-browse D-MB8).
+// browsePrefixes are the memory browse routes.
 var browsePrefixes = []string{"/api/memory/records", "/api/knowledge/entities"}
 
-// guardBrowse answers 403 loopback_only on an exposed bind and sets
-// Cache-Control: no-store BEFORE the generated wrapper binds anything —
-// a malformed request on an exposed bind gets the 403, never a 400.
+// guardBrowse sets Cache-Control: no-store on the browse routes BEFORE the
+// generated wrapper binds anything — also on a request the Host guard is
+// about to reject (it wraps guardMutations). The posture is the request
+// guard's alone: a loopback bind refuses a foreign Host; an exposed bind
+// is the operator's trust decision and serves these reads like every
+// other (memory-browse-exposed D-MBX1).
 func guardBrowse(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		browse := false
 		for _, p := range browsePrefixes {
 			if r.URL.Path == p || strings.HasPrefix(r.URL.Path, p+"/") {
-				browse = true
+				w.Header().Set("Cache-Control", "no-store")
 				break
 			}
-		}
-		if !browse {
-			next.ServeHTTP(w, r)
-			return
-		}
-		w.Header().Set("Cache-Control", "no-store")
-		if exposedBind {
-			writeError(w, http.StatusForbidden, "loopback_only", "the memory browse routes are loopback-only; rebind the daemon on a loopback address to browse")
-			return
 		}
 		next.ServeHTTP(w, r)
 	})
