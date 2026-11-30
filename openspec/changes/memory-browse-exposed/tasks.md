@@ -13,5 +13,5 @@
 
 ## 3. Review and hardening
 
-- [ ] 3.1 G2 (DoD): the zbot-reviewer subagent (read-only; gpt-6.2-sol as the second mind) over the change scope — every P0/P1 fixed; P2s fixed or recorded.
-- [ ] 3.2 Re-run `CONTRACT_CHANGE=1 task verify` green after the fixes; `signoff.md`; archive.
+- [x] 3.1 G2 (DoD): the zbot-reviewer subagent (read-only; gpt-6.2-sol as the second mind) over the change scope — every P0/P1 fixed; P2s fixed or recorded.
+- [x] 3.2 Re-run `CONTRACT_CHANGE=1 task verify` green after the fixes; `signoff.md`; archive.

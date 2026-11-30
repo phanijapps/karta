@@ -10,7 +10,7 @@
 
 ### Requirement: The memory browse endpoints follow the GET policy
 
-The daemon SHALL expose four read-only endpoints over Alaya through a narrow injected reader — the recall, the revision chain, the entity search and the dossier — with their wire schemas in the contract and `Cache-Control: no-store` on every response. They follow the policy of every other read: the Host guard on a loopback bind, served on an exposed bind (memory-browse-exposed).
+The daemon SHALL expose four read-only endpoints over Alaya through a narrow injected reader: `GET /api/memory/records` (hybrid recall, top-N), `GET /api/memory/records/{id}/history`, `GET /api/knowledge/entities` and `GET /api/knowledge/entities/{id}`, with their wire schemas in the contract and `Cache-Control: no-store` on every response. They follow the GET policy of every other read: the Host guard on a loopback bind, served on an exposed bind (memory-browse-exposed).
 
 #### Scenario: A query returns ranked records with lane attribution
 - **WHEN** a client sends `GET /api/memory/records?q=package%20manager&limit=5`

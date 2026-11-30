@@ -242,16 +242,28 @@ func TestBrowsePolicyBeforeBinding(t *testing.T) {
 	}
 	SetExposedBind(true)
 	t.Cleanup(func() { SetExposedBind(false) })
-	// served like every other read, with no-store; malformed still typed 400, unknown still 404
-	for path, want := range map[string]int{"/api/memory/records?q=x&limit=abc": 400, "/api/memory/records/mem_nope/history": 404, "/api/knowledge/entities": 200, "/api/knowledge/entities/ent_1?depth=9": 400} {
-		res, err := http.Get(hs.URL + path)
-		if err != nil {
-			t.Fatal(err)
+	// served like every other read, with no-store; malformed still the typed 400, unknown still 404
+	for path, want := range map[string]struct {
+		status int
+		code   string
+	}{"/api/memory/records?q=x&limit=abc": {400, "invalid_input"}, "/api/memory/records/mem_nope/history": {404, "not_found"}, "/api/knowledge/entities": {200, ""}, "/api/knowledge/entities/ent_1?depth=9": {400, "invalid_input"}} {
+		code, body := getRaw(t, hs.URL+path)
+		var e struct{ Code string }
+		_ = json.Unmarshal(body, &e)
+		if code != want.status || (want.code != "" && e.Code != want.code) {
+			t.Fatalf("%s on an exposed bind: %d %q (want %d %q)", path, code, e.Code, want.status, want.code)
 		}
-		_ = res.Body.Close()
-		if res.StatusCode != want || res.Header.Get("Cache-Control") != "no-store" {
-			t.Fatalf("%s on an exposed bind: %d (want %d) %q", path, res.StatusCode, want, res.Header.Get("Cache-Control"))
-		}
+	}
+	// on an exposed bind a foreign Host is accepted (the operator's trust decision) — still no-store
+	req, _ = http.NewRequest("GET", hs.URL+"/api/knowledge/entities", nil)
+	req.Host = "karta.lan"
+	res2, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res2.Body.Close()
+	if res2.StatusCode != 200 || res2.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("exposed bind, foreign Host: %d %q", res2.StatusCode, res2.Header.Get("Cache-Control"))
 	}
 	// the other reads are unchanged
 	if res, err := http.Get(hs.URL + "/healthz"); err != nil || res.StatusCode != 200 {

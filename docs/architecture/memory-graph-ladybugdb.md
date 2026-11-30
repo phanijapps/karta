@@ -42,9 +42,10 @@ record is superseded once — with a visited set against malformed data);
 `BrowseAbout` is the dossier with the same exclusion. Neither recall nor
 entity search returns a cursor in the engine today (`QUERY_VECTOR_INDEX`
 answers a bounded top-N; the entity search is a prefix scan), so the
-browse contract is top-N and says so. The routes are loopback-only: on a
-bind beyond the loopback the guard answers 403 before any binding — the
-`:port` form (an empty host) binds every interface and is detected as
-exposed since memory-browse. The conformance fixture seeds memory through
+browse contract is top-N and says so. The routes follow the GET policy of
+every other read (memory-browse-exposed withdrew the loopback-only
+refusal: the operator runs the daemon on `0.0.0.0`); the `:port` form (an
+empty host) binds every interface and is detected as exposed since
+memory-browse. The conformance fixture seeds memory through
 the real distillation path (`zbotd --seed-memory`), so the suite's memory
 looks exactly like a distilled one.

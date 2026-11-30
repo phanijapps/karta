@@ -157,7 +157,8 @@ after ranking), `BrowseHistory` (the revision chain walked both ways
 through `supersedes`/`superseded_by`, bounded at 20 with `truncated`, a
 reserved anchor reads as unknown), `BrowseAbout` (the dossier minus the
 resource kinds). The server consumes them through a narrow `AlayaReader`
-bound in `cmd/zbotd` (`alaya_reader.go`); the routes are loopback-only.
+bound in `cmd/zbotd` (`alaya_reader.go`); the routes follow the GET policy
+of every other read (memory-browse-exposed; `no-store` always).
 
 ## The embedding producer (memory-recall-embeddings)
 

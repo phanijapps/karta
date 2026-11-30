@@ -30,10 +30,12 @@ own hybrid recall with its filters; each hit with score and lanes; top-N),
 20, `truncated` judged at the actual ends), `GET /api/knowledge/entities`
 (prefix, the coarse root — `other` included — or a precise type expanded to
 descendants; or browse), `GET /api/knowledge/entities/{id}` (the depth-1
-dossier; a nil or non-matching anchor is 404). Loopback-only (403
-`loopback_only` BEFORE any binding, even for malformed requests;
-`Cache-Control: no-store` on every response; the query is never logged; a
-fixed message for anything but the operator's own validation words). Every
+dossier; a nil or non-matching anchor is 404). The GET policy of every
+other read (`memory-browse-exposed`, the operator's decision — the daemon
+and the frontend run on `0.0.0.0`; the loopback-only refusal was
+withdrawn); `Cache-Control: no-store` on every response; the query is
+never logged; a fixed message for anything but the operator's own
+validation words. Every
 generated binding failure on EVERY route is a typed 400 (one
 `ErrorHandlerFunc`); `400` declared on every bound operation. **The Memory
 view** — a main-navigation row beside Wards: Search (what a `memory_recall`
@@ -97,8 +99,9 @@ retired-name acceptance with revalidation). **Taken as recommended this
 session — D-MB1–D-MB11 (memory-browse)**: read-only; the search box is the
 agent's recall; provenance is the trust surface; the graph is depth 1 and
 drawn by us; "returned by recall", not "used"; no live push; top-N with no
-cursors; loopback-only (the recovery path on a LAN setup is to rebind on
-loopback — bearer-backed LAN reads are deferred, not an override);
+cursors; D-MB8's loopback-only refusal WITHDRAWN by `memory-browse-exposed`
+(the operator's `0.0.0.0`; reads follow the GET policy; the accepted risk
+is recorded; bearer-backed LAN reads are deferred);
 discovery explicit (`other` findable; a nil anchor is 404); the UI's recall
 is not an agent's; generated binding failures are typed on every route.
 **Settle names before renaming** — Alaya is final unless the operator writes
@@ -323,7 +326,7 @@ openspec/changes/archive/2026-11-29-{memory-recall-embeddings,rename-khosha-alay
 ```
 Read docs/SESSION-HANDOFF.md first — it has everything from the last
 session: MEMORY YOU CAN SEE (memory-browse shipped after five review
-rounds: contract 0.5.0 — four read-only, loopback-only routes over Alaya —
+rounds: contract 0.5.1 — four read-only routes over Alaya on the GET policy —
 and the Memory view in the main navigation: Search shows what an agent's
 recall would find with provenance and the revision chain, Graph browses and
 centres on entities with their neighbourhood; the Work tab shows the
