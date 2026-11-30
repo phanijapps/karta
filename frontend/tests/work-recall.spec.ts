@@ -114,6 +114,6 @@ test('a knowledge_connect step shows the verb, the created endpoint and a refusa
   await step.locator('button.step-row').first().click();
   await expect(step).toContainText('Connected');
   await expect(step).toContainText('"created_endpoints":[{"id":"ent_2","name":"Globex"'); // the created endpoint rides the tool result (the step lists both calls)
-  await expect(step).toContainText('pnpm → Globex uses, pnpm → Acme hangs_out_with');
+  await expect(step).toContainText('pnpm → Globex uses (created Globex), pnpm → Acme hangs_out_with'); // the created endpoint on the step label
   await expect(step).toContainText('accepted: author_of, created, located_in, member_of, owns, part_of, prefers, related_to, uses, works_on');
 });
