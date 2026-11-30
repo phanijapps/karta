@@ -10,6 +10,8 @@ export type MemoryRecord = components['schemas']['MemoryRecord'];
 export type Entity = components['schemas']['Entity'];
 export type Relationship = components['schemas']['Relationship'];
 export type Dossier = components['schemas']['Dossier'];
+export type RelationshipDetail = components['schemas']['RelationshipDetail'];
+export type RelationshipContribution = components['schemas']['RelationshipContribution'];
 
 export type MemoryKind = 'fact' | 'preference' | 'correction' | 'observation' | 'procedure';
 export const RECALL_KINDS: MemoryKind[] = ['fact', 'preference', 'correction', 'observation', 'procedure'];

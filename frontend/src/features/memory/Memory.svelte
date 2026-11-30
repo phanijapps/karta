@@ -13,9 +13,10 @@
   type Tab = 'search' | 'graph';
   const TABS: Tab[] = ['search', 'graph'];
 
-  let { onopenSession, sessionKnown }: {
+  let { onopenSession, sessionKnown, onregistry }: {
     onopenSession: (sessionId: string) => void;
     sessionKnown: (id: string) => boolean; // the app's roster — "Open session" only when true
+    onregistry?: () => void; // the registry card — through the app (never a cross-feature import)
   } = $props();
 
   let tab = $state<Tab>('search');
@@ -117,7 +118,7 @@
     {#if tab === 'search'}<SearchPane {revision} {onopenSession} {sessionKnown} oncentre={centreOn} onloaded={markAsOf} />{/if}
   </div>
   <div id="memory-panel-graph" role="tabpanel" aria-labelledby="memory-tab-graph" hidden={tab !== 'graph'}>
-    {#if tab === 'graph'}<GraphPane bind:this={graph} {revision} onloaded={markAsOf} />{/if}
+    {#if tab === 'graph'}<GraphPane bind:this={graph} {revision} {onopenSession} {sessionKnown} {onregistry} onloaded={markAsOf} />{/if}
   </div>
 </section>
 

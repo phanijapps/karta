@@ -41,6 +41,10 @@ const TRANSCRIPT = [
   { id: 't9', seq: 19, role: 'tool', agent: 'research-agent', execution_id: CHILD2, tool_name: 'memory_recall', tool_call_id: 'c9', content: JSON.stringify({ items: [hit('mem_f', 'Repeated id', 0.5, ['keyword'])] }), created_at: NOW },
   { id: 't10', seq: 20, role: 'tool', agent: 'root', execution_id: ROOT, tool_name: 'delegate_research-agent', tool_call_id: 'c7', content: 'Mixed done.', created_at: NOW },
   { id: 'a5', seq: 13, role: 'assistant', agent: 'root', execution_id: ROOT, content: 'You use pnpm.', created_at: NOW },
+  // a knowledge_connect: an endpoint created (reported), then a refused verb with the accepted list
+  { id: 'a7', seq: 21, role: 'assistant', agent: 'root', execution_id: ROOT, content: 'Linking.', tool_calls: JSON.stringify([call('c10', 'knowledge_connect', { from: 'pnpm', to: 'Globex', type: 'uses' }), call('c11', 'knowledge_connect', { from: 'pnpm', to: 'Acme', type: 'hangs_out_with' })]), created_at: NOW },
+  { id: 't11', seq: 22, role: 'tool', agent: 'root', execution_id: ROOT, tool_name: 'knowledge_connect', tool_call_id: 'c10', content: JSON.stringify({ id: 'rel_9', from: 'ent_1', to: 'ent_2', type: 'uses', confidence: 0.6, created_endpoints: [{ id: 'ent_2', name: 'Globex', type: 'other' }] }), created_at: NOW },
+  { id: 't12', seq: 23, role: 'tool', agent: 'root', execution_id: ROOT, tool_name: 'knowledge_connect', tool_call_id: 'c11', content: 'error: alaya invalid_input: relation type "hangs_out_with" is not accepted; accepted: author_of, created, located_in, member_of, owns, part_of, prefers, related_to, uses, works_on', created_at: NOW },
 ];
 
 export async function mockDaemon(page: Page) {
@@ -99,4 +103,17 @@ test('a recall step shows the memories each call returned — a page, an empty p
   await expect(mixed.locator('.children .recall-outcome')).toHaveCount(2);
   await expect(mixed.locator('.children .recall-outcome').nth(0)).toContainText('Mixed recall rendered');
   await expect(mixed.locator('.children .recall-outcome').nth(1)).toContainText('Repeated id');
+});
+
+test('a knowledge_connect step shows the verb, the created endpoint and a refusal’s accepted list', async ({ page }) => {
+  await mockDaemon(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: /Recall run/ }).click();
+  const work = page.getByRole('tabpanel', { name: 'Work' });
+  const step = work.locator('.step').nth(3); // the fourth turn: the connect calls
+  await step.locator('button.step-row').first().click();
+  await expect(step).toContainText('Connected');
+  await expect(step).toContainText('"created_endpoints":[{"id":"ent_2","name":"Globex"'); // the created endpoint rides the tool result (the step lists both calls)
+  await expect(step).toContainText('pnpm → Globex uses, pnpm → Acme hangs_out_with');
+  await expect(step).toContainText('accepted: author_of, created, located_in, member_of, owns, part_of, prefers, related_to, uses, works_on');
 });

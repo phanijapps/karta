@@ -3,7 +3,7 @@
 // the keyboard cursor and the latest-request guard. node:test.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cardModel, createLatest, formatWhen, moveCursor, neighbourRows, radialLayout, statusLine, toRecallParams, typeLabel, DEFAULT_FILTERS, type Entity, type Dossier, type RecallHit } from '../../src/features/memory/memory-rules.ts';
+import { cardModel, createLatest, formatWhen, moveCursor, neighbourRows, radialLayout, statusLine, toRecallParams, typeLabel, DEFAULT_FILTERS, type Entity, type Dossier, type RecallHit, type Relationship } from '../../src/features/memory/memory-rules.ts';
 
 const NOW = Date.parse('2026-11-30T12:00:00Z');
 
@@ -62,8 +62,8 @@ const dossier: Dossier = {
   neighborhood: {
     entities: [anchor, vim, acme],
     relationships: [
-      { id: 'r1', from: 'ent_1', to: 'ent_2', type: 'similar_to', confidence: 0.5, provenance: { source: 'distiller' }, created_at: '2026-11-30T12:00:00Z' },
-      { id: 'r2', from: 'ent_3', to: 'ent_1', type: 'uses', confidence: 0.9, provenance: { source: 'distiller' }, created_at: '2026-11-30T12:00:00Z' },
+      { id: 'r1', from: 'ent_1', to: 'ent_2', type: 'similar_to', confidence: 0.5, provenance: { source: 'distiller' }, created_at: '2026-11-30T12:00:00Z', support: 1, basis: { stated: 1 }, first_supported_at: '2026-11-30T12:00:00Z', last_supported_at: '2026-11-30T12:00:00Z', type_status: 'accepted' },
+      { id: 'r2', from: 'ent_3', to: 'ent_1', type: 'uses', confidence: 0.9, provenance: { source: 'distiller' }, created_at: '2026-11-30T12:00:00Z', support: 1, basis: { stated: 1 }, first_supported_at: '2026-11-30T12:00:00Z', last_supported_at: '2026-11-30T12:00:00Z', type_status: 'accepted' },
     ],
   },
 };
@@ -73,12 +73,12 @@ test('the neighbour list groups parallel edges under one neighbour, sorted by na
   const rows = neighbourRows(dossier, 'ent_1', names);
   assert.deepEqual(rows.map((r) => [r.name, r.rels.map((x) => [x.verb, x.direction])]), [['Acme', [['uses', 'in']]], ['Vim', [['similar_to', 'out']]]]);
   // two verbs to the same neighbour: ONE row, ONE node, two relationships
-  const parallel = { ...dossier, neighborhood: { entities: dossier.neighborhood.entities, relationships: [...dossier.neighborhood.relationships, { id: 'r3', from: 'ent_1', to: 'ent_2', type: 'forked_from', confidence: 0.6, provenance: { source: 'distiller' as const }, created_at: '2026-11-30T12:00:00Z' }] } };
+  const parallel = { ...dossier, neighborhood: { entities: dossier.neighborhood.entities, relationships: [...dossier.neighborhood.relationships, { id: 'r3', from: 'ent_1', to: 'ent_2', type: 'forked_from', confidence: 0.6, provenance: { source: 'distiller' as const }, created_at: '2026-11-30T12:00:00Z', support: 1, basis: { stated: 1 }, first_supported_at: '2026-11-30T12:00:00Z', last_supported_at: '2026-11-30T12:00:00Z', type_status: 'accepted' } as Relationship] } };
   const pr = neighbourRows(parallel, 'ent_1', names);
   assert.equal(pr.length, 2);
   assert.deepEqual(pr.find((r) => r.id === 'ent_2')?.rels.map((x) => x.verb), ['similar_to', 'forked_from']);
   // an edge between two NEIGHBOURS (not to the anchor) is not a neighbour row
-  const side = { ...dossier, neighborhood: { entities: dossier.neighborhood.entities, relationships: [{ id: 'r9', from: 'ent_2', to: 'ent_3', type: 'knows', confidence: 0.5, provenance: { source: 'distiller' as const }, created_at: '2026-11-30T12:00:00Z' }] } };
+  const side = { ...dossier, neighborhood: { entities: dossier.neighborhood.entities, relationships: [{ id: 'r9', from: 'ent_2', to: 'ent_3', type: 'knows', confidence: 0.5, provenance: { source: 'distiller' as const }, created_at: '2026-11-30T12:00:00Z', support: 1, basis: { stated: 1 }, first_supported_at: '2026-11-30T12:00:00Z', last_supported_at: '2026-11-30T12:00:00Z', type_status: 'accepted' } as Relationship] } };
   assert.deepEqual(neighbourRows(side, 'ent_1', names), []);
 });
 

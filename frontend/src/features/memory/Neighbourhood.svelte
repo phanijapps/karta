@@ -8,7 +8,7 @@
   // are semantic tokens only.
   import { along, markerId, radialLayout, type NeighbourRow } from './memory-rules';
 
-  let { anchorName, rows, size = 320 }: { anchorName: string; rows: NeighbourRow[]; size?: number } = $props();
+  let { anchorName, rows, size = 320, selectedId = null }: { anchorName: string; rows: NeighbourRow[]; size?: number; selectedId?: string | null } = $props();
 
   const layout = $derived(radialLayout('', rows, size));
   const R = 16; // node radius
@@ -28,7 +28,7 @@
     {@const row = rows[i]}
     {#each row.rels as rel, j (rel.id)}
       {@const label = along(layout.anchor.x, layout.anchor.y, n.x, n.y, 0.3 + 0.16 * j)}
-      <line x1={layout.anchor.x} y1={layout.anchor.y} x2={n.x} y2={n.y} class="edge {rel.direction}" stroke-opacity={0.35 + rel.confidence * 0.65} marker-end={rel.direction === 'out' ? `url(#${MARKER})` : undefined} marker-start={rel.direction === 'in' ? `url(#${MARKER})` : undefined} />
+      <line x1={layout.anchor.x} y1={layout.anchor.y} x2={n.x} y2={n.y} class="edge {rel.direction}" class:selected={selectedId === rel.id} stroke-opacity={0.35 + rel.confidence * 0.65} marker-end={rel.direction === 'out' ? `url(#${MARKER})` : undefined} marker-start={rel.direction === 'in' ? `url(#${MARKER})` : undefined} />
       <text x={label.x} y={label.y - 4} class="edge-label" text-anchor="middle">{rel.verb}</text>
     {/each}
   {/each}
@@ -51,6 +51,7 @@
   .anchor circle { fill: var(--ds-color-accent-soft); stroke: var(--ds-color-accent); stroke-width: 2; }
   .edge { stroke: var(--ds-color-muted); stroke-width: 1.5; }
   .edge.in { stroke-dasharray: 4 3; }
+  .edge.selected { stroke: var(--ds-color-accent); stroke-width: 3; }
   .edge-label, text { fill: var(--ds-color-text); font-size: 11px; font-family: var(--ds-font-control); }
   .node-id { fill: var(--ds-color-muted); font-size: 8px; }
   .arrow { fill: var(--ds-color-muted); }

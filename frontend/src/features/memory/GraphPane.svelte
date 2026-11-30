@@ -7,12 +7,19 @@
   // the root, back to the listing); a persistent status line names the
   // centre. Every async path carries a captured signal and a latest check;
   // refresh re-runs what is on screen. Read-only.
-  import { createLatest, entityNames, neighbourRows, statusLine, typeLabel, type Entity, type NeighbourRow, type Dossier } from './memory-rules';
+  import { createLatest, entityNames, neighbourRows, statusLine, typeLabel, type Entity, type NeighbourRel, type NeighbourRow, type Dossier } from './memory-rules';
   import { untrack } from 'svelte';
   import { getKnowledgeEntity, searchKnowledgeEntities, type MemoryRecord } from '../../shared/api/client';
   import Neighbourhood from './Neighbourhood.svelte';
+  import RelationshipInspector from './RelationshipInspector.svelte';
 
-  let { revision, onloaded }: { revision: number; onloaded: () => void } = $props();
+  let { revision, onloaded, onopenSession, sessionKnown, onregistry }: {
+    revision: number;
+    onloaded: () => void;
+    onopenSession?: (sessionId: string) => void;
+    sessionKnown: (id: string) => boolean;
+    onregistry?: () => void; // the registry card, through the app
+  } = $props();
 
   // the seven coarse roots (domain.EntityRoots' canonical order); an empty value browses any
   const ROOTS = ['', 'person', 'project', 'tool', 'organization', 'place', 'concept', 'other'];
@@ -32,6 +39,9 @@
   let history = $state<{ id: string; name: string }[]>([]);
   let cursor = $state(-1);
   let listEls: HTMLButtonElement[] = [];
+  let chipEls: HTMLButtonElement[][] = []; // per neighbour row, its relationship chips
+  let selected: string | null = $state(null); // the selected relationship id (the inspector)
+  let selectedRow = $state(-1);
   let headerEl = $state<HTMLElement>();
   let searchEl = $state<HTMLInputElement>();
   let listController: AbortController | undefined;
@@ -64,6 +74,7 @@
   function invalidateLookup() {
     lookupController?.abort();
     lookupLatest.next();
+    selected = null; // a navigation closes the inspector (its pending request is cancelled by its own guard)
   }
 
   async function centre(id: string, push = true) {
@@ -145,9 +156,49 @@
     } else if (event.key === 'Enter') {
       event.preventDefault();
       void centre(rows[index].id);
+    } else if (event.key === 'ArrowRight') { // → on a row: its relationship chips (the evidence)
+      event.preventDefault();
+      selectedRow = index;
+      chipEls[index]?.[0]?.focus();
     } else if (event.key === 'Backspace' || (event.altKey && event.key === 'ArrowLeft')) {
       event.preventDefault();
       back();
+    }
+  }
+
+  /** A chip: Enter/Space opens the inspector for that relationship; ← returns
+   *  to the row; ↑/↓ move between the row's chips (wrapping) — and a newer
+   *  selection cancels the inspector's pending request (its latest guard). */
+  function onChipKey(event: KeyboardEvent, rowIndex: number, chipIndex: number, rel: NeighbourRel) {
+    const chips = chipEls[rowIndex] ?? [];
+    switch (event.key) {
+      case 'Enter':
+      case ' ':
+        event.preventDefault();
+        selected = rel.id;
+        break;
+      case 'ArrowLeft':
+      case 'Escape':
+        event.preventDefault();
+        selected = null;
+        listEls[rowIndex]?.focus();
+        break;
+      case 'ArrowDown':
+      case 'ArrowRight':
+        event.preventDefault();
+        chips[(chipIndex + 1) % chips.length]?.focus();
+        break;
+      case 'ArrowUp':
+        event.preventDefault();
+        chips[(chipIndex - 1 + chips.length) % chips.length]?.focus();
+        break;
+    }
+  }
+
+  function closeInspector() {
+    selected = null;
+    if (selectedRow >= 0) {
+      listEls[selectedRow]?.focus();
     }
   }
 
@@ -228,25 +279,43 @@
       <p id="mem-status" class="muted status">{statusLine(header.name, header.type, rows.length)}</p>
     </div>
     {#if dossierError}<p class="state inline" role="alert">Could not refresh — showing the previous view. {dossierError} <button class="link" onclick={() => centreId && centre(centreId, false)}>retry</button></p>{/if}
-    <div class="neighbourhood">
-      <Neighbourhood anchorName={header.name} {rows} />
+    <div class="neighbourhood" class:with-inspector={selected !== null}>
+      <Neighbourhood anchorName={header.name} {rows} selectedId={selected} />
       {#if rows.length === 0}
         <p class="muted">No relationships link this entity yet.</p>
       {:else}
         <ul class="neighbours" aria-label="Neighbours">
           {#each rows as row, i (row.id)}
-            <li>
-              <button class="neighbour" bind:this={listEls[i]} onclick={() => centre(row.id)} onkeydown={(e) => onListKey(e, i)}>
+            <li class="neighbour-row">
+              <button class="neighbour" bind:this={listEls[i]} onclick={() => centre(row.id)} onkeydown={(e) => onListKey(e, i)} aria-describedby={row.rels.length ? `chips-${i}` : undefined}>
                 <span class="dir" aria-label={row.rels.every((r) => r.direction === 'out') ? 'to' : row.rels.every((r) => r.direction === 'in') ? 'from' : 'both'}>{row.rels.every((r) => r.direction === 'out') ? '→' : row.rels.every((r) => r.direction === 'in') ? '←' : '↔'}</span>
                 <span class="name">{row.name}</span>
                 <span class="verb">{row.rels.map((r) => r.verb).join(', ')}</span>
                 <span class="muted">confidence {Math.max(...row.rels.map((r) => r.confidence)).toFixed(2)}</span>
               </button>
+              {#if row.rels.length}
+                <span class="chips" id={`chips-${i}`} aria-label="Relationships — press → on the row to reach them">
+                  {#each row.rels as rel, j (rel.id)}
+                    {@const chips = (chipEls[i] = chipEls[i] ?? [])}
+                    <button
+                      class="chip rel"
+                      bind:this={chips[j]}
+                      aria-pressed={selected === rel.id ? 'true' : 'false'}
+                      aria-label={`${rel.verb} ${rel.direction === 'out' ? 'to' : 'from'} ${row.name} — evidence`}
+                      onclick={() => (selected = rel.id)}
+                      onkeydown={(e) => onChipKey(e, i, j, rel)}
+                      title="Inspect the evidence">{rel.verb}</button>
+                  {/each}
+                </span>
+              {/if}
             </li>
           {/each}
         </ul>
       {/if}
     </div>
+    {#if selected !== null}
+      <RelationshipInspector relationshipId={selected} {onopenSession} {sessionKnown} {onregistry} onclose={closeInspector} />
+    {/if}
     <section class="records" aria-label="Records referencing {header.name}">
       <h3>Records referencing {header.name} ({records.length})</h3>
       {#if records.length === 0}<p class="muted">None.</p>{/if}
@@ -282,6 +351,11 @@
   .neighbour:focus-visible { outline: 2px solid var(--ds-color-focus); outline-offset: 1px; }
   .dir { color: var(--ds-color-muted); }
   .verb { font-family: var(--ds-font-control); font-size: .78rem; color: var(--ds-color-muted); }
+  .neighbour-row { display: grid; grid-template-columns: 1fr; gap: .2rem; }
+  .chips { display: flex; flex-wrap: wrap; gap: .3rem; padding-left: 1.7rem; }
+  .chip.rel { font: inherit; font-size: .72rem; font-family: var(--ds-font-control); padding: .1rem .5rem; border-radius: var(--ds-radius-pill); border: 1px solid var(--ds-color-border); background: var(--ds-color-field); color: var(--ds-color-text); cursor: pointer; min-height: 1.5rem; }
+  .chip.rel[aria-pressed='true'] { border-color: var(--ds-color-accent); background: var(--ds-color-accent-soft); }
+  .chip.rel:focus-visible { outline: 2px solid var(--ds-color-focus); outline-offset: 1px; }
   .records h3 { margin: 0 0 .3rem; font-size: .95rem; }
   .records ul { margin: 0; padding-left: 1.1rem; display: grid; gap: .3rem; font-size: .88rem; }
   .chip { font-size: .72rem; padding: .05rem .45rem; border-radius: var(--ds-radius-pill); border: 1px solid var(--ds-color-border); background: var(--ds-color-field); }

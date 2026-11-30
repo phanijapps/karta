@@ -19,8 +19,9 @@ const HIT = { record: record(), score: 0.42, lanes: ['keyword', 'vector'] };
 const HIT2 = { record: record({ id: 'mem_2', kind: 'preference', content: 'Prefers concise answers with code examples', tags: ['user.communication'], provenance: { source: 'agent', agent_id: 'researcher' }, entities: [] }), score: 0.3, lanes: ['keyword'] };
 const PNPM = { id: 'ent_1', type: 'tool', ontology_type: 'tool', name: 'pnpm', normalized_name: 'pnpm', aliases: ['pnpm'], confidence: 0.7, mention_count: 3 };
 const ACME = { id: 'ent_3', type: 'organization', name: 'Acme', normalized_name: 'acme', confidence: 0.7, mention_count: 1 };
-const USES = { id: 'r1', from: 'ent_3', to: 'ent_1', type: 'uses', confidence: 0.9, provenance: { source: 'distiller' } };
-const SPONSORS = { id: 'r2', from: 'ent_3', to: 'ent_1', type: 'sponsors', confidence: 0.5, provenance: { source: 'distiller' } }; // a parallel edge: two verbs, one neighbour
+const SUMMARY = { support: 1, basis: { stated: 1 }, first_supported_at: '2026-11-30T12:00:00Z', last_supported_at: '2026-11-30T12:00:00Z', type_status: 'accepted' } as const;
+const USES = { id: 'r1', from: 'ent_3', to: 'ent_1', type: 'uses', confidence: 0.9, provenance: { source: 'distiller', session_id: 'seed-session-1' }, created_at: '2026-11-30T12:00:00Z', ...SUMMARY };
+const SPONSORS = { id: 'r2', from: 'ent_3', to: 'ent_1', type: 'sponsors', confidence: 0.5, provenance: { source: 'distiller', session_id: 'seed-session-1' }, created_at: '2026-11-30T12:00:00Z', ...SUMMARY, type_status: 'retired' }; // a parallel edge: two verbs, one neighbour; a retired verb in use
 
 function dossier(entity: Record<string, unknown>, entities: Record<string, unknown>[], relationships: Record<string, unknown>[], records: Record<string, unknown>[] = []) {
   return { entity, records: { items: records }, neighborhood: { entities, relationships } };
@@ -120,7 +121,8 @@ test('@scenario:knowledge.entities the Graph pane browses, filters by root, cent
   await expect(view.getByRole('heading', { name: 'pnpm', exact: true })).toBeVisible();
   await expect(view.getByText('Centred on pnpm (tool), 1 neighbour')).toBeVisible();
   const neighbours = view.getByRole('list', { name: 'Neighbours' });
-  await expect(neighbours.getByRole('button')).toHaveCount(1); // ONE neighbour row: both verbs grouped under Acme
+  await expect(neighbours.locator('.neighbour')).toHaveCount(1); // ONE neighbour row: both verbs grouped under Acme (its two chips are the evidence entries)
+  await expect(neighbours.locator('.chip.rel')).toHaveCount(2);
   await expect(neighbours).toContainText('Acme');
   await expect(neighbours).toContainText('uses, sponsors');
   await expect(view.locator('svg.neighbourhood .node')).toHaveCount(1); // one node per entity
@@ -344,7 +346,7 @@ test('the Graph header: Enter on its own buttons acts, a 404 recovers, a full br
   const view = await openMemory(page);
   await view.getByRole('tab', { name: 'Graph' }).click();
   await view.getByRole('list', { name: 'Entities' }).getByRole('button', { name: /pnpm/ }).click();
-  await view.getByRole('list', { name: 'Neighbours' }).getByRole('button', { name: /Acme/ }).click();
+  await view.getByRole('list', { name: 'Neighbours' }).getByRole('button', { name: /Acme uses, sponsors/ }).click();
   // Enter on the header's Back button: the button acts (the header's own Enter-to-list shortcut does not swallow it)
   const back = view.getByRole('group', { name: 'Centred entity' }).getByRole('button', { name: '← back' });
   await back.focus();
@@ -367,7 +369,7 @@ test('Graph: a failed Back never shows the wrong entity; a late chip lookup neve
   const view = await openMemory(page);
   await view.getByRole('tab', { name: 'Graph' }).click();
   await view.getByRole('list', { name: 'Entities' }).getByRole('button', { name: /pnpm/ }).click();
-  await view.getByRole('list', { name: 'Neighbours' }).getByRole('button', { name: /Acme/ }).click();
+  await view.getByRole('list', { name: 'Neighbours' }).getByRole('button', { name: /Acme uses, sponsors/ }).click();
   await expect(view.getByRole('heading', { name: 'Acme', exact: true })).toBeVisible();
   // Back to pnpm fails (503): the view shows the failure FOR PNPM — never Acme under pnpm's cursor
   await page.route((url) => url.pathname === '/api/knowledge/entities/ent_1', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ code: 'unavailable', message: 'memory is unavailable' }) }));
@@ -405,4 +407,54 @@ test('Graph: a failed Back never shows the wrong entity; a late chip lookup neve
   release();
   await expect(view.getByRole('heading', { name: 'pnpm', exact: true })).toBeVisible();
   await expect(view.getByRole('heading', { name: 'Acme', exact: true })).toHaveCount(0);
+});
+
+const REL_DETAIL = {
+  relationship: { ...USES, id: 'r1', type: 'uses', type_status: 'accepted', support: 2, basis: { stated: 1, implied: 1 }, last_supported_at: '2026-11-30T12:00:00Z' },
+  type_definition: 'X uses Y as a tool or a dependency.',
+  truncated: false,
+  contributions: [
+    { id: 'distiller:aa', provenance: { source: 'distiller', session_id: 'sess_3f' }, basis: 'stated', asserted_from: 'ent_3', asserted_to: 'ent_1', record_ids: ['mem_1'], records: [{ ...record(), status: 'active' }], created_at: '2026-11-30T12:00:00Z' },
+    { id: 'distiller:bb', provenance: { source: 'distiller', session_id: 'sess_7' }, basis: 'implied', asserted_from: 'ent_3', asserted_to: 'ent_1', record_ids: ['mem_2'], records: [{ ...record({ id: 'mem_2', content: 'Acme depends on pnpm', status: 'superseded' }) }], created_at: '2026-11-29T12:00:00Z' },
+  ],
+};
+
+test('@scenario:knowledge.relationship the inspector shows an edge\'s evidence, status and contributions; a legacy edge is honest', async ({ page }) => {
+  await mockDaemon(page);
+  await page.route((url) => url.pathname === '/api/knowledge/relationships/r1', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(REL_DETAIL) }));
+  await page.route((url) => url.pathname === '/api/knowledge/relationships/r2', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ relationship: { ...SPONSORS, basis: { unrecorded: 1 }, support: 1 }, type_definition: 'X sponsors Y.', truncated: false, contributions: [] }) }));
+  const view = await openMemory(page);
+  await view.getByRole('tab', { name: 'Graph' }).click();
+  await view.getByRole('list', { name: 'Entities' }).getByRole('button', { name: /pnpm/ }).click();
+  await expect(view.getByRole('heading', { name: 'pnpm', exact: true })).toBeVisible();
+  // keyboard: → on the Acme row reaches its chips; Enter opens the inspector
+  const acmeRow = view.getByRole('list', { name: 'Neighbours' }).getByRole('button', { name: /Acme uses, sponsors/ }); // the row button (its chips are named by the verb)
+  await acmeRow.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(view.getByRole('button', { name: 'uses from Acme — evidence' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  const inspector = view.getByRole('region', { name: 'Relationship evidence' });
+  await expect(inspector.getByRole('status')).toHaveText(/Selected: uses \(accepted\) — support 2 sessions/);
+  await expect(inspector.getByText('X uses Y as a tool or a dependency.')).toBeVisible();
+  await expect(inspector.getByText('stated ×1, implied ×1')).toBeVisible();
+  await expect(view.getByRole('button', { name: 'uses from Acme — evidence' })).toHaveAttribute('aria-pressed', 'true'); // the chip (on the row), not inside the inspector
+  await expect(inspector.getByText('Acme depends on pnpm')).toBeVisible();
+  await expect(inspector.getByText(/historical \(superseded\)/)).toBeVisible();
+  await expect(inspector.getByRole('button', { name: 'Open session' })).toHaveCount(1); // sess_3f is in the roster, sess_7 is not
+  await expect(view.locator('svg.neighbourhood .edge.selected')).toHaveCount(1);
+  // rapid re-selection: the retired verb's chip; the first's late answer never replaces it
+  await page.keyboard.press('ArrowRight'); // → moves to the next chip of the row
+  await page.keyboard.press('Enter');
+  await expect(inspector.getByRole('status')).toHaveText(/Selected: sponsors \(retired\)/);
+  await expect(inspector.getByText('retired — in use, cannot assign')).toBeVisible();
+  await expect(inspector.getByRole('button', { name: 'Review relation types' })).toBeVisible(); // the registry link through the app
+  await expect(inspector.getByText('Evidence not recorded')).toBeVisible();
+  await expect(inspector.getByText(/sess_3f/)).toHaveCount(0);
+  // the registry link opens Settings on Advanced
+  await inspector.getByRole('button', { name: 'Review relation types' }).click();
+  await expect(page.getByRole('dialog', { name: 'Settings', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  // Escape from the inspector returns to the row
+  await page.keyboard.press('Escape');
+  await expect(inspector).toHaveCount(0);
 });

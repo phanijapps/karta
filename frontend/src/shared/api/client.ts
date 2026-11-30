@@ -1564,3 +1564,12 @@ export async function searchKnowledgeEntities(params: SearchKnowledgeEntitiesPar
 export async function getKnowledgeEntity(id: string, params: GetKnowledgeEntityParams, signal?: AbortSignal): Promise<BrowseResult<Dossier>> {
   return browse("getKnowledgeEntity", `${KNOWLEDGE_ENTITIES_ROUTE}/${encodeURIComponent(id)}${browseQuery({ depth: params.depth, limit: params.limit })}`, signal, (r, body) => (r.ok ? (body as Dossier) : null));
 }
+
+export type RelationshipDetail = components["schemas"]["RelationshipDetail"];
+export type RelationshipContribution = components["schemas"]["RelationshipContribution"];
+export type RelationshipTypeStatus = components["schemas"]["RelationshipTypeStatus"];
+export const RELATIONSHIPS_ROUTE = "/api/knowledge/relationships/{id}" as const satisfies keyof paths;
+
+export async function getKnowledgeRelationship(id: string, limit: number, signal?: AbortSignal): Promise<BrowseResult<RelationshipDetail>> {
+  return browse("getKnowledgeRelationship", RELATIONSHIPS_ROUTE.replace("{id}", encodeURIComponent(id)) + browseQuery({ limit }), signal, (r, body) => (r.ok ? (body as RelationshipDetail) : null));
+}

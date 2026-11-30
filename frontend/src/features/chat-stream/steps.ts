@@ -71,6 +71,11 @@ export function describeCall(call: ToolCall, outcome?: CallOutcome): { verb: str
       return { verb: "Ran", object: shortCmd(s(a.command)) };
     case "memory_remember":
       return { verb: "Remembered", object: "to memory" };
+    case "knowledge_connect": {
+      const parsed = outcome && !outcome.isError ? parseConnectOutcome(outcome.output) : null;
+      const created = parsed?.created ?? [];
+      return { verb: "Connected", object: [s(a.from), "→", s(a.to), s(a.type)].filter(Boolean).join(" ") + (created.length ? ` (created ${created.join(", ")})` : "") };
+    }
     case "memory_recall":
       return { verb: "Recalled", object: "from memory" };
     case "knowledge_connect":
@@ -404,4 +409,27 @@ export function parseRecallOutcome(output: string): { hits: ReturnedHit[] } | nu
     hits.push({ id, content, score, lanes: lanes as string[] });
   }
   return { hits };
+}
+
+/** A `knowledge_connect` result is the relationship plus the endpoints the
+ *  call created (distill-relations D-R2); a refusal's text carries the
+ *  accepted relation types. Malformed output reads as no created endpoints. */
+export function parseConnectOutcome(output: string): { created: string[] } | null {
+  let v: unknown;
+  try {
+    v = JSON.parse(output);
+  } catch {
+    return null;
+  }
+  if (v === null || typeof v !== "object") return null;
+  const created = (v as { created_endpoints?: unknown }).created_endpoints;
+  if (!Array.isArray(created)) return { created: [] };
+  const names: string[] = [];
+  for (const c of created) {
+    if (c === null || typeof c !== "object") return null;
+    const name = (c as { name?: unknown }).name;
+    if (typeof name !== "string") return null;
+    names.push(name);
+  }
+  return { created: names };
 }

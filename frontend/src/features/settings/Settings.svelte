@@ -10,8 +10,9 @@
   import Appearance from './Appearance.svelte';
   import type { Scheme, SchemeChoice, ThemeId } from '../../shared/styles/themes.ts';
   // The appearance store, typed structurally (features never import app).
-  let { appearance, onclose }: { appearance: { theme: ThemeId; scheme: SchemeChoice; resolved: Scheme; reset: () => void }; onclose: () => void } = $props();
+  let { appearance, onclose, initialSection = 'Appearance' }: { appearance: { theme: ThemeId; scheme: SchemeChoice; resolved: Scheme; reset: () => void }; onclose: () => void; initialSection?: Section } = $props();
   let section = $state<Section>('Appearance');
+  $effect(() => { section = initialSection; }); // the app may open Settings on a given section
   let draft = $state(settingsFixtures());
   const icons = [Palette, Server, Plug, BookOpen, ScrollText, SlidersHorizontal, Bot];
 
