@@ -213,8 +213,7 @@ Another legacy meta table that also survives the rename SHALL be folded into `Al
 - **THEN** neither `ChittaMeta` nor `KhoshaMeta` remains and the more recent table's values are the ones kept
 
 ### Requirement: The ontology is a registry in the database
-
-The ontology SHALL live as data in the alaya database (schema version 5): an `OntologyType` table — identity `id` ("kind:key"), kind, an immutable snake_case `key` unique within the kind, `name`, `definition`, `aliases`, a single `parent_key`, status, origin, decision provenance, revision — and a `TypeProposal` table with one proposal per type per session. Support and usage SHALL be derived by query. No learned type becomes schema.
+The ontology SHALL live as data in the alaya database (schema version 6: version 5's registry tables plus the relationship contribution ledger): an `OntologyType` table with identity `id` ("kind:key") for entity AND relation types, seeded with the seven entity roots and the ten relation roots.
 
 #### Scenario: A fresh database seeds the roots
 - **WHEN** a database is created at schema version 5
@@ -231,6 +230,10 @@ The ontology SHALL live as data in the alaya database (schema version 5): an `On
 #### Scenario: The migration is proven on a copy first
 - **WHEN** the version 4 → 5 step runs on a copy of a real database
 - **THEN** record, entity, relationship and contribution counts and their sorted field digests are identical before and after, and every entity's precise type equals its root
+
+#### Scenario: The v5 → v6 migration is proven on a copy first
+- **WHEN** the step runs on a copy of a real database
+- **THEN** every relationship's id, endpoints, type, confidence and provenance and every entity's precise type are identical before and after, no contribution is fabricated, the DDL re-run is a no-op, and the database reopens twice
 
 ### Requirement: Operator decisions on the registry
 

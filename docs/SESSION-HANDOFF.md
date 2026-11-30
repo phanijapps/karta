@@ -1,11 +1,10 @@
-# Session Handoff — Karta, 2026-11-30 — MEMORY YOU CAN SEE (memory-browse shipped after G1/G1b/G2/G2b/G2c/G2d; the ontology is data; the capability is Alaya, semantic recall is on); the queue is empty; next: distill-relations on the operator's word
+# Session Handoff — Karta, 2026-11-30 — EDGES YOU CAN TRUST (distill-relations shipped after G1/G1b/G2/G2b/G2c/G2d; before it memory you could see, the ontology as data; the capability is Alaya, semantic recall is on); the queue is empty; next change on the operator's word
 
-> Written at the end of the session that shipped `knowledge-ontology` and
-> `memory-browse` (operator: "memory layer + recall — (1) embeddings, (2)
-> dynamic ontology, (3) better graph relationships", then "go and also plan
-> for UI to browse the memory"), after `memory-recall-embeddings`, the two
-> renames (Chitta → Khosha → Alaya), the TUI and the three parity changes.
-> Delete after reading. Decision records:
+> Written at the end of the session that shipped `distill-relations`
+> (operator: "start on distill relations" — the third and last slice of the
+> memory-layer plan), after `memory-browse`, `knowledge-ontology`,
+> `memory-recall-embeddings`, the two renames (Chitta → Khosha → Alaya), the
+> TUI and the three parity changes. Delete after reading. Decision records:
 > `docs/architecture/run-quality-research.md` (§8),
 > `docs/architecture/intent-analysis-enhancement-plan.md` (S1 done, S2–S4
 > open), `run-legibility-plan.md` (shipped),
@@ -13,14 +12,70 @@
 
 ## 1. Where everything stands
 
-**No active OpenSpec change. The queue is empty.** The newest archives:
-`openspec/changes/archive/2026-11-29-memory-browse/` and
-`2026-11-29-knowledge-ontology/` (before them: `memory-recall-embeddings`,
-the two renames, `tui-observe`, the three parity changes). `origin/feature/provider-plane-and-model-catalog`
-is at `0f85030` + **102 unpushed commits** (NOT pushed — the operator
+**No active OpenSpec change. The queue is empty.** The newest archive:
+`openspec/changes/archive/2026-11-29-distill-relations/` (before it:
+`memory-browse`, `knowledge-ontology`, `memory-recall-embeddings`, the two
+renames, `tui-observe`, the three parity changes). `origin/feature/provider-plane-and-model-catalog`
+is at `0f85030` + **123 unpushed commits** (NOT pushed — the operator
 pushes). The dev stack is STOPPED (verify ran with it stopped) — restart it
-first (§3). `openspec validate --specs` 39/39. Budget gate **28.7–29.9 s of
+first (§3). `openspec validate --specs` 39/39. Budget gate **29.2–29.9 s of
 32** warm — the next slice plans its shave.
+
+**Edges you can trust** (`distill-relations`, archived; G1 10P1/2P2 + G1b
+6P1/4P2, G2 7P1/5P2 + G2b 5P1/3P2 + G2c 2P1/3P2 + G2d ready). Contract
+**0.6.0**: `GET /api/knowledge/relationships/{id}` — one edge with its
+derived summary (`support` = distinct NON-EMPTY sessions, the `basis` mix
+with `unrecorded` for a legacy edge, first/last support, `type_status` ∈
+accepted | proposed | retired | unregistered), its type's definition and
+its contributions — bounded, newest first, `truncated` — each with its
+provenance, basis, the requested type, the asserted endpoints, the record
+ids and the records (superseded = historical). Schema **v6**: a
+`RelationshipContribution` ledger (derived string PK; NO secondary index
+exists in the engine — a bounded scan), one unit per edge per session
+(distiller) or per execution (agent), the identity checked BEFORE the
+confidence converges; a call without either appends one non-deduplicated
+unit and never converges; a sessionless unit is corroboration, not a
+session. Relation types go through the proposal loop like entity types
+(votes match name + parent + definition; the third DISTINCT session
+promotes; caps shared; the crossing batch writes under the promoted key);
+a pending type is usable ONLY through a valid vote in the same extraction,
+written under its accepted parent with `requested_type` on the unit —
+never relabelled; a refused or conflicting proposal never authorizes its
+verb; a retired verb is refused by name and reaches ONE kinded correction
+(drop → commits without the edge; repeat → the attempt fails by name);
+`UndeclaredTypes` carries `Relations`, `AcceptedRelations` and `Retired`
+separately. Endpoints resolve against a batch-local two-pass declaration
+index (pass 1: normalized spellings per owner, a shared alias refuses;
+pass 2: EVERY raw spelling probed against the store — the store only trims
+and lowercases — any claimant that is not the declaration's own row
+refuses; a declaration by id bumps that row, never a new entity; an
+`ent_` miss is a dangling error; a name miss creates and is reported).
+Evidence by preserved ORIGINAL slots (`slotMap` survives cap/compaction;
+null / non-integer / capped / duplicate / superseded citations are
+unusable — `[null]` is never slot 0); an affirmative edge needs `stated`
+or `implied`; same-batch citations fold into one unit (the strongest
+basis, the union of records, the pending attribution kept).
+`knowledge_connect` is one transaction (both endpoints or neither;
+`ConnectResult.CommittedIDs` feed the agent event — the edge and the
+created endpoints, none after a failure). **No symmetry, no inverses, no
+transitivity** (deferred, D-DR6). The frontend: a Relationship inspector
+(chips with `aria-pressed` per edge, → / Enter / ← / Escape, the evidence
+and the contributions with per-unit attribution, "Open session" for any
+resolvable contribution, the registry link through an app callback;
+Escape yields to an open modal; a held late answer never renders), the
+dossier's edges with their summary, the Work tab's `knowledge_connect`
+step (the verb, the created endpoints on the label, a refusal's accepted
+list). Governance fixtures frozen first (`distiller/testdata/
+relation-governance.json`, 14 cases — structural vs semantic, the evidence
+compared by id against independently read records); the transactional
+cases on the real driver (`ALAYA_DRIVER=ladybug`: the ledger's rollback
+unfiltered — a valid edge's unit written, then the dangling edge —,
+sessionless units, every raw spelling probed); the migration proven on a
+clone of the operator's graph AND on a synthetic genuine-v4 fixture on
+every run (no registry, no column, no ledger → the backfill, the ledger
+recreated EMPTY — a zero count alone reads the same as an absent table).
+**The stack's first start on the final build migrated the operator's graph
+to v6** (the ledger empty until the next distillation).
 
 **Memory you can see** (`memory-browse`, archived; G1 8P1/2P2 + G1b 2P1/4P2,
 G2 8P1/3P2 + G2b 5P1/2P2 + G2c 3P1/3P2 + G2d ready). Contract **0.5.0**:
@@ -88,7 +143,8 @@ slides, every feature with an example, how and when it works).
 
 ## 2. Operator decisions (binding)
 
-Unchanged: D-U1…U7; D-T1…T6; D-P1–P6 + the D-P1 amendment; D-R1–R7;
+Unchanged: D-U1…U7; D-T1…T6; D-P1–P6 + the D-P1 amendment; D-R1–R7
+(rail-peek);
 D-C1–C6; D-L1–L8; D-M1–M6; D-G1–G6; D-N1–N6; D-W1–W6; D-K1–K8;
 D-A1–A8; D-MR1–3; D-E1–8; D-O1–O12 (knowledge-ontology, with the fold-ins
 the reviews forced into the design: the retryable failed-attempt marker,
@@ -107,13 +163,29 @@ is not an agent's; generated binding failures are typed on every route.
 **Settle names before renaming** — Alaya is final unless the operator writes
 a decision.
 
-**Proposed to the operator, NOT yet decided**: slice 3 `distill-relations`
-(relationship types proposed and gated by the registry, relationships with
-confidence + evidence + properties, alias-aware endpoints, `Mentions`
-written, rename, traversal, a "refused proposals" listing on the card).
-Propose it when the operator says so. Also open, smaller: a `zbot memory`
-CLI command; an Alaya SSE topic (live memory updates); an operator
-edit/delete path for records.
+**Taken as recommended — D-DR1–D-DR12 (distill-relations; its archive's
+design.md numbers them D-R1–R12 — NOT rail-peek's D-R1–R7)**: relation types
+via the existing proposal loop; the write gate (accepted keys/names/aliases
+only, a typed refusal with the list; `ent_` miss = dangling error; a name
+miss creates + is reported); pending / retired / undeclared distinct at a
+kinded preflight with the drivers rechecking verbs after promotions; the
+retired verb's one correction (drop → commit; repeat → fail by name); the
+two-pass ambiguity-safe resolver; evidence by preserved slots (`inferred` =
+a candidate); the ledger keyed edge+session / edge+execution, identity
+before convergence, one transaction for Connect; **no symmetry / inverses
+/ transitivity (deferred)**; contract-first bounded detail; the inspector
+via app callbacks; fixtures frozen first (transactional cases on the real
+driver); the migration v6 on a copy first, no fabricated evidence; the
+operator's retired labels stay retired (visible, the re-accept path; no
+manufactured proposals); the budget plan (baseline 29.6 s, no shave).
+
+**Not yet decided — candidates for the NEXT change, propose on the
+operator's word**: symmetric verbs (a legacy reverse edge beside a new
+symmetric one is a migration question of its own); inverse mappings; a
+path tool (traversal); a `zbot memory` CLI command; an Alaya SSE topic
+(live memory updates); an operator edit/delete path for records and edges;
+bearer-backed LAN reads (the accepted risk of `memory-browse-exposed`);
+temporal validity / arbitrary edge properties.
 
 ## 3. Open items (prioritized)
 
@@ -121,14 +193,13 @@ edit/delete path for records.
    from any kill: `(cd backend && setsid nohup env CGO_ENABLED=1 ~/go/bin/air
    -c .air.toml > /tmp/air.log 2>&1 < /dev/null &); (cd frontend && setsid
    nohup pnpm dev > /tmp/vite.log 2>&1 < /dev/null &)`. Then open the
-   Memory view: it reads the operator's 1,172 records / 83 entities live.
+   Memory view → Graph: the operator's 69 relationships carry their summary
+   live (7 retired labels in use, visible with the re-accept path).
 2. **The operator's call — the tracked `backend/zbotd`** (2026-11-25) is
-   five wire kinds old (both renames, health, the types surface, the browse
-   surface). NOT rebuilt (never commit a rebuild). Rebuild and commit once
-   or drop the artifact.
-3. **Slice 3 `distill-relations`** (§2) — on the operator's word. Its
-   precondition now exists: the relationships and their missing evidence are
-   visible in the Graph pane.
+   SIX wire kinds old (both renames, health, the types surface, the browse
+   surface, the relationship detail). NOT rebuilt (never commit a rebuild).
+   Rebuild and commit once or drop the artifact.
+3. **The next change** — on the operator's word (§2 lists the candidates).
 4. **Recall follow-ups**: the worker embeds resource-index records too (no
    kind predicate); kind-scoped recall's vector candidates come from a
    kind-agnostic top-100.
@@ -148,8 +219,72 @@ edit/delete path for records.
 
 ## 4. House rules (learned the hard way, again)
 
-**New this session (the ontology as data — six review rounds; memory you can
-see — five):**
+**New this session (edges you can trust — G2, G2b, G2c, G2d):**
+
+- **A rollback test needs something to undo.** The ledger's "rollback"
+  test failed on its ONLY edge — which failed validation BEFORE any write
+  — so the unfiltered zero proved nothing. Put a valid write FIRST in the
+  same batch, then the failing one; assert the count UNFILTERED (a
+  filtered read with a literal that matches nothing is vacuous), the
+  restored bumps, and the absent marker.
+- **A zero count reads the same as an absent table.** The v4 fixture kept
+  the v6 ledger and the proof accepted a missing ledger afterwards. A
+  faithful old-shape fixture DROPS every newer table and asserts the
+  queries that MUST fail; the migrated database must HAVE the table (a
+  successful count of zero), and the proof runs on a SYNTHETIC fixture on
+  every run, not only on the operator's opt-in copy.
+- **A "pointer decodes to the zero value" is a bug class**: JSON `null`
+  into `int` left 0 — a cited slot. Decode into `*int`, reject nil; the
+  same for any "missing means default" decode on an evidence path.
+- **Probe the store with EVERY raw spelling.** The resolver collapses
+  whitespace; the store only trims and lowercases — a declaration written
+  `x  y` with the alias `x y` probed only the first spelling and let a
+  second stored row's claim through. Index per normalized key, probe per
+  raw spelling, refuse any claimant that is not the declaration's own row.
+- **The empty string is not a session.** A sessionless unit bound `""` and
+  `count(DISTINCT session_id)` counted it. Exclude empties in the
+  aggregate (`CASE WHEN … THEN NULL`), never from basis or timestamps.
+- **A call without an identity never converges.** Hashing a zero
+  `CreatedAt` deduplicated two no-execution connects into one unit and
+  inflated the confidence. Stamp the time BEFORE the id; a unit without a
+  session or execution is appended once per call and skipped at
+  convergence.
+- **A refusal never authorizes.** "Any accepted `Usable`" let a refused or
+  conflicting proposal carry its verb to the edge. The verdict must check
+  `Refusal == ""`; retired, pending and undeclared verbs travel in
+  SEPARATE lists so the correction can name each honestly.
+- **The fake mirrors the real driver's rules — or it hides bugs.** The
+  fake's `Neighborhood` returned ONE edge per neighbour pair (parallel
+  verbs dropped) — the real driver returns every edge; a later fix made it
+  repeat an edge met again at hop two — the real driver keeps `seenEdges`.
+  Pin both: the RAW count AND the distinct ids, at depth one and two.
+- **A relationship table is never a node pattern** (`MATCH (r:Relates)`
+  is refused by the binder) — write `MATCH ()-[r:Relates]->()`. Found by
+  the real-driver suite; the fake cannot find it. Keep the real-driver
+  tests in EVERY round, not only at the end.
+- **Aggregate in the database, in ONE query per question.** The summary
+  materialized the ledger, then did one lookup per edge. Distinct sessions
+  (empties excluded), min/max, basis counts and the creator-session
+  membership are each one batched query keyed by `IN $ids`.
+- **Split at the budget, by reads and writes.** `relationship_store.go`
+  crossed 500 LOC when the reads landed — `relationship_read.go` (reads)
+  beside `relationship_store.go` (the ledger and Connect) is the seam.
+- **A click-only path is tested BEFORE any keyboard use.** A later click
+  leg ran after a keyboard selection had primed the same row index; the
+  default must be −1 so the click is what sets the focus-return row, and
+  Escape is pressed from INSIDE the surface (focus its Close button). Axe
+  runs while the surface is OPEN. An Escape handler yields to an open
+  modal (`dialog[open]`) — the topmost surface owns Escape.
+- **A "fixed" frontend label needs the outcome at the label's own call
+  site**: `describeCall(c)` without the matched outcome dropped the created
+  endpoints from the step label although the data was in the store.
+- **A success marker must be PRESENT** — `DeadLetter == false` is also
+  true for a missing marker; on success the driver RESETS attempts to 0.
+- **Pin WHICH unit carries an attribution**: "some unit has it" passed
+  when the wrong one did; assert the exact expected string per unit.
+
+**From the previous session (the ontology as data — six review rounds;
+memory you can see — five):**
 
 - **A scripted fold-in is not done until every file is checked.** Several
   edits in one python `edit()` call silently never ran (the call asserts
@@ -304,8 +439,16 @@ see — five):**
 ## 5. Key files
 
 ```
+openspec/changes/archive/2026-11-29-distill-relations/{proposal,design (D-R1–D-R12),tasks,findings (G1, G1b, G2, G2b, G2c, G2d),signoff}.md + specs/{api-contract,alaya-distillation,alaya,memory-browse}/spec.md
+contracts/openapi.yaml (0.6.0: GET /api/knowledge/relationships/{id} → RelationshipDetail; Relationship gains support/basis/first_supported_at/last_supported_at/type_status); contracts/conformance-scenarios.json (21 scenarios / 3 gaps)
+backend/alaya/{apply.go (the verdict switch with Retired, EntityUpsert.ID, the overlay kept),apply_relationships.go (relationVerdictLocked — a refusal never authorizes; declarationIndex — two passes, every raw spelling probed; evidenceRecords),apply_types.go (the kinded preflight),kg.go (Connect → ConnectReporting → ConnectObserved; ConnectResult.CommittedIDs),tools.go (Dispatch's affected),browse_relationship.go (BrowseRelationship — reads only),relationship_test.go (both drivers),relationship_helpers_test.go,fake_relationship.go,AGENTS.md}
+backend/alaya/internal/ladybug/{relationship_store.go (the ledger write, observeLocked, contributionID, nondedup, ConnectObserved),relationship_read.go (GetRelationship, the bounded scan, FillRelationshipSummary aggregated in the DB, RecordsFor, EntityClaimants),apply_store.go (the relationship loop rechecks the verb after Accepts),schema.cypher (v6: RelationshipContribution, no backfill),ontology_test.go (proveCopyMigration shared by the operator-copy proof and TestOntologyCopyProofOnAV4Fixture),relationship_rollback_test.go (the ledger's rollback unfiltered)}
+backend/distiller/{extract.go (slotMap; slots as *int),prompt.go (relationship rules, relation definitions in the snapshot),distiller.go (correctionInstruction kinded — RETIRED named),relation_governance_test.go + testdata/relation-governance.json (14 cases; evidence compared by id; requested_session pins the attribution),governance_test.go}
+backend/internal/domain/{memory.go (Relationship summary, RelationshipContribution, EntityClaims, BasisConfidence, StrongerBasis, ProvenanceFor),distillation.go (UndeclaredTypes.Retired, ConnectResult)}
+backend/internal/server/{memory_handlers.go (GetKnowledgeRelationship),memory_test.go}; backend/cmd/zbotd/alaya_reader.go (adapter Relationship)
+frontend/src/features/memory/{RelationshipInspector.svelte,GraphPane.svelte (selectedRow on every activation),Neighbourhood.svelte}; frontend/src/features/chat-stream/{steps.ts (parseConnectOutcome),WorkSteps.svelte (describeCall with the outcome)}; frontend/tests/{memory-browse.spec.ts (14: the inspector — held answers, unregistered, the pending attribution, click-only focus, axe while open),work-recall.spec.ts}
+docs/product/product-context.md; docs/development/cli.md; docs/architecture/memory-graph-ladybugdb.md (the ledger section); docs/karta-feature-deck.html (29 slides)
 openspec/changes/archive/2026-11-29-memory-browse/{proposal,design (the UI plan first-class),tasks,findings (G1, G1b, G2, G2b, G2c, G2d),signoff}.md + specs/{api-contract,memory-browse,desktop-shell}/spec.md
-contracts/openapi.yaml (0.5.0: the four browse routes, wire schemas from the domain types, LoopbackOnly, the NoStore header, 400 on every bound operation); contracts/conformance-scenarios.json (20 scenarios / 3 gaps)
 backend/alaya/{browse.go (BrowseRecall/BrowseHistory/BrowseAbout — the walk, the end-point truncation),open.go (LegacyDirNames),browse_test.go (parity on the keyword+graph lanes; the chain at 20 and 21 from #1/#10/#20/#21),AGENTS.md}
 backend/internal/server/{memory_handlers.go (guardBrowse before binding, typedBindingError, writeBrowseError, browseID/withinLength in characters),memory_test.go,server.go (guardBrowse outside guardMutations; HandlerWithOptions)}
 backend/cmd/zbotd/{main.go (exposedBindFor fails closed; the seed branch before alaya.DataDir),seed.go (seedTargetFresh over current+legacy names; revisions),alaya_reader.go,bind_test.go}
@@ -317,7 +460,7 @@ frontend/tests/{memory-browse.spec.ts (13: both scenarios, every state, keyboard
 docs/karta-feature-deck.html; docs/development/cli.md (Browsing memory); docs/product/product-context.md; docs/architecture/memory-graph-ladybugdb.md (the read surface)
 openspec/changes/archive/2026-11-29-knowledge-ontology/; openspec/specs/{alaya,alaya-binding,alaya-contracts,alaya-distillation,alaya-recall,alaya-tools,api-contract,desktop-shell,memory-browse}/spec.md
 openspec/changes/archive/2026-11-29-{memory-recall-embeddings,rename-khosha-alaya,rename-chitta-khosha,tui-observe}/; openspec/changes/archive/2026-11-28-{contract-parity,daemon-parity-2,web-replay-parity,cli-foundation,cli-lifecycle,rail-peek,client-conformance}/
-~/.zbot/data/alaya   # the operator's graph: 1,172 records / 83 entities / 69 relationships / 110 contributions; registry at the final shape (24 types)
+~/.zbot/data/alaya   # the operator's graph at v6: ~1,420 records / 83 entities / 69 relationships / 110 record contributions; the ledger EMPTY until the next distillation; registry at the final shape (24 types; 7 legacy relation labels retired, in use)
 ~/.zbot/data/cache/{onnxruntime/1.16.1/linux-amd64/libonnxruntime.so.1.16.1, fastembed/fast-bge-small-en-v1.5/}
 ```
 
@@ -325,34 +468,38 @@ openspec/changes/archive/2026-11-29-{memory-recall-embeddings,rename-khosha-alay
 
 ```
 Read docs/SESSION-HANDOFF.md first — it has everything from the last
-session: MEMORY YOU CAN SEE (memory-browse shipped after five review
-rounds: contract 0.5.1 — four read-only routes over Alaya on the GET policy —
-and the Memory view in the main navigation: Search shows what an agent's
-recall would find with provenance and the revision chain, Graph browses and
-centres on entities with their neighbourhood; the Work tab shows the
-memories each recall returned), after THE ONTOLOGY IS DATA
-(knowledge-ontology, six rounds) and semantic recall; the capability is
-Alaya; the queue is EMPTY; the binding decisions (D-O1–D-O12, D-MB1–D-MB11
-taken), the open items, the house rules (check every file after a scripted
-fold; a refresh is never a navigation; fresh-as-of is a claim about data on
-screen; fails closed for posture; a regression test must name the case that
-fails under the old code), the file map.
+session: EDGES YOU CAN TRUST (distill-relations shipped after four review
+rounds: contract 0.6.0 — one edge with its derived summary, its type's
+definition and its bounded contribution ledger; schema v6; relation types
+through the proposal loop; a refused proposal never authorizes; a retired
+verb's one correction; evidence by preserved slots; knowledge_connect in one
+transaction; the Relationship inspector and the Work tab's connect step),
+after MEMORY YOU COULD SEE (memory-browse, five rounds), THE ONTOLOGY IS
+DATA (knowledge-ontology, six rounds) and semantic recall; the capability is
+Alaya; the queue is EMPTY; the binding decisions (D-O1–D-O12, D-MB1–D-MB11,
+D-DR1–D-DR12 taken), the open items, the house rules (a rollback test needs
+something to undo; a zero count reads the same as an absent table; probe
+every raw spelling; the empty string is not a session; the fake mirrors the
+real driver or it hides bugs; a relationship table is never a node pattern),
+the file map.
 
 First: restart the dev stack (separate command from any kill), open the
-Memory view on the operator's real graph.
+Memory view → Graph on the operator's real graph and inspect a
+relationship.
 
 Two things are mine to decide, do not do them for me: (1) the tracked
-backend/zbotd is five wire kinds old — rebuild and commit once, or drop the
-artifact; (2) the next change. The candidate is slice 3 of the memory-recall
-plan (§2): distill-relations — relationship types proposed and gated by the
-registry, relationships with confidence + evidence + properties, alias-aware
-endpoints, Mentions written, rename, traversal. Propose it (openspec
-propose, G1 → apply → G2 → confirmation rounds → verify) on my word.
-Decisions D-O1–D-O12 and D-MB1–D-MB11 are taken; slice 3's are not.
+backend/zbotd is six wire kinds old — rebuild and commit once, or drop the
+artifact; (2) the next change. The candidates are listed in §2 (symmetric
+verbs, inverse mappings, a path tool, a `zbot memory` CLI command, an Alaya
+SSE topic, operator edit/delete for records and edges, bearer-backed LAN
+reads). Propose one (openspec propose, G1 → apply → G2 → confirmation
+rounds → verify) on my word. Decisions D-O1–D-O12, D-MB1–D-MB11 and
+D-DR1–D-DR12 are taken; the next change's are not.
 
 Decisions already taken (D-U…, D-T…, D-P…, D-R…, D-C…, D-L…, D-M…,
 D-G…, D-N…, D-W…, D-T1–T6, D-K1–K8, D-A1–A8, D-MR1–3, D-E1–8,
-D-O1–O12, D-MB1–11) are not re-asked. Watch the budget gate: 28.7–29.9 s
-of 32 warm; never raise the line; 33 s is my call. Stage files explicitly —
-never `git add -A`. Push only when I say (102 commits are waiting).
+D-O1–O12, D-MB1–11, D-DR1–12) are not re-asked. Watch the budget gate:
+29.2–29.9 s of 32 warm; never raise the line; 33 s is my call. Stage files
+explicitly — never `git add -A`. Push only when I say (123 commits are
+waiting).
 ```
