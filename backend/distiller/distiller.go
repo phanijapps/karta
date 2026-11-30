@@ -284,9 +284,15 @@ func correctionInstruction(u *domain.UndeclaredTypes) string {
 		b.WriteString(" Entity types: " + strings.Join(u.Names, ", ") + ". Use one of the accepted entity types instead (" + strings.Join(u.Accepted, ", ") +
 			"), or propose the type in proposed_types with a definition and an accepted parent, and use that proposed name consistently.")
 	}
-	if len(u.Relations) > 0 {
-		b.WriteString(" Relation types (verbs): " + strings.Join(u.Relations, ", ") + ". Use one of the accepted relation types instead (" + strings.Join(u.AcceptedRelations, ", ") +
-			") or propose it in proposed_types with kind \"relation\", a definition and an accepted relation parent; a RETIRED verb is refused until the user accepts it again — drop or retype the relationship.")
+	if len(u.Relations) > 0 || len(u.Retired) > 0 {
+		b.WriteString(" Relation types (verbs): " + strings.Join(append(append([]string(nil), u.Relations...), u.Retired...), ", ") + ".")
+		if len(u.Relations) > 0 {
+			b.WriteString(" Use one of the accepted relation types instead (" + strings.Join(u.AcceptedRelations, ", ") +
+				") or propose it in proposed_types with kind \"relation\", a definition and an accepted relation parent.")
+		}
+		if len(u.Retired) > 0 {
+			b.WriteString(" RETIRED verbs (" + strings.Join(u.Retired, ", ") + ") are refused until the user accepts them again — drop or retype those relationships.")
+		}
 	}
 	b.WriteString(" Return the COMPLETE corrected JSON object for the transcript below.")
 	return b.String()

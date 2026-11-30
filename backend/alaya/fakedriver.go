@@ -513,15 +513,18 @@ func (f *fakeDriver) Neighborhood(ctx context.Context, entityID string, depth in
 				continue
 			}
 			var other string
-			if containsStr(frontier, rel.From) && !seen[rel.To] {
+			if containsStr(frontier, rel.From) {
 				other = rel.To
-			} else if containsStr(frontier, rel.To) && !seen[rel.From] {
+			} else if containsStr(frontier, rel.To) {
 				other = rel.From
 			} else {
 				continue
 			}
+			sub.Edges = append(sub.Edges, *rel) // EVERY edge (parallel verbs included — the real driver's rule)
+			if seen[other] {
+				continue
+			}
 			seen[other] = true
-			sub.Edges = append(sub.Edges, *rel)
 			if e, ok := f.entities[other]; ok {
 				sub.Nodes = append(sub.Nodes, *e)
 			}

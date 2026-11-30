@@ -69,3 +69,26 @@ providers 4.87, wardtools 4.24, registry 3.82, server 3.67, recalleval 2.74,
 engine/eino 2.28 — the relation fixtures run on the fake driver in `alaya`
 and `distiller` (0.2 s / 1.1 s), the transactional cases in
 `task test:alaya:ladybug` (outside the budget). No shave was needed.
+
+## G2 — Definition-of-Done review of the implementation (zbot-reviewer on gpt-6.2-sol, read-only, 2026-11-30)
+
+Verdict "not ready": 7 P1 / 5 P2 — all folded; each fix has a test.
+
+| # | Sev | Finding | Disposition |
+|---|---|---|---|
+| 1 | P1 | A connect WITHOUT an execution deduplicated (the unit id hashed the zero CreatedAt) and converged | **Taken**: the unit is stamped before its id; a call without an execution gets a unique per-call id, is appended and never converges — `TestConnectGate` (two no-execution calls on an existing edge, both drivers) |
+| 2 | P1 | A refused or conflicting relation proposal could authorize an edge (any accepted `Usable`); retired and undeclared verbs collapsed into one list | **Taken**: the overlay and verdicts are retained; a pending verb is usable only through a VALID vote (`Refusal == ""`), the crossing batch by `overlay.accepted`; retired verbs travel in `UndeclaredTypes.Retired` and the correction names them as retired — `TestRefusedProposalNeverAuthorizesAVerb`, `TestRetiredVerbNeverFallsBack`, `TestRetiredVerbCorrectionOutcomes` |
+| 3 | P1 | The declaration index kept only the first owner of a spelling (two new declarations sharing an alias passed); existing ids went into `pending` but not into the upsert (a declaration by id could be re-resolved as a new name) | **Taken**: pass 1 indexes normalized spellings per owner and refuses shared aliases; pass 2 refuses any claimant that is not the declaration's own row; `EntityUpsert.ID` carries the resolved id — `TestDeclarationResolver` (shared new alias; declaration by id bumps the row, no new entity) |
+| 4 | P1 | Malformed evidence could become a stored assertion (`[null]` → `[0]`); any basis except `inferred` was accepted; a fold lost the pending attribution | **Taken**: slots decode as raw JSON — null/non-integer → unusable; an affirmative edge needs `stated` or `implied`; a fold keeps `requested_type` — fixtures `capped-citation-is-unusable`, `duplicate-citation-counts-once`; `TestSupersededCitationIsUnusable` |
+| 5 | P1 | The agent event carried only the edge id (Dispatch's event, not ConnectReporting's) | **Taken**: `ConnectResult.CommittedIDs` feeds Dispatch's event (edge + created endpoints; none after a failure) — `TestConnectEventCarriesCommittedIDs` |
+| 6 | P1 | The migration proof queried the absent ledger before the step and required precise = root (not unchanged) | **Taken**: an absent ledger is tolerated as empty; the precise type is hashed when the column exists and dropped on both sides otherwise; a NON-ROOT precise type planted before the step survives; the v4 backfill check kept for v4 copies |
+| 7 | P1 | The harness never asserted the evidence (`RecordsCited` decoded, unused); the real-driver rollback did not check edges and units | **Taken**: the expected evidence CONTENTS are compared by id against independently read records (the union of the units' records, exactly); capped, duplicate and superseded citation cases; both retired-correction outcomes; the real-driver rollback asserts no edge and no unit survive, and a successful batch leaves the edge with its unit |
+| 8 | P2 | Work never received the connect result for its label | **Taken**: every call is described WITH its matched outcome — the created endpoints on the label (test) |
+| 9 | P2 | `selectedRow` was set only by ArrowRight; the stale-response test waited for the first answer | **Taken**: the row is set on every chip activation; the test HOLDS the first answer, re-selects by keyboard, releases — the late answer never renders; `unregistered` and axe covered |
+| 10 | P2 | The proposed badge could not describe the pending-under-parent case; "Open session" only for distilled contributions | **Taken**: attribution per contribution ("requested X, recorded under Y"); the session action for any resolvable contribution |
+| 11 | P2 | The summary query materialized the whole ledger | **Taken**: aggregated in the database (distinct sessions and first/last per edge; basis counts per edge); the bounded scan stays for the detail |
+| 12 | P2 | Test helpers widened the production surface; the driver AGENTS said schema 5; the signoff's unit wording | **Taken**: `GraphEdges`/`RelationshipContributions`/`EntityByReference` removed — the harness reads through the dossier and the detail; AGENTS updated; the signoff reconciled |
+
+Also found while folding: the fake driver's `Neighborhood` returned only
+ONE edge per neighbour pair (parallel verbs dropped) — it now mirrors the
+real driver (every edge, nodes deduped).

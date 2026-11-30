@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -138,7 +139,7 @@ func (s *System) prepareDistillationLocked(ctx context.Context, session string, 
 	//    report (kept — it carries every proposal's verdict) says what each
 	//    proposed name's dependents carry (distill-relations D-R2a)
 	report := proposalReport{}
-	registryWrites, _, err := s.applyProposalsLocked(ctx, drv, session, host, x.ProposedTypes, report)
+	registryWrites, overlay, err := s.applyProposalsLocked(ctx, drv, session, host, x.ProposedTypes, report)
 	if err != nil {
 		return batch, nil, nil, err
 	}
@@ -178,7 +179,7 @@ func (s *System) prepareDistillationLocked(ctx context.Context, session string, 
 	//     key never falls back; undeclared and retired go to the correction
 	//     together with the entity labels.
 	verdicts := map[string]relVerdict{} // by the raw verb
-	var badVerbs []string
+	var badVerbs, retiredVerbs []string
 	for _, r := range x.Relationships {
 		if _, done := verdicts[r.Type]; done {
 			continue
@@ -186,18 +187,21 @@ func (s *System) prepareDistillationLocked(ctx context.Context, session string, 
 		if !validRelType(r.Type) {
 			continue // malformed: skipped and reported in the loop below, never a correction label
 		}
-		v, ok, err := s.relationVerdictLocked(ctx, drv, r.Type, report)
+		v, verdict, err := s.relationVerdictLocked(ctx, drv, r.Type, report, overlay)
 		if err != nil {
 			return batch, nil, nil, err
 		}
-		if !ok {
+		switch verdict {
+		case verbUsable:
+			verdicts[r.Type] = v
+		case verbRetired:
+			retiredVerbs = append(retiredVerbs, r.Type)
+		default:
 			badVerbs = append(badVerbs, r.Type)
-			continue
 		}
-		verdicts[r.Type] = v
 	}
-	if len(undeclared) > 0 || len(badVerbs) > 0 {
-		return batch, nil, nil, &domain.UndeclaredTypes{Names: undeclared, Accepted: accepted, Relations: badVerbs, AcceptedRelations: s.acceptedKeysLocked(ctx, drv, domain.KindRelation)}
+	if len(undeclared) > 0 || len(badVerbs) > 0 || len(retiredVerbs) > 0 {
+		return batch, nil, nil, &domain.UndeclaredTypes{Names: undeclared, Accepted: accepted, Relations: badVerbs, Retired: retiredVerbs, AcceptedRelations: s.acceptedKeysLocked(ctx, drv, domain.KindRelation)}
 	}
 	// an omitted entity that already exists keeps its row — but nothing in
 	// this batch may link TO it: its id is known here, dropped from every
@@ -246,6 +250,7 @@ func (s *System) prepareDistillationLocked(ctx context.Context, session string, 
 				}
 				if !ok { // the stored precise type no longer resolves (retired): keep it as is — a mention never re-types an entity (G2 P1-3)
 					upsert.Type, upsert.OntologyType = existing.Type, existing.OntologyType
+					upsert.ID = existing.ID
 					batch.Entities = append(batch.Entities, upsert)
 					pending[norm] = existing.ID
 					continue
@@ -254,6 +259,7 @@ func (s *System) prepareDistillationLocked(ctx context.Context, session string, 
 				upsert.Type, upsert.OntologyType = s.rootOfLocked(ctx, drv, t), domain.EntityType(t.Key)
 			}
 			pending[norm] = existing.ID // the declaration's own id (the relationship index resolves against it)
+			upsert.ID = existing.ID     // the driver bumps THAT row by id — a declaration by id is never re-resolved as a new name (G2 P1-3)
 		} else {
 			pending[norm] = EntityIDForName(norm)
 		}
@@ -296,8 +302,8 @@ func (s *System) prepareDistillationLocked(ctx context.Context, session string, 
 			report[key] = proposalOutcome{Refusal: "skipped: " + r.Type + " is not a snake_case verb"}
 			continue
 		}
-		from, okF := index[r.From]
-		to, okT := index[r.To]
+		from, okF := index[textutil.NormalizeText(r.From)]
+		to, okT := index[textutil.NormalizeText(r.To)]
 		switch {
 		case s.namesOmitted(ctx, drv, omittedIDs, r.From) || s.namesOmitted(ctx, drv, omittedIDs, r.To):
 			report[key] = proposalOutcome{Refusal: "skipped: an endpoint is omitted from this batch (its proposed type was refused with no accepted ancestor)"}
@@ -313,6 +319,10 @@ func (s *System) prepareDistillationLocked(ctx context.Context, session string, 
 			report[key] = proposalOutcome{Notes: []string{"candidate: inferred, not written"}}
 			continue
 		}
+		if r.Basis != domain.BasisStated && r.Basis != domain.BasisImplied {
+			report[key] = proposalOutcome{Refusal: "skipped: basis " + strconv.Quote(r.Basis) + " is not stated or implied"}
+			continue
+		}
 		recordIDs, dropped := s.evidenceRecords(r.EvidenceSlots, results)
 		if len(recordIDs) == 0 {
 			report[key] = proposalOutcome{Refusal: "skipped: unsupported — no evidence observation of this extraction cites the predicate" + dropped}
@@ -326,6 +336,9 @@ func (s *System) prepareDistillationLocked(ctx context.Context, session string, 
 			batch.Contributions[j].Basis = domain.StrongerBasis(batch.Contributions[j].Basis, r.Basis)
 			batch.Contributions[j].RecordIDs = unionStrings(batch.Contributions[j].RecordIDs, recordIDs)
 			batch.Relationships[j].Confidence = domain.BasisConfidence(batch.Contributions[j].Basis)
+			if batch.Contributions[j].RequestedType == "" { // a direct assertion folded before a pending one keeps the pending attribution (G2 P1-4)
+				batch.Contributions[j].RequestedType = v.requested
+			}
 		} else {
 			folded[foldKey] = len(batch.Relationships)
 			batch.Relationships = append(batch.Relationships, domain.Relationship{From: from, To: to, Type: v.effective.Key,

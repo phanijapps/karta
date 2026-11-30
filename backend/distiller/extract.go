@@ -30,8 +30,10 @@ type extraction struct {
 		// EvidenceObservations are ORIGINAL zero-based slots into the
 		// model's observations array; Basis is stated | implied | inferred
 		// (distill-relations D-R4).
-		EvidenceObservations []int  `json:"evidence_observations"`
-		Basis                string `json:"basis"`
+		// EvidenceObservations decodes leniently: a null or non-integer entry
+		// is UNUSABLE (-1), never 0 — `[null]` must not become "slot 0" (G2 P1-4)
+		EvidenceObservations []json.RawMessage `json:"evidence_observations"`
+		Basis                string            `json:"basis"`
 	} `json:"relationships"`
 	// slotMap is the parser's record: original slot → the compacted index
 	// in Observations, or -1 for a capped or invalid entry (unusable).
@@ -49,13 +51,14 @@ func (x *extraction) toExtraction(sess Session) alaya.DistillationExtraction {
 		out.Entities = append(out.Entities, alaya.DistillationEntity{Name: e.Name, Type: e.Type, Aliases: e.Aliases})
 	}
 	for _, r := range x.Relationships {
-		rel := alaya.DistillationRelationship{From: r.From, To: r.To, Type: r.Type, Basis: r.Basis}
-		for _, slot := range r.EvidenceObservations { // remap ORIGINAL slots to the compacted ones; unusable → -1
-			if slot >= 0 && slot < len(x.slotMap) {
-				rel.EvidenceSlots = append(rel.EvidenceSlots, x.slotMap[slot])
-			} else {
+		rel := alaya.DistillationRelationship{From: r.From, To: r.To, Type: r.Type, Basis: strings.ToLower(strings.TrimSpace(r.Basis))}
+		for _, raw := range r.EvidenceObservations { // remap ORIGINAL slots to the compacted ones; unusable → -1
+			var slot int
+			if err := json.Unmarshal(raw, &slot); err != nil || slot < 0 || slot >= len(x.slotMap) {
 				rel.EvidenceSlots = append(rel.EvidenceSlots, -1)
+				continue
 			}
+			rel.EvidenceSlots = append(rel.EvidenceSlots, x.slotMap[slot])
 		}
 		out.Relationships = append(out.Relationships, rel)
 	}

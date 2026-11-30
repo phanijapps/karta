@@ -20,47 +20,52 @@ type relVerdict struct {
 	requested string
 }
 
-// relationVerdictLocked is the gate's verdict for a verb (D-R2a): an
-// accepted relation type; a PENDING one usable only with its matching
-// proposal in this extraction (written under its accepted parent, the
-// requested key recorded); a RETIRED key or an undeclared one is not ok
-// (the correction's list) — a retired key never falls back.
-func (s *System) relationVerdictLocked(ctx context.Context, drv driver, verb string, report proposalReport) (relVerdict, bool, error) {
+// verbVerdict is the gate's answer for one verb (D-R2a).
+type verbVerdict int
+
+const (
+	verbUndeclared verbVerdict = iota // the correction's list
+	verbUsable                        // written under `effective`
+	verbRetired                       // refused by name; the correction says the user can accept it again
+)
+
+// relationVerdictLocked is the gate's verdict for a verb: an accepted
+// relation type; a PENDING one usable only through a VALID vote of this
+// extraction on its matching proposal — a refused or conflicting proposal
+// never authorizes an edge, whatever accepted fallback it carries (G2
+// P1-2) — written under its accepted parent with the requested key
+// recorded (the crossing batch, `overlay.accepted`, under the promoted key
+// itself); a RETIRED key is refused by name and never falls back.
+func (s *System) relationVerdictLocked(ctx context.Context, drv driver, verb string, report proposalReport, overlay registryOverlay) (relVerdict, verbVerdict, error) {
 	var out relVerdict
 	if !validRelType(verb) {
-		return out, false, nil
+		return out, verbUndeclared, nil
 	}
 	if t, found, err := drv.ResolveOntologyType(ctx, domain.KindRelation, verb); err != nil {
-		return out, false, err
+		return out, verbUndeclared, err
 	} else if found {
 		out.effective = t
-		return out, true, nil
+		return out, verbUsable, nil
 	}
 	if t, _, found, err := drv.GetOntologyType(ctx, string(domain.KindRelation)+":"+normalizeTypeName(verb)); err != nil {
-		return out, false, err
+		return out, verbUndeclared, err
 	} else if found && t.Status == domain.TypeRetired {
-		return out, false, nil // retired: the correction says the user can accept it again
+		return out, verbRetired, nil
 	}
-	if r, ok := report[normalizeTypeName(verb)+"|"+string(domain.KindRelation)]; ok && r.Usable.ID != "" && r.Usable.Kind == domain.KindRelation {
-		if r.Usable.Status == domain.TypeAccepted { // the crossing batch: usable is the type it promotes
-			out.effective = r.Usable
-			if r.Usable.Key != normalizeTypeName(verb) { // written under the accepted parent of a pending type
-				out.effective, out.requested = r.Usable, normalizeTypeName(verb)
-			}
-			return out, true, nil
-		}
-		// a pending type this batch did NOT promote: usable is its accepted
-		// parent (the proposal outcome's parent) — the extraction's own
-		// matching proposal is what makes it usable
-		if r.Refusal == "" { // a valid vote on a pending type: usable is its accepted parent
-			parent, ok := s.fallbackForLocked(ctx, drv, domain.KindRelation, normalizeTypeName(verb))
-			if ok && parent.Status == domain.TypeAccepted && parent.Key != normalizeTypeName(verb) {
-				out.effective, out.requested = parent, normalizeTypeName(verb)
-				return out, true, nil
-			}
-		}
+	r, ok := report[normalizeTypeName(verb)+"|"+string(domain.KindRelation)]
+	if !ok || r.Refusal != "" || r.Usable.Kind != domain.KindRelation {
+		return out, verbUndeclared, nil // no matching valid vote in this extraction
 	}
-	return out, false, nil
+	if overlay.accepted[r.Usable.ID] { // the crossing batch: usable is the type it promotes
+		out.effective = r.Usable
+		return out, verbUsable, nil
+	}
+	// a valid vote on a pending type: usable is its accepted parent
+	if r.Usable.Status == domain.TypeAccepted && r.Usable.Key != normalizeTypeName(verb) {
+		out.effective, out.requested = r.Usable, normalizeTypeName(verb)
+		return out, verbUsable, nil
+	}
+	return out, verbUndeclared, nil
 }
 
 // declarationIndex is the two-pass declaration resolver (D-R3): pass 1
@@ -70,88 +75,77 @@ func (s *System) relationVerdictLocked(ctx context.Context, drv driver, verb str
 // new ones through the batch's own upserts — into spelling → id; pass 2
 // is the lookup the relationship loop does against this index only.
 func (s *System) declarationIndex(ctx context.Context, drv driver, declared []DistillationEntity, omitted map[string]bool, upserts []domain.EntityUpsert, pending map[string]string) (map[string]string, error) {
-	index := map[string]string{} // spelling → the declared entity's id
+	// normalized spelling → the declared entity's id
+	index := map[string]string{}
 	// the batch's own upserts: the id each declared name resolves to (a new
 	// entity's future id, or an existing row's id) is the declaration's own
+	own := map[string]string{} // normalized declared name → id
 	for _, u := range upserts {
 		if id, ok := pending[textutil.NormalizeText(u.Name)]; ok {
-			index[u.Name] = id
+			own[textutil.NormalizeText(u.Name)] = id
 		}
 	}
-	// pass 1 — per DECLARATION: every spelling (the name and each alias) must
-	// claim only the declaration's own stored row, by canonical name or by
-	// alias; a spelling that is another row's name or alias, or that two rows
-	// claim, is an ambiguity of the extraction — the batch is refused (G1b #3)
+	// pass 1 — the declaration index over NORMALIZED spellings: a spelling
+	// claimed by two declarations (a shared alias) is refused here, whatever
+	// the store says (G2 P1-3)
+	ownerOf := map[string]map[string]bool{} // spelling → declaring entity names
 	var probes []string
-	probeOf := map[string]string{} // spelling → the declaring entity's name
 	for _, e := range declared {
 		if omitted[e.Name] {
 			continue
 		}
 		for _, sp := range append([]string{e.Name}, e.Aliases...) {
-			if textutil.NormalizeText(sp) == "" {
+			norm := textutil.NormalizeText(sp)
+			if norm == "" {
 				continue
 			}
-			if _, done := probeOf[sp]; !done {
-				probeOf[sp] = e.Name
+			if ownerOf[norm] == nil {
+				ownerOf[norm] = map[string]bool{}
 				probes = append(probes, sp)
 			}
+			ownerOf[norm][e.Name] = true
 		}
 	}
+	for norm, owners := range ownerOf {
+		if len(owners) > 1 {
+			names := make([]string, 0, len(owners))
+			for n := range owners {
+				names = append(names, n)
+			}
+			sort.Strings(names)
+			return nil, domain.NewAlayaError(domain.ErrInvalidInput, "relationship endpoint %q is ambiguous: declared by both %q and %q", norm, names[0], names[1])
+		}
+	}
+	// pass 2 — every declared spelling must claim only its own stored row, by
+	// canonical name or by alias (a declared name that is only another row's
+	// alias, or that two rows claim, refuses the batch — G1b #3)
 	claimants, err := drv.EntityClaimants(ctx, probes)
 	if err != nil {
 		return nil, err
 	}
-	for sp, owner := range probeOf {
-		own, ok := index[owner]
+	for _, sp := range probes {
+		norm := textutil.NormalizeText(sp)
+		var owner string
+		for n := range ownerOf[norm] {
+			owner = n
+		}
+		id, ok := own[textutil.NormalizeText(owner)]
 		if !ok {
-			continue // the declaration's own id is unknown (it was skipped upstream)
+			continue // the declaration's own id is unknown (skipped upstream)
 		}
 		c := claimants[sp]
 		owners := append(append([]string(nil), c.Canonical...), c.Aliases...)
-		for _, id := range owners {
-			if id != own {
+		for _, cid := range owners {
+			if cid != id {
 				return nil, domain.NewAlayaError(domain.ErrInvalidInput, "relationship endpoint %q is ambiguous: it names a stored entity other than the declared %q", sp, owner)
 			}
 		}
 		if len(c.Canonical) > 1 {
 			return nil, domain.NewAlayaError(domain.ErrInvalidInput, "relationship endpoint %q is ambiguous: %d stored entities claim it", sp, len(c.Canonical))
 		}
-		index[sp] = own
+		index[norm] = id
 	}
 	return index, nil
-}
-
-// evidenceRecords maps a relationship's ORIGINAL slots to the record ids
-// this batch created, merged or matched as identical duplicates (D-R4);
-// slots that are capped, invalid, omitted or superseded are not support.
-// The second return explains the drop for the report.
-func (s *System) evidenceRecords(slots []int, results []domain.RememberResult) ([]string, string) {
-	var ids []string
-	seen := map[string]bool{}
-	dropped := 0
-	for _, slot := range slots {
-		if slot < 0 || slot >= len(results) {
-			dropped++
-			continue
-		}
-		res := results[slot]
-		switch res.Disposition {
-		case domain.DispositionCreated, domain.DispositionMerged: // merged covers the identical replay (a nil op, the record known)
-			if res.Record != nil && !seen[res.Record.ID] {
-				seen[res.Record.ID] = true
-				ids = append(ids, res.Record.ID)
-			}
-		default:
-			dropped++
-		}
-	}
-	sort.Strings(ids)
-	note := ""
-	if dropped > 0 {
-		note = fmt.Sprintf(" (%d cited observation(s) unusable)", dropped)
-	}
-	return ids, note
 }
 
 // refuseAliasedDeclarations refuses the batch when a declared NAME is only
@@ -205,4 +199,36 @@ func (s *System) namesOmitted(ctx context.Context, drv driver, omittedIDs map[st
 	}
 	e, found, err := drv.ResolveEntity(ctx, spelling)
 	return err == nil && found && omittedIDs[e.ID]
+}
+
+// evidenceRecords maps a relationship's ORIGINAL slots to the record ids
+// this batch created, merged or matched as identical duplicates (D-R4);
+// slots that are capped, invalid, omitted or superseded are not support.
+// The second return explains the drop for the report.
+func (s *System) evidenceRecords(slots []int, results []domain.RememberResult) ([]string, string) {
+	var ids []string
+	seen := map[string]bool{}
+	dropped := 0
+	for _, slot := range slots {
+		if slot < 0 || slot >= len(results) {
+			dropped++
+			continue
+		}
+		res := results[slot]
+		switch res.Disposition {
+		case domain.DispositionCreated, domain.DispositionMerged: // merged covers the identical replay (a nil op, the record known)
+			if res.Record != nil && !seen[res.Record.ID] {
+				seen[res.Record.ID] = true
+				ids = append(ids, res.Record.ID)
+			}
+		default:
+			dropped++
+		}
+	}
+	sort.Strings(ids)
+	note := ""
+	if dropped > 0 {
+		note = fmt.Sprintf(" (%d cited observation(s) unusable)", dropped)
+	}
+	return ids, note
 }

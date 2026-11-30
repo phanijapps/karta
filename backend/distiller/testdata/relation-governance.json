@@ -53,7 +53,10 @@
               "stated": 1
             },
             "support": 1,
-            "type_status": "accepted"
+            "type_status": "accepted",
+            "evidence": [
+              "Acme standardised on pnpm"
+            ]
           }
         ],
         "units": 1,
@@ -215,7 +218,10 @@
               "stated": 1
             },
             "support": 1,
-            "type_status": "accepted"
+            "type_status": "accepted",
+            "evidence": [
+              "Globex owns Initech"
+            ]
           }
         ],
         "units": 1,
@@ -282,7 +288,10 @@
               "implied": 1
             },
             "support": 1,
-            "type_status": "accepted"
+            "type_status": "accepted",
+            "evidence": [
+              "Vim and Neovim share a config"
+            ]
           }
         ],
         "units": 1
@@ -443,7 +452,10 @@
               "stated": 2
             },
             "support": 2,
-            "type_status": "accepted"
+            "type_status": "accepted",
+            "evidence": [
+              "A and B hang out"
+            ]
           },
           {
             "from": "a",
@@ -453,7 +465,10 @@
               "stated": 1
             },
             "support": 1,
-            "type_status": "accepted"
+            "type_status": "accepted",
+            "evidence": [
+              "A and B hang out"
+            ]
           }
         ],
         "units": 3
@@ -590,6 +605,242 @@
       "expect": {
         "edges": [],
         "units": 0
+      }
+    },
+    {
+      "id": "capped-citation-is-unusable",
+      "sessions": [
+        {
+          "id": "cap1",
+          "output": {
+            "observations": [
+              {
+                "kind": "fact",
+                "subject": "user",
+                "content": "o0",
+                "entities": []
+              },
+              {
+                "kind": "fact",
+                "subject": "user",
+                "content": "o1",
+                "entities": []
+              },
+              {
+                "kind": "fact",
+                "subject": "user",
+                "content": "o2",
+                "entities": []
+              },
+              {
+                "kind": "fact",
+                "subject": "user",
+                "content": "o3",
+                "entities": []
+              },
+              {
+                "kind": "fact",
+                "subject": "user",
+                "content": "o4",
+                "entities": []
+              },
+              {
+                "kind": "fact",
+                "subject": "user",
+                "content": "o5",
+                "entities": []
+              },
+              {
+                "kind": "fact",
+                "subject": "user",
+                "content": "o6",
+                "entities": []
+              },
+              {
+                "kind": "fact",
+                "subject": "user",
+                "content": "o7",
+                "entities": []
+              },
+              {
+                "kind": "fact",
+                "subject": "user",
+                "content": "o8",
+                "entities": []
+              },
+              {
+                "kind": "fact",
+                "subject": "user",
+                "content": "o9",
+                "entities": []
+              },
+              {
+                "kind": "fact",
+                "subject": "user",
+                "content": "o10",
+                "entities": []
+              },
+              {
+                "kind": "fact",
+                "subject": "user",
+                "content": "o11",
+                "entities": []
+              },
+              {
+                "kind": "fact",
+                "subject": "user",
+                "content": "o12",
+                "entities": []
+              },
+              {
+                "kind": "fact",
+                "subject": "user",
+                "content": "o13",
+                "entities": []
+              },
+              {
+                "kind": "fact",
+                "subject": "user",
+                "content": "o14",
+                "entities": []
+              },
+              {
+                "kind": "fact",
+                "subject": "user",
+                "content": "o15",
+                "entities": []
+              },
+              {
+                "kind": "fact",
+                "subject": "user",
+                "content": "o16",
+                "entities": []
+              },
+              {
+                "kind": "fact",
+                "subject": "user",
+                "content": "o17",
+                "entities": []
+              },
+              {
+                "kind": "fact",
+                "subject": "user",
+                "content": "o18",
+                "entities": []
+              },
+              {
+                "kind": "fact",
+                "subject": "user",
+                "content": "o19",
+                "entities": []
+              },
+              {
+                "kind": "fact",
+                "subject": "user",
+                "content": "o20",
+                "entities": []
+              },
+              {
+                "kind": "fact",
+                "subject": "user",
+                "content": "o21",
+                "entities": []
+              }
+            ],
+            "entities": [
+              {
+                "name": "A",
+                "type": "tool"
+              },
+              {
+                "name": "B",
+                "type": "tool"
+              }
+            ],
+            "relationships": [
+              {
+                "from": "A",
+                "to": "B",
+                "type": "related_to",
+                "evidence_observations": [
+                  21
+                ],
+                "basis": "stated"
+              }
+            ],
+            "proposed_types": []
+          }
+        }
+      ],
+      "expect": {
+        "edges": [],
+        "units": 0,
+        "reported": [
+          "unsupported"
+        ]
+      }
+    },
+    {
+      "id": "duplicate-citation-counts-once",
+      "sessions": [
+        {
+          "id": "dup1",
+          "output": {
+            "observations": [
+              {
+                "kind": "fact",
+                "subject": "user",
+                "content": "Globex owns Initech",
+                "entities": [
+                  "Globex",
+                  "Initech"
+                ]
+              }
+            ],
+            "entities": [
+              {
+                "name": "Globex",
+                "type": "organization"
+              },
+              {
+                "name": "Initech",
+                "type": "organization"
+              }
+            ],
+            "relationships": [
+              {
+                "from": "Globex",
+                "to": "Initech",
+                "type": "owns",
+                "evidence_observations": [
+                  0,
+                  0,
+                  0
+                ],
+                "basis": "stated"
+              }
+            ],
+            "proposed_types": []
+          }
+        }
+      ],
+      "expect": {
+        "edges": [
+          {
+            "from": "globex",
+            "to": "initech",
+            "type": "owns",
+            "basis": {
+              "stated": 1
+            },
+            "support": 1,
+            "type_status": "accepted",
+            "evidence": [
+              "Globex owns Initech"
+            ]
+          }
+        ],
+        "units": 1
       }
     }
   ]

@@ -30,6 +30,23 @@ undeclared type after the correction) counts toward the dead-letter limit
 but stays retryable; the next pass's success replaces the marker.
 Frozen governance fixtures: `testdata/ontology-governance.json`.
 
+## Relationships (distill-relations)
+
+The output contract's `relationships` carry `evidence_observations`
+(ORIGINAL zero-based slots into the model's `observations`) and a `basis`
+(`stated | implied | inferred`); the parser keeps the slots through the
+cap and the compaction (`slotMap`: original → compacted, −1 for capped or
+invalid) so a citation never points at the wrong record. `inferred` edges
+are candidates (never written); a `stated`/`implied` edge without usable
+evidence is skipped and reported by the service. The registry snapshot
+lists accepted relation types WITH their definitions and pending
+proposals of both kinds; the ONE correction is kinded (entity labels and
+verbs, with the accepted lists; a retired verb says the user can accept
+it again). Frozen: `testdata/relation-governance.json` —
+`TestRelationGovernance` replays it through the real parse and the real
+commit; the expectations are hand-adjudicated (edges, units, support,
+basis, type status, reported lines).
+
 ## Boundaries
 
 - Plugin-zone composition component: imports kernel seams

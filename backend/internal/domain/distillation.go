@@ -49,17 +49,20 @@ type DistillationOutcome struct {
 type UndeclaredTypes struct {
 	Names    []string `json:"names"` // entity type labels to correct
 	Accepted []string `json:"accepted"`
-	// Relations are the verb labels to correct (undeclared or retired);
+	// Relations are the verb labels to correct (undeclared); Retired the
+	// retired ones (the correction says the user can accept them again);
 	// AcceptedRelations the accepted relation keys (distill-relations D-R2a).
 	Relations         []string `json:"relations,omitempty"`
+	Retired           []string `json:"retired,omitempty"`
 	AcceptedRelations []string `json:"accepted_relations,omitempty"`
 }
 
 func (u *UndeclaredTypes) Error() string {
-	if len(u.Relations) > 0 {
-		return "undeclared types: " + joinNames(u.Names) + " (relations: " + joinNames(u.Relations) + ")"
+	msg := "undeclared types: " + joinNames(u.Names)
+	if len(u.Relations) > 0 || len(u.Retired) > 0 {
+		msg += " (relations: " + joinNames(u.Relations) + "; retired: " + joinNames(u.Retired) + ")"
 	}
-	return "undeclared types: " + joinNames(u.Names)
+	return msg
 }
 
 func joinNames(s []string) string {

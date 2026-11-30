@@ -105,7 +105,7 @@ func TestOntologyV5(t *testing.T) {
 			t.Fatalf("the fixture is at v4: %q %v", v, ok)
 		}
 		_ = raw.Close()
-		before, err := graphDigest(ctx, dir) // every preserved field, hashed
+		before, err := graphDigest(ctx, dir, true) // every preserved field, hashed
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -114,7 +114,7 @@ func TestOntologyV5(t *testing.T) {
 			t.Fatalf("reopen: %v", err)
 		}
 		defer func() { _ = d.Close() }()
-		after, err := graphDigest(ctx, dir)
+		after, err := graphDigest(ctx, dir, true)
 		if err != nil || before.digest == "" || before.digest != after.digest {
 			t.Fatalf("the v4 → v5 migration changed preserved data: %v\nbefore %s %v\nafter  %s %v", err, before.digest, before.tables, after.digest, after.tables)
 		}
@@ -182,11 +182,19 @@ func TestOntologyOperatorCopy(t *testing.T) {
 	if err := copyDir(src, clone); err != nil {
 		t.Fatalf("clone: %v", err)
 	}
+	var plantedID string
 	ctx := context.Background()
-	before, err := graphDigest(ctx, clone)
+	// the operator's copy may be v4 (no column) — then the compare drops the
+	// column on both sides and the explicit check below covers the backfill
+	probe, err := graphDigest(ctx, clone, false)
+	if err != nil {
+		t.Fatalf("probe: %v", err)
+	}
+	before, err := graphDigest(ctx, clone, !probe.hadPrecise)
 	if err != nil {
 		t.Fatalf("before: %v", err)
 	}
+	before.hadPrecise = probe.hadPrecise
 	{
 		rd, err := openDriver(clone, 384, true)
 		if err != nil {
@@ -224,7 +232,24 @@ func TestOntologyOperatorCopy(t *testing.T) {
 				t.Logf("stored %s label %q ×%d", kind, name, n)
 			}
 		}
+		// a non-root precise type planted BEFORE the step (the v6 step must
+		// preserve precise types, not rewrite them — G2 P1-6)
+		if prow, err := rd.queryRows(context.Background(), "MATCH (e:Entity) RETURN e.id AS id ORDER BY e.id LIMIT 1", nil); err != nil || len(prow) != 1 {
+			t.Fatalf("an entity to plant on: %v %v", prow, err)
+		} else {
+			plantedID = asString(prow[0]["id"])
+			if err := rd.queryDirect("MATCH (e:Entity {id: '" + plantedID + "'}) SET e.ontology_type = 'editor'"); err != nil {
+				t.Fatal(err)
+			}
+		}
 		_ = rd.Close()
+	}
+	before, err = graphDigest(ctx, clone, false)
+	if err != nil {
+		t.Fatalf("before: %v", err)
+	}
+	if !before.ledgerAbsent && before.units != 0 {
+		t.Fatalf("the v5 shape carries no ledger (units %d)", before.units)
 	}
 	var inventory []string
 	for i := 0; i < 2; i++ {
@@ -289,22 +314,31 @@ func TestOntologyOperatorCopy(t *testing.T) {
 		_ = d.Close()
 		t.Logf("open %d: %d types in the registry (%d legacy)", i+1, len(page.Items), legacy)
 	}
-	after, err := graphDigest(ctx, clone)
+	after, err := graphDigest(ctx, clone, !before.hadPrecise)
 	if err != nil {
 		t.Fatalf("after: %v", err)
 	}
 	if before.digest != after.digest {
 		t.Fatalf("the graph changed across the migration:\nbefore %s\nafter  %s", before.digest, after.digest)
 	}
-	// the one field the migration writes: every entity's precise type = its root
+	// the one field the v5 step writes (a v4 copy): every entity's precise type = its
+	// root; a copy that already HAD precise types keeps them, root or not — the digest
+	// compared them above, and a non-root precise type planted before the step survives
 	d, err := openDriver(clone, 384, true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = d.Close() }()
-	rows, err := d.queryRows(ctx, "MATCH (e:Entity) WHERE e.ontology_type IS NULL OR e.ontology_type <> e.type RETURN count(e) AS n", nil)
-	if err != nil || len(rows) != 1 || asInt64(rows[0]["n"]) != 0 {
-		t.Fatalf("ontology_type must be backfilled from the root everywhere: %v %v", rows, err)
+	if before.hadPrecise {
+		rows, err := d.queryRows(ctx, "MATCH (e:Entity {id: $id}) RETURN e.ontology_type AS ot, e.type AS t", map[string]any{"id": plantedID})
+		if err != nil || len(rows) != 1 || asString(rows[0]["ot"]) != "editor" {
+			t.Fatalf("a non-root precise type survives the v6 step: %v %v", rows, err)
+		}
+	} else {
+		rows, err := d.queryRows(ctx, "MATCH (e:Entity) WHERE e.ontology_type IS NULL OR e.ontology_type <> e.type RETURN count(e) AS n", nil)
+		if err != nil || len(rows) != 1 || asInt64(rows[0]["n"]) != 0 {
+			t.Fatalf("ontology_type must be backfilled from the root everywhere: %v %v", rows, err)
+		}
 	}
 	if after.units != 0 || before.units != 0 {
 		t.Fatalf("the v6 migration fabricates no relationship contribution: before %d after %d", before.units, after.units)
@@ -326,17 +360,17 @@ func TestOntologyOperatorCopy(t *testing.T) {
 		}
 	}
 	rawMut("MATCH (m:Memory) WITH m LIMIT 1 SET m.content = m.content + ' '")
-	mutated, err := graphDigest(ctx, clone)
+	mutated, err := graphDigest(ctx, clone, true)
 	if err != nil || mutated.digest == after.digest {
 		t.Fatalf("one changed field must change the digest: %v", err)
 	}
 	rawMut("CREATE (:Entity {id: 'ent_probe', type: 'other', name: 'probe', normalized_name: 'probe', aliases: ['x', 'y'], confidence: 0.5, mention_count: 1})")
-	listA, err := graphDigest(ctx, clone)
+	listA, err := graphDigest(ctx, clone, true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	rawMut("MATCH (e:Entity {id: 'ent_probe'}) SET e.aliases = ['x y']") // the old encoder wrote both as [x y]
-	listB, err := graphDigest(ctx, clone)
+	listB, err := graphDigest(ctx, clone, true)
 	if err != nil || listA.digest == "" || listA.digest == listB.digest {
 		t.Fatalf("['x','y'] and ['x y'] must hash differently: %v", err)
 	}
@@ -470,12 +504,17 @@ func TestOntologyVersionGuardAndIntermediateShape(t *testing.T) {
 type graphSummary struct {
 	records, entities, relationships, contributions, markers int
 	units                                                    int // relationship contributions (the v6 ledger)
+	hadPrecise, ledgerAbsent                                 bool
 	types                                                    map[domain.OntologyKind]map[string]int
 	digest                                                   string
 	tables                                                   []string
 }
 
-func graphDigest(ctx context.Context, dir string) (graphSummary, error) {
+// graphDigest hashes every preserved field per table; `dropPrecise` excludes
+// Entity.ontology_type (used on BOTH sides when the copy started without the
+// column, so a v4 → v5 compare is like for like — the explicit check covers
+// the backfill separately).
+func graphDigest(ctx context.Context, dir string, dropPrecise bool) (graphSummary, error) {
 	d, err := openDriver(dir, 384, true)
 	if err != nil {
 		return graphSummary{}, err
@@ -534,7 +573,22 @@ func graphDigest(ctx context.Context, dir string) (graphSummary, error) {
 		return s, err
 	}
 	s.records = len(mem)
-	ent, err := hashRows("MATCH (e:Entity) RETURN e AS ent ORDER BY e.id", "ent", []string{"ontology_type"}, nil)
+	// the precise type is hashed when the column exists (v5/v6 copies): the
+	// v6 step must preserve it whatever it is — root or not (G2 P1-6); a v4
+	// copy has no column (probed) and the v5 step backfills it from the root
+	entDrop := []string(nil)
+	if dropPrecise {
+		entDrop = []string{"ontology_type"}
+	}
+	if err := d.queryDirect("MATCH (e:Entity) RETURN e.ontology_type LIMIT 1"); err != nil {
+		if !strings.Contains(err.Error(), "ontology_type") {
+			return s, fmt.Errorf("probe ontology_type: %w", err)
+		}
+		s.hadPrecise = false
+	} else {
+		s.hadPrecise = true
+	}
+	ent, err := hashRows("MATCH (e:Entity) RETURN e AS ent ORDER BY e.id", "ent", entDrop, nil)
 	if err != nil {
 		return s, err
 	}
@@ -564,9 +618,13 @@ func graphDigest(ctx context.Context, dir string) (graphSummary, error) {
 	s.contributions = len(con)
 	meta, err := hashRows("MATCH (m:AlayaMeta) RETURN m AS meta ORDER BY m.key", "meta", nil, func(m map[string]any) bool { return m["key"] == "schema_version" }) // the one intended write
 	// the relationship ledger (v6): counted and hashed — the migration fabricates none
+	// the ledger (v6) — absent on a genuine v5 copy: tolerated as empty
 	units, uerr := hashRows("MATCH (c:RelationshipContribution) RETURN c AS unit ORDER BY c.id", "unit", nil, nil)
 	if uerr != nil {
-		return s, uerr
+		if !strings.Contains(uerr.Error(), "RelationshipContribution") {
+			return s, uerr
+		}
+		s.ledgerAbsent = true
 	}
 	s.units = len(units)
 	if err != nil {

@@ -32,8 +32,13 @@ func contributionID(relID string, c *domain.RelationshipContribution) string {
 	case c.Provenance.ExecutionID != "":
 		return "agent:" + unitHash(relID+"|"+c.Provenance.ExecutionID)
 	default:
-		return "agent:" + unitHash(relID+"|"+c.Provenance.ExecutionID+"|"+c.CreatedAt.Format(time.RFC3339Nano))
+		// no execution: one NON-deduplicated unit per call — a unique id (never the zero time), never a convergence
+		return "agent:" + unitHash(relID+"|call|"+c.CreatedAt.Format(time.RFC3339Nano)+"|"+newID("u"))
 	}
+}
+
+func nondedup(c *domain.RelationshipContribution) bool {
+	return c != nil && c.Provenance.Source != domain.SourceDistiller && c.Provenance.ExecutionID == ""
 }
 
 // observeLocked is the shared edge write: find or create, then record the
@@ -42,6 +47,9 @@ func (f *fakeDriver) observeLocked(rel *domain.Relationship, unit *domain.Relati
 	for _, r := range f.relationships {
 		if r.From == rel.From && r.To == rel.To && r.Type == rel.Type {
 			if unit != nil {
+				if unit.CreatedAt.IsZero() {
+					unit.CreatedAt = now
+				}
 				if unit.ID == "" {
 					unit.ID = contributionID(r.ID, unit)
 				}
@@ -49,8 +57,10 @@ func (f *fakeDriver) observeLocked(rel *domain.Relationship, unit *domain.Relati
 					return *r, false, nil // the same unit again: no write, no convergence
 				}
 			}
-			cp := *r // copy-on-write
-			cp.Confidence = domain.ConvergeConfidence(r.Confidence, domain.DefaultConfidenceAlpha)
+			cp := *r             // copy-on-write
+			if !nondedup(unit) { // a deduplicated unit converges once; a one-off call never does
+				cp.Confidence = domain.ConvergeConfidence(r.Confidence, domain.DefaultConfidenceAlpha)
+			}
 			f.relationships[r.ID] = &cp
 			if unit != nil {
 				if err := f.addContributionLocked(r.ID, unit, now); err != nil {
@@ -109,8 +119,9 @@ func (f *fakeDriver) ConnectObserved(ctx context.Context, req domain.ConnectRequ
 		return domain.Relationship{}, nil, err
 	}
 	rel := domain.Relationship{From: from, To: to, Type: typ.Key, Confidence: domain.BasisConfidence(domain.BasisAgentAssertion), Provenance: host.Provenance()}
-	unit := &domain.RelationshipContribution{Provenance: host.Provenance(), Basis: domain.BasisAgentAssertion, AssertedFrom: from, AssertedTo: to}
-	got, _, err := f.observeLocked(&rel, unit, time.Now().UTC())
+	now := time.Now().UTC()
+	unit := &domain.RelationshipContribution{Provenance: host.Provenance(), Basis: domain.BasisAgentAssertion, AssertedFrom: from, AssertedTo: to, CreatedAt: now}
+	got, _, err := f.observeLocked(&rel, unit, now)
 	if err != nil {
 		f.restoreLocked(snap)
 		return domain.Relationship{}, nil, err

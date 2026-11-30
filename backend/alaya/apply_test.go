@@ -238,6 +238,28 @@ func TestApplyDistillationRollsBackOnTheRealDriver(t *testing.T) {
 	if _, _, found, _ := drv.GetOntologyType(ctx, "entity:editor"); found {
 		t.Fatal("a vote survived the rollback")
 	}
+	if edges, _ := drv.ListRelationships(ctx, 100); len(edges) != 0 {
+		t.Fatalf("no edge survived the rollback: %+v", edges)
+	}
+	if units, _, _ := drv.ListRelationshipContributions(ctx, "rel_any", 100); len(units) != 0 {
+		t.Fatalf("no ledger unit survived the rollback: %+v", units)
+	}
+	// and a SUCCESSFUL batch leaves the edge with its unit (the same driver path)
+	ok, _, _, err := s.prepareDistillation(ctx, "sess-real-ok", extractionFixture(), hostFor("sess-real-ok"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := drv.ApplyDistillation(ctx, ok); err != nil {
+		t.Fatal(err)
+	}
+	edges, _ := drv.ListRelationships(ctx, 100)
+	if len(edges) != 2 {
+		t.Fatalf("two edges: %+v", edges)
+	}
+	units, truncated, _ := drv.ListRelationshipContributions(ctx, edges[0].ID, 100)
+	if len(units) != 1 || truncated || len(units[0].RecordIDs) != 1 {
+		t.Fatalf("one unit with its record: %+v", units)
+	}
 }
 
 // The entity-id formula is pinned by a vector shared with the driver's

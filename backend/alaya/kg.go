@@ -48,6 +48,7 @@ func (s *System) ConnectReporting(ctx context.Context, req domain.ConnectRequest
 			ids = append(ids, id)
 		}
 		out.Relationship = rel
+		out.CommittedIDs = ids
 		return rel, ids, nil
 	})
 	if err != nil {
@@ -57,10 +58,13 @@ func (s *System) ConnectReporting(ctx context.Context, req domain.ConnectRequest
 }
 
 // ConnectResult is what `knowledge_connect` returns: the relationship and
-// the endpoints the call created (empty when both already existed).
+// the endpoints the call created (empty when both already existed). The
+// committed ids ride along for the caller's event — the agent's
+// `AlayaToolInvoked` is emitted by Dispatch (distill-relations D-R2).
 type ConnectResult struct {
 	domain.Relationship
 	CreatedEndpoints []domain.Entity `json:"created_endpoints"`
+	CommittedIDs     []string        `json:"-"`
 }
 
 // FindEntities searches names and aliases by prefix, by the coarse root

@@ -269,10 +269,9 @@ func (s *System) Dispatch(ctx context.Context, tool string, args json.RawMessage
 		}
 		res, err := s.ConnectReporting(ctx, req, host) // the relationship plus the endpoints it created (distill-relations D-R2)
 		if err != nil {
-			return fail(err)
+			return fail(err) // nothing committed: the event carries no ids
 		}
-		rel := res.Relationship
-		affected = []string{rel.ID}
+		affected = res.CommittedIDs // the edge AND the endpoints this call created (G2 P1-5)
 		return marshal(res)
 
 	case ToolFindEntities:

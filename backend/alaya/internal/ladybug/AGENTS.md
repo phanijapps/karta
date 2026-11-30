@@ -21,7 +21,9 @@ extensions, transaction discipline).
   a second legacy table that also survives is folded in — existing keys
   kept, the more recent table's values win — and dropped) →
   `schema.cypher` → the dimension check → v1 → v2 → the indexes →
-  `schema_version = 5`. The rename runs BEFORE any meta read: an empty
+  `schema_version = 6` (v5: the ontology registry; v6: the relationship
+  contribution ledger — `relationship_store.go`; the v6 step has no
+  backfill). The rename runs BEFORE any meta read: an empty
   meta table would bypass the never-a-silent-reindex guard and
   re-distill every session (rename-chitta-khosha G1 P0) —
   `legacy_meta_test.go` locks the order (gated `ALAYA_DRIVER=ladybug`,
