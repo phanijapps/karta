@@ -92,19 +92,20 @@
     <li><a href="#" data-go="12">Knowledge tools</a></li>
     <li><a href="#" data-go="13">Distillation</a></li>
     <li><a href="#" data-go="14">The ontology in practice</a></li>
-    <li><a href="#" data-go="15">Semantic recall</a></li>
-    <li><a href="#" data-go="16">Providers & model catalog</a></li>
-    <li><a href="#" data-go="17">OpenAI-compatible channel</a></li>
-    <li><a href="#" data-go="18">MCP servers</a></li>
-    <li><a href="#" data-go="19">Skills & marketplace</a></li>
-    <li><a href="#" data-go="20">Hooks</a></li>
-    <li><a href="#" data-go="21">Cron scheduler</a></li>
-    <li><a href="#" data-go="22">Settings & desktop shell</a></li>
-    <li><a href="#" data-go="23">CLI & TUI</a></li>
-    <li><a href="#" data-go="24">The control plane</a></li>
-    <li><a href="#" data-go="25">Engine seam & compaction</a></li>
-    <li><a href="#" data-go="26">How we know it works</a></li>
-    <li><a href="#" data-go="27">Honest limits</a></li>
+    <li><a href="#" data-go="15">Relationships &amp; evidence</a></li>
+    <li><a href="#" data-go="16">Semantic recall</a></li>
+    <li><a href="#" data-go="18">Providers & model catalog</a></li>
+    <li><a href="#" data-go="18">OpenAI-compatible channel</a></li>
+    <li><a href="#" data-go="19">MCP servers</a></li>
+    <li><a href="#" data-go="20">Skills & marketplace</a></li>
+    <li><a href="#" data-go="21">Hooks</a></li>
+    <li><a href="#" data-go="22">Cron scheduler</a></li>
+    <li><a href="#" data-go="23">Settings & desktop shell</a></li>
+    <li><a href="#" data-go="24">CLI & TUI</a></li>
+    <li><a href="#" data-go="25">The control plane</a></li>
+    <li><a href="#" data-go="26">Engine seam & compaction</a></li>
+    <li><a href="#" data-go="27">How we know it works</a></li>
+    <li><a href="#" data-go="28">Honest limits</a></li>
   </ul>
 </section>
 
@@ -478,6 +479,39 @@ PATCH /api/knowledge/types/entity:editor
 { "expected_revision": 2, "action": "accept" }</code></pre>
       <p class="small">Caps are visible: 128 accepted / 64 pending. At the accepted cap a candidate is <b>blocked</b> with a persisted <code>accepted_limit</code> row that a later vote does not override — you decide. Refusals are typed 409s: <code>stale_revision</code>, <code>protected_root</code>, <code>live_children</code>, <code>accepted_limit</code>, <code>ancestor_not_accepted</code>, <code>name_collision</code>; a daemon bound beyond loopback without a token answers 403 <code>token_required</code>.</p>
       <div class="when"><b>When it works</b> — the registry is read by the distiller's prompt, <code>knowledge_schema</code>, typed search and the Settings → Advanced "Knowledge types" card (quota, evidence, both decisions). <b>Not yet</b>: relation proposals, rename, traversal (slice 3).</div>
+    </div>
+  </div>
+</section>
+
+<!-- 15b -->
+<section class="slide">
+  <h2>Knowledge relationships — edges with evidence</h2>
+  <p class="sub">Every new edge is typed by the registry, written only between declared entities, and backed by at least one distilled observation. A retry never inflates support; an agent's connect commits in one transaction.</p>
+  <div class="cols">
+    <div>
+<pre><code><span class="c">// the distiller's output — a relationship cites EVIDENCE (original slots) and a basis</span>
+{ "observations": [ { "kind": "fact", "content": "Acme standardised on pnpm", "entities": ["Acme", "pnpm"] } ],
+  "relationships": [
+    { "from": "Acme", "to": "pnpm", "type": "uses", <span class="k">"evidence_observations": [0]</span>, <span class="k">"basis": "stated"</span> } ],
+  "proposed_types": [
+    { "kind": "relation", "name": "hangs_out_with", "definition": "X is often used together with Y.", "parent": "related_to" } ] }
+
+<span class="c">// the evidence, as the inspector shows it (GET /api/knowledge/relationships/rel_…)</span>
+uses · accepted · "X uses Y as a tool or a dependency."
+support 2 sessions · stated ×1, implied ×1 · confidence 0.93 (a corroboration heuristic)
+  distiller · from sess_3f · stated · 1 record: "Acme standardised on pnpm"
+  distiller · from sess_7a · implied · 1 record (historical)</code></pre>
+    </div>
+    <div>
+      <h3>How it works</h3>
+      <ul>
+        <li><b>Typed by the registry</b>: relation types are proposed and voted into the registry like entity types (the third distinct session promotes); a pending type's edges are written under its accepted parent with the requested type recorded; a <b>retired verb is refused</b> until the operator re-accepts it (the correction names it).</li>
+        <li><b>Declared endpoints only</b>: a relationship links two entities of the same extraction — never a stored entity the extraction did not declare (a declared name that is another entity's alias refuses the batch).</li>
+        <li><b>Evidence required</b>: a <code>stated</code>/<code>implied</code> edge must cite an observation of the same extraction that asserts the predicate — co-mention is not evidence; an <code>inferred</code> edge is a candidate, never written.</li>
+        <li><b>A contribution ledger</b>: one unit per edge per session (an agent's: per execution); the identity is checked before any convergence, so retries never inflate support; the confidence is a corroboration heuristic, never a probability.</li>
+        <li><b><code>knowledge_connect</code></b>: accepted verbs only (the refusal lists them), an unresolved id is a dangling reference, a missing endpoint by name is created and reported, all in one transaction.</li>
+      </ul>
+      <div class="when"><b>When it works</b> — the Memory view's Graph pane: a chip per relationship opens the inspector (status, basis mix, support, the evidence records; "evidence not recorded" for edges written before this slice). Frozen governance fixtures prove the rules without a model.</div>
     </div>
   </div>
 </section>
