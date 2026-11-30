@@ -44,6 +44,11 @@ type DistillationRelationship struct {
 	From string
 	To   string
 	Type string
+	// EvidenceSlots are ORIGINAL zero-based slots into the extraction's
+	// observations (distill-relations D-R4); Basis is stated | implied |
+	// inferred.
+	EvidenceSlots []int
+	Basis         string
 }
 
 // ApplyDistillation validates and commits one session's extraction in one
@@ -130,7 +135,8 @@ func (s *System) prepareDistillationLocked(ctx context.Context, session string, 
 	}
 	// 1. the proposals — evaluated with reads only: their votes, new
 	//    pending rows and promotions accumulate into the batch, and the
-	//    report says what each proposed name's dependents carry
+	//    report (kept — it carries every proposal's verdict) says what each
+	//    proposed name's dependents carry (distill-relations D-R2a)
 	report := proposalReport{}
 	registryWrites, _, err := s.applyProposalsLocked(ctx, drv, session, host, x.ProposedTypes, report)
 	if err != nil {
@@ -165,8 +171,33 @@ func (s *System) prepareDistillationLocked(ctx context.Context, session string, 
 		}
 		undeclared = append(undeclared, name)
 	}
-	if len(undeclared) > 0 {
-		return batch, nil, nil, &domain.UndeclaredTypes{Names: undeclared, Accepted: accepted}
+	// 2b. the verbs — the KINDED preflight collects both label sets before
+	//     anything returns (distill-relations D-R2a): an accepted relation
+	//     type, or a pending one with its matching proposal in THIS
+	//     extraction (used under its accepted parent), is usable; a retired
+	//     key never falls back; undeclared and retired go to the correction
+	//     together with the entity labels.
+	verdicts := map[string]relVerdict{} // by the raw verb
+	var badVerbs []string
+	for _, r := range x.Relationships {
+		if _, done := verdicts[r.Type]; done {
+			continue
+		}
+		if !validRelType(r.Type) {
+			continue // malformed: skipped and reported in the loop below, never a correction label
+		}
+		v, ok, err := s.relationVerdictLocked(ctx, drv, r.Type, report)
+		if err != nil {
+			return batch, nil, nil, err
+		}
+		if !ok {
+			badVerbs = append(badVerbs, r.Type)
+			continue
+		}
+		verdicts[r.Type] = v
+	}
+	if len(undeclared) > 0 || len(badVerbs) > 0 {
+		return batch, nil, nil, &domain.UndeclaredTypes{Names: undeclared, Accepted: accepted, Relations: badVerbs, AcceptedRelations: s.acceptedKeysLocked(ctx, drv, domain.KindRelation)}
 	}
 	// an omitted entity that already exists keeps its row — but nothing in
 	// this batch may link TO it: its id is known here, dropped from every
@@ -195,6 +226,7 @@ func (s *System) prepareDistillationLocked(ctx context.Context, session string, 
 		if ex, found, err := drv.ResolveEntity(ctx, e.Name); err != nil {
 			return batch, nil, nil, err
 		} else if found && omittedIDs[ex.ID] {
+			omitted[e.Name] = true // an omitted entity under another spelling: its relationships are "omitted" too
 			report["entity "+e.Name] = proposalOutcome{Refusal: "skipped: it names an entity omitted from this batch"}
 			continue
 		}
@@ -241,32 +273,55 @@ func (s *System) prepareDistillationLocked(ctx context.Context, session string, 
 			batch.Observations = append(batch.Observations, *op)
 		}
 	}
-	// 5. the relationships: endpoints by name against the store or the overlay
+	// 5. the relationships (distill-relations D-R3, D-R4, D-R5): endpoints
+	//    against a batch-local DECLARATION index — never the store; evidence
+	//    by original slot; one contribution unit per edge per session.
+	index, err := s.declarationIndex(ctx, drv, x.Entities, omitted, batch.Entities, pending)
+	if err != nil {
+		return batch, nil, nil, err
+	}
 	for _, r := range x.Relationships {
-		from, err := s.endpointID(ctx, drv, r.From, pending)
-		if err != nil {
-			return batch, nil, nil, err
-		}
-		to, err := s.endpointID(ctx, drv, r.To, pending)
-		if err != nil {
-			return batch, nil, nil, err
-		}
+		key := "relationship " + r.From + "->" + r.To + " (" + r.Type + ")"
 		switch {
-		case omitted[r.From] || omitted[r.To] || omittedIDs[from] || omittedIDs[to]: // by the declared name or by the resolved id (an alias, an id)
-			report["relationship "+r.From+"->"+r.To+" ("+r.Type+")"] = proposalOutcome{Refusal: "skipped: an endpoint is omitted from this batch (its proposed type was refused with no accepted ancestor)"}
+		case omitted[r.From] || omitted[r.To]:
+			report[key] = proposalOutcome{Refusal: "skipped: an endpoint is omitted from this batch (its proposed type was refused with no accepted ancestor)"}
+			continue
 		case !validRelType(r.Type):
-			report["relationship "+r.From+"->"+r.To+" ("+r.Type+")"] = proposalOutcome{Refusal: "skipped: " + r.Type + " is not a snake_case verb"}
-		case from == "" || to == "":
-			report["relationship "+r.From+"->"+r.To+" ("+r.Type+")"] = proposalOutcome{Refusal: "skipped: an endpoint is not a declared entity of this extraction"}
+			report[key] = proposalOutcome{Refusal: "skipped: " + r.Type + " is not a snake_case verb"}
+			continue
+		}
+		from, okF := index[r.From]
+		to, okT := index[r.To]
+		switch {
+		case !okF || !okT:
+			report[key] = proposalOutcome{Refusal: "skipped: an endpoint is not a declared entity of this extraction"}
+			continue
 		case from == to:
-			report["relationship "+r.From+"->"+r.To+" ("+r.Type+")"] = proposalOutcome{Refusal: "skipped: both endpoints are the same entity"}
-		default:
-			batch.Relationships = append(batch.Relationships, domain.Relationship{From: from, To: to, Type: r.Type,
-				Confidence: baseConfidence, Provenance: host.Provenance(), CreatedAt: now})
+			report[key] = proposalOutcome{Refusal: "skipped: both endpoints are the same entity"}
+			continue
+		}
+		if r.Basis == domain.BasisInferred {
+			report[key] = proposalOutcome{Notes: []string{"candidate: inferred, not written"}}
+			continue
+		}
+		recordIDs, dropped := s.evidenceRecords(r.EvidenceSlots, results)
+		if len(recordIDs) == 0 {
+			report[key] = proposalOutcome{Refusal: "skipped: unsupported — no evidence observation of this extraction cites the predicate" + dropped}
+			continue
+		}
+		v := verdicts[r.Type]
+		batch.Relationships = append(batch.Relationships, domain.Relationship{From: from, To: to, Type: v.effective.Key,
+			Confidence: domain.BasisConfidence(r.Basis), Provenance: host.Provenance(), CreatedAt: now})
+		batch.Contributions = append(batch.Contributions, domain.RelationshipContribution{Provenance: host.Provenance(),
+			RecordIDs: recordIDs, Basis: r.Basis, RequestedType: v.requested, AssertedFrom: from, AssertedTo: to, CreatedAt: now})
+		if v.requested != "" {
+			report[key] = proposalOutcome{Notes: []string{"recorded under " + v.effective.Key + " (requested " + v.requested + ")"}}
 		}
 	}
 	for name := range omitted {
-		report["entity "+name] = proposalOutcome{Refusal: "omitted: its proposed type was refused with no accepted ancestor"}
+		if _, exists := report["entity "+name]; !exists { // an alias spelling keeps its "skipped" line
+			report["entity "+name] = proposalOutcome{Refusal: "omitted: its proposed type was refused with no accepted ancestor"}
+		}
 	}
 	return batch, results, report, nil
 }
@@ -299,38 +354,6 @@ func (s *System) proposalAccount(x DistillationExtraction, report proposalReport
 		rest = append(rest, fmt.Sprintf("proposed_types: %d dropped (the cap is %d per session)", n, domain.MaxProposalsPerSession))
 	}
 	return append(lines, rest...)
-}
-
-// validateObservation is Remember's validation (one observation).
-func (s *System) validateObservation(o domain.Observation, host domain.AlayaHostContext) (preparedObservation, error) {
-	if !o.Kind.Valid() {
-		return preparedObservation{}, domain.NewAlayaError(domain.ErrInvalidInput, "unknown kind %q", o.Kind)
-	}
-	if strings.TrimSpace(o.Content) == "" {
-		return preparedObservation{}, domain.NewAlayaError(domain.ErrInvalidInput, "observation content must not be empty")
-	}
-	conf := baseConfidence
-	if o.Confidence != nil {
-		conf = domain.Clamp01(*o.Confidence)
-	}
-	subject := o.Subject
-	if subject == "" {
-		subject = defaultSubject
-	}
-	norm := textutil.NormalizeText(o.Content)
-	return preparedObservation{obs: o, subject: subject, conf: conf, norm: norm,
-		identity: domain.ContributionIdentity(host.Source, host.SessionID, host.ExecutionID, host.MessageSeq, subject, o.Kind, norm)}, nil
-}
-
-func (s *System) endpointID(ctx context.Context, drv driver, name string, pending map[string]string) (string, error) {
-	e, found, err := drv.ResolveEntity(ctx, name)
-	if err != nil {
-		return "", err
-	}
-	if found {
-		return e.ID, nil
-	}
-	return pending[textutil.NormalizeText(name)], nil
 }
 
 // acceptedKeysLocked lists the accepted keys of a kind (the refusal's
@@ -444,4 +467,25 @@ func (s *System) cappedProposals(report proposalReport) int {
 		}
 	}
 	return n
+}
+
+// validateObservation is Remember's validation (one observation).
+func (s *System) validateObservation(o domain.Observation, host domain.AlayaHostContext) (preparedObservation, error) {
+	if !o.Kind.Valid() {
+		return preparedObservation{}, domain.NewAlayaError(domain.ErrInvalidInput, "unknown kind %q", o.Kind)
+	}
+	if strings.TrimSpace(o.Content) == "" {
+		return preparedObservation{}, domain.NewAlayaError(domain.ErrInvalidInput, "observation content must not be empty")
+	}
+	conf := baseConfidence
+	if o.Confidence != nil {
+		conf = domain.Clamp01(*o.Confidence)
+	}
+	subject := o.Subject
+	if subject == "" {
+		subject = defaultSubject
+	}
+	norm := textutil.NormalizeText(o.Content)
+	return preparedObservation{obs: o, subject: subject, conf: conf, norm: norm,
+		identity: domain.ContributionIdentity(host.Source, host.SessionID, host.ExecutionID, host.MessageSeq, subject, o.Kind, norm)}, nil
 }

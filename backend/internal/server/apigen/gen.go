@@ -1101,6 +1101,51 @@ func (e RegistryLoadErrorKind) Valid() bool {
 	}
 }
 
+// Defines values for RelationshipContributionBasis.
+const (
+	AgentAssertion RelationshipContributionBasis = "agent_assertion"
+	Implied        RelationshipContributionBasis = "implied"
+	Stated         RelationshipContributionBasis = "stated"
+)
+
+// Valid indicates whether the value is a known member of the RelationshipContributionBasis enum.
+func (e RelationshipContributionBasis) Valid() bool {
+	switch e {
+	case AgentAssertion:
+		return true
+	case Implied:
+		return true
+	case Stated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RelationshipTypeStatus.
+const (
+	RelationshipTypeStatusAccepted     RelationshipTypeStatus = "accepted"
+	RelationshipTypeStatusProposed     RelationshipTypeStatus = "proposed"
+	RelationshipTypeStatusRetired      RelationshipTypeStatus = "retired"
+	RelationshipTypeStatusUnregistered RelationshipTypeStatus = "unregistered"
+)
+
+// Valid indicates whether the value is a known member of the RelationshipTypeStatus enum.
+func (e RelationshipTypeStatus) Valid() bool {
+	switch e {
+	case RelationshipTypeStatusAccepted:
+		return true
+	case RelationshipTypeStatusProposed:
+		return true
+	case RelationshipTypeStatusRetired:
+		return true
+	case RelationshipTypeStatusUnregistered:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReplayDoneType.
 const (
 	ReplayDoneTypeReplayDone ReplayDoneType = "replay_done"
@@ -2795,14 +2840,63 @@ type RegistryLoadErrorKind string
 
 // Relationship defines model for Relationship.
 type Relationship struct {
-	Confidence float64          `json:"confidence"`
-	CreatedAt  time.Time        `json:"created_at"`
-	From       string           `json:"from"`
+	// Basis Counts by basis over the contributions; `unrecorded` for a legacy edge with none.
+	Basis map[string]int `json:"basis"`
+
+	// Confidence A corroboration heuristic: initial by basis, converged once per contribution unit — never a probability.
+	Confidence       float64          `json:"confidence"`
+	CreatedAt        time.Time        `json:"created_at"`
+	FirstSupportedAt time.Time        `json:"first_supported_at"`
+	From             string           `json:"from"`
+	Id               string           `json:"id"`
+	LastSupportedAt  time.Time        `json:"last_supported_at"`
+	Provenance       MemoryProvenance `json:"provenance"`
+
+	// Support Distinct non-empty sessions over the contributions and the creating provenance.
+	Support int    `json:"support"`
+	To      string `json:"to"`
+
+	// Type The stored verb — a registry relation key for every new write; a legacy label is grandfathered on reads.
+	Type string `json:"type"`
+
+	// TypeStatus How the stored verb stands in the registry — by the stored key regardless of status.
+	TypeStatus RelationshipTypeStatus `json:"type_status"`
+}
+
+// RelationshipContribution defines model for RelationshipContribution.
+type RelationshipContribution struct {
+	AssertedFrom string                        `json:"asserted_from"`
+	AssertedTo   string                        `json:"asserted_to"`
+	Basis        RelationshipContributionBasis `json:"basis"`
+	CreatedAt    time.Time                     `json:"created_at"`
+
+	// Id distiller: + hash(edge, session) or agent: + hash(edge, execution).
 	Id         string           `json:"id"`
 	Provenance MemoryProvenance `json:"provenance"`
-	To         string           `json:"to"`
-	Type       string           `json:"type"`
+	RecordIds  []string         `json:"record_ids"`
+
+	// Records The supporting records hydrated — the first 50 distinct ids of the page; superseded ones are historical.
+	Records *[]MemoryRecord `json:"records,omitempty"`
+
+	// RequestedType The pending relation type the extraction asked for, when the edge was written under its accepted parent.
+	RequestedType *string `json:"requested_type,omitempty"`
 }
+
+// RelationshipContributionBasis defines model for RelationshipContribution.Basis.
+type RelationshipContributionBasis string
+
+// RelationshipDetail defines model for RelationshipDetail.
+type RelationshipDetail struct {
+	Contributions []RelationshipContribution `json:"contributions"`
+	Relationship  Relationship               `json:"relationship"`
+	Truncated     bool                       `json:"truncated"`
+
+	// TypeDefinition The relation type's definition; empty when `unregistered`.
+	TypeDefinition string `json:"type_definition"`
+}
+
+// RelationshipTypeStatus How the stored verb stands in the registry — by the stored key regardless of status.
+type RelationshipTypeStatus string
 
 // ReplayDone defines model for ReplayDone.
 type ReplayDone struct {
@@ -3377,6 +3471,9 @@ type MemoryRecordId = string
 // ProviderName defines model for ProviderName.
 type ProviderName = Id
 
+// RelationshipId defines model for RelationshipId.
+type RelationshipId = string
+
 // SessionId defines model for SessionId.
 type SessionId = Id
 
@@ -3448,6 +3545,12 @@ type SearchKnowledgeEntitiesParams struct {
 // GetKnowledgeEntityParams defines parameters for GetKnowledgeEntity.
 type GetKnowledgeEntityParams struct {
 	Depth *int `form:"depth,omitempty" json:"depth,omitempty"`
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetKnowledgeRelationshipParams defines parameters for GetKnowledgeRelationship.
+type GetKnowledgeRelationshipParams struct {
+	// Limit Contributions per page, 1–100 (default 20).
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
@@ -3742,6 +3845,9 @@ type ServerInterface interface {
 	// GetKnowledgeEntity One entity with its records and neighbourhood (the dossier)
 	// (GET /api/knowledge/entities/{id})
 	GetKnowledgeEntity(w http.ResponseWriter, r *http.Request, id EntityId, params GetKnowledgeEntityParams)
+	// GetKnowledgeRelationship One relationship with its evidence (the contributions)
+	// (GET /api/knowledge/relationships/{id})
+	GetKnowledgeRelationship(w http.ResponseWriter, r *http.Request, id RelationshipId, params GetKnowledgeRelationshipParams)
 	// ListKnowledgeTypes The ontology registry — its types with definitions, parents, status, support and usage
 	// (GET /api/knowledge/types)
 	ListKnowledgeTypes(w http.ResponseWriter, r *http.Request, params ListKnowledgeTypesParams)
@@ -3979,6 +4085,12 @@ func (_ Unimplemented) SearchKnowledgeEntities(w http.ResponseWriter, r *http.Re
 // GetKnowledgeEntity One entity with its records and neighbourhood (the dossier)
 // (GET /api/knowledge/entities/{id})
 func (_ Unimplemented) GetKnowledgeEntity(w http.ResponseWriter, r *http.Request, id EntityId, params GetKnowledgeEntityParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetKnowledgeRelationship One relationship with its evidence (the contributions)
+// (GET /api/knowledge/relationships/{id})
+func (_ Unimplemented) GetKnowledgeRelationship(w http.ResponseWriter, r *http.Request, id RelationshipId, params GetKnowledgeRelationshipParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4654,6 +4766,48 @@ func (siw *ServerInterfaceWrapper) GetKnowledgeEntity(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetKnowledgeEntity(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetKnowledgeRelationship operation middleware
+func (siw *ServerInterfaceWrapper) GetKnowledgeRelationship(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id RelationshipId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetKnowledgeRelationshipParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetKnowledgeRelationship(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6018,6 +6172,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/knowledge/entities/{id}", wrapper.GetKnowledgeEntity)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/knowledge/relationships/{id}", wrapper.GetKnowledgeRelationship)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/admin/shutdown", wrapper.ShutdownDaemon)

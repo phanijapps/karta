@@ -81,7 +81,19 @@ func (f *fakeDriver) ApplyDistillation(ctx context.Context, b domain.Distillatio
 				return domain.DistillationOutcome{}, domain.NewAlayaError(domain.ErrInvalidInput, "relationship endpoint %s does not exist", end)
 			}
 		}
-		rel, err := f.connectRelationshipLocked(ctx, &b.Relationships[i], now)
+		// the live registry wins: the effective verb must be accepted NOW (after this batch's promotions)
+		if _, found, err := f.resolveOntologyTypeLocked(domain.KindRelation, b.Relationships[i].Type); err != nil {
+			restore()
+			return domain.DistillationOutcome{}, err
+		} else if !found {
+			restore()
+			return domain.DistillationOutcome{}, domain.NewAlayaError(domain.ErrInvalidInput, "relation type %q is no longer accepted", b.Relationships[i].Type)
+		}
+		var unit *domain.RelationshipContribution
+		if i < len(b.Contributions) {
+			unit = &b.Contributions[i]
+		}
+		rel, err := f.connectRelationshipLocked(ctx, &b.Relationships[i], unit, now)
 		if err != nil {
 			restore()
 			return domain.DistillationOutcome{}, err
@@ -106,7 +118,7 @@ func (f *fakeDriver) ApplyDistillation(ctx context.Context, b domain.Distillatio
 }
 
 type fakeSnapshot struct {
-	records, contributions, entities, relationships, embeddings, proposals, types, byName, markers map[string]any
+	records, contributions, entities, relationships, embeddings, proposals, types, byName, markers, relContribs map[string]any
 }
 
 func (f *fakeDriver) snapshotLocked() fakeSnapshot {
@@ -121,6 +133,7 @@ func (f *fakeDriver) snapshotLocked() fakeSnapshot {
 		records: copyRec(f.records), contributions: copyContrib(f.contributions), entities: copyEnt(f.entities),
 		relationships: copyRel(f.relationships), embeddings: copyEmb(f.embeddings), markers: copyMarkers(f.markers),
 		byName: copyStr(f.byNormalName), proposals: toAny(f.ontologyLocked().proposals), types: copyTypes(f.ontologyLocked().types),
+		relContribs: copyRelContrib(f.relContribs),
 	}
 }
 
@@ -204,6 +217,10 @@ func (f *fakeDriver) restoreLocked(s fakeSnapshot) {
 	f.relationships = map[string]*domain.Relationship{}
 	for k, v := range s.relationships {
 		f.relationships[k] = v.(*domain.Relationship)
+	}
+	f.relContribs = map[string]*domain.RelationshipContribution{}
+	for k, v := range s.relContribs {
+		f.relContribs[k] = v.(*domain.RelationshipContribution)
 	}
 	f.embeddings = map[string][]float64{}
 	for k, v := range s.embeddings {
@@ -299,20 +316,11 @@ func (f *fakeDriver) applyObservationLocked(ctx context.Context, op *domain.Obse
 }
 
 // connectRelationshipLocked is the service's Connect for a transaction body.
-func (f *fakeDriver) connectRelationshipLocked(ctx context.Context, rel *domain.Relationship, now time.Time) (domain.Relationship, error) {
-	for _, r := range f.relationships {
-		if r.From == rel.From && r.To == rel.To && r.Type == rel.Type {
-			cp := *r // copy-on-write
-			cp.Confidence = domain.ConvergeConfidence(r.Confidence, domain.DefaultConfidenceAlpha)
-			f.relationships[r.ID] = &cp
-			return cp, nil
-		}
-	}
-	rel.ID = newRelID(rel.From, rel.To, rel.Type)
-	rel.CreatedAt = now
-	cp := *rel
-	f.relationships[rel.ID] = &cp
-	return cp, nil
+// connectRelationshipLocked writes the batch's edge with its unit through
+// the shared observe (identity checked before convergence).
+func (f *fakeDriver) connectRelationshipLocked(ctx context.Context, rel *domain.Relationship, unit *domain.RelationshipContribution, now time.Time) (domain.Relationship, error) {
+	got, _, err := f.observeLocked(rel, unit, now)
+	return got, err
 }
 
 func newRelID(from, to, typ string) string { return newID("rel") }

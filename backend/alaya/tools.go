@@ -267,12 +267,13 @@ func (s *System) Dispatch(ctx context.Context, tool string, args json.RawMessage
 		if err := domain.DecodeAlayaWrite(args, &req); err != nil {
 			return fail(err)
 		}
-		rel, err := s.Connect(ctx, req, host)
+		res, err := s.ConnectReporting(ctx, req, host) // the relationship plus the endpoints it created (distill-relations D-R2)
 		if err != nil {
 			return fail(err)
 		}
+		rel := res.Relationship
 		affected = []string{rel.ID}
-		return marshal(rel)
+		return marshal(res)
 
 	case ToolFindEntities:
 		var req domain.EntitySearchRequest

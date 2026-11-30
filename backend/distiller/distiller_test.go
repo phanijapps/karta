@@ -87,7 +87,7 @@ func sampleExtraction() string {
     {"name": "user", "type": "person"}
   ],
   "relationships": [
-    {"from": "user", "to": "pnpm", "type": "uses"}
+    {"from": "user", "to": "pnpm", "type": "uses", "evidence_observations": [1], "basis": "stated"}
   ],
   "proposed_types": []
 }`
@@ -264,7 +264,7 @@ func TestUndeclaredTypeGetsOneCorrection(t *testing.T) {
 	if len(llm.prompts) != 2 {
 		t.Fatalf("two completions: %d", len(llm.prompts))
 	}
-	if !strings.Contains(llm.prompts[1], "CORRECTION:") || !strings.Contains(llm.prompts[1], "human_being") || !strings.Contains(llm.prompts[1], "accepted types instead (") {
+	if !strings.Contains(llm.prompts[1], "CORRECTION:") || !strings.Contains(llm.prompts[1], "human_being") || !strings.Contains(llm.prompts[1], "accepted entity types instead (") {
 		t.Fatalf("the correction names the labels and the choices: %q", llm.prompts[1][:200])
 	}
 	markers, _ := sys.DistillationMarkers(context.Background())

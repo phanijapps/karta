@@ -33,7 +33,7 @@ func TestOntologyV5(t *testing.T) {
 			t.Fatalf("open: %v", err)
 		}
 		defer func() { _ = d.Close() }()
-		if v, ok, _ := d.meta("schema_version"); !ok || v != "5" {
+		if v, ok, _ := d.meta("schema_version"); !ok || v != "6" {
 			t.Fatalf("version = %q ok=%v (want 5)", v, ok)
 		}
 		page, err := d.ListOntologyTypes(ctx, "", "", 100, "")
@@ -264,7 +264,7 @@ func TestOntologyOperatorCopy(t *testing.T) {
 		if len(page.Items) != want {
 			t.Fatalf("registry = %d (want %d = %d roots + %d legacy)", len(page.Items), want, len(ontologyRoots), want-len(ontologyRoots))
 		}
-		if v, _, _ := d.meta("schema_version"); v != "5" {
+		if v, _, _ := d.meta("schema_version"); v != "6" {
 			t.Fatalf("version = %q", v)
 		}
 		_ = d.Close()

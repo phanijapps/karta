@@ -274,9 +274,20 @@ func (d *Distiller) failAttempt(ctx context.Context, sess Session, attempts int,
 
 // correctionInstruction is the second completion's instruction: what
 // was wrong and what is allowed — the transcript follows it.
+// correctionInstruction names BOTH label sets (distill-relations D-R2a):
+// the entity types and the verbs that are not accepted — a retired verb
+// says so ("the user can accept it again") — with the accepted choices.
 func correctionInstruction(u *domain.UndeclaredTypes) string {
-	return "CORRECTION: your previous extraction used types that are not in the ontology: " +
-		strings.Join(u.Names, ", ") + ". Use one of the accepted types instead (" + strings.Join(u.Accepted, ", ") +
-		"), or propose the type in proposed_types with a definition and an accepted parent, and use that proposed name consistently. " +
-		"Return the COMPLETE corrected JSON object for the transcript below."
+	b := strings.Builder{}
+	b.WriteString("CORRECTION: your previous extraction used types that are not in the ontology.")
+	if len(u.Names) > 0 {
+		b.WriteString(" Entity types: " + strings.Join(u.Names, ", ") + ". Use one of the accepted entity types instead (" + strings.Join(u.Accepted, ", ") +
+			"), or propose the type in proposed_types with a definition and an accepted parent, and use that proposed name consistently.")
+	}
+	if len(u.Relations) > 0 {
+		b.WriteString(" Relation types (verbs): " + strings.Join(u.Relations, ", ") + ". Use one of the accepted relation types instead (" + strings.Join(u.AcceptedRelations, ", ") +
+			") or propose it in proposed_types with kind \"relation\", a definition and an accepted relation parent; a RETIRED verb is refused until the user accepts it again — drop or retype the relationship.")
+	}
+	b.WriteString(" Return the COMPLETE corrected JSON object for the transcript below.")
+	return b.String()
 }

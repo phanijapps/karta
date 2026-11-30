@@ -105,3 +105,25 @@ CREATE NODE TABLE IF NOT EXISTS TypeProposal(
   agent_id STRING,
   created_at TIMESTAMP
 );
+
+-- The relationship contribution ledger (distill-relations D-R5, schema
+-- v6): one corroboration of an edge — who, from which session or
+-- execution, on which records, on what basis. Append-only. There is no
+-- secondary index in this engine: the lookup is the bounded scan
+-- `MATCH (c:RelationshipContribution {rel_id: $id}) … ORDER BY created_at DESC, id LIMIT n+1`.
+-- A contribution is created only through `MATCH ()-[r:Relates {id}]->()
+-- CREATE (c …)` — a missing edge is a silent no-op the read-back detects.
+CREATE NODE TABLE IF NOT EXISTS RelationshipContribution(
+  id STRING PRIMARY KEY,
+  rel_id STRING,
+  source STRING,
+  session_id STRING,
+  execution_id STRING,
+  agent_id STRING,
+  record_ids STRING[],
+  basis STRING,
+  requested_type STRING,
+  asserted_from STRING,
+  asserted_to STRING,
+  created_at TIMESTAMP
+);

@@ -27,7 +27,15 @@ type extraction struct {
 		From string `json:"from"`
 		To   string `json:"to"`
 		Type string `json:"type"`
+		// EvidenceObservations are ORIGINAL zero-based slots into the
+		// model's observations array; Basis is stated | implied | inferred
+		// (distill-relations D-R4).
+		EvidenceObservations []int  `json:"evidence_observations"`
+		Basis                string `json:"basis"`
 	} `json:"relationships"`
+	// slotMap is the parser's record: original slot → the compacted index
+	// in Observations, or -1 for a capped or invalid entry (unusable).
+	slotMap []int
 	// ProposedTypes is the fourth array (an omitted array reads as empty).
 	ProposedTypes []alaya.ProposedType `json:"proposed_types"`
 }
@@ -41,7 +49,15 @@ func (x *extraction) toExtraction(sess Session) alaya.DistillationExtraction {
 		out.Entities = append(out.Entities, alaya.DistillationEntity{Name: e.Name, Type: e.Type, Aliases: e.Aliases})
 	}
 	for _, r := range x.Relationships {
-		out.Relationships = append(out.Relationships, alaya.DistillationRelationship{From: r.From, To: r.To, Type: r.Type})
+		rel := alaya.DistillationRelationship{From: r.From, To: r.To, Type: r.Type, Basis: r.Basis}
+		for _, slot := range r.EvidenceObservations { // remap ORIGINAL slots to the compacted ones; unusable → -1
+			if slot >= 0 && slot < len(x.slotMap) {
+				rel.EvidenceSlots = append(rel.EvidenceSlots, x.slotMap[slot])
+			} else {
+				rel.EvidenceSlots = append(rel.EvidenceSlots, -1)
+			}
+		}
+		out.Relationships = append(out.Relationships, rel)
 	}
 	return out
 }
@@ -65,25 +81,31 @@ func (d *Distiller) extract(ctx context.Context, settings Settings, prompt, inpu
 	if err := json.Unmarshal([]byte(jsonStr), &out); err != nil {
 		return nil, fmt.Errorf("parse: %w", err)
 	}
-	if len(out.Observations) > 20 {
-		out.Observations = out.Observations[:20]
-	}
-	valid := out.Observations[:0]
+	// Observations are capped and compacted, but the ORIGINAL slots survive
+	// in slotMap (distill-relations G1 #1): a relationship citing slot 2
+	// still names the model's third observation after an invalid first one
+	// is dropped; capped and invalid slots read as unusable (-1).
+	obs := out.Observations
+	out.Observations = nil
+	out.slotMap = make([]int, len(obs))
 	dropped := 0
-	for _, o := range out.Observations {
-		if !o.Kind.Valid() || strings.TrimSpace(o.Content) == "" {
-			dropped++
+	for i, o := range obs {
+		if i >= 20 || !o.Kind.Valid() || strings.TrimSpace(o.Content) == "" {
+			out.slotMap[i] = -1
+			if i < 20 {
+				dropped++
+			}
 			continue
 		}
 		if len(o.Tags) > 8 {
 			o.Tags = o.Tags[:8]
 		}
-		valid = append(valid, o)
+		out.slotMap[i] = len(out.Observations)
+		out.Observations = append(out.Observations, o)
 	}
-	if len(out.Observations) > 0 && dropped*2 > len(out.Observations) {
-		return nil, fmt.Errorf("extraction invalid: %d/%d observations failed schema validation", dropped, len(out.Observations))
+	if len(obs) > 0 && dropped*2 > len(obs) {
+		return nil, fmt.Errorf("extraction invalid: %d/%d observations failed schema validation", dropped, len(obs))
 	}
-	out.Observations = valid
 	if len(out.Entities) > 20 {
 		out.Entities = out.Entities[:20]
 	}

@@ -36,7 +36,7 @@ import (
 var schemaFS embed.FS
 
 // schemaVersion bumps when schema.cypher changes shape.
-const schemaVersion = "5"
+const schemaVersion = "6"
 
 // embeddingDimKey is the meta key recording the embedding dimension at
 // creation (dimension mismatch on open = typed unavailable error).
@@ -257,6 +257,10 @@ func (d *Driver) initSchema(embeddingDim int) error {
 			return err
 		}
 	}
+	// The relationship contribution ledger (v6): the table comes from
+	// schema.cypher (IF NOT EXISTS — proven idempotent) and the step has no
+	// backfill — legacy edges gain NO fabricated evidence (distill-relations
+	// D-R10); the marker is stamped at the end of initSchema.
 	if err := d.queryDirect(`CALL CREATE_FTS_INDEX('Memory', 'mem_fts', ['normalized_content'], stemmer := 'porter')`); err != nil {
 		if !strings.Contains(err.Error(), "already exists") {
 			return domain.NewAlayaError(domain.ErrUnavailable, "create FTS index: %v", err)

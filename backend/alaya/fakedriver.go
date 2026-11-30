@@ -22,6 +22,7 @@ type fakeDriver struct {
 	entities      map[string]*domain.Entity
 	byNormalName  map[string]string // normalized name/alias -> entity id
 	relationships map[string]*domain.Relationship
+	relContribs   map[string]*domain.RelationshipContribution // the evidence ledger (distill-relations)
 	embeddings    map[string][]float64
 	failNextWrite bool   // test injection: next composite write fails
 	failAt        string // test injection: ApplyDistillation fails at this step
@@ -43,6 +44,7 @@ func newFakeDriver() *fakeDriver {
 		entities:      map[string]*domain.Entity{},
 		byNormalName:  map[string]string{},
 		relationships: map[string]*domain.Relationship{},
+		relContribs:   map[string]*domain.RelationshipContribution{},
 		embeddings:    map[string][]float64{},
 	}
 }

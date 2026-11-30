@@ -34,7 +34,7 @@ func extractionFixture() DistillationExtraction {
 			{Kind: domain.MemoryKindFact, Content: "Alice uses Neovim at Acme", Confidence: f64(0.9), Entities: []string{"Neovim", "Acme"}},
 			{Kind: domain.MemoryKindPreference, Content: "Prefers modal editing", Confidence: f64(0.8)},
 		},
-		Relationships: []DistillationRelationship{{From: "Alice", To: "Neovim", Type: "uses"}, {From: "Alice", To: "Acme", Type: "member_of"}},
+		Relationships: []DistillationRelationship{{From: "Alice", To: "Neovim", Type: "uses", EvidenceSlots: []int{0}, Basis: domain.BasisStated}, {From: "Alice", To: "Acme", Type: "member_of", EvidenceSlots: []int{0}, Basis: domain.BasisStated}},
 	}
 }
 
@@ -215,7 +215,7 @@ func TestApplyDistillationRollsBackOnTheRealDriver(t *testing.T) {
 	s := newTestSystem(t)
 	ctx := context.Background()
 	x := extractionFixture()
-	x.Relationships = append(x.Relationships, DistillationRelationship{From: "Alice", To: "ent_does_not_exist", Type: "uses"})
+	x.Relationships = append(x.Relationships, DistillationRelationship{From: "Alice", To: "ent_does_not_exist", Type: "uses", EvidenceSlots: []int{0}, Basis: domain.BasisStated})
 	batch, _, _, err := s.prepareDistillation(ctx, "sess-real", x, hostFor("sess-real"))
 	if err != nil {
 		t.Fatalf("prepare: %v", err)
@@ -313,7 +313,9 @@ func TestThirdVoteAssignsThePromotedType(t *testing.T) {
 		t.Fatalf("usage counts every entity on the type: %+v", ty)
 	}
 	// the precise type survives the neighborhood projection (G2b P2-1) — on both drivers
-	if _, err := s.ApplyDistillation(ctx, "sess-rel", DistillationExtraction{Relationships: []DistillationRelationship{{From: "Emacs", To: "Neovim", Type: "uses"}}}, hostFor("sess-rel")); err != nil {
+	if _, err := s.ApplyDistillation(ctx, "sess-rel", DistillationExtraction{Entities: []DistillationEntity{{Name: "Emacs", Type: "editor"}, {Name: "Neovim", Type: "editor"}},
+		Observations:  []domain.Observation{{Kind: domain.MemoryKindFact, Content: "Emacs borrows Neovim's config"}},
+		Relationships: []DistillationRelationship{{From: "Emacs", To: "Neovim", Type: "uses", EvidenceSlots: []int{0}, Basis: domain.BasisStated}}}, hostFor("sess-rel")); err != nil {
 		t.Fatal(err)
 	}
 	emacs, _, _ := s.storeSnapshot().ResolveEntity(ctx, "emacs")
@@ -373,14 +375,18 @@ func TestApplyDistillationSafeguards(t *testing.T) {
 	if e, _, _ := s.storeSnapshot().ResolveEntity(ctx, "neovim"); e.OntologyType != "editor" || e.Type != "tool" {
 		t.Fatalf("preserved: %+v", e)
 	}
-	// a relation proposal is refused at the boundary
+	// a relation proposal goes through the loop as one vote (distill-relations D-R1)
 	out, err = s.ApplyDistillation(ctx, "sess-r", DistillationExtraction{ProposedTypes: []ProposedType{{Kind: "relation", Name: "hangs_out_with", Definition: "X hangs out with Y.", Parent: "related_to"}}}, hostFor("sess-r"))
-	if err != nil || !hasLine(out.Proposals, "relation types are not proposed") {
-		t.Fatalf("relation proposals refused: %v %+v", err, out.Proposals)
+	if err != nil || out.Votes != 1 {
+		t.Fatalf("a relation proposal is one vote: %v %d", err, out.Votes)
+	}
+	if ty, props, _ := s.GetOntologyType(ctx, "relation:hangs_out_with"); ty.Status != domain.TypeProposed || len(props) != 1 {
+		t.Fatalf("pending under related_to: %+v %v", ty, props)
 	}
 	// skipped relationships are reported
 	x = DistillationExtraction{Entities: []DistillationEntity{{Name: "Alice", Type: "person"}},
-		Relationships: []DistillationRelationship{{From: "Alice", To: "Ghost", Type: "uses"}, {From: "Alice", To: "Alice", Type: "uses"}, {From: "Alice", To: "Ghost", Type: "Not A Verb"}}}
+		Observations:  []domain.Observation{{Kind: domain.MemoryKindFact, Content: "Alice uses tools"}},
+		Relationships: []DistillationRelationship{{From: "Alice", To: "Ghost", Type: "uses", EvidenceSlots: []int{0}, Basis: domain.BasisStated}, {From: "Alice", To: "Alice", Type: "uses", EvidenceSlots: []int{0}, Basis: domain.BasisStated}, {From: "Alice", To: "Ghost", Type: "Not A Verb"}}}
 	out, err = s.ApplyDistillation(ctx, "sess-s", x, hostFor("sess-s"))
 	if err != nil || len(out.Relationships) != 0 {
 		t.Fatalf("skipped relationships write nothing: %v %+v", err, out.Relationships)
@@ -400,7 +406,7 @@ func TestApplyDistillationSafeguards(t *testing.T) {
 	x = DistillationExtraction{ProposedTypes: []ProposedType{{Kind: "entity", Name: "widget", Definition: "A widget.", Parent: "software"}},
 		Entities:      []DistillationEntity{{Name: "Gizmo", Type: "widget"}, {Name: "giz", Type: "tool"}, {Name: "Alice", Type: "person"}},
 		Observations:  []domain.Observation{{Kind: domain.MemoryKindFact, Content: "Alice uses the giz", Entities: []string{"giz"}}},
-		Relationships: []DistillationRelationship{{From: "Alice", To: "giz", Type: "uses"}}}
+		Relationships: []DistillationRelationship{{From: "Alice", To: "giz", Type: "uses", EvidenceSlots: []int{0}, Basis: domain.BasisStated}}}
 	out, err = s.ApplyDistillation(ctx, "sess-g2", x, hostFor("sess-g2"))
 	if err != nil {
 		t.Fatalf("the batch commits without the omitted entity's links: %v", err)
@@ -568,7 +574,7 @@ func TestRollbackPreservesSeededState(t *testing.T) {
 			// seed: an entity, a record, a relationship
 			if _, err := s.ApplyDistillation(ctx, "seed", DistillationExtraction{Entities: []DistillationEntity{{Name: "Acme", Type: "organization"}, {Name: "Alice", Type: "person"}},
 				Observations:  []domain.Observation{{Kind: domain.MemoryKindFact, Content: "Alice works at Acme", Entities: []string{"Acme"}}},
-				Relationships: []DistillationRelationship{{From: "Alice", To: "Acme", Type: "member_of"}}}, hostFor("seed")); err != nil {
+				Relationships: []DistillationRelationship{{From: "Alice", To: "Acme", Type: "member_of", EvidenceSlots: []int{0}, Basis: domain.BasisStated}}}, hostFor("seed")); err != nil {
 				t.Fatal(err)
 			}
 			acme, _, _ := s.storeSnapshot().ResolveEntity(ctx, "acme")
@@ -578,7 +584,7 @@ func TestRollbackPreservesSeededState(t *testing.T) {
 			x := DistillationExtraction{ProposedTypes: []ProposedType{{Kind: "entity", Name: "editor", Definition: "A text editor.", Parent: "tool"}},
 				Entities:      []DistillationEntity{{Name: "Acme", Type: "organization"}, {Name: "Neovim", Type: "editor"}},
 				Observations:  []domain.Observation{{Kind: domain.MemoryKindFact, Content: "Alice works at Acme", Entities: []string{"Acme"}}},
-				Relationships: []DistillationRelationship{{From: "Alice", To: "Acme", Type: "member_of"}}}
+				Relationships: []DistillationRelationship{{From: "Alice", To: "Acme", Type: "member_of", EvidenceSlots: []int{0}, Basis: domain.BasisStated}}}
 			s.store.(*fakeDriver).failAt = step
 			if _, err := s.ApplyDistillation(ctx, "sess-x", x, hostFor("sess-x")); err == nil {
 				t.Fatalf("%s: the batch must fail", step)
@@ -593,7 +599,7 @@ func TestRollbackPreservesSeededState(t *testing.T) {
 			}
 			alice, _, _ := s.storeSnapshot().ResolveEntity(ctx, "alice")
 			nb, _ := s.storeSnapshot().Neighborhood(ctx, alice.ID, 1, nil, 10)
-			if len(nb.Edges) != 1 || nb.Edges[0].Confidence != 0.5 {
+			if len(nb.Edges) != 1 || nb.Edges[0].Confidence != domain.BasisConfidence(domain.BasisStated) { // 0.9 by basis (distill-relations D-R5)
 				t.Fatalf("%s: the relationship's prior values must survive: %+v", step, nb.Edges)
 			}
 			if _, found, _ := s.storeSnapshot().ResolveEntity(ctx, "neovim"); found {

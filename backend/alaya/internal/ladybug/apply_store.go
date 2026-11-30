@@ -54,7 +54,19 @@ func (d *Driver) ApplyDistillation(ctx context.Context, b domain.DistillationBat
 			return err
 		}
 		for i := range b.Relationships {
-			rel, err := d.connectRelationshipLocked(ctx, &b.Relationships[i], now)
+			var unit *domain.RelationshipContribution
+			if i < len(b.Contributions) {
+				unit = &b.Contributions[i]
+			}
+			// the live registry wins here too: the effective verb must be
+			// accepted NOW (after this batch's own promotions) — a type
+			// retired between preparation and commit fails the batch
+			if _, found, err := d.resolveOntologyTypeLocked(ctx, domain.KindRelation, b.Relationships[i].Type); err != nil {
+				return err
+			} else if !found {
+				return domain.NewAlayaError(domain.ErrInvalidInput, "relation type %q is no longer accepted", b.Relationships[i].Type)
+			}
+			rel, err := d.connectRelationshipLocked(ctx, &b.Relationships[i], unit, now)
 			if err != nil {
 				return err
 			}
@@ -165,49 +177,6 @@ func (d *Driver) upsertEntityLocked(ctx context.Context, e domain.EntityUpsert, 
 		}
 	}
 	return created, nil
-}
-
-// connectRelationshipLocked is the service's Connect for a transaction
-// body: find (from, to, type) and converge its confidence, or create.
-func (d *Driver) connectRelationshipLocked(ctx context.Context, rel *domain.Relationship, now time.Time) (domain.Relationship, error) {
-	rows, err := d.queryRowsLocked(ctx, "MATCH (a:Entity {id: $from})-[r:Relates {type: $type}]->(b:Entity {id: $to}) RETURN "+relColumns+" LIMIT 1",
-		map[string]any{"from": rel.From, "to": rel.To, "type": rel.Type})
-	if err != nil {
-		return domain.Relationship{}, err
-	}
-	if len(rows) > 0 {
-		existing := rowToRelationship(rows[0])
-		existing.Confidence = domain.ConvergeConfidence(existing.Confidence, domain.DefaultConfidenceAlpha)
-		if err := d.execLocked(ctx, "MATCH ()-[r:Relates {id: $id}]->() SET r.confidence = $confidence",
-			map[string]any{"id": existing.ID, "confidence": existing.Confidence}); err != nil {
-			return domain.Relationship{}, err
-		}
-		return existing, nil
-	}
-	// A MATCH that finds nothing makes CREATE a silent no-op in this
-	// engine — a dangling endpoint must be an error inside the batch, or
-	// the relationship would vanish without a word.
-	for _, end := range []string{rel.From, rel.To} {
-		rows, err := d.queryRowsLocked(ctx, "MATCH (e:Entity {id: $id}) RETURN count(e) AS n", map[string]any{"id": end})
-		if err != nil {
-			return domain.Relationship{}, err
-		}
-		if len(rows) == 0 || asInt64(rows[0]["n"]) != 1 {
-			return domain.Relationship{}, domain.NewAlayaError(domain.ErrInvalidInput, "relationship endpoint %s does not exist", end)
-		}
-	}
-	rel.ID = newRelID(rel.From, rel.To, rel.Type)
-	rel.CreatedAt = now
-	if err := d.execLocked(ctx, `
-		MATCH (a:Entity {id: $from}), (b:Entity {id: $to})
-		CREATE (a)-[:Relates {id: $id, type: $type, confidence: $confidence, source: $source, session_id: $session_id,
-		                      execution_id: $execution_id, agent_id: $agent_id, created_at: $created_at}]->(b)`,
-		map[string]any{"from": rel.From, "to": rel.To, "id": rel.ID, "type": rel.Type, "confidence": rel.Confidence,
-			"source": string(rel.Provenance.Source), "session_id": rel.Provenance.SessionID,
-			"execution_id": rel.Provenance.ExecutionID, "agent_id": rel.Provenance.AgentID, "created_at": now}); err != nil {
-		return domain.Relationship{}, err
-	}
-	return *rel, nil
 }
 
 // newRelID derives a deterministic relationship id from its endpoints and

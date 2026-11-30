@@ -1104,6 +1104,51 @@ func (e RegistryLoadErrorKind) Valid() bool {
 	}
 }
 
+// Defines values for RelationshipContributionBasis.
+const (
+	AgentAssertion RelationshipContributionBasis = "agent_assertion"
+	Implied        RelationshipContributionBasis = "implied"
+	Stated         RelationshipContributionBasis = "stated"
+)
+
+// Valid indicates whether the value is a known member of the RelationshipContributionBasis enum.
+func (e RelationshipContributionBasis) Valid() bool {
+	switch e {
+	case AgentAssertion:
+		return true
+	case Implied:
+		return true
+	case Stated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RelationshipTypeStatus.
+const (
+	RelationshipTypeStatusAccepted     RelationshipTypeStatus = "accepted"
+	RelationshipTypeStatusProposed     RelationshipTypeStatus = "proposed"
+	RelationshipTypeStatusRetired      RelationshipTypeStatus = "retired"
+	RelationshipTypeStatusUnregistered RelationshipTypeStatus = "unregistered"
+)
+
+// Valid indicates whether the value is a known member of the RelationshipTypeStatus enum.
+func (e RelationshipTypeStatus) Valid() bool {
+	switch e {
+	case RelationshipTypeStatusAccepted:
+		return true
+	case RelationshipTypeStatusProposed:
+		return true
+	case RelationshipTypeStatusRetired:
+		return true
+	case RelationshipTypeStatusUnregistered:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReplayDoneType.
 const (
 	ReplayDoneTypeReplayDone ReplayDoneType = "replay_done"
@@ -2798,14 +2843,63 @@ type RegistryLoadErrorKind string
 
 // Relationship defines model for Relationship.
 type Relationship struct {
-	Confidence float64          `json:"confidence"`
-	CreatedAt  time.Time        `json:"created_at"`
-	From       string           `json:"from"`
+	// Basis Counts by basis over the contributions; `unrecorded` for a legacy edge with none.
+	Basis map[string]int `json:"basis"`
+
+	// Confidence A corroboration heuristic: initial by basis, converged once per contribution unit — never a probability.
+	Confidence       float64          `json:"confidence"`
+	CreatedAt        time.Time        `json:"created_at"`
+	FirstSupportedAt time.Time        `json:"first_supported_at"`
+	From             string           `json:"from"`
+	Id               string           `json:"id"`
+	LastSupportedAt  time.Time        `json:"last_supported_at"`
+	Provenance       MemoryProvenance `json:"provenance"`
+
+	// Support Distinct non-empty sessions over the contributions and the creating provenance.
+	Support int    `json:"support"`
+	To      string `json:"to"`
+
+	// Type The stored verb — a registry relation key for every new write; a legacy label is grandfathered on reads.
+	Type string `json:"type"`
+
+	// TypeStatus How the stored verb stands in the registry — by the stored key regardless of status.
+	TypeStatus RelationshipTypeStatus `json:"type_status"`
+}
+
+// RelationshipContribution defines model for RelationshipContribution.
+type RelationshipContribution struct {
+	AssertedFrom string                        `json:"asserted_from"`
+	AssertedTo   string                        `json:"asserted_to"`
+	Basis        RelationshipContributionBasis `json:"basis"`
+	CreatedAt    time.Time                     `json:"created_at"`
+
+	// Id distiller: + hash(edge, session) or agent: + hash(edge, execution).
 	Id         string           `json:"id"`
 	Provenance MemoryProvenance `json:"provenance"`
-	To         string           `json:"to"`
-	Type       string           `json:"type"`
+	RecordIds  []string         `json:"record_ids"`
+
+	// Records The supporting records hydrated — the first 50 distinct ids of the page; superseded ones are historical.
+	Records *[]MemoryRecord `json:"records,omitempty"`
+
+	// RequestedType The pending relation type the extraction asked for, when the edge was written under its accepted parent.
+	RequestedType *string `json:"requested_type,omitempty"`
 }
+
+// RelationshipContributionBasis defines model for RelationshipContribution.Basis.
+type RelationshipContributionBasis string
+
+// RelationshipDetail defines model for RelationshipDetail.
+type RelationshipDetail struct {
+	Contributions []RelationshipContribution `json:"contributions"`
+	Relationship  Relationship               `json:"relationship"`
+	Truncated     bool                       `json:"truncated"`
+
+	// TypeDefinition The relation type's definition; empty when `unregistered`.
+	TypeDefinition string `json:"type_definition"`
+}
+
+// RelationshipTypeStatus How the stored verb stands in the registry — by the stored key regardless of status.
+type RelationshipTypeStatus string
 
 // ReplayDone defines model for ReplayDone.
 type ReplayDone struct {
@@ -3380,6 +3474,9 @@ type MemoryRecordId = string
 // ProviderName defines model for ProviderName.
 type ProviderName = Id
 
+// RelationshipId defines model for RelationshipId.
+type RelationshipId = string
+
 // SessionId defines model for SessionId.
 type SessionId = Id
 
@@ -3451,6 +3548,12 @@ type SearchKnowledgeEntitiesParams struct {
 // GetKnowledgeEntityParams defines parameters for GetKnowledgeEntity.
 type GetKnowledgeEntityParams struct {
 	Depth *int `form:"depth,omitempty" json:"depth,omitempty"`
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetKnowledgeRelationshipParams defines parameters for GetKnowledgeRelationship.
+type GetKnowledgeRelationshipParams struct {
+	// Limit Contributions per page, 1–100 (default 20).
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
@@ -3996,6 +4099,23 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/knowledge/entities/{id} (the `GetKnowledgeEntity` operationId).
 	GetKnowledgeEntity(ctx context.Context, id EntityId, params *GetKnowledgeEntityParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetKnowledgeRelationship One relationship with its evidence (the contributions)
+	//
+	// Read-only. The relationship with its derived summary — `support`
+	// (distinct non-empty sessions), the `basis` mix (`unrecorded` for a
+	// legacy edge), first/last support and `type_status` (by the stored
+	// key: accepted, proposed, retired, or unregistered when the
+	// registry never took the label) — its type's definition, and its
+	// contributions, newest first (ties by id), bounded by `limit` with
+	// `truncated`: each with its provenance, basis, the requested type
+	// when it differs from the stored one, the asserted endpoints, the
+	// supporting record ids and the records themselves (the first 50
+	// distinct ids of the page). An unknown id is 404. `Cache-Control:
+	// no-store`; the GET policy of every other read.
+	//
+	// Corresponds with GET /api/knowledge/relationships/{id} (the `GetKnowledgeRelationship` operationId).
+	GetKnowledgeRelationship(ctx context.Context, id RelationshipId, params *GetKnowledgeRelationshipParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListKnowledgeTypes The ontology registry — its types with definitions, parents, status, support and usage
 	//
@@ -5236,6 +5356,33 @@ func (c *Client) SearchKnowledgeEntities(ctx context.Context, params *SearchKnow
 // Corresponds with GET /api/knowledge/entities/{id} (the `GetKnowledgeEntity` operationId).
 func (c *Client) GetKnowledgeEntity(ctx context.Context, id EntityId, params *GetKnowledgeEntityParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetKnowledgeEntityRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetKnowledgeRelationship One relationship with its evidence (the contributions)
+//
+// Read-only. The relationship with its derived summary — `support`
+// (distinct non-empty sessions), the `basis` mix (`unrecorded` for a
+// legacy edge), first/last support and `type_status` (by the stored
+// key: accepted, proposed, retired, or unregistered when the
+// registry never took the label) — its type's definition, and its
+// contributions, newest first (ties by id), bounded by `limit` with
+// `truncated`: each with its provenance, basis, the requested type
+// when it differs from the stored one, the asserted endpoints, the
+// supporting record ids and the records themselves (the first 50
+// distinct ids of the page). An unknown id is 404. `Cache-Control:
+// no-store`; the GET policy of every other read.
+//
+// Corresponds with GET /api/knowledge/relationships/{id} (the `GetKnowledgeRelationship` operationId).
+func (c *Client) GetKnowledgeRelationship(ctx context.Context, id RelationshipId, params *GetKnowledgeRelationshipParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetKnowledgeRelationshipRequest(c.Server, id, params)
 	if err != nil {
 		return nil, err
 	}
@@ -7383,6 +7530,67 @@ func NewGetKnowledgeEntityRequest(server string, id EntityId, params *GetKnowled
 			}
 
 		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetKnowledgeRelationshipRequest constructs an http.Request for the GetKnowledgeRelationship method
+func NewGetKnowledgeRelationshipRequest(server string, id RelationshipId, params *GetKnowledgeRelationshipParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/knowledge/relationships/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
 
 		if params.Limit != nil {
 
@@ -9683,6 +9891,25 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/knowledge/entities/{id} (the `GetKnowledgeEntity` operationId).
 	GetKnowledgeEntityWithResponse(ctx context.Context, id EntityId, params *GetKnowledgeEntityParams, reqEditors ...RequestEditorFn) (*GetKnowledgeEntityResponse, error)
 
+	// GetKnowledgeRelationshipWithResponse One relationship with its evidence (the contributions)
+	//
+	// Read-only. The relationship with its derived summary — `support`
+	// (distinct non-empty sessions), the `basis` mix (`unrecorded` for a
+	// legacy edge), first/last support and `type_status` (by the stored
+	// key: accepted, proposed, retired, or unregistered when the
+	// registry never took the label) — its type's definition, and its
+	// contributions, newest first (ties by id), bounded by `limit` with
+	// `truncated`: each with its provenance, basis, the requested type
+	// when it differs from the stored one, the asserted endpoints, the
+	// supporting record ids and the records themselves (the first 50
+	// distinct ids of the page). An unknown id is 404. `Cache-Control:
+	// no-store`; the GET policy of every other read.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/knowledge/relationships/{id} (the `GetKnowledgeRelationship` operationId).
+	GetKnowledgeRelationshipWithResponse(ctx context.Context, id RelationshipId, params *GetKnowledgeRelationshipParams, reqEditors ...RequestEditorFn) (*GetKnowledgeRelationshipResponse, error)
+
 	// ListKnowledgeTypesWithResponse The ontology registry — its types with definitions, parents, status, support and usage
 	//
 	// The knowledge ontology as data (knowledge-ontology): entity and
@@ -11403,6 +11630,124 @@ func (r GetKnowledgeEntityResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetKnowledgeEntityResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetKnowledgeRelationshipResponse200Headers the declared response headers of an HTTP 200 response for GetKnowledgeRelationship
+type GetKnowledgeRelationshipResponse200Headers struct {
+	CacheControl *string
+}
+
+// GetKnowledgeRelationshipResponse400Headers the declared response headers of an HTTP 400 response for GetKnowledgeRelationship
+type GetKnowledgeRelationshipResponse400Headers struct {
+	CacheControl *string
+}
+
+// GetKnowledgeRelationshipResponse403Headers the declared response headers of an HTTP 403 response for GetKnowledgeRelationship
+type GetKnowledgeRelationshipResponse403Headers struct {
+	CacheControl *string
+}
+
+// GetKnowledgeRelationshipResponse404Headers the declared response headers of an HTTP 404 response for GetKnowledgeRelationship
+type GetKnowledgeRelationshipResponse404Headers struct {
+	CacheControl *string
+}
+
+// GetKnowledgeRelationshipResponse500Headers the declared response headers of an HTTP 500 response for GetKnowledgeRelationship
+type GetKnowledgeRelationshipResponse500Headers struct {
+	CacheControl *string
+}
+
+// GetKnowledgeRelationshipResponse503Headers the declared response headers of an HTTP 503 response for GetKnowledgeRelationship
+type GetKnowledgeRelationshipResponse503Headers struct {
+	CacheControl *string
+}
+
+type GetKnowledgeRelationshipResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RelationshipDetail
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetKnowledgeRelationshipResponse200Headers
+	// Headers400 the parsed response headers for an HTTP 400 response
+	Headers400 *GetKnowledgeRelationshipResponse400Headers
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *GetKnowledgeRelationshipResponse403Headers
+	// Headers404 the parsed response headers for an HTTP 404 response
+	Headers404 *GetKnowledgeRelationshipResponse404Headers
+	// Headers500 the parsed response headers for an HTTP 500 response
+	Headers500 *GetKnowledgeRelationshipResponse500Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *GetKnowledgeRelationshipResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetKnowledgeRelationshipResponse) GetJSON200() *RelationshipDetail {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetKnowledgeRelationshipResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetKnowledgeRelationshipResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetKnowledgeRelationshipResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetKnowledgeRelationshipResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetKnowledgeRelationshipResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetKnowledgeRelationshipResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetKnowledgeRelationshipResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetKnowledgeRelationshipResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetKnowledgeRelationshipResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -14646,6 +14991,31 @@ func (c *ClientWithResponses) GetKnowledgeEntityWithResponse(ctx context.Context
 	return ParseGetKnowledgeEntityResponse(rsp)
 }
 
+// GetKnowledgeRelationshipWithResponse One relationship with its evidence (the contributions)
+//
+// Read-only. The relationship with its derived summary — `support`
+// (distinct non-empty sessions), the `basis` mix (`unrecorded` for a
+// legacy edge), first/last support and `type_status` (by the stored
+// key: accepted, proposed, retired, or unregistered when the
+// registry never took the label) — its type's definition, and its
+// contributions, newest first (ties by id), bounded by `limit` with
+// `truncated`: each with its provenance, basis, the requested type
+// when it differs from the stored one, the asserted endpoints, the
+// supporting record ids and the records themselves (the first 50
+// distinct ids of the page). An unknown id is 404. `Cache-Control:
+// no-store`; the GET policy of every other read.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/knowledge/relationships/{id} (the `GetKnowledgeRelationship` operationId).
+func (c *ClientWithResponses) GetKnowledgeRelationshipWithResponse(ctx context.Context, id RelationshipId, params *GetKnowledgeRelationshipParams, reqEditors ...RequestEditorFn) (*GetKnowledgeRelationshipResponse, error) {
+	rsp, err := c.GetKnowledgeRelationship(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetKnowledgeRelationshipResponse(rsp)
+}
+
 // ListKnowledgeTypesWithResponse The ontology registry — its types with definitions, parents, status, support and usage
 //
 // The knowledge ontology as data (knowledge-ontology): entity and
@@ -16598,6 +16968,130 @@ func ParseGetKnowledgeEntityResponse(rsp *http.Response) (*GetKnowledgeEntityRes
 		response.Headers500 = &headers
 	case rsp.StatusCode == 503:
 		var headers GetKnowledgeEntityResponse503Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetKnowledgeRelationshipResponse parses an HTTP response from a GetKnowledgeRelationshipWithResponse call
+func ParseGetKnowledgeRelationshipResponse(rsp *http.Response) (*GetKnowledgeRelationshipResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetKnowledgeRelationshipResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RelationshipDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetKnowledgeRelationshipResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 400:
+		var headers GetKnowledgeRelationshipResponse400Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers400 = &headers
+	case rsp.StatusCode == 403:
+		var headers GetKnowledgeRelationshipResponse403Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers403 = &headers
+	case rsp.StatusCode == 404:
+		var headers GetKnowledgeRelationshipResponse404Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers404 = &headers
+	case rsp.StatusCode == 500:
+		var headers GetKnowledgeRelationshipResponse500Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers500 = &headers
+	case rsp.StatusCode == 503:
+		var headers GetKnowledgeRelationshipResponse503Headers
 		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

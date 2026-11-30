@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: z-Bot Daemon API
-  version: 0.5.1
+  version: 0.6.0
   description: |
     The local-first HTTP/SSE contract between the zbotd daemon and its
     clients (web UI, Wails desktop shell, Bubbletea CLI, future channels).
@@ -437,6 +437,84 @@ paths:
                 $ref: '#/components/schemas/Error'
         '500':
           description: An unexpected failure inside the daemon; the body never carries a driver's detail.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/knowledge/relationships/{id}:
+    get:
+      operationId: getKnowledgeRelationship
+      summary: One relationship with its evidence (the contributions)
+      description: |
+        Read-only. The relationship with its derived summary — `support`
+        (distinct non-empty sessions), the `basis` mix (`unrecorded` for a
+        legacy edge), first/last support and `type_status` (by the stored
+        key: accepted, proposed, retired, or unregistered when the
+        registry never took the label) — its type's definition, and its
+        contributions, newest first (ties by id), bounded by `limit` with
+        `truncated`: each with its provenance, basis, the requested type
+        when it differs from the stored one, the asserted endpoints, the
+        supporting record ids and the records themselves (the first 50
+        distinct ids of the page). An unknown id is 404. `Cache-Control:
+        no-store`; the GET policy of every other read.
+      parameters:
+        - $ref: '#/components/parameters/RelationshipId'
+        - name: limit
+          in: query
+          description: Contributions per page, 1–100 (default 20).
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+              description: The browse routes are never cached.
+          description: The relationship with its evidence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RelationshipDetail'
+        '400':
+          description: Invalid request body or parameters.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The request's Host is not a trusted loopback address (`host_forbidden`) — the request guard's rule for every route on a loopback bind.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: An unexpected failure inside the daemon; the body never carries a driver's detail.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: The memory is not available (`unavailable`).
           headers:
             Cache-Control:
               $ref: '#/components/headers/NoStore'
@@ -2147,6 +2225,12 @@ components:
       in: path
       required: true
       description: The entity's id (`ent_…`).
+      schema: { type: string, minLength: 1, maxLength: 128 }
+    RelationshipId:
+      name: id
+      in: path
+      required: true
+      description: The relationship's id (`rel_…`).
       schema: { type: string, minLength: 1, maxLength: 128 }
     SessionId:
       name: sessionId
@@ -4813,18 +4897,65 @@ components:
       required: [items]
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/Entity' } }
+    RelationshipTypeStatus:
+      type: string
+      description: How the stored verb stands in the registry — by the stored key regardless of status.
+      enum: [accepted, proposed, retired, unregistered]
     Relationship:
       type: object
       additionalProperties: false
-      required: [id, from, to, type, confidence, provenance, created_at]
+      required: [id, from, to, type, confidence, provenance, created_at, support, basis, first_supported_at, last_supported_at, type_status]
       properties:
         id: { type: string }
         from: { type: string }
         to: { type: string }
-        type: { type: string }
-        confidence: { type: number, format: double }
+        type: { type: string, description: The stored verb — a registry relation key for every new write; a legacy label is grandfathered on reads. }
+        confidence:
+          type: number
+          format: double
+          description: "A corroboration heuristic: initial by basis, converged once per contribution unit — never a probability."
         provenance: { $ref: '#/components/schemas/MemoryProvenance' }
         created_at: { type: string, format: date-time }
+        support: { type: integer, description: Distinct non-empty sessions over the contributions and the creating provenance. }
+        basis:
+          type: object
+          description: Counts by basis over the contributions; `unrecorded` for a legacy edge with none.
+          additionalProperties: { type: integer }
+        first_supported_at: { type: string, format: date-time }
+        last_supported_at: { type: string, format: date-time }
+        type_status: { $ref: '#/components/schemas/RelationshipTypeStatus' }
+    RelationshipContribution:
+      type: object
+      additionalProperties: false
+      required: [id, provenance, basis, asserted_from, asserted_to, record_ids, created_at]
+      properties:
+        id:
+          type: string
+          description: "distiller: + hash(edge, session) or agent: + hash(edge, execution)."
+        provenance: { $ref: '#/components/schemas/MemoryProvenance' }
+        basis: { type: string, enum: [stated, implied, agent_assertion] }
+        requested_type:
+          type: string
+          description: "The pending relation type the extraction asked for, when the edge was written under its accepted parent."
+        asserted_from: { type: string }
+        asserted_to: { type: string }
+        record_ids: { type: array, items: { type: string } }
+        records:
+          type: array
+          description: The supporting records hydrated — the first 50 distinct ids of the page; superseded ones are historical.
+          items: { $ref: '#/components/schemas/MemoryRecord' }
+        created_at: { type: string, format: date-time }
+    RelationshipDetail:
+      type: object
+      additionalProperties: false
+      required: [relationship, type_definition, contributions, truncated]
+      properties:
+        relationship: { $ref: '#/components/schemas/Relationship' }
+        type_definition: { type: string, description: The relation type's definition; empty when `unregistered`. }
+        contributions:
+          type: array
+          items: { $ref: '#/components/schemas/RelationshipContribution' }
+        truncated: { type: boolean }
     Subgraph:
       type: object
       additionalProperties: false

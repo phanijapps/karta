@@ -3,7 +3,6 @@ package alaya
 import (
 	"context"
 	"strings"
-	"time"
 
 	"zbot/backend/internal/domain"
 )
@@ -12,75 +11,56 @@ import (
 // Knowledge service (knowledge domain)
 // ---------------------------------------------------------------------------
 
-// Connect idempotently upserts one typed relationship; endpoints are
-// names or ids, missing entities are created by name.
+// Connect is the agent's `knowledge_connect` (distill-relations D-R2,
+// D-R5): the verb must be an accepted relation type (key, name or alias —
+// a refusal lists the accepted ones); an `ent_…` id that does not resolve
+// is a dangling reference (never a new entity named by an id); a NAME miss
+// creates the endpoint under `other` (compatibility, reported). Endpoints,
+// the edge and its contribution commit in ONE driver transaction; the
+// `confidence` argument is ignored (host policy by basis). The result is
+// the relationship plus the endpoints the call created.
 func (s *System) Connect(ctx context.Context, req domain.ConnectRequest, host domain.AlayaHostContext) (domain.Relationship, error) {
-	s.mu.Lock()
-	drv := s.store
-	s.mu.Unlock()
+	res, err := s.ConnectReporting(ctx, req, host)
+	return res.Relationship, err
+}
+
+// ConnectReporting is Connect with the endpoints the call created (the
+// tool's result); the domain seam keeps the bare relationship.
+func (s *System) ConnectReporting(ctx context.Context, req domain.ConnectRequest, host domain.AlayaHostContext) (ConnectResult, error) {
+	drv := s.storeSnapshot()
 	if drv == nil {
-		return domain.Relationship{}, closedErr
+		return ConnectResult{}, closedErr
 	}
-	return emitSeam(s, ctx, ToolConnect, host, func() (domain.Relationship, []string, error) {
-		rel, err := s.connectLocked(ctx, drv, req, host)
-		return rel, []string{rel.ID}, err
-	})
-}
-
-func (s *System) connectLocked(ctx context.Context, drv driver, req domain.ConnectRequest, host domain.AlayaHostContext) (domain.Relationship, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	if strings.TrimSpace(req.From) == "" || strings.TrimSpace(req.To) == "" || !validRelType(req.Type) {
-		return domain.Relationship{}, domain.NewAlayaError(domain.ErrInvalidInput, "from, to, and a snake_case type are required")
+		return ConnectResult{}, domain.NewAlayaError(domain.ErrInvalidInput, "from, to, and a snake_case relation type are required")
 	}
-	conf := baseConfidence
-	if req.Confidence != nil {
-		conf = domain.Clamp01(*req.Confidence)
-	}
-	now := time.Now().UTC()
-	from, err := s.resolveOrCreate(ctx, drv, req.From, now)
-	if err != nil {
-		return domain.Relationship{}, err
-	}
-	to, err := s.resolveOrCreate(ctx, drv, req.To, now)
-	if err != nil {
-		return domain.Relationship{}, err
-	}
-	if existing, found, err := drv.FindRelationship(ctx, from.ID, to.ID, req.Type); err != nil {
-		return domain.Relationship{}, domain.NewAlayaError(domain.ErrUnavailable, "find relationship: %v", err)
-	} else if found {
-		existing.Confidence = domain.ConvergeConfidence(existing.Confidence, domain.DefaultConfidenceAlpha)
-		if err := drv.UpdateRelationshipConfidence(ctx, existing.ID, existing.Confidence); err != nil {
-			return domain.Relationship{}, domain.NewAlayaError(domain.ErrUnavailable, "bump relationship: %v", err)
+	var out ConnectResult
+	_, err := emitSeam(s, ctx, ToolConnect, host, func() (domain.Relationship, []string, error) {
+		rel, created, err := drv.ConnectObserved(ctx, req, host)
+		if err != nil {
+			return domain.Relationship{}, nil, err // nothing committed: no ids on the event
 		}
-		return existing, nil
+		ids := []string{rel.ID}
+		for _, id := range created {
+			if e, found, err := drv.ResolveEntity(ctx, id); err == nil && found {
+				out.CreatedEndpoints = append(out.CreatedEndpoints, e)
+			}
+			ids = append(ids, id)
+		}
+		out.Relationship = rel
+		return rel, ids, nil
+	})
+	if err != nil {
+		return ConnectResult{}, err // a refusal's message carries the accepted relation types
 	}
-	rel := domain.Relationship{
-		ID:         newID("rel"),
-		From:       from.ID,
-		To:         to.ID,
-		Type:       req.Type,
-		Confidence: conf,
-		Provenance: host.Provenance(),
-		CreatedAt:  now,
-	}
-	if err := drv.CreateRelationship(ctx, &rel); err != nil {
-		return domain.Relationship{}, domain.NewAlayaError(domain.ErrUnavailable, "put relationship: %v", err)
-	}
-	return rel, nil
+	return out, nil
 }
 
-func (s *System) resolveOrCreate(ctx context.Context, drv driver, ref string, now time.Time) (domain.Entity, error) {
-	if e, found, err := s.store.ResolveEntity(ctx, ref); err != nil {
-		return domain.Entity{}, domain.NewAlayaError(domain.ErrUnavailable, "resolve entity: %v", err)
-	} else if found {
-		return e, nil
-	}
-	e, err := s.store.UpsertEntityByName(ctx, ref, domain.EntityOther, domain.EntityOther, nil, nil, now)
-	if err != nil {
-		return domain.Entity{}, domain.NewAlayaError(domain.ErrUnavailable, "create entity: %v", err)
-	}
-	return e, nil
+// ConnectResult is what `knowledge_connect` returns: the relationship and
+// the endpoints the call created (empty when both already existed).
+type ConnectResult struct {
+	domain.Relationship
+	CreatedEndpoints []domain.Entity `json:"created_endpoints"`
 }
 
 // FindEntities searches names and aliases by prefix, by the coarse root
@@ -182,6 +162,11 @@ func (s *System) About(ctx context.Context, req domain.ExploreRequest) (domain.D
 		sub, err := drv.Neighborhood(ctx, e.ID, depth, req.Types, limit)
 		if err != nil {
 			return domain.Dossier{}, domain.NewAlayaError(domain.ErrUnavailable, "dossier neighborhood: %v", err)
+		}
+		if len(sub.Edges) > 0 { // the edges carry their support summary — ONE batched query (distill-relations D-R5)
+			if err := drv.FillRelationshipSummary(ctx, sub.Edges); err != nil {
+				return domain.Dossier{}, domain.NewAlayaError(domain.ErrUnavailable, "dossier summary: %v", err)
+			}
 		}
 		d.Neighborhood = sub
 		return d, nil

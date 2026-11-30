@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"sync"
@@ -280,8 +281,11 @@ func TestConnectCreatesAndLinksOnce(t *testing.T) {
 	if rel1.ID != rel2.ID {
 		t.Fatalf("connect must be idempotent: %s vs %s", rel1.ID, rel2.ID)
 	}
-	if rel2.Confidence <= rel1.Confidence {
-		t.Errorf("repeat connect bumps confidence: %f -> %f", rel1.Confidence, rel2.Confidence)
+	if rel2.Confidence != rel1.Confidence {
+		t.Errorf("a repeat within one execution is the same unit: no second convergence (distill-relations D-R5): %f -> %f", rel1.Confidence, rel2.Confidence)
+	}
+	if rel1.Confidence != domain.BasisConfidence(domain.BasisAgentAssertion) {
+		t.Errorf("an agent assertion starts at the host's basis confidence: %f", rel1.Confidence)
 	}
 	if rel1.From == rel1.To || rel1.From == "" {
 		t.Fatalf("endpoints must be resolved entity ids: %+v", rel1)
@@ -479,7 +483,7 @@ func TestEveryToolCallObservable(t *testing.T) {
 	rec := decodeResults(t, mustDispatch(t, s, ToolRemember, `{"observations":[{"kind":"fact","content":"to revise"}]}`, agentHost()))[0].Record
 	mustDispatch(t, s, ToolRevise, `{"supersedes":"`+rec.ID+`","content":"revised"}`, agentHost())
 	mustDispatch(t, s, ToolHistory, `{}`, agentHost())
-	mustDispatch(t, s, ToolConnect, `{"from":"a","to":"b","type":"x_y"}`, agentHost())
+	mustDispatch(t, s, ToolConnect, `{"from":"a","to":"b","type":"uses"}`, agentHost())
 	mustDispatch(t, s, ToolFindEntities, `{"prefix":"a"}`, agentHost())
 	mustDispatch(t, s, ToolAbout, `{"target":"a"}`, agentHost())
 	mustDispatch(t, s, ToolSchema, `{"kind":"entity"}`, agentHost())
@@ -706,13 +710,14 @@ func TestEntityResolveByIDAndAliasUpsertMerge(t *testing.T) {
 // --- Round-2 review regression tests ---
 
 func TestTripleConnectPersistsConfidence(t *testing.T) {
-	// Repeated connects must keep ONE edge with monotonically rising
-	// confidence (the always-CREATE regression).
+	// Repeated connects keep ONE edge; each DISTINCT execution converges
+	// once (the always-CREATE regression, under the unit rule).
 	s := newTestSystem(t)
-	args := `{"from":"a","to":"b","type":"x_y"}`
+	args := `{"from":"a","to":"b","type":"uses"}`
 	var rels [3]domain.Relationship
 	for i := 0; i < 3; i++ {
-		if err := json.Unmarshal(mustDispatch(t, s, ToolConnect, args, agentHost()), &rels[i]); err != nil {
+		host := domain.AlayaHostContext{Source: domain.SourceAgent, SessionID: "s1", ExecutionID: fmt.Sprintf("e%d", i), AgentID: "root"}
+		if err := json.Unmarshal(mustDispatch(t, s, ToolConnect, args, host), &rels[i]); err != nil {
 			t.Fatal(err)
 		}
 	}

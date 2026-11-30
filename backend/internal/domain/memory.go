@@ -456,10 +456,89 @@ type Relationship struct {
 	ID         string           `json:"id"`
 	From       string           `json:"from"` // entity id
 	To         string           `json:"to"`   // entity id
-	Type       string           `json:"type"` // snake_case verb, open vocabulary
+	Type       string           `json:"type"` // a registry relation key for new writes; a legacy label is grandfathered on reads
 	Confidence float64          `json:"confidence"`
 	Provenance MemoryProvenance `json:"provenance"`
 	CreatedAt  time.Time        `json:"created_at"`
+	// The derived summary (distill-relations D-R5): corroboration, never
+	// probability. Filled by the store's summary query; zero on a bare
+	// write result.
+	Support          int            `json:"support"`
+	Basis            map[string]int `json:"basis"` // counts by basis; "unrecorded" for a legacy edge with no contribution
+	FirstSupportedAt time.Time      `json:"first_supported_at"`
+	LastSupportedAt  time.Time      `json:"last_supported_at"`
+	TypeStatus       string         `json:"type_status"` // accepted | proposed | retired | unregistered
+	TypeDefinition   string         `json:"type_definition,omitempty"`
+}
+
+// The basis of a relationship's support (distill-relations D-R4): what the
+// extraction claims about the statement. The host validates references;
+// only adjudicated fixtures judge whether a statement asserts a predicate.
+const (
+	BasisStated         = "stated"
+	BasisImplied        = "implied"
+	BasisInferred       = "inferred" // a candidate — never written as a fact
+	BasisAgentAssertion = "agent_assertion"
+	BasisUnrecorded     = "unrecorded" // a legacy edge's summary entry
+)
+
+// The relationship's type status by its STORED key.
+const (
+	TypeStatusAccepted     = "accepted"
+	TypeStatusProposed     = "proposed"
+	TypeStatusRetired      = "retired"
+	TypeStatusUnregistered = "unregistered"
+)
+
+// BasisConfidence is the initial corroboration of an edge by the basis of
+// its first unit (host policy — never a model-supplied probability).
+func BasisConfidence(basis string) float64 {
+	switch basis {
+	case BasisStated:
+		return 0.9
+	case BasisImplied:
+		return 0.7
+	default:
+		return 0.6
+	}
+}
+
+// StrongerBasis orders bases for a unit with several citations: stated >
+// implied > agent_assertion.
+func StrongerBasis(a, b string) string {
+	rank := func(s string) int {
+		switch s {
+		case BasisStated:
+			return 3
+		case BasisImplied:
+			return 2
+		default:
+			return 1
+		}
+	}
+	if rank(a) >= rank(b) {
+		return a
+	}
+	return b
+}
+
+// RelationshipContribution is one corroboration of an edge (distill-relations
+// D-R5): who, from which session or execution, on which records, on what
+// basis. Append-only. A distilled unit is keyed by edge + session (one per
+// session whatever its citations); an agent unit by edge + execution (one
+// non-deduplicated unit per call without one). Identity is checked BEFORE
+// any convergence, so a retry never inflates confidence.
+type RelationshipContribution struct {
+	ID            string           `json:"id"`
+	RelID         string           `json:"rel_id"`
+	Provenance    MemoryProvenance `json:"provenance"`
+	RecordIDs     []string         `json:"record_ids"`
+	Basis         string           `json:"basis"`
+	RequestedType string           `json:"requested_type,omitempty"` // a pending relation type written under its accepted parent
+	AssertedFrom  string           `json:"asserted_from"`
+	AssertedTo    string           `json:"asserted_to"`
+	CreatedAt     time.Time        `json:"created_at"`
+	Records       []MemoryRecord   `json:"records,omitempty"` // hydrated on reads only
 }
 
 // ConnectRequest is the knowledge_connect input. From/To are names or ids.

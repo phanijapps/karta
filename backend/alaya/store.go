@@ -85,6 +85,17 @@ type driver interface {
 	// UpsertEntity is the service's typed upsert with a resolved reference
 	// (EntityUpsert.ID): the row's id is looked up first, then the name.
 	UpsertEntity(ctx context.Context, e domain.EntityUpsert) (domain.Entity, error)
+	// Relationship evidence (distill-relations D-R2, D-R5): the agent's
+	// connect in ONE transaction (the verb validated, endpoints resolved,
+	// the edge, the unit), the edge read, the bounded contribution page,
+	// the derived summary for a set of edges, record hydration, and the
+	// declaration resolver's claimant listing.
+	ConnectObserved(ctx context.Context, req domain.ConnectRequest, host domain.AlayaHostContext) (domain.Relationship, []string, error)
+	GetRelationship(ctx context.Context, id string) (domain.Relationship, bool, error)
+	ListRelationshipContributions(ctx context.Context, relID string, limit int) ([]domain.RelationshipContribution, bool, error)
+	FillRelationshipSummary(ctx context.Context, rels []domain.Relationship) error
+	RecordsFor(ctx context.Context, units []domain.RelationshipContribution, max int) (map[string]domain.MemoryRecord, error)
+	EntityClaimants(ctx context.Context, spellings []string) (map[string][]string, error)
 	// ApplyDistillation commits a session's batch whole or not at all
 	// (knowledge-ontology D-O9).
 	ApplyDistillation(ctx context.Context, b domain.DistillationBatch) (domain.DistillationOutcome, error)

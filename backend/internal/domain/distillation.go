@@ -21,8 +21,12 @@ type DistillationBatch struct {
 	Entities []EntityUpsert
 	// Observations are the prepared record writes (the Remember path's ops).
 	Observations []ObservationOp
-	// Relationships have resolved entity ids and accepted-or-free types.
+	// Relationships have resolved entity ids and accepted (or
+	// parent-recorded) types.
 	Relationships []Relationship
+	// Contributions is one contribution per relationship, same index (the
+	// edge's corroboration unit — distill-relations D-R5).
+	Contributions []RelationshipContribution
 }
 
 // DistillationOutcome is what the commit produced.
@@ -43,8 +47,12 @@ type DistillationOutcome struct {
 // UndeclaredTypes is the typed refusal before any write: the type names
 // the extraction used that are neither accepted nor proposed in it.
 type UndeclaredTypes struct {
-	Names    []string `json:"names"`
+	Names    []string `json:"names"` // entity type labels to correct
 	Accepted []string `json:"accepted"`
+	// Relations are the verb labels to correct (undeclared or retired);
+	// AcceptedRelations the accepted relation keys (distill-relations D-R2a).
+	Relations         []string `json:"relations,omitempty"`
+	AcceptedRelations []string `json:"accepted_relations,omitempty"`
 }
 
 func (u *UndeclaredTypes) Error() string { return "undeclared types: " + joinNames(u.Names) }

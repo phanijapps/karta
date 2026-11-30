@@ -358,8 +358,8 @@ func TestStaleLegacyMarkerDoesNotSkipTheMigration(t *testing.T) {
 	if err != nil || len(rows) != 1 || asString(rows[0]["ot"]) != "tool" {
 		t.Fatalf("ontology_type backfilled from the root: %v %v", rows, err)
 	}
-	if v, ok, _ := d.meta("schema_version"); !ok || v != "5" {
-		t.Fatalf("stamped 5: %q %v", v, ok)
+	if v, ok, _ := d.meta("schema_version"); !ok || v != "6" {
+		t.Fatalf("stamped 6: %q %v", v, ok)
 	}
 	if m, ok, _ := d.meta("distilled:s9"); !ok || !strings.Contains(m, `"attempts":1`) {
 		t.Fatalf("the legacy marker row was carried: %q %v", m, ok)

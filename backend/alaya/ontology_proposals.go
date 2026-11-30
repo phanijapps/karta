@@ -117,9 +117,10 @@ func (s *System) evaluateProposal(ctx context.Context, drv driver, session strin
 	if !kind.Valid() {
 		return refuse("kind must be entity or relation"), votes, nil, false
 	}
-	if kind == domain.KindRelation { // relation proposals are slice 3's (knowledge-ontology D-O8)
-		return refuse("relation types are not proposed in this version — use an accepted relation type"), votes, nil, false
-	}
+	// relation types go through the same loop (distill-relations D-R1): the
+	// parent must be an accepted RELATION type — the kind-scoped resolution
+	// below refuses an entity parent
+
 	if !domain.EntityType(name).Valid() {
 		return refuse(fmt.Sprintf("name %q must be lowercase snake_case (a-z, 0-9, _), at most %d characters", p.Name, domain.TypeNameMax)), votes, nil, false
 	}

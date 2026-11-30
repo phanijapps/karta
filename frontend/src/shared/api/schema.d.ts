@@ -184,6 +184,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/knowledge/relationships/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One relationship with its evidence (the contributions)
+         * @description Read-only. The relationship with its derived summary — `support`
+         *     (distinct non-empty sessions), the `basis` mix (`unrecorded` for a
+         *     legacy edge), first/last support and `type_status` (by the stored
+         *     key: accepted, proposed, retired, or unregistered when the
+         *     registry never took the label) — its type's definition, and its
+         *     contributions, newest first (ties by id), bounded by `limit` with
+         *     `truncated`: each with its provenance, basis, the requested type
+         *     when it differs from the stored one, the asserted endpoints, the
+         *     supporting record ids and the records themselves (the first 50
+         *     distinct ids of the page). An unknown id is 404. `Cache-Control:
+         *     no-store`; the GET policy of every other read.
+         */
+        get: operations["getKnowledgeRelationship"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/shutdown": {
         parameters: {
             query?: never;
@@ -2365,16 +2395,59 @@ export interface components {
         EntityPage: {
             items: components["schemas"]["Entity"][];
         };
+        /**
+         * @description How the stored verb stands in the registry — by the stored key regardless of status.
+         * @enum {string}
+         */
+        RelationshipTypeStatus: "accepted" | "proposed" | "retired" | "unregistered";
         Relationship: {
             id: string;
             from: string;
             to: string;
+            /** @description The stored verb — a registry relation key for every new write; a legacy label is grandfathered on reads. */
             type: string;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description A corroboration heuristic: initial by basis, converged once per contribution unit — never a probability.
+             */
             confidence: number;
             provenance: components["schemas"]["MemoryProvenance"];
             /** Format: date-time */
             created_at: string;
+            /** @description Distinct non-empty sessions over the contributions and the creating provenance. */
+            support: number;
+            /** @description Counts by basis over the contributions; `unrecorded` for a legacy edge with none. */
+            basis: {
+                [key: string]: number;
+            };
+            /** Format: date-time */
+            first_supported_at: string;
+            /** Format: date-time */
+            last_supported_at: string;
+            type_status: components["schemas"]["RelationshipTypeStatus"];
+        };
+        RelationshipContribution: {
+            /** @description distiller: + hash(edge, session) or agent: + hash(edge, execution). */
+            id: string;
+            provenance: components["schemas"]["MemoryProvenance"];
+            /** @enum {string} */
+            basis: "stated" | "implied" | "agent_assertion";
+            /** @description The pending relation type the extraction asked for, when the edge was written under its accepted parent. */
+            requested_type?: string;
+            asserted_from: string;
+            asserted_to: string;
+            record_ids: string[];
+            /** @description The supporting records hydrated — the first 50 distinct ids of the page; superseded ones are historical. */
+            records?: components["schemas"]["MemoryRecord"][];
+            /** Format: date-time */
+            created_at: string;
+        };
+        RelationshipDetail: {
+            relationship: components["schemas"]["Relationship"];
+            /** @description The relation type's definition; empty when `unregistered`. */
+            type_definition: string;
+            contributions: components["schemas"]["RelationshipContribution"][];
+            truncated: boolean;
         };
         Subgraph: {
             entities: components["schemas"]["Entity"][];
@@ -2478,6 +2551,8 @@ export interface components {
         MemoryRecordId: string;
         /** @description The entity's id (`ent_…`). */
         EntityId: string;
+        /** @description The relationship's id (`rel_…`). */
+        RelationshipId: string;
         SessionId: components["schemas"]["Id"];
         /** @description The configured provider's name. */
         ProviderName: components["schemas"]["Id"];
@@ -2862,6 +2937,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Dossier"];
+                };
+            };
+            /** @description Invalid request body or parameters. */
+            400: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The request's Host is not a trusted loopback address (`host_forbidden`) — the request guard's rule for every route on a loopback bind. */
+            403: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An unexpected failure inside the daemon; the body never carries a driver's detail. */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The memory is not available (`unavailable`). */
+            503: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getKnowledgeRelationship: {
+        parameters: {
+            query?: {
+                /** @description Contributions per page, 1–100 (default 20). */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The relationship's id (`rel_…`). */
+                id: components["parameters"]["RelationshipId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The relationship with its evidence. */
+            200: {
+                headers: {
+                    /** @description The browse routes are never cached. */
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelationshipDetail"];
                 };
             };
             /** @description Invalid request body or parameters. */
