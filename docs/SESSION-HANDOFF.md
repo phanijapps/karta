@@ -1,134 +1,142 @@
-# Session Handoff — Karta, 2026-11-30 — THE ONTOLOGY IS DATA (knowledge-ontology shipped after six review rounds; the capability is Alaya, semantic recall is on); the queue is empty; next: distill-relations on the operator's word
+# Session Handoff — Karta, 2026-11-30 — MEMORY YOU CAN SEE (memory-browse shipped after G1/G1b/G2/G2b/G2c/G2d; the ontology is data; the capability is Alaya, semantic recall is on); the queue is empty; next: distill-relations on the operator's word
 
-> Written at the end of the session that shipped `knowledge-ontology`
-> (operator: "memory layer + recall — (1) embeddings, (2) dynamic
-> ontology, (3) better graph relationships"), after
-> `memory-recall-embeddings`, the two renames (Chitta → Khosha → Alaya),
-> the TUI and the three parity changes. Delete after reading. Decision
-> records: `docs/architecture/run-quality-research.md` (§8),
+> Written at the end of the session that shipped `knowledge-ontology` and
+> `memory-browse` (operator: "memory layer + recall — (1) embeddings, (2)
+> dynamic ontology, (3) better graph relationships", then "go and also plan
+> for UI to browse the memory"), after `memory-recall-embeddings`, the two
+> renames (Chitta → Khosha → Alaya), the TUI and the three parity changes.
+> Delete after reading. Decision records:
+> `docs/architecture/run-quality-research.md` (§8),
 > `docs/architecture/intent-analysis-enhancement-plan.md` (S1 done, S2–S4
 > open), `run-legibility-plan.md` (shipped),
 > `docs/architecture/memory-graph-ladybugdb.md`.
 
 ## 1. Where everything stands
 
-**No active OpenSpec change. The queue is empty.** The newest archive:
-`openspec/changes/archive/2026-11-29-knowledge-ontology/` (before it:
-`memory-recall-embeddings`, `rename-khosha-alaya`, `rename-chitta-khosha`,
-`tui-observe`, the three parity changes). `origin/feature/provider-plane-and-model-catalog`
-is at `0f85030` + **84 unpushed commits** (NOT pushed — the operator
-pushes). The dev stack is STOPPED (verify ran with it stopped). `openspec
-validate --specs` green. Budget gate **28.9–29.3 s of 32** warm.
+**No active OpenSpec change. The queue is empty.** The newest archives:
+`openspec/changes/archive/2026-11-29-memory-browse/` and
+`2026-11-29-knowledge-ontology/` (before them: `memory-recall-embeddings`,
+the two renames, `tui-observe`, the three parity changes). `origin/feature/provider-plane-and-model-catalog`
+is at `0f85030` + **102 unpushed commits** (NOT pushed — the operator
+pushes). The dev stack is STOPPED (verify ran with it stopped) — restart it
+first (§3). `openspec validate --specs` 39/39. Budget gate **28.7–29.9 s of
+32** warm — the next slice plans its shave.
 
-**The memory's types are data** (`knowledge-ontology`, archived; six
-review rounds — G1 8P1/1P2, G2 7P1/2P2, G2b 8P1/3P2, G2c 5P1/3P2, G2d
-1P1/3P2, G2e/f ready). An `OntologyType` registry in the alaya LadybugDB
-(schema v5, identity `(kind,key)`, id `kind:key`) seeded with the seven
-entity roots and ten relation roots, each with a definition; every type
-name already stored is registered verbatim as a **retired, legacy** entry
-for review (frequency is not approval). `Entity.type` stays the coarse
-root; `Entity.ontology_type` carries the precise key, searched by a type
-or any accepted descendant. The distiller's prompt carries the registry
-and an authoritative output contract; the model reuses or proposes ≤ 3
-entity types per session (the cap enforced by the SERVICE — the fourth
-and later refused by name, no vote); a proposal is one vote per session
-and counts only when name + parent + definition match; the third matching
-session accepts it and the crossing batch assigns the promoted type; the
-operator accepts earlier, and re-accepts a retired name after review
-(after revalidating the hierarchy and the alias space — typed 409s
-`ancestor_not_accepted`, `name_collision`). An undeclared type gets ONE
-correction completion, then a named failure — never `other`. Caps are
-visible (128 accepted / 64 pending); at the accepted cap a candidate is
-BLOCKED — a persisted `accepted_limit` row a later vote does not
-override. One transaction per session (`s.mu` held through preparation
-and the driver commit; the marker read through the driver lock, rechecked
-in the transaction; every entity assignment rechecked after the batch's
-own promotions), one outcome event with the committed ids; marker rule:
-success and dead-letter terminal, a failed attempt retryable. Contract
-**0.4.0** (`GET /api/knowledge/types[?kind&status]`, `GET …/{id}` with
-its proposals, `PATCH …/{id}` with six typed 409 codes, `token_required`
-403 on an exposed bind); the eighth agent tool `knowledge_schema`;
-Settings → Advanced "Knowledge types" card (quota, evidence, both
-decisions, validated answers) through the shared transport; conformance
-scenario `knowledge.types` on both clients. Rollout proven on a CLONE of
-the operator's graph (24 types = 17 roots + 7 legacy relation labels;
-every field hashed and identical) and on a synthetic v4 SHAPE; the
-operator's live database is at the intermediate v5 shape the dev stack
-wrote — the first start of the final daemon recreates the registry tables
-(it is the REPAIR proof, run on the clone). **The stack has not been
-restarted on the final build yet** — do it (§4) when work resumes.
+**Memory you can see** (`memory-browse`, archived; G1 8P1/2P2 + G1b 2P1/4P2,
+G2 8P1/3P2 + G2b 5P1/2P2 + G2c 3P1/3P2 + G2d ready). Contract **0.5.0**:
+four read-only routes over Alaya — `GET /api/memory/records` (the agent's
+own hybrid recall with its filters; each hit with score and lanes; top-N),
+`GET /api/memory/records/{id}/history` (the revision chain both ways, bound
+20, `truncated` judged at the actual ends), `GET /api/knowledge/entities`
+(prefix, the coarse root — `other` included — or a precise type expanded to
+descendants; or browse), `GET /api/knowledge/entities/{id}` (the depth-1
+dossier; a nil or non-matching anchor is 404). Loopback-only (403
+`loopback_only` BEFORE any binding, even for malformed requests;
+`Cache-Control: no-store` on every response; the query is never logged; a
+fixed message for anything but the operator's own validation words). Every
+generated binding failure on EVERY route is a typed 400 (one
+`ErrorHandlerFunc`); `400` declared on every bound operation. **The Memory
+view** — a main-navigation row beside Wards: Search (what a `memory_recall`
+would find, as cards with provenance — "Open session" only for a resolvable
+session — confirmations, entity chips → Graph, the revision chain, filters,
+the refine prompt) and Graph (browse; centred on an entity: the depth-1
+neighbourhood drawn beside a keyboard-operable list, parallel verbs grouped
+under one neighbour, the records referencing it, breadcrumb + back — Back at
+the root returns to the listing). Honest states; the "as of" stamp moves
+only for data on screen; debounced search with abort + latest-request guards
+on every async path (a newer navigation aborts and invalidates a pending
+lookup). In the Work tab, **"Memories returned by recall"** — per call,
+strictly parsed, delegated recalls too. `alaya.BrowseRecall/BrowseHistory/
+BrowseAbout` are the agent's reads minus the resource-index kinds, below
+`Dispatch`; the server consumes a narrow `AlayaReader` bound in `cmd/zbotd`.
+The conformance fixture seeds memory through the real distillation and
+revision paths (`zbotd --seed-memory`, refusing an existing database —
+current or legacy name — before anything opens or renames it); scenarios
+`memory.search` and `knowledge.entities` (20 scenarios / 3 gaps). **A latent
+defect fixed on the way**: the exposed-bind detector read `:8787` (every
+interface) as loopback — it now fails closed (only `localhost` and a loopback
+IP are loopback).
 
-**Semantic recall is ON** (`memory-recall-embeddings`): `zbot daemon
-setup` provisions the ONNX runtime (NuGet) and `bge-small-en-v1.5`
-(Hugging Face), digest-pinned; the daemon's gate attaches the producer
-only when the pipeline is proven; health / `zbot daemon status` / Settings
-→ Advanced show the state with closed reason codes; three lane defects
-fixed (vector index ranked by insertion; MMR swamped the fused relevance;
-`FLOAT[]` read as zeros) — the real model scores the paraphrase fixtures
-nDCG@10 0.938.
+**The ontology is data** (`knowledge-ontology`, archived; six review
+rounds): an `OntologyType` registry (schema v5, identity `(kind,key)`) seeded
+with the seven entity roots and ten relation roots; legacy names retired,
+readable, non-assignable; `Entity.type` the coarse root, `ontology_type` the
+precise key; the distiller proposes ≤ 3 entity types per session (enforced
+by the service), votes match name + parent + definition, promotion at the
+third with the crossing batch assigning; one correction completion then a
+named failure; caps visible with a sticky `accepted_limit` block; one
+transaction per session under `s.mu` through the commit; contract 0.4.0
+with six typed 409s; the eighth tool `knowledge_schema`; the Knowledge types
+card. Rollout proven on a clone of the operator's graph (24 types = 17 roots
++ 7 legacy relation labels) and on a synthetic v4 shape; **the stack's first
+start on the final build already repaired the operator's registry** (the dev
+stack ran it; `/api/knowledge/types` answered 24/7/7).
+
+**Semantic recall is ON** (`memory-recall-embeddings`): `zbot daemon setup`
+provisions the ONNX runtime (NuGet) and `bge-small-en-v1.5` (Hugging Face),
+digest-pinned; the daemon's gate attaches the producer only when the
+pipeline is proven; health / `zbot daemon status` / Settings → Advanced show
+the state with closed reason codes; three lane defects fixed — the real
+model scores the paraphrase fixtures nDCG@10 0.938.
 
 **The capability is Alaya** (`backend/alaya`, `alaya_tool_invoked`,
-`alaya:`, `<data-dir>/alaya`, gates rule 5.7 keeps both retired names
-inside the renames' seams). The conformance manifest: 18 scenarios / 3
-gaps (`analysis.precedence` deferred, `tokenizer.cache-location` partial,
-`chat.default-model` open).
+`alaya:`, `<data-dir>/alaya`, gates rule 5.7 keeps both retired names inside
+the renames' seams). The feature deck: `docs/karta-feature-deck.html` (28
+slides, every feature with an example, how and when it works).
 
 ## 2. Operator decisions (binding)
 
 Unchanged: D-U1…U7; D-T1…T6; D-P1–P6 + the D-P1 amendment; D-R1–R7;
 D-C1–C6; D-L1–L8; D-M1–M6; D-G1–G6; D-N1–N6; D-W1–W6; D-K1–K8;
-D-A1–A8; D-MR1–3; D-E1–8. **Taken as recommended this session — D-O1–D-O12
-(knowledge-ontology)**: ontology-as-data in the same LadybugDB; the
-coarse root non-breaking + the precise key; legacy names retired, readable,
-non-assignable; the distiller reuses or proposes ≤ 3/session (enforced by
-the service); one correction completion then a named failure; a pending
-proposal is a reference, the crossing batch assigns; votes match
-name + parent + definition, promotion at the third; quotas visible with a
-sticky cap block; one transaction per session and ONE event; a narrow
-`OntologyService` injected into the server with typed 409s and the
-shutdown token pattern; rename, relation proposals, the relation write
-gate, `Mentions`, traversal → slice 3. Plus the fold-ins the reviews
-forced into the design: the retryable failed-attempt marker; `s.mu`
-through the commit; the omitted-entity rule (refused with no ancestor →
-omitted and reported, no links under any spelling); the newer-schema
-refusal before ANY write (read from every meta table, the highest
-refuses, the SURVIVING marker selects the migration); the id-first typed
-upsert; retired-name acceptance with revalidation. **Settle names before
-renaming** — Alaya is final unless the operator writes a decision.
+D-A1–A8; D-MR1–3; D-E1–8; D-O1–O12 (knowledge-ontology, with the fold-ins
+the reviews forced into the design: the retryable failed-attempt marker,
+`s.mu` through the commit, the omitted-entity rule, the newer-schema refusal
+before ANY write read from every meta table — the highest refuses, the
+SURVIVING marker selects the migration —, the id-first typed upsert,
+retired-name acceptance with revalidation). **Taken as recommended this
+session — D-MB1–D-MB11 (memory-browse)**: read-only; the search box is the
+agent's recall; provenance is the trust surface; the graph is depth 1 and
+drawn by us; "returned by recall", not "used"; no live push; top-N with no
+cursors; loopback-only (the recovery path on a LAN setup is to rebind on
+loopback — bearer-backed LAN reads are deferred, not an override);
+discovery explicit (`other` findable; a nil anchor is 404); the UI's recall
+is not an agent's; generated binding failures are typed on every route.
+**Settle names before renaming** — Alaya is final unless the operator writes
+a decision.
 
 **Proposed to the operator, NOT yet decided**: slice 3 `distill-relations`
-(relationship types proposed and gated by the registry, relationships
-with confidence + evidence + properties, alias-aware endpoints,
-`Mentions` written, rename, traversal, a "refused proposals" listing on
-the card). Propose it when the operator says so.
+(relationship types proposed and gated by the registry, relationships with
+confidence + evidence + properties, alias-aware endpoints, `Mentions`
+written, rename, traversal, a "refused proposals" listing on the card).
+Propose it when the operator says so. Also open, smaller: a `zbot memory`
+CLI command; an Alaya SSE topic (live memory updates); an operator
+edit/delete path for records.
 
 ## 3. Open items (prioritized)
 
-1. **Restart the dev stack on the final build** (stopped for verify):
-   `(cd backend && setsid nohup env CGO_ENABLED=1 ~/go/bin/air -c
-   .air.toml > /tmp/air.log 2>&1 < /dev/null &); (cd frontend && setsid
-   nohup pnpm dev > /tmp/vite.log 2>&1 < /dev/null &)` — in a command
-   SEPARATE from any kill. The first daemon start recreates the
-   operator's registry tables (the intermediate v5 shape → the final
-   one; proven on the clone).
-2. **The operator's call — the tracked `backend/zbotd`** (2026-11-25)
-   predates both renames, the health change and the types surface. NOT
-   rebuilt (never commit a rebuild). Rebuild and commit once or drop the
-   artifact.
-3. **Slice 3 `distill-relations`** (§2) — on the operator's word.
-4. **Recall follow-ups**: the worker embeds resource-index records too
-   (no kind predicate); kind-scoped recall's vector candidates come from
-   a kind-agnostic top-100.
+1. **Restart the dev stack** (stopped for verify) — in a command SEPARATE
+   from any kill: `(cd backend && setsid nohup env CGO_ENABLED=1 ~/go/bin/air
+   -c .air.toml > /tmp/air.log 2>&1 < /dev/null &); (cd frontend && setsid
+   nohup pnpm dev > /tmp/vite.log 2>&1 < /dev/null &)`. Then open the
+   Memory view: it reads the operator's 1,172 records / 83 entities live.
+2. **The operator's call — the tracked `backend/zbotd`** (2026-11-25) is
+   five wire kinds old (both renames, health, the types surface, the browse
+   surface). NOT rebuilt (never commit a rebuild). Rebuild and commit once
+   or drop the artifact.
+3. **Slice 3 `distill-relations`** (§2) — on the operator's word. Its
+   precondition now exists: the relationships and their missing evidence are
+   visible in the Graph pane.
+4. **Recall follow-ups**: the worker embeds resource-index records too (no
+   kind predicate); kind-scoped recall's vector candidates come from a
+   kind-agnostic top-100.
 5. **`chat.default-model`** — the one open contract gap.
-6. Small: the operator's write-once seed
-   `~/.zbot/config/prompts/tools.md` still heads its memory section with
-   the first retired capability name — user content, edit by hand; the
-   chat's analysis chip clips at the 360 px centre floor; the 6 px
-   separator's WCAG 2.5.8 status; the daemon log is not rotated; TUI
-   slice 2; the macOS runtime entry path is unverified; linux-arm64 is
-   not provisioned by the setup; **not done from G2c** — a lock-entry
-   regression test for `Distilled` (the transaction's recheck makes the
-   lock an efficiency property, not a correctness one).
+6. Small: the operator's write-once seed `~/.zbot/config/prompts/tools.md`
+   still heads its memory section with the first retired capability name —
+   user content, edit by hand; the chat's analysis chip clips at the 360 px
+   centre floor; the 6 px separator's WCAG 2.5.8 status; the daemon log is
+   not rotated; TUI slice 2; the macOS runtime entry path is unverified;
+   linux-arm64 is not provisioned by the setup; not done from the ontology
+   reviews — a lock-entry regression test for `Distilled`.
 7. Then: the parked `agent-behavior-hardening` (delete the legacy loop —
    closes F-26; pin fabrication); soak on `adk`; S2
    `intent-contract-v2`; the receipts regex false positive; the
@@ -137,8 +145,37 @@ the card). Propose it when the operator says so.
 
 ## 4. House rules (learned the hard way, again)
 
-**New this session (the ontology as data — six review rounds):**
+**New this session (the ontology as data — six review rounds; memory you can
+see — five):**
 
+- **A scripted fold-in is not done until every file is checked.** Several
+  edits in one python `edit()` call silently never ran (the call asserts
+  every anchor and writes only at its end; a later anchor missed → NOTHING
+  of that call landed — twice, in two rounds, found by the reviewer). After
+  every scripted fold: `git diff --stat` against the intended list AND grep
+  each file for the key phrase. One file per call.
+- **A refresh is never a navigation.** "Keep the old data while the new
+  loads" is right ONLY when the target is the SAME entity — a Back or a
+  breadcrumb to another entity must clear it, or a failed navigation shows
+  the wrong entity under the new cursor. Likewise a latest-token alone does
+  not stop a late answer: a newer navigation must ABORT and INVALIDATE the
+  pending lookup (Playwright with a held response proves it).
+- **"Fresh as of" is a claim about data on screen.** A parent must not stamp
+  the time before any result; a pane stamps only when its own data lands
+  visibly; a failed refresh keeps the previous data and says so; a health
+  answer WITHOUT the field is "unknown", never "off".
+- **Fails closed for posture.** A bind detector that maps "cannot parse the
+  host" to loopback fails OPEN; only `localhost` and a loopback IP are
+  loopback. A fixture seed must refuse an existing database at its REAL
+  locations (current and legacy names) BEFORE anything opens or renames it
+  — the first fix checked `<data>/db`, which is not where the database is.
+  And `pkill -f "<pattern>"` in a compound command matches its OWN shell
+  (exit 143, again): kill by a bracket pattern, in a command of its own.
+- **A regression test must name the case that fails under the old code.**
+  "Tested at exactly 20 and 21" passed with the old truncation logic because
+  the anchors were #1, #11, #19, #21 — the failing anchor was #20. When a
+  reviewer says "the test would pass without the fix", re-derive which
+  input exercises the bug before adding the case.
 - **Review rounds converge; each one finds smaller things — budget for
   them.** G2 → G2b → G2c → G2d → G2e/f: 7, 8, 5, 1, 0 P1s. Ask each
   confirmation round the SAME narrow question (fixed? test that fails
@@ -264,18 +301,20 @@ the card). Propose it when the operator says so.
 ## 5. Key files
 
 ```
-openspec/changes/archive/2026-11-29-knowledge-ontology/{proposal,design,tasks,findings (G1, G2, G2b–G2f tables),signoff}.md + specs/{alaya-distillation,api-contract}/spec.md + research-prior-art.md, research-design-draft.md
-backend/alaya/{ontology.go (DecideOntologyType, checkAcceptableLocked, typeRefs),ontology_proposals.go (evaluateProposal, the cap, the sticky accepted_limit row),apply.go (prepareDistillationLocked, omittedIDs, dropOmittedMentions, affectedIDs, emitOutcome, proposalAccount, cappedProposals),kg.go (UpsertEntity resolves the reference first),store.go (the driver interface incl. Distilled/DistilledLocked/UpsertEntity),fake_apply.go (COW snapshot, bumpEntityLocked),fake_ontology.go (proposalLess),AGENTS.md}
-backend/alaya/internal/ladybug/{db.go (initSchema: effectiveVersionAtOpen → refuse → rename/carry → versionAtOpen → DDL → v5 step),legacy_meta.go,ontology_store.go (seed, legacy registration, resolveOntologyTypeLocked),ontology_write.go (proposals, markers),apply_store.go (the transaction; id-first upsertEntityLocked),kg_store.go,AGENTS.md}
-backend/internal/typeref/{typeref.go,typeref_test.go,AGENTS.md}   # THE resolver rule
-backend/internal/domain/{ontology.go,distillation.go,memory.go (EntityUpsert.ID)}; backend/distiller/{distiller.go (logBatch),extract.go (no slicing),prompt.go,governance_test.go,testdata/ontology-governance.json,AGENTS.md}
-backend/internal/server/{knowledge_handlers.go,knowledge_test.go (the 403 and the typed 409s through the generated client)}; backend/internal/apiconformance/scenarios.go (scenarioKnowledgeTypes)
-contracts/openapi.yaml (0.4.0: knowledge types, six conflict codes, the 403); contracts/conformance-scenarios.json (18 scenarios / 3 gaps)
-frontend/src/features/settings/advanced/KnowledgeTypesCard.svelte; frontend/src/shared/api/client.ts (decideKnowledgeType: the validated discriminated result); frontend/tests/knowledge-types.spec.ts (5 tests)
-docs/development/cli.md (The knowledge ontology); docs/architecture/memory-graph-ladybugdb.md
-openspec/specs/{alaya,alaya-binding,alaya-contracts,alaya-distillation,alaya-recall,alaya-tools}/spec.md
+openspec/changes/archive/2026-11-29-memory-browse/{proposal,design (the UI plan first-class),tasks,findings (G1, G1b, G2, G2b, G2c, G2d),signoff}.md + specs/{api-contract,memory-browse,desktop-shell}/spec.md
+contracts/openapi.yaml (0.5.0: the four browse routes, wire schemas from the domain types, LoopbackOnly, the NoStore header, 400 on every bound operation); contracts/conformance-scenarios.json (20 scenarios / 3 gaps)
+backend/alaya/{browse.go (BrowseRecall/BrowseHistory/BrowseAbout — the walk, the end-point truncation),open.go (LegacyDirNames),browse_test.go (parity on the keyword+graph lanes; the chain at 20 and 21 from #1/#10/#20/#21),AGENTS.md}
+backend/internal/server/{memory_handlers.go (guardBrowse before binding, typedBindingError, writeBrowseError, browseID/withinLength in characters),memory_test.go,server.go (guardBrowse outside guardMutations; HandlerWithOptions)}
+backend/cmd/zbotd/{main.go (exposedBindFor fails closed; the seed branch before alaya.DataDir),seed.go (seedTargetFresh over current+legacy names; revisions),alaya_reader.go,bind_test.go}
+backend/internal/apiconformance/{daemon.go (the seed step with the fixture's env),scenarios_browse.go,testdata/memory-seed.json (two neighbours, a corrected record)}
+backend/internal/typeref/{typeref.go,typeref_test.go,AGENTS.md}   # THE resolver rule (knowledge-ontology)
+frontend/src/features/memory/{memory-rules.ts (grouped neighbours, the layout, the cursor, the latest guard, markerId),Memory.svelte,SearchPane.svelte,RecordCard.svelte,GraphPane.svelte,Neighbourhood.svelte}; frontend/src/features/chat-stream/{steps.ts (parseRecallOutcome — strict),RecallOutcome.svelte,WorkSteps.svelte}
+frontend/src/shared/api/client.ts (the browse calls with AbortSignal; abort-as-silent incl. a body-read abort); frontend/src/app/{App.svelte (view 'memory'),Sidebar.svelte (the Memory row, aria-current)}; frontend/src/entities/session/session.svelte.ts (knows)
+frontend/tests/{memory-browse.spec.ts (13: both scenarios, every state, keyboard, rail, drawer, axe, the debounce under a paused clock, unmount + body-read aborts, failed Back, the held lookup),work-recall.spec.ts,unit/memory-rules.test.ts}
+docs/karta-feature-deck.html; docs/development/cli.md (Browsing memory); docs/product/product-context.md; docs/architecture/memory-graph-ladybugdb.md (the read surface)
+openspec/changes/archive/2026-11-29-knowledge-ontology/; openspec/specs/{alaya,alaya-binding,alaya-contracts,alaya-distillation,alaya-recall,alaya-tools,api-contract,desktop-shell,memory-browse}/spec.md
 openspec/changes/archive/2026-11-29-{memory-recall-embeddings,rename-khosha-alaya,rename-chitta-khosha,tui-observe}/; openspec/changes/archive/2026-11-28-{contract-parity,daemon-parity-2,web-replay-parity,cli-foundation,cli-lifecycle,rail-peek,client-conformance}/
-~/.zbot/data/alaya   # the operator's graph: 1,172 records / 83 entities / 69 relationships / 110 contributions; at the INTERMEDIATE v5 shape until the final daemon's first start
+~/.zbot/data/alaya   # the operator's graph: 1,172 records / 83 entities / 69 relationships / 110 contributions; registry at the final shape (24 types)
 ~/.zbot/data/cache/{onnxruntime/1.16.1/linux-amd64/libonnxruntime.so.1.16.1, fastembed/fast-bge-small-en-v1.5/}
 ```
 
@@ -283,34 +322,34 @@ openspec/changes/archive/2026-11-29-{memory-recall-embeddings,rename-khosha-alay
 
 ```
 Read docs/SESSION-HANDOFF.md first — it has everything from the last
-session: THE ONTOLOGY IS DATA (knowledge-ontology shipped after six
-review rounds: an OntologyType registry in the alaya database, the
-distiller proposes and votes types into it, one transaction per session,
-contract 0.4.0 with the knowledge types surface and the Settings card;
-semantic recall is on; the capability is Alaya); the queue is EMPTY; the
-binding decisions (D-O1–D-O12 taken), the open items, the house rules
-(review rounds converge — budget for them; "fixed" is a claim until a
-test fails without the fix; a migration answers two questions — refuse
-the highest marker, follow the surviving one; hash every field and
-assert the digest is mutation-sensitive; one rule, one place; a cap at
-one boundary counted structurally; the contract carries every behaviour
-the handler has), the file map.
+session: MEMORY YOU CAN SEE (memory-browse shipped after five review
+rounds: contract 0.5.0 — four read-only, loopback-only routes over Alaya —
+and the Memory view in the main navigation: Search shows what an agent's
+recall would find with provenance and the revision chain, Graph browses and
+centres on entities with their neighbourhood; the Work tab shows the
+memories each recall returned), after THE ONTOLOGY IS DATA
+(knowledge-ontology, six rounds) and semantic recall; the capability is
+Alaya; the queue is EMPTY; the binding decisions (D-O1–D-O12, D-MB1–D-MB11
+taken), the open items, the house rules (check every file after a scripted
+fold; a refresh is never a navigation; fresh-as-of is a claim about data on
+screen; fails closed for posture; a regression test must name the case that
+fails under the old code), the file map.
 
-First: restart the dev stack (separate command from any kill); its first
-daemon start repairs the operator's registry tables (proven on a clone).
+First: restart the dev stack (separate command from any kill), open the
+Memory view on the operator's real graph.
 
 Two things are mine to decide, do not do them for me: (1) the tracked
-backend/zbotd is four wire kinds old — rebuild and commit once, or drop
-the artifact; (2) the next change. The candidate is slice 3 of the
-memory-recall plan (§2): distill-relations — relationship types proposed
-and gated by the registry, relationships with confidence + evidence +
-properties, alias-aware endpoints, Mentions written, rename, traversal.
-Propose it (openspec propose, G1 → apply → G2 → confirmation rounds →
-verify) on my word. Decisions D-O1–D-O12 are taken; slice 3's are not.
+backend/zbotd is five wire kinds old — rebuild and commit once, or drop the
+artifact; (2) the next change. The candidate is slice 3 of the memory-recall
+plan (§2): distill-relations — relationship types proposed and gated by the
+registry, relationships with confidence + evidence + properties, alias-aware
+endpoints, Mentions written, rename, traversal. Propose it (openspec
+propose, G1 → apply → G2 → confirmation rounds → verify) on my word.
+Decisions D-O1–D-O12 and D-MB1–D-MB11 are taken; slice 3's are not.
 
 Decisions already taken (D-U…, D-T…, D-P…, D-R…, D-C…, D-L…, D-M…,
 D-G…, D-N…, D-W…, D-T1–T6, D-K1–K8, D-A1–A8, D-MR1–3, D-E1–8,
-D-O1–O12) are not re-asked. Watch the budget gate: 28.9–29.3 s of 32
-warm; never raise the line; 33 s is my call. Stage files explicitly —
-never `git add -A`. Push only when I say (84 commits are waiting).
+D-O1–O12, D-MB1–11) are not re-asked. Watch the budget gate: 28.7–29.9 s
+of 32 warm; never raise the line; 33 s is my call. Stage files explicitly —
+never `git add -A`. Push only when I say (102 commits are waiting).
 ```
