@@ -205,7 +205,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: The route is loopback-only; the daemon is bound beyond the loopback (`loopback_only`).
+          description: The daemon is bound beyond the loopback (`loopback_only`), or the request's Host is not a trusted loopback address (`host_forbidden`).
           headers:
             Cache-Control:
               $ref: '#/components/headers/NoStore'
@@ -264,7 +264,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: The route is loopback-only; the daemon is bound beyond the loopback (`loopback_only`).
+          description: The daemon is bound beyond the loopback (`loopback_only`), or the request's Host is not a trusted loopback address (`host_forbidden`).
           headers:
             Cache-Control:
               $ref: '#/components/headers/NoStore'
@@ -345,7 +345,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: The route is loopback-only; the daemon is bound beyond the loopback (`loopback_only`).
+          description: The daemon is bound beyond the loopback (`loopback_only`), or the request's Host is not a trusted loopback address (`host_forbidden`).
           headers:
             Cache-Control:
               $ref: '#/components/headers/NoStore'
@@ -410,7 +410,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: The route is loopback-only; the daemon is bound beyond the loopback (`loopback_only`).
+          description: The daemon is bound beyond the loopback (`loopback_only`), or the request's Host is not a trusted loopback address (`host_forbidden`).
           headers:
             Cache-Control:
               $ref: '#/components/headers/NoStore'
@@ -2239,7 +2239,7 @@ components:
           schema:
             $ref: '#/components/schemas/ProviderMutationFailure'
     LoopbackOnly:
-      description: The route is loopback-only; the daemon is bound beyond the loopback (`loopback_only`).
+      description: The daemon is bound beyond the loopback (`loopback_only`), or the request's Host is not a trusted loopback address (`host_forbidden`).
       content:
         application/json:
           schema:

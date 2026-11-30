@@ -267,12 +267,20 @@ test('the Memory view passes axe (both panes, centred) in light and dark', async
   }
 });
 
-test('the search debounces 200 ms, stamps freshness only after the answer, and cancels on unmount', async ({ page }) => {
+test('the search debounces 200 ms and stamps freshness only after the answer lands', async ({ page }) => {
   await mockDaemon(page);
-  const queries: string[] = [];
-  await page.route((url) => url.pathname === '/api/memory/records', (route) => {
-    queries.push(new URL(route.request().url()).searchParams.get('q') ?? '');
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [HIT] }) });
+  // count fetch STARTS in-page; hold the answer so the stamp can be watched against it
+  await page.addInitScript(() => {
+    const w = window as unknown as { __starts: number; __release: () => void };
+    w.__starts = 0;
+    const orig = window.fetch;
+    window.fetch = async (input, init) => {
+      if (String(input).includes('/api/memory/records')) {
+        w.__starts += 1;
+        await new Promise<void>((r) => { w.__release = r; });
+      }
+      return orig(input, init);
+    };
   });
   await page.clock.install({ time: new Date('2026-11-30T12:00:00Z') });
   await page.goto('/');
@@ -283,12 +291,15 @@ test('the search debounces 200 ms, stamps freshness only after the answer, and c
   await box.fill('p');
   await box.pressSequentially('ackage', { delay: 0 }); // two inputs within the window
   await page.clock.runFor(199);
-  expect(queries).toEqual([]); // nothing before the debounce elapses
+  expect(await page.evaluate(() => (window as unknown as { __starts: number }).__starts)).toBe(0); // nothing before the debounce elapses
   await page.clock.runFor(2);
-  await page.clock.fastForward(50); // the request itself lands on the next tick
-  expect(queries).toEqual(['package']); // ONE request for the settled query
-  await expect(view.getByRole('article')).toHaveCount(1);
-  await expect(view.getByTestId('as-of')).toHaveText(/as of /); // stamped only once data is on screen
+  await page.clock.fastForward(50);
+  expect(await page.evaluate(() => (window as unknown as { __starts: number }).__starts)).toBe(1); // ONE request for the settled query
+  await expect(view.getByRole('article')).toHaveCount(0); // its answer is held…
+  await expect(view.getByTestId('as-of')).toHaveText('loading…'); // …so nothing is stamped as fresh
+  await page.evaluate(() => (window as unknown as { __release: () => void }).__release());
+  await expect(view.getByRole('article')).toHaveCount(2); // the default mock's two hits
+  await expect(view.getByTestId('as-of')).toHaveText(/as of /); // stamped only now
 });
 
 test('an in-flight search is cancelled when its pane unmounts; a body-read abort is silent', async ({ page }) => {
@@ -350,4 +361,48 @@ test('the Graph header: Enter on its own buttons acts, a 404 recovers, a full br
   await page.route((url) => url.pathname === '/api/knowledge/entities', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: Array.from({ length: 24 }, (_, i) => ({ ...PNPM, id: `ent_${i}`, name: `tool-${i}` })) }) }));
   await view.getByRole('searchbox', { name: 'Prefix' }).fill('tool-');
   await expect(view.getByText('Top 24 shown — refine to narrow.')).toBeVisible();
+});
+
+test('Graph: a failed Back never shows the wrong entity; a late chip lookup never moves the view', async ({ page }) => {
+  await mockDaemon(page);
+  const view = await openMemory(page);
+  await view.getByRole('tab', { name: 'Graph' }).click();
+  await view.getByRole('list', { name: 'Entities' }).getByRole('button', { name: /pnpm/ }).click();
+  await view.getByRole('list', { name: 'Neighbours' }).getByRole('button', { name: /Acme/ }).click();
+  await expect(view.getByRole('heading', { name: 'Acme', exact: true })).toBeVisible();
+  // Back to pnpm fails (503): the view shows the failure FOR PNPM — never Acme under pnpm's cursor
+  await page.route((url) => url.pathname === '/api/knowledge/entities/ent_1', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ code: 'unavailable', message: 'memory is unavailable' }) }));
+  await view.getByRole('button', { name: '← back' }).click();
+  await expect(view.getByRole('alert')).toContainText('memory is unavailable');
+  await expect(view.getByRole('heading', { name: 'Acme', exact: true })).toHaveCount(0);
+  // retry succeeds: pnpm is centred and the error is gone
+  await page.unrouteAll({ behavior: 'wait' });
+  await mockDaemon(page);
+  await view.getByRole('alert').getByRole('button', { name: 'retry' }).click();
+  await expect(view.getByRole('heading', { name: 'pnpm', exact: true })).toBeVisible();
+  await expect(view.getByRole('alert')).toHaveCount(0);
+  // a late chip lookup: the record chip "Acme" starts a lookup that is HELD; meanwhile the user
+  // picks pnpm in the listing; the lookup's late answer must not move the view to Acme
+  await view.getByRole('button', { name: '← all entities' }).click();
+  let release: () => void = () => {};
+  const held = new Promise<void>((r) => { release = r; });
+  let started: () => void = () => {};
+  const inFlight = new Promise<void>((r) => { started = r; });
+  await page.route((url) => url.pathname === '/api/knowledge/entities' && url.searchParams.get('q') === 'Acme', async (route) => {
+    started();
+    await held;
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [ACME] }) }).catch(() => undefined);
+  });
+  await page.route((url) => url.pathname === '/api/memory/records', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [{ ...HIT, record: record({ entities: ['Acme'] }) }] }) }));
+  await view.getByRole('tab', { name: 'Search' }).click();
+  await page.getByRole('searchbox', { name: 'Query' }).fill('package');
+  await view.getByRole('article').first().getByRole('button', { name: 'Acme' }).click(); // the chip → Graph, lookup held
+  await inFlight;
+  await expect(view.getByRole('tab', { name: 'Graph' })).toHaveAttribute('aria-selected', 'true');
+  await view.getByRole('list', { name: 'Entities' }).getByRole('button', { name: /pnpm/ }).click(); // the user's newer selection
+  await expect(view.getByRole('heading', { name: 'pnpm', exact: true })).toBeVisible();
+  release();
+  await page.waitForTimeout(300);
+  await expect(view.getByRole('heading', { name: 'pnpm', exact: true })).toBeVisible();
+  await expect(view.getByRole('heading', { name: 'Acme', exact: true })).toHaveCount(0);
 });

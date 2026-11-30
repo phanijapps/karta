@@ -65,3 +65,16 @@ and fixed in `9712dc4` before the review returned.)
 | 5 | P1 | Delegated recall rendered by the child's majority tool, with duplicate outcome keys | **Taken**: per ACTUAL call, outcomes keyed by position; tested with a mixed child (read + recall) and a repeated outcome id |
 | 6 | P2 | Contract gaps: id length bounds unenforced; `no-store` only on 200; the browse 500 reused the filesystem-commit description | **Taken**: id bounds enforced (1–128 characters); `Cache-Control: no-store` declared on every response of the four; a browse-specific 500; a Unicode-boundary test (512 and 513 `é`) and a Host-rejection no-store test |
 | 7 | P2 | Coverage claims exceeded the fixtures (the cap with one neighbour; a nil-unsafe message; parity without the graph lane) | **Taken**: the seed has two neighbours and two edges; the cap asserts ONE neighbour at `limit=1`; messages nil-safe; parity runs the keyword and graph lanes (the query names an entity) and asserts ranking equality per hit |
+
+## G2c — confirmation of the G2b fold-in (zbot-reviewer on gpt-6.2-sol, read-only, 2026-11-30)
+
+Verdict "not ready": 3 P1 / 3 P2 — all folded.
+
+| # | Sev | Finding | Disposition |
+|---|---|---|---|
+| 1 | P1 | The anchor #20 regression test was absent (the indices tested #1, #11, #19, #21 — all passing under the old end logic) | **Taken**: anchors #1, #10, #20 and #21 of the 21-chain — #20 is the case a full backward walk leaves no forward slot for |
+| 2 | P1 | Back or a breadcrumb to ANOTHER entity was treated as a refresh: a failed Back left the previous entity on screen under the new cursor and retry target | **Taken**: only a SAME-entity refresh keeps the dossier; any other navigation clears it, a 404 always clears it; the centred view has its own error (cleared on success); Playwright: a failed Back shows the failure for the TARGET entity, retry recovers, the error is gone |
+| 3 | P1 | A late chip lookup could override a newer selection (only name lookups advanced the token) | **Taken**: every newer navigation (centre, back, browse) aborts and invalidates the lookup; Playwright with a held lookup: the user's later selection stands |
+| 4 | P2 | Graph alerts survived a successful retry (one error field for listing and dossier) | **Taken**: separate `listingError`/`dossierError`; the dossier error clears on its success |
+| 5 | P2 | The debounce test proved coalescing, not stamp ordering | **Taken**: fetch starts counted in-page, the answer held; nothing fires before 200 ms, one request after, the stamp stays "loading…" until the held answer lands |
+| 6 | P2 | The 403 descriptions omitted Host rejection (`host_forbidden`) | **Taken**: both codes documented on the four routes' 403 |

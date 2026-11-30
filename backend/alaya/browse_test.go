@@ -163,7 +163,7 @@ func TestBrowseHistoryWalksBothWays(t *testing.T) {
 		t.Fatal(err)
 	}
 	tip := rec.ID
-	for _, anchor := range []string{ids[0], ids[BrowseHistoryMax/2], ids[BrowseHistoryMax-2], tip} { // the twentieth: a full backward walk, the forward end AT the anchor
+	for _, anchor := range []string{ids[0], ids[9], ids[19], tip} { // #1, #10, #20 (a full backward walk — the forward end AT the anchor), #21
 		chain, truncated, found, err := s.BrowseHistory(ctx, anchor)
 		if err != nil || !found || !truncated || len(chain) != BrowseHistoryMax {
 			t.Fatalf("over the bound from %s: %d items truncated=%v err=%v", anchor[:8], len(chain), truncated, err)

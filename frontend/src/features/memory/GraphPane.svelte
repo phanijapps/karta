@@ -24,6 +24,7 @@
   let listing = $state<Entity[] | null>(null);
   let listingLoading = $state(false);
   let listingError = $state('');
+  let dossierError = $state(''); // the centred view's own error, cleared on its success
   let centreId = $state<string | null>(null);
   let dossier = $state<Dossier | null>(null);
   let centreState = $state<'idle' | 'loading' | 'loaded' | 'failed' | 'notfound'>('idle');
@@ -41,6 +42,7 @@
   const lookupLatest = createLatest();
 
   async function browse() {
+    invalidateLookup();
     listController?.abort();
     listController = new AbortController();
     const token = listLatest.next();
@@ -57,7 +59,15 @@
     }
   }
 
+  // Any newer navigation owns the pane: a pending chip lookup is aborted and
+  // invalidated (its late answer must never move the view — G2c P1-3).
+  function invalidateLookup() {
+    lookupController?.abort();
+    lookupLatest.next();
+  }
+
   async function centre(id: string, push = true) {
+    invalidateLookup();
     centreController?.abort();
     centreController = new AbortController();
     const token = centreLatest.next();
@@ -66,10 +76,15 @@
       cursor = history.length - 1;
     }
     centreId = id;
-    const refresh = !push && dossier !== null; // an in-place refresh keeps the current dossier until the new one lands
+    // ONLY a same-entity refresh keeps the current dossier on screen while the
+    // new one loads; Back or a breadcrumb to ANOTHER entity clears it, so a
+    // failed navigation never shows the wrong entity (G2c P1-2).
+    const refresh = !push && dossier?.entity?.id === id;
+    dossierError = '';
     if (!refresh) {
       centreState = 'loading';
       dossier = null;
+      rows = [];
     }
     const res = await getKnowledgeEntity(id, { depth: 1, limit: 24 }, centreController.signal);
     if (!centreLatest.isCurrent(token) || (!res.ok && res.aborted)) return;
@@ -81,15 +96,17 @@
       onloaded();
       queueMicrotask(() => headerEl?.focus());
     } else if (refresh && !res.error.includes('does not exist')) {
-      listingError = res.error; // the dossier stays; the error is shown beside it
+      dossierError = res.error; // the same dossier stays; the error is shown beside it
     } else {
       centreState = res.error.includes('does not exist') ? 'notfound' : 'failed';
-      listingError = res.error;
+      dossier = null;
+      dossierError = res.error;
     }
   }
 
   /** Back: to the previous centre; at the root, to the listing. */
   function back() {
+    invalidateLookup();
     if (cursor > 0) {
       cursor -= 1;
       void centre(history[cursor].id, false);
@@ -193,7 +210,7 @@
   {:else if centreState === 'notfound'}
     <p class="state" role="alert">That entity no longer exists. <button class="link" onclick={back}>{backLabel}</button></p>
   {:else if centreState === 'failed'}
-    <p class="state" role="alert">{listingError} <button class="link" onclick={() => centreId && centre(centreId, false)}>retry</button></p>
+    <p class="state" role="alert">{dossierError} <button class="link" onclick={() => centreId && centre(centreId, false)}>retry</button></p>
   {:else if header && dossier}
     <!-- The centre header is the focus target after a re-centre; its keys
          route (Backspace/Alt+← back, ↓/Enter into the neighbour list) — a
@@ -210,7 +227,7 @@
       <p class="muted">{header.type}{#if header.aliases.length} · aliases: {header.aliases.join(', ')}{/if} · {header.mentions} mention{header.mentions === 1 ? '' : 's'}</p>
       <p id="mem-status" class="muted status">{statusLine(header.name, header.type, rows.length)}</p>
     </div>
-    {#if listingError}<p class="state inline" role="alert">Could not refresh — showing the previous view. {listingError} <button class="link" onclick={() => centreId && centre(centreId, false)}>retry</button></p>{/if}
+    {#if dossierError}<p class="state inline" role="alert">Could not refresh — showing the previous view. {dossierError} <button class="link" onclick={() => centreId && centre(centreId, false)}>retry</button></p>{/if}
     <div class="neighbourhood">
       <Neighbourhood anchorName={header.name} {rows} />
       {#if rows.length === 0}

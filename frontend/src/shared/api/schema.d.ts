@@ -2462,7 +2462,7 @@ export interface components {
                 "application/json": components["schemas"]["ProviderMutationFailure"];
             };
         };
-        /** @description The route is loopback-only; the daemon is bound beyond the loopback (`loopback_only`). */
+        /** @description The daemon is bound beyond the loopback (`loopback_only`), or the request's Host is not a trusted loopback address (`host_forbidden`). */
         LoopbackOnly: {
             headers: {
                 [name: string]: unknown;
@@ -2672,7 +2672,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The route is loopback-only; the daemon is bound beyond the loopback (`loopback_only`). */
+            /** @description The daemon is bound beyond the loopback (`loopback_only`), or the request's Host is not a trusted loopback address (`host_forbidden`). */
             403: {
                 headers: {
                     "Cache-Control": components["headers"]["NoStore"];
@@ -2737,7 +2737,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The route is loopback-only; the daemon is bound beyond the loopback (`loopback_only`). */
+            /** @description The daemon is bound beyond the loopback (`loopback_only`), or the request's Host is not a trusted loopback address (`host_forbidden`). */
             403: {
                 headers: {
                     "Cache-Control": components["headers"]["NoStore"];
@@ -2816,7 +2816,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The route is loopback-only; the daemon is bound beyond the loopback (`loopback_only`). */
+            /** @description The daemon is bound beyond the loopback (`loopback_only`), or the request's Host is not a trusted loopback address (`host_forbidden`). */
             403: {
                 headers: {
                     "Cache-Control": components["headers"]["NoStore"];
@@ -2884,7 +2884,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The route is loopback-only; the daemon is bound beyond the loopback (`loopback_only`). */
+            /** @description The daemon is bound beyond the loopback (`loopback_only`), or the request's Host is not a trusted loopback address (`host_forbidden`). */
             403: {
                 headers: {
                     "Cache-Control": components["headers"]["NoStore"];
