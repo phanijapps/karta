@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import { ArrowUp, Brain, Sparkles, Microscope, FolderOpen, RefreshCw, Info, X, Users } from '@lucide/svelte';
-  import { sendChatMessage, streamChatMessage, continueSession } from '../../shared/api/client';
+  import { sendChatMessage, streamChatMessage, continueSession, steerSession } from '../../shared/api/client';
   import { costText, fmtTokens } from '../../entities/timeline-event/analysisText';
   import DelegationSlideout from './DelegationSlideout.svelte';
   import { delegationGroups, openDelegationTracker, parseCalls, type DelegationGroup } from './steps';
@@ -84,6 +84,11 @@
     if (sessions.isResearch) untrack(() => onresearch?.());
   });
   const canSend = $derived(draft.trim() !== '' && !sending);
+  // The message most recently handed to a live run, shown until its row lands.
+  let pendingSteer = $state('');
+  $effect(() => {
+    if (pendingSteer && sessions.messages.some((m) => m.role === 'user' && m.content === pendingSteer)) pendingSteer = '';
+  });
   const isResearch = $derived(sessions.isResearch);
   // Turns: the transcript split at USER rows — each turn carries the
   // rows that follow (tool intents + results → steps; final assistant
@@ -105,7 +110,21 @@
     // Legacy rows arrive as "root" (no attribution), so position is the
     // only signal that a row belongs to a delegation.
     let open = openDelegationTracker();
-    for (const m of sessions.messages) {
+    // Terminal child executions (the orphan sweep marks them interrupted;
+    // finished ones are completed/failed). A delegation bound to one is
+    // closed even without a result row.
+    const terminalExecs = new Set(sessions.executions.filter((e) => e.finished_at || e.status === 'interrupted' || e.status === 'cancelled' || e.status === 'failed').map((e) => e.id));
+    const msgs = sessions.messages;
+    for (let idx = 0; idx < msgs.length; idx++) {
+      const m = msgs[idx];
+      if (m.role === 'assistant' && m.tool_calls) {
+        open.openIntent(parseCalls(m));
+        // Bind each open delegation call to the child execution that
+        // follows: the next row's execution_id is the child's.
+        const next = msgs[idx + 1];
+        if (next?.execution_id) for (const c of parseCalls(m)) if (isDelegationTool(c.name)) open.bindExecution(c.id, next.execution_id);
+        open.closeSettled((exec) => terminalExecs.has(exec));
+      }
       if (m.role === 'user') {
         const isChildContext = (!!m.agent && m.agent !== 'root') || open.size > 0;
         if (cur && isChildContext) {
@@ -118,7 +137,6 @@
         continue;
       }
       if (!cur) continue;
-      if (m.role === 'assistant' && m.tool_calls) open.openIntent(parseCalls(m));
       if (m.role === 'tool' && isDelegationTool(m.tool_name)) open.closeResult(m);
       if (m.role === 'assistant' && !m.tool_calls && (m.content || '').trim() !== '' && (!m.agent || m.agent === 'root') && open.size === 0) cur.answers.push(m);
       else cur.rows.push(m); // tool rows, intents, and sub-agent reports (shown via the delegation pills)
@@ -175,9 +193,39 @@
     return '';
   }
 
+  // Steering: a research run that is already live takes the message INTO
+  // the run — the engine injects it as a user turn before the next model
+  // call — instead of starting a second, concurrent turn. The transcript
+  // shows it like any user turn; the live rail picks it up as a frame.
+  // A message typed while a run is LIVE goes INTO the run (steered: read
+  // at its next model call). The roster's "running" is only the HINT for
+  // the placeholder — the ENGINE is the truth: if it reports no live run
+  // (409) the message falls through to a normal send, so a stale roster
+  // can never misroute a turn (2026-12-01).
+  async function steer(text: string): Promise<boolean> {
+    const sessionId = sessions.activeId;
+    sessions.sendError = '';
+    try {
+      await steerSession(sessionId, text);
+      draft = '';
+      // Visible confirmation: the injected row lands at the run's next
+      // model call; until then show the user their message was taken.
+      pendingSteer = text;
+      return true;
+    } catch (e) {
+      const status = (e as { status?: number }).status;
+      if (status === 409) return false; // no live run → normal send
+      sessions.sendError = e instanceof Error ? e.message : String(e);
+      return true; // a real failure: keep the draft, don't double-send
+    }
+  }
+
   async function send() {
     const text = draft.trim();
     if (!text || sending) return;
+    if (sessions.isRunning(sessions.activeId)) {
+      if (await steer(text)) return;
+    }
     sending = true;
     // Unconditional: the session's type may still be resolving — the chip
     // (research only) must never flash the previous decision during a run.
@@ -262,7 +310,9 @@
   }
   const sessionPlaceholder = $derived(
     isResearch
-      ? ward ? `Continue researching in ${ward}…` : 'Research question — the pipeline analyzes, enters wards, delegates…'
+      ? sessions.isRunning(sessions.activeId)
+        ? 'Steer the running research — read at its next step…'
+        : ward ? `Continue researching in ${ward}…` : 'Research question — the pipeline analyzes, enters wards, delegates…'
       : sessions.model === '' ? 'Pick a model first…' : 'Message Karta',
   );
 </script>
@@ -274,6 +324,13 @@
     </div>
   {:else if sessions.sendError}
     <div class="chat-banner" role="alert">{sessions.sendError}</div>
+  {/if}
+  <!-- Steer confirmation: the user handed a message to the live run; it
+       is read at the run's next model call. Shown until that row lands. -->
+  {#if pendingSteer}
+    <div class="chat-banner steer-banner" role="status">
+      <strong>↑ Sent into the running research.</strong> It is read at the agent's next step — <em>{pendingSteer}</em>
+    </div>
   {/if}
   <span class="sr-only" aria-live="polite">{announced}</span>
   <div class="transcript" bind:this={transcriptEl} aria-label="Conversation transcript">
@@ -543,6 +600,8 @@
   </div>
 </div>
 <style>
+  .steer-banner { border-inline-start: 3px solid var(--ds-color-accent); background: var(--ds-color-accent-soft); }
+  .steer-banner em { color: var(--ds-color-muted); font-style: normal; }
   .chat-region { display: grid; grid-template-rows: 1fr auto; min-height: 0; height: 100%; }
   .chat-region.research { --accent: var(--ds-color-accent); }
   .transcript { overflow-y: auto; padding: 1rem clamp(.75rem, 3vw, 2rem); display: grid; gap: .6rem; align-content: start; }

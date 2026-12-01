@@ -10,6 +10,8 @@
   import { renderMarkdown } from '../../shared/markdown/render';
   import type { ChatMessage } from '../../shared/api/client';
   import { isDelegationTool, delegationTarget } from './delegation';
+  import ContextMeter from './ContextMeter.svelte';
+  import type { ContextUsage } from './context-meter';
 
   // `open` is the set of expanded step keys and `autoOpened` the live
   // steps already auto-opened once. Both bindable: the layout store owns
@@ -19,7 +21,8 @@
   let {
     messages, liveTurnId = undefined,
     open = $bindable(new Set<string>()), autoOpened = $bindable(new Set<string>()),
-  }: { messages: ChatMessage[]; liveTurnId?: string; open?: Set<string>; autoOpened?: Set<string> } = $props();
+    usage,
+  }: { messages: ChatMessage[]; liveTurnId?: string; open?: Set<string>; autoOpened?: Set<string>; usage?: ReadonlyMap<string, ContextUsage> } = $props();
 
   const steps = $derived.by<Step[]>(() => buildSteps(messages, liveTurnId));
 
@@ -117,6 +120,9 @@
           {#if hasDetail || s.children.length > 0}<ChevronDown size={12} class={open.has(s.key) ? 'chev-open' : 'chev'} aria-hidden="true" />{/if}
         </span>
       </button>
+      {#if usage && s.live && usage.get(s.executionId)}
+        <div class="step-meter"><ContextMeter usage={usage.get(s.executionId)} label={s.agent && s.agent !== 'root' ? s.agent : 'orchestrator'} live={s.live} /></div>
+      {/if}
       {#if open.has(s.key)}
         <div class="step-detail">
           {#if s.narration}
@@ -168,6 +174,9 @@
                   {#if count(child) > 1}<span class="count">{count(child)} calls</span>{/if}
                   {#if ch}<span class="hint" class:err={ch.includes('error')}>{ch}</span>{/if}
                 </div>
+                {#if usage && child.live && usage.get(child.executionId)}
+                  <div class="step-meter"><ContextMeter usage={usage.get(child.executionId)} label={child.agent || 'subagent'} live={child.live} /></div>
+                {/if}
                 {#each child.calls as cc (cc.id)}
                   <!-- A delegated recall renders per ACTUAL call (a mixed child is named by its
                        majority tool), like a root one's (memory-browse G2 P1-8, G2b P1-5). -->
@@ -187,10 +196,19 @@
 </section>
 
 <style>
-  .steps { display: grid; gap: 2px; max-width: min(48rem, 90%); }
-  .step { border-radius: 8px; }
+  /* The context meter gets its own line under a step row — root and child
+     alike — aligned to the row's text column so the eye reads down one
+     axis. Full width: the bar's PROPORTION is the information. */
+  .step-meter {
+    margin: 0.1rem 0.2rem 0.3rem 1.4rem; /* the row's text column (as .step-detail) */
+  }
+
+  /* Fit the panel: cap at the panel's own width (a 90% floor of 48rem
+     could never fit a narrow docked panel), and let long rows shrink. */
+  .steps { display: grid; gap: 2px; max-width: min(48rem, 100%); min-width: 0; }
+  .step { border-radius: 8px; min-width: 0; } /* a grid item defaults to min-width:auto, so its content widened the implicit column past the panel */
   .step.live .step-row { border-color: color-mix(in oklch, var(--accent, var(--ds-color-accent)) 45%, transparent); }
-  .step-row { display: flex; align-items: center; gap: .5rem; width: 100%; text-align: left; padding: .3rem .5rem; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--ds-color-text); font-size: .78rem; cursor: default; }
+  .step-row { display: flex; align-items: center; gap: .5rem; width: 100%; min-width: 0; text-align: left; padding: .3rem .5rem; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--ds-color-text); font-size: .78rem; cursor: default; }
   .step-row.expandable { cursor: pointer; }
   .step-row.expandable:hover { background: var(--ds-color-hover); }
   .step-row:disabled { cursor: default; }
@@ -209,14 +227,17 @@
   .hint.err { color: var(--ds-color-text); border: 1px solid var(--ds-color-danger); background: var(--ds-color-hover); }
   /* A live step's marker is STATIC (WCAG 2.2.2): the step row's "working" label carries the status. */
   .pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--accent, var(--ds-color-accent)); flex-shrink: 0; }
-  .step-detail { margin: .1rem 0 .35rem 1.4rem; padding: .35rem .6rem; border-left: 1px solid var(--ds-color-border); display: grid; gap: .35rem; }
+  /* min-width: 0 lets a wide <pre> scroll INSIDE the detail instead of
+     widening the grid track past the panel (a grid child defaults to
+     min-width: auto, i.e. its content's width). */
+  .step-detail { margin: .1rem 0 .35rem 1.4rem; padding: .35rem .6rem; border-left: 1px solid var(--ds-color-border); display: grid; gap: .35rem; min-width: 0; }
   .narration { margin: 0; font-size: .74rem; color: var(--ds-color-muted); }
   .step-text .agent { font-size: .68rem; color: var(--ds-color-accent-text); margin-left: .3rem; white-space: nowrap; }
   .result.ref { color: var(--ds-color-muted); font-size: .74rem; }
   .narration-label { font-size: .62rem; text-transform: uppercase; letter-spacing: .05em; color: var(--ds-color-muted); border: 1px solid var(--ds-color-border); border-radius: 999px; padding: 0 .4rem; margin-right: .2rem; }
   .thinking summary { cursor: pointer; display: inline-flex; gap: .3rem; align-items: center; list-style: none; font-size: .74rem; color: var(--ds-color-muted); }
   .thinking p { margin: .2rem 0 0; padding: .3rem .5rem; border-left: 2px solid var(--ds-color-border); border-radius: 4px; background: var(--ds-color-field); font-size: .72rem; max-height: 10rem; overflow: auto; }
-  .call { display: grid; gap: .2rem; }
+  .call { display: grid; gap: .2rem; min-width: 0; }
   .call-head { display: flex; gap: .5rem; align-items: baseline; min-width: 0; }
   .raw { font-family: ui-monospace, monospace; font-size: .68rem; color: var(--ds-color-text); }
   .call-args { font-family: ui-monospace, monospace; font-size: .66rem; color: var(--ds-color-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

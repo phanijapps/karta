@@ -3,9 +3,17 @@
 // the keyboard cursor and the latest-request guard. node:test.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cardModel, createLatest, formatWhen, moveCursor, neighbourRows, radialLayout, statusLine, toRecallParams, typeLabel, DEFAULT_FILTERS, type Entity, type Dossier, type RecallHit, type Relationship } from '../../src/features/memory/memory-rules.ts';
+import { cardModel, createLatest, formatWhen, moveCursor, neighbourRows, radialLayout, recordPreview, statusLine, toRecallParams, typeLabel, DEFAULT_FILTERS, type Entity, type Dossier, type RecallHit, type Relationship } from '../../src/features/memory/memory-rules.ts';
 
 const NOW = Date.parse('2026-11-30T12:00:00Z');
+
+test('procedure previews expose plain-language steps without requiring JSON on the card', () => {
+  const source = '{"name":"package_setup","description":"Set up local tooling","steps":["Install",null,"Configure"]}';
+  assert.deepEqual(recordPreview('procedure', source), { title: 'package setup', text: 'Set up local tooling', steps: ['Install', 'Configure'], structured: true });
+  assert.equal(recordPreview('fact', source).text, source);
+  assert.equal(recordPreview('procedure', '{not json').text, '{not json');
+  assert.equal(recordPreview('fact', 'a'.repeat(281)).text, 'a'.repeat(280) + '…');
+});
 
 function hit(over: Partial<RecallHit['record']> = {}): RecallHit {
   return {

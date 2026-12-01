@@ -9,11 +9,15 @@
   import { createLatest, DEFAULT_FILTERS, RECALL_KINDS, toRecallParams, type SearchFilters } from './memory-rules';
   import { searchMemoryRecords, type RecallHit } from '../../shared/api/client';
   import RecordCard from './RecordCard.svelte';
+  import { PAGE_SIZE, type WorkspaceReads } from './workspace-reads';
+  import LoadedPages from './LoadedPages.svelte';
 
-  let { revision, onopenSession, onloaded, sessionKnown, oncentre }: {
+  let { reads, active, revision, onopenSession, onloaded, sessionKnown, oncentre }: {
+    reads: WorkspaceReads;
+    active: boolean;
     revision: number;
     onopenSession: (sessionId: string) => void;
-    onloaded: () => void;
+    onloaded: (stamp?: number) => void;
     sessionKnown: (id: string) => boolean;
     oncentre: (entityRef: string) => void; // → the Graph pane, centred
   } = $props();
@@ -27,36 +31,59 @@
   let debounce: ReturnType<typeof setTimeout> | undefined;
   let controller: AbortController | undefined;
   const latest = createLatest();
+  let page = $state(0);
+  let pendingKey: string | undefined;
+  let displayedKey: string | undefined;
+  let settledRevision = -1;
 
   async function run() {
-    const q = filters.query.trim();
-    if (!q) { hits = null; ran = false; transport = ''; return; }
+    clearTimeout(debounce);
+    if (!active) return;
+    const params = toRecallParams(filters);
+    const key = JSON.stringify(params);
+    if (pendingKey === key) return;
     controller?.abort();
+    if (!filters.query.trim()) {
+      latest.next(); hits = null; ran = false; transport = ''; loading = false; onloaded(); return;
+    }
+    if (displayedKey !== key) { hits = null; onloaded(); }
+    pendingKey = key;
     controller = new AbortController();
     const token = latest.next();
     loading = true;
     transport = ''; // a failed call's words go here; the last data stays
-    const res = await searchMemoryRecords(toRecallParams(filters), controller.signal);
-    if (!latest.isCurrent(token) || (!res.ok && res.aborted)) return; // a newer query owns the pane
+    const startedRevision = revision;
+    const res = await reads.get('recall', params, controller.signal, (signal) => searchMemoryRecords(params, signal));
+    if (!latest.isCurrent(token)) return;
+    pendingKey = undefined;
     loading = false;
+    if (!res.ok && res.aborted) return;
+    settledRevision = startedRevision;
     ran = true;
     if (res.ok) {
       hits = res.value.items;
-      onloaded(); // freshness is stamped only for data on screen
+      displayedKey = key;
+      page = Math.min(page, Math.max(0, Math.ceil(hits.length / PAGE_SIZE) - 1));
+      onloaded(res.loadedAt);
     } else {
       transport = res.error; // shown inline; the previous hits stay
     }
   }
 
-  /** The view's refresh: run now — outside the effect's tracking (run()
-   *  reads the filters synchronously; tracking them would re-run on every
-   *  keystroke and bypass the debounce). */
-  function rerun() {
-    untrack(() => void run());
+  function cancel() {
+    clearTimeout(debounce);
+    controller?.abort();
+    latest.next();
+    pendingKey = undefined;
   }
 
   function schedule() {
-    clearTimeout(debounce);
+    const key = JSON.stringify(toRecallParams(filters));
+    if (pendingKey === key) return;
+    cancel();
+    settledRevision = -1;
+    if (displayedKey !== key) { hits = null; transport = ''; onloaded(); }
+    page = 0;
     debounce = setTimeout(() => void run(), 200);
   }
 
@@ -70,8 +97,11 @@
     schedule();
   }
 
-  $effect(() => { revision; rerun(); }); // the view's refresh
-  $effect(() => () => { controller?.abort(); clearTimeout(debounce); }); // unmount cancels and drops the pending run
+  $effect(() => {
+    if (!active) return;
+    if (revision !== settledRevision) untrack(() => void run());
+    return cancel;
+  });
 
   const full = $derived(!!hits && hits.length >= filters.limit);
   const activeFilters = $derived([
@@ -114,7 +144,7 @@
     <p class="muted" role="status">Searching…</p>
   {:else if transport && hits === null}
     <p class="state" role="alert">{transport} <button class="link" onclick={() => void run()}>retry</button></p>
-  {:else if ran && hits && hits.length === 0}
+  {:else if ran && hits && hits.length === 0 && !transport}
     <div class="state" role="status">
       <p>{noMatchMessage}</p>
       <button class="link" onclick={clearFilters}>Clear filters</button>
@@ -122,16 +152,17 @@
   {:else if hits}
     {#if transport}<p class="state inline" role="alert">Could not refresh — showing the previous results. {transport} <button class="link" onclick={() => void run()}>retry</button></p>{/if}
     <div class="results" aria-label="Memory records" aria-busy={loading}>
-      {#each hits as h (h.record.id)}
-        <RecordCard hit={h} onopenSession={sessionKnown(h.record.provenance.session_id ?? '') ? onopenSession : undefined} {oncentre} />
+      {#each hits.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE) as h (h.record.id)}
+        <RecordCard {reads} {active} {revision} hit={h} onopenSession={sessionKnown(h.record.provenance.session_id ?? '') ? onopenSession : undefined} {oncentre} />
       {/each}
     </div>
+    <LoadedPages total={hits.length} {page} onchange={(next) => (page = next)} />
     {#if full}<p class="muted refine">Top {hits.length} shown — refine to narrow.</p>{/if}
   {/if}
 </div>
 
 <style>
-  .pane { display: grid; gap: .8rem; }
+  .pane { display: grid; gap: .8rem; max-inline-size: 54rem; }
   .filters { display: grid; gap: .5rem; }
   .query input { width: 100%; font: inherit; padding: .5rem .7rem; border-radius: var(--ds-radius-control); border: 1px solid var(--ds-color-border); background: var(--ds-color-field); color: var(--ds-color-text); min-height: 2.25rem; }
   .query input:focus-visible { outline: 2px solid var(--ds-color-focus); outline-offset: 1px; }

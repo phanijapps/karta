@@ -156,7 +156,65 @@ export function createSessions() {
   let analysisAt: Stamp | null = null; // the newest decision known
   let snapshotExecution: string | null = null;
   let analysisEpoch = $state(0);
+  /** Bumped when live rows are appended to the active transcript (so
+   *  derived views re-run without replacing the array identity twice). */
+  let transcriptEpoch = $state(0);
+  // Live transcript: the steps panel is built from transcript ROWS, and the
+  // rows are written to the store as the run progresses — but the store
+  // only loaded them once at session open, so a running subagent never
+  // appeared until a page refresh. Pull them incrementally, driven by the
+  // frames the SSE stream already delivers (no polling): on a frame that
+  // produces rows, fetch everything after the saved cursor and append.
+  // Bursts coalesce: a fast tool loop emits many frames per second, and
+  // one fetch per quiet moment is enough.
+  let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+  let refreshPending = false;
+  async function refreshTranscript() {
+    refreshPending = false;
+    const id = activeId;
+    const cursor = cursors[id];
+    if (cursor === undefined) return;
+    try {
+      // Page through whatever landed since the cursor (bounded per pass).
+      let after = cursor;
+      let added = 0;
+      for (;;) {
+        const page = await syncChatMessages(after, 200, id);
+        if (id !== activeId || deletedAt.has(id)) return; // switched or deleted mid-fetch
+        if (page.messages.length) {
+          transcripts = { ...transcripts, [id]: [...(transcripts[id] ?? []), ...page.messages] };
+          added += page.messages.length;
+        }
+        after = page.nextCursor;
+        if (!page.truncated) break;
+      }
+      cursors = { ...cursors, [id]: after };
+      if (added) transcriptEpoch++;
+    } catch {
+      /* transient: the next frame retries */
+    }
+  }
+  function scheduleTranscriptRefresh() {
+    refreshPending = true;
+    if (refreshTimer !== null) return;
+    refreshTimer = setTimeout(() => {
+      refreshTimer = null;
+      if (refreshPending) void refreshTranscript();
+    }, 120);
+  }
   $effect(() => timeline.onFrame((ev) => {
+    // Frames that write transcript rows: a tool result, a model step, a
+    // delegation edge, a terminal. (chat_delta is volatile; the row lands
+    // with the step frame.)
+    if (ev.kind === 'tool_call' || ev.kind === 'agent_step' || ev.kind === 'delegation_completed' || ev.kind === 'session') {
+      if (ev.executionId === undefined || ev.executionId.startsWith('exec-')) scheduleTranscriptRefresh();
+    }
+    // The sidebar's "working" badge reads the roster's run flag: set when
+    // a run starts, cleared when it ends — and the end is this terminal
+    // frame. Without re-reading the roster here, a run started from
+    // another tab or the API left the badge stuck on "working" until a
+    // manual reload (2026-12-01).
+    if (ev.kind === 'session' && /completed|failed|cancelled/i.test(ev.text ?? '')) void loadRoster();
     if (!isTerminalAnalysisKind(ev.kind) || !ev.intentAnalysis) return;
     const at = parseStamp(ev.timestamp);
     if (run !== null && run.session === activeId && (at === null || !stampBefore(at, run.at))) analysisEpoch++;
@@ -171,7 +229,11 @@ export function createSessions() {
     run = { session: activeId, at: { ms: Date.now(), ns: 0 } };
   }
 
+  let deletionEpoch = 0;
+  const deletedAt = new Map<string, number>();
+
   async function loadRoster() {
+    const epoch = deletionEpoch;
     let all: SessionView[] | null = null;
     // Page the roster until complete (bounded: 5 pages x 100 — beyond
     // that the cap holds and a "show all" control lands later). The
@@ -186,6 +248,7 @@ export function createSessions() {
       if (!res.truncated || !res.nextCursor) break;
       cursor = res.nextCursor;
     }
+    if (epoch !== deletionEpoch) return; // a stale roster could resurrect a deleted session
     if (all !== null) {
       sessions = all;
       rosterError = '';
@@ -220,6 +283,7 @@ export function createSessions() {
   }
 
   async function loadTranscript(sessionId: string) {
+    const deletion = deletedAt.get(sessionId);
     // FULL reload from seq 0: mounting replaces the cache with the
     // complete history (an incremental read from the saved cursor
     // would blank a remounted Chat when no new rows exist).
@@ -231,6 +295,8 @@ export function createSessions() {
       cursor = page.nextCursor;
       if (!page.truncated) break;
     }
+    if (deletedAt.get(sessionId) !== deletion) return;
+    if (sessionId !== 'default' && !sessions.some((s) => s.id === sessionId)) return;
     cursors = { ...cursors, [sessionId]: cursor };
     transcripts = { ...transcripts, [sessionId]: rows };
   }
@@ -336,6 +402,8 @@ export function createSessions() {
    * transcript re-syncs and the roster re-lists (a ward binding may
    * have changed — the sidebar re-groups). */
   async function reconcile(sessionId = activeId) {
+    const deletion = deletedAt.get(sessionId);
+    if (deletion !== undefined && !sessions.some((s) => s.id === sessionId)) return;
     try {
       const seen = new Set(transcripts[sessionId] ?? []);
       let cursor = cursors[sessionId] ?? 0;
@@ -345,6 +413,7 @@ export function createSessions() {
         cursor = page.nextCursor;
         if (!page.truncated) break;
       }
+      if (deletedAt.get(sessionId) !== deletion) return;
       cursors = { ...cursors, [sessionId]: cursor };
       transcripts = { ...transcripts, [sessionId]: [...seen] };
       await loadRoster();
@@ -379,6 +448,14 @@ export function createSessions() {
     cursors = { ...cursors, [sessionId]: 0 };
   }
 
+  async function deletedLocally(sessionId: string) {
+    deletedAt.set(sessionId, ++deletionEpoch);
+    sessions = sessions.filter((s) => s.id !== sessionId);
+    delete transcripts[sessionId];
+    delete cursors[sessionId];
+    if (activeId === sessionId) await select('default');
+  }
+
   return {
     load,
     loadRoster,
@@ -388,6 +465,7 @@ export function createSessions() {
     newResearch,
     reconcile,
     clearedLocally,
+    deletedLocally,
     get groups() { return groups; },
     get sessions() { return sessions; },
     /** Whether a session id is in the client's roster — the Memory view
@@ -411,6 +489,7 @@ export function createSessions() {
     applyLiveAnalysis,
     beginRun,
     get analysisEpoch() { return analysisEpoch; },
+    get transcriptEpoch() { return transcriptEpoch; },
     get expandedWard() { return expandedWard; },
     isRunning(id: string) {
       return sessions.some((s) => s.id === id && s.run === 'running');

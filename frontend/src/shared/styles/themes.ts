@@ -43,17 +43,26 @@ export type Theme = {
  *  `*-text` steps are the ones that carry text (the ward name, the danger
  *  copy) — darker/lighter than the graphic steps so they hold 4.5:1 on
  *  every surface; High Contrast uses the `hc` set for 7:1. */
-type StatusSet = { success: string; successText: string; danger: string; dangerText: string; dangerSoft: string; focus: string; /** The label on a filled danger button (its fill is `dangerText`). */ onDanger: string };
+type StatusSet = {
+  success: string; successText: string;
+  /** `warning` is the middle step between fine and failing: a context
+   *  meter past its reclaim target but under the limit, a budget filling
+   *  up. Amber (H 70) sits ≥ 15° from success, danger and focus. */
+  warning: string; warningText: string;
+  danger: string; dangerText: string; dangerSoft: string; focus: string;
+  /** The label on a filled danger button (its fill is `dangerText`). */
+  onDanger: string;
+};
 const STATUS: Record<Scheme, StatusSet> = {
-  light: { success: oklch({ L: 0.6, C: 0.14, H: 152 }), successText: oklch({ L: 0.48, C: 0.13, H: 152 }), danger: oklch({ L: 0.55, C: 0.19, H: 27 }), dangerText: oklch({ L: 0.5, C: 0.19, H: 27 }), dangerSoft: oklch({ L: 0.96, C: 0.02, H: 27 }), focus: '#2563eb', onDanger: oklch({ L: 1, C: 0, H: 0 }) },
-  dark: { success: oklch({ L: 0.75, C: 0.15, H: 152 }), successText: oklch({ L: 0.75, C: 0.15, H: 152 }), danger: oklch({ L: 0.7, C: 0.16, H: 27 }), dangerText: oklch({ L: 0.7, C: 0.16, H: 27 }), dangerSoft: oklch({ L: 0.3, C: 0.06, H: 27 }), focus: '#93c5fd', onDanger: oklch({ L: 0.2, C: 0, H: 0 }) },
+  light: { success: oklch({ L: 0.6, C: 0.14, H: 152 }), successText: oklch({ L: 0.48, C: 0.13, H: 152 }), warning: oklch({ L: 0.6, C: 0.14, H: 68 }), warningText: oklch({ L: 0.42, C: 0.12, H: 65 }), danger: oklch({ L: 0.55, C: 0.19, H: 27 }), dangerText: oklch({ L: 0.5, C: 0.19, H: 27 }), dangerSoft: oklch({ L: 0.96, C: 0.02, H: 27 }), focus: '#2563eb', onDanger: oklch({ L: 1, C: 0, H: 0 }) },
+  dark: { success: oklch({ L: 0.75, C: 0.15, H: 152 }), successText: oklch({ L: 0.75, C: 0.15, H: 152 }), warning: oklch({ L: 0.8, C: 0.15, H: 75 }), warningText: oklch({ L: 0.82, C: 0.12, H: 75 }), danger: oklch({ L: 0.7, C: 0.16, H: 27 }), dangerText: oklch({ L: 0.7, C: 0.16, H: 27 }), dangerSoft: oklch({ L: 0.3, C: 0.06, H: 27 }), focus: '#93c5fd', onDanger: oklch({ L: 0.2, C: 0, H: 0 }) },
 };
 const STATUS_HIGH_CONTRAST: Record<Scheme, StatusSet> = {
-  light: { ...STATUS.light, successText: oklch({ L: 0.4, C: 0.13, H: 152 }), dangerText: oklch({ L: 0.42, C: 0.19, H: 27 }) },
-  dark: { ...STATUS.dark, successText: oklch({ L: 0.8, C: 0.14, H: 152 }), dangerText: oklch({ L: 0.78, C: 0.15, H: 27 }), dangerSoft: oklch({ L: 0.2, C: 0.05, H: 27 }) },
+  light: { ...STATUS.light, successText: oklch({ L: 0.4, C: 0.13, H: 152 }), warningText: oklch({ L: 0.36, C: 0.12, H: 65 }), dangerText: oklch({ L: 0.42, C: 0.19, H: 27 }) },
+  dark: { ...STATUS.dark, successText: oklch({ L: 0.8, C: 0.14, H: 152 }), warningText: oklch({ L: 0.9, C: 0.1, H: 75 }), dangerText: oklch({ L: 0.78, C: 0.15, H: 27 }), dangerSoft: oklch({ L: 0.2, C: 0.05, H: 27 }) },
 };
 /** OKLCH hues of the status colours — a theme's accent stays ≥ 15° from each. */
-export const STATUS_HUES = { success: 152, danger: 27, focus: 262 } as const;
+export const STATUS_HUES = { success: 152, warning: 70, danger: 27, focus: 262 } as const;
 
 export const THEMES: readonly Theme[] = [
   { id: 'graphite', label: 'Graphite', description: "Today's monochrome look.", neutral: { hue: 0, chroma: 0 }, accent: 'ink' },
@@ -106,6 +115,8 @@ export function resolved(themeId: ThemeId, scheme: Scheme): Record<string, strin
     '--ds-color-bubble': n(roles.bubble),
     '--ds-color-success': status.success,
     '--ds-color-success-text': status.successText,
+    '--ds-color-warning': status.warning,
+    '--ds-color-warning-text': status.warningText,
     '--ds-color-danger': status.danger,
     '--ds-color-danger-text': status.dangerText,
     '--ds-color-danger-soft': status.dangerSoft,

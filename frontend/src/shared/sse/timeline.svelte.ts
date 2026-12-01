@@ -44,6 +44,11 @@ export type TimelineEvent = {
 // ids (the view holds 200; every connection's replay is collected fresh
 // — see onopen — so older ids never need to be remembered).
 const MAX_EVENTS = 200;
+const MAX_HANDOFFS = 200;
+
+function hasHandoff(event: TimelineEvent): boolean {
+  return event.kind === 'delegation_completed' && !!event.delegation?.handoff;
+}
 const MAX_SEEN_IDS = 1000;
 // A (re)connection opens with the daemon's durable replay from the first
 // event, paged and flushed in bursts, then the live tail. The DISPLAY view
@@ -63,6 +68,8 @@ export function sessionEventsUrl(sessionId: string): string {
 
 export function createTimeline() {
   let events = $state<TimelineEvent[]>([]);
+  // Ordinary work traffic must not evict the last delegation receipts.
+  let handoffs = $state<TimelineEvent[]>([]);
   let connected = $state(false);
   let source: EventSource | null = null;
   let generation = 0;
@@ -82,6 +89,7 @@ export function createTimeline() {
     replaying = false;
     // The replayed view = the LAST MAX_EVENTS replayed frames.
     events = replay.slice(-MAX_EVENTS);
+    handoffs = replay.filter(hasHandoff).slice(-MAX_HANDOFFS);
     replay = [];
   }
   function scheduleReplayEnd() {
@@ -99,6 +107,7 @@ export function createTimeline() {
       scheduleReplayEnd();
       return;
     }
+    if (hasHandoff(ev)) handoffs = [...handoffs, ev].slice(-MAX_HANDOFFS);
     events = [...events, ev];
     if (events.length > MAX_EVENTS) {
       events = events.slice(events.length - MAX_EVENTS);
@@ -202,6 +211,7 @@ export function createTimeline() {
       source = null;
     }
     events = [];
+    handoffs = [];
     seen.clear();
   }
 
@@ -221,6 +231,9 @@ export function createTimeline() {
     onFrame,
     get events() {
       return events;
+    },
+    get handoffs() {
+      return handoffs;
     },
     get connected() {
       return connected;

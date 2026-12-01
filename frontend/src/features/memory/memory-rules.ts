@@ -55,6 +55,26 @@ export type CardModel = {
   correction: string;
 };
 
+export function recordPreview(kind: string, content: string) {
+  const excerpt = (text: string) => text.length > 280 ? `${text.slice(0, 280).trimEnd()}…` : text;
+  if (kind === 'procedure' && content.trimStart().startsWith('{')) {
+    try {
+      const value = JSON.parse(content);
+      const description = typeof value?.description === 'string' ? value.description.trim() : '';
+      const name = typeof value?.name === 'string' ? value.name.replaceAll('_', ' ').trim() : '';
+      if (description || name) {
+        const steps = Array.isArray(value.steps)
+          ? value.steps.filter((step: unknown): step is string => typeof step === 'string' && step.trim().length > 0)
+          : [];
+        return { text: excerpt(description || name), title: description ? name : '', steps, structured: true };
+      }
+    } catch {
+      // Not a recognized procedure payload: render it as an ordinary record.
+    }
+  }
+  return { text: excerpt(content), title: '', steps: [] as string[], structured: false };
+}
+
 /** A hit → what the card shows (labels, the confidence band, provenance). */
 export function cardModel(hit: RecallHit): CardModel {
   const r = hit.record;

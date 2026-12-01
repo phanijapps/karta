@@ -6,6 +6,8 @@ import { test, expect, type Page } from './helpers';
 // throughout; no daemon.
 
 const NOW = '2026-11-24T10:00:00Z';
+type DeletionFixture = ReturnType<typeof import('./fixtures/session-deletion.svelte').sessionDeletionFixture> & { pending?: Promise<unknown> };
+type DeletionWindow = typeof window & { deletionTest?: DeletionFixture };
 
 async function mockBase(page: Page) {
   await page.route((url) => url.pathname === '/api/models', (route) =>
@@ -128,6 +130,119 @@ async function mockTranscripts(page: Page) {
     });
   });
 }
+
+test('deleting a ward session removes the run from navigation but keeps Quick Chat and the warden', async ({ page }) => {
+  await mockBase(page);
+  await mockSessions(page, [{ id: 'ward-stock-analysis', type: 'research', status: 'created', ward: 'stock-analysis', title: 'Stock warden', is_warden: true, updated_at: NOW }]);
+  await mockTranscripts(page);
+  await mockStates(page);
+  let deletes = 0;
+  await page.route('**/api/sessions/r-stock', (route) => {
+    expect(route.request().method()).toBe('DELETE');
+    deletes++;
+    return deletes === 1
+      ? route.fulfill({ status: 409, json: { code: 'session_busy', message: 'Wait for the session to finish.' } })
+      : route.fulfill({ status: 204 });
+  });
+  let clears = 0;
+  await page.route((url) => url.pathname === '/api/chat/messages' && url.searchParams.get('session_id') === 'default', (route) => {
+    if (route.request().method() !== 'DELETE') return route.fallback();
+    clears++;
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto('/');
+  const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
+  await nav.locator('.ward-row').click();
+  await expect(nav.locator('.session.child')).toHaveCount(2);
+  const trash = page.getByRole('button', { name: 'Delete session', exact: true });
+  await trash.click();
+  const dialog = page.getByRole('alertdialog', { name: 'Delete this session?' });
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await expect(dialog).toContainText('Ward files and other sessions will stay.');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(trash).toBeFocused();
+  expect(deletes).toBe(0);
+  await trash.click();
+  await dialog.getByRole('button', { name: 'Delete session' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Wait for the session to finish.');
+  await dialog.getByRole('button', { name: 'Delete session' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(nav.locator('.session.child')).toHaveCount(1);
+  await expect(nav.getByRole('button', { name: /Quick Chat/ })).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByLabel('Your message')).toContainText('quick hello');
+  await page.getByRole('button', { name: 'Clear conversation' }).click();
+  await page.getByRole('alertdialog', { name: 'Clear conversation' }).getByRole('button', { name: 'Clear everything' }).click();
+  await expect.poll(() => clears).toBe(1);
+  await expect(nav.getByRole('button', { name: /Quick Chat/ })).toBeVisible();
+  await nav.locator('.session.child').click();
+  await expect(page.getByRole('button', { name: 'Clear conversation' })).toBeVisible();
+  expect(deletes).toBe(2);
+});
+
+test('stale roster and transcript responses do not resurrect a deleted session or its cache', async ({ page }) => {
+  await mockBase(page);
+  await mockSessions(page);
+  await mockTranscripts(page);
+  await mockStates(page);
+  await page.goto('/');
+  await expect(page.getByLabel('Your message')).toContainText('quick hello');
+  await page.evaluate(async (path) => {
+    // Use the real Svelte store with the same browser transport as the shell.
+    const { sessionDeletionFixture }: typeof import('./fixtures/session-deletion.svelte') = await import(path);
+    const fixture = sessionDeletionFixture();
+    Object.assign(window, { deletionTest: fixture });
+    await fixture.state.load();
+  }, '/tests/fixtures/session-deletion.svelte.ts');
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  let rosterReads = 0;
+  let transcriptReads = 0;
+  let after = false;
+  await page.route((url) => url.pathname === '/api/sessions', async (route) => {
+    rosterReads++;
+    await held;
+    await route.fulfill({ json: { sessions: [{ id: 'default', type: 'chat', is_warden: false, status: 'completed', updated_at: NOW },
+      { id: 'r-stock', type: 'research', ward: 'stock-analysis', is_warden: false, status: 'completed', updated_at: NOW }], truncated: false } });
+  });
+  await page.route((url) => url.pathname === '/api/chat/messages' && url.searchParams.get('session_id') === 'r-stock', async (route) => {
+    const content = after ? 'Fresh run under the same id' : 'Stale transcript';
+    transcriptReads++;
+    await held;
+    await route.fulfill({ json: { messages: [{ id: 'fixture', seq: 1, role: 'user', content, created_at: NOW }], next_cursor: 1, truncated: false } });
+  });
+  await page.route('**/api/sessions/r-stock', (route) => route.fulfill({ status: 204 }));
+  await page.evaluate(() => {
+    const fixture = (window as DeletionWindow).deletionTest!;
+    fixture.pending = Promise.all([fixture.state.select('r-stock'), fixture.state.reconcile('r-stock'), fixture.state.loadRoster()]);
+  });
+  try {
+    await expect.poll(() => [rosterReads, transcriptReads]).toEqual([1, 2]);
+    await page.evaluate(async (path) => {
+      const { deleteWardSession }: typeof import('../src/shared/api/client') = await import(path);
+      const { state } = (window as DeletionWindow).deletionTest!;
+      if (!(await deleteWardSession('r-stock')).ok) throw new Error('mock deletion failed');
+      await state.deletedLocally('r-stock');
+    }, '/src/shared/api/client.ts');
+  } finally { release(); }
+  expect(await page.evaluate(async () => {
+    const { state, pending } = (window as DeletionWindow).deletionTest!;
+    await pending;
+    return state.knows('r-stock');
+  })).toBe(false);
+  // An explicitly restarted goal can reuse its ID. The first visit must
+  // fetch its new transcript, not reuse either stale response.
+  after = true;
+  expect(await page.evaluate(async () => {
+    const { state, dispose } = (window as DeletionWindow).deletionTest!;
+    await state.loadRoster();
+    await state.select('r-stock');
+    const answer = state.messages.map((m) => m.content);
+    dispose();
+    return answer;
+  })).toEqual(['Fresh run under the same id']);
+  expect(transcriptReads).toBe(3);
+});
 
 test('sidebar groups sessions and switching swaps the transcript @scenario:sessions.list', async ({ page }) => {
   await mockBase(page);
@@ -257,18 +372,20 @@ test('context tab: ward card + skills + agents for a ward-bound session; none fo
   const panel = page.getByRole('complementary', { name: 'Session context' });
   await panel.getByRole('tab', { name: 'Context' }).click();
   const ctx = panel.getByRole('tabpanel', { name: 'Context' });
-  await expect(ctx.getByLabel('Active ward')).toBeVisible();
+  await expect(ctx.getByRole('region', { name: 'Ward', exact: true })).toBeVisible();
   await expect(ctx.getByText('Stock Analysis — equity research method')).toBeVisible();
-  await expect(ctx.getByLabel('Ward layout')).toContainText('canonical');
-  await expect(ctx.getByLabel('Ward layout')).toContainText('brief');
-  await expect(ctx.getByLabel('Provisioned skills')).toContainText('pdf');
-  await expect(ctx.getByLabel('Provisioned skills')).toContainText('clean-code');
-  await expect(ctx.getByLabel('Agents')).toContainText('research-agent');
+  // The file tree is gone: the ward card carries the canonical synthesis
+  // (asserted above) and, when the session wrote files, its deliverables.
+  const wardRegion = ctx.getByRole('region', { name: 'Ward', exact: true });
+  await expect(wardRegion).toBeVisible();
+  await expect(ctx.getByRole('region', { name: 'Skills', exact: true })).toContainText('pdf');
+  await expect(ctx.getByRole('region', { name: 'Skills', exact: true })).toContainText('clean-code');
+  await expect(ctx.getByRole('region', { name: 'Agents', exact: true })).toContainText('research-agent');
 
   // Quick chat: the panel lands on Context with no ward card, and the
   // Work tab has nothing to show.
   await nav.getByRole('list', { name: 'Sessions' }).locator('li', { hasText: 'Chat' }).first().getByRole('button', { name: /Quick Chat/ }).click();
-  await expect(ctx.getByLabel('Active ward')).toHaveCount(0);
+  await expect(ctx.getByRole('region', { name: 'Ward', exact: true })).toHaveCount(0);
 });
 
 test('remounting the chat surface keeps the full history (no cursor-blanking) @scenario:transcript.paging', async ({ page }) => {
@@ -590,7 +707,7 @@ test('the thread is dialogue only; tool history with friendly verbs lives in the
   // SIDEBAR: the turn grouped under its user message, a friendly-verb
   // step with the outcome; narration + brain folded until expanded.
   const work = await workTab(page);
-  await expect(work.locator('.turn-user')).toContainText('run the thing');
+  await expect(work.locator('details.work-turn > summary .turn-gist')).toContainText('run the thing');
   const step = work.getByRole('button', { name: /Ran echo hi/ });
   await expect(step).toContainText('exit 0');
   await expect(work.getByText('Announcing, then executing')).toBeHidden();
@@ -602,7 +719,7 @@ test('the thread is dialogue only; tool history with friendly verbs lives in the
   // The Context tab still has the ward/skills.
   const panel = page.getByRole('complementary', { name: 'Session context' });
   await panel.getByRole('tab', { name: 'Context' }).click();
-  await expect(panel.getByRole('tabpanel', { name: 'Context' })).toContainText('Provisioned Skills');
+  await expect(panel.getByRole('tabpanel', { name: 'Context' })).toContainText('Agents');
 });
 
 test('work tab groups consecutive same-tool turns and nests a delegation\'s work', async ({ page }) => {
@@ -643,7 +760,7 @@ test('work tab groups consecutive same-tool turns and nests a delegation\'s work
   await expect(searches.first()).toContainText('nvda revenue, nvda q3');
   await expect(work.getByRole('button', { name: /Wrote notes.md/ })).toBeVisible();
   // The child's user row is absorbed — ONE turn header, not a bubble.
-  await expect(work.locator('.turn-user')).toHaveCount(1);
+  await expect(work.locator('details.work-turn > summary .turn-gist')).toHaveCount(1);
   const delegated = work.getByRole('button', { name: /Delegated research-agent/ });
   await delegated.click();
   await expect(work.locator('.children')).toContainText('Searched the web');

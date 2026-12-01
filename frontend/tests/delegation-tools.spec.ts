@@ -43,7 +43,7 @@ const EXECUTIONS = [
   { id: CHILD_BUILDER, parent_id: ROOT, agent: 'builder-agent', role: 'delegated', status: 'completed', tokens_in: 284089, tokens_out: 16814, started_at: NOW, finished_at: NOW },
 ];
 
-async function mockDaemon(page: Page) {
+async function mockDaemon(page: Page, laterWork = 0) {
   await page.route((url) => url.pathname === '/api/models', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ models: [{ provider: 'zai', id: 'glm-5.3' }], refreshed_at: { zai: NOW } }) }));
   await page.route((url) => url.pathname === '/api/chat/default-model', (route) =>
@@ -76,11 +76,19 @@ async function mockDaemon(page: Page) {
   await page.route((url) => url.pathname === `/api/sessions/${SID}/events`, (route) => {
     const frames = [
       'event: delegation_started\ndata: ' + JSON.stringify({ id: 'e1', kind: 'delegation_started', agent: 'research-agent', execution_id: CHILD_RESEARCH, text: 'Delegated to research-agent: research INR pressures', delegation: { child_agent: 'research-agent', task: 'research INR pressures', execution_id: CHILD_RESEARCH } }),
-      'event: delegation_completed\ndata: ' + JSON.stringify({ id: 'e2', kind: 'delegation_completed', agent: 'research-agent', execution_id: CHILD_RESEARCH, text: 'research-agent finished (completed)', delegation: { child_agent: 'research-agent', task: 'research INR pressures', execution_id: CHILD_RESEARCH, tokens_in: 1102, tokens_out: 7961, duration_ms: 84000, status: 'completed' } }),
+      'event: delegation_completed\ndata: ' + JSON.stringify({ id: 'e2', kind: 'delegation_completed', agent: 'research-agent', execution_id: CHILD_RESEARCH, text: 'research-agent finished (completed)', delegation: { child_agent: 'research-agent', task: 'research INR pressures', execution_id: CHILD_RESEARCH, tokens_in: 1102, tokens_out: 7961, duration_ms: 84000, status: 'completed', handoff: {
+        status: 'COMPLETED', outcome: 'UNVERIFIED', model: 'zai/glm-5.3-flash',
+        response: { summary: 'Drafted the analysis but could not verify the sources.', ref: 'msg-tool-saved' },
+        next_steps: [{ task: 'Verify against Reserve Bank data.', required: true }],
+        artifacts: [{ path: 'reports/draft.md', description: 'Research draft', state: 'PRESENT' }],
+      } } }),
       'event: delegation_started\ndata: ' + JSON.stringify({ id: 'e3', kind: 'delegation_started', agent: 'builder-agent', execution_id: CHILD_BUILDER, text: 'Delegated to builder-agent: build charts', delegation: { child_agent: 'builder-agent', task: 'build charts', execution_id: CHILD_BUILDER } }),
       'event: delegation_completed\ndata: ' + JSON.stringify({ id: 'e4', kind: 'delegation_completed', agent: 'builder-agent', execution_id: CHILD_BUILDER, text: 'builder-agent finished (completed)', delegation: { child_agent: 'builder-agent', task: 'build charts', execution_id: CHILD_BUILDER, tokens_in: 284089, tokens_out: 16814, duration_ms: 372000, status: 'completed' } }),
-    ].join('\n\n') + '\n\n';
-    return route.fulfill({ status: 200, contentType: 'text/event-stream', body: frames });
+    ];
+    for (let i = 0; i < laterWork; i++) {
+      frames.push('event: agent_step\ndata: ' + JSON.stringify({ id: `later-${i}`, kind: 'agent_step', text: 'Later work' }));
+    }
+    return route.fulfill({ status: 200, contentType: 'text/event-stream', body: frames.join('\n\n') + '\n\n' });
   });
 }
 
@@ -90,6 +98,41 @@ async function openSession(page: Page) {
   await nav.locator('.ward-row', { hasText: 'stock-analysis' }).click({ force: true });
   await expect(page.locator('.analysis-chip')).toContainText('analyze-inr-usd-pressures');
 }
+
+test('replayed handoff keeps provenance and details after later work fills the Timeline', async ({ page }) => {
+  await mockDaemon(page, 210);
+  await openSession(page);
+  // The delegation happened in an EARLIER turn, which the Work tab now
+  // collapses to one line (past work folds as a unit). Open that turn.
+  // The right panel is open by default for research; make that explicit so
+  // the collapsed-turn lookup below never races the dock.
+  const toggle = page.getByRole('button', { name: 'Toggle right sidebar' });
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  // The handoff arrives by SSE replay AFTER the panel's first render (the
+  // replay-built card carries no provenance). Wait for the event-built card
+  // — the one with the task text — before locating its turn.
+  await expect(page.locator('.delegation-card', { hasText: 'research INR pressures' })).toHaveCount(1);
+  // The delegation lives in an EARLIER turn, collapsed to one line (past
+  // work folds as a unit). Open it first — a role query cannot see inside a
+  // collapsed <details> — then resolve the card against the visible tree.
+  const turn = page.locator('details.work-turn', { has: page.locator('.delegation-card', { hasText: 'research INR pressures' }) });
+  await expect(turn).toHaveCount(1);
+  if (!(await turn.evaluate((el) => (el as HTMLDetailsElement).open))) await turn.locator(':scope > summary').click();
+  const card = page.getByRole('group', { name: 'Delegation research-agent' });
+  await expect(card).toContainText('Unverified');
+  await expect(card).toContainText('Model: zai/glm-5.3-flash');
+  // The exclusive turn group can re-close this turn; make sure it is open,
+  // then resolve the handoff's own <details> fresh.
+  if (!(await turn.evaluate((el) => (el as HTMLDetailsElement).open))) await turn.locator(':scope > summary').click();
+  const details = page.getByRole('group', { name: 'Delegation research-agent' }).locator('summary', { hasText: 'Handoff details' });
+  await details.focus();
+  await page.keyboard.press('Enter');
+  await expect(card.getByText('Drafted the analysis but could not verify the sources.')).toBeVisible();
+  await expect(card.getByText('Verify against Reserve Bank data.', { exact: false })).toBeVisible();
+  await expect(card.getByText('Present at handoff', { exact: false })).toBeVisible();
+  await expect(card.getByText('Full response saved in the session.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Delegation builder-agent' })).not.toContainText('Model:');
+});
 
 test('per-agent delegation tools render as pills and slideouts with the agent from the tool name', async ({ page }) => {
   await mockDaemon(page);
@@ -118,6 +161,9 @@ test('the Work tab nests each agent\'s steps under the shared delegation step an
   await openSession(page);
   const work = page.getByRole('tabpanel', { name: 'Work' });
   await expect(work).toBeVisible();
+  // Turns fold: the delegation's turn may be collapsed (a later user row
+  // opened a newer one). Open every turn so the steps are in the tree.
+  for (const t of await work.locator('details.work-turn:not([open])').all()) await t.locator(':scope > summary').click();
   // Two delegation calls in ONE root intent row are one Work step (a mixed
   // row is named by its majority/first tool; the other call lists in the
   // expansion) — named from the tool NAME, with the task gist, not raw JSON.
@@ -138,7 +184,7 @@ test('the Work tab nests each agent\'s steps under the shared delegation step an
   await expect(childRows.first()).toContainText('builder-agent');
   // The per-agent results close their delegations: the follow-up user row
   // opens a SECOND Work turn instead of being absorbed.
-  await expect(work.locator('section.work-turn[aria-label="Turn"]')).toHaveCount(2);
+  await expect(work.locator('details.work-turn')).toHaveCount(2);
   await expect(work).toContainText('Which driver is largest?');
   // The Context tab's Agents roster derives both agents from the tool names.
   await page.getByRole('tab', { name: 'Context' }).click();

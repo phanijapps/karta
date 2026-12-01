@@ -9,49 +9,19 @@
   // cards with their status, and the requested type. A legacy edge reads
   // "evidence not recorded". Loading and errors go through the SHORT
   // status element; the body is not a live region.
-  import { formatWhen, type RelationshipDetail, type RelationshipContribution } from './memory-rules';
-  import { getKnowledgeRelationship } from '../../shared/api/client';
-  import { createLatest } from './memory-rules';
-  import { untrack } from 'svelte';
+  import { formatWhen, type RelationshipDetail } from './memory-rules';
 
-  let { relationshipId, onopenSession, sessionKnown, onregistry, onclose }: {
-    relationshipId: string;
+  let { detail, status, error, names, onopenSession, sessionKnown, onregistry, onclose, onretry }: {
+    detail: RelationshipDetail | null;
+    status: string;
+    error: string;
+    names: Map<string, string>;
     onopenSession?: (sessionId: string) => void;
     sessionKnown: (id: string) => boolean;
     onregistry?: () => void;
     onclose: () => void;
+    onretry: () => void;
   } = $props();
-
-  let detail = $state<RelationshipDetail | null>(null);
-  let status = $state('Loading the relationship…');
-  let error = $state('');
-  let controller: AbortController | undefined;
-  const latest = createLatest();
-
-  $effect(() => {
-    relationshipId; // re-load on every selection
-    untrack(() => void load());
-  });
-  $effect(() => () => controller?.abort()); // unmount cancels
-
-  async function load() {
-    controller?.abort();
-    controller = new AbortController();
-    const token = latest.next();
-    detail = null;
-    error = '';
-    status = 'Loading the relationship…';
-    const res = await getKnowledgeRelationship(relationshipId, 20, controller.signal);
-    if (!latest.isCurrent(token) || (!res.ok && res.aborted)) return;
-    if (res.ok) {
-      detail = res.value;
-      const r = res.value.relationship;
-      status = `Selected: ${r.type} (${r.type_status}) — support ${r.support} ${r.support === 1 ? 'session' : 'sessions'}`;
-    } else {
-      error = res.error;
-      status = 'Could not load the relationship';
-    }
-  }
 
   const basisText = $derived(
     detail ? Object.entries(detail.relationship.basis).map(([k, v]) => `${k} ×${v}`).join(', ') : '',
@@ -87,16 +57,16 @@
 <section class="inspector" aria-label="Relationship evidence">
   <header class="head">
     <div>
-      <h3>{detail ? `${detail.relationship.type}` : 'Relationship'}</h3>
+      <h3>{detail ? detail.relationship.type.replaceAll('_', ' ') : 'Relationship'}</h3>
       {#if detail}
-        <p class="muted">{detail.relationship.from} → {detail.relationship.to}{#if detail.type_definition} · {detail.type_definition}{/if}</p>
+        <p class="muted">{names.get(detail.relationship.from) ?? 'Unknown entity'} → {names.get(detail.relationship.to) ?? 'Unknown entity'}{#if detail.type_definition} · {detail.type_definition}{/if}</p>
       {/if}
     </div>
     <button class="link" onclick={onclose} aria-label="Close the inspector">Close</button>
   </header>
   <p class="status" role="status">{status}</p>
   {#if error}
-    <p class="error" role="alert">{error} <button class="link" onclick={() => void load()}>retry</button></p>
+    <p class="error" role="alert">{error} <button class="link" onclick={onretry}>retry</button></p>
   {:else if detail}
     <p class="row">
       <span class="badge {badge.tone}">{badge.text}</span>
@@ -104,13 +74,6 @@
         <button class="link" onclick={onregistry}>Review relation types</button>
       {/if}
     </p>
-    <dl class="kv">
-      <dt>Support</dt><dd>{detail.relationship.support} {detail.relationship.support === 1 ? 'session' : 'sessions'}</dd>
-      <dt>Basis</dt><dd>{basisText}</dd>
-      <dt>First</dt><dd>{formatWhen(detail.relationship.first_supported_at) || '—'}</dd>
-      <dt>Last</dt><dd>{formatWhen(detail.relationship.last_supported_at) || '—'}</dd>
-      <dt>Confidence</dt><dd title="A corroboration heuristic — never a probability">{detail.relationship.confidence.toFixed(2)}</dd>
-    </dl>
     {#if isLegacy}
       <p class="muted legacy">Evidence not recorded — this edge was written before contributions; its creating provenance: {detail.relationship.provenance.source}{detail.relationship.provenance.session_id ? ` from ${detail.relationship.provenance.session_id}` : ''}.</p>
     {:else}
@@ -148,6 +111,13 @@
       </ul>
       {#if detail.truncated}<p class="muted">More contributions exist — the first 20 shown.</p>{/if}
     {/if}
+    <dl class="kv">
+      <dt>Support</dt><dd>{detail.relationship.support} {detail.relationship.support === 1 ? 'session' : 'sessions'}</dd>
+      <dt>Basis</dt><dd>{basisText}</dd>
+      <dt>First</dt><dd>{formatWhen(detail.relationship.first_supported_at) || '—'}</dd>
+      <dt>Last</dt><dd>{formatWhen(detail.relationship.last_supported_at) || '—'}</dd>
+      <dt>Confidence</dt><dd title="A corroboration heuristic — never a probability">{detail.relationship.confidence.toFixed(2)}</dd>
+    </dl>
   {/if}
 </section>
 

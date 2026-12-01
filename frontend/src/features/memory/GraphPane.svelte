@@ -8,14 +8,19 @@
   // centre. Every async path carries a captured signal and a latest check;
   // refresh re-runs what is on screen. Read-only.
   import { createLatest, entityNames, neighbourRows, statusLine, typeLabel, type Entity, type NeighbourRel, type NeighbourRow, type Dossier } from './memory-rules';
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
+  import LoadedPages from './LoadedPages.svelte';
+  import { PAGE_SIZE, type WorkspaceReads } from './workspace-reads';
   import { getKnowledgeEntity, searchKnowledgeEntities, type MemoryRecord } from '../../shared/api/client';
   import Neighbourhood from './Neighbourhood.svelte';
-  import RelationshipInspector from './RelationshipInspector.svelte';
+  import RelationshipEvidence from './RelationshipEvidence.svelte';
 
-  let { revision, onloaded, onopenSession, sessionKnown, onregistry }: {
+  let { reads, active, navigation, revision, onloaded, onopenSession, sessionKnown, onregistry }: {
+    reads: WorkspaceReads;
+    active: boolean;
+    navigation?: { ref: string };
     revision: number;
-    onloaded: () => void;
+    onloaded: (stamp?: number) => void;
     onopenSession?: (sessionId: string) => void;
     sessionKnown: (id: string) => boolean;
     onregistry?: () => void; // the registry card, through the app
@@ -41,7 +46,7 @@
   let listEls: HTMLButtonElement[] = [];
   let chipEls: HTMLButtonElement[][] = []; // per neighbour row, its relationship chips
   let selected: string | null = $state(null); // the selected relationship id (the inspector)
-  let selectedRow = $state(-1);
+  let invokingRowId: string | undefined;
   let headerEl = $state<HTMLElement>();
   let searchEl = $state<HTMLInputElement>();
   let listController: AbortController | undefined;
@@ -50,20 +55,65 @@
   const listLatest = createLatest();
   const centreLatest = createLatest();
   const lookupLatest = createLatest();
+  let page = $state(0);
+  let recordPage = $state(0);
+  let paneWidth = $state(0);
+  let showMap = $state(false);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let listingRevision = -1;
+  let dossierRevision = -1;
+  let listStamp: number | undefined;
+  let pendingListKey: string | undefined;
+  let displayedListKey: string | undefined;
+  let handledNavigation: { ref: string } | undefined;
+  let pendingRef = $state<string>();
+
+  function scheduleBrowse() {
+    clearTimeout(timer);
+    const key = JSON.stringify(entityParams());
+    if (pendingListKey !== key) {
+      listController?.abort();
+      listLatest.next();
+      pendingListKey = undefined;
+    }
+    invalidateLookup();
+    if (displayedListKey !== key) { listing = null; listStamp = undefined; onloaded(); }
+    listingError = '';
+    page = 0;
+    listingRevision = -1;
+    timer = setTimeout(() => void browse(), 200);
+  }
+
+  function entityParams() {
+    return { q: query.trim() || undefined, type: root || undefined, ontology_type: precise.trim() || undefined, limit: BROWSE_LIMIT };
+  }
 
   async function browse() {
+    clearTimeout(timer);
+    if (!active || centreId) return;
+    const params = entityParams();
+    const key = JSON.stringify(params);
+    if (pendingListKey === key) return;
     invalidateLookup();
     listController?.abort();
+    pendingListKey = key;
     listController = new AbortController();
     const token = listLatest.next();
     listingLoading = true;
     listingError = '';
-    const res = await searchKnowledgeEntities({ q: query.trim() || undefined, type: root || undefined, ontology_type: precise.trim() || undefined, limit: BROWSE_LIMIT }, listController.signal);
-    if (!listLatest.isCurrent(token) || (!res.ok && res.aborted)) return;
+    const startedRevision = revision;
+    const res = await reads.get('entities', params, listController.signal, (signal) => searchKnowledgeEntities(params, signal));
+    if (!listLatest.isCurrent(token)) return;
+    pendingListKey = undefined;
     listingLoading = false;
+    if (!res.ok && res.aborted) return;
+    listingRevision = startedRevision;
     if (res.ok) {
       listing = res.value.items;
-      if (!centreId) onloaded(); // freshness is stamped only for the listing on screen
+      displayedListKey = key;
+      page = Math.min(page, Math.max(0, Math.ceil(listing.length / PAGE_SIZE) - 1));
+      listStamp = res.loadedAt;
+      if (!centreId) onloaded(listStamp);
     } else {
       listingError = res.error; // the last listing stays
     }
@@ -74,11 +124,17 @@
   function invalidateLookup() {
     lookupController?.abort();
     lookupLatest.next();
-    selected = null; // a navigation closes the inspector (its pending request is cancelled by its own guard)
+    pendingRef = undefined;
+    selected = null; // leaving the edge dismounts its read owner
+    invokingRowId = undefined;
   }
 
-  async function centre(id: string, push = true) {
-    invalidateLookup();
+  async function centre(id: string, push = true, reloading = false) {
+    if (!reloading) invalidateLookup();
+    clearTimeout(timer);
+    listController?.abort();
+    listLatest.next();
+    pendingListKey = undefined;
     centreController?.abort();
     centreController = new AbortController();
     const token = centreLatest.next();
@@ -96,22 +152,33 @@
       centreState = 'loading';
       dossier = null;
       rows = [];
-    }
-    const res = await getKnowledgeEntity(id, { depth: 1, limit: 24 }, centreController.signal);
-    if (!centreLatest.isCurrent(token) || (!res.ok && res.aborted)) return;
-    if (res.ok) {
-      dossier = res.value;
-      rows = res.value.entity ? neighbourRows(res.value, res.value.entity.id, entityNames(res.value)) : [];
-      if (res.value.entity && history[cursor]?.id === id) history[cursor] = { id, name: res.value.entity.name };
-      centreState = 'loaded';
+      recordPage = 0;
       onloaded();
-      queueMicrotask(() => headerEl?.focus());
-    } else if (refresh && !res.error.includes('does not exist')) {
+    }
+    const params = { depth: 1, limit: 24 };
+    const startedRevision = revision;
+    dossierRevision = -1;
+    const res = await reads.get('dossier', [id, params], centreController.signal, (signal) => getKnowledgeEntity(id, params, signal));
+    if (!centreLatest.isCurrent(token) || (!res.ok && res.aborted)) return;
+    dossierRevision = startedRevision;
+    if (res.ok && res.value.entity?.id === id) {
+      dossier = res.value;
+      rows = neighbourRows(res.value, res.value.entity.id, entityNames(res.value));
+      recordPage = Math.min(recordPage, Math.max(0, Math.ceil(res.value.records.items.length / PAGE_SIZE) - 1));
+      if (selected && !rows.some((row) => row.rels.some((rel) => rel.id === selected))) discardEvidence();
+      if (history[cursor]?.id === id) history[cursor] = { id, name: res.value.entity.name };
+      centreState = 'loaded';
+      onloaded(res.loadedAt);
+      if (!reloading) void tick().then(() => { if (active && centreLatest.isCurrent(token)) headerEl?.focus(); });
+    } else if (!res.ok && refresh && !res.error.includes('does not exist')) {
       dossierError = res.error; // the same dossier stays; the error is shown beside it
     } else {
-      centreState = res.error.includes('does not exist') ? 'notfound' : 'failed';
+      centreState = res.ok || res.error.includes('does not exist') ? 'notfound' : 'failed';
+      discardEvidence();
       dossier = null;
-      dossierError = res.error;
+      rows = [];
+      onloaded();
+      dossierError = res.ok ? '' : res.error;
     }
   }
 
@@ -125,27 +192,47 @@
     }
     if (cursor === 0) {
       centreController?.abort();
+      centreLatest.next();
       centreId = null;
       centreState = 'idle';
       dossier = null;
       history = [];
       cursor = -1;
-      queueMicrotask(() => searchEl?.focus());
+      onloaded(listStamp);
+      if (listingRevision !== revision) void browse();
+      void tick().then(() => searchEl?.focus());
     }
   }
 
   /** Called by the view when a record's entity chip is activated: a name
    *  resolves through prefix search; an id centres directly. */
-  export async function centreOn(ref: string) {
+  async function centreOn(ref: string) {
     if (ref.startsWith('ent_')) { void centre(ref); return; }
-    lookupController?.abort(); // a newer lookup owns the resolution; unmount cancels
+    invalidateLookup();
+    clearTimeout(timer);
+    listController?.abort(); listLatest.next(); pendingListKey = undefined; listingLoading = false;
+    centreController?.abort(); centreLatest.next();
+    // This is a new navigation from Records, not a refresh of the old dossier.
+    centreId = null; dossier = null; rows = []; history = []; cursor = -1;
+    pendingRef = ref;
+    onloaded();
     lookupController = new AbortController();
     const token = lookupLatest.next();
-    const res = await searchKnowledgeEntities({ q: ref, limit: 1 }, lookupController.signal);
+    const params = { q: ref.trim(), limit: BROWSE_LIMIT };
+    const res = await reads.get('entities', params, lookupController.signal, (signal) => searchKnowledgeEntities(params, signal));
     if (!lookupLatest.isCurrent(token) || (!res.ok && res.aborted)) return;
-    if (res.ok && res.value.items[0]) void centre(res.value.items[0].id);
-    else if (!res.ok) { query = ref; void browse(); }
-    else { query = ref; void browse(); } // no exact match: browse by that prefix
+    pendingRef = undefined;
+    const normalized = (name: string) => name.trim().toLowerCase().replace(/\s+/g, ' ');
+    const exact = res.ok && res.value.items.find((item) => [item.normalized_name, item.name, ...(item.aliases ?? [])].some((name) => normalized(name) === normalized(ref)));
+    if (exact) { void centre(exact.id); return; }
+    // The lookup result is already the fallback page. A miss needs no second GET.
+    query = ref; root = ''; precise = ''; page = 0;
+    listing = res.ok ? res.value.items : null;
+    listingError = res.ok ? '' : res.error;
+    displayedListKey = JSON.stringify(params);
+    listingRevision = revision;
+    listStamp = res.loadedAt;
+    onloaded(listStamp);
   }
 
   function onListKey(event: KeyboardEvent, index: number) {
@@ -158,7 +245,6 @@
       void centre(rows[index].id);
     } else if (event.key === 'ArrowRight') { // → on a row: its relationship chips (the evidence)
       event.preventDefault();
-      selectedRow = index;
       chipEls[index]?.[0]?.focus();
     } else if (event.key === 'Backspace' || (event.altKey && event.key === 'ArrowLeft')) {
       event.preventDefault();
@@ -175,14 +261,13 @@
       case 'Enter':
       case ' ':
         event.preventDefault();
-        selectedRow = rowIndex;
-        selected = rel.id;
+        activateEvidence(rows[rowIndex].id, rel.id);
         break;
       case 'ArrowLeft':
       case 'Escape':
         event.preventDefault();
-        selected = null;
-        listEls[rowIndex]?.focus();
+        if (selected) closeInspector();
+        else listEls[rowIndex]?.focus();
         break;
       case 'ArrowDown':
       case 'ArrowRight':
@@ -196,11 +281,25 @@
     }
   }
 
+  function activateEvidence(rowId: string, id: string) {
+    invokingRowId = rowId;
+    selected = id;
+  }
+
+  function discardEvidence() {
+    if (selected && document.activeElement?.closest('[aria-label="Relationship evidence"]')) closeInspector();
+    else { selected = null; invokingRowId = undefined; }
+  }
+
   function closeInspector() {
+    const rowId = invokingRowId;
     selected = null;
-    if (selectedRow >= 0) {
-      listEls[selectedRow]?.focus();
-    }
+    invokingRowId = undefined;
+    void tick().then(() => {
+      if (!active || selected !== null) return;
+      const index = rows.findIndex((row) => row.id === rowId);
+      (listEls[index] ?? headerEl)?.focus();
+    });
   }
 
   // The header's shortcuts act only when the header ITSELF is the target —
@@ -212,13 +311,24 @@
   }
 
   $effect(() => {
-    revision;
-    untrack(() => { // the refresh re-runs what is on screen: the listing, or the dossier in place
-      if (centreId) void centre(centreId, false);
-      else void browse();
+    if (!active) return;
+    const intent = navigation;
+    const currentRevision = revision;
+    untrack(() => {
+      if (intent && intent !== handledNavigation) {
+        handledNavigation = intent;
+        void centreOn(intent.ref);
+      } else if (pendingRef) void centreOn(pendingRef);
+      else if (centreId && dossierRevision !== currentRevision) void centre(centreId, false, true);
+      else if (!centreId && listingRevision !== currentRevision) void browse();
     });
+    return () => {
+      clearTimeout(timer);
+      listController?.abort(); listLatest.next(); pendingListKey = undefined;
+      centreController?.abort(); centreLatest.next();
+      lookupController?.abort(); lookupLatest.next();
+    };
   });
-  $effect(() => () => { listController?.abort(); centreController?.abort(); lookupController?.abort(); });
 
   const listingMessage = $derived.by(() => {
     const parts = [query.trim() ? `prefix “${query.trim()}”` : '', root ? `the root ${root}` : '', precise.trim() ? `the type ${precise.trim()}` : ''].filter(Boolean);
@@ -226,20 +336,23 @@
   });
   const header = $derived(dossier?.entity ? { name: dossier.entity.name, type: typeLabel(dossier.entity), aliases: dossier.entity.aliases ?? [], mentions: dossier.entity.mention_count } : null);
   const records = $derived<MemoryRecord[]>(dossier?.records.items ?? []);
+  const names = $derived(dossier ? entityNames(dossier) : new Map<string, string>());
+  const wide = $derived(paneWidth >= 760);
   const backLabel = $derived(cursor > 0 ? '← back' : '← all entities');
 </script>
 
-<div class="pane">
+<div class="pane" bind:clientWidth={paneWidth}>
   {#if !centreId}
     <form class="browse" aria-label="Browse entities" onsubmit={(e) => { e.preventDefault(); void browse(); }}>
-      <label class="q"><span>Prefix</span><input type="search" bind:this={searchEl} bind:value={query} oninput={() => void browse()} maxlength="512" placeholder="Browse entities by name" /></label>
+      <label class="q"><span>Find an entity</span><input type="search" bind:this={searchEl} bind:value={query} oninput={scheduleBrowse} maxlength="512" placeholder="Browse entities by name" /></label>
       <label><span>Root</span>
-        <select bind:value={root} onchange={() => void browse()}>
+        <select bind:value={root} onchange={scheduleBrowse}>
           {#each ROOTS as r (r)}<option value={r}>{r === '' ? 'any root' : r}</option>{/each}
         </select>
       </label>
-      <label><span>Precise type</span><input bind:value={precise} oninput={() => void browse()} maxlength="64" placeholder="expanded to descendants" /></label>
+      <label><span>Precise type</span><input bind:value={precise} oninput={scheduleBrowse} maxlength="64" placeholder="expanded to descendants" /></label>
     </form>
+    {#if pendingRef}<p class="muted" role="status">Looking for {pendingRef}…</p>{/if}
     {#if listingLoading && listing === null}
       <p class="muted" role="status">Loading entities…</p>
     {:else if listingError}
@@ -250,10 +363,11 @@
         <p class="state" role="status">{listingMessage}</p>
       {:else}
         <ul class="listing" aria-label="Entities" aria-busy={listingLoading}>
-          {#each listing as e (e.id)}
+          {#each listing.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE) as e (e.id)}
             <li><button class="entity-row" onclick={() => centre(e.id)}><span class="name">{e.name}</span><span class="muted"> · {typeLabel(e)} · {e.mention_count} mention{e.mention_count === 1 ? '' : 's'}</span></button></li>
           {/each}
         </ul>
+        <LoadedPages total={listing.length} {page} onchange={(next) => (page = next)} />
         {#if listing.length >= BROWSE_LIMIT}<p class="muted refine">Top {listing.length} shown — refine to narrow.</p>{/if}
       {/if}
     {/if}
@@ -280,8 +394,12 @@
       <p id="mem-status" class="muted status">{statusLine(header.name, header.type, rows.length)}</p>
     </div>
     {#if dossierError}<p class="state inline" role="alert">Could not refresh — showing the previous view. {dossierError} <button class="link" onclick={() => centreId && centre(centreId, false)}>retry</button></p>{/if}
-    <div class="neighbourhood" class:with-inspector={selected !== null}>
-      <Neighbourhood anchorName={header.name} {rows} selectedId={selected} />
+    <div class="connection-workspace" class:split={wide && selected !== null}>
+    <div class="neighbourhood">
+      {#if rows.length && !wide}
+        <button class="link map-toggle" aria-expanded={showMap} onclick={() => (showMap = !showMap)}>{showMap ? 'Hide map' : 'Show map'}</button>
+      {/if}
+
       {#if rows.length === 0}
         <p class="muted">No relationships link this entity yet.</p>
       {:else}
@@ -303,7 +421,7 @@
                       bind:this={chips[j]}
                       aria-pressed={selected === rel.id ? 'true' : 'false'}
                       aria-label={`${rel.verb} ${rel.direction === 'out' ? 'to' : 'from'} ${row.name} — evidence`}
-                      onclick={() => { selectedRow = i; selected = rel.id; }}
+                      onclick={() => activateEvidence(row.id, rel.id)}
                       onkeydown={(e) => onChipKey(e, i, j, rel)}
                       title="Inspect the evidence">{rel.verb}</button>
                   {/each}
@@ -312,19 +430,22 @@
             </li>
           {/each}
         </ul>
+        {#if wide || showMap}<Neighbourhood anchorName={header.name} {rows} selectedId={selected} />{/if}
       {/if}
     </div>
-    {#if selected !== null}
-      <RelationshipInspector relationshipId={selected} {onopenSession} {sessionKnown} {onregistry} onclose={closeInspector} />
+    {#if selected !== null && active}
+      <RelationshipEvidence {reads} {revision} relationshipId={selected} {names} {wide} {onopenSession} {sessionKnown} {onregistry} onclose={closeInspector} />
     {/if}
+    </div>
     <section class="records" aria-label="Records referencing {header.name}">
       <h3>Records referencing {header.name} ({records.length})</h3>
       {#if records.length === 0}<p class="muted">None.</p>{/if}
       <ul>
-        {#each records as rec (rec.id)}
+        {#each records.slice(recordPage * PAGE_SIZE, (recordPage + 1) * PAGE_SIZE) as rec (rec.id)}
           <li><span class="chip">{rec.kind}</span> {rec.content} <span class="muted">· confidence {rec.confidence.toFixed(2)}</span></li>
         {/each}
       </ul>
+      <LoadedPages total={records.length} page={recordPage} onchange={(next) => (recordPage = next)} />
     </section>
   {/if}
 </div>
@@ -345,13 +466,19 @@
   .crumbs { display: flex; gap: .8rem; align-items: center; font-size: .8rem; flex-wrap: wrap; }
   .crumb .link, .link { background: none; border: none; color: var(--ds-color-accent-text); padding: 0; font: inherit; cursor: pointer; }
   .status { font-size: .8rem; margin: .2rem 0 0; }
-  .neighbourhood { display: grid; grid-template-columns: minmax(220px, 320px) 1fr; gap: 1rem; align-items: start; }
-  @media (max-width: 640px) { .neighbourhood { grid-template-columns: 1fr; } }
+  .connection-workspace, .neighbourhood { display: grid; gap: 1rem; align-items: start; min-width: 0; }
+  .connection-workspace.split { grid-template-columns: minmax(0, 1fr) minmax(0, 22rem); }
+  .pane { container-type: inline-size; }
+  @container (min-width: 48rem) { .neighbourhood { grid-template-columns: minmax(0, 1fr) minmax(0, 20rem); } }
+  @container (max-width: 64rem) { .split .neighbourhood { grid-template-columns: minmax(0, 1fr); } }
+  .map-toggle { justify-self: start; }
   .neighbours { list-style: none; margin: 0; padding: 0; display: grid; gap: .25rem; }
   .neighbour { display: grid; grid-template-columns: 1.2rem 1fr auto auto; gap: .5rem; align-items: baseline; width: 100%; text-align: left; background: var(--ds-color-surface); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-control); padding: .35rem .6rem; color: var(--ds-color-text); font: inherit; cursor: pointer; min-height: 2.25rem; }
   .neighbour:focus-visible { outline: 2px solid var(--ds-color-focus); outline-offset: 1px; }
   .dir { color: var(--ds-color-muted); }
-  .verb { font-family: var(--ds-font-control); font-size: .78rem; color: var(--ds-color-muted); }
+  .verb { font-family: var(--ds-font-control); font-size: .78rem; color: var(--ds-color-muted); overflow-wrap: anywhere; }
+  .name { min-width: 0; overflow-wrap: anywhere; }
+  @container (max-width: 28rem) { .neighbour { grid-template-columns: 1rem minmax(0, 1fr); } .neighbour .verb, .neighbour .muted { grid-column: 2; } }
   .neighbour-row { display: grid; grid-template-columns: 1fr; gap: .2rem; }
   .chips { display: flex; flex-wrap: wrap; gap: .3rem; padding-left: 1.7rem; }
   .chip.rel { font: inherit; font-size: .72rem; font-family: var(--ds-font-control); padding: .1rem .5rem; border-radius: var(--ds-radius-pill); border: 1px solid var(--ds-color-border); background: var(--ds-color-field); color: var(--ds-color-text); cursor: pointer; min-height: 1.5rem; }

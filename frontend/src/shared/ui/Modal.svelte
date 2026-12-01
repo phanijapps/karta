@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import type { Snippet } from 'svelte';
   let { label, kind = 'settings', onclose, children }: {
-    label: string; kind?: 'settings' | 'left' | 'right'; onclose: () => void; children: Snippet;
+    label: string; kind?: 'settings' | 'left' | 'right' | 'sheet'; onclose: () => void; children: Snippet;
   } = $props();
   let dialog: HTMLDialogElement;
   onMount(() => {
@@ -21,7 +21,7 @@
   }
 </script>
 
-<dialog bind:this={dialog!} aria-label={label} class:settings={kind === 'settings'} class:left={kind === 'left'} class:right={kind === 'right'} onkeydown={trapFocus} oncancel={(event) => { event.preventDefault(); onclose(); }} onclick={(event) => { if (event.target === dialog) { const rect = dialog.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onclose(); } }}>
+<dialog bind:this={dialog!} aria-label={label} class:settings={kind === 'settings'} class:left={kind === 'left'} class:right={kind === 'right'} class:sheet={kind === 'sheet'} onkeydown={trapFocus} oncancel={(event) => { event.preventDefault(); onclose(); }} onclick={(event) => { if (event.target === dialog) { const rect = dialog.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onclose(); } }}>
   <div class="modal-body">{@render children()}</div>
 </dialog>
 
@@ -32,5 +32,6 @@
   .modal-body { height: 100%; min-height: 0; }
   .left, .right { width: min(300px, calc(100vw - 2rem)); height: 100dvh; margin: 0; }
   .right { margin-left: auto; }
+  .sheet { width: 100%; height: min(42rem, 85dvh); margin: auto 0 0; border-radius: var(--ds-radius-dialog) var(--ds-radius-dialog) 0 0; }
   @media (max-width: 767px) { .settings { width: calc(100vw - 1rem); height: calc(100dvh - 1rem); border-radius: var(--ds-radius-composer); } }
 </style>

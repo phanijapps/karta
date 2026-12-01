@@ -4,11 +4,12 @@
   // their neighbourhood). Read-only: GETs only. Freshness is honest: an
   // "as of" stamp and a refresh; no live push in this slice. The semantic
   // recall notice comes from /healthz (off with a reason, or unknown).
-  import { onMount, tick } from 'svelte';
+  import { onMount } from 'svelte';
   import { RefreshCw } from '@lucide/svelte';
   import { getHealth } from '../../shared/api/client';
   import SearchPane from './SearchPane.svelte';
   import GraphPane from './GraphPane.svelte';
+  import { WorkspaceReads } from './workspace-reads';
 
   type Tab = 'search' | 'graph';
   const TABS: Tab[] = ['search', 'graph'];
@@ -20,14 +21,17 @@
   } = $props();
 
   let tab = $state<Tab>('search');
-  let graph = $state<GraphPane>(); // bound below — a record's entity chip centres it
-  let asOf = $state<string>('');
-  let revision = $state(0); // bumping it asks every pane to refetch
+  let visitedGraph = $state(false);
+  let navigation = $state<{ ref: string }>();
+  const reads = new WorkspaceReads();
+  let stamps = $state<Partial<Record<Tab, number>>>({});
+  const asOf = $derived(stamps[tab] === undefined ? '' : new Date(stamps[tab]!).toLocaleTimeString());
+  let revision = $state(0);
   type Embeddings = { state: 'on' | 'off' | 'unknown'; reason: string };
   let embeddings = $state<Embeddings>({ state: 'unknown', reason: '' });
   const tabEls: Record<Tab, HTMLButtonElement | undefined> = { search: undefined, graph: undefined };
 
-  const tabsLabel: Record<Tab, string> = { search: 'Search', graph: 'Graph' };
+  const tabsLabel: Record<Tab, string> = { search: 'Records', graph: 'Connections' };
 
   async function loadHealth() {
     try {
@@ -41,25 +45,20 @@
   }
 
   function refresh() {
+    reads.clear();
     revision += 1;
-    void loadHealth(); // the "as of" stamp moves only when a pane reports fresh data on screen
   }
 
-  function markAsOf() {
-    asOf = new Date().toLocaleTimeString();
-  }
-
-  onMount(() => { refresh(); }); // once: an effect would re-read the revision it writes
+  onMount(() => { void loadHealth(); return () => reads.clear(); });
 
   function selectTab(next: Tab) {
+    if (next === 'graph') visitedGraph = true;
     tab = next;
   }
 
-  /** A record's entity chip: switch to the Graph pane and centre on it. */
-  async function centreOn(ref: string) {
-    tab = 'graph';
-    await tick();
-    await graph?.centreOn(ref);
+  function centreOn(ref: string) {
+    navigation = { ref };
+    selectTab('graph');
   }
 
   /** APG tabs: ←/→ wrap, Home/End jump; activation follows focus. */
@@ -93,7 +92,7 @@
     </div>
     <div class="head-actions">
       <span class="muted recall-state" data-testid="recall-state">{recallNotice}</span>
-      <span class="muted as-of" data-testid="as-of">{asOf ? `as of ${asOf}` : 'loading…'}</span>
+      <span class="muted as-of" data-testid="as-of">{asOf ? `as of ${asOf}` : ''}</span>
       <button class="icon-button" onclick={refresh} aria-label="Refresh" title="Refresh"><RefreshCw size={16} aria-hidden="true"></RefreshCw></button>
     </div>
   </header>
@@ -115,15 +114,15 @@
     {/each}
   </div>
   <div id="memory-panel-search" role="tabpanel" aria-labelledby="memory-tab-search" hidden={tab !== 'search'}>
-    {#if tab === 'search'}<SearchPane {revision} {onopenSession} {sessionKnown} oncentre={centreOn} onloaded={markAsOf} />{/if}
+    <SearchPane {reads} active={tab === 'search'} {revision} {onopenSession} {sessionKnown} oncentre={centreOn} onloaded={(stamp) => (stamps.search = stamp)} />
   </div>
   <div id="memory-panel-graph" role="tabpanel" aria-labelledby="memory-tab-graph" hidden={tab !== 'graph'}>
-    {#if tab === 'graph'}<GraphPane bind:this={graph} {revision} {onopenSession} {sessionKnown} {onregistry} onloaded={markAsOf} />{/if}
+    {#if visitedGraph}<GraphPane {reads} {navigation} active={tab === 'graph'} {revision} {onopenSession} {sessionKnown} {onregistry} onloaded={(stamp) => (stamps.graph = stamp)} />{/if}
   </div>
 </section>
 
 <style>
-  .memory-page { max-width: 60rem; margin: 0 auto; padding: 1.5rem 1rem; display: grid; gap: 1rem; }
+  .memory-page { max-width: 92rem; margin: 0 auto; padding: 1.5rem 1rem; display: grid; gap: 1rem; }
   .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
   .page-head h1 { margin: 0; font-size: 1.4rem; }
   .head-actions { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }

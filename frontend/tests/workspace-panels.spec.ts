@@ -249,7 +249,9 @@ test('Work/Context tabs follow the APG contract: roving tabindex, arrows wrap, H
   await expect(work).toHaveAttribute('aria-selected', 'true');
   await expect(work).toHaveAttribute('tabindex', '0');
   await expect(context).toHaveAttribute('tabindex', '-1');
-  await expect(work).toHaveAttribute('aria-controls', 'right-panel-work');
+  // Per the Modern Web Guidance tabs guide, tabs carry no aria-controls
+  // (no screen reader uses it); the panel is identified by its name.
+  await expect(work).not.toHaveAttribute('aria-controls');
   await expect(panel.getByRole('tabpanel', { name: 'Work' })).toHaveAttribute('id', 'right-panel-work');
   await work.focus();
   await page.keyboard.press('ArrowRight');

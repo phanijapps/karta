@@ -214,8 +214,14 @@ export function buildSteps(messages: ChatMessage[], liveTurnId?: string): Step[]
           else target = [...steps].reverse().find((x) => toAgent(x) && !claimed.has(x));
           if (target) boundDelegates.set(step.executionId, target);
         }
-        if (target) target.children.push(step);
-        else steps.push(step);
+        if (target) {
+          target.children.push(step);
+          // The live row can be a CHILD (a subagent mid-turn): its
+          // delegation is the live unit of work, so the parent step is
+          // what the panel shows as live — otherwise the running child
+          // sits in a collapsed group with no live marker or meter.
+          if (step.live) target.live = true;
+        } else steps.push(step);
       } else if (step.agent === "" && openDelegate) {
         openDelegate.children.push(step);
       } else if (!isDelegationTool(step.tool) && steps.length > 0 && steps[steps.length - 1].tool === step.tool && steps[steps.length - 1].agent === step.agent && !steps[steps.length - 1].live) {
@@ -347,6 +353,7 @@ export function taskGist(task: string, max = 120): string {
  *  matches nothing is a no-op (it never consumes an unrelated call). */
 export function openDelegationTracker() {
   const open: string[] = [];
+  const bound = new Map<string, string>();
   return {
     openIntent(calls: ToolCall[]) {
       for (const c of calls) if (isDelegationTool(c.name)) open.push(c.id);
@@ -358,6 +365,19 @@ export function openDelegationTracker() {
         return;
       }
       if (open.length) open.pop(); // legacy result without an id → newest open
+    },
+    // An orphaned delegation — its child died with a daemon restart, so no
+    // result row ever landed — would stay "open" forever and swallow every
+    // later root answer as a tool row (2026-12-01). The caller binds each
+    // open call to the child execution it started (the next row's
+    // execution_id) and closes the call once that execution is terminal.
+    bindExecution(callId: string, execId: string) { bound.set(callId, execId); },
+    closeSettled(isTerminal: (execId: string) => boolean) {
+      for (const [call, exec] of bound) if (isTerminal(exec)) {
+        const i = open.indexOf(call);
+        if (i >= 0) open.splice(i, 1);
+        bound.delete(call);
+      }
     },
     get size() {
       return open.length;

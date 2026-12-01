@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { clearChat } from '../shared/api/client';
+  import { clearChat, deleteWardSession } from '../shared/api/client';
   import { PanelLeft, PanelRight, Sun, Moon, Trash2 } from '@lucide/svelte';
   import Sidebar from './Sidebar.svelte';
   import ContextPanel from './ContextPanel.svelte';
@@ -22,13 +22,47 @@
   // synchronously (no SSR), then MEASURED by the ResizeObserver below.
   const layout = createLayout();
   layout.setViewport(window.innerWidth);
-  const tracks = $derived(gridTracks(layout.view));
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
   const mod = isMac ? '⌘' : 'Ctrl+';
   const shift = isMac ? '⇧⌘' : 'Ctrl+Shift+';
   let settings = $state(false);
-  let confirmClear = $state(false);
+  let removal = $state<{ id: string; title: string; deleteSession: boolean } | null>(null);
+  let removalDialog = $state<HTMLDialogElement>();
+  let removeButton = $state<HTMLButtonElement>();
+  let removalError = $state('');
+  let removing = $state(false);
+  const canDeleteSession = $derived(sessions.isResearch && !!sessions.activeWard && !sessions.active?.is_warden);
+  $effect(() => { removalDialog?.showModal(); });
+
+  function askRemoval() {
+    removalError = '';
+    removal = { id: sessions.activeId, title: sessions.active?.title ?? 'Untitled session', deleteSession: canDeleteSession };
+  }
+  function closeRemoval() {
+    if (removing) return;
+    removalDialog?.close();
+    removal = null;
+    void tick().then(() => removeButton?.focus());
+  }
+  async function confirmRemoval() {
+    const target = removal;
+    if (!target || removing) return;
+    removing = true;
+    if (target.deleteSession) {
+      const result = await deleteWardSession(target.id);
+      removing = false;
+      if (!result.ok) { removalError = result.error; return; }
+      void sessions.deletedLocally(target.id);
+    } else {
+      const ok = await clearChat(target.id);
+      removing = false;
+      if (!ok) { removalError = 'Could not confirm that the conversation was cleared.'; return; }
+      sessions.clearedLocally(target.id);
+    }
+    closeRemoval();
+  }
   let view = $state<'chat' | 'schedules' | 'wards' | 'memory'>('chat');
+  const tracks = $derived(gridTracks(view === 'memory' ? { ...layout.view, effRight: 'closed', rightW: 0 } : layout.view));
   // Browser-only SPA (no SSR): the appearance store reads the OS scheme
   // synchronously so the first paint matches it instead of flashing.
   const appearance = createAppearance();
@@ -38,7 +72,7 @@
   let main: HTMLElement;
   let workspace: HTMLElement;
   let leftToggle: HTMLButtonElement;
-  let rightToggle: HTMLButtonElement;
+  let rightToggle = $state<HTMLButtonElement>();
   // A separator drag suspends the grid's width transition (the panel
   // must follow the pointer exactly).
   let dragging = $state(false);
@@ -58,10 +92,10 @@
   /** Focus recovery (design.md): when a user action collapses or closes
    *  a docked panel that holds focus, focus moves to its header toggle
    *  once the DOM has updated. The drawers restore it themselves. */
-  function recoverFocus(panelId: string, toggle: HTMLButtonElement, change: () => void) {
+  function recoverFocus(panelId: string, toggle: HTMLButtonElement | undefined, change: () => void) {
     const inside = !!document.getElementById(panelId)?.contains(document.activeElement);
     change();
-    if (inside) void tick().then(() => toggle.focus());
+    if (inside) void tick().then(() => toggle?.focus());
   }
   function onToggleLeft() { recoverFocus('left-sidebar', leftToggle, layout.toggleLeft); }
   function onToggleRight() { recoverFocus('right-sidebar', rightToggle, layout.toggleRight); }
@@ -77,12 +111,12 @@
   function onShortcut(event: KeyboardEvent) {
     if (event.defaultPrevented || event.isComposing || event.repeat || event.altKey) return;
     if (event.metaKey === event.ctrlKey) return; // neither, or both
-    if (confirmClear || document.querySelector('dialog[open]')) return;
+    if (removal || document.querySelector('dialog[open]')) return;
     const target = event.target as HTMLElement | null;
     if (target?.isContentEditable) return;
     if (event.code === 'KeyB' && !event.shiftKey) { event.preventDefault(); onToggleLeft(); }
     else if (event.code === 'KeyB' && event.shiftKey) { event.preventDefault(); recoverFocus('left-sidebar', leftToggle, layout.toggleLeftHidden); }
-    else if (event.code === 'KeyJ' && !event.shiftKey) { event.preventDefault(); onToggleRight(); }
+    else if (event.code === 'KeyJ' && !event.shiftKey && view !== 'memory') { event.preventDefault(); onToggleRight(); }
   }
   async function showChat() { layout.drawer = null; view = 'chat'; await tick(); main.focus(); }
   async function showSession(id: string) { layout.drawer = null; view = 'chat'; await sessions.select(id); await tick(); main.focus(); }
@@ -104,7 +138,7 @@
 </script>
 
 <svelte:window onkeydown={onShortcut} />
-<a class="skip-link" href="#workspace">Skip to conversation</a>
+<a class="skip-link" href="#workspace">{view === 'memory' ? 'Skip to Memory' : 'Skip to conversation'}</a>
 <div class="workspace" bind:this={workspace!} class:dragging style:grid-template-columns={tracks}>
   {#if layout.view.effLeft === 'expanded' || layout.view.effLeft === 'rail'}
     <div class="left-panel" id="left-sidebar">
@@ -117,14 +151,14 @@
   <div class="main-column">
     <header class="workspace-header">
       <button class="icon-button" bind:this={leftToggle!} onclick={onToggleLeft} aria-label="Toggle left sidebar" title={`Toggle left sidebar (${mod}B · ${shift}B hides)`} aria-expanded={layout.leftExpanded} aria-controls={layout.view.effLeft !== 'closed' ? 'left-sidebar' : undefined}><PanelLeft size={20} strokeWidth={1.5} /></button>
-      <div class="header-model"><ModelPicker id="header-model" label="Header model" bind:value={sessions.model} /></div>
-      <div class="header-actions"><button class="icon-button" onclick={() => (confirmClear = true)} aria-label="Clear conversation" title="Clear conversation (deletes all messages)"><Trash2 size={18} strokeWidth={1.6} /></button><button class="icon-button" onclick={appearance.toggleScheme} aria-label={appearance.resolved === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>{#if appearance.resolved === 'dark'}<Sun size={18} />{:else}<Moon size={18} />{/if}</button><button class="icon-button" bind:this={rightToggle!} onclick={onToggleRight} aria-label="Toggle right sidebar" title={`Toggle right sidebar (${mod}J)`} aria-expanded={layout.rightExpanded} aria-controls={layout.view.effRight !== 'closed' ? 'right-sidebar' : undefined}><PanelRight size={20} strokeWidth={1.5} /></button></div>
+      <div class="header-model">{#if view !== 'memory'}<ModelPicker id="header-model" label="Header model" bind:value={sessions.model} />{/if}</div>
+      <div class="header-actions">{#if view !== 'memory'}<button class="icon-button" bind:this={removeButton!} onclick={askRemoval} aria-label={canDeleteSession ? 'Delete session' : 'Clear conversation'} title={canDeleteSession ? 'Delete session' : 'Clear conversation'}><Trash2 size={18} strokeWidth={1.6} /></button>{/if}<button class="icon-button" onclick={appearance.toggleScheme} aria-label={appearance.resolved === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>{#if appearance.resolved === 'dark'}<Sun size={18} />{:else}<Moon size={18} />{/if}</button>{#if view !== 'memory'}<button class="icon-button" bind:this={rightToggle!} onclick={onToggleRight} aria-label="Toggle right sidebar" title={`Toggle right sidebar (${mod}J)`} aria-expanded={layout.rightExpanded} aria-controls={layout.view.effRight !== 'closed' ? 'right-sidebar' : undefined}><PanelRight size={20} strokeWidth={1.5} /></button>{/if}</div>
     </header>
     <main id="workspace" bind:this={main!} tabindex="-1">
       {#if view === 'schedules'}<Schedules onopenSession={() => { view = 'chat'; }} />{:else if view === 'wards'}<Wards />{:else if view === 'memory'}<Memory onopenSession={showSession} sessionKnown={(id) => sessions.knows(id)} onregistry={() => void openSettings('Advanced')} />{:else}<Chat {sessions} onresearch={layout.openRight} />{/if}
     </main>
   </div>
-  {#if layout.view.effRight === 'docked'}
+  {#if view !== 'memory' && layout.view.effRight === 'docked'}
     <div class="right-panel" id="right-sidebar">
       <ContextPanel {sessions} {layout} resizable onclose={onToggleRight} />
       <SplitHandle side="right" label="Resize right context panel" controls="right-sidebar" value={layout.view.rightW} min={layout.view.rightRange[0]} max={layout.view.rightRange[1]} onchange={layout.setRightWidth} onreset={layout.resetRightWidth} ondrag={(d) => (dragging = d)} />
@@ -132,17 +166,18 @@
   {/if}
 </div>
 {#if layout.drawer === 'left'}<Modal label="Workspace navigation" kind="left" onclose={() => (layout.drawer = null)}><div id="left-sidebar" class="drawer-content"><Sidebar {sessions} current={view} ontoggle={() => (layout.drawer = null)} onselect={showSession} onselectWard={showWard} onsettings={() => void openSettings()} onschedules={showSchedules} onwards={showWards} onmemory={showMemory} /></div></Modal>{:else if layout.drawer === 'right'}<Modal label="Session context" kind="right" onclose={() => (layout.drawer = null)}><div id="right-sidebar" class="drawer-content"><ContextPanel {sessions} {layout} onclose={() => (layout.drawer = null)} /></div></Modal>{/if}
-{#if confirmClear}
-  <div class="form-backdrop" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) confirmClear = false; }}>
-    <div class="confirm-card" role="alertdialog" aria-label="Clear conversation">
-      <h3>Clear this conversation?</h3>
-      <p class="muted">All messages in this session will be permanently deleted from your local database. This cannot be undone.</p>
-      <div class="confirm-actions">
-        <button class="cancel" onclick={() => (confirmClear = false)}>Cancel</button>
-        <button class="danger" onclick={async () => { const sid = sessions.activeId; if (await clearChat(sid)) { confirmClear = false; sessions.clearedLocally(sid); } else { sessions.sendError = 'clear failed — the transcript is intact'; } }}>Clear everything</button>
-      </div>
+{#if removal}
+  <dialog bind:this={removalDialog} class="confirm-card" role="alertdialog" aria-labelledby={removal.deleteSession ? 'removal-title' : undefined} aria-label={removal.deleteSession ? undefined : 'Clear conversation'} aria-describedby="removal-description" oncancel={(event) => { event.preventDefault(); closeRemoval(); }}>
+    <h3 id="removal-title">{removal.deleteSession ? 'Delete this session?' : 'Clear this conversation?'}</h3>
+    <p id="removal-description" class="muted">{removal.deleteSession
+      ? `“${removal.title}”, its messages, and all its execution history will be permanently deleted. Ward files and other sessions will stay.`
+      : 'All messages in this session will be permanently deleted from your local database. This cannot be undone.'}</p>
+    {#if removalError}<p role="alert">{removalError}</p>{/if}
+    <div class="confirm-actions">
+      <button class="cancel" disabled={removing} onclick={closeRemoval}>Cancel</button>
+      <button class="danger" disabled={removing} onclick={confirmRemoval}>{removal.deleteSession ? 'Delete session' : 'Clear everything'}</button>
     </div>
-  </div>
+  </dialog>
 {/if}
 {#if settings}<Settings {appearance} initialSection={settingsSection} onclose={() => settings = false} />{/if}
 
@@ -161,8 +196,9 @@
   .drawer-content { height: 100%; }
   @media (max-width: 767px) { .workspace-header { padding: 0 var(--ds-space-2); } }
 
-  .form-backdrop { position: fixed; inset: 0; background: var(--ds-color-overlay); display: grid; place-items: center; z-index: 10; }
-  .confirm-card { background: var(--ds-color-background); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-dialog); padding: var(--ds-space-6); width: min(24rem, 90vw); display: grid; gap: var(--ds-space-4); }
+  .confirm-card::backdrop { background: var(--ds-color-overlay); }
+  .confirm-card { color: var(--ds-color-text); background: var(--ds-color-background); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-dialog); padding: var(--ds-space-6); width: min(24rem, 90vw); margin: auto; overflow-wrap: anywhere; }
+  .confirm-card[open] { display: grid; gap: var(--ds-space-4); }
   .confirm-card h3 { font-size: 1.05rem; font-weight: 600; }
   .confirm-actions { display: flex; justify-content: flex-end; gap: var(--ds-space-2); }
   .confirm-actions button { padding: var(--ds-space-2) var(--ds-space-4); min-height: 36px; border-radius: var(--ds-radius-control); font-size: var(--ds-font-nav); cursor: pointer; }

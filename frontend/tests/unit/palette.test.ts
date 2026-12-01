@@ -42,8 +42,13 @@ function pairs(theme: ThemeId, scheme: 'light' | 'dark') {
     // Status text (the ward name, the danger copy) on its surfaces.
     ...['background', 'surface', 'sidebar', 'hover'].map((bg) => ({ name: `success-text on ${bg}`, ratio: contrast(c('success-text'), c(bg)), min: textThreshold })),
     ...['background', 'surface', 'danger-soft'].map((bg) => ({ name: `danger-text on ${bg}`, ratio: contrast(c('danger-text'), c(bg)), min: textThreshold })),
+    // The context meter's label on the surfaces the work panel renders on.
+    ...['background', 'surface', 'sidebar'].map((bg) => ({ name: `warning-text on ${bg}`, ratio: contrast(c('warning-text'), c(bg)), min: textThreshold })),
     // UI boundaries and indicators: 3:1.
     ...['background', 'surface', 'sidebar'].map((bg) => ({ name: `focus on ${bg}`, ratio: contrast(c('focus'), c(bg)), min: UI })),
+    // The context meter's FILL is a graphic (the bar), held to 3:1 against its
+    // track surface — the three steps of the same intent, measured.
+    ...['background', 'surface', 'sidebar'].flatMap((bg) => (['success', 'warning', 'danger'] as const).map((role) => ({ name: `${role} fill on ${bg}`, ratio: contrast(c(role), c(bg)), min: UI }))),
     ...['background', 'field', 'surface'].map((bg) => ({ name: `border-strong on ${bg}`, ratio: contrast(c('border-strong'), c(bg)), min: UI })),
     ...['background', 'surface'].flatMap((bg) => [
       { name: `success (graphic) on ${bg}`, ratio: contrast(c('success'), c(bg)), min: UI },

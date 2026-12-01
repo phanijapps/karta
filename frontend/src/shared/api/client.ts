@@ -361,9 +361,24 @@ export async function leaveWard(
   );
 }
 
+const DELETE_WARD_SESSION = "/api/sessions/{sessionId}" as const satisfies keyof paths;
+const DELETE_WARD_SESSION_METHOD = "delete" as const satisfies keyof paths[typeof DELETE_WARD_SESSION];
+type DeleteWardSession = paths[typeof DELETE_WARD_SESSION][typeof DELETE_WARD_SESSION_METHOD];
+const WARD_SESSION_DELETED = 204 satisfies keyof DeleteWardSession["responses"];
+
+/** Delete an ordinary ward research session and its execution tree. */
+export async function deleteWardSession(sessionId: DeleteWardSession["parameters"]["path"]["sessionId"]) {
+  return callOperation<{ ok: true }, DeleteWardSession["responses"][409]["content"]["application/json"]>(
+    "deleteWardSession",
+    DELETE_WARD_SESSION.replace("{sessionId}", encodeURIComponent(sessionId)),
+    { method: DELETE_WARD_SESSION_METHOD.toUpperCase() },
+    (res) => (res.status === WARD_SESSION_DELETED ? { ok: true } : null),
+  );
+}
+
 /** callOperation runs one generated operation's fetch and maps typed
  * 4xx bodies (Error schema) to the discriminated result the UI uses. */
-async function callOperation<T>(
+async function callOperation<T, E extends { message?: string } = components["schemas"]["Error"]>(
   _op: keyof operations,
   url: string,
   init: RequestInit,
@@ -384,7 +399,7 @@ async function callOperation<T>(
     }
     const mapped = fromResponse(res, body);
     if (mapped !== null) return mapped;
-    const err = body as { message?: string; code?: string } | null;
+    const err = body as E | null;
     return { ok: false, error: err?.message ?? `daemon answered ${res.status}` };
   } catch (err) {
     // An aborted call (a newer query superseded it, the pane unmounted) is
@@ -1572,4 +1587,35 @@ export const RELATIONSHIPS_ROUTE = "/api/knowledge/relationships/{id}" as const 
 
 export async function getKnowledgeRelationship(id: string, limit: number, signal?: AbortSignal): Promise<BrowseResult<RelationshipDetail>> {
   return browse("getKnowledgeRelationship", RELATIONSHIPS_ROUTE.replace("{id}", encodeURIComponent(id)) + browseQuery({ limit }), signal, (r, body) => (r.ok ? (body as RelationshipDetail) : null));
+}
+
+/**
+ * Send a message into a session's ACTIVE run (steering). The engine
+ * injects it as a user turn before the run's next model call — it never
+ * interrupts a tool or a model call in flight — and it persists in the
+ * transcript like any user turn. Safe when no run is active: the next run
+ * picks it up at its first model call. `queued` is the queue depth
+ * including this message (1 = read at the very next call).
+ */
+export async function steerSession(
+  sessionId: string,
+  text: string,
+  init?: { signal?: AbortSignal },
+): Promise<components["schemas"]["SteerResult"]> {
+  const res = await fetch(
+    `${BASE}/api/sessions/${encodeURIComponent(sessionId)}/steer`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text } satisfies components["schemas"]["UserInput"]),
+      signal: init?.signal,
+    },
+  );
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    const err = new Error(`steer ${res.status}: ${detail.slice(0, 200)}`) as Error & { status?: number };
+    err.status = res.status;
+    throw err;
+  }
+  return (await res.json()) as components["schemas"]["SteerResult"];
 }

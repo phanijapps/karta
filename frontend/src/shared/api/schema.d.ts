@@ -1035,7 +1035,13 @@ export interface paths {
         get: operations["getSession"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete an ordinary ward research session and its execution history
+         * @description Atomically removes the session, execution tree, transcript, Timeline,
+         *     and compactions. Does not touch the ward, its files, or memory records.
+         *     Quick Chat, wardens, sessions outside a ward, and busy sessions are not deleted.
+         */
+        delete: operations["deleteWardSession"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1108,6 +1114,26 @@ export interface paths {
         put?: never;
         /** Cancel a session's active run */
         post: operations["cancelSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{sessionId}/steer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a message into a session's active run
+         * @description Queues a user message into the session's LIVE run. It is injected as a real user turn before the run's next model call, so the model reads it mid-run and adjusts. It never interrupts a tool or a model call in flight, and it persists in the transcript like any user turn. Requires a run in flight: with no live run the call is refused (409) and the client sends a normal turn instead — a message is never queued against an idle session. Steering reaches the root run; delegated children run under their brief and are not steered directly.
+         */
+        post: operations["steerSession"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1434,7 +1460,7 @@ export interface components {
         };
         Model: {
             id: string;
-            /** @description The model's context window in tokens when the provider reports it (Ollama `/api/show` `*.context_length`); absent when unknown (the limits table and the 32k fallback apply only when a limit is resolved, not here). */
+            /** @description The model's context window in tokens when the provider reports it (Ollama `/api/show` `*.context_length`); absent when unknown. */
             context_window?: number;
         };
         ModelList: {
@@ -1443,8 +1469,13 @@ export interface components {
         ModelEntry: {
             provider: components["schemas"]["Id"];
             id: string;
-            /** @description The model's context window in tokens when the provider reported it at refresh (Ollama); absent when unknown — the limits table and the 32k fallback apply when a limit is resolved (the intent-analysis derivation), not in this listing. */
+            /** @description The window the provider reported at refresh (Ollama); absent when the provider does not report one. */
             context_window?: number;
+            /** @description The window the engine will actually use, resolved in order: model_limits.yaml, the provider report, the built-in table, then 128000. */
+            effective_window?: number;
+            window_source?: components["schemas"]["WindowSource"];
+            /** @description The effective input ceiling: effective window minus the output reserve (64000, or the model_limits.yaml entry's reserve_output). 0 when the window cannot fit the reserve — a configuration error the run will report by name. */
+            input_budget?: number;
         };
         ModelCatalog: {
             /** @description Flat catalog entries; group or namespace client-side. */
@@ -1727,6 +1758,10 @@ export interface components {
             content: string;
             tokens?: number;
         };
+        SteerResult: {
+            /** @description Messages queued for the session's next model call, including this one. 1 means the message will be read at the very next call; higher means earlier steers are still waiting. */
+            queued: number;
+        };
         UserInput: {
             text: string;
         };
@@ -1820,10 +1855,15 @@ export interface components {
             analysis?: components["schemas"]["IntentAnalysisPayload"];
         };
         /**
+         * @description Where a model's resolved context window came from.
+         * @enum {string}
+         */
+        WindowSource: "ollama" | "file" | "table" | "fallback";
+        /**
          * @description Mirrors the domain TimelineEventKind set. The analysis trail is `analysis_started` followed by exactly one terminal kind (`analysis_completed`, `analysis_bypassed`, `analysis_failed`); the pre-existing `intent_analysis` kind is gone (durable replay translates legacy rows to the terminal kind by status).
          * @enum {string}
          */
-        TimelineEventKind: "session" | "agent_step" | "delegation" | "delegation_started" | "delegation_completed" | "tool_call" | "hook_decision" | "compaction_triggered" | "alaya_tool_invoked" | "chat_delta" | "analysis_started" | "analysis_completed" | "analysis_bypassed" | "analysis_failed" | "ward_entered" | "ward_created";
+        TimelineEventKind: "session" | "agent_step" | "delegation" | "delegation_started" | "delegation_completed" | "tool_call" | "hook_decision" | "compaction_triggered" | "alaya_tool_invoked" | "chat_delta" | "analysis_started" | "analysis_completed" | "analysis_bypassed" | "analysis_failed" | "ward_entered" | "ward_created" | "post_created" | "follow_granted" | "post_reposted" | "post_pinned" | "post_closed";
         TimelineEvent: {
             id: components["schemas"]["Id"];
             session_id: components["schemas"]["Id"];
@@ -1839,6 +1879,8 @@ export interface components {
             delegation?: components["schemas"]["DelegationPayload"];
             hook?: components["schemas"]["HookDecision"];
             compaction?: components["schemas"]["CompactionStats"];
+            /** @description Carries the metadata for the five post_* and follow_granted kinds. Never a post body: a private feed's content is readable only through the feed's visibility rules. */
+            session_state?: components["schemas"]["SessionStatePayload"];
             alaya_tool_invoked?: components["schemas"]["AlayaToolInvokedPayload"];
             /** @description Carries the analysis payload for the four `analysis_*` kinds (the property keeps its name for the session-state and card consumers). */
             intent_analysis?: components["schemas"]["IntentAnalysisPayload"];
@@ -1923,6 +1965,13 @@ export interface components {
                 message_seq?: number;
             };
         };
+        /** @description Metadata for a session-state mutation (`post_created`, `follow_granted`, `post_reposted`, `post_pinned`, `post_closed`). `post_id` names the post (for `follow_granted`, the recipient execution); `feed` is `shared`, `orchestrator`, or an execution ID; `actor` is the acting execution or `orchestrator`; `ref` is the cited post on a repost or the superseding post on a close. Bodies never travel in events. */
+        SessionStatePayload: {
+            post_id: string;
+            feed: string;
+            actor: string;
+            ref?: string;
+        };
         ToolCallPayload: {
             tool: string;
             input?: {
@@ -1932,7 +1981,7 @@ export interface components {
             error?: string;
             duration_ms?: number;
         };
-        /** @description A delegation's lifecycle. `delegation_started` carries the agent, task and execution; `delegation_completed` adds the child's token usage, duration and terminal status. */
+        /** @description A delegation's lifecycle. `delegation_started` carries the agent, task and execution; `delegation_completed` adds the child's token usage, duration, terminal status and approved handoff when available. */
         DelegationPayload: {
             child_agent: string;
             child_session_id?: string;
@@ -1942,6 +1991,46 @@ export interface components {
             tokens_out?: number;
             duration_ms?: number;
             status?: string;
+            handoff?: components["schemas"]["DelegationHandoff"];
+        };
+        /** @description Bounded, return-only record of delegated work. It does not authorize tool use or execute requested follow-ups. */
+        DelegationHandoff: {
+            /** @enum {string} */
+            status: "COMPLETED" | "FAILED" | "CANCELLED";
+            /**
+             * @description SUCCEEDED means the execution met its configured tool-use check, not that all claims are verified.
+             * @enum {string}
+             */
+            outcome: "SUCCEEDED" | "UNVERIFIED" | "BLOCKED" | "FAILED" | "CANCELLED";
+            /** @description Observed provider/model identifier, or null if no model was observed. */
+            model: string | null;
+            response: components["schemas"]["DelegationHandoffResponse"];
+            next_steps: components["schemas"]["DelegationHandoffStep"][];
+            artifacts: components["schemas"]["DelegationHandoffArtifact"][];
+            /** @description Host hook advisory. A warning is not a grant of permission. */
+            advisory?: string;
+            /** @description True if optional detail was dropped to keep the record bounded. */
+            omitted_detail?: boolean;
+        };
+        DelegationHandoffResponse: {
+            summary: string;
+            /** @description Opaque local delegation result ID for the existing bounded range reader. Not a filesystem path. */
+            ref?: components["schemas"]["Id"];
+        };
+        DelegationHandoffStep: {
+            task: string;
+            /** @description The delegate recommends this step before treating the work as complete. */
+            required: boolean;
+        };
+        DelegationHandoffArtifact: {
+            /** @description Ward-relative deliverable path. */
+            path: string;
+            description?: string;
+            /**
+             * @description Present at handoff does not imply a write by the delegate.
+             * @enum {string}
+             */
+            state: "PRESENT" | "MISSING" | "UNVERIFIED" | "WRITE_OBSERVED";
         };
         /** @enum {string} */
         HookAction: "allow" | "block" | "warn";
@@ -4301,6 +4390,15 @@ export interface operations {
                     "application/json": components["schemas"]["OpenAiError"];
                 };
             };
+            /** @description The requested session does not exist or was deleted before admission (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenAiError"];
+                };
+            };
             /** @description A research run is already live in the target session (session_busy) — the OpenAI error shape carries the message. */
             409: {
                 headers: {
@@ -4353,6 +4451,15 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            /** @description The named session is busy (`session_busy`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     listSessions: {
@@ -4441,6 +4548,47 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    deleteWardSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Session deleted. No body. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            /** @description The session is busy (`session_busy`) or protected (`session_protected`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Deletion failed. No partial deletion is committed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
     getSessionState: {
         parameters: {
             query?: never;
@@ -4518,6 +4666,35 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    steerSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserInput"];
+            };
+        };
+        responses: {
+            /** @description The message is queued; the run picks it up at its next model call. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SteerResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     resumeSession: {
