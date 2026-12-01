@@ -43,8 +43,17 @@ func (a *Adapter) runHook(ctx context.Context, events chan domain.TimelineEvent,
 	if err != nil {
 		d = domain.HookDecision{Action: domain.HookWarn, Reason: "hook runner: " + err.Error()}
 	}
-	// The record carries what the hook was asked (the goal, the status, the
-	// child) — the decision's context is the contract's free map.
+	// The hook can inspect the result, but its decision event must not
+	// publish an unapproved response, candidate handoff or range reply.
+	if ev.Event == domain.HookPostToolUse && hasDelegationView(ev.ToolName) {
+		d.Context = map[string]any{"result_saved_locally": true}
+		if d.Action == domain.HookBlock {
+			d.Reason = "delegation result not approved"
+		}
+		a.emitHook(ctx, events, in, ev, d)
+		return d
+	}
+	// Other decisions carry their ordinary hook context.
 	if len(ev.Payload) > 0 {
 		if d.Context == nil {
 			d.Context = map[string]any{}
@@ -130,22 +139,123 @@ func (a *Adapter) executeTool(ctx context.Context, events chan domain.TimelineEv
 	if d := a.runHook(ctx, events, in, ev); d.Action == domain.HookBlock {
 		content := "error: blocked by hook: " + d.Reason
 		tracker.Record(name, argsJSON, "blocked by hook")
-		a.emitToolCall(ctx, events, in, schema.ToolCall{ID: callID, Function: schema.FunctionCall{Name: name}}, content)
+		id := a.emitToolCall(ctx, events, in, schema.ToolCall{ID: callID, Function: schema.FunctionCall{Name: name}}, content, false, true) // a pre-block never executed: nothing to deny
+		if hasDelegationView(name) {
+			return a.rememberDelegation(id, content, false)
+		}
 		return content
 	}
 	res := call()
+	// A hook can suppress the reply, but cannot undo an observed write.
+	if in.wardWrites != nil && res.WardWrite != "" && res.Err == nil && !res.Failed {
+		in.wardWrites.record(res.WardWrite)
+	}
 	content, errText := res.Output, ""
 	if res.Err != nil {
 		content, errText = "error: "+res.Err.Error(), res.Err.Error()
+	} else if res.Failed {
+		errText = "tool operation did not succeed"
+	}
+	if res.Delegation != nil {
+		content += res.Delegation.Advisory + res.Delegation.Receipts
 	}
 	tracker.Record(name, argsJSON, errText)
-	a.emitToolCall(ctx, events, in, schema.ToolCall{ID: callID, Function: schema.FunctionCall{Name: name}}, content) // the durable row keeps the REAL outcome
+	// Record first (durable-first: the audit row + event row keep the real
+	// outcome); publish only after PostToolUse with the model-facing text.
+	id := a.emitToolCall(ctx, events, in, schema.ToolCall{ID: callID, Function: schema.FunctionCall{Name: name}}, content, res.Delegation != nil || name == readDelegationName, false)
 	ev.Event = domain.HookPostToolUse
 	ev.Payload = map[string]any{"output": boundText(content, 4096), "error": errText}
+	var handoff domain.DelegationHandoff
+	var encoded string
+	if res.Delegation != nil {
+		handoff, encoded = delegationView(content, id, res.Delegation, a.delegationCap())
+		// Hooks can inspect proposed summary, follow-ups and artifacts too.
+		// The reference is not usable until the projection is saved below.
+		ev.Payload["handoff"] = handoff
+	}
 	if d := a.runHook(ctx, events, in, ev); d.Action == domain.HookBlock {
-		return "error: blocked by hook: " + d.Reason
+		blocked := "error: blocked by hook: " + d.Reason
+		if hasDelegationView(name) {
+			view := a.rememberDelegation(id, blocked, false)
+			a.completeDeniedDelegation(ctx, events, in, res.Delegation)
+			a.publishFinal(ctx, events, in, id, callID, name, view)
+			return view
+		}
+		a.publishFinal(ctx, events, in, id, callID, name, blocked)
+		return blocked
+	}
+	if in.toolEvidence != nil && res.Err == nil && !res.Failed && qualifyingWorkTool(name) {
+		in.toolEvidence.Store(true)
+	}
+	if res.Delegation != nil {
+		view := a.approveDelegation(ctx, events, in, res.Delegation, handoff, id, encoded)
+		a.publishFinal(ctx, events, in, id, callID, name, view)
+		return view
+	}
+	if name == readDelegationName {
+		// Preserve only what the hook allowed; a range reply never mints
+		// another raw-result reference.
+		view := a.rememberDelegation(id, content, false)
+		a.publishFinal(ctx, events, in, id, callID, name, view)
+		return view
+	}
+	if delegationToolName(name) {
+		// Refusals never mint a raw-result reference.
+		view := a.rememberDelegation(id, boundText(content, a.delegationCap()), false)
+		a.publishFinal(ctx, events, in, id, callID, name, view)
+		return view
+	}
+	if isSessionStateTool(name) {
+		// A feed read is NOT this agent's own material: it carries another
+		// agent's post body under the feed's visibility rules. Saving it as
+		// the reader's approved projection would let a later excerpt cite a
+		// peer's post as reader-owned and bypass the source's promotion
+		// restriction (review P1). It is readable only by re-reading the feed.
+		// Other session-state tools (post/repost/grant) return receipts, not
+		// evidence, and need no projection.
+		return content
+	}
+	// Ordinary tool result: persist the APPROVED model-facing projection now
+	// that PostToolUse has settled, so get_message_by_id can later return
+	// exactly this (never the raw audit row). On failure the model sees a
+	// defined paired error for this exchange: the result stays in the audit,
+	// no reference is issued, nothing partial is adopted.
+	view := a.rememberApproved(id, content, in, events)
+	a.publishFinal(ctx, events, in, id, callID, name, view)
+	return view
+}
+
+// publishFinal streams the tool_call frame for an exchange whose outcome the
+// model has now seen: the durable timeline row and the live frame carry the
+// MODEL-FACING text (bounded, post-hook), never the raw audit output.
+func (a *Adapter) publishFinal(ctx context.Context, events chan domain.TimelineEvent, in runInput, id, callID, name, visible string) {
+	if id == "" {
+		return
+	}
+	a.recordAndPublishToolCall(ctx, events, in, id, schema.ToolCall{ID: callID, Function: schema.FunctionCall{Name: name}}, boundText(visible, a.delegationCap()))
+}
+
+// rememberApproved saves the approved projection of an ordinary tool result
+// and returns what the model sees. The projection is what PostToolUse left
+// (a block already replaced content above); a failed write is surfaced as
+// a safe paired error rather than silently leaving the result unreferencable.
+func (a *Adapter) rememberApproved(id, content string, in runInput, events chan domain.TimelineEvent) string {
+	if id == "" {
+		return content
+	}
+	if err := a.st.SaveDelegationView(id, content, true); err != nil {
+		a.emitStep(events, in, "engine: approved projection not saved — "+err.Error())
+		return "error: could not persist the approved result view"
 	}
 	return content
+}
+
+func (a *Adapter) emitStep(events chan domain.TimelineEvent, in runInput, text string) {
+	evt := domain.TimelineEvent{ID: a.idGen(), SessionID: in.sessionID, ExecutionID: in.execID, Kind: domain.EventAgentStep, Text: text, Agent: in.agent()}
+	select {
+	case events <- evt:
+	default:
+	}
 }
 
 // boundText keeps the first n bytes of a hook payload value.

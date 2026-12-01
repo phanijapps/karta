@@ -303,7 +303,8 @@ func TestADKInRunCompactionEmitsCompaction(t *testing.T) {
 		t.Fatalf("the in-run pass must be a compaction_triggered event: %+v", events)
 	}
 	st := compactionEvt.Compaction
-	if st.Strategy != "summarize" || st.TokensBefore <= st.TokensAfter || st.MessagesBefore < st.MessagesAfter || st.TokensAfter == 0 {
+	// The fake summarizer has no cap, so the policy adopts as "summarize-uncapped" (the documented weaker gate); both strategies report both sides.
+	if (st.Strategy != "summarize" && st.Strategy != "summarize-uncapped") || st.TokensBefore <= st.TokensAfter || st.MessagesBefore < st.MessagesAfter || st.TokensAfter == 0 {
 		t.Fatalf("stats must report both sides: %+v", st)
 	}
 	durable, _ := a.st.Events("adk-sum", "", 50)
@@ -325,9 +326,34 @@ func TestADKInRunCompactionEmitsCompaction(t *testing.T) {
 		t.Fatalf("the transcript names the tool round: %q", sum.got)
 	}
 	last := gen.calls[len(gen.calls)-1]
-	// [instruction][summary][the verbatim tail: the LAST intent + its result].
-	if len(last) != 4 || last[0].Role != schema.System || !strings.Contains(last[1].Content, compaction.SummaryHeader+"SUMMARY TEXT") || last[2].Role != schema.Assistant || len(last[2].ToolCalls) != 1 || !strings.Contains(last[2].ToolCalls[0].Function.Arguments, "round") || last[3].Role != schema.Tool || last[3].ToolName != "big" {
-		t.Fatalf("the next call must see the instruction, the summary, then the structured tail intact: %+v", last)
+	// Shape invariants (the exact count depends on how many reclaim passes
+	// ran): [instruction][exact task, verbatim][summary as an ASSISTANT
+	// historical block, never system] then a verbatim tail of complete
+	// exchanges ending in the LAST intent + its result, with no orphaned
+	// tool result anywhere after the summary.
+	if last[0].Role != schema.System || last[1].Role != schema.User || !strings.Contains(last[1].Content, "adk-sum goal") {
+		t.Fatalf("instruction then exact task must lead: %+v", last[:2])
+	}
+	sumIdx := -1
+	for i, m := range last {
+		if m.Role == schema.Assistant && len(m.ToolCalls) == 0 && strings.Contains(m.Content, compaction.SummaryHeader+"SUMMARY TEXT") {
+			sumIdx = i
+			break
+		}
+	}
+	if sumIdx != 2 {
+		t.Fatalf("the summary must be the third message and assistant-role (found at %d): %+v", sumIdx, last)
+	}
+	for i := sumIdx + 1; i < len(last); i++ {
+		if last[i].Role == schema.Tool {
+			if i == sumIdx+1 || last[i-1].Role != schema.Assistant {
+				t.Fatalf("orphaned tool result after the summary at %d: %+v", i, last[sumIdx+1:])
+			}
+		}
+	}
+	n := len(last)
+	if last[n-2].Role != schema.Assistant || len(last[n-2].ToolCalls) != 1 || !strings.Contains(last[n-2].ToolCalls[0].Function.Arguments, "round") || last[n-1].Role != schema.Tool || last[n-1].ToolName != "big" {
+		t.Fatalf("the tail must end in the LAST intent + its result intact: %+v", last[n-2:])
 	}
 	if len(gen.calls) != 4 {
 		t.Fatalf("three rounds then the answer: %d calls", len(gen.calls))

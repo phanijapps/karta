@@ -158,9 +158,16 @@ checks, and durable-first event emission.
     through `karta_read_file` (`readFileTool`, an engine-provided extra:
     BYTE ranges — the solar dumps were single 25–38 KB lines — always
     advancing by a rune, opened through the same root).
-    `delegate_agent` and `karta_skill` results are exempt from BOTH
-    reduction phases (receipts sit at the fold-back's END; a loaded body
-    is what the model asked for).
+    Delegation results and `karta_read_delegation` chunks are exempt from
+    generic reduction because `delegation_context.go` bounds the body/range
+    before model history. `mw_reduction.go` recognizes their exact names
+    from the current call or actual history, including retired tools.
+    `karta_skill` retains its loaded-body exemption.
+  - `request_budget.go` preflights the fully prepared ADK messages and actual
+    offered tool schemas at `mw_usage.go` (both Generate and Stream). It
+    uses the daemon's model input ceiling after output reserve, with an
+    estimate rather than provider token accounting. An over-budget call
+    fails before dispatch; there is no retry or tool replay.
   - `skill` (progressive injection, `skills.injection: progressive`, ADK
     path only): the `karta_skill` tool offers exactly the analysis's
     recommended, provisioned skills (`GoalRequest.Skills`, set by the
@@ -238,10 +245,15 @@ checks, and durable-first event emission.
     dispatch name — such agents get NO tool of their own; `inventory()`
     returns them as `collided`, the driver reports them once on the
     stream, and they stay reachable through the dispatch alias. Every
-    delegation tool on the plane — per-agent names and the alias — is
-    exempt from both reduction phases (the receipts sit at the fold-back's
-    END). A hallucinated `delegate_<unknown>` is refused naming the
-    delegation tools that ARE offered.
+    delegation return uses the same body/receipt/advisory split. The raw
+    row stays unchanged; the bounded view is saved by occurrence after
+    PostToolUse (including range replies) and used by both loops on
+    replay. Old rows with no view give an omission notice; incomplete tool
+    batches are omitted from provider history. The user can still inspect
+    the unchanged raw Timeline. `karta_read_delegation` checks session, owning execution and
+    PostToolUse eligibility, not a provider call ID or filesystem path.
+    A hallucinated `delegate_<unknown>` is refused naming the delegation
+    tools that ARE offered.
 - **Hooks (hook-runner)** — `SetHookRunner` wires `internal/hooks.Runner`;
   `hooks.go` holds the seams: `runHook` (run + emit; a runner error is a
   warn), `emitHook` (durable-first `hook_decision` with the decision —

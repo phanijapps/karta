@@ -106,6 +106,16 @@ func Compose(cfg config.SystemPromptConfig, snap registry.Snapshot) (string, err
 		}
 		b.WriteString(out)
 	}
+	// The working method is a must-have for every agent, including the
+	// root (operator decision 2026-12-01): compose programs over tools,
+	// batch lookups, keep output small. Skips only when the registry has
+	// no method prompt (unit snapshots).
+	// The method fragment carries its own "## Method" heading in the file
+	// (children read .Raw directly), so render it without section()'s label
+	// to avoid a duplicate heading.
+	if p, ok := snap.Prompts["method"]; ok && strings.TrimSpace(p.Raw) != "" {
+		b.WriteString(strings.TrimSpace(p.Raw) + "\n")
+	}
 	return strings.TrimRight(b.String(), "\n"), nil
 }
 

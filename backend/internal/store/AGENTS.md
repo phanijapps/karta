@@ -10,13 +10,23 @@ provenance, request token usage, atomic per-session seq), compactions
 (context markers scoped to an execution), and timeline_events (durable
 observability, persisted before volatile notification).
 
-- Nothing here rewrites or deletes rows — append-only by design.
+- Conversation history is append-only during runs. Explicit clear and ward
+  session deletion are exceptions. `DeleteWardSession` removes one ordinary
+  ward research session, its compactions, messages, events, and execution
+  tree in a transaction; the API caller holds the session's run lease.
 - `Append` assigns per-session `seq` atomically inside the INSERT (the
   agentzero trick); `Replay` is cursor-paginated by seq.
 - `HistoryWindow` is the compaction-aware, exchange-complete provider
   context view (latest in-scope marker + suffix, front-trimmed at tool
   exchange boundaries, `NeedsCompaction` signal). Display reads use
   `Replay`; only provider-facing context uses `HistoryWindow`.
+- `delegation_results.go` stores one post-hook model projection/authorization
+  per raw tool-result row. The reference keys the durable row occurrence.
+  Approved structured handoffs commit that projection and their completion
+  event in one transaction before the receipt can reach the model or stream.
+  Ranged reads require the owning execution and session plus the readable
+  flag; an older row without a projection never authorizes a ranged read.
+  Clearing a conversation cascades from the raw row to its projection.
 - `Tail` / `HasRowsBelow` (`messages_tail.go`) — the transcript's backward
   page (`before_seq`, 0 = the last page; web-replay-parity).
 - `EnsureSession` idempotently creates the session row (typed at

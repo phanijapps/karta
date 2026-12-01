@@ -12,6 +12,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"time"
+
+	"zbot/backend/internal/domain"
 )
 
 // Def is one tool's static description (offered to models).
@@ -25,8 +27,26 @@ type Def struct {
 // Result is one tool execution outcome; Err carries a typed failure the
 // model can see (never panic, never secrets).
 type Result struct {
-	Output string
-	Err    error
+	Output     string
+	Err        error
+	Failed     bool              // The tool ran and returned output, but its operation did not succeed.
+	WardWrite  string            // Host-observed ward-relative write; empty for ordinary results.
+	Delegation *DelegationResult // set only by the engine's delegate tools
+}
+
+// DelegationResult separates the answer from trusted handoff metadata.
+// BodyBytes is the length of the free-text prefix of the rendered result.
+type DelegationResult struct {
+	BodyBytes  int
+	Status     string
+	Outcome    string
+	Receipts   string
+	Advisory   string
+	Summary    string
+	Model      *string
+	NextSteps  []domain.DelegationHandoffStep
+	Artifacts  []domain.DelegationHandoffArtifact
+	Completion *domain.DelegationPayload
 }
 
 // Tool is one executable unit.

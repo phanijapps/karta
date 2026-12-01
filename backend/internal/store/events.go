@@ -23,13 +23,21 @@ type Event struct {
 
 // AppendEvent durably records one timeline event.
 func (s *Store) AppendEvent(e Event) error {
+	return appendEvent(s.db, e)
+}
+
+type timelineInserter interface {
+	Exec(query string, args ...any) (sql.Result, error)
+}
+
+func appendEvent(db timelineInserter, e Event) error {
 	if e.ID == "" || e.SessionID == "" || e.Kind == "" {
 		return fmt.Errorf("store: event requires id, session, kind")
 	}
 	if e.CreatedAt == "" {
 		e.CreatedAt = now()
 	}
-	_, err := s.db.Exec(`INSERT INTO timeline_events (id, session_id, execution_id, parent_id, kind, payload, created_at)
+	_, err := db.Exec(`INSERT INTO timeline_events (id, session_id, execution_id, parent_id, kind, payload, created_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?)`,
 		e.ID, e.SessionID, nullStr(e.ExecutionID), nullStr(e.ParentID), e.Kind, e.Payload, e.CreatedAt)
 	if err != nil {

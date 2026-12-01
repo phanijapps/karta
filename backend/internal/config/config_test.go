@@ -97,7 +97,7 @@ func TestBootstrapFirstRunCreatesStructureOnly(t *testing.T) {
 			t.Fatalf("ReadDir %s: %v", dir, err)
 		}
 		if dir == paths.ConfigDir("prompts") {
-			if len(entries) != 8 { // role, soul, os-*-packs, tools, intent-analysis, research-protocol
+			if len(entries) != 11 { // role, soul, os-*-packs, tools, intent-analysis, research-protocol, delegation-handoff, compaction, method
 				t.Fatalf("prompt seed count: %d", len(entries))
 			}
 			continue

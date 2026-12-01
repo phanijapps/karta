@@ -27,7 +27,8 @@ const (
 // DefaultToolResultCap is the in-run cap on one tool result (bytes). The
 // solar run's five shell dumps were 25–38 KB each and rode every later
 // step (≈350k tokens); 12 KB keeps a usable head and offloads the rest.
-// The cap never applies to the delegate fold-back or loaded skills.
+// Delegation previews honor smaller configured caps but never exceed
+// this maximum. Loaded skills remain exempt from result reduction.
 const DefaultToolResultCap = 12 * 1024
 
 // applyContextBudgetDefaults fills absent keys and rejects unknown or

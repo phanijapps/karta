@@ -146,6 +146,25 @@ func TestLLMSummarizer(t *testing.T) {
 	}
 }
 
+func TestCompactPreflightsTheSelectedSummarizer(t *testing.T) {
+	c := &fakeCompleter{}
+	s := &Service{
+		Summarizer: LLMSummarizer{Completer: c, InputBudget: func(provider, model string) int {
+			if provider != "other" || model != "small" {
+				t.Fatalf("budget resolved against the run model: %s/%s", provider, model)
+			}
+			return 300
+		}},
+		KeepRecent:   1,
+		DefaultModel: &ModelRef{Provider: "other", Model: "small"},
+	}
+	msgs := []domain.Message{{Role: domain.RoleUser, Content: strings.Repeat("secret transcript ", 200)}, {Role: domain.RoleAssistant, Content: "latest"}}
+	_, st, err := s.Compact(t.Context(), msgs, domain.TokenBudget{MaxTotalTokens: 4000})
+	if err == nil || !strings.Contains(err.Error(), "model input budget exceeded for other/small") || strings.Contains(err.Error(), "secret transcript") || st.Strategy != "error" || c.user != "" {
+		t.Fatalf("oversized summary went through or appeared successful: %+v, %v", st, err)
+	}
+}
+
 // A tail that alone would fill the budget shrinks: with a 500-token budget
 // the tail may hold at most 200 tokens (two fifths), so a 4-message tail
 // of 100-token messages halves to 2.

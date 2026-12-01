@@ -24,6 +24,11 @@ const (
 	// ReasonMalformed — the provider answered, but the response was not a
 	// usable OpenAI-compatible model list.
 	ReasonMalformed FailureReason = "malformed"
+	// ReasonRejected — the provider read the request and refused it (an
+	// OpenAI-style 400: malformed parameters, or a content-safety refusal).
+	// Distinct from ReasonMalformed (we could not read the RESPONSE) and
+	// never retried automatically with the same input.
+	ReasonRejected FailureReason = "rejected"
 )
 
 // Failure is a typed discovery failure carrying its reason and cause.

@@ -91,14 +91,37 @@ func (s *Service) SendStreamIn(ctx context.Context, sessionID, text, providerNam
 	return s.runExchange(ctx, sess, text, providerName, model, complete, coal.flush)
 }
 
-// SessionBusy reports whether a research run is live in the session
-// (the SSE handler probes this before opening a stream, so the typed
-// 409 can fire pre-stream; a race window remains — a send that loses
-// it surfaces the same error in the terminal exchange).
+// SessionBusy reports whether a run or deletion holds the session's
+// lease. Use AdmitStream, not a check alone, to open an SSE exchange.
 func (s *Service) SessionBusy(sessionID string) bool {
 	s.busyMu.Lock()
 	defer s.busyMu.Unlock()
 	return s.busy[sessionID]
+}
+
+type streamLeaseKey struct{}
+
+type streamLease struct {
+	service *Service
+	id      string
+}
+
+// AdmitStream leases and revalidates named sessions before SSE headers
+// open. The stream owns release until its single send has drained. Quick
+// Chat cannot be deleted and needs no lease.
+func (s *Service) AdmitStream(ctx context.Context, sessionID string) (context.Context, func(), error) {
+	if sessionID == "" || sessionID == DefaultSessionID {
+		return ctx, func() {}, nil
+	}
+	release, ok := s.TrySessionLease(sessionID)
+	if !ok {
+		return ctx, nil, fmt.Errorf("%w: %s", ErrSessionBusy, sessionID)
+	}
+	if _, err := s.resolveSession(sessionID); err != nil {
+		release()
+		return ctx, nil, err
+	}
+	return context.WithValue(ctx, streamLeaseKey{}, streamLease{service: s, id: sessionID}), release, nil
 }
 
 // SyncIn pages one session's transcript for clients (empty session id
@@ -154,22 +177,39 @@ func (s *Service) TailIn(sessionID string, beforeSeq int64, limit int) ([]store.
 // engine's documented overlap behavior). Overlaps fail typed
 // ErrSessionBusy; the guard releases when the run drains.
 func (s *Service) researchLocked(ctx context.Context, sessionID, text, providerName, model string) SendOutcome {
+	if lease, ok := ctx.Value(streamLeaseKey{}).(streamLease); ok && lease.service == s && lease.id == sessionID {
+		return s.researchPath(ctx, sessionID, text, providerName, model)
+	}
+	release, ok := s.TrySessionLease(sessionID)
+	if !ok {
+		return SendOutcome{Err: fmt.Errorf("%w: %s", ErrSessionBusy, sessionID)}
+	}
+	defer release()
+	// Admission follows the initial routing read. Deletion may have won
+	// in between; don't let the research engine recreate the old ID.
+	if _, err := s.resolveSession(sessionID); err != nil {
+		return SendOutcome{Err: err}
+	}
+	return s.researchPath(ctx, sessionID, text, providerName, model)
+}
+
+// TrySessionLease excludes overlapping named runs and deletion until the
+// caller releases it. Release exactly once after the operation drains.
+func (s *Service) TrySessionLease(sessionID string) (release func(), ok bool) {
 	s.busyMu.Lock()
+	defer s.busyMu.Unlock()
+	if s.busy[sessionID] {
+		return nil, false
+	}
 	if s.busy == nil {
 		s.busy = map[string]bool{}
 	}
-	if s.busy[sessionID] {
-		s.busyMu.Unlock()
-		return SendOutcome{Err: fmt.Errorf("%w: %s", ErrSessionBusy, sessionID)}
-	}
 	s.busy[sessionID] = true
-	s.busyMu.Unlock()
-	defer func() {
+	return func() {
 		s.busyMu.Lock()
 		delete(s.busy, sessionID)
 		s.busyMu.Unlock()
-	}()
-	return s.researchPath(ctx, sessionID, text, providerName, model)
+	}, true
 }
 
 // isResearch reports whether the exchange should run the research

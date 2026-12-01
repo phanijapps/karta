@@ -39,7 +39,8 @@ type Scheduler struct {
 	last     map[string]Outcome
 	lastFire map[string]time.Time // schedule name → last fire we initiated (wake/missed detection)
 
-	now func() time.Time // fake clock for tests
+	now      func() time.Time // fake clock for tests
+	admitRun func(sessionID string) (release func(), ok bool)
 }
 
 // fireState is the persisted last-fire map (JSON).
@@ -65,6 +66,12 @@ func New(reg *registry.Registry, eng Engine, bus *eventbus.Bus, idGen func() str
 	}
 	s.loadState()
 	return s
+}
+
+// SetRunAdmission joins scheduled runs to the daemon's shared session
+// lease. Wire it before starting the scheduler.
+func (s *Scheduler) SetRunAdmission(admit func(string) (func(), bool)) {
+	s.admitRun = admit
 }
 
 // loadState restores persisted last-fire times (missing file = first run).
@@ -179,6 +186,20 @@ func (s *Scheduler) fire(ctx context.Context, spec registry.ScheduleSpec, now ti
 		s.emit(spec.Name, fmt.Sprintf("schedule %s: fire skipped (previous run still active)", spec.Name))
 		return
 	}
+	sessionID := "sched-" + spec.Name
+	release := func() {}
+	if s.admitRun != nil {
+		var ok bool
+		release, ok = s.admitRun(sessionID)
+		if !ok {
+			s.last[spec.Name] = Outcome{At: now, Status: "skipped_overlapping"}
+			s.lastFire[spec.Name] = now
+			s.mu.Unlock()
+			s.persistState()
+			s.emit(spec.Name, fmt.Sprintf("schedule %s: fire skipped (session busy)", spec.Name))
+			return
+		}
+	}
 	s.inFlight[spec.Name] = true
 	s.last[spec.Name] = Outcome{At: now, Status: status}
 	s.lastFire[spec.Name] = now
@@ -193,8 +214,9 @@ func (s *Scheduler) fire(ctx context.Context, spec registry.ScheduleSpec, now ti
 			delete(s.inFlight, spec.Name)
 			s.mu.Unlock()
 		}()
+		defer release()
 		ch, err := s.eng.RunGoal(context.WithoutCancel(ctx), domain.GoalRequest{
-			SessionID: "sched-" + spec.Name,
+			SessionID: sessionID,
 			Goal:      spec.Goal,
 			Agent:     spec.Agent,
 			Model:     spec.Model,

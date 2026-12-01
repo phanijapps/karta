@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/cloudwego/eino/adk"
 	"github.com/cloudwego/eino/adk/middlewares/reduction"
@@ -42,6 +43,7 @@ func (a *Adapter) runAgent(ctx context.Context, events chan domain.TimelineEvent
 		return "", err
 	}
 	st := newRunState(in.maxSteps)
+	in.ids = st.ids
 	offered, dropped, collided := a.inventory(ctx, events, in)
 	if line := a.reportDrops(st, dropped, collided); line != "" {
 		s.emit(domain.EventAgentStep, line)
@@ -92,7 +94,7 @@ func (a *Adapter) runAgent(ctx context.Context, events chan domain.TimelineEvent
 			continue
 		}
 		a.appendAssistant(in, "final", final, "")
-		s.emit(domain.EventAgentStep, final.Content)
+		s.emit(domain.EventAgentStep, finalStepText(in, final.Content))
 		s.emit(domain.EventSession, "run completed")
 		tokensIn, tokensOut := st.usage()
 		a.finishRun(ctx, s.events, in, "completed", "", tokensIn, tokensOut)
@@ -110,6 +112,12 @@ func (a *Adapter) runOnce(ctx context.Context, s *runSetup, in runInput, base mo
 	if remaining <= 0 {
 		return nil, a.failRun(ctx, s, in, st, adk.ErrExceedMaxIterations)
 	}
+	// The input budget is a configuration fact about the model: a window
+	// too small for the reserve fails the run here, named, before any call.
+	limit, err := a.resolveInputBudget(in)
+	if err != nil {
+		return nil, a.failRun(ctx, s, in, st, err)
+	}
 	// Slice 1 — the context-budget middlewares (operator decisions D3/D4/D5)
 	// and the engine-provided tools they need on the plane.
 	// `tools: []` is an explicit no-tools inventory (slice 0's invariant):
@@ -117,27 +125,41 @@ func (a *Adapter) runOnce(ctx context.Context, s *runSetup, in runInput, base mo
 	noTools := in.toolAllow != nil && len(in.toolAllow) == 0
 	var extras []tools.Tool
 	var budgeting []adk.ChatModelAgentMiddleware
-	if offload != nil && !noTools {
-		extras = append(extras, readFileTool{offload: offload})
-		exempt := []string{dispatchDelegateTool, skillToolName}
-		for _, t := range offered {
-			if strings.HasPrefix(t.Def().Name, "delegate_") {
-				exempt = append(exempt, t.Def().Name)
+	if a.needsDelegationReader(in, input) {
+		extras = append(extras, delegationReader{st: a.st, in: in})
+	}
+	// Session state: every run with a state backend gets the four feed tools.
+	// The actor is derived from the run (depth 0 = orchestrator), never from
+	// arguments. An explicit `tools: []` still denies them: the extras are
+	// gated by the inherited allowlist like every other tool.
+	if !noTools && a.stateFor != nil {
+		actor := domain.Actor{SessionID: in.sessionID, ExecutionID: in.execID, Agent: in.agent(), Orchestrator: in.depth == 0}
+		// Session-state tools obey the inherited allowlist like ward and MCP
+		// tools; they are not plumbing and never bypass an explicit deny.
+		publish := func(ev domain.TimelineEvent) {
+			if a.bus != nil {
+				_ = a.bus.Publish(ctx, ev) //nolint:errcheck // fire-and-forget emit (F-15) // ctx-ok: F-15
 			}
 		}
-		red, err := reduction.New(ctx, &reduction.Config{
+		set := sessionStateToolSet(a.stateFor(in.sessionID), actor, s.emit, a.excerptVerifier(in), publish, a.onStateMutation)
+		// get_message_by_id shares the actor/emit base and the same allowlist
+		// gate; it is mounted once here for every run with a state backend.
+		set = append(set, getMessageTool{base: &sessionStateTools{actor: actor, emit: s.emit}, reader: a.st, orch: actor.Orchestrator, session: in.sessionID})
+		if in.toolAllow != nil {
+			set = filterWardTools(set, in.toolAllow)
+		}
+		extras = append(extras, set...)
+	}
+	if offload != nil && !noTools {
+		extras = append(extras, readFileTool{offload: offload})
+		red, err := newReduction(ctx, reduction.Config{
 			Backend:           offloadBackend{offload: offload},
 			ReadFileToolName:  readFileToolName,
 			RootDir:           offload.dir,
 			MaxLengthForTrunc: a.opts.ToolResultCap,
-			MaxTokensForClear: int64(a.summarizeAt()), // tool results alone never fill the window
-			// The delegation fold-backs carry the deliverable receipts at
-			// their END (a head-only preview would cut them); a loaded skill
-			// body is exactly what the model asked for. Exempt from BOTH
-			// phases: every delegation tool on the plane (the per-agent
-			// names and the dispatch alias).
-			TruncExcludeTools: exempt,
-			ClearExcludeTools: exempt,
+			MaxTokensForClear: int64(a.runSummarizeAt(in)), // tool results alone never fill the window
+			TruncExcludeTools: []string{skillToolName, postToolName, repostToolName, readFeedToolName, grantFollowToolName, getMessageToolName},
+			ClearExcludeTools: []string{skillToolName, postToolName, repostToolName, readFeedToolName, grantFollowToolName, getMessageToolName},
 		})
 		if err != nil {
 			return nil, a.failRun(ctx, s, in, st, fmt.Errorf("reduction middleware: %w", err))
@@ -146,21 +168,42 @@ func (a *Adapter) runOnce(ctx context.Context, s *runSetup, in runInput, base mo
 	}
 	budget := &budgetMW{st: st, emit: s.emit}
 	persist := &persistenceMW{a: a, ctx: ctx, events: s.events, in: in, st: st, emit: s.emit, extras: extras}
-	usage := &usageMW{st: st, effort: in.reasoningEffort, opt: a.effortOpt}
-	// In-run compaction: the thin bridge over the kernel policy
-	// (internal/compaction behind domain.Compactor — the constitution's
-	// Compaction Rule), bound to the run's model for the summarizer.
+	usage := &usageMW{st: st, effort: in.reasoningEffort, opt: a.effortOpt, name: in.providerName + "/" + in.modelID, limit: limit, invoked: in.modelInvoked}
+	// The ONE reclaim pass (thin bridge over the kernel policy in
+	// internal/compaction behind domain.Compactor). It is ordered AFTER
+	// budgetMW so it sees the refreshed tool inventory and the transient
+	// nudge, and BEFORE usageMW's send guard — the same composed payload the
+	// guard measures. Target in the guard's units, clamped below the limit.
+	var reclaim *reclaimMW
 	if a.compactorFor != nil {
-		budgeting = append(budgeting, &compactionMW{
+		reclaim = &reclaimMW{
 			a: a, ctx: ctx, events: s.events, in: in, emit: s.emit,
-			compactor: a.compactorFor(in.providerName, in.modelID),
-			budget:    domain.TokenBudget{MaxTotalTokens: a.summarizeAt()},
-		})
+			comp:   a.compactorFor(in.providerName, in.modelID),
+			target: a.reclaimTarget(in, limit), limit: limit, summary: a.summaryCap(limit),
+		}
 	}
-	// Hook order = composition order: reduction shrinks tool results, then
-	// compaction counts what is left, the persistence and budget hooks see
-	// the final state (the budget's nudge must stay the last message).
-	handlers := append(budgeting, persist, budget)
+	// Hook order = composition order. Steering comes FIRST: a queued user
+	// message is injected as a real user turn before anything else looks at
+	// the state, so reduction, budget, reclaim and the guard all size the
+	// request WITH the steer. Then reduction shrinks tool results in the
+	// tool path; persistence and budget compose the final state (the
+	// budget's nudge is the last message); reclaim rewrites that final
+	// state in place before the send guard.
+	steer := &steerMW{queues: a.steers, session: in.sessionID, emit: s.emit, in: in, onlyRoot: true,
+		persist: func(msg *schema.Message) {
+			if _, err := a.st.Append(store.Message{
+				ID: fmt.Sprintf("msg-steer-%d-%d", time.Now().UnixNano(), nextID()), SessionID: in.sessionID,
+				ExecutionID: in.execID, Role: "user", Agent: in.agent(), Content: msg.Content,
+			}); err != nil {
+				s.emit(domain.EventAgentStep, "engine: steer not persisted: "+err.Error())
+			}
+		}}
+	handlers := []adk.ChatModelAgentMiddleware{steer}
+	handlers = append(handlers, budgeting...)
+	handlers = append(handlers, persist, budget)
+	if reclaim != nil {
+		handlers = append(handlers, reclaim)
+	}
 	// Skills on demand only when the analysis RAN: a nil list means no
 	// analysis (bypass/failure) — no skill tool, as the bodies path had no
 	// skills section; a non-empty-or-empty-but-non-nil list offers the
@@ -337,7 +380,10 @@ func (a *Adapter) seedMessages(in runInput) (seed []*schema.Message, summary str
 	if hw.Summary != nil {
 		summary = hw.Summary.Content
 	}
-	return rowsToMessages(hw.Rows), summary, nil
+	if err := a.replayDelegations(hw.Rows); err != nil {
+		return nil, "", fmt.Errorf("engine: project delegation history: %w", err)
+	}
+	return completeToolExchanges(rowsToMessages(hw.Rows)), summary, nil
 }
 
 // rowsToMessages converts history rows (user/assistant/tool) into the
@@ -367,7 +413,7 @@ func rowsToMessagesOverlay(rows []store.Message, modelFacing map[string][]string
 			msgs = append(msgs, am)
 		case "tool":
 			content := m.Content
-			if q := modelFacing[m.ToolCallID]; seen[m.ToolCallID] < len(q) {
+			if q := modelFacing[m.ToolCallID]; !hasDelegationView(m.ToolName) && seen[m.ToolCallID] < len(q) {
 				content = q[seen[m.ToolCallID]] // what the model saw for THIS occurrence
 				seen[m.ToolCallID]++
 			}
@@ -376,9 +422,6 @@ func rowsToMessagesOverlay(rows []store.Message, modelFacing map[string][]string
 	}
 	return msgs
 }
-
-// summarizeAt is the in-run summarization trigger (0 = off).
-func (a *Adapter) summarizeAt() int { return a.opts.SummarizeAt }
 
 // emitCompaction persists, publishes and streams a compaction_triggered
 // event with its stats (attempted-durable-first, the run's attribution).

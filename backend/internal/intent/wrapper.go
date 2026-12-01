@@ -353,6 +353,12 @@ func (w *Wrapper) Cancel(ctx context.Context, sessionID string) error {
 	return w.Engine.Cancel(ctx, sessionID)
 }
 
+// Steer forwards to the engine: the wrapper only plans the FIRST turn; a
+// running loop is the engine's, and that is where the message lands.
+func (w *Wrapper) Steer(ctx context.Context, sessionID string, text string) (int, error) {
+	return w.Engine.Steer(ctx, sessionID, text)
+}
+
 // Name keeps the delegate engine's name.
 func (w *Wrapper) Name() string { return w.Engine.Name() }
 

@@ -120,16 +120,6 @@ const (
 	DefaultAlayaEmbeddingDim   = 384
 )
 
-// CompactionConfig carries the token budgets consumed by the compactor.
-type CompactionConfig struct {
-	MaxContextTokens    int `yaml:"max_context_tokens"`
-	ReserveOutputTokens int `yaml:"reserve_output_tokens"`
-	// Summarizer and ToolResultCap: the in-run context budget
-	// (context_budget.go).
-	Summarizer    string `yaml:"summarizer,omitempty"`
-	ToolResultCap int    `yaml:"tool_result_cap,omitempty"`
-}
-
 // WardsConfig locates the ward vault. The vault is USER DATA and lives
 // outside ~/.zbot by design (see internal/wards and the constitution's
 // scoped vault exception): empty vault_root means the OS-aware default
@@ -318,6 +308,7 @@ func Load(paths Paths) (Config, error) {
 	} else if cfg.Delegation.MaxDepth < 0 {
 		return Config{}, fmt.Errorf("config: %s: delegation.max_depth must be at least 1", paths.ConfigFile)
 	}
+	warnDeprecatedTokenKnobs(cfg)
 	if err := validateProviders(cfg, paths.ConfigFile); err != nil {
 		return Config{}, err
 	}

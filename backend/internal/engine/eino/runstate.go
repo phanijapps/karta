@@ -45,9 +45,10 @@ type runState struct {
 	calls             int                 // model calls so far (BeforeModelRewriteState)
 	outputs           int                 // assistant outputs seen (the nudge guard)
 	suppress          bool                // tools suppressed on the current call (near the ceiling)
-	nudgeAt           int                 // index of the transient progress nudge in state.Messages; -1 = none
+	nudgeMsg          *schema.Message     // the transient progress nudge, matched by identity so a reclaim pass that shortens history cannot orphan it
 	stripMsg          *schema.Message     // the continuation run's require_tool_use nudge (removed by identity after its first model call; root runs; nil = none)
 	pendingIDs        map[string][]string // latest intent's tool name → queued call IDs (refusal rows pair with them)
+	ids               *messageIDs         // model message → store row ID, so compaction can cite it
 
 	// reportedDrops remembers the reserved-name drops and wire-name
 	// collisions already reported on the stream (once each per run), so a
@@ -66,7 +67,7 @@ type runState struct {
 
 func newRunState(maxSteps int) *runState {
 	soft, hard, steps := budgetFor(maxSteps)
-	return &runState{soft: soft, hard: hard, steps: steps, tracker: progress.New(), nudgeAt: -1}
+	return &runState{soft: soft, hard: hard, steps: steps, tracker: progress.New(), ids: newMessageIDs()}
 }
 
 // pendingID returns the next queued call ID for a tool name — the one a

@@ -36,6 +36,9 @@ type sseEvent struct {
 	// Delegation carries the lifecycle payload for delegation_started /
 	// delegation_completed.
 	Delegation *domain.DelegationPayload
+	// SessionState carries post/feed/actor metadata for the post_* and
+	// follow_granted kinds; never a body.
+	SessionState *domain.SessionStatePayload `json:"session_state,omitempty"`
 }
 
 // legacyIntentAnalysisKind is the pre-intent-analyst-agent event kind;
@@ -111,6 +114,7 @@ func (s *Server) dbSessionEvents(sessionID, afterID string, limit int) ([]sseEve
 			IntentAnalysis *domain.IntentAnalysisPayload `json:"intent_analysis"`
 			Ward           *domain.WardEventPayload      `json:"ward"`
 			Delegation     *domain.DelegationPayload     `json:"delegation"`
+			SessionState   *domain.SessionStatePayload   `json:"session_state"`
 		}
 		_ = json.Unmarshal([]byte(e.Payload), &payload)
 		kind := e.Kind
@@ -131,7 +135,7 @@ func (s *Server) dbSessionEvents(sessionID, afterID string, limit int) ([]sseEve
 			agent = e.Agent
 		}
 		ts, _ := time.Parse(time.RFC3339Nano, e.CreatedAt)
-		ev := sseEvent{ID: e.ID, SessionID: e.SessionID, Kind: kind, Text: payload.Text, Ward: payload.Ward, Agent: agent, ExecutionID: e.ExecutionID, Delegation: payload.Delegation, Timestamp: ts}
+		ev := sseEvent{ID: e.ID, SessionID: e.SessionID, Kind: kind, Text: payload.Text, Ward: payload.Ward, Agent: agent, ExecutionID: e.ExecutionID, Delegation: payload.Delegation, SessionState: payload.SessionState, Timestamp: ts}
 		if isAnalysisKind(domain.TimelineEventKind(kind)) {
 			ev.Intent = payload.IntentAnalysis
 		}

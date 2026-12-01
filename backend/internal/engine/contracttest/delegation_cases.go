@@ -47,6 +47,10 @@ func CheckFoldBack(events []domain.TimelineEvent, delegateAgent, childAnswer str
 		// The ANSWER must reach the PARENT's stream — a non-delegation
 		// event carrying the child's text in its text or tool-result
 		// payload (a child delegation echo alone does not prove fold-back).
+		if evt.Kind == domain.EventDelegationCompleted && evt.Delegation != nil && evt.Delegation.Handoff != nil &&
+			strings.Contains(evt.Delegation.Handoff.Response.Summary, childAnswer) {
+			sawAnswer = true
+		}
 		if evt.Kind != domain.EventDelegation &&
 			(strings.Contains(evt.Text, childAnswer) || (evt.ToolCall != nil && strings.Contains(evt.ToolCall.Output, childAnswer))) {
 			sawAnswer = true

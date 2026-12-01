@@ -114,8 +114,12 @@ func (a *Adapter) prepareRun(ctx context.Context, events chan domain.TimelineEve
 // the nudged non-answer) under the run's execution, with the step's
 // usage — the legacy row shape and ID scheme (msg-<kind>-<nano>-<seq>).
 func (a *Adapter) appendAssistant(in runInput, kind string, m *schema.Message, toolCalls string) {
+	id := fmt.Sprintf("msg-%s-%d-%d", kind, time.Now().UnixNano(), nextID())
+	if in.ids != nil && len(m.ToolCalls) > 0 {
+		in.ids.recordIntent(m.ToolCalls[0].ID, id) // compaction cites this row for the intent
+	}
 	_, _ = a.st.Append(store.Message{ //nolint:errcheck // attempted-durable-first (the loop's posture for transcript rows)
-		ID: fmt.Sprintf("msg-%s-%d-%d", kind, time.Now().UnixNano(), nextID()), SessionID: in.sessionID,
+		ID: id, SessionID: in.sessionID,
 		ExecutionID: in.execID, Role: "assistant", Agent: in.agent(), Content: m.Content, Reasoning: m.ReasoningContent,
 		ToolCalls: toolCalls, Provider: in.providerName, Model: in.modelID,
 		PromptTokens: usageOrNull(m.ResponseMeta, true), CompletionTokens: usageOrNull(m.ResponseMeta, false),

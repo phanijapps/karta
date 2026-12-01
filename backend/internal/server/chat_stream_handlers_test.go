@@ -44,7 +44,11 @@ func (s *scriptedStreamChat) SyncIn(sessionID string, afterSeq int64, limit int)
 func (s *scriptedStreamChat) TailIn(sessionID string, beforeSeq int64, limit int) ([]zbotstore.Message, int64, bool, error) {
 	return nil, 0, false, nil
 }
-func (s *scriptedStreamChat) SessionBusy(string) bool { return false }
+func (s *scriptedStreamChat) AdmitStream(ctx context.Context, _ string) (context.Context, func(), error) {
+	return ctx, func() {}, nil
+}
+
+func (s *scriptedStreamChat) TrySessionLease(string) (func(), bool) { return func() {}, true }
 
 func newStreamDaemon(t *testing.T, svc ChatService) *httptest.Server {
 	t.Helper()
@@ -193,7 +197,11 @@ func (i *instrumentedStreamChat) SyncIn(sessionID string, afterSeq int64, limit 
 func (i *instrumentedStreamChat) TailIn(sessionID string, beforeSeq int64, limit int) ([]zbotstore.Message, int64, bool, error) {
 	return nil, 0, false, nil
 }
-func (i *instrumentedStreamChat) SessionBusy(string) bool { return false }
+func (i *instrumentedStreamChat) AdmitStream(ctx context.Context, _ string) (context.Context, func(), error) {
+	return ctx, func() {}, nil
+}
+
+func (i *instrumentedStreamChat) TrySessionLease(string) (func(), bool) { return func() {}, true }
 
 // TestStreamWriterDropsInsteadOfBlocking (gate finding #2): a full buffer
 // drops frames — send NEVER blocks the exchange on a stalled reader.
@@ -299,4 +307,8 @@ func (g *gappedStreamChat) SyncIn(sessionID string, afterSeq int64, limit int) (
 func (g *gappedStreamChat) TailIn(sessionID string, beforeSeq int64, limit int) ([]zbotstore.Message, int64, bool, error) {
 	return nil, 0, false, nil
 }
-func (g *gappedStreamChat) SessionBusy(string) bool { return false }
+func (g *gappedStreamChat) AdmitStream(ctx context.Context, _ string) (context.Context, func(), error) {
+	return ctx, func() {}, nil
+}
+
+func (g *gappedStreamChat) TrySessionLease(string) (func(), bool) { return func() {}, true }

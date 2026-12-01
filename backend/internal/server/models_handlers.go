@@ -30,6 +30,18 @@ func (s *Server) ListModels(w http.ResponseWriter, r *http.Request) {
 		if m.ContextWindow > 0 {
 			entry.ContextWindow = &m.ContextWindow
 		}
+		// The effective window, its source, and the resulting input budget,
+		// resolved through the same chain the engine uses — so a fallback
+		// or a file override is visible in Settings before a run, not after.
+		window, reserve, src := providers.Resolve(providers.Model{ID: m.ID, ContextWindow: m.ContextWindow}, s.store.Limits())
+		if reserve == 0 {
+			reserve = providers.DefaultReserveTokens
+		}
+		entry.EffectiveWindow = &window
+		source := apigen.WindowSource(src)
+		entry.WindowSource = &source
+		budget := max(0, window-reserve)
+		entry.InputBudget = &budget
 		models = append(models, entry)
 	}
 	body := apigen.ModelCatalog{Models: models}

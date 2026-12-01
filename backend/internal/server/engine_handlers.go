@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"zbot/backend/internal/domain"
+	eino "zbot/backend/internal/engine/eino"
 	apigen "zbot/backend/internal/server/apigen"
 	zbotstore "zbot/backend/internal/store"
 )
@@ -31,9 +33,13 @@ func (s *Server) CreateGoal(w http.ResponseWriter, r *http.Request) {
 		modelRef = *req.Model
 	}
 
-	sessionID := ""
+	var sessionID string
 	if req.SessionId != nil && *req.SessionId != "" {
 		sessionID = *req.SessionId
+	} else {
+		// Allocate before admission, including for an unnamed goal that
+		// may become ward-bound while it runs.
+		sessionID = fmt.Sprintf("goal-%d-%d", time.Now().UnixNano(), sessionCounter.Add(1))
 	}
 
 	agent := ""
@@ -41,10 +47,20 @@ func (s *Server) CreateGoal(w http.ResponseWriter, r *http.Request) {
 		agent = *req.Agent
 	}
 
+	release := func() {}
+	if s.chat != nil {
+		var ok bool
+		release, ok = s.chat.TrySessionLease(sessionID)
+		if !ok {
+			writeError(w, http.StatusConflict, "session_busy", "the named session is busy")
+			return
+		}
+	}
 	events, err := s.engine.RunGoal(r.Context(), domain.GoalRequest{
 		SessionID: sessionID, Goal: req.Goal, Agent: agent, Model: modelRef,
 	})
 	if err != nil {
+		release()
 		if strings.Contains(err.Error(), "no model selected") || strings.Contains(err.Error(), "invalid model") {
 			writeError(w, http.StatusBadRequest, "model_required", err.Error())
 			return
@@ -61,42 +77,17 @@ func (s *Server) CreateGoal(w http.ResponseWriter, r *http.Request) {
 	// channel would backpressure the run's emit loop (its buffer
 	// fills). The SSE endpoint reads from the store+bus, not here.
 	go func() {
+		defer release()
 		for range events {
 			// discard: durability happened upstream
 		}
 	}()
 
-	// Determine the session ID (the engine may have assigned one).
-	sess := sessionID
-	if sess == "" {
-		// The engine assigns IDs like "goal-N"; query the store for the latest.
-		if latest := s.latestGoalSession(); latest != "" {
-			sess = latest
-		} else {
-			sess = "unknown"
-		}
-	}
-
 	writeJSON(w, http.StatusCreated, apigen.Session{
-		Id: apigen.Id(sess), Status: apigen.SessionStatusRunning,
-		IsWarden:  zbotstore.IsWardenID(sess),
+		Id: apigen.Id(sessionID), Status: apigen.SessionStatusRunning,
+		IsWarden:  zbotstore.IsWardenID(sessionID),
 		CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
 	})
-}
-
-// latestGoalSession finds the most recently created goal session.
-func (s *Server) latestGoalSession() string {
-	sessions, _, _ := s.storeSessionList(1)
-	if len(sessions) > 0 {
-		return sessions[0]
-	}
-	return ""
-}
-
-// storeSessionList is a helper for bounded listing.
-func (s *Server) storeSessionList(limit int) ([]string, bool, error) {
-	// The engine stores sessions via EnsureSession; list from timeline_events.
-	return nil, false, nil
 }
 
 // sessionCounter stamps unique research-session ids.
@@ -329,6 +320,30 @@ func (s *Server) CancelSession(w http.ResponseWriter, r *http.Request, sessionId
 		IsWarden:  zbotstore.IsWardenID(string(sessionId)),
 		CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
 	})
+}
+
+// SteerSession queues a user message into the session's active run. The
+// engine injects it as a user turn before the next model call; the
+// response reports the queue depth. A blank message is a 400; an unknown
+// session is the engine's typed error (404).
+func (s *Server) SteerSession(w http.ResponseWriter, r *http.Request, sessionId apigen.SessionId) {
+	var input apigen.UserInput
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&input); err != nil {
+		writeError(w, http.StatusBadRequest, "bad_request", "body must be a UserInput")
+		return
+	}
+	queued, err := s.engine.Steer(r.Context(), string(sessionId), input.Text)
+	if err != nil {
+		// No live run is a CONFLICT with the client's belief, not a bad
+		// request: the client falls back to a normal send.
+		if errors.Is(err, eino.ErrNoLiveRun) {
+			writeError(w, http.StatusConflict, "no_live_run", err.Error())
+			return
+		}
+		writeError(w, http.StatusBadRequest, "bad_request", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, apigen.SteerResult{Queued: queued})
 }
 
 // ResumeSession is typed not-yet.

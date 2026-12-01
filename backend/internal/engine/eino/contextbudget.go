@@ -42,6 +42,9 @@ type RunOptions struct {
 	// it. 0 disables in-run compaction. Which model summarizes is the
 	// policy's business (internal/compaction; `compaction.summarizer`).
 	SummarizeAt int
+	// InputBudget is the selected model's estimated input ceiling after
+	// output reserve. Nil leaves preflight off for unwired adapters.
+	InputBudget func(provider, model string) (int, error)
 	// ProgressiveSkills offers the recommended skills through the skill
 	// tool instead of inlining their bodies (ADK path only).
 	ProgressiveSkills bool

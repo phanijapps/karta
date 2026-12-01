@@ -843,7 +843,7 @@ func TestADKDelegationToolNamesCollideSafely(t *testing.T) {
 	}
 	var folded bool
 	for _, evt := range events {
-		if evt.Kind == domain.EventToolCall && evt.ToolCall != nil && evt.ToolCall.Tool == "delegate_agent" && strings.Contains(evt.ToolCall.Output, "child done") {
+		if evt.Kind == domain.EventDelegationCompleted && evt.Delegation != nil && evt.Delegation.Handoff != nil && evt.Delegation.Handoff.Response.Summary == "child done" {
 			folded = true
 		}
 	}
@@ -852,12 +852,9 @@ func TestADKDelegationToolNamesCollideSafely(t *testing.T) {
 	}
 }
 
-// TestADKFoldBackIsNeverCapped (gate G7 F2): a child's long answer rides
-// back to the parent in full — every delegation tool is exempt from the
-// caps, so the deliverable receipts at its end survive.
-func TestADKFoldBackIsNeverCapped(t *testing.T) {
+func TestADKFoldBackBoundsLatestExchange(t *testing.T) {
 	t.Parallel()
-	long := strings.Repeat("finding ", 4000) // ~28 KB
+	long := strings.Repeat("finding ", 52937) + "hidden tail marker" // ~423 KB
 	gen := &scriptedGen{routingGenerator: routingGenerator{scripts: scripts()}}
 	gen.scripts = map[string][]fakeGenStep{
 		"adk-fold": {
@@ -878,9 +875,24 @@ func TestADKFoldBackIsNeverCapped(t *testing.T) {
 	if res == nil {
 		t.Fatal("the root's final call must see the fold-back result")
 	}
-	if len(res.Content) < len(long) || strings.Contains(res.Content, "<persisted-output>") {
-		t.Fatalf("the fold-back must reach the parent uncapped: %d bytes", len(res.Content))
+	if len(res.Content) > 4096 || strings.Contains(res.Content, "hidden tail marker") || !strings.Contains(res.Content, `"ref":"msg-tool-`) {
+		t.Fatalf("the parent must receive a bounded view and durable reference, got %d bytes", len(res.Content))
 	}
+	msgs := gen.calls[len(gen.calls)-1]
+	call := msgs[len(msgs)-2]
+	if call.Role != schema.Assistant || len(call.ToolCalls) != 1 || call.ToolCalls[0].ID != res.ToolCallID {
+		t.Fatal("the latest result must still have its matching assistant call")
+	}
+	rows, err := a.st.RootWindow("adk-fold", "exec-root-adk-fold", 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range rows {
+		if row.ToolName == "delegate_researcher" && row.Content == long {
+			return
+		}
+	}
+	t.Fatal("the full original result was not persisted")
 }
 
 // TestADKHallucinatedDelegationToolListsOffered (gate G7 F3): a call to a
@@ -961,18 +973,36 @@ func TestADKChildCompactionIsObserved(t *testing.T) {
 	childLast := gen.calls[len(gen.calls)-2]
 	var sawSummary bool
 	toolResults := 0
-	for _, m := range childLast {
-		if m.Role == schema.System && strings.Contains(m.Content, compaction.SummaryHeader+"SUMMARY TEXT") {
+	firstResultGone := true
+	sumIdx := -1
+	for i, m := range childLast {
+		// The summary is an assistant-role historical block (never system:
+		// it must not read as policy), placed between complete exchanges.
+		if m.Role == schema.Assistant && len(m.ToolCalls) == 0 && strings.Contains(m.Content, compaction.SummaryHeader+"SUMMARY TEXT") {
 			sawSummary = true
+			sumIdx = i
 		}
 		if m.Role == schema.Tool {
 			toolResults++
+			if i < sumIdx || sumIdx < 0 {
+				if strings.Contains(m.Content, "first") {
+					firstResultGone = false
+				}
+			}
 		}
 	}
-	// Uncompacted, the child's fourth call would carry three tool results;
-	// after the pass only the kept tail's one remains, under the summary.
-	if !sawSummary || toolResults != 1 {
-		t.Fatalf("the child's next call must read the summary with one kept result (got %d tool results, summary %v): %+v", toolResults, sawSummary, childLast)
+	// Uncompacted, the child's fourth call would carry all three rounds'
+	// results; after the pass the first round's is gone, the tail is a
+	// complete exchange with no orphaned result, and the count is smaller
+	// than the uncompacted three (how many passes ran varies with growth).
+	orphan := false
+	for i := sumIdx + 1; i < len(childLast); i++ {
+		if childLast[i].Role == schema.Tool && childLast[i-1].Role != schema.Assistant {
+			orphan = true
+		}
+	}
+	if !sawSummary || !firstResultGone || orphan || toolResults >= 3 {
+		t.Fatalf("the child's next call must read the assistant-role summary, drop the first round, keep a complete tail (results %d, summary %v, firstGone %v, orphan %v): %+v", toolResults, sawSummary, firstResultGone, orphan, childLast)
 	}
 	if !strings.Contains(events[len(events)-1].Text, "run completed") {
 		t.Fatalf("the parent completes: %+v", events[len(events)-1])

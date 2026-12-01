@@ -168,6 +168,78 @@ func (e CredentialStatus) Valid() bool {
 	}
 }
 
+// Defines values for DelegationHandoffOutcome.
+const (
+	DelegationHandoffOutcomeBLOCKED    DelegationHandoffOutcome = "BLOCKED"
+	DelegationHandoffOutcomeCANCELLED  DelegationHandoffOutcome = "CANCELLED"
+	DelegationHandoffOutcomeFAILED     DelegationHandoffOutcome = "FAILED"
+	DelegationHandoffOutcomeSUCCEEDED  DelegationHandoffOutcome = "SUCCEEDED"
+	DelegationHandoffOutcomeUNVERIFIED DelegationHandoffOutcome = "UNVERIFIED"
+)
+
+// Valid indicates whether the value is a known member of the DelegationHandoffOutcome enum.
+func (e DelegationHandoffOutcome) Valid() bool {
+	switch e {
+	case DelegationHandoffOutcomeBLOCKED:
+		return true
+	case DelegationHandoffOutcomeCANCELLED:
+		return true
+	case DelegationHandoffOutcomeFAILED:
+		return true
+	case DelegationHandoffOutcomeSUCCEEDED:
+		return true
+	case DelegationHandoffOutcomeUNVERIFIED:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DelegationHandoffStatus.
+const (
+	DelegationHandoffStatusCANCELLED DelegationHandoffStatus = "CANCELLED"
+	DelegationHandoffStatusCOMPLETED DelegationHandoffStatus = "COMPLETED"
+	DelegationHandoffStatusFAILED    DelegationHandoffStatus = "FAILED"
+)
+
+// Valid indicates whether the value is a known member of the DelegationHandoffStatus enum.
+func (e DelegationHandoffStatus) Valid() bool {
+	switch e {
+	case DelegationHandoffStatusCANCELLED:
+		return true
+	case DelegationHandoffStatusCOMPLETED:
+		return true
+	case DelegationHandoffStatusFAILED:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DelegationHandoffArtifactState.
+const (
+	DelegationHandoffArtifactStateMISSING       DelegationHandoffArtifactState = "MISSING"
+	DelegationHandoffArtifactStatePRESENT       DelegationHandoffArtifactState = "PRESENT"
+	DelegationHandoffArtifactStateUNVERIFIED    DelegationHandoffArtifactState = "UNVERIFIED"
+	DelegationHandoffArtifactStateWRITEOBSERVED DelegationHandoffArtifactState = "WRITE_OBSERVED"
+)
+
+// Valid indicates whether the value is a known member of the DelegationHandoffArtifactState enum.
+func (e DelegationHandoffArtifactState) Valid() bool {
+	switch e {
+	case DelegationHandoffArtifactStateMISSING:
+		return true
+	case DelegationHandoffArtifactStatePRESENT:
+		return true
+	case DelegationHandoffArtifactStateUNVERIFIED:
+		return true
+	case DelegationHandoffArtifactStateWRITEOBSERVED:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthService.
 const (
 	Zbotd HealthService = "zbotd"
@@ -1474,7 +1546,12 @@ const (
 	TimelineEventKindDelegation          TimelineEventKind = "delegation"
 	TimelineEventKindDelegationCompleted TimelineEventKind = "delegation_completed"
 	TimelineEventKindDelegationStarted   TimelineEventKind = "delegation_started"
+	TimelineEventKindFollowGranted       TimelineEventKind = "follow_granted"
 	TimelineEventKindHookDecision        TimelineEventKind = "hook_decision"
+	TimelineEventKindPostClosed          TimelineEventKind = "post_closed"
+	TimelineEventKindPostCreated         TimelineEventKind = "post_created"
+	TimelineEventKindPostPinned          TimelineEventKind = "post_pinned"
+	TimelineEventKindPostReposted        TimelineEventKind = "post_reposted"
 	TimelineEventKindSession             TimelineEventKind = "session"
 	TimelineEventKindToolCall            TimelineEventKind = "tool_call"
 	TimelineEventKindWardCreated         TimelineEventKind = "ward_created"
@@ -1506,7 +1583,17 @@ func (e TimelineEventKind) Valid() bool {
 		return true
 	case TimelineEventKindDelegationStarted:
 		return true
+	case TimelineEventKindFollowGranted:
+		return true
 	case TimelineEventKindHookDecision:
+		return true
+	case TimelineEventKindPostClosed:
+		return true
+	case TimelineEventKindPostCreated:
+		return true
+	case TimelineEventKindPostPinned:
+		return true
+	case TimelineEventKindPostReposted:
 		return true
 	case TimelineEventKindSession:
 		return true
@@ -1710,6 +1797,30 @@ func (e WardSummaryLintStatus) Valid() bool {
 	case WardSummaryLintStatusClean:
 		return true
 	case WardSummaryLintStatusViolations:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WindowSource.
+const (
+	WindowSourceFallback WindowSource = "fallback"
+	WindowSourceFile     WindowSource = "file"
+	WindowSourceOllama   WindowSource = "ollama"
+	WindowSourceTable    WindowSource = "table"
+)
+
+// Valid indicates whether the value is a known member of the WindowSource enum.
+func (e WindowSource) Valid() bool {
+	switch e {
+	case WindowSourceFallback:
+		return true
+	case WindowSourceFile:
+		return true
+	case WindowSourceOllama:
+		return true
+	case WindowSourceTable:
 		return true
 	default:
 		return false
@@ -2019,16 +2130,72 @@ type CredentialKind string
 // CredentialStatus Credential resolution state. `ready` — resolvable now; `missing` — referenced but unset or absent; `unavailable` — the keyring cannot be reached; `unset` — no credential reference.
 type CredentialStatus string
 
-// DelegationPayload A delegation's lifecycle. `delegation_started` carries the agent, task and execution; `delegation_completed` adds the child's token usage, duration and terminal status.
+// DelegationHandoff Bounded, return-only record of delegated work. It does not authorize tool use or execute requested follow-ups.
+type DelegationHandoff struct {
+	// Advisory Host hook advisory. A warning is not a grant of permission.
+	Advisory  *string                     `json:"advisory,omitempty"`
+	Artifacts []DelegationHandoffArtifact `json:"artifacts"`
+
+	// Model Observed provider/model identifier, or null if no model was observed.
+	Model     *string                 `json:"model"`
+	NextSteps []DelegationHandoffStep `json:"next_steps"`
+
+	// OmittedDetail True if optional detail was dropped to keep the record bounded.
+	OmittedDetail *bool `json:"omitted_detail,omitempty"`
+
+	// Outcome SUCCEEDED means the execution met its configured tool-use check, not that all claims are verified.
+	Outcome  DelegationHandoffOutcome  `json:"outcome"`
+	Response DelegationHandoffResponse `json:"response"`
+	Status   DelegationHandoffStatus   `json:"status"`
+}
+
+// DelegationHandoffOutcome SUCCEEDED means the execution met its configured tool-use check, not that all claims are verified.
+type DelegationHandoffOutcome string
+
+// DelegationHandoffStatus defines model for DelegationHandoff.Status.
+type DelegationHandoffStatus string
+
+// DelegationHandoffArtifact defines model for DelegationHandoffArtifact.
+type DelegationHandoffArtifact struct {
+	Description *string `json:"description,omitempty"`
+
+	// Path Ward-relative deliverable path.
+	Path string `json:"path"`
+
+	// State Present at handoff does not imply a write by the delegate.
+	State DelegationHandoffArtifactState `json:"state"`
+}
+
+// DelegationHandoffArtifactState Present at handoff does not imply a write by the delegate.
+type DelegationHandoffArtifactState string
+
+// DelegationHandoffResponse defines model for DelegationHandoffResponse.
+type DelegationHandoffResponse struct {
+	// Ref Opaque local delegation result ID for the existing bounded range reader. Not a filesystem path.
+	Ref     *Id    `json:"ref,omitempty"`
+	Summary string `json:"summary"`
+}
+
+// DelegationHandoffStep defines model for DelegationHandoffStep.
+type DelegationHandoffStep struct {
+	// Required The delegate recommends this step before treating the work as complete.
+	Required bool   `json:"required"`
+	Task     string `json:"task"`
+}
+
+// DelegationPayload A delegation's lifecycle. `delegation_started` carries the agent, task and execution; `delegation_completed` adds the child's token usage, duration, terminal status and approved handoff when available.
 type DelegationPayload struct {
 	ChildAgent     string  `json:"child_agent"`
 	ChildSessionId *string `json:"child_session_id,omitempty"`
 	DurationMs     *int    `json:"duration_ms,omitempty"`
 	ExecutionId    *Id     `json:"execution_id,omitempty"`
-	Status         *string `json:"status,omitempty"`
-	Task           string  `json:"task"`
-	TokensIn       *int    `json:"tokens_in,omitempty"`
-	TokensOut      *int    `json:"tokens_out,omitempty"`
+
+	// Handoff Bounded, return-only record of delegated work. It does not authorize tool use or execute requested follow-ups.
+	Handoff   *DelegationHandoff `json:"handoff,omitempty"`
+	Status    *string            `json:"status,omitempty"`
+	Task      string             `json:"task"`
+	TokensIn  *int               `json:"tokens_in,omitempty"`
+	TokensOut *int               `json:"tokens_out,omitempty"`
 }
 
 // DistillationSettings defines model for DistillationSettings.
@@ -2586,7 +2753,7 @@ type MessageRole string
 
 // Model defines model for Model.
 type Model struct {
-	// ContextWindow The model's context window in tokens when the provider reports it (Ollama `/api/show` `*.context_length`); absent when unknown (the limits table and the 32k fallback apply only when a limit is resolved, not here).
+	// ContextWindow The model's context window in tokens when the provider reports it (Ollama `/api/show` `*.context_length`); absent when unknown.
 	ContextWindow *int   `json:"context_window,omitempty"`
 	Id            string `json:"id"`
 }
@@ -2602,10 +2769,19 @@ type ModelCatalog struct {
 
 // ModelEntry defines model for ModelEntry.
 type ModelEntry struct {
-	// ContextWindow The model's context window in tokens when the provider reported it at refresh (Ollama); absent when unknown — the limits table and the 32k fallback apply when a limit is resolved (the intent-analysis derivation), not in this listing.
-	ContextWindow *int   `json:"context_window,omitempty"`
-	Id            string `json:"id"`
-	Provider      Id     `json:"provider"`
+	// ContextWindow The window the provider reported at refresh (Ollama); absent when the provider does not report one.
+	ContextWindow *int `json:"context_window,omitempty"`
+
+	// EffectiveWindow The window the engine will actually use, resolved in order: model_limits.yaml, the provider report, the built-in table, then 128000.
+	EffectiveWindow *int   `json:"effective_window,omitempty"`
+	Id              string `json:"id"`
+
+	// InputBudget The effective input ceiling: effective window minus the output reserve (64000, or the model_limits.yaml entry's reserve_output). 0 when the window cannot fit the reserve — a configuration error the run will report by name.
+	InputBudget *int `json:"input_budget,omitempty"`
+	Provider    Id   `json:"provider"`
+
+	// WindowSource Where a model's resolved context window came from.
+	WindowSource *WindowSource `json:"window_source,omitempty"`
 }
 
 // ModelList defines model for ModelList.
@@ -3030,6 +3206,14 @@ type SessionState struct {
 	Session             Session              `json:"session"`
 }
 
+// SessionStatePayload Metadata for a session-state mutation (`post_created`, `follow_granted`, `post_reposted`, `post_pinned`, `post_closed`). `post_id` names the post (for `follow_granted`, the recipient execution); `feed` is `shared`, `orchestrator`, or an execution ID; `actor` is the acting execution or `orchestrator`; `ref` is the cited post on a repost or the superseding post on a close. Bodies never travel in events.
+type SessionStatePayload struct {
+	Actor  string  `json:"actor"`
+	Feed   string  `json:"feed"`
+	PostId string  `json:"post_id"`
+	Ref    *string `json:"ref,omitempty"`
+}
+
 // SessionStatus defines model for SessionStatus.
 type SessionStatus string
 
@@ -3226,6 +3410,12 @@ type SkillUpdate struct {
 	Name *string `json:"name,omitempty"`
 }
 
+// SteerResult defines model for SteerResult.
+type SteerResult struct {
+	// Queued Messages queued for the session's next model call, including this one. 1 means the message will be read at the very next call; higher means earlier steers are still waiting.
+	Queued int `json:"queued"`
+}
+
 // Subgraph defines model for Subgraph.
 type Subgraph struct {
 	Entities      []Entity       `json:"entities"`
@@ -3241,7 +3431,7 @@ type TimelineEvent struct {
 	AlayaToolInvoked *AlayaToolInvokedPayload `json:"alaya_tool_invoked,omitempty"`
 	Compaction       *CompactionStats         `json:"compaction,omitempty"`
 
-	// Delegation A delegation's lifecycle. `delegation_started` carries the agent, task and execution; `delegation_completed` adds the child's token usage, duration and terminal status.
+	// Delegation A delegation's lifecycle. `delegation_started` carries the agent, task and execution; `delegation_completed` adds the child's token usage, duration, terminal status and approved handoff when available.
 	Delegation  *DelegationPayload `json:"delegation,omitempty"`
 	ExecutionId *Id                `json:"execution_id,omitempty"`
 	Hook        *HookDecision      `json:"hook,omitempty"`
@@ -3254,9 +3444,12 @@ type TimelineEvent struct {
 	Kind      TimelineEventKind `json:"kind"`
 	ParentId  *Id               `json:"parent_id,omitempty"`
 	SessionId Id                `json:"session_id"`
-	Text      *string           `json:"text,omitempty"`
-	Timestamp time.Time         `json:"timestamp"`
-	ToolCall  *ToolCallPayload  `json:"tool_call,omitempty"`
+
+	// SessionState Carries the metadata for the five post_* and follow_granted kinds. Never a post body: a private feed's content is readable only through the feed's visibility rules.
+	SessionState *SessionStatePayload `json:"session_state,omitempty"`
+	Text         *string              `json:"text,omitempty"`
+	Timestamp    time.Time            `json:"timestamp"`
+	ToolCall     *ToolCallPayload     `json:"tool_call,omitempty"`
 
 	// Ward A ward hosting transition on a session — `ward_entered` (enter
 	// or switch into an existing ward) or `ward_created` (a new ward
@@ -3455,6 +3648,9 @@ type WardSummary struct {
 
 // WardSummaryLintStatus defines model for WardSummary.LintStatus.
 type WardSummaryLintStatus string
+
+// WindowSource Where a model's resolved context window came from.
+type WindowSource string
 
 // EntityId defines model for EntityId.
 type EntityId = string
@@ -3715,6 +3911,9 @@ type ContinueSessionJSONRequestBody ContinueSessionJSONBody
 // ResumeSessionJSONRequestBody defines body for ResumeSession for application/json ContentType.
 type ResumeSessionJSONRequestBody = UserInput
 
+// SteerSessionJSONRequestBody defines body for SteerSession for application/json ContentType.
+type SteerSessionJSONRequestBody = UserInput
+
 // CreateSkillJSONRequestBody defines body for CreateSkill for application/json ContentType.
 type CreateSkillJSONRequestBody = SkillCreate
 
@@ -3923,6 +4122,9 @@ type ServerInterface interface {
 	// CreateSession Create a research session
 	// (POST /api/sessions)
 	CreateSession(w http.ResponseWriter, r *http.Request)
+	// DeleteWardSession Delete an ordinary ward research session and its execution history
+	// (DELETE /api/sessions/{sessionId})
+	DeleteWardSession(w http.ResponseWriter, r *http.Request, sessionId SessionId)
 	// GetSession Read one session's identity and status
 	// (GET /api/sessions/{sessionId})
 	GetSession(w http.ResponseWriter, r *http.Request, sessionId SessionId)
@@ -3944,6 +4146,9 @@ type ServerInterface interface {
 	// GetSessionState Read the session's state (row + latest intent analysis)
 	// (GET /api/sessions/{sessionId}/state)
 	GetSessionState(w http.ResponseWriter, r *http.Request, sessionId SessionId)
+	// SteerSession Send a message into a session's active run
+	// (POST /api/sessions/{sessionId}/steer)
+	SteerSession(w http.ResponseWriter, r *http.Request, sessionId SessionId)
 	// ListSkills List registered skills
 	// (GET /api/skills)
 	ListSkills(w http.ResponseWriter, r *http.Request)
@@ -4244,6 +4449,12 @@ func (_ Unimplemented) CreateSession(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// DeleteWardSession Delete an ordinary ward research session and its execution history
+// (DELETE /api/sessions/{sessionId})
+func (_ Unimplemented) DeleteWardSession(w http.ResponseWriter, r *http.Request, sessionId SessionId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetSession Read one session's identity and status
 // (GET /api/sessions/{sessionId})
 func (_ Unimplemented) GetSession(w http.ResponseWriter, r *http.Request, sessionId SessionId) {
@@ -4283,6 +4494,12 @@ func (_ Unimplemented) ResumeSession(w http.ResponseWriter, r *http.Request, ses
 // GetSessionState Read the session's state (row + latest intent analysis)
 // (GET /api/sessions/{sessionId}/state)
 func (_ Unimplemented) GetSessionState(w http.ResponseWriter, r *http.Request, sessionId SessionId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SteerSession Send a message into a session's active run
+// (POST /api/sessions/{sessionId}/steer)
+func (_ Unimplemented) SteerSession(w http.ResponseWriter, r *http.Request, sessionId SessionId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -5523,6 +5740,32 @@ func (siw *ServerInterfaceWrapper) CreateSession(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// DeleteWardSession operation middleware
+func (siw *ServerInterfaceWrapper) DeleteWardSession(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sessionId" -------------
+	var sessionId SessionId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", chi.URLParam(r, "sessionId"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteWardSession(w, r, sessionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSession operation middleware
 func (siw *ServerInterfaceWrapper) GetSession(w http.ResponseWriter, r *http.Request) {
 
@@ -5696,6 +5939,32 @@ func (siw *ServerInterfaceWrapper) GetSessionState(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetSessionState(w, r, sessionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SteerSession operation middleware
+func (siw *ServerInterfaceWrapper) SteerSession(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sessionId" -------------
+	var sessionId SessionId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", chi.URLParam(r, "sessionId"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SteerSession(w, r, sessionId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6303,6 +6572,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/sessions", wrapper.CreateSession)
 	})
 	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/sessions/{sessionId}", wrapper.DeleteWardSession)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/sessions/{sessionId}", wrapper.GetSession)
 	})
 	r.Group(func(r chi.Router) {
@@ -6313,6 +6585,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/sessions/{sessionId}/cancel", wrapper.CancelSession)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/sessions/{sessionId}/steer", wrapper.SteerSession)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/sessions/{sessionId}/resume", wrapper.ResumeSession)

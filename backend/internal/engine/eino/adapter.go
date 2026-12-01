@@ -57,6 +57,16 @@ type Adapter struct {
 	// no agents (delegation off, agent-named runs refuse with the empty
 	// list).
 	snapFn func() registry.Snapshot
+	// stateFor supplies the session-state backend per session (nil = no
+	// session-state tools offered). The adapter consumes it through the
+	// domain.SessionState seam, never a driver.
+	stateFor func(sessionID string) domain.SessionState
+	// excerptVerifier proves post excerpts against approved views for one
+	// run; nil refuses every excerpt.
+	excerptVerifier func(in runInput) domain.ExcerptVerifier
+	// onStateMutation fires after a session-state write commits (nil = no
+	// observer). The daemon uses it to regenerate the read-only feed export.
+	onStateMutation func(sessionID string)
 	// depthCap bounds the delegation tree regardless of agent grants.
 	depthCap int
 	idGen    func() string
@@ -65,6 +75,7 @@ type Adapter struct {
 
 	mu      sync.Mutex
 	cancels map[string]context.CancelFunc // sessionID → cancel
+	steers  *SteerQueues                  // pending user messages to inject at the next model call
 	// runAttr remembers the run currently executing per session (agent +
 	// execution) — attribution for host-level events raised without a
 	// runInput, i.e. ward transitions (run-legibility).
@@ -103,6 +114,15 @@ type Adapter struct {
 // every model call once the context is over its budget.
 func (a *Adapter) SetCompactorFactory(f func(providerName, modelID string) domain.Compactor) {
 	a.compactorFor = f
+}
+
+// SetSessionState wires the session-state backend (the domain.SessionState
+// seam) and the excerpt verifier. nil state disables the feed tools; a nil
+// verifier refuses every excerpt. The daemon applies both at construction.
+func (a *Adapter) SetSessionState(stateFor func(sessionID string) domain.SessionState, verify domain.ExcerptVerifier, onMutation func(sessionID string)) {
+	a.stateFor = stateFor
+	a.excerptVerifier = func(runInput) domain.ExcerptVerifier { return verify }
+	a.onStateMutation = onMutation
 }
 
 // runChild runs a delegated child on the engine's run path: the ADK spine
@@ -144,6 +164,7 @@ func New(provStore ProviderStore, st *store.Store, bus *eventbus.Bus, toolProv t
 		provStore: provStore, st: st, bus: bus, toolProv: toolProv,
 		snapFn: snapFn, depthCap: DefaultDepthCap, loop: LoopADK, effortOpt: DefaultEffortOption,
 		cancels: map[string]context.CancelFunc{},
+		steers:  NewSteerQueues(),
 		models:  map[string]chatGenerator{},
 		idGen:   func() string { return fmt.Sprintf("evt-%d-%d", time.Now().UnixNano(), nextID()) },
 		newModel: func(ctx context.Context, prov providers.Provider, token, modelID string) (chatGenerator, error) {
@@ -329,6 +350,9 @@ func (a *Adapter) runLoop(ctx context.Context, events chan domain.TimelineEvent,
 		var offered []tools.Tool
 		if step < steps-1 && step < hardBudget-1 { // suppress tools only near the absolute ceiling
 			offered = a.offeredTools(ctx, events, in)
+			if a.needsDelegationReader(in, msgs) {
+				offered = append(offered, delegationReader{st: a.st, in: in})
+			}
 			// Inject progress nudges (advisory user messages, not system
 			// prompts — the model sees them as steering, not overrides).
 			if nudge := tracker.Nudge(step, softBudget, hardBudget); nudge != "" {
@@ -346,6 +370,9 @@ func (a *Adapter) runLoop(ctx context.Context, events chan domain.TimelineEvent,
 			}
 		}
 
+		if in.modelInvoked != nil {
+			in.modelInvoked.Store(true)
+		}
 		out, err := chatModel.Generate(ctx, msgs, opts...)
 		if err == nil && ctx.Err() != nil {
 			// Cancelled while the model answered: never record that
@@ -403,7 +430,7 @@ func (a *Adapter) runLoop(ctx context.Context, events chan domain.TimelineEvent,
 				Provider: in.providerName, Model: in.modelID,
 				PromptTokens: usageOrNull(out.ResponseMeta, true), CompletionTokens: usageOrNull(out.ResponseMeta, false),
 			})
-			emit(domain.EventAgentStep, out.Content)
+			emit(domain.EventAgentStep, finalStepText(in, out.Content))
 			emit(domain.EventSession, "run completed")
 			a.finishRun(ctx, events, in, "completed", "", tokensIn, tokensOut)
 			return out.Content, nil
@@ -428,7 +455,7 @@ func (a *Adapter) runLoop(ctx context.Context, events chan domain.TimelineEvent,
 			content := a.executeTool(ctx, events, in, tracker, tc.Function.Name, tc.Function.Arguments, tc.ID, func() tools.Result {
 				return execOffered(ctx, offered, tc.Function.Name, tc.Function.Arguments)
 			})
-			if !in.isChild {
+			if !in.isChild && !hasDelegationView(tc.Function.Name) {
 				modelFacing[tc.ID] = append(modelFacing[tc.ID], content)
 			}
 			if in.isChild {

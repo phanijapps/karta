@@ -19,6 +19,10 @@ type AgentEngine interface {
 	Resume(ctx context.Context, sessionID string, input UserInput) (<-chan TimelineEvent, error)
 	// Cancel stops a session's active run.
 	Cancel(ctx context.Context, sessionID string) error
+	// Steer queues a user message for the session's active run; it is
+	// injected as a user turn before the next model call. Returns the
+	// queue depth. Safe when no run is active (the next run picks it up).
+	Steer(ctx context.Context, sessionID string, text string) (int, error)
 }
 
 // GoalRequest starts a goal run.

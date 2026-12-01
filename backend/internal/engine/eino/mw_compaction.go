@@ -1,94 +1,30 @@
-// The compaction bridge (engine-adk-spine slice 1, review F1): the thin
-// ChatModelAgentMiddleware the backend constitution's Compaction Rule
-// prescribes — the POLICY is internal/compaction behind domain.Compactor;
-// this file only converts state, asks, and keeps the run's structured
-// messages intact. BeforeModel hook: when the context is over budget, the
-// oldest messages become one summary (PreCompact hooks fire inside the
-// policy; a block skips the pass) and the recent tail stays verbatim —
-// tool calls and results included, so provider exchange rules hold. The
-// pass is observable: one durable-first compaction_triggered event.
+// Message converters shared by the ADK middlewares and the reclaim pass
+// (mw_reclaim.go): model-facing schema messages to the domain messages the
+// kernel policy (internal/compaction behind domain.Compactor) reads. The
+// pass itself lives in mw_reclaim.go.
 
 package eino
 
 import (
-	"context"
-	"errors"
-	"fmt"
-	"strings"
-
-	"github.com/cloudwego/eino/adk"
 	"github.com/cloudwego/eino/schema"
 
-	"zbot/backend/internal/compaction"
 	"zbot/backend/internal/domain"
 )
-
-type compactionMW struct {
-	adk.BaseChatModelAgentMiddleware
-	a         *Adapter
-	ctx       context.Context
-	events    chan domain.TimelineEvent
-	in        runInput
-	emit      emitFunc
-	compactor domain.Compactor
-	budget    domain.TokenBudget
-}
-
-func (m *compactionMW) BeforeModelRewriteState(ctx context.Context, state *adk.ChatModelAgentState, _ *adk.ModelContext) (context.Context, *adk.ChatModelAgentState, error) {
-	if m.compactor == nil || len(state.Messages) == 0 {
-		return ctx, state, nil
-	}
-	dm := toDomainMessages(state.Messages)
-	cs := domain.ContextState{SessionID: m.in.sessionID, TotalTokens: compaction.Tokens(dm), MessageCount: len(dm), Budget: m.budget}
-	if !m.compactor.ShouldCompact(ctx, cs) {
-		return ctx, state, nil
-	}
-	// PreCompact is raised HERE (through runHook: every decision is emitted
-	// with the run's attribution) — the policy carries no hooks, so a pass
-	// raises the event exactly once (one emitting seam).
-	ev := domain.HookEvent{Event: domain.HookPreCompact, SessionID: m.in.sessionID, Payload: map[string]any{"messages": len(dm), "tokens": cs.TotalTokens}}
-	if d := m.a.runHook(ctx, m.events, m.in, ev); d.Action == domain.HookBlock {
-		m.emit(domain.EventAgentStep, "engine: in-run compaction blocked by a PreCompact hook — "+d.Reason)
-		return ctx, state, nil
-	}
-	out, stats, err := m.compactor.Compact(ctx, dm, m.budget)
-	switch {
-	case err != nil:
-		if !errors.Is(err, compaction.ErrNothingToSummarize) {
-			m.emit(domain.EventAgentStep, "engine: in-run compaction skipped: "+err.Error())
-		}
-		return ctx, state, nil
-	case stats.Strategy != "summarize":
-		return ctx, state, nil // nothing to do
-	}
-	// The policy's contract: [verbatim system prefix] + [summary] + [verbatim
-	// suffix]. Rebuild with OUR originals for the suffix.
-	prefix := 0
-	for prefix < len(state.Messages) && state.Messages[prefix].Role == schema.System && !strings.HasPrefix(state.Messages[prefix].Content, compaction.SummaryHeader) {
-		prefix++
-	}
-	tail := len(out) - prefix - 1
-	if tail < 0 || tail > len(state.Messages)-prefix {
-		m.emit(domain.EventAgentStep, fmt.Sprintf("engine: in-run compaction skipped: unexpected policy shape (prefix %d, tail %d)", prefix, tail))
-		return ctx, state, nil
-	}
-	fresh := make([]*schema.Message, 0, prefix+1+tail)
-	fresh = append(fresh, state.Messages[:prefix]...)
-	fresh = append(fresh, schema.SystemMessage(out[prefix].Content))
-	fresh = append(fresh, state.Messages[len(state.Messages)-tail:]...)
-	state.Messages = fresh
-	m.a.emitCompaction(m.ctx, m.events, m.in, &stats)
-	return ctx, state, nil
-}
 
 // toDomainMessages converts the model-facing messages for the policy:
 // roles map through; an assistant message's tool calls are rendered into
 // its content so the transcript the summarizer reads names them; every
 // message carries its token estimate (the policy's own unit).
-func toDomainMessages(msgs []*schema.Message) []domain.Message {
+// toDomainMessages converts model-facing messages for the policy, carrying
+// each message's stable store ID (so a summary can cite it for
+// get_message_by_id) and its provenance (so a peer's post body that arrived
+// through a feed read is excluded from the summarizer's input). IDs come
+// from the run's id map: tool results by call ID, intents by their first
+// call, user/assistant rows by pointer identity when the bridge recorded one.
+func toDomainMessages(msgs []*schema.Message, ids *messageIDs) []domain.Message {
 	out := make([]domain.Message, 0, len(msgs))
 	for _, m := range msgs {
-		dm := domain.Message{Content: m.Content, Tokens: estimateTokens([]*schema.Message{m})}
+		dm := domain.Message{Content: m.Content, Tokens: estimateTokens([]*schema.Message{m}), ID: ids.resolve(m), Provenance: provenanceOf(m)}
 		switch m.Role {
 		case schema.System:
 			dm.Role = domain.RoleSystem
@@ -120,4 +56,51 @@ func estimateTokens(msgs []*schema.Message) int {
 		}
 	}
 	return n / 4
+}
+
+// messageIDs maps model-facing messages to the store row IDs the reader
+// resolves. Tool results are keyed by their call ID (the row emitToolCall
+// wrote); intent rows by their first call; a peer post body (from read_feed)
+// is marked by provenance rather than given a readable ID of its own.
+type messageIDs struct {
+	byCallID map[string]string // tool call ID → row ID (result row, or intent row)
+}
+
+func newMessageIDs() *messageIDs { return &messageIDs{byCallID: map[string]string{}} }
+
+func (mi *messageIDs) recordResult(callID, rowID string) {
+	if mi == nil || callID == "" || rowID == "" {
+		return
+	}
+	mi.byCallID["result:"+callID] = rowID
+}
+
+func (mi *messageIDs) recordIntent(callID, rowID string) {
+	if mi == nil || callID == "" || rowID == "" {
+		return
+	}
+	mi.byCallID["intent:"+callID] = rowID
+}
+
+func (mi *messageIDs) resolve(m *schema.Message) string {
+	if mi == nil {
+		return ""
+	}
+	switch {
+	case m.Role == schema.Tool && m.ToolCallID != "":
+		return mi.byCallID["result:"+m.ToolCallID]
+	case m.Role == schema.Assistant && len(m.ToolCalls) > 0:
+		return mi.byCallID["intent:"+m.ToolCalls[0].ID]
+	}
+	return ""
+}
+
+// provenanceOf marks a tool message that is a read_feed page as a peer-post
+// carrier: its body is another agent's post, citable but never summarized
+// as this agent's own material.
+func provenanceOf(m *schema.Message) domain.Provenance {
+	if m.Role == schema.Tool && m.ToolName == readFeedToolName {
+		return domain.ProvenancePeerPost
+	}
+	return domain.ProvenanceOwn
 }

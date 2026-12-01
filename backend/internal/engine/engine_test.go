@@ -93,6 +93,8 @@ func (f *fakeEngine) Cancel(_ context.Context, sessionID string) error {
 	return nil
 }
 
+func (f *fakeEngine) Steer(_ context.Context, _ string, _ string) (int, error) { return 1, nil }
+
 func (f *fakeEngine) Resume(_ context.Context, _ string, _ domain.UserInput) (<-chan domain.TimelineEvent, error) {
 	return nil, fmt.Errorf("engine: resume not yet implemented")
 }

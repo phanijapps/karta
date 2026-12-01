@@ -184,7 +184,7 @@ func TestIntentAnalysisHandlers(t *testing.T) {
 		if body.Settings.Provider != "zai" || body.Settings.Model != "glm-5.3-flash" || body.Settings.DeadlineSeconds != 30 {
 			t.Fatalf("settings: %+v", body.Settings)
 		}
-		if body.Effective.Model != "zai/glm-5.3-flash" || body.Effective.ContextWindow != 128000 || body.Effective.WindowSource != "table" {
+		if body.Effective.Model != "zai/glm-5.3-flash" || body.Effective.ContextWindow != 1048576 || body.Effective.WindowSource != "table" {
 			t.Fatalf("glm-5.3* resolves through the built-in table: %+v", body.Effective)
 		}
 		raw, err := os.ReadFile(filepath.Join(configDir, "intent-analysis.json"))
@@ -204,7 +204,7 @@ func TestIntentAnalysisHandlers(t *testing.T) {
 		}
 		_ = json.NewDecoder(res2.Body).Decode(&eff)
 		res2.Body.Close()
-		if eff.Effective.ContextWindow != 32000 || eff.Effective.WindowSource != "fallback" || !eff.Effective.Trimming {
+		if eff.Effective.ContextWindow != 128000 || eff.Effective.WindowSource != "fallback" || !eff.Effective.Trimming {
 			t.Fatalf("unknown model falls back and the valve shows: %+v", eff.Effective)
 		}
 	})

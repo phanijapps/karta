@@ -48,6 +48,16 @@ func seedExamples(ctx context.Context, paths Paths) error {
 	if err := seedIntentAnalyst(ctx, paths); err != nil {
 		return err
 	}
+	// The compaction summary prompt (retain-session-history): lands once on
+	// every home, fresh or marked, under its own marker so a later deletion
+	// by the operator sticks. It is the summarizer's FORMAT only — never
+	// mounted in any agent's system prompt.
+	if err := seedCompactionPrompt(ctx, paths); err != nil {
+		return err
+	}
+	if err := seedMethodPrompt(ctx, paths); err != nil {
+		return err
+	}
 	// The honesty-contract upgrade of unmodified research/builder seeds:
 	// once per home, before the early returns below.
 	if !markerExists(paths.Home, agentHonestySeedMarker) {
@@ -238,6 +248,44 @@ func replaceFileAtomically(dst string, body []byte) error {
 		return err
 	}
 	return nil
+}
+
+// compactionSeedMarker gates the one-time compaction.md seeding.
+const compactionSeedMarker = ".compaction-seeded"
+
+// CompactionPromptName is the editable summarizer prompt under
+// config/prompts/. The engine loads it for the compaction summary only.
+const CompactionPromptName = "compaction.md"
+
+// seedCompactionPrompt publishes config/prompts/compaction.md once per home
+// (create-if-absent, crash-atomic) and drops its marker so the operator's
+// later edits and deletions are final.
+func seedCompactionPrompt(ctx context.Context, paths Paths) error {
+	prompts := paths.ConfigDir("prompts")
+	if prompts == "" || markerExists(paths.Home, compactionSeedMarker) {
+		return nil
+	}
+	if err := seedAsset(ctx, filepath.Join(prompts, CompactionPromptName), "seedassets/prompts/"+CompactionPromptName); err != nil {
+		return err
+	}
+	return dropMarker(filepath.Join(paths.Home, compactionSeedMarker))
+}
+
+// methodSeedMarker gates the one-time method.md seeding.
+const methodSeedMarker = ".method-seeded"
+
+// seedMethodPrompt publishes config/prompts/method.md once per home (the
+// working-method fragment every agent receives), create-if-absent and
+// crash-atomic; its marker makes a later operator deletion final.
+func seedMethodPrompt(ctx context.Context, paths Paths) error {
+	prompts := paths.ConfigDir("prompts")
+	if prompts == "" || markerExists(paths.Home, methodSeedMarker) {
+		return nil
+	}
+	if err := seedAsset(ctx, filepath.Join(prompts, "method.md"), "seedassets/prompts/method.md"); err != nil {
+		return err
+	}
+	return dropMarker(filepath.Join(paths.Home, methodSeedMarker))
 }
 
 // personaSeedMarker gates the one-time persona seeding (a later addition

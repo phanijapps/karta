@@ -227,7 +227,7 @@ func TestHookSubagentStopAdvisory(t *testing.T) {
 	})
 	events := drainEvents(t, mustRun(t, a, domain.GoalRequest{SessionID: "adk-hook-stop", Goal: "adk-hook-stop goal", Model: "prov/m1"}))
 	res := lastToolResult(gen.calls[len(gen.calls)-1])
-	if res == nil || !strings.HasPrefix(res.Content, "child report") || !strings.Contains(res.Content, "Hook — stop-research: verify the numbers") {
+	if res == nil || !strings.Contains(res.Content, `"summary":"child report"`) || !strings.Contains(res.Content, "Hook — stop-research: verify the numbers") {
 		t.Fatalf("the fold-back carries the hook's reason after the report: %q", res.Content)
 	}
 	var childDecision *domain.TimelineEvent
@@ -399,9 +399,10 @@ func TestHookFailedChildsAdvisoryReachesTheParent(t *testing.T) {
 	})
 	events := drainEvents(t, mustRun(t, a, domain.GoalRequest{SessionID: "adk-hook-fail", Goal: "adk-hook-fail goal", Model: "prov/m1"}))
 	for _, evt := range events {
-		if evt.Kind == domain.EventToolCall && evt.ToolCall != nil && evt.ToolCall.Tool == "delegate_researcher" {
-			if !strings.Contains(evt.ToolCall.Output, "hook — stop-research: the child failed") {
-				t.Fatalf("the failed child's advisory reaches the root on the error: %q", evt.ToolCall.Output)
+		if evt.Kind == domain.EventDelegationCompleted && evt.Delegation != nil && evt.Delegation.Handoff != nil {
+			h := evt.Delegation.Handoff
+			if h.Outcome != "FAILED" || !strings.Contains(h.Advisory, "hook — stop-research: the child failed") {
+				t.Fatalf("the failed child's advisory reaches the root: %+v", h)
 			}
 			return
 		}

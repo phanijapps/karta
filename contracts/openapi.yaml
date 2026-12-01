@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: z-Bot Daemon API
-  version: 0.6.0
+  version: 0.10.0
   description: |
     The local-first HTTP/SSE contract between the zbotd daemon and its
     clients (web UI, Wails desktop shell, Bubbletea CLI, future channels).
@@ -1724,6 +1724,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OpenAiError'
+        '404':
+          description: The requested session does not exist or was deleted before admission (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenAiError'
         '409':
           description: A research run is already live in the target
             session (session_busy) — the OpenAI error shape carries
@@ -1767,6 +1773,12 @@ paths:
                 $ref: '#/components/schemas/Session'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '409':
+          description: The named session is busy (`session_busy`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
   /api/sessions:
     post:
@@ -1846,6 +1858,36 @@ paths:
                 $ref: '#/components/schemas/Session'
         '404':
           $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: deleteWardSession
+      summary: Delete an ordinary ward research session and its execution history
+      description: |
+        Atomically removes the session, execution tree, transcript, Timeline,
+        and compactions. Does not touch the ward, its files, or memory records.
+        Quick Chat, wardens, sessions outside a ward, and busy sessions are not deleted.
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '204':
+          description: Session deleted. No body.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The session is busy (`session_busy`) or protected (`session_protected`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Deletion failed. No partial deletion is committed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /api/sessions/{sessionId}/state:
     get:
@@ -1920,6 +1962,42 @@ paths:
                 $ref: '#/components/schemas/Session'
         '404':
           $ref: '#/components/responses/NotFound'
+
+  /api/sessions/{sessionId}/steer:
+    post:
+      operationId: steerSession
+      summary: Send a message into a session's active run
+      description: >-
+        Queues a user message into the session's LIVE run. It is injected
+        as a real user turn before the run's next model call, so the model
+        reads it mid-run and adjusts. It never interrupts a tool or a model
+        call in flight, and it persists in the transcript like any user
+        turn. Requires a run in flight: with no live run the call is
+        refused (409) and the client sends a normal turn instead — a
+        message is never queued against an idle session. Steering reaches
+        the root run; delegated children run under their brief and are not
+        steered directly.
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserInput'
+      responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '200':
+          description: The message is queued; the run picks it up at its next model call.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SteerResult'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 
   /api/sessions/{sessionId}/resume:
     post:
@@ -2686,8 +2764,7 @@ components:
           minimum: 1
           description: The model's context window in tokens when the
             provider reports it (Ollama `/api/show` `*.context_length`);
-            absent when unknown (the limits table and the 32k fallback
-            apply only when a limit is resolved, not here).
+            absent when unknown.
 
     ModelList:
       type: object
@@ -2714,11 +2791,25 @@ components:
         context_window:
           type: integer
           minimum: 1
-          description: The model's context window in tokens when the
-            provider reported it at refresh (Ollama); absent when unknown
-            — the limits table and the 32k fallback apply when a limit is
-            resolved (the intent-analysis derivation), not in this
-            listing.
+          description: The window the provider reported at refresh
+            (Ollama); absent when the provider does not report one.
+        effective_window:
+          type: integer
+          minimum: 1
+          description: >-
+            The window the engine will actually use, resolved in order:
+            model_limits.yaml, the provider report, the built-in table,
+            then 128000.
+        window_source:
+          $ref: '#/components/schemas/WindowSource'
+        input_budget:
+          type: integer
+          minimum: 0
+          description: >-
+            The effective input ceiling: effective window minus the output
+            reserve (64000, or the model_limits.yaml entry's
+            reserve_output). 0 when the window cannot fit the reserve — a
+            configuration error the run will report by name.
 
     ModelCatalog:
       type: object
@@ -3317,6 +3408,19 @@ components:
           type: integer
           minimum: 0
 
+    SteerResult:
+      type: object
+      additionalProperties: false
+      required: [queued]
+      properties:
+        queued:
+          type: integer
+          minimum: 1
+          description: >-
+            Messages queued for the session's next model call, including
+            this one. 1 means the message will be read at the very next
+            call; higher means earlier steers are still waiting.
+
     UserInput:
       type: object
       additionalProperties: false
@@ -3545,6 +3649,11 @@ components:
           $ref: '#/components/schemas/IntentAnalysisPayload'
           description: The validated contract summary when analyzed.
 
+    WindowSource:
+      type: string
+      description: Where a model's resolved context window came from.
+      enum: [ollama, file, table, fallback]
+
     TimelineEventKind:
       type: string
       description: Mirrors the domain TimelineEventKind set. The analysis
@@ -3552,7 +3661,7 @@ components:
         (`analysis_completed`, `analysis_bypassed`, `analysis_failed`);
         the pre-existing `intent_analysis` kind is gone (durable replay
         translates legacy rows to the terminal kind by status).
-      enum: [session, agent_step, delegation, delegation_started, delegation_completed, tool_call, hook_decision, compaction_triggered, alaya_tool_invoked, chat_delta, analysis_started, analysis_completed, analysis_bypassed, analysis_failed, ward_entered, ward_created]
+      enum: [session, agent_step, delegation, delegation_started, delegation_completed, tool_call, hook_decision, compaction_triggered, alaya_tool_invoked, chat_delta, analysis_started, analysis_completed, analysis_bypassed, analysis_failed, ward_entered, ward_created, post_created, follow_granted, post_reposted, post_pinned, post_closed]
 
     TimelineEvent:
       type: object
@@ -3589,6 +3698,12 @@ components:
           $ref: '#/components/schemas/HookDecision'
         compaction:
           $ref: '#/components/schemas/CompactionStats'
+        session_state:
+          $ref: '#/components/schemas/SessionStatePayload'
+          description: >-
+            Carries the metadata for the five post_* and follow_granted
+            kinds. Never a post body: a private feed's content is readable
+            only through the feed's visibility rules.
         alaya_tool_invoked:
           $ref: '#/components/schemas/AlayaToolInvokedPayload'
         intent_analysis:
@@ -3776,6 +3891,31 @@ components:
             message_seq:
               type: integer
 
+    SessionStatePayload:
+      type: object
+      description: Metadata for a session-state mutation (`post_created`,
+        `follow_granted`, `post_reposted`, `post_pinned`, `post_closed`).
+        `post_id` names the post (for `follow_granted`, the recipient
+        execution); `feed` is `shared`, `orchestrator`, or an execution ID;
+        `actor` is the acting execution or `orchestrator`; `ref` is the
+        cited post on a repost or the superseding post on a close. Bodies
+        never travel in events.
+      additionalProperties: false
+      required: [post_id, feed, actor]
+      properties:
+        post_id:
+          type: string
+          maxLength: 128
+        feed:
+          type: string
+          maxLength: 128
+        actor:
+          type: string
+          maxLength: 128
+        ref:
+          type: string
+          maxLength: 128
+
     ToolCallPayload:
       type: object
       additionalProperties: false
@@ -3802,7 +3942,7 @@ components:
       type: object
       description: A delegation's lifecycle. `delegation_started` carries
         the agent, task and execution; `delegation_completed` adds the
-        child's token usage, duration and terminal status.
+        child's token usage, duration, terminal status and approved handoff when available.
       additionalProperties: false
       required: [child_agent, task]
       properties:
@@ -3831,6 +3971,88 @@ components:
         status:
           type: string
           maxLength: 32
+        handoff:
+          $ref: '#/components/schemas/DelegationHandoff'
+
+    DelegationHandoff:
+      description: Bounded, return-only record of delegated work. It does
+        not authorize tool use or execute requested follow-ups.
+      type: object
+      additionalProperties: false
+      required: [status, outcome, model, response, next_steps, artifacts]
+      properties:
+        status:
+          type: string
+          enum: [COMPLETED, FAILED, CANCELLED]
+        outcome:
+          type: string
+          description: SUCCEEDED means the execution met its configured tool-use check, not that all claims are verified.
+          enum: [SUCCEEDED, UNVERIFIED, BLOCKED, FAILED, CANCELLED]
+        model:
+          type: [string, 'null']
+          description: Observed provider/model identifier, or null if no model was observed.
+          maxLength: 256
+        response:
+          $ref: '#/components/schemas/DelegationHandoffResponse'
+        next_steps:
+          type: array
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/DelegationHandoffStep'
+        artifacts:
+          type: array
+          items:
+            $ref: '#/components/schemas/DelegationHandoffArtifact'
+        advisory:
+          type: string
+          maxLength: 1024
+          description: Host hook advisory. A warning is not a grant of permission.
+        omitted_detail:
+          type: boolean
+          description: True if optional detail was dropped to keep the record bounded.
+
+    DelegationHandoffResponse:
+      type: object
+      additionalProperties: false
+      required: [summary]
+      properties:
+        summary:
+          type: string
+          maxLength: 1024
+        ref:
+          $ref: '#/components/schemas/Id'
+          description: Opaque local delegation result ID for the existing bounded range reader. Not a filesystem path.
+
+    DelegationHandoffStep:
+      type: object
+      additionalProperties: false
+      required: [task, required]
+      properties:
+        task:
+          type: string
+          minLength: 1
+          maxLength: 512
+        required:
+          type: boolean
+          description: The delegate recommends this step before treating the work as complete.
+
+    DelegationHandoffArtifact:
+      type: object
+      additionalProperties: false
+      required: [path, state]
+      properties:
+        path:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          description: Ward-relative deliverable path.
+        description:
+          type: string
+          maxLength: 256
+        state:
+          type: string
+          description: Present at handoff does not imply a write by the delegate.
+          enum: [PRESENT, MISSING, UNVERIFIED, WRITE_OBSERVED]
 
     HookAction:
       type: string

@@ -171,6 +171,78 @@ func (e CredentialStatus) Valid() bool {
 	}
 }
 
+// Defines values for DelegationHandoffOutcome.
+const (
+	DelegationHandoffOutcomeBLOCKED    DelegationHandoffOutcome = "BLOCKED"
+	DelegationHandoffOutcomeCANCELLED  DelegationHandoffOutcome = "CANCELLED"
+	DelegationHandoffOutcomeFAILED     DelegationHandoffOutcome = "FAILED"
+	DelegationHandoffOutcomeSUCCEEDED  DelegationHandoffOutcome = "SUCCEEDED"
+	DelegationHandoffOutcomeUNVERIFIED DelegationHandoffOutcome = "UNVERIFIED"
+)
+
+// Valid indicates whether the value is a known member of the DelegationHandoffOutcome enum.
+func (e DelegationHandoffOutcome) Valid() bool {
+	switch e {
+	case DelegationHandoffOutcomeBLOCKED:
+		return true
+	case DelegationHandoffOutcomeCANCELLED:
+		return true
+	case DelegationHandoffOutcomeFAILED:
+		return true
+	case DelegationHandoffOutcomeSUCCEEDED:
+		return true
+	case DelegationHandoffOutcomeUNVERIFIED:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DelegationHandoffStatus.
+const (
+	DelegationHandoffStatusCANCELLED DelegationHandoffStatus = "CANCELLED"
+	DelegationHandoffStatusCOMPLETED DelegationHandoffStatus = "COMPLETED"
+	DelegationHandoffStatusFAILED    DelegationHandoffStatus = "FAILED"
+)
+
+// Valid indicates whether the value is a known member of the DelegationHandoffStatus enum.
+func (e DelegationHandoffStatus) Valid() bool {
+	switch e {
+	case DelegationHandoffStatusCANCELLED:
+		return true
+	case DelegationHandoffStatusCOMPLETED:
+		return true
+	case DelegationHandoffStatusFAILED:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DelegationHandoffArtifactState.
+const (
+	DelegationHandoffArtifactStateMISSING       DelegationHandoffArtifactState = "MISSING"
+	DelegationHandoffArtifactStatePRESENT       DelegationHandoffArtifactState = "PRESENT"
+	DelegationHandoffArtifactStateUNVERIFIED    DelegationHandoffArtifactState = "UNVERIFIED"
+	DelegationHandoffArtifactStateWRITEOBSERVED DelegationHandoffArtifactState = "WRITE_OBSERVED"
+)
+
+// Valid indicates whether the value is a known member of the DelegationHandoffArtifactState enum.
+func (e DelegationHandoffArtifactState) Valid() bool {
+	switch e {
+	case DelegationHandoffArtifactStateMISSING:
+		return true
+	case DelegationHandoffArtifactStatePRESENT:
+		return true
+	case DelegationHandoffArtifactStateUNVERIFIED:
+		return true
+	case DelegationHandoffArtifactStateWRITEOBSERVED:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthService.
 const (
 	Zbotd HealthService = "zbotd"
@@ -1477,7 +1549,12 @@ const (
 	TimelineEventKindDelegation          TimelineEventKind = "delegation"
 	TimelineEventKindDelegationCompleted TimelineEventKind = "delegation_completed"
 	TimelineEventKindDelegationStarted   TimelineEventKind = "delegation_started"
+	TimelineEventKindFollowGranted       TimelineEventKind = "follow_granted"
 	TimelineEventKindHookDecision        TimelineEventKind = "hook_decision"
+	TimelineEventKindPostClosed          TimelineEventKind = "post_closed"
+	TimelineEventKindPostCreated         TimelineEventKind = "post_created"
+	TimelineEventKindPostPinned          TimelineEventKind = "post_pinned"
+	TimelineEventKindPostReposted        TimelineEventKind = "post_reposted"
 	TimelineEventKindSession             TimelineEventKind = "session"
 	TimelineEventKindToolCall            TimelineEventKind = "tool_call"
 	TimelineEventKindWardCreated         TimelineEventKind = "ward_created"
@@ -1509,7 +1586,17 @@ func (e TimelineEventKind) Valid() bool {
 		return true
 	case TimelineEventKindDelegationStarted:
 		return true
+	case TimelineEventKindFollowGranted:
+		return true
 	case TimelineEventKindHookDecision:
+		return true
+	case TimelineEventKindPostClosed:
+		return true
+	case TimelineEventKindPostCreated:
+		return true
+	case TimelineEventKindPostPinned:
+		return true
+	case TimelineEventKindPostReposted:
 		return true
 	case TimelineEventKindSession:
 		return true
@@ -1713,6 +1800,30 @@ func (e WardSummaryLintStatus) Valid() bool {
 	case WardSummaryLintStatusClean:
 		return true
 	case WardSummaryLintStatusViolations:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WindowSource.
+const (
+	WindowSourceFallback WindowSource = "fallback"
+	WindowSourceFile     WindowSource = "file"
+	WindowSourceOllama   WindowSource = "ollama"
+	WindowSourceTable    WindowSource = "table"
+)
+
+// Valid indicates whether the value is a known member of the WindowSource enum.
+func (e WindowSource) Valid() bool {
+	switch e {
+	case WindowSourceFallback:
+		return true
+	case WindowSourceFile:
+		return true
+	case WindowSourceOllama:
+		return true
+	case WindowSourceTable:
 		return true
 	default:
 		return false
@@ -2022,16 +2133,72 @@ type CredentialKind string
 // CredentialStatus Credential resolution state. `ready` — resolvable now; `missing` — referenced but unset or absent; `unavailable` — the keyring cannot be reached; `unset` — no credential reference.
 type CredentialStatus string
 
-// DelegationPayload A delegation's lifecycle. `delegation_started` carries the agent, task and execution; `delegation_completed` adds the child's token usage, duration and terminal status.
+// DelegationHandoff Bounded, return-only record of delegated work. It does not authorize tool use or execute requested follow-ups.
+type DelegationHandoff struct {
+	// Advisory Host hook advisory. A warning is not a grant of permission.
+	Advisory  *string                     `json:"advisory,omitempty"`
+	Artifacts []DelegationHandoffArtifact `json:"artifacts"`
+
+	// Model Observed provider/model identifier, or null if no model was observed.
+	Model     *string                 `json:"model"`
+	NextSteps []DelegationHandoffStep `json:"next_steps"`
+
+	// OmittedDetail True if optional detail was dropped to keep the record bounded.
+	OmittedDetail *bool `json:"omitted_detail,omitempty"`
+
+	// Outcome SUCCEEDED means the execution met its configured tool-use check, not that all claims are verified.
+	Outcome  DelegationHandoffOutcome  `json:"outcome"`
+	Response DelegationHandoffResponse `json:"response"`
+	Status   DelegationHandoffStatus   `json:"status"`
+}
+
+// DelegationHandoffOutcome SUCCEEDED means the execution met its configured tool-use check, not that all claims are verified.
+type DelegationHandoffOutcome string
+
+// DelegationHandoffStatus defines model for DelegationHandoff.Status.
+type DelegationHandoffStatus string
+
+// DelegationHandoffArtifact defines model for DelegationHandoffArtifact.
+type DelegationHandoffArtifact struct {
+	Description *string `json:"description,omitempty"`
+
+	// Path Ward-relative deliverable path.
+	Path string `json:"path"`
+
+	// State Present at handoff does not imply a write by the delegate.
+	State DelegationHandoffArtifactState `json:"state"`
+}
+
+// DelegationHandoffArtifactState Present at handoff does not imply a write by the delegate.
+type DelegationHandoffArtifactState string
+
+// DelegationHandoffResponse defines model for DelegationHandoffResponse.
+type DelegationHandoffResponse struct {
+	// Ref Opaque local delegation result ID for the existing bounded range reader. Not a filesystem path.
+	Ref     *Id    `json:"ref,omitempty"`
+	Summary string `json:"summary"`
+}
+
+// DelegationHandoffStep defines model for DelegationHandoffStep.
+type DelegationHandoffStep struct {
+	// Required The delegate recommends this step before treating the work as complete.
+	Required bool   `json:"required"`
+	Task     string `json:"task"`
+}
+
+// DelegationPayload A delegation's lifecycle. `delegation_started` carries the agent, task and execution; `delegation_completed` adds the child's token usage, duration, terminal status and approved handoff when available.
 type DelegationPayload struct {
 	ChildAgent     string  `json:"child_agent"`
 	ChildSessionId *string `json:"child_session_id,omitempty"`
 	DurationMs     *int    `json:"duration_ms,omitempty"`
 	ExecutionId    *Id     `json:"execution_id,omitempty"`
-	Status         *string `json:"status,omitempty"`
-	Task           string  `json:"task"`
-	TokensIn       *int    `json:"tokens_in,omitempty"`
-	TokensOut      *int    `json:"tokens_out,omitempty"`
+
+	// Handoff Bounded, return-only record of delegated work. It does not authorize tool use or execute requested follow-ups.
+	Handoff   *DelegationHandoff `json:"handoff,omitempty"`
+	Status    *string            `json:"status,omitempty"`
+	Task      string             `json:"task"`
+	TokensIn  *int               `json:"tokens_in,omitempty"`
+	TokensOut *int               `json:"tokens_out,omitempty"`
 }
 
 // DistillationSettings defines model for DistillationSettings.
@@ -2589,7 +2756,7 @@ type MessageRole string
 
 // Model defines model for Model.
 type Model struct {
-	// ContextWindow The model's context window in tokens when the provider reports it (Ollama `/api/show` `*.context_length`); absent when unknown (the limits table and the 32k fallback apply only when a limit is resolved, not here).
+	// ContextWindow The model's context window in tokens when the provider reports it (Ollama `/api/show` `*.context_length`); absent when unknown.
 	ContextWindow *int   `json:"context_window,omitempty"`
 	Id            string `json:"id"`
 }
@@ -2605,10 +2772,19 @@ type ModelCatalog struct {
 
 // ModelEntry defines model for ModelEntry.
 type ModelEntry struct {
-	// ContextWindow The model's context window in tokens when the provider reported it at refresh (Ollama); absent when unknown — the limits table and the 32k fallback apply when a limit is resolved (the intent-analysis derivation), not in this listing.
-	ContextWindow *int   `json:"context_window,omitempty"`
-	Id            string `json:"id"`
-	Provider      Id     `json:"provider"`
+	// ContextWindow The window the provider reported at refresh (Ollama); absent when the provider does not report one.
+	ContextWindow *int `json:"context_window,omitempty"`
+
+	// EffectiveWindow The window the engine will actually use, resolved in order: model_limits.yaml, the provider report, the built-in table, then 128000.
+	EffectiveWindow *int   `json:"effective_window,omitempty"`
+	Id              string `json:"id"`
+
+	// InputBudget The effective input ceiling: effective window minus the output reserve (64000, or the model_limits.yaml entry's reserve_output). 0 when the window cannot fit the reserve — a configuration error the run will report by name.
+	InputBudget *int `json:"input_budget,omitempty"`
+	Provider    Id   `json:"provider"`
+
+	// WindowSource Where a model's resolved context window came from.
+	WindowSource *WindowSource `json:"window_source,omitempty"`
 }
 
 // ModelList defines model for ModelList.
@@ -3033,6 +3209,14 @@ type SessionState struct {
 	Session             Session              `json:"session"`
 }
 
+// SessionStatePayload Metadata for a session-state mutation (`post_created`, `follow_granted`, `post_reposted`, `post_pinned`, `post_closed`). `post_id` names the post (for `follow_granted`, the recipient execution); `feed` is `shared`, `orchestrator`, or an execution ID; `actor` is the acting execution or `orchestrator`; `ref` is the cited post on a repost or the superseding post on a close. Bodies never travel in events.
+type SessionStatePayload struct {
+	Actor  string  `json:"actor"`
+	Feed   string  `json:"feed"`
+	PostId string  `json:"post_id"`
+	Ref    *string `json:"ref,omitempty"`
+}
+
 // SessionStatus defines model for SessionStatus.
 type SessionStatus string
 
@@ -3229,6 +3413,12 @@ type SkillUpdate struct {
 	Name *string `json:"name,omitempty"`
 }
 
+// SteerResult defines model for SteerResult.
+type SteerResult struct {
+	// Queued Messages queued for the session's next model call, including this one. 1 means the message will be read at the very next call; higher means earlier steers are still waiting.
+	Queued int `json:"queued"`
+}
+
 // Subgraph defines model for Subgraph.
 type Subgraph struct {
 	Entities      []Entity       `json:"entities"`
@@ -3244,7 +3434,7 @@ type TimelineEvent struct {
 	AlayaToolInvoked *AlayaToolInvokedPayload `json:"alaya_tool_invoked,omitempty"`
 	Compaction       *CompactionStats         `json:"compaction,omitempty"`
 
-	// Delegation A delegation's lifecycle. `delegation_started` carries the agent, task and execution; `delegation_completed` adds the child's token usage, duration and terminal status.
+	// Delegation A delegation's lifecycle. `delegation_started` carries the agent, task and execution; `delegation_completed` adds the child's token usage, duration, terminal status and approved handoff when available.
 	Delegation  *DelegationPayload `json:"delegation,omitempty"`
 	ExecutionId *Id                `json:"execution_id,omitempty"`
 	Hook        *HookDecision      `json:"hook,omitempty"`
@@ -3257,9 +3447,12 @@ type TimelineEvent struct {
 	Kind      TimelineEventKind `json:"kind"`
 	ParentId  *Id               `json:"parent_id,omitempty"`
 	SessionId Id                `json:"session_id"`
-	Text      *string           `json:"text,omitempty"`
-	Timestamp time.Time         `json:"timestamp"`
-	ToolCall  *ToolCallPayload  `json:"tool_call,omitempty"`
+
+	// SessionState Carries the metadata for the five post_* and follow_granted kinds. Never a post body: a private feed's content is readable only through the feed's visibility rules.
+	SessionState *SessionStatePayload `json:"session_state,omitempty"`
+	Text         *string              `json:"text,omitempty"`
+	Timestamp    time.Time            `json:"timestamp"`
+	ToolCall     *ToolCallPayload     `json:"tool_call,omitempty"`
 
 	// Ward A ward hosting transition on a session — `ward_entered` (enter
 	// or switch into an existing ward) or `ward_created` (a new ward
@@ -3458,6 +3651,9 @@ type WardSummary struct {
 
 // WardSummaryLintStatus defines model for WardSummary.LintStatus.
 type WardSummaryLintStatus string
+
+// WindowSource Where a model's resolved context window came from.
+type WindowSource string
 
 // EntityId defines model for EntityId.
 type EntityId = string
@@ -3717,6 +3913,9 @@ type ContinueSessionJSONRequestBody ContinueSessionJSONBody
 
 // ResumeSessionJSONRequestBody defines body for ResumeSession for application/json ContentType.
 type ResumeSessionJSONRequestBody = UserInput
+
+// SteerSessionJSONRequestBody defines body for SteerSession for application/json ContentType.
+type SteerSessionJSONRequestBody = UserInput
 
 // CreateSkillJSONRequestBody defines body for CreateSkill for application/json ContentType.
 type CreateSkillJSONRequestBody = SkillCreate
@@ -4538,6 +4737,15 @@ type ClientInterface interface {
 	// Corresponds with POST /api/sessions (the `CreateSession` operationId).
 	CreateSession(ctx context.Context, body CreateSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DeleteWardSession Delete an ordinary ward research session and its execution history
+	//
+	// Atomically removes the session, execution tree, transcript, Timeline,
+	// and compactions. Does not touch the ward, its files, or memory records.
+	// Quick Chat, wardens, sessions outside a ward, and busy sessions are not deleted.
+	//
+	// Corresponds with DELETE /api/sessions/{sessionId} (the `DeleteWardSession` operationId).
+	DeleteWardSession(ctx context.Context, sessionId SessionId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetSession Read one session's identity and status
 	//
 	// Corresponds with GET /api/sessions/{sessionId} (the `GetSession` operationId).
@@ -4630,6 +4838,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/sessions/{sessionId}/state (the `GetSessionState` operationId).
 	GetSessionState(ctx context.Context, sessionId SessionId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SteerSessionWithBody Send a message into a session's active run
+	//
+	// Queues a user message into the session's LIVE run. It is injected as a real user turn before the run's next model call, so the model reads it mid-run and adjusts. It never interrupts a tool or a model call in flight, and it persists in the transcript like any user turn. Requires a run in flight: with no live run the call is refused (409) and the client sends a normal turn instead — a message is never queued against an idle session. Steering reaches the root run; delegated children run under their brief and are not steered directly.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/sessions/{sessionId}/steer (the `SteerSession` operationId).
+	SteerSessionWithBody(ctx context.Context, sessionId SessionId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SteerSession Send a message into a session's active run
+	//
+	// Queues a user message into the session's LIVE run. It is injected as a real user turn before the run's next model call, so the model reads it mid-run and adjusts. It never interrupts a tool or a model call in flight, and it persists in the transcript like any user turn. Requires a run in flight: with no live run the call is refused (409) and the client sends a normal turn instead — a message is never queued against an idle session. Steering reaches the root run; delegated children run under their brief and are not steered directly.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/sessions/{sessionId}/steer (the `SteerSession` operationId).
+	SteerSession(ctx context.Context, sessionId SessionId, body SteerSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListSkills List registered skills
 	//
@@ -6154,6 +6380,25 @@ func (c *Client) CreateSession(ctx context.Context, body CreateSessionJSONReques
 	return c.Client.Do(req)
 }
 
+// DeleteWardSession Delete an ordinary ward research session and its execution history
+//
+// Atomically removes the session, execution tree, transcript, Timeline,
+// and compactions. Does not touch the ward, its files, or memory records.
+// Quick Chat, wardens, sessions outside a ward, and busy sessions are not deleted.
+//
+// Corresponds with DELETE /api/sessions/{sessionId} (the `DeleteWardSession` operationId).
+func (c *Client) DeleteWardSession(ctx context.Context, sessionId SessionId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteWardSessionRequest(c.Server, sessionId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetSession Read one session's identity and status
 //
 // Corresponds with GET /api/sessions/{sessionId} (the `GetSession` operationId).
@@ -6327,6 +6572,44 @@ func (c *Client) ResumeSession(ctx context.Context, sessionId SessionId, body Re
 // Corresponds with GET /api/sessions/{sessionId}/state (the `GetSessionState` operationId).
 func (c *Client) GetSessionState(ctx context.Context, sessionId SessionId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetSessionStateRequest(c.Server, sessionId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SteerSessionWithBody Send a message into a session's active run
+//
+// Queues a user message into the session's LIVE run. It is injected as a real user turn before the run's next model call, so the model reads it mid-run and adjusts. It never interrupts a tool or a model call in flight, and it persists in the transcript like any user turn. Requires a run in flight: with no live run the call is refused (409) and the client sends a normal turn instead — a message is never queued against an idle session. Steering reaches the root run; delegated children run under their brief and are not steered directly.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/sessions/{sessionId}/steer (the `SteerSession` operationId).
+func (c *Client) SteerSessionWithBody(ctx context.Context, sessionId SessionId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSteerSessionRequestWithBody(c.Server, sessionId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SteerSession Send a message into a session's active run
+//
+// Queues a user message into the session's LIVE run. It is injected as a real user turn before the run's next model call, so the model reads it mid-run and adjusts. It never interrupts a tool or a model call in flight, and it persists in the transcript like any user turn. Requires a run in flight: with no live run the call is refused (409) and the client sends a normal turn instead — a message is never queued against an idle session. Steering reaches the root run; delegated children run under their brief and are not steered directly.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/sessions/{sessionId}/steer (the `SteerSession` operationId).
+func (c *Client) SteerSession(ctx context.Context, sessionId SessionId, body SteerSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSteerSessionRequest(c.Server, sessionId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -8710,6 +8993,40 @@ func NewCreateSessionRequestWithBody(server string, contentType string, body io.
 	return req, nil
 }
 
+// NewDeleteWardSessionRequest constructs an http.Request for the DeleteWardSession method
+func NewDeleteWardSessionRequest(server string, sessionId SessionId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "sessionId", sessionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/sessions/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetSessionRequest constructs an http.Request for the GetSession method
 func NewGetSessionRequest(server string, sessionId SessionId) (*http.Request, error) {
 	var err error
@@ -8970,6 +9287,53 @@ func NewGetSessionStateRequest(server string, sessionId SessionId) (*http.Reques
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewSteerSessionRequest calls the generic SteerSession builder with application/json body
+func NewSteerSessionRequest(server string, sessionId SessionId, body SteerSessionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSteerSessionRequestWithBody(server, sessionId, "application/json", bodyReader)
+}
+
+// NewSteerSessionRequestWithBody constructs an http.Request for the SteerSession method, with any body, and a specified content type
+func NewSteerSessionRequestWithBody(server string, sessionId SessionId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "sessionId", sessionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/sessions/%s/steer", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -10363,6 +10727,17 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/sessions (the `CreateSession` operationId).
 	CreateSessionWithResponse(ctx context.Context, body CreateSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateSessionResponse, error)
 
+	// DeleteWardSessionWithResponse Delete an ordinary ward research session and its execution history
+	//
+	// Atomically removes the session, execution tree, transcript, Timeline,
+	// and compactions. Does not touch the ward, its files, or memory records.
+	// Quick Chat, wardens, sessions outside a ward, and busy sessions are not deleted.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/sessions/{sessionId} (the `DeleteWardSession` operationId).
+	DeleteWardSessionWithResponse(ctx context.Context, sessionId SessionId, reqEditors ...RequestEditorFn) (*DeleteWardSessionResponse, error)
+
 	// GetSessionWithResponse Read one session's identity and status
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -10465,6 +10840,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/sessions/{sessionId}/state (the `GetSessionState` operationId).
 	GetSessionStateWithResponse(ctx context.Context, sessionId SessionId, reqEditors ...RequestEditorFn) (*GetSessionStateResponse, error)
+
+	// SteerSessionWithBodyWithResponse Send a message into a session's active run
+	//
+	// Queues a user message into the session's LIVE run. It is injected as a real user turn before the run's next model call, so the model reads it mid-run and adjusts. It never interrupts a tool or a model call in flight, and it persists in the transcript like any user turn. Requires a run in flight: with no live run the call is refused (409) and the client sends a normal turn instead — a message is never queued against an idle session. Steering reaches the root run; delegated children run under their brief and are not steered directly.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/sessions/{sessionId}/steer (the `SteerSession` operationId).
+	SteerSessionWithBodyWithResponse(ctx context.Context, sessionId SessionId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SteerSessionResponse, error)
+
+	// SteerSessionWithResponse Send a message into a session's active run
+	//
+	// Queues a user message into the session's LIVE run. It is injected as a real user turn before the run's next model call, so the model reads it mid-run and adjusts. It never interrupts a tool or a model call in flight, and it persists in the transcript like any user turn. Requires a run in flight: with no live run the call is refused (409) and the client sends a normal turn instead — a message is never queued against an idle session. Steering reaches the root run; delegated children run under their brief and are not steered directly.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/sessions/{sessionId}/steer (the `SteerSession` operationId).
+	SteerSessionWithResponse(ctx context.Context, sessionId SessionId, body SteerSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*SteerSessionResponse, error)
 
 	// ListSkillsWithResponse List registered skills
 	//
@@ -11229,6 +11622,8 @@ type CreateGoalResponse struct {
 	JSON201 *Session
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *BadRequest
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
@@ -11239,6 +11634,11 @@ func (r CreateGoalResponse) GetJSON201() *Session {
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
 func (r CreateGoalResponse) GetJSON400() *BadRequest {
 	return r.JSON400
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateGoalResponse) GetJSON409() *Error {
+	return r.JSON409
 }
 
 // GetBody returns the raw response body bytes
@@ -13220,6 +13620,75 @@ func (r CreateSessionResponse) ContentType() string {
 	return ""
 }
 
+type DeleteWardSessionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeleteWardSessionResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteWardSessionResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DeleteWardSessionResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r DeleteWardSessionResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r DeleteWardSessionResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteWardSessionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteWardSessionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteWardSessionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteWardSessionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetSessionResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -13605,6 +14074,68 @@ func (r GetSessionStateResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetSessionStateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SteerSessionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SteerResult
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SteerSessionResponse) GetJSON200() *SteerResult {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SteerSessionResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SteerSessionResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r SteerSessionResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r SteerSessionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SteerSessionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SteerSessionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SteerSessionResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -14514,6 +15045,8 @@ type OpenAiChatCompletionResponse struct {
 	JSON400 *OpenAiError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *OpenAiError
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *OpenAiError
 	// JSON409 the response for an HTTP 409 `application/json` response
 	JSON409 *OpenAiError
 	// JSON502 the response for an HTTP 502 `application/json` response
@@ -14535,6 +15068,11 @@ func (r OpenAiChatCompletionResponse) GetJSON400() *OpenAiError {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r OpenAiChatCompletionResponse) GetJSON401() *OpenAiError {
 	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r OpenAiChatCompletionResponse) GetJSON404() *OpenAiError {
+	return r.JSON404
 }
 
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
@@ -15673,6 +16211,23 @@ func (c *ClientWithResponses) CreateSessionWithResponse(ctx context.Context, bod
 	return ParseCreateSessionResponse(rsp)
 }
 
+// DeleteWardSessionWithResponse Delete an ordinary ward research session and its execution history
+//
+// Atomically removes the session, execution tree, transcript, Timeline,
+// and compactions. Does not touch the ward, its files, or memory records.
+// Quick Chat, wardens, sessions outside a ward, and busy sessions are not deleted.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/sessions/{sessionId} (the `DeleteWardSession` operationId).
+func (c *ClientWithResponses) DeleteWardSessionWithResponse(ctx context.Context, sessionId SessionId, reqEditors ...RequestEditorFn) (*DeleteWardSessionResponse, error) {
+	rsp, err := c.DeleteWardSession(ctx, sessionId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteWardSessionResponse(rsp)
+}
+
 // GetSessionWithResponse Read one session's identity and status
 //
 // Returns a wrapper object for the known response body format(s).
@@ -15828,6 +16383,36 @@ func (c *ClientWithResponses) GetSessionStateWithResponse(ctx context.Context, s
 		return nil, err
 	}
 	return ParseGetSessionStateResponse(rsp)
+}
+
+// SteerSessionWithBodyWithResponse Send a message into a session's active run
+//
+// Queues a user message into the session's LIVE run. It is injected as a real user turn before the run's next model call, so the model reads it mid-run and adjusts. It never interrupts a tool or a model call in flight, and it persists in the transcript like any user turn. Requires a run in flight: with no live run the call is refused (409) and the client sends a normal turn instead — a message is never queued against an idle session. Steering reaches the root run; delegated children run under their brief and are not steered directly.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/sessions/{sessionId}/steer (the `SteerSession` operationId).
+func (c *ClientWithResponses) SteerSessionWithBodyWithResponse(ctx context.Context, sessionId SessionId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SteerSessionResponse, error) {
+	rsp, err := c.SteerSessionWithBody(ctx, sessionId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSteerSessionResponse(rsp)
+}
+
+// SteerSessionWithResponse Send a message into a session's active run
+//
+// Queues a user message into the session's LIVE run. It is injected as a real user turn before the run's next model call, so the model reads it mid-run and adjusts. It never interrupts a tool or a model call in flight, and it persists in the transcript like any user turn. Requires a run in flight: with no live run the call is refused (409) and the client sends a normal turn instead — a message is never queued against an idle session. Steering reaches the root run; delegated children run under their brief and are not steered directly.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/sessions/{sessionId}/steer (the `SteerSession` operationId).
+func (c *ClientWithResponses) SteerSessionWithResponse(ctx context.Context, sessionId SessionId, body SteerSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*SteerSessionResponse, error) {
+	rsp, err := c.SteerSession(ctx, sessionId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSteerSessionResponse(rsp)
 }
 
 // ListSkillsWithResponse List registered skills
@@ -16645,6 +17230,13 @@ func ParseCreateGoalResponse(rsp *http.Response) (*CreateGoalResponse, error) {
 			return nil, err
 		}
 		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 
@@ -18241,6 +18833,63 @@ func ParseCreateSessionResponse(rsp *http.Response) (*CreateSessionResponse, err
 	return response, nil
 }
 
+// ParseDeleteWardSessionResponse parses an HTTP response from a DeleteWardSessionWithResponse call
+func ParseDeleteWardSessionResponse(rsp *http.Response) (*DeleteWardSessionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteWardSessionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetSessionResponse parses an HTTP response from a GetSessionWithResponse call
 func ParseGetSessionResponse(rsp *http.Response) (*GetSessionResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -18521,6 +19170,53 @@ func ParseGetSessionStateResponse(rsp *http.Response) (*GetSessionStateResponse,
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSteerSessionResponse parses an HTTP response from a SteerSessionWithResponse call
+func ParseSteerSessionResponse(rsp *http.Response) (*SteerSessionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SteerSessionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SteerResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 
@@ -19218,6 +19914,13 @@ func ParseOpenAiChatCompletionResponse(rsp *http.Response) (*OpenAiChatCompletio
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest OpenAiError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
 		var dest OpenAiError

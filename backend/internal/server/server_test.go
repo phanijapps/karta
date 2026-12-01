@@ -290,4 +290,8 @@ func (s *stubChatService) SyncIn(sessionID string, afterSeq int64, limit int) ([
 func (s *stubChatService) TailIn(sessionID string, beforeSeq int64, limit int) ([]zbotstore.Message, int64, bool, error) {
 	return nil, 0, false, nil
 }
-func (s *stubChatService) SessionBusy(string) bool { return false }
+func (s *stubChatService) AdmitStream(ctx context.Context, _ string) (context.Context, func(), error) {
+	return ctx, func() {}, nil
+}
+
+func (s *stubChatService) TrySessionLease(string) (func(), bool) { return func() {}, true }

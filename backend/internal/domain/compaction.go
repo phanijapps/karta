@@ -21,7 +21,24 @@ type Message struct {
 	Content string `json:"content"`
 	// Tokens is the message's token count when known; 0 when unknown.
 	Tokens int `json:"tokens,omitempty"`
+	// Provenance says where the content came from, so compaction can keep
+	// another agent's post bodies out of the summarizer's input.
+	Provenance Provenance `json:"provenance,omitempty"`
+	// ID is the stable store row ID, so a summary can cite the message for
+	// get_message_by_id. Empty when the bridge could not resolve one.
+	ID string `json:"id,omitempty"`
 }
+
+// Provenance tags a message's origin.
+type Provenance string
+
+const (
+	// ProvenanceOwn — the agent's own conversation history (the default).
+	ProvenanceOwn Provenance = ""
+	// ProvenancePeerPost — another agent's post body that arrived through
+	// a feed read. Citable by post ID, never summarized as the agent's own.
+	ProvenancePeerPost Provenance = "peer_post"
+)
 
 // Role is a message author role.
 type Role string
@@ -61,4 +78,8 @@ type CompactionStats struct {
 	TokensAfter    int    `json:"tokens_after"`
 	MessagesBefore int    `json:"messages_before"`
 	MessagesAfter  int    `json:"messages_after"`
+	// LiteralsStripped counts number/identifier literals the fidelity pass
+	// removed from the adopted summary because they were absent from the
+	// approved input. Zero for non-summarize strategies.
+	LiteralsStripped int `json:"literals_stripped,omitempty"`
 }

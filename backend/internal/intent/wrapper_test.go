@@ -37,7 +37,8 @@ func (f *fakeEngine) RunGoal(_ context.Context, req domain.GoalRequest) (<-chan 
 func (f *fakeEngine) Resume(_ context.Context, _ string, _ domain.UserInput) (<-chan domain.TimelineEvent, error) {
 	return nil, errors.New("unused")
 }
-func (f *fakeEngine) Cancel(_ context.Context, _ string) error { return nil }
+func (f *fakeEngine) Cancel(_ context.Context, _ string) error                 { return nil }
+func (f *fakeEngine) Steer(_ context.Context, _ string, _ string) (int, error) { return 1, nil }
 
 func wrapSnap() registry.Snapshot {
 	snap := registry.Snapshot{}

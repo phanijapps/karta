@@ -196,3 +196,22 @@ func TestSeededPersonaComposes(t *testing.T) {
 		}
 	}
 }
+
+// TestComposeAppendsMethodForEveryRoot: the working method is a must-have
+// fragment — present for the root whenever the registry carries it,
+// after every configured section, and never duplicated.
+func TestComposeAppendsMethodForEveryRoot(t *testing.T) {
+	snap := snapWith(map[string]string{"role": "You are Karta.", "method": "## Method\n\nCompose programs over tools."})
+	got, err := Compose(config.SystemPromptConfig{Role: "role"}, snap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(got, "## Method") != 1 || !strings.HasSuffix(strings.TrimSpace(got), "Compose programs over tools.") {
+		t.Fatalf("method must appear exactly once, last:\n%s", got)
+	}
+	// A registry without it still composes (unit snapshots).
+	bare := snapWith(map[string]string{"role": "You are Karta."})
+	if got2, err := Compose(config.SystemPromptConfig{Role: "role"}, bare); err != nil || strings.Contains(got2, "## Method") {
+		t.Fatalf("bare registry must skip the method: %v %q", err, got2)
+	}
+}

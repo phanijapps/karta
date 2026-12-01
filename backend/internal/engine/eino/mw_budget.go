@@ -51,8 +51,11 @@ func (m *budgetMW) BeforeModelRewriteState(ctx context.Context, state *adk.ChatM
 	// when a stuck run dies.
 	if !m.st.suppress {
 		if nudge := t.Nudge(step, m.st.soft, m.st.hard); nudge != "" {
-			m.st.nudgeAt = len(state.Messages)
-			state.Messages = append(state.Messages, schema.UserMessage(nudge))
+			// Identity, not index: reclaimMW may shorten state.Messages
+			// between here and AfterModel, which would make a positional
+			// index remove the wrong user message.
+			m.st.nudgeMsg = schema.UserMessage(nudge)
+			state.Messages = append(state.Messages, m.st.nudgeMsg)
 		}
 	}
 	if m.refresh != nil {
@@ -69,10 +72,15 @@ func removeMessage(state *adk.ChatModelAgentState, i int) {
 }
 
 func (m *budgetMW) AfterModelRewriteState(ctx context.Context, state *adk.ChatModelAgentState, _ *adk.ModelContext) (context.Context, *adk.ChatModelAgentState, error) {
-	if i := m.st.nudgeAt; i >= 0 && i < len(state.Messages) && state.Messages[i].Role == schema.User {
-		removeMessage(state, i)
+	if n := m.st.nudgeMsg; n != nil {
+		for i, msg := range state.Messages {
+			if msg == n { // identity: a user may type the same words
+				removeMessage(state, i)
+				break
+			}
+		}
+		m.st.nudgeMsg = nil
 	}
-	m.st.nudgeAt = -1
 	// The require_tool_use nudge rides ONE model call on a root run (the
 	// legacy loop re-reads durable rows every step and never persisted
 	// it). Matched by content — the state carries the instruction prefix,

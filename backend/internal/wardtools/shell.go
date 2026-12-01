@@ -22,7 +22,18 @@ import (
 const (
 	shellDefaultTimeout = 120 * time.Second
 	shellMaxTimeout     = 300 * time.Second
-	shellOutputCap      = 256 << 10 // 256KB combined stdout+stderr
+	// shellCaptureCap bounds what the process may write into memory
+	// before the tool stops buffering (a runaway cannot exhaust RAM).
+	shellCaptureCap = 8 << 20 // 8MB combined stdout+stderr
+	// Presentation limits for what the MODEL sees (Pi's two limits plus
+	// Hermes's per-line cap; whichever is hit first wins). The full text
+	// is persisted to the ward when any of them truncates.
+	shellShowBytes = 50 << 10 // 50KB
+	shellShowLines = 2000
+	shellShowLine  = 2000 // one very long line (minified JSON, PDF text) is cut, not just the total
+	shellHeadShare = 0.4  // of the shown budget: head (context) + tail (result, errors)
+	// shellLogDir is where truncated output lands, inside the ward.
+	shellLogDir = "data/shell"
 )
 
 // shellEnvAllow is the environment a ward command sees (everything
@@ -42,7 +53,9 @@ func (t ShellTool) Def() Def {
 		Name: "shell",
 		Description: "Run a bash command INSIDE the active ward (its directory is the working directory for the whole command). " +
 			"Use it to execute the ward's apps/ scripts, install deps, transform data, and generate reports/. " +
-			"Env is scrubbed; combined output caps at 256KB; default timeout 120s (max 300). " +
+			"Output is summarized for you (50KB / 2000 lines / 2000 chars per line; head and tail kept) and the FULL output is saved to data/shell/ when cut — read that file by range if you need more. " +
+			"Never pipe through head/tail just to shorten output; the tool already does that and keeps the whole text. " +
+			"Env is scrubbed; default timeout 120s (max 300). " +
 			"Requires an active ward — enter one with ward_use first.",
 		ParamsJSON: `{"type":"object","properties":{
 			"command":{"type":"string","description":"the bash command (runs with the ward root as cwd; prefer relative paths)"},
@@ -120,16 +133,26 @@ func (t ShellTool) Exec(ctx context.Context, args string) Result {
 	setupGroupKill(cmd)
 	cmd.WaitDelay = 2 * time.Second
 
-	lw := &limitWriter{remaining: shellOutputCap}
+	lw := &limitWriter{remaining: shellCaptureCap}
 	cmd.Stdout, cmd.Stderr = lw, lw
 	start := time.Now()
 	err := cmd.Run()
-	out := lw.buf.String()
+	full := lw.buf.String()
+	if lw.truncated {
+		full += "\n[capture stopped at 8MB; the process output beyond this was not buffered]"
+	}
+	shown, summary := summarizeShellOutput(full)
 	var b strings.Builder
 	fmt.Fprintf(&b, "$ %s\n", command)
-	b.WriteString(out)
-	if lw.truncated {
-		b.WriteString("\n[output truncated at 256KB]")
+	b.WriteString(shown)
+	if summary != "" {
+		// Something was omitted: persist the whole text in the ward so the
+		// model can read it back by range (and so nothing it ran is lost).
+		if path, perr := persistShellOutput(view.Dir, full); perr != nil {
+			fmt.Fprintf(&b, "\n[%s; full output could not be saved: %v]", summary, perr)
+		} else {
+			fmt.Fprintf(&b, "\n[%s; full output saved to %s]", summary, path)
+		}
 	}
 	if runCtx.Err() == context.DeadlineExceeded {
 		fmt.Fprintf(&b, "\n[timeout after %s]", timeout)
@@ -137,5 +160,5 @@ func (t ShellTool) Exec(ctx context.Context, args string) Result {
 		fmt.Fprintf(&b, "\n[exit: %s]", err)
 	}
 	fmt.Fprintf(&b, "\n[%s in %s]", time.Since(start).Round(time.Millisecond), view.Name)
-	return Result{Output: b.String()}
+	return Result{Output: b.String(), Failed: err != nil || runCtx.Err() != nil}
 }

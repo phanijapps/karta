@@ -1,6 +1,8 @@
 package eino
 
 import (
+	"sync/atomic"
+
 	"zbot/backend/internal/domain"
 	"zbot/backend/internal/providers"
 	"zbot/backend/internal/wardtools"
@@ -17,15 +19,19 @@ type runInput struct {
 	maxSteps                     int // per-run bound (clamped to MaxSteps; 0 = default)
 
 	// Delegation wiring: agent-shaped runs and children.
-	systemPrompt string   // resolved system prompt (agent body or default)
-	toolAllow    []string // agent allowlist (nil = all tools)
-	agentName    string   // "" for root default wiring
-	depth        int      // 0 = root
-	grant        int      // may delegate while depth < grant (agent max_depth; root = cap)
-	isChild      bool     // children surface steps as delegation events
+	systemPrompt string      // resolved system prompt (agent body or default)
+	toolAllow    []string    // agent allowlist (nil = all tools)
+	agentName    string      // "" for root default wiring
+	depth        int         // 0 = root
+	grant        int         // may delegate while depth < grant (agent max_depth; root = cap)
+	isChild      bool        // children surface steps as delegation events
+	ids          *messageIDs // model message → store row ID for compaction citations
 	// requireToolUse (the agent's declaration): a first answer without
 	// tool calls is nudged once before it is accepted.
 	requireToolUse bool
+	toolEvidence   *atomic.Bool     // non-nil for a delegate with required tool work
+	modelInvoked   *atomic.Bool     // non-nil for a delegated run
+	wardWrites     *delegatedWrites // writes attributable to this execution only
 	// reasoningEffort (the agent's declaration, D5) rides every model call
 	// of this run on the ADK path ("" = the provider's default).
 	reasoningEffort string

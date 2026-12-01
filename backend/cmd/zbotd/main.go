@@ -5,8 +5,8 @@
 package main
 
 import (
+	"github.com/google/uuid"
 	"path/filepath"
-	"strings"
 
 	"context"
 	"errors"
@@ -26,7 +26,6 @@ import (
 	einoengine "zbot/backend/internal/engine/eino"
 
 	"zbot/backend/internal/chat"
-	"zbot/backend/internal/compaction"
 	"zbot/backend/internal/config"
 	"zbot/backend/internal/eventbus"
 	"zbot/backend/internal/hooks"
@@ -131,6 +130,14 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 		return fmt.Errorf("store: %w", err)
 	}
 	defer func() { _ = db.Close() }()
+	// Stamp this daemon lifetime, then close any run still marked running
+	// from a PREVIOUS lifetime: its process is gone and will never write a
+	// terminal status (a restart mid-call orphans it). Own-lifetime runs
+	// are untouched — the stamp is what tells them apart.
+	zbotstore.SetDaemonID(zbotstore.DaemonID(uuid.NewString()))
+	if _, err := db.SweepOrphans("interrupted: the daemon restarted while this run was in flight"); err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
 
 	bus := eventbus.New()
 
@@ -254,9 +261,14 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 	// by bytes (head + ranged re-read), in-run summarization for roots and
 	// children at the compaction threshold, the optional cheap summarizer
 	// (D4), skills on demand (D3). The reasoning effort (D5) is per agent.
+	catalog := restoreCatalog(db)
+	budget := modelInputBudget(provStore, catalog)
 	eng.SetRunOptions(einoengine.RunOptions{
-		ToolResultCap:     cfg.Compaction.ToolResultCap,
-		SummarizeAt:       cfg.Compaction.MaxContextTokens - cfg.Compaction.ReserveOutputTokens,
+		InputBudget:   budget,
+		ToolResultCap: cfg.Compaction.ToolResultCap,
+		// No SummarizeAt from config: the reclaim target is derived from the
+		// resolved budget (75% of it) so one number drives compaction and the
+		// send guard alike.
 		ProgressiveSkills: cfg.Skills.Injection == config.SkillsProgressive,
 	})
 	// In-run compaction: the kernel policy (internal/compaction behind
@@ -267,14 +279,8 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 	eng.SetHookRunner(hookRunner)
 	// The policy's own Hooks stays nil: the engine's compaction bridge raises
 	// PreCompact through runHook so the decision is emitted with attribution.
-	compactor := &compaction.Service{Summarizer: compaction.LLMSummarizer{Completer: llmCaller{provStore, providers.NewChatClient()}}}
-	if cfg.Compaction.Summarizer != "" {
-		p, m, _ := strings.Cut(cfg.Compaction.Summarizer, "/") // syntax validated at load
-		compactor.DefaultModel = &compaction.ModelRef{Provider: p, Model: m}
-	}
-	eng.SetCompactorFactory(func(providerName, modelID string) domain.Compactor {
-		return compactor.For(compaction.ModelRef{Provider: providerName, Model: modelID})
-	})
+	eng.SetCompactorFactory(wireCompactor(provStore, budget, paths, cfg.Compaction.Summarizer))
+	wireSessionState(eng, db)
 
 	// Resource index: registry snapshot + probed MCP tools → alaya
 	// reserved kinds; reconciled on boot (the coalescing worker's
@@ -284,9 +290,6 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 		Host: domain.AlayaHostContext{Source: domain.SourceDistiller, AgentID: "resource-index"},
 	}
 
-	// Model catalog: warm from the store, persist every refresh — before
-	// the intent middleware, whose limits seam reads it.
-	catalog := restoreCatalog(db)
 	runEngine := wireIntentMiddleware(intentDeps{
 		cfg: cfg, reg: reg, db: db, bus: bus, eng: eng, provStore: provStore, catalog: catalog,
 		wardVault: wardVault, alaya: alayaSys, resIndex: resIndex, composePersona: composePersona,
@@ -316,6 +319,7 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 	// the WRAPPED engine, so scheduled root goals get the middleware
 	// like every other goal run.
 	sched := scheduler.New(reg, runEngine, bus, func() string { return fmt.Sprintf("evt-sched-%d", time.Now().UnixNano()) }, nil, filepath.Join(paths.DataDir, "scheduler-state.json"))
+	sched.SetRunAdmission(chatSvc.TrySessionLease)
 	daemonSrv := server.New(provStore, providers.NewClient(), catalog, chatSvc, runEngine, bus, db, reg, mcpclient.GoSDKProber{}, sched, wardVault, version)
 	// health's memory.embeddings (memory-recall-embeddings D-E1).
 	daemonSrv.SetMemoryStatus(memoryStatusProvider(alayaSys, embedStatus))

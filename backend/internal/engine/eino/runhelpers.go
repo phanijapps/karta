@@ -61,25 +61,44 @@ func usageOrNull(rm *schema.ResponseMeta, prompt bool) sql.NullInt64 {
 // under the call's execution, attributed), publishes it, streams it (a
 // child's call surfaces as a delegation event in the parent's stream),
 // and appends the transcript's tool row.
-func (a *Adapter) emitToolCall(ctx context.Context, events chan domain.TimelineEvent, in runInput, tc schema.ToolCall, content string) {
-	toolEvt := domain.TimelineEvent{
-		ID: a.idGen(), SessionID: in.sessionID, ExecutionID: in.execID, Kind: domain.EventToolCall,
-		Text:     tc.Function.Name, // the name rides Text too: every SSE consumer (UI work stream, /v1 frames) renders it
-		Agent:    in.agent(),
-		ToolCall: &domain.ToolCallPayload{Tool: tc.Function.Name, Output: content},
-	}
-	// ONE identity per event: the durable row and the published/streamed
-	// event share the ID (engine-adk-spine; the row used to mint its own,
-	// which made an SSE tool_call uncorrelatable with the stored event).
-	payload, _ := json.Marshal(map[string]any{"tool": tc.Function.Name, "output": content, "agent": in.agent()})
-	_ = a.st.AppendEvent(store.Event{
-		ID: toolEvt.ID, SessionID: in.sessionID, ExecutionID: in.execID,
-		Kind: "tool_call", Payload: string(payload),
+// emitToolCall records the transcript's tool row (the AUDIT: the real
+// output, always) and mints the event ID the live frame and the durable
+// timeline row will share. It does NOT publish or write the timeline row:
+// executeTool does both AFTER PostToolUse, with the model-facing text, so a
+// hook-denied result never reaches a subscriber or a replay raw (review
+// P1). localOnly marks a delegation result whose body stays local.
+func (a *Adapter) emitToolCall(ctx context.Context, events chan domain.TimelineEvent, in runInput, tc schema.ToolCall, content string, localOnly, publish bool) string {
+	row, err := a.st.Append(store.Message{
+		ID: fmt.Sprintf("msg-tool-%d-%d", time.Now().UnixNano(), nextID()), SessionID: in.sessionID,
+		ExecutionID: in.execID, Role: "tool", Agent: in.agent(), Content: content,
+		ToolCallID: tc.ID, ToolName: tc.Function.Name,
 	})
+	if err != nil {
+		return ""
+	}
+	visible := content
+	if localOnly {
+		visible = "Delegation result saved locally"
+	}
+	if publish {
+		a.recordAndPublishToolCall(ctx, events, in, row.ID, tc, visible)
+	}
+	return row.ID
+}
+
+// recordAndPublishToolCall writes the durable timeline row and streams the
+// live frame under ONE id, carrying `visible` — never the raw output.
+func (a *Adapter) recordAndPublishToolCall(ctx context.Context, events chan domain.TimelineEvent, in runInput, id string, tc schema.ToolCall, visible string) {
+	name := tc.Function.Name
+	toolEvt := domain.TimelineEvent{ID: id, SessionID: in.sessionID, ExecutionID: in.execID, Kind: domain.EventToolCall, Text: name, Agent: in.agent(),
+		ToolCall: &domain.ToolCallPayload{Tool: name, Output: visible}}
+	payload, _ := json.Marshal(map[string]any{"tool": name, "output": visible, "agent": in.agent()})
+	_ = a.st.AppendEvent(store.Event{ID: id, SessionID: in.sessionID, ExecutionID: in.execID, Kind: "tool_call", Payload: string(payload)})
 	if in.isChild {
-		// Child tool calls surface as delegation events (the durable row
-		// keeps "tool_call" under the child's execution).
 		toolEvt.Kind = domain.EventDelegation
+	}
+	if in.ids != nil {
+		in.ids.recordResult(tc.ID, id) // compaction cites this row by call ID
 	}
 	if a.bus != nil {
 		_ = a.bus.Publish(context.Background(), toolEvt) // ctx-ok: F-15
@@ -88,18 +107,13 @@ func (a *Adapter) emitToolCall(ctx context.Context, events chan domain.TimelineE
 	case events <- toolEvt:
 	case <-ctx.Done():
 	}
-	_, _ = a.st.Append(store.Message{
-		ID: fmt.Sprintf("msg-tool-%d-%d", time.Now().UnixNano(), nextID()), SessionID: in.sessionID,
-		ExecutionID: in.execID, Role: "tool", Agent: in.agent(), Content: content,
-		ToolCallID: tc.ID, ToolName: tc.Function.Name,
-	})
 }
 
 // offeredTools assembles this run's EXECUTABLE inventory (the offered
 // set is also the execution inventory — an allowlist binds execution,
 // not just the menu): the builtin provider through the agent allowlist,
 // the ward plane, the depth-granted delegate tool and the live MCP
-// plane (root AND children share it; the allowlist bounds all of it).
+// plane (the composed ancestor and agent allowlist bounds work tools).
 // `tools: []` is an EXPLICIT no-tools inventory — but delegation is
 // governed by the DEPTH grant, not the allowlist: an orchestrator with
 // tools:[] still delegates.

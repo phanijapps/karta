@@ -389,3 +389,53 @@ func TestAutoTitleIfUntitled(t *testing.T) {
 		t.Fatalf("title: %q", sess.Title)
 	}
 }
+
+// TestEnsureSessionReopensCompletedRootOnContinuation is the regression for
+// the 2026-12-01 follow-up turn that ran under a "completed" root: the roster
+// said run=null and the UI showed nothing live while a child was working.
+// A second EnsureSession on a finished session must reopen the root row.
+func TestEnsureSessionReopensCompletedRootOnContinuation(t *testing.T) {
+	s := openMem(t)
+	root, err := s.EnsureSession("sess-cont", "research")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The first turn finishes: completed + finished_at + an error cleared.
+	if _, err := s.DB().Exec(`UPDATE executions SET status='completed', finished_at=?, error=NULL WHERE id=?`, "2026-12-01T17:38:15Z", root); err != nil {
+		t.Fatal(err)
+	}
+	if got := readStatus(t, s, root); got != "completed" {
+		t.Fatalf("precondition: want completed, got %s", got)
+	}
+	// The follow-up turn re-ensures the SAME session.
+	root2, err := s.EnsureSession("sess-cont", "research")
+	if err != nil || root2 != root {
+		t.Fatalf("continuation must reuse the root id: %v %q", err, root2)
+	}
+	if got := readStatus(t, s, root); got != "running" {
+		t.Fatalf("continuation must reopen the root: status=%s", got)
+	}
+	var finished, execErr sql.NullString
+	if err := s.DB().QueryRow(`SELECT finished_at, error FROM executions WHERE id=?`, root).Scan(&finished, &execErr); err != nil {
+		t.Fatal(err)
+	}
+	if finished.Valid || execErr.Valid {
+		t.Fatalf("reopen must clear finished_at/error: %v %v", finished, execErr)
+	}
+	// Idempotent within one turn: re-ensuring while already running changes nothing.
+	if _, err := s.EnsureSession("sess-cont", "research"); err != nil {
+		t.Fatal(err)
+	}
+	if readStatus(t, s, root) != "running" {
+		t.Fatal("re-ensure while running must keep it running")
+	}
+}
+
+func readStatus(t *testing.T, s *Store, id string) string {
+	t.Helper()
+	var st string
+	if err := s.DB().QueryRow(`SELECT status FROM executions WHERE id=?`, id).Scan(&st); err != nil {
+		t.Fatal(err)
+	}
+	return st
+}

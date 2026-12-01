@@ -52,6 +52,18 @@ const (
 	// EventWardCreated — a session instantiated a new ward from an
 	// archetype and entered it.
 	EventWardCreated TimelineEventKind = "ward_created"
+
+	// EventPostCreated — an agent wrote to its own feed. Session-state
+	// events carry post ID, feed and actor only, never a private body.
+	EventPostCreated TimelineEventKind = "post_created"
+	// EventFollowGranted — a feed's owner admitted a follower.
+	EventFollowGranted TimelineEventKind = "follow_granted"
+	// EventPostReposted — a post was promoted into the shared feed.
+	EventPostReposted TimelineEventKind = "post_reposted"
+	// EventPostPinned — the orchestrator pinned a shared post.
+	EventPostPinned TimelineEventKind = "post_pinned"
+	// EventPostClosed — the orchestrator closed a shared post.
+	EventPostClosed TimelineEventKind = "post_closed"
 	// EventChatDelta — a VOLATILE streamed chat fragment (reasoning or
 	// content) during a send; ephemeral typing notification, never
 	// persisted to the timeline (the persisted rows are the truth).
@@ -82,6 +94,9 @@ type TimelineEvent struct {
 	Delegation *DelegationPayload `json:"delegation,omitempty"`
 	Hook       *HookDecision      `json:"hook,omitempty"`
 	Compaction *CompactionStats   `json:"compaction,omitempty"`
+	// SessionState carries metadata for the post_*/follow_granted kinds:
+	// post ID, feed, actor and cited post — never a private feed's body.
+	SessionState *SessionStatePayload `json:"session_state,omitempty"`
 	// AlayaToolInvoked carries one alaya tool invocation's observability
 	// record (tool, outcome, affected ids, host provenance).
 	AlayaToolInvoked *AlayaToolInvokedPayload `json:"alaya_tool_invoked,omitempty"`
@@ -163,6 +178,16 @@ type WardEventPayload struct {
 	Digest    string `json:"digest,omitempty"`
 }
 
+// SessionStatePayload is the metadata for a session-state mutation. Bodies
+// never travel in events; a private feed's content is readable only through
+// the feed's visibility rules.
+type SessionStatePayload struct {
+	PostID string `json:"post_id"`
+	Feed   string `json:"feed"`
+	Actor  string `json:"actor"`
+	Ref    string `json:"ref,omitempty"`
+}
+
 // IntentAnalysisStatus is the analysis outcome.
 type IntentAnalysisStatus string
 
@@ -203,11 +228,12 @@ type DelegationPayload struct {
 	Task           string `json:"task"`
 	// ExecutionID, tokens, duration and status ride the completed
 	// event (the started one carries the execution id only).
-	ExecutionID string `json:"execution_id,omitempty"`
-	TokensIn    int64  `json:"tokens_in,omitempty"`
-	TokensOut   int64  `json:"tokens_out,omitempty"`
-	DurationMS  int64  `json:"duration_ms,omitempty"`
-	Status      string `json:"status,omitempty"`
+	ExecutionID string             `json:"execution_id,omitempty"`
+	TokensIn    int64              `json:"tokens_in,omitempty"`
+	TokensOut   int64              `json:"tokens_out,omitempty"`
+	DurationMS  int64              `json:"duration_ms,omitempty"`
+	Status      string             `json:"status,omitempty"`
+	Handoff     *DelegationHandoff `json:"handoff,omitempty"`
 }
 
 // AgentRoot names the root run's acting agent on rows and events.

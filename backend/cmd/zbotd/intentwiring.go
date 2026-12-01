@@ -10,9 +10,11 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log"
 
 	"zbot/backend/alaya"
+	"zbot/backend/internal/compaction"
 	"zbot/backend/internal/config"
 	"zbot/backend/internal/domain"
 	einoengine "zbot/backend/internal/engine/eino"
@@ -191,4 +193,25 @@ func wireIntentMiddleware(d intentDeps) domain.AgentEngine {
 	},
 	)
 	return runEngine
+}
+
+// CompleteCapped implements compaction.CappedCompleter: a completion with a
+// hard generation cap whose stop reason is reported, so the compaction
+// policy can refuse a summary that was cut off at the cap.
+func (l llmCaller) CompleteCapped(ctx context.Context, provider, model, system, user string, maxTokens int) (string, compaction.StopReason, error) {
+	s, _, reason, err := l.completeReportingStop(ctx, provider, model, system, user, map[string]any{"max_tokens": maxTokens})
+	return s, reason, err
+}
+
+func (l llmCaller) completeReportingStop(ctx context.Context, provider, model, system, user string, extra map[string]any) (string, intent.Usage, compaction.StopReason, error) {
+	p, token, err := l.store.ResolvedLookup(ctx, provider)
+	if err != nil {
+		return "", intent.Usage{}, "", fmt.Errorf("resolve provider %s: %w", provider, err)
+	}
+	messages := []providers.ChatMessage{{Role: "system", Content: system}, {Role: "user", Content: user}}
+	resp, err := l.client.ChatCompletionWithBody(ctx, p, model, token, messages, nil, extra)
+	if err != nil {
+		return "", intent.Usage{}, "", err
+	}
+	return resp.Message.Content, intent.Usage{PromptTokens: resp.Usage.PromptTokens, CompletionTokens: resp.Usage.CompletionTokens}, compaction.ClassifyStop(resp.FinishReason), nil
 }

@@ -1,7 +1,6 @@
 package server
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -159,15 +158,16 @@ func (s *Server) StreamChatMessage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if s.chat.SessionBusy(sessionID) {
-		writeError(w, http.StatusConflict, "session_busy", "a research run is already live in this session — extend it with continue instead")
-		return
-	}
 	flusher, ok := w.(http.Flusher)
 	if !ok {
 		writeError(w, http.StatusInternalServerError, "internal", "streaming not supported")
 		return
 	}
+	runCtx, release, admitted := s.admitChatStream(w, r, sessionID)
+	if !admitted {
+		return
+	}
+	defer release()
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Connection", "keep-alive")
@@ -178,10 +178,6 @@ func (s *Server) StreamChatMessage(w http.ResponseWriter, r *http.Request) {
 	sw := newStreamWriter(w, flusher)
 	defer sw.close()
 
-	// A disconnecting client must not kill the exchange: the run continues
-	// under its own context, durable events serve every other client, and
-	// writes to the dead connection fail their deadline and drop.
-	runCtx := context.WithoutCancel(r.Context())
 	// The SERVICE routes by the session's type: chat sessions stream
 	// deltas; research sessions complete as units (the engine pipeline
 	// is not a token stream — the delta callback never fires).

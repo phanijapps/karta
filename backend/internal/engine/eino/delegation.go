@@ -13,15 +13,16 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/cloudwego/eino/schema"
 
 	"zbot/backend/internal/domain"
+	"zbot/backend/internal/providers"
 	"zbot/backend/internal/registry"
 	"zbot/backend/internal/store"
 	"zbot/backend/internal/tools"
-	"zbot/backend/internal/wardtools"
 )
 
 // agentList names configured agents (error guidance).
@@ -218,11 +219,14 @@ func (d delegateTool) Exec(_ context.Context, argsJSON string) tools.Result {
 		sessionID: d.parent.sessionID, goal: args.Task,
 		providerName: d.parent.providerName, modelID: d.parent.modelID,
 		token: d.parent.token, prov: d.parent.prov,
-		systemPrompt: spec.SystemPrompt, toolAllow: spec.Tools,
+		systemPrompt: spec.SystemPrompt, toolAllow: narrowToolAllowlist(d.parent.toolAllow, spec.Tools),
 		agentName: spec.Name, depth: d.parent.depth + 1,
 		grant: spec.MaxDepth, isChild: true, requireToolUse: spec.RequireToolUse,
 		reasoningEffort: spec.ReasoningEffort, skills: d.parent.skills,
 		wardHost: d.parent.wardHost, // read-only inheritance: children act inside the ward (file tools), structural stays root-only
+	}
+	if prompt := strings.TrimSpace(d.snap.Prompts["delegation-handoff"].Raw); prompt != "" {
+		child.systemPrompt = strings.TrimSpace(child.systemPrompt + "\n\n" + prompt)
 	}
 	// A hosted child executes as the ward's agent too: the same
 	// ## Active Ward section the root composes joins its prompt (the
@@ -230,16 +234,12 @@ func (d delegateTool) Exec(_ context.Context, argsJSON string) tools.Result {
 	if section := activeWardSection(child); section != "" {
 		child.systemPrompt = strings.TrimSpace(child.systemPrompt + "\n\n" + section)
 	}
-	if spec.Model != "" {
-		p, m, found := strings.Cut(spec.Model, "/")
-		if !found || p == "" || m == "" {
-			return tools.Result{Err: fmt.Errorf("delegate_agent: agent %q: %w %q", args.Agent, ErrInvalidAgentModel, spec.Model)}
-		}
-		prov, token, err := d.adapter.provStore.ResolvedLookup(d.ctx, p)
-		if err != nil {
-			return tools.Result{Err: fmt.Errorf("delegate_agent: agent %q model %q: %w", args.Agent, spec.Model, err)}
-		}
-		child.providerName, child.modelID, child.token, child.prov = p, m, token, prov
+	// The working method is a MUST-HAVE fragment for every agent (operator
+	// decision 2026-12-01): compose programs over tools, batch independent
+	// lookups, keep tool output small. Absent from the registry only in
+	// tests that build a bare snapshot.
+	if method := strings.TrimSpace(d.snap.Prompts["method"].Raw); method != "" {
+		child.systemPrompt = strings.TrimSpace(child.systemPrompt + "\n\n" + method)
 	}
 	childExec, err := d.adapter.st.CreateChildExecution(d.parent.sessionID, d.parent.execID, spec.Name)
 	if err != nil {
@@ -252,7 +252,21 @@ func (d delegateTool) Exec(_ context.Context, argsJSON string) tools.Result {
 	d.adapter.emitDelegation(d.ctx, d.events, d.parent, domain.EventDelegationStarted,
 		&domain.DelegationPayload{ChildAgent: spec.Name, Task: args.Task, ExecutionID: childExec},
 		fmt.Sprintf("Delegated to %s: %s", spec.Name, firstLine(args.Task)))
-	answer, err := d.adapter.runChild(d.ctx, d.events, child)
+	if child.requireToolUse {
+		if d.ctx.Err() == nil && !d.hasRequiredWorkTool(child) {
+			return d.refuseRequiredWork(child, args.Task)
+		}
+		child.toolEvidence = new(atomic.Bool)
+	}
+	child.modelInvoked = new(atomic.Bool)
+	child.wardWrites = new(delegatedWrites)
+	var answer string
+	err = d.resolveChildModel(&child, spec.Model)
+	if err != nil {
+		d.adapter.finishRun(d.ctx, d.events, child, "failed", err.Error(), 0, 0)
+	} else {
+		answer, err = d.adapter.runChild(d.ctx, d.events, child)
+	}
 	// The stored terminal status wins (a cancelled child reads
 	// "cancelled"); "failed" only when no reliable status exists.
 	tokensIn, tokensOut, status, uerr := d.adapter.st.ExecutionUsage(childExec)
@@ -264,24 +278,63 @@ func (d delegateTool) Exec(_ context.Context, argsJSON string) tools.Result {
 	// report; the decision is attributed to the child.
 	stop := d.adapter.runHook(d.ctx, d.events, child, domain.HookEvent{Event: domain.HookSubagentStop, SessionID: d.parent.sessionID,
 		Payload: map[string]any{"agent": spec.Name, "status": status, "execution_id": childExec}})
-	advisory := stop.Action != domain.HookAllow && stop.Reason != ""
-	if advisory {
-		answer += "\n\nHook — " + stop.Reason // the reason already names its hooks
+	answer, draft := parseChildDraft(answer)
+	artifacts, receipts := handoffArtifacts(child, args.Task, draft)
+	outcome, summary := childOutcome(status, child), draft.Summary
+	if status == "completed" && strings.TrimSpace(answer) == "" {
+		if hasRequestedWrite(args.Task, artifacts) {
+			summary = "No written response; a requested ward file was written."
+		} else {
+			outcome, summary = "FAILED", "No visible response or verified requested deliverable."
+		}
 	}
-	done := &domain.DelegationPayload{ChildAgent: spec.Name, Task: args.Task, ExecutionID: childExec,
+	meta := &tools.DelegationResult{BodyBytes: len(answer), Status: status, Outcome: outcome,
+		Receipts: receipts, Summary: summary, Model: observedChildModel(child), NextSteps: draft.NextSteps, Artifacts: artifacts}
+	if stop.Action != domain.HookAllow && stop.Reason != "" {
+		meta.Advisory = "\n\nHook — " + stop.Reason // the reason already names its hooks
+	}
+	meta.Completion = &domain.DelegationPayload{ChildAgent: spec.Name, Task: args.Task, ExecutionID: childExec,
 		TokensIn: tokensIn, TokensOut: tokensOut, DurationMS: time.Since(started).Milliseconds(), Status: status}
-	d.adapter.emitDelegation(d.ctx, d.events, d.parent, domain.EventDelegationCompleted, done,
-		fmt.Sprintf("%s finished (%s) · %d tokens in / %d out · %d ms", spec.Name, status, tokensIn, tokensOut, done.DurationMS))
 	// The parent resumes: host-level events (a ward transition the root
 	// makes next) must be attributed to the parent again, not the child.
 	d.adapter.setRunAttribution(d.parent.sessionID, d.parent)
 	if err != nil {
-		if advisory { // a failed child's advisory still reaches the parent
-			return tools.Result{Err: fmt.Errorf("delegate_agent: %s: %w (hook — %s)", args.Agent, err, stop.Reason)}
+		failure := fmt.Errorf("delegate_agent: %s: %w", args.Agent, err)
+		meta.BodyBytes = len("error: " + failure.Error())
+		// A child that failed because the PROVIDER REFUSED its request (an
+		// OpenAI-style 400: bad parameters, or a content-safety refusal) is
+		// not a transient fault. Say so in the advisory so the parent
+		// rephrases or re-scopes the brief instead of re-delegating the
+		// identical text — which the provider will refuse again.
+		var rejected *providers.Failure
+		if errors.As(err, &rejected) && rejected.Reason == providers.ReasonRejected {
+			note := "The model provider refused the subagent's request (HTTP 400). This is not a transient error: do not re-send the same brief. Rephrase or narrow the task, split it into smaller neutral sub-questions, or do this part yourself."
+			if meta.Advisory != "" {
+				note = meta.Advisory + "\n\n" + note
+			}
+			meta.Advisory = note
+		} else if meta.Advisory != "" {
+			meta.Advisory = " (hook — " + stop.Reason + ")"
 		}
-		return tools.Result{Err: fmt.Errorf("delegate_agent: %s: %w", args.Agent, err)}
+		return tools.Result{Err: failure, Delegation: meta}
 	}
-	return tools.Result{Output: answer + deliverableReceipts(d.parent, args.Task)}
+	return tools.Result{Output: answer, Delegation: meta}
+}
+
+func (d delegateTool) resolveChildModel(child *runInput, override string) error {
+	if override == "" {
+		return nil
+	}
+	provider, model, ok := strings.Cut(override, "/")
+	if !ok || provider == "" || model == "" {
+		return fmt.Errorf("agent %q: %w %q", child.agent(), ErrInvalidAgentModel, override)
+	}
+	prov, token, err := d.adapter.provStore.ResolvedLookup(d.ctx, provider)
+	if err != nil {
+		return fmt.Errorf("agent %q model %q: %w", child.agent(), override, err)
+	}
+	child.providerName, child.modelID, child.token, child.prov = provider, model, token, prov
+	return nil
 }
 
 // deliverablePathPattern matches the shape a task's OUTPUT section
@@ -292,36 +345,6 @@ var deliverablePathPattern = regexp.MustCompile(`\b([A-Za-z0-9_.-]+(?:/[A-Za-z0-
 
 // urlPattern removes URLs from the task text before receipt matching.
 var urlPattern = regexp.MustCompile(`(?:https?|ftp)://\S+`)
-
-// deliverableReceipts appends host-verified lines for every path the
-// task named: present inside the active ward (✓) or not (✗) — so the
-// root reads the truth next to the child's claims instead of spending
-// steps on it. An EXISTENCE check at fold-back, not proof the child
-// created the file (a task-named input that already exists reads ✓).
-// Only inside a hosted ward; nothing to check otherwise.
-func deliverableReceipts(parent runInput, task string) string {
-	if parent.wardHost == nil || parent.wardHost.Active() == nil {
-		return ""
-	}
-	files := wardtools.FileTools{Host: parent.wardHost}
-	seen := map[string]bool{}
-	var lines []string
-	for _, p := range deliverablePathPattern.FindAllString(urlPattern.ReplaceAllString(task, ""), -1) {
-		if seen[p] {
-			continue
-		}
-		seen[p] = true
-		mark := "✗ not on disk"
-		if ok, err := files.Exists(p); err == nil && ok {
-			mark = "✓ on disk"
-		}
-		lines = append(lines, "- "+p+" "+mark)
-	}
-	if len(lines) == 0 {
-		return ""
-	}
-	return "\n\nDeliverables check (host; existence at fold-back, not proof of creation):\n" + strings.Join(lines, "\n")
-}
 
 // firstLine bounds the task text on the started event's line.
 func firstLine(task string) string {
@@ -336,15 +359,50 @@ func firstLine(task string) string {
 	return line
 }
 
+func completionText(done *domain.DelegationPayload) string {
+	return fmt.Sprintf("%s finished (%s) · %d tokens in / %d out · %d ms", done.ChildAgent, done.Status, done.TokensIn, done.TokensOut, done.DurationMS)
+}
+
+// completeDeniedDelegation keeps lifecycle visible without publishing a receipt.
+func (a *Adapter) completeDeniedDelegation(ctx context.Context, events chan domain.TimelineEvent, parent runInput, meta *tools.DelegationResult) {
+	if meta != nil && meta.Completion != nil {
+		a.emitDelegation(ctx, events, parent, domain.EventDelegationCompleted, meta.Completion, completionText(meta.Completion))
+	}
+}
+
+// approveDelegation makes the receipt and its reference durable before either
+// the parent model or the live Timeline can see it.
+func (a *Adapter) approveDelegation(ctx context.Context, events chan domain.TimelineEvent, parent runInput, meta *tools.DelegationResult, handoff domain.DelegationHandoff, id, encoded string) string {
+	readable := handoff.Response.Ref != ""
+	if meta.Completion == nil {
+		return a.rememberDelegation(id, encoded, readable)
+	}
+	done := *meta.Completion
+	done.Handoff = &handoff
+	evt, row := a.delegationEvent(parent, domain.EventDelegationCompleted, &done, completionText(&done))
+	if err := a.st.SaveDelegationHandoff(id, encoded, readable, row); err != nil {
+		return a.rememberDelegation(id, "error: could not persist the delegation handoff", false)
+	}
+	a.streamDelegation(ctx, events, evt)
+	return encoded
+}
+
 // emitDelegation persists, publishes and streams one delegation
 // lifecycle event into the PARENT's stream (attempted-durable-first,
 // the engine's posture). The event's execution is the CHILD's.
 func (a *Adapter) emitDelegation(ctx context.Context, events chan domain.TimelineEvent, parent runInput, kind domain.TimelineEventKind, p *domain.DelegationPayload, text string) {
+	evt, row := a.delegationEvent(parent, kind, p, text)
+	_ = a.st.AppendEvent(row) //nolint:errcheck // attempted-durable-first for lifecycle without approved receipt
+	a.streamDelegation(ctx, events, evt)
+}
+
+func (a *Adapter) delegationEvent(parent runInput, kind domain.TimelineEventKind, p *domain.DelegationPayload, text string) (domain.TimelineEvent, store.Event) {
 	evt := domain.TimelineEvent{ID: a.idGen(), SessionID: parent.sessionID, ExecutionID: p.ExecutionID, Kind: kind, Agent: p.ChildAgent, Text: text, Delegation: p}
 	payload, _ := json.Marshal(map[string]any{"text": text, "agent": p.ChildAgent, "delegation": p})
-	_ = a.st.AppendEvent(store.Event{ //nolint:errcheck // attempted-durable-first (F-15 posture)
-		ID: evt.ID, SessionID: parent.sessionID, ExecutionID: p.ExecutionID, Kind: string(kind), Payload: string(payload),
-	})
+	return evt, store.Event{ID: evt.ID, SessionID: parent.sessionID, ExecutionID: p.ExecutionID, Kind: string(kind), Payload: string(payload)}
+}
+
+func (a *Adapter) streamDelegation(ctx context.Context, events chan domain.TimelineEvent, evt domain.TimelineEvent) {
 	if a.bus != nil {
 		_ = a.bus.Publish(context.Background(), evt) // ctx-ok: F-15 fire-and-forget emit
 	}

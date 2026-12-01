@@ -113,7 +113,7 @@ func (t WriteTool) Exec(ctx context.Context, argsJSON string) Result {
 	if warn := t.F.lintWarning(ctx, args.Path); warn != "" {
 		out += "\nWARNING (layout lint): " + warn
 	}
-	return Result{Output: out}
+	return Result{Output: out, WardWrite: CanonicalPath(args.Path)}
 }
 
 // ListTool is the exposed ward_list.
@@ -166,6 +166,12 @@ func (t ListTool) Exec(ctx context.Context, argsJSON string) Result {
 	return Result{Output: out}
 }
 
+// CanonicalPath normalizes the lexical spelling shared by resolution and
+// receipts. It does not validate containment or check the filesystem.
+func CanonicalPath(path string) string {
+	return filepath.ToSlash(filepath.Clean(strings.TrimSpace(path)))
+}
+
 // resolve maps a ward-relative path to the absolute path INSIDE the
 // active ward, refusing traversal, absolute inputs, and symlinked
 // directories (v1: lexical containment + Lstat on each parent).
@@ -181,7 +187,7 @@ func (f FileTools) resolve(rel string) (string, error) {
 	if filepath.IsAbs(rel) {
 		return "", fmt.Errorf("path %q must be ward-RELATIVE", rel)
 	}
-	clean := filepath.Clean(rel)
+	clean := filepath.FromSlash(CanonicalPath(rel))
 	if clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
 		return "", fmt.Errorf("path %q escapes the ward", rel)
 	}
@@ -208,19 +214,25 @@ func (f FileTools) Exists(rel string) (bool, error) {
 		return false, err
 	}
 	fi, err := os.Lstat(full)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
 	if err != nil {
-		return false, nil // absent (or unreadable): not an error to the caller
+		return false, err
 	}
 	if fi.Mode()&os.ModeSymlink != 0 {
 		// A symlinked leaf may point outside the ward — resolve it and
 		// require the target to stay inside.
 		target, err := filepath.EvalSymlinks(full)
-		if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
 			return false, nil
+		}
+		if err != nil {
+			return false, err
 		}
 		view := f.Host.Active()
 		if view == nil || (!strings.HasPrefix(target, view.Dir+string(filepath.Separator)) && target != view.Dir) {
-			return false, nil
+			return false, fmt.Errorf("path %q escapes the ward", rel)
 		}
 	}
 	return true, nil

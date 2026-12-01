@@ -28,6 +28,9 @@ func (fakeEngine) Resume(ctx context.Context, sessionID string, input UserInput)
 	return make(chan TimelineEvent), nil
 }
 func (fakeEngine) Cancel(ctx context.Context, sessionID string) error { return nil }
+func (fakeEngine) Steer(ctx context.Context, sessionID string, text string) (int, error) {
+	return 1, nil
+}
 
 type fakeCompactor struct{}
 

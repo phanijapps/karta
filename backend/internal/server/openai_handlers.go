@@ -209,17 +209,24 @@ func (s *Server) OpenAiChatCompletion(w http.ResponseWriter, r *http.Request) {
 // session's Timeline SSE and forward the live work (tool/delegation/
 // step frames, prefixed) then the final answer, then stop + [DONE].
 func (s *Server) openAiStream(w http.ResponseWriter, r *http.Request, sessionID, text, providerName, modelID, model string) {
-	// Busy check BEFORE any header/status: a busy research session
-	// answers the typed 409 as JSON (never under a committed SSE 200).
-	if strings.Contains(model, "research") && s.chat.SessionBusy(sessionID) {
-		openAiError(w, http.StatusConflict, "a research run is already live in this session", "server_error", "session_busy")
-		return
-	}
 	flusher, ok := w.(http.Flusher)
 	if !ok {
 		openAiError(w, http.StatusInternalServerError, "streaming not supported", "server_error", "")
 		return
 	}
+	runCtx, release, err := s.chat.AdmitStream(context.WithoutCancel(r.Context()), sessionID)
+	if err != nil {
+		switch {
+		case errors.Is(err, chat.ErrUnknownSession):
+			openAiError(w, http.StatusNotFound, err.Error(), "invalid_request_error", "not_found")
+		case errors.Is(err, chat.ErrSessionBusy):
+			openAiError(w, http.StatusConflict, err.Error(), "server_error", "session_busy")
+		default:
+			openAiError(w, http.StatusInternalServerError, "could not admit session", "server_error", "")
+		}
+		return
+	}
+	defer release()
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Connection", "keep-alive")
@@ -246,7 +253,6 @@ func (s *Server) openAiStream(w http.ResponseWriter, r *http.Request, sessionID,
 		tail = append(tail, doneFrame())
 		sw.finishAll(tail)
 	}
-	runCtx := context.WithoutCancel(r.Context())
 	sw.send(sseMessage{event: "", payload: chunkFrame(id, created, model, "", nil)}) // role opener
 
 	if strings.Contains(model, "research") {

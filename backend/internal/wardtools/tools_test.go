@@ -6,8 +6,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -335,13 +338,68 @@ func TestShellTool(t *testing.T) {
 		}
 	})
 
-	t.Run("output cap truncates", func(t *testing.T) {
-		res := sh.Exec(ctx, `{"command":"head -c 400000 /dev/zero | tr '\\0' 'x'"}`)
-		if !strings.Contains(res.Output, "[output truncated at 256KB]") {
-			t.Fatalf("truncation missing (len %d)", len(res.Output))
+	t.Run("large output is summarized head+tail and persisted in full", func(t *testing.T) {
+		// 400 numbered lines: the model must see the FIRST lines (what the
+		// command was) and the LAST lines (its result), never the middle,
+		// and the full text must be on disk in the ward, not discarded.
+		res := sh.Exec(ctx, `{"command":"for i in $(seq 1 400); do printf 'line-%03d %s\\n' $i \"$(head -c 300 /dev/zero | tr '\\0' 'x')\"; done"}`)
+		if !strings.Contains(res.Output, "OUTPUT TRUNCATED") || !strings.Contains(res.Output, "lines omitted") {
+			t.Fatalf("missing summary notice: %.300s", res.Output)
 		}
-		if len(res.Output) > shellOutputCap+1024 {
-			t.Fatalf("cap exceeded: %d", len(res.Output))
+		if !strings.Contains(res.Output, "line-001 ") || !strings.Contains(res.Output, "line-400 ") {
+			t.Fatalf("head and tail must both survive: head=%v tail=%v", strings.Contains(res.Output, "line-001 "), strings.Contains(res.Output, "line-400 "))
+		}
+		if strings.Contains(res.Output, "line-200 ") {
+			t.Fatal("middle of the output should have been omitted")
+		}
+		if len(res.Output) > shellShowBytes+4096 {
+			t.Fatalf("shown output exceeds the presentation budget: %d", len(res.Output))
+		}
+		if !strings.Contains(res.Output, "full output saved to data/shell/") {
+			t.Fatalf("persisted path not named: %.200s", res.Output[len(res.Output)-200:])
+		}
+		i := strings.Index(res.Output, "full output saved to ")
+		rel := strings.TrimSpace(strings.TrimPrefix(res.Output[i:], "full output saved to "))
+		rel = rel[:strings.Index(rel, "]")]
+		raw, err := os.ReadFile(filepath.Join(host.Active().Dir, rel))
+		if err != nil || len(raw) < 100_000 {
+			t.Fatalf("full output not persisted intact: %v (%d bytes)", err, len(raw))
+		}
+		if !strings.Contains(string(raw), "line-200 ") {
+			t.Fatal("the omitted middle must be in the saved file")
+		}
+	})
+
+	t.Run("one very long line is cut, not handed over whole", func(t *testing.T) {
+		// Minified JSON / PDF text: a single 300KB line. Hermes's per-line
+		// cap applies so the model gets a readable prefix plus the pointer.
+		res := sh.Exec(ctx, `{"command":"head -c 300000 /dev/zero | tr '\\0' 'x'"}`)
+		if !strings.Contains(res.Output, "line cut; full text in the saved output") {
+			t.Fatalf("long line not cut: %d bytes shown", len(res.Output))
+		}
+		// The shown content is the line between the command echo and the
+		// persist notice; it must be the cut line, never the 300KB original.
+		firstNL := strings.Index(res.Output, "\n")
+		stop := strings.Index(res.Output, "\n[output summarized")
+		if firstNL < 0 || stop < firstNL {
+			t.Fatalf("expected echo then persist notice: %.200q", res.Output[:200])
+		}
+		content := res.Output[firstNL+1 : stop]
+		if len(content) > shellShowLine+64 {
+			t.Fatalf("single-line content exceeds the line cap: %d", len(content))
+		}
+		if !strings.Contains(content, "line cut; full text in the saved output") {
+			t.Fatal("cut line must carry the marker")
+		}
+		if !strings.Contains(res.Output, "full output saved to data/shell/") {
+			t.Fatal("a cut line must still persist the full text")
+		}
+	})
+
+	t.Run("small output is returned verbatim with no notice", func(t *testing.T) {
+		res := sh.Exec(ctx, `{"command":"echo hello; echo world"}`)
+		if strings.Contains(res.Output, "TRUNCATED") || strings.Contains(res.Output, "saved to") || !strings.Contains(res.Output, "hello\nworld") {
+			t.Fatalf("small output must pass through unchanged: %q", res.Output)
 		}
 	})
 }
@@ -499,5 +557,55 @@ func TestSymlinkContainment(t *testing.T) {
 	}
 	if res := (ReadTool{F: files}).Exec(context.Background(), `{"path":"inside.md"}`); res.Err == nil {
 		t.Fatal("inside symlinks are refused too (real files only)")
+	}
+}
+
+// TestShellToolTimeoutReturnsEvenWithPipeHoldingDescendant is the regression
+// for the 2026-12-01 hang: a command that backgrounds a child holding the
+// output pipe and then sleeps past the bound must RETURN (with the timeout
+// marker), never block. The background child prints its own PID to the
+// captured output BEFORE the bound, so the test can check that it died
+// with the group — by PID, never by name (a name match once caught this
+// test's own shell).
+func TestShellToolTimeoutReturnsEvenWithPipeHoldingDescendant(t *testing.T) {
+	host, vault := newTestHost(t)
+	sh := ShellTool{Host: host}
+	ctx := context.Background()
+	if res := (UseTool{Host: host, Vault: vault}).Exec(ctx, `{"name":"stock-analysis"}`); res.Err != nil {
+		t.Fatal(res.Err)
+	}
+	// The leader prints its PID, backgrounds a child that holds the pipe
+	// (it inherits stdout), then sleeps past the 1s bound.
+	cmd := `echo "LEADER=$$"; ( exec sleep 30 ) & sleep 30; echo done`
+	done := make(chan Result, 1)
+	go func() { done <- sh.Exec(ctx, fmt.Sprintf(`{"command":%q,"timeout_seconds":1}`, cmd)) }()
+	select {
+	case res := <-done:
+		if res.Err != nil {
+			t.Fatalf("a timeout is a result, not a tool error: %v", res.Err)
+		}
+		if !strings.Contains(res.Output, "[timeout after") {
+			t.Fatalf("missing timeout marker: %q", res.Output)
+		}
+		m := regexp.MustCompile(`LEADER=(\d+)`).FindStringSubmatch(res.Output)
+		if m == nil {
+			t.Fatalf("leader did not report its pid: %q", res.Output)
+		}
+		pid, _ := strconv.Atoi(m[1])
+		// Leader and the backgrounded child share one process group; the
+		// group kill must have taken both. Reaping can lag under load.
+		deadline := time.Now().Add(3 * time.Second)
+		for {
+			if err := syscall.Kill(pid, 0); err != nil {
+				break
+			}
+			if time.Now().After(deadline) {
+				_ = syscall.Kill(pid, syscall.SIGKILL)
+				t.Fatalf("leader %d survived the group kill", pid)
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("shell tool did not return within 10s of a 1s timeout — the hang regressed")
 	}
 }

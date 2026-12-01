@@ -796,6 +796,10 @@ func (h *delegEngineHolder) Cancel(ctx context.Context, sessionID string) error 
 	return h.eng.Cancel(ctx, sessionID)
 }
 
+func (h *delegEngineHolder) Steer(ctx context.Context, sessionID string, text string) (int, error) {
+	return h.eng.Steer(ctx, sessionID, text)
+}
+
 // --- Gate-fix tests (P1/P2 from the delegation review) -----------------------
 
 // P1-1: offered tool defs carry REAL parameter schemas — a provider sees
@@ -910,7 +914,7 @@ func TestExplicitEmptyAllowlistGrantsNoTools(t *testing.T) {
 	}
 	// Only delegation machinery: the legacy dispatch tool, or (the spine,
 	// decision D1) one task tool per delegatable agent.
-	want := map[string]bool{"delegate_orchestrator": true, "delegate_planner": true, "delegate_researcher": true}
+	want := map[string]bool{"delegate_orchestrator": true, "delegate_planner": true, "delegate_researcher": true, readDelegationName: true}
 	if len(names) == 0 || len(names) != len(want) {
 		t.Fatalf("orchestrator (tools:[], max_depth:1) must be offered ONLY the delegation tools %v, got %v", want, names)
 	}
@@ -1600,14 +1604,14 @@ func TestDeliverableReceipts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var receipt string
+	var h *domain.DelegationHandoff
 	for evt := range ch {
-		if evt.Kind == domain.EventToolCall && evt.ToolCall != nil && evt.ToolCall.Tool == "delegate_agent" {
-			receipt = evt.ToolCall.Output
+		if evt.Kind == domain.EventDelegationCompleted && evt.Delegation != nil {
+			h = evt.Delegation.Handoff
 		}
 	}
-	if !strings.Contains(receipt, "Deliverables check (host; existence at fold-back, not proof of creation):") || !strings.Contains(receipt, "outputs/exists.md ✓ on disk") || !strings.Contains(receipt, "sources/missing.md ✗ not on disk") {
-		t.Fatalf("receipts missing from the fold-back:\n%s", receipt)
+	if h == nil || len(h.Artifacts) != 2 || h.Artifacts[0].Path != "outputs/exists.md" || h.Artifacts[0].State != "PRESENT" || h.Artifacts[1].Path != "sources/missing.md" || h.Artifacts[1].State == "PRESENT" {
+		t.Fatalf("receipts missing from the fold-back: %+v", h)
 	}
 	// No token escapes the ward, URLs are not receipts, version strings
 	// are not paths, and a symlinked leaf pointing outside reads ✗.
@@ -1625,7 +1629,7 @@ func TestDeliverableReceipts(t *testing.T) {
 		"data/glm-5.3":       "nothing",       // version-like, not a path
 		"stock-analysis.md":  "✓ on disk",     // a bare filename that exists (existence, not creation)
 	} {
-		got := deliverableReceipts(runInput{wardHost: a.wardHost("deleg-receipts")}, "write "+tok+" please")
+		_, got := handoffArtifacts(runInput{wardHost: a.wardHost("deleg-receipts")}, "write "+tok+" please", childDraft{})
 		if want == "nothing" {
 			if strings.Contains(got, tok) {
 				t.Fatalf("%s must not be a receipt:\n%s", tok, got)

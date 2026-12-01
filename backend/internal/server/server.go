@@ -131,7 +131,8 @@ type ChatService interface {
 	SyncIn(sessionID string, afterSeq int64, limit int) ([]zbotstore.Message, int64, bool, error)
 	// TailIn pages backward: the last rows below beforeSeq (0 = the end).
 	TailIn(sessionID string, beforeSeq int64, limit int) ([]zbotstore.Message, int64, bool, error)
-	SessionBusy(sessionID string) bool
+	AdmitStream(ctx context.Context, sessionID string) (context.Context, func(), error)
+	TrySessionLease(sessionID string) (release func(), ok bool)
 }
 
 // New builds a server over the provider store, model catalog, and the

@@ -18,7 +18,7 @@ import (
 )
 
 // SchemaVersion bumps on schema changes; bootstrap is idempotent.
-const SchemaVersion = 1
+const SchemaVersion = 2
 
 // Message is one conversation turn row. PromptTokens/CompletionTokens
 // are REQUEST usage from the completion response (nullable; not content
@@ -73,7 +73,8 @@ CREATE TABLE IF NOT EXISTS executions (
     tokens_in   INTEGER NOT NULL DEFAULT 0,
     tokens_out  INTEGER NOT NULL DEFAULT 0,
     created_at  TEXT NOT NULL,
-    finished_at TEXT
+    finished_at TEXT,
+    daemon_id   TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_executions_session ON executions(session_id);
 CREATE INDEX IF NOT EXISTS idx_executions_parent  ON executions(parent_id);
@@ -226,6 +227,22 @@ func migrateReasoning(db *sql.DB) error {
 	return nil
 }
 
+// migrateDaemonID adds executions.daemon_id to databases created before
+// the lifetime stamp existed (so the boot orphan sweep can read it).
+func migrateDaemonID(db *sql.DB) error {
+	cols, err := tableColumns(db, "executions")
+	if err != nil {
+		return err
+	}
+	if cols["daemon_id"] {
+		return nil
+	}
+	if _, err := db.Exec(`ALTER TABLE executions ADD COLUMN daemon_id TEXT`); err != nil {
+		return fmt.Errorf("store: daemon_id migration alter: %w", err)
+	}
+	return nil
+}
+
 // Open opens (creating if absent) the database at path with WAL mode,
 // busy timeout, and foreign keys enforced (see the schema block above),
 // then applies guarded migrations for databases created before later
@@ -238,7 +255,7 @@ func Open(path string) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("store: open %s: %w", path, err)
 	}
-	if _, err := db.Exec(fmt.Sprintf(schemaSQL, SchemaVersion)); err != nil {
+	if _, err := db.Exec(fmt.Sprintf(schemaSQL, SchemaVersion) + delegationResultSQL + sessionStateSQL); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("store: bootstrap schema: %w", err)
 	}
@@ -253,30 +270,15 @@ func Open(path string) (*Store, error) {
 		_ = db.Close()
 		return nil, err
 	}
+	if err := migrateDaemonID(db); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	return &Store{db: db, path: path}, nil
 }
 
 // Close closes the database.
 func (s *Store) Close() error { return s.db.Close() }
-
-// EnsureSession idempotently ensures the session row exists (typed at
-// CREATION only — the type is immutable afterwards) and returns its
-// root execution id (created lazily, concurrently safe).
-func (s *Store) EnsureSession(sessionID, typ string) (rootExecID string, err error) {
-	// Session row.
-	if _, err = s.db.Exec(`INSERT INTO sessions (id, type, created_at) VALUES (?, ?, ?)
-		ON CONFLICT(id) DO NOTHING`, sessionID, typ, now()); err != nil {
-		return "", fmt.Errorf("store: ensure session: %w", err)
-	}
-	// Root execution row (one per session by convention: id derived).
-	rootExecID = "exec-root-" + sessionID
-	_, err = s.db.Exec(`INSERT INTO executions (id, session_id, status, delegation, created_at)
-		VALUES (?, ?, 'running', 'root', ?) ON CONFLICT(id) DO NOTHING`, rootExecID, sessionID, now())
-	if err != nil {
-		return "", fmt.Errorf("store: ensure root execution: %w", err)
-	}
-	return rootExecID, nil
-}
 
 // Append inserts one message with its per-session seq assigned ATOMICALLY
 // inside the INSERT (the agentzero trick — no next-seq race).
@@ -466,9 +468,9 @@ func (s *Store) CreateAnalysisExecution(sessionID, agent, task string) (string, 
 		task = task[:512]
 	}
 	id := fmt.Sprintf("exec-intent-%d", time.Now().UnixNano())
-	if _, err := s.db.Exec(`INSERT INTO executions (id, session_id, parent_id, agent, task, status, delegation, created_at)
-		VALUES (?, ?, ?, ?, ?, 'running', ?, ?)`,
-		id, sessionID, root, agent, task, agent, now()); err != nil {
+	if _, err := s.db.Exec(`INSERT INTO executions (id, session_id, parent_id, agent, task, status, delegation, created_at, daemon_id)
+		VALUES (?, ?, ?, ?, ?, 'running', ?, ?, ?)`,
+		id, sessionID, root, agent, task, agent, now(), daemonIDOrNull()); err != nil {
 		return "", fmt.Errorf("store: create analysis execution: %w", err)
 	}
 	return id, nil
@@ -492,3 +494,7 @@ func QueryChildExecutions(s *Store, sessionID string) ([]string, error) {
 	}
 	return out, rows.Err()
 }
+
+// DB exposes the raw handle for tests that need to inject schema-level
+// faults (triggers, aborts). Production code must use the typed methods.
+func (s *Store) DB() *sql.DB { return s.db }

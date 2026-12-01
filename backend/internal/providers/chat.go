@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -165,9 +166,36 @@ func (c *ChatClient) ChatCompletionWithBody(ctx context.Context, p Provider, mod
 		return ChatResponse{}, &Failure{Reason: ReasonUnauthorized, Status: resp.StatusCode, Err: fmt.Errorf("provider answered %s", resp.Status)}
 	case http.StatusTooManyRequests:
 		return ChatResponse{}, &Failure{Reason: ReasonUnreachable, Status: resp.StatusCode, Err: fmt.Errorf("provider rate limited (%s)", resp.Status)}
+	case http.StatusBadRequest:
+		// Keep the provider's message: it is the only thing that tells the
+		// caller WHY (bad parameters vs. a content-safety refusal), which is
+		// what a model needs in order to rephrase instead of retrying.
+		return ChatResponse{}, &Failure{Reason: ReasonRejected, Status: resp.StatusCode, Err: fmt.Errorf("provider rejected the request: %s", providerMessage(resp.Body))}
 	default:
 		return ChatResponse{}, &Failure{Reason: ReasonMalformed, Status: resp.StatusCode, Err: fmt.Errorf("provider answered %s", resp.Status)}
 	}
+}
+
+// providerMessage extracts the human-readable error message from an
+// OpenAI-style error body ({"error":{"message":…}}), bounded so a hostile
+// or huge body cannot flood a transcript. Falls back to the raw body.
+func providerMessage(r io.Reader) string {
+	raw, err := io.ReadAll(io.LimitReader(r, 8<<10))
+	if err != nil {
+		return "unreadable error body"
+	}
+	var body struct {
+		Error struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(raw, &body); err == nil && body.Error.Message != "" {
+		return body.Error.Message
+	}
+	if t := strings.TrimSpace(string(raw)); t != "" {
+		return t
+	}
+	return "no message"
 }
 
 // ChatDeltaKind labels which stream a fragment belongs to.

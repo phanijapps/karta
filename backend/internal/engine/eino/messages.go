@@ -31,8 +31,59 @@ func (a *Adapter) buildMessages(in runInput, childMsgs []*schema.Message, modelF
 		if hw.Summary != nil {
 			msgs = append(msgs, schema.SystemMessage(hw.Summary.Content))
 		}
-		msgs = append(msgs, rowsToMessagesOverlay(hw.Rows, modelFacing)...)
+		if err := a.replayDelegations(hw.Rows); err != nil {
+			return nil, nil, fmt.Errorf("engine: project delegation history: %w", err)
+		}
+		msgs = append(msgs, completeToolExchanges(rowsToMessagesOverlay(hw.Rows, modelFacing))...)
 	}
 
 	return msgs, childMsgs, nil
+}
+
+// completeToolExchanges drops incomplete batches from the model view, not
+// the transcript. A crash can leave only the intent and a prefix of results.
+func completeToolExchanges(msgs []*schema.Message) []*schema.Message {
+	out := make([]*schema.Message, 0, len(msgs))
+	for i := 0; i < len(msgs); {
+		msg := msgs[i]
+		if msg.Role == schema.Tool {
+			i++ // orphan
+			continue
+		}
+		if msg.Role != schema.Assistant || len(msg.ToolCalls) == 0 {
+			out = append(out, msg)
+			i++
+			continue
+		}
+		end := i + 1
+		for end < len(msgs) && msgs[end].Role == schema.Tool {
+			end++
+		}
+		if pairedToolExchange(msg.ToolCalls, msgs[i+1:end]) {
+			out = append(out, msgs[i:end]...)
+		}
+		i = end
+	}
+	return out
+}
+
+func pairedToolExchange(calls []schema.ToolCall, results []*schema.Message) bool {
+	if len(calls) != len(results) {
+		return false
+	}
+	names := make(map[string]string, len(calls))
+	for _, call := range calls {
+		if _, duplicate := names[call.ID]; duplicate || call.ID == "" {
+			return false
+		}
+		names[call.ID] = call.Function.Name
+	}
+	for _, res := range results {
+		name, ok := names[res.ToolCallID]
+		if !ok || (res.ToolName != "" && res.ToolName != name) {
+			return false
+		}
+		delete(names, res.ToolCallID)
+	}
+	return true
 }
