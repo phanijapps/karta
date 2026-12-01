@@ -1,4 +1,96 @@
-# Session Handoff — Karta, 2026-11-30 — EDGES YOU CAN TRUST (distill-relations shipped after G1/G1b/G2/G2b/G2c/G2d; before it memory you could see, the ontology as data; the capability is Alaya, semantic recall is on); the queue is empty; next change on the operator's word
+# Session Handoff — Karta, 2026-12-01 — CONTEXT COMPACTION + SHARED SESSION STATE (implemented, verified, reviewed; uncommitted); five OpenSpec changes open in one tree
+> Written after the session that implemented `shared-session-state` and
+> `retain-session-history-through-compaction` end to end, on top of the
+> four earlier uncommitted changes (`delete-ward-sessions`,
+> `memory-workspace`, `bound-delegation-context`, `structured-delegation-
+> handoff`) and `recover-research-synthesis` (partly implemented). Nothing
+> is committed; nothing is pushed. The dev stack is RUNNING (daemon
+> `0.0.0.0:8787` via air, Vite `0.0.0.0:9245`). Delete after reading.
+
+## 0. What this session built (read this first)
+
+**The failure it fixes.** Research runs died on the local input guard
+(`model input budget exceeded … 119808`) after 32/37/18 tool calls. Root
+causes found and fixed: the compaction trigger and the send guard measured
+*different payloads* (messages-only bytes/4 vs messages+tools bytes/3), so
+compaction was starved; summaries were adopted unconditionally as system
+messages; nothing could reopen an exact result after compaction.
+
+**Two OpenSpec changes, both implemented and reviewed (xhigh, two rounds):**
+
+- `openspec/changes/shared-session-state/` — append-only post store
+  (`posts`, `follows`, schema v2) behind `domain.SessionState` (swappable;
+  SQLite today). Every agent writes only its own feed; reads by follow
+  (non-transitive, session-lived); `shared` takes only reposts by the
+  source author or orchestrator; orchestrator follows all and pins/closes.
+  Tools `karta_post/karta_repost/karta_read_feed/karta_grant_follow`
+  (+`karta_pin/karta_close`, orchestrator). Contract **0.9.0**: five event
+  kinds + `SessionStatePayload` (metadata only, never a body), codegen zero
+  drift, `frontend/src/shared/sse/timeline.svelte.ts` subscribes to them.
+  **No on-disk feed export** (review P0: ward shell is unsandboxed) —
+  feeds reach users via Timeline/SSE only.
+- `openspec/changes/retain-session-history-through-compaction/` —
+  `reclaimMW` replaces `compactionMW`, ordered AFTER `budgetMW` (sees final
+  tools + nudge) and BEFORE `usageMW`'s guard, measuring the SAME composed
+  payload the guard does (`composedEstimate`). Target in guard units,
+  clamped below the limit (`reclaimTarget`). One bounded summary via
+  `compaction.Service.CompactCapped`: capped `SummarizeCapped` with stop
+  reason (truncated/unknown/empty → `ErrSummaryRejected`); **fidelity pass**
+  strips every literal absent from the approved input; protected spans
+  named explicitly (instructions, ORIGINAL task, CURRENT task, newest
+  complete exchange — never summarized); summary inserted as an
+  **assistant-role** historical block; **candidate measured before
+  adoption** (an over-limit candidate is discarded, history untouched).
+  Nudge tracked by identity, not index. `compaction.md` seeded once
+  (operator's format) under non-editable host rules. `get_message_by_id`:
+  approved projections saved after `PostToolUse` for every ordinary result;
+  reads scoped to own execution (+ approved cross-exec projections for the
+  orchestrator; system rows denied; UTF-8-safe 4 KiB pages; counterpart ID).
+  Follow-up turns re-seed approved projections only (no durable marker
+  needed — gate test proves it). `findings.md` records task 3.3.
+
+**Evidence.** `TestADKReclaimSurvivesLongResearchChild`: 32-round child
+reclaims mid-run (est ~2600→~1070 vs 2600), completes, every tool runs
+exactly once, exact task verbatim, all three conflicting figures reported.
+`TestFollowUpTurnHydratesApprovedHistoryWithinBudget`. Task 3.3 (two
+models, 3 seeds): summary alone recovers **0/6** omitted facts; summary +
+`get_message_by_id` opens the exact cited IDs **6/6, zero wrong IDs**, and
+recovers revised figure, independent estimate and exact constraint —
+**GLM‑5.3 Flash, untrained, follows a reference when told to reopen it.**
+
+**Verification (all after the final edit).** `CONTRACT_CHANGE=1 task verify`
+→ exit 0: gates OK, lint 0, budget 30.1 s/32, conformance `-race` OK,
+svelte-check 0 errors, build OK, **211 Playwright**. Log
+`/tmp/karta-final-verify.log`. Smoke: healthz OK, 34 models,
+`~/.zbot/config/prompts/compaction.md` seeded.
+
+**Known limits (honest).** (1) The summarizer in the engine acceptance
+test is a fake; 3.3 is the real-model evidence, run as a tool probe, not
+through the live ADK loop. (2) `recover-research-synthesis` 2.2 (contract-
+first synthesis-only retry + UI) is NOT implemented; its 2.1 overflow
+outcome is covered by the reclaim pass's typed skip. (3)
+`structured-delegation-handoff` shrink to "reposted + unresolved"
+(`shared-session-state` 3.1) is deferred with that change. (4) Rows that
+predate approved projections read as "[Historical result omitted…]" on
+re-seed — never a leak, a loss of convenience only. (5) Uncapped
+third-party summarizers adopt as `summarize-uncapped` (weaker gate, shown
+on the Timeline); production uses the capped path. (6) Feed paging cursor
+is feed-scoped and pin-aware; export removed.
+
+**Review record.** Two xhigh rounds on the plans (14 + 3 findings fixed),
+one xhigh round on the code (compaction: 9 findings, all fixed; state: 1
+P0 + 5 P1 + 2 P2, all fixed). Specs updated where a fix changed a promise
+(config-plane export → SSE-only). All five open changes strict-validate
+with zero cross-change MODIFIED conflicts.
+
+**Next (operator's word):** commit per change with explicit staging (the
+tree interleaves five changes — stage by file list, never `git add -A`);
+then `recover-research-synthesis` 2.2; then the handoff shrink; then
+archive. Do not rerun India until the operator asks.
+
+---
+
+# (Previous record, 2026-11-30) — EDGES YOU CAN TRUST (distill-relations shipped after G1/G1b/G2/G2b/G2c/G2d; before it memory you could see, the ontology as data; the capability is Alaya, semantic recall is on); the queue is empty; next change on the operator's word
 
 > Written at the end of the session that shipped `distill-relations`
 > (operator: "start on distill relations" — the third and last slice of the
@@ -188,6 +280,51 @@ bearer-backed LAN reads (the accepted risk of `memory-browse-exposed`);
 temporal validity / arbitrary edge properties.
 
 ## 3. Open items (prioritized)
+
+0. **RESOLVED 2026-12-01 — "session completed but no response came out"
+   (two independent root causes, both fixed and proven):**
+
+   **(a) Frontend swallowed the answer.** The run DID produce the 3,630-byte
+   final answer (seq 215, 20:55:12, "Gap closed… Morgan Stanley, 1 Aug
+   2013") and `run completed` fired; the browser fetched it (`after=215`)
+   and never rendered it. `Chat.svelte` files a tool-free root assistant row
+   as an *answer* only when `open.size === 0` (no delegation awaiting its
+   result). The 18:34:20 `delegate_research-agent` call (seq 163) opened a
+   delegation whose child was **orphaned by the Air restart at 18:43:30**
+   (marked `cancelled`) and **never got a `tool` result row** — so the
+   tracker held it open forever and every later root answer became an
+   invisible tool row. Fix: `openDelegationTracker.bindExecution /
+   closeSettled` (`steps.ts`) — each delegation call is bound to the child
+   `execution_id` on the next row and closed when that execution is
+   terminal, result row or not. Proven on the real session: both swallowed
+   answers render; 233 Playwright green. *Backend follow-up:* the boot
+   orphan sweep should also write the missing delegation result row so the
+   transcript is self-consistent for every client, not just this repair.
+
+   **(b) The daemon was DEAD since 16:36:46 — SIGSEGV in the embedding
+   tokenizer.** Air stayed up as a zombie parent and never rebuilt, so
+   every request got `http=000` (this also caused the flaky full-suite
+   runs: the ward list was empty). Root cause, reproduced deterministically
+   (0.14 s, single-threaded): fastembed-go v1.0.0 calls
+   `sugarme/tokenizer` **`EncodeBatch`**, and the pinned pseudo-version
+   `v0.2.3-0.20230829…` has `nSecond := len(pairEncoding.GetIds())` in
+   `TruncateEncodings`/`LongestFirst` **unguarded** — `pairEncoding` is nil
+   for every single sequence, reached only when the input **crosses the
+   512-token truncation max**. Boundary measured: 25 repeats of a 14-token
+   sentence = 502 tokens fine; **26 = 522 tokens → SIGSEGV** on the
+   library's own goroutine (uncatchable). Queries/snippets never hit it;
+   the distiller's whole documents always did. Fix: `go.mod` pins
+   `github.com/sugarme/tokenizer v0.3.0` (upstream fixed: `nSecond := 0;
+   if pairEncoding != nil {…}`). Guards: `alaya/gomod_test.go`
+   (`TestGoModPinsFixedTokenizer`, never skips) + `alaya/
+   tokenizer_truncate_test.go` (real BGE tokenizer, the 522-token case).
+   Both proven to FAIL/crash against the buggy pin. Verified: 37 backend
+   packages ok, lint 0, gates OK (`CONTRACT_CHANGE=1`), daemon rebuilt,
+   **distiller pass completed at 17:17:23 with the daemon still up**.
+   Theories tested and DISCARDED along the way (recorded so nobody
+   re-chases them): concurrent `Embed` across worker/distiller/recall
+   (`-race` clean), empty/whitespace inputs, BPE cache (BGE-small is
+   WordPiece), `Merge` sharing.
 
 1. **Restart the dev stack** (stopped for verify) — in a command SEPARATE
    from any kill: `(cd backend && setsid nohup env CGO_ENABLED=1 ~/go/bin/air

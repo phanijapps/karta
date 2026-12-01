@@ -253,6 +253,30 @@ Shipped as `delegation-truthfulness` (Q1 + Q2a + the depth knob).
 - agentzero lessons 2026-09-08 (prose instead of tool calls) —
   `intent-analysis-enhancement-plan.md` §0
 
+### Structured delegation handoffs
+
+If an older installed `~/.zbot/agents/research-agent.example.md` contains
+`tools: []`, remove that line to inherit permitted work tools. An explicit
+empty list disables them. Existing installed agent files are not rewritten
+for this correction.
+
+Tool-required delegates are refused before inference when they have no
+permitted work tools. A completed delegate without a successful work tool
+is unverified; successful tool use alone does not establish source accuracy.
+Karta exposes native model tool calls and a ward-scoped shell, but does not
+currently mount a separate programmatic tool-calling runtime.
+
+The return-only handoff is a JSON receipt, not an invocation. It is persisted
+against the tool result occurrence and committed with the Timeline event
+after `PostToolUse`, then displayed in the Work panel. The optional response
+format guidance lives in the write-once `delegation-handoff.md` registry
+prompt; plain answers still work when it is absent. The delegate write-up and complete host file checks remain in the
+local audit; the owning execution may read the approved result in bounded
+ranges. Ordinary work events do not contain the full fold-back. A hook can
+inspect the candidate receipt, but denied content and its reference are not
+published as handoff detail. The existing model-request budget guard still
+applies to the combined conversation; this change does not resume synthesis.
+
 ## 8. What landed for Q2b — the ADK spine (engine-adk-spine, 2026-11-27)
 
 The context-budget levers of §4 ship as middlewares on the Eino ADK spine
@@ -264,7 +288,9 @@ through the per-step usage on rows (§3a):
 |---|---|---|
 | Tool-result caps (≈300k on the solar run) | `reduction`: results over the byte cap become a head + tail preview + a path; the original bytes offload to a per-run `os.Root` and re-read in byte ranges via `karta_read_file` | `compaction.tool_result_cap` (12 KB) |
 | Skills injection (≈70k) | `skill`: the recommended skills load on demand through `karta_skill` (names in the prompt, bodies only when called) | `skills.injection: progressive` |
-| Child + root compaction | `internal/compaction` behind `domain.Compactor` (instruction kept, old messages summarized, tail verbatim), bridged by the spine; each pass a `compaction_triggered` event | `compaction.max_context_tokens − reserve`; `compaction.summarizer` (D4) |
+| Child + root compaction | `internal/compaction` behind `domain.Compactor` (instruction kept, old messages summarized, recent model-facing exchanges retained), bridged by the spine; each pass a `compaction_triggered` event | `compaction.max_context_tokens − reserve`; `compaction.summarizer` (D4) |
+| Delegated output | The parent gets a capped preview, outcome and complete receipt/advisory metadata. The full fold-back stays in the Timeline and SQLite. `karta_read_delegation` can read bounded chunks of an authorized result by durable occurrence, including on a later turn. Both loops replay the post-hook projection, not raw rows. Old rows without a projection and incomplete tool batches remain in the audit record without replaying raw bytes to the model. | Delegation previews use at most 12 KiB or the smaller configured tool-result cap. |
+| Request preflight | The final ADK request (including tools) and the summarizer's own input are checked against estimated model-specific budgets. A local rejection is recorded before dispatch; it is distinct from a provider error and does not retry a model call or rerun tools. | Lower of the model context estimate and the configured ceiling, less the output reserve. |
 | Reasoning effort (≈20k completion) | `reasoning_effort` per agent rides every model call (`low`, `medium`, `high`, `none`) | agent frontmatter; builder seed `low` |
 | Delegation as context isolation (≈500k) | children run on the spine with the same levers; one task tool per agent (`delegate_<agent>`) | `delegation.max_depth` (1 — the hold) |
 

@@ -176,8 +176,12 @@ other read — the Host guard on a loopback bind, served on an exposed bind
 (the loopback-only refusal was withdrawn by the operator's decision: the
 daemon and the frontend run on `0.0.0.0`). Responses are `Cache-Control:
 no-store`; the query is never logged. The web client's
-Memory view lives in Settings' sibling — the main navigation's **Memory**
-row. Conformance scenarios `memory.search` and `knowledge.entities` run
+**Memory** workspace is in the main navigation beside Wards. Its Records
+and Connections modes page through loaded results without additional
+requests. The browser does not HTTP-cache these responses; the workspace
+reuses a bounded set in memory until refresh or exit, and only fetches
+relationship evidence or revision history when opened. Conformance
+scenarios `memory.search` and `knowledge.entities` run
 against a seeded fixture (`zbotd --seed-memory <file>`: the real
 distillation path into a fresh fixture home). A `zbot memory` command is a
 follow-up; today the CLI verifies the surface through the conformance

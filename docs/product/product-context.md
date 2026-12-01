@@ -61,6 +61,11 @@ work out, all state inspectable and local.
   `PreCompact`, `SessionStart`, `SessionEnd`, `SubagentStop`) with exit-code
   semantics (0 allow, 2 block, other non-zero warn-and-continue) that let the
   user guard and steer agent behavior.
+- **Delegation handoffs** — the Work panel shows the actual child model,
+  what the child returned, and whether required tools were used. It lists
+  suggested follow-ups and distinguishes a file present at handoff from a
+  write observed by Karta. The full response stays in local history; the
+  orchestrator gets a compact receipt and can read allowed ranges as needed.
 - **Alaya — local-first memory & learning** — Alaya is the core the
   harness uses to continuously evolve: one
   LadybugDB (graph + full-text + vector) holds durable memory and the
@@ -91,23 +96,26 @@ The Svelte SPA provides an Open WebUI-style desktop shell: a collapsible, resiza
 
 **Providers is live and manageable**: the section reads the daemon's providers over the HTTP contract and can add, edit, and delete them — daemon-managed files under `~/.zbot/config/providers/`, applied immediately without a restart. API keys entered in the form are stored once in the OS keyring (Linux Secret Service, macOS Keychain, Windows Credential Manager) and never shown again; an unavailable keyring fails with typed guidance (verified end-to-end against a local ollama and a real keyring, including rename re-key and delete cleanup). Providers declared in `~/.zbot/config.yaml` stay read-only with a config.yaml badge and restart-applied semantics. Without a daemon the section shows an explicit connection state, never fixtures.
 
+For an ordinary research session under a ward, the header’s **Delete session** action removes the session, its transcript, and its execution history from local storage. The ward, its files, and other sessions stay. Wait for a running session to finish before deleting it. Quick Chat and the ward’s persistent warden still have **Clear conversation** instead.
+
 The header model picker is live: it reads the daemon's in-memory model catalog (`GET /api/models`) — grouped by provider, refreshed manually (Settings → Providers Test/Refresh; nothing polls), selection labeled simulated. Settings → MCP and Skills are live managed views of the daemon's registry: MCP servers (stdio command/args/env and/or HTTP url — both transports on one entry is valid) add/edit/rename/delete with immediate effect and a server-side connection probe per declared transport (discovered tools, or typed spawn/connect/timeout/protocol failures); skills add/edit/rename/delete as `SKILL.md` directories (body round-trips, bundles preserved, deletion confirms the bundle). Env values are manifest file content — the keyring stays the only secret store; the daemon validates a trusted loopback Host on every request. Broken hand-edited files surface as per-file load errors. Logging and Advanced remain **shell-only** previews: drafts discarded on close. No engine run consumes MCP tools or skills yet (the tools seam reserves them); research sessions stream their run over the daemon's SSE timeline (`GET /api/sessions/{id}/events` — one connection per active session, shared by the chat and the right panel); no browser state is persisted. The Wails desktop wrapper remains future work (the `desktop/` change), as does using configured providers inside agent runs (the engine adapter consumes them later). See [frontend setup](../../frontend/README.md), [shell architecture](../architecture/frontend-shell.md), and the provider-slice verification in `openspec/changes/add-openai-compatible-providers/evidence.md`.
 
 Pre-execution intent analysis runs as a real agent: the **Intent Analyst** (`~/.zbot/agents/intent-analyst.md`, seeded write-once — no tools, never delegated to) makes one validated decision before every research run, recorded on its own execution row with token accounting and an observable trail (`analysis_started` → `analysis_completed` / `analysis_bypassed` / `analysis_failed`, with model, tokens in/out, duration, attempts). Its limits are the selected model's own: the context window comes from Ollama's `/api/show` at catalog refresh, else the user-editable `~/.zbot/config/providers/model_limits.yaml`, else a 32k fallback; the analyst asks for the full window and the catalog packet shrinks only if the prompt would exceed window − 4k — no token knobs anywhere. The model follows one chain: the ward's orchestrator model when a ward hosts the session, else Settings → Advanced → **Intent Analysis** (a provider/model picker with each model's window, a read-only derivation line, and a **Test analysis** button that runs one real decision and reports tokens, duration, attempts, and whether trimming fired), else the agent file, else `config.yaml`, else the run's model. Decision document: [intent-analysis-enhancement-plan](../architecture/intent-analysis-enhancement-plan.md).
 
-**Memory is visible (memory-browse)**: a Memory view in the main navigation
-beside Wards — two panes over read-only endpoints. *Search* shows what an
-agent's `memory_recall` would find (same ranking, filters and lanes) as
-cards with provenance (who learned it, from which session — "Open session"
-when that session is in the roster), confirmations, linked entities and the
-revision chain; *Graph* browses entities (prefix, the coarse root — `other`
-included — or a precise type expanded to its descendants) and centres on
-one with its depth-1 neighbourhood (a drawing beside an accessible,
-keyboard-operable list), the records referencing it, and a breadcrumb. The
-routes follow the GET policy of every other read (served on an exposed
-bind too — memory-browse-exposed); the view is read-only, states its
-freshness, and never claims an empty database. In the chat's Work tab a `memory_recall` step
-shows **the memories each call returned** — not what the model used.
+**Memory is visible (memory-browse)**: Memory has its own workspace in the
+main navigation beside Wards. *Records* shows what an agent's
+`memory_recall` would find (same ranking and filters), with previews,
+provenance, linked entities and optional match details and revision history.
+*Connections* finds entities by name or type and follows their depth-one
+neighborhood through a keyboard-operable list and a map. Relationship
+selection opens evidence alongside the connections on wide layouts or in a
+sheet on narrow layouts. Switching modes keeps your place. Record results,
+entity results, and records referenced by an entity show up to 12 items per
+page within the bounded daemon response; changing pages does not fetch more. Evidence and revision history load on demand and are reused
+while their responses stay in the workspace cache. The routes follow the
+same GET policy as other reads, including on an exposed bind. Memory stays
+read-only and shows when its visible results were loaded. In chat, the Work
+tab shows **the memories each recall returned** — not what the model used.
 **Relationships are auditable** (distill-relations): every new edge is
 typed by the registry (relation types are proposed and voted into it like
 entity types; a retired verb is refused until the operator re-accepts it),
@@ -115,7 +123,7 @@ written only between the extraction's declared entities, and backed by at
 least one distilled observation — recorded as a contribution (who, from
 which session, on which records, on what basis: stated, implied, or an
 agent's assertion); a retry never inflates support. Each edge in the
-Graph pane is selectable: its inspector shows the verb's definition and
+Connections pane is selectable: its inspector shows the verb's definition and
 registry status, the support count and basis mix, and the evidence
 records; an edge written before this slice reads "evidence not
 recorded". `knowledge_connect` commits endpoints, edge and evidence in one
