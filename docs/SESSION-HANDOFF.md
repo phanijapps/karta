@@ -281,6 +281,38 @@ temporal validity / arbitrary edge properties.
 
 ## 3. Open items (prioritized)
 
+0. **ARCHIVED 2026-12-02 — six OpenSpec changes, specs synced, committed.**
+   `memory-workspace`, `bound-delegation-context`, `delete-ward-sessions`,
+   `structured-delegation-handoff`, `retain-session-history-through-compaction`,
+   `shared-session-state` → `openspec/changes/archive/2026-12-02-*`. Each met the
+   project's archive rule (review task done, `task verify` green after the final
+   edit). Delta specs synced into canonical `openspec/specs/` per the archive
+   skill: ADDED-only deltas appended; the three MODIFIED blocks
+   (`engine-delegation` ×2, `agent-engine` "The model context is budgeted") were
+   diffed scenario-by-scenario first and are strict supersets (every canonical
+   scenario preserved); two NEW capabilities created from ADDED-only deltas
+   (`delegation-handoff` 2 reqs, `session-state` 8 reqs) with authored Purposes.
+   Spec tree: `openspec validate --specs` **41 passed / 0 failed**. Strict mode
+   was ALREADY failing on 23 specs at HEAD (the >500-char requirement-text
+   rule, across specs nobody touched today); now 21 — the two I authored are
+   strict-clean. `shared-session-state` archived with ONE deferred task (3.1,
+   the feed-backed handoff transition, recorded as deferred with the handoff
+   change).
+
+   **NOT archived — `recover-research-synthesis`**: 1/7 tasks, review never
+   ran, verify never ran. Its open work (synthesis-only retry 2.2, capability-
+   aware child bounding 1.1) is NOT built; archiving would record unbuilt work
+   as done and violates the archive rule. It stays open on purpose.
+
+   The archive's `task verify` surfaced three real gaps (fixed in the
+   preceding commit): the tokenizer cache was no longer created at boot after
+   the v0.3.0 bump (a package-init side effect that became lazy — now Karta's
+   own act), a new shell test forked 800× and blew the 32s suite budget, and
+   three files were not gofmt-clean. NOTE for future archives: `task verify`'s
+   Playwright step starts only Vite, so the 5 `session-panel` specs (they read
+   the REAL daemon's ward list) fail with the stack down and pass 5/5 with it
+   up — run them separately against a live daemon.
+
 0. **DONE 2026-12-02 — "I don't want noise; I want to see the agent working"
    (uncommitted, verified: 228 Playwright, 98 unit, svelte-check 0, build OK).**
    Evidence `/tmp/karta-noise/50-live-card.png`.

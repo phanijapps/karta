@@ -270,3 +270,27 @@ The memory + knowledge configuration SHALL live under the `alaya:` key of `confi
 #### Scenario: The new key loads
 - **WHEN** `config.yaml` carries an `alaya:` section with a `recall` block
 - **THEN** the daemon starts with those recall settings applied
+
+### Requirement: The compaction prompt is seeded once
+
+Bootstrap SHALL seed `prompts/compaction.md` with the operator's format in the operator's chosen format on a fresh or marked home. It SHALL NOT overwrite an edited file, and it SHALL NOT recreate a file the operator deleted. Loading a user-edited `compaction.md` SHALL affect only the summarizer's notes and SHALL NOT change the original system prompt, tool definitions, or authorization.
+
+#### Scenario: A fresh home receives the default format
+- **WHEN** bootstrap runs on a fresh home
+- **THEN** `compaction.md` exists with the default format
+
+#### Scenario: The operator edits or deletes the prompt
+- **WHEN** the operator edits or deletes `compaction.md` and restarts
+- **THEN** the edited content is kept, or the file stays absent, and compaction falls back to the built-in instruction when absent
+
+### Requirement: Session state reaches the user through the event stream, not model-reachable files
+
+Karta SHALL NOT write session-state exports under any path a ward file tool or shell can reach. Users read feeds through the Timeline and SSE stream, which carries every post, follow, repost, pin, and close as a metadata-only event. A future on-disk export requires filesystem confinement of the ward shell first.
+
+#### Scenario: A shell-enabled agent cannot read another agent's feed
+- **WHEN** an agent with ward shell or file tools lists the daemon home
+- **THEN** no exported feed file exists to read; feed content is available only through `read_feed` under the follow rules
+
+#### Scenario: The user reviews a session's shared record
+- **WHEN** the user opens the session's Timeline
+- **THEN** every shared-feed mutation is visible in order with its actor and cited post
