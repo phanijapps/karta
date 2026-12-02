@@ -47,7 +47,6 @@
     selectTab(next);
     tabEls[next]?.focus();
   }
-  const running = $derived(sessions.isRunning(sessions.activeId));
   // The session's Timeline (SSE with durable replay): the Work tab
   // renders ward transitions (📁 entered / created / switched) —
   // hosting changes are events, not transcript rows, so they live only
@@ -132,6 +131,11 @@
   // The live rail: the model's narration and tool calls from FRAMES (ahead
   // of the transcript refresh), for whichever execution is live now.
   const liveActivity = $derived(deriveLive(live.events));
+  // A run is live from the ENGINE's frames, not the roster (which lags a
+  // send by up to its 4s refresh): the live reducer names the execution
+  // from the first frame and clears it on the terminal frame. The roster's
+  // flag stays as the fallback for a run whose stream has not reached us.
+  const running = $derived(liveActivity.executionId !== '' || sessions.isRunning(sessions.activeId));
   // The agent name for the live execution (its most recent attributed frame).
   const liveAgentLabel = $derived.by<string | undefined>(() => {
     const exec = liveActivity.executionId;
@@ -360,9 +364,16 @@
     <!-- (the tablist itself is not focusable: the tabs carry a roving tabindex) -->
     <div class="tabs" role="tablist" aria-label="Session panel" onkeydown={onTabKey}>
       {#each PANEL_TABS as t (t)}
+        <!-- A STABLE accessible name: without an explicit label the name is
+             computed from the content, and the live badge ("working")
+             polluted it — "Work working" to a screen reader, and
+             unmatchable by name (2026-12-02). Liveness is STATE, announced
+             by the thread's live card; the tab keeps its name. -->
         <button
           role="tab"
           id={`right-tab-${t}`}
+          aria-label={t === 'work' ? 'Work' : 'Context'}
+          aria-describedby={t === 'work' && running ? 'right-tab-work-live' : undefined}
           aria-selected={tab === t}
           tabindex={tab === t ? 0 : -1}
           class:active={tab === t}
@@ -371,7 +382,13 @@
         >
           {#if t === 'work'}
             <ListTree size={13} aria-hidden="true" /> Work
-            {#if running}<span class="live-dot" role="img" aria-label="working"></span>{/if}
+            {#if running}
+              <span class="live-dot" aria-hidden="true"></span>
+              <!-- The live state, as a DESCRIPTION of the tab (not its
+                   name): "Work, tab, working" — named state without
+                   polluting the name (WCAG 2.2.2 stays: the dot is static). -->
+              <span id="right-tab-work-live" class="sr-only">working</span>
+            {/if}
           {:else}
             Context
           {/if}
@@ -616,4 +633,5 @@
   .muted { color: var(--ds-color-muted); }
   .small { font-size: 0.75rem; margin: 0; }
   footer { padding: var(--ds-space-4); font-size: 0.6875rem; color: var(--ds-color-muted); }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 </style>

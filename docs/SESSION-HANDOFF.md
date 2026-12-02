@@ -281,6 +281,107 @@ temporal validity / arbitrary edge properties.
 
 ## 3. Open items (prioritized)
 
+0. **DONE 2026-12-02 — "I don't want noise; I want to see the agent working"
+   (uncommitted, verified: 228 Playwright, 98 unit, svelte-check 0, build OK).**
+   Evidence `/tmp/karta-noise/50-live-card.png`.
+
+   **Diagnosis, measured on a live run:** the thread showed NOTHING while the
+   agent worked — four competing busy signals (header "Analyzing…" spinner,
+   "Running the full pipeline…" dots, composer "Taken…", each in 3 status
+   roles = triple announcements), the empty-state welcome banner covering the
+   sent message, and `animating: []` in the chat. All the life was in the
+   side panel. The Work panel itself was excellent; the thread was dead.
+
+   **Fix (Modern Web Guidance: `spinner`/`progress` — native semantics, one
+   calm signal, compositor-only motion, reduced-motion respected):**
+   - THE THREAD IS THE STAGE: one live card (`article.working`, aria-label
+     "Assistant is working") directly under the user's message, rendering
+     the agent's CURRENT narration line + tool calls from the SAME
+     `deriveLive(timeline.events)` the Work panel reads. `LiveNarration`
+     gained a `compact` prop (thread shows the newest line only — "not a
+     log"; the rail keeps 4).
+   - The card is gated on `runLive` (this client's send in flight OR the
+   engine's live run) — the WHOLE run — not on the user row's arrival: the
+   row lands seconds before the first frame and a card that vanished there
+     left the thread blank.
+   - `live-activity.ts` gained a heartbeat: every frame (engine lines too)
+     sets `executionId` + `lastFrameAt`; `thinking` is true while frames
+     flow but nothing is narrated → the card says "Thinking…" during a long
+     first model call instead of lying ("Reading your question…"). Frames
+     with no execution_id (older streams) attach to the run.
+   - ONE voice moves: header chip is static text ("Analyzing…" as TEXT
+     during a run — it must still hide the stale decision, G3 F5 — never a
+     spinner); composer says one thing ("Steer the running research…");
+     empty-state banner never while a run is live.
+   - `ContextPanel.running` = frame-driven (`liveActivity.executionId`) with
+     the roster as fallback — the roster lags a send by up to 4s and showed
+     "0 steps" during a live run.
+   - `liveToolVerb` NEVER embeds the tool name (the card renders "verb ·
+     name"): "Called ward_list ward_list" → "Called ward_list".
+   - Chat (non-research) pending bubble keeps `aria-busy` on its LABELLED
+     region (the guide's allowed case).
+
+   **Specs updated on their merits:** `sessions.spec.ts` 3 specs (stale
+   decision still hidden; latest thinking in the thread; mid-send switch),
+   `live-narration` (verb/name split), `chat-streaming` a11y (aria-busy
+   kept). `workspace-panels` decision specs pass (were full-suite flakes).
+
+   **Cleanup:** 13 probe sessions deleted from the operator's wards; 3
+   wards my probes CREATED (`market-research`, `fragile-five-research`,
+   `emerging-markets-research`) removed from the vault. Vault back to the
+   operator's five wards; 8 deliverables intact.
+
+0. **DONE 2026-12-01/02 — follow-up UI + session leaks (uncommitted, verified).**
+
+   **Follow-up UI (the "messed up" thread on a second message).** Root causes,
+   all fixed in `Chat.svelte` / `pending-turn.ts` / `session.svelte.ts`:
+   a send rendered NO user bubble until the durable row landed — which a
+   research session writes only AFTER intent analysis (3s+), so the message
+   vanished and the PREVIOUS turn was marked live (its narration replayed as
+   if it answered the new question). Fixes: an optimistic turn
+   (`withPendingTurn`, keyed by seq so a re-sent message isn't confused; 8
+   unit tests); `latestThought` reads only frames since `beginRun()`; the
+   composer's acknowledgment keys on `sending` (engine truth) not the 4s
+   roster — "Taken — analyzing your message…"; a terminal frame schedules a
+   400ms transcript re-pull (the 120ms coalescer fired before the answer row
+   existed); answer header drops the meaningless `root` and styles Thinking
+   as a disclosure. Measured live: terminal frame → answer visible 13ms.
+   `sessions.spec.ts` "switching mid-send" now pins the corrected contract.
+
+   **Session leaks (three, one root).** (a) `delete-ward-sessions` protected
+   UNBOUND sessions — a rule from when the only unbound session was the one
+   persistent shell; "New Research" creates a fresh unbound shell per click,
+   so every abandoned shell was undeletable forever. Contract **0.11.0**:
+   unbound research sessions are ordinary and deletable; protected = Quick
+   Chat, wardens, busy. UI `canDeleteSession` aligned. (b) The root
+   execution row is opened 'running' by the SENDER before anything runs;
+   any failure before the engine owns the run left it open forever (roster
+   "working", Steer offered, deletion refused). `store.AbandonExecution`
+   (closes only still-running rows) now guards every early return in
+   `chat.runExchange` and `researchpath.go`. (c) `AgentEngine.IsLive`
+   (the `cancels` map — the one independent truth) + `store.ReconcileGhostRuns`
+   on every roster read. **Race caught live**: a root legitimately sits
+   'running' during intent analysis BEFORE the engine registers the run —
+   closing it there fought `EnsureSession`'s reopen and left it running
+   forever. The reconcile therefore closes a root only when the engine is
+   not live AND no intent execution of the session is running AND the row
+   is older than 5s. Panic-isolated in the handler: the roster must never
+   be taken down by the reconcile. Proven live: a browser closed mid-analysis
+   → ghost closed on the next roster read past grace; a detached live run
+   (F-23) untouched until its own finish. All 19 test shells deleted (204).
+
+   Verified: 37 backend packages ok, lint 0, gates OK, Go+TS codegen zero
+   drift, 98 unit, 228 Playwright. The ONLY failures are the 5
+   `session-panel` specs, blocked by the item below.
+
+0b. **OPEN — the operator's session lost its ward binding.**
+   `research-1796143373998121441-1` has `ward = NULL` (no `ward_left` in the
+   timeline; last `ward_entered` 22:22:59; every other bound session intact;
+   no unbind logged; no spec clicks Leave on a real session; the delete/
+   cancel paths never touch `ward`). Cause NOT identified — do not guess.
+   Awaiting the operator's OK to restore `ward='india-econ-factcheck'` on
+   that one row (or any message in the session re-enters via the binder).
+
 0. **RESOLVED 2026-12-01 — "session completed but no response came out"
    (two independent root causes, both fixed and proven):**
 

@@ -8,7 +8,10 @@
   import { renderMarkdown } from '../../shared/markdown/render';
   import type { Sessions } from '../../entities/session/session.svelte';
   import type { ChatMessage, IntentAnalysisPayload } from '../../shared/api/client';
+  import { withPendingTurn, awaitingRow, PENDING_TURN_KEY } from './pending-turn';
   import { isDelegationTool } from './delegation';
+  import LiveNarration from './LiveNarration.svelte';
+  import { deriveLive } from './live-activity';
   let { sessions, onresearch }: { sessions: Sessions; onresearch?: () => void } = $props();
   let draft = $state('');
   let sending = $state(false);
@@ -26,6 +29,13 @@
   // bubble render ONLY while that session is active (switching away
   // mid-send must not leak the live exchange into another transcript).
   let sendSessionId = $state('');
+  // The message of the in-flight send, shown as its own optimistic turn
+  // until the durable user row lands (research writes it after intent
+  // analysis — a 3s+ hole in which the thread used to show nothing).
+  let pendingText = $state('');
+  // Newest transcript seq when the send began: the row is "landed" only
+  // past it (content alone would misread a re-sent identical message).
+  let pendingAfterSeq = $state(0);
   // The live work stream (research runs): the session's Timeline SSE —
   // steps, tool calls, delegations, the analysis the moment it lands.
   // ONE stream per active session, owned by the session entity and
@@ -50,12 +60,21 @@
   // The run's latest narration (agent_step text) — the main thread's
   // live narration while the work itself fills the sidebar. Labelled
   // narration, not thought: Thinking is the model's reasoning.
-  const latestThought = $derived.by<string>(() => {
+  // The thread's live card reads the same Timeline frames the Work panel
+  // does (one derivation, one truth): the agent's narration and tool calls
+  // AS THEY HAPPEN, under the user's message — where the reader is looking.
+  // Before this the thread showed a static "Running the full pipeline…"
+  // while every sign of life sat in a side panel (2026-12-02).
+  const liveActivity = $derived(deriveLive(timeline.events));
+  // The live execution's agent, for the card's label (newest attributed frame).
+  const liveAgentLabel = $derived.by<string | undefined>(() => {
+    const exec = liveActivity.executionId;
+    if (!exec) return undefined;
     for (let i = timeline.events.length - 1; i >= 0; i--) {
-      const ev = timeline.events[i];
-      if (ev.kind === 'agent_step' && ev.text && !ev.text.startsWith('engine:') && !ev.text.startsWith('Pre-execution')) return ev.text;
+      const e = timeline.events[i];
+      if (e.executionId === exec && e.agent && e.agent !== 'root') return e.agent;
     }
-    return '';
+    return undefined;
   });
   // Live analysis: the terminal SSE analysis_* events render the card
   // the moment the decision lands (mid-run), not at completion. The
@@ -143,9 +162,20 @@
     }
     // Delegation groups are derived once per turn here (not per render).
     for (const t of out) t.groups = delegationGroups(t.rows);
-    if (out.length) out[out.length - 1].live = sending && sessions.activeId === sendSessionId;
-    return out;
+    // A send in flight is LIVE only as its own (optimistic or just-landed)
+    // turn — never by marking the previous turn, whose narration would then
+    // replay as if it answered the new message.
+    const pending = sending && sessions.activeId === sendSessionId ? { text: pendingText, afterSeq: pendingAfterSeq } : null;
+    return withPendingTurn(out, pending);
   });
+  const pendingRow = $derived(awaitingRow(turns, sending && sessions.activeId === sendSessionId ? { text: pendingText, afterSeq: pendingAfterSeq } : null));
+  // A run is LIVE for the active session when this client's send is in
+  // flight (Enter → the engine's terminal) OR the engine reports a live run
+  // (started from another tab, a schedule, the API). The live card is
+  // gated on THIS — the whole run — not on the user row's arrival: the row
+  // lands seconds before the first frame, and a card that vanished there
+  // left the thread blank while the agent worked (2026-12-02).
+  const runLive = $derived(sending && sessions.activeId === sendSessionId ? true : sessions.isRunning(sessions.activeId));
   // Delegation pills: one per delegate_agent call in a turn; the
   // slideout shows the chosen one. The pill keeps the focus for return.
   let openDelegation = $state<{ turn: string; callId: string } | null>(null);
@@ -241,6 +271,8 @@
     sendSessionId = sessionId;
     sessions.beginRun(); // terminal frames stamped before now are previous runs' decisions
     draft = ''; // clear at send start — a multi-minute run never holds the text
+    pendingText = text; // the optimistic turn's content until the row lands
+    pendingAfterSeq = sessions.messages.reduce((m, x) => Math.max(m, x.seq ?? 0), 0);
     try {
       let result: Awaited<ReturnType<typeof sendChatMessage>>;
       if (isResearch) {
@@ -282,6 +314,7 @@
     } finally {
       sending = false;
       streaming = false;
+      pendingText = '';
     }
   }
   function onkeydown(event: KeyboardEvent) {
@@ -308,13 +341,18 @@
       announced = `Extended by ${res.granted} iterations.`;
     }
   }
-  const sessionPlaceholder = $derived(
-    isResearch
-      ? sessions.isRunning(sessions.activeId)
-        ? 'Steer the running research — read at its next step…'
-        : ward ? `Continue researching in ${ward}…` : 'Research question — the pipeline analyzes, enters wards, delegates…'
-      : sessions.model === '' ? 'Pick a model first…' : 'Message Karta',
-  );
+  // The composer's acknowledgment. The roster's running flag lags a send
+  // by up to its 4s refresh, so right after Enter the placeholder used to
+  // fall from "Steer…" back to "Research question" — the "it heard me"
+  // signal vanished for the whole intent-analysis window. `sending` is the
+  // engine's truth for THIS client's run; while the row has not landed the
+  // placeholder says so outright.
+  const sessionPlaceholder = $derived.by<string>(() => {
+    if (!isResearch) return sessions.model === '' ? 'Pick a model first…' : 'Message Karta';
+    if (sending && sessions.activeId === sendSessionId) return 'Steer the running research — read at its next step…';
+    if (sessions.isRunning(sessions.activeId)) return 'Steer the running research — read at its next step…';
+    return ward ? `Continue researching in ${ward}…` : 'Research question — the pipeline analyzes, enters wards, delegates…';
+  });
 </script>
 
 <div class="chat-region" class:research={isResearch}>
@@ -351,7 +389,11 @@
               <span class="badge ward"><FolderOpen size={11} aria-hidden="true" /> {(sessions.analysis as Record<string, any>).ward_name}</span>
             {/if}
           {:else}
-            <span class="chip-intent muted">{sending ? 'Analyzing…' : 'No analysis yet'}</span>
+            <!-- Text only, never animated: during a run the chip must not
+                 show the PREVIOUS decision (workspace-panels G3 F5), so it
+                 says the run is analyzing; the live card under the message
+                 is the one voice that MOVES. -->
+            <span class="chip-intent muted">{analysisPending ? 'Analyzing…' : 'No analysis yet'}</span>
           {/if}
           <button
             type="button"
@@ -452,7 +494,9 @@
     {/if}
     {#if sessions.loading}
       <div class="chat-empty"><Sparkles size={28} strokeWidth={1.2} /><p class="muted">Loading the conversation…</p></div>
-    {:else if sessions.messages.length === 0}
+    {:else if sessions.messages.length === 0 && !pendingRow}
+      <!-- Never while a run is live: a session with a message in flight is
+           not empty — the welcome banner used to cover the sent message. -->
       <div class="chat-empty">
         <Sparkles size={28} strokeWidth={1.2} />
         {#if isResearch}
@@ -466,8 +510,14 @@
     {:else}
       {#each turns as turn (turn.key)}
         {#if turn.user}
-          <article class="bubble user" aria-label="Your message">{turn.user.content}</article>
+          <!-- The optimistic turn (key PENDING_TURN_KEY) carries only the
+               text until the durable row lands; it is still the user's
+               message and must be on screen the moment Enter is pressed. -->
+          <article class="bubble user" class:pending-turn={turn.key === PENDING_TURN_KEY} aria-label={turn.key === PENDING_TURN_KEY ? 'Your message, sending' : 'Your message'}>{turn.user.content}</article>
         {/if}
+        {#if turn.key === PENDING_TURN_KEY}
+          <!-- Nothing else to render for it yet: the live bubble below is its answer-in-progress. -->
+        {:else}
         {#if turn.groups.length}
           <!-- One pill per delegation (from the root's delegate_agent
                intents — legacy sessions too); the slideout shows the
@@ -491,10 +541,14 @@
             {#if isFinal}
               <div class="answer-head">
                 <span class="answer-tag">The answer</span>
-                <span class="answer-meta">{m.agent && m.agent !== 'root' ? m.agent : 'root'}</span>
+                <!-- Who answered, only when it is NOT the root: "root" said
+                     nothing a reader can use and read like a status chip. -->
+                {#if m.agent && m.agent !== 'root'}
+                  <span class="answer-meta">{m.agent}</span>
+                {/if}
                 {#if m.reasoning}
                   <details class="thinking answer-thinking">
-                    <summary><Brain size={13} aria-hidden="true" /> Thinking</summary>
+                    <summary><Brain size={13} aria-hidden="true" /> <span>Thinking</span></summary>
                     <p class="muted">{m.reasoning}</p>
                   </details>
                 {/if}
@@ -511,6 +565,7 @@
             {@html renderMarkdown(m.content ?? '')}
           </article>
         {/each}
+        {/if}
       {/each}
     {/if}
       {#if streaming && sessions.activeId === sendSessionId && (reasoning !== '' || content !== '')}
@@ -527,27 +582,41 @@
             <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
           {/if}
         </article>
-      {:else if sending && sessions.activeId === sendSessionId}
-        <article class="bubble assistant pending" aria-label="Assistant is working" aria-busy="true">
-          {#if isResearch}
-            <!-- The LATEST narration, live: the engine's agent_step events
-                 narrate the run; the tool history lives in the sidebar. -->
-            {#if latestThought !== ''}
-              <details class="thinking live" open>
-                <summary><Brain size={13} aria-hidden="true" /> Narration <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></summary>
-                <p class="muted">{latestThought}</p>
-              </details>
-            {:else}
-              <div class="research-progress">
-                <Microscope size={16} aria-hidden="true" />
-                <span>Running the full pipeline…</span>
-                <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
-              </div>
-            {/if}
+      {:else if isResearch && runLive}
+        <!-- The thread is the stage. ONE live card under the user's message:
+             the agent's narration and tool calls as they happen (the same
+             frames the Work panel shows), with a single breathing dot as
+             the heartbeat. No spinner in the header, no dots here too:
+             one calm signal, where the reader is looking. Before the first
+             frame lands the card says what is happening right now. -->
+        <article class="bubble assistant working" aria-label="Assistant is working">
+          {#if liveActivity.lines.length || liveActivity.tools.length}
+            <!-- Narration or tool calls: show them (execution id or not —
+                 older streams carry none; the lines are still the work). -->
+            <LiveNarration activity={liveActivity} agentLabel={liveAgentLabel} compact />
+          {:else if liveActivity.executionId}
+            <!-- Frames are flowing (the engine's own lines) but nothing
+                 narrated yet: a long first model call. Say the truth. -->
+            <div class="working-line">
+              <span class="pulse" aria-hidden="true"></span>
+              <span>Thinking…</span>
+            </div>
           {:else}
-            <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <div class="working-line">
+              <span class="pulse" aria-hidden="true"></span>
+              <span>Reading your question — planning the research…</span>
+            </div>
           {/if}
-          <span class="sr-only">Working on your message…</span>
+          <span class="sr-only" role="status">Working on your message…</span>
+        </article>
+      {:else if !isResearch && sending && sessions.activeId === sendSessionId}
+        <!-- Chat: tokens stream into the bubble above; until the first one
+             lands, a quiet indicator. -->
+        <!-- aria-busy on a LABELLED region: the allowed case (the guide
+             warns only against unlabeled generic divs). -->
+        <article class="bubble assistant pending" aria-label="Assistant is working" aria-busy="true">
+          <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="sr-only" role="status">Working on your message…</span>
         </article>
       {/if}
   </div>
@@ -610,6 +679,28 @@
   .chat-banner { margin: .5rem 1rem; padding: .6rem 1rem; border-radius: 8px; border: 1px solid var(--ds-color-danger); background: var(--ds-color-danger-soft); }
   .bubble { max-width: min(48rem, 90%); padding: .7rem 1rem; border-radius: 14px; line-height: 1.55; overflow-wrap: break-word; }
   .bubble.user { white-space: pre-wrap; }
+  /* The optimistic user turn: the real bubble, slightly settled, until the
+     durable row replaces it (no motion of its own — the pending answer
+     bubble below carries the live signal). */
+  .bubble.user.pending-turn { opacity: 0.85; }
+  /* The live card: the agent's activity under the user's message. Quiet
+     chrome (the answer bubble's border, no fill) so the content — the
+     narration and the tool calls — is what moves. */
+  .bubble.assistant.working {
+    /* A reply in progress, not a panel: shrink to its content like the
+       answer bubble beside it, and stay narrower than the thread. */
+    background: transparent; border-style: dashed; border-color: var(--ds-color-border);
+    padding: .55rem .8rem; min-width: 16rem; max-width: min(40rem, 88%);
+    width: fit-content; align-self: flex-start;
+  }
+  .working-line { display: flex; align-items: center; gap: .5rem; color: var(--ds-color-muted); font-size: .85rem; }
+  /* The heartbeat before the first frame: opacity only, compositor-only,
+     and only when the user has not asked for reduced motion. */
+  .pulse { width: .5rem; height: .5rem; border-radius: 50%; background: var(--ds-color-success); flex: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    .pulse { animation: breathe 1.6s ease-in-out infinite; }
+  }
+  @keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
   /* Rendered markdown inside assistant bubbles */
   /* Delegation pills: one per delegation, clickable, opening the slideout. */
   .delegation-pills { display: flex; flex-wrap: wrap; gap: .4rem; align-self: flex-start; }
@@ -623,6 +714,18 @@
   .answer-tag { font-size: .62rem; text-transform: uppercase; letter-spacing: .06em; padding: .05rem .5rem; border-radius: 999px; border: 1px solid var(--ds-color-success); color: var(--ds-color-success-text); font-weight: 600; }
   .answer-meta { font-size: .7rem; color: var(--ds-color-muted); }
   .answer-head .answer-thinking { margin-left: auto; }
+  /* The disclosure reads as a control (the tag's own chrome), not as a
+     bare status word: outlined, uppercase micro-label, with a chevron
+     that turns when open. */
+  .answer-head .answer-thinking > summary {
+    display: inline-flex; align-items: center; gap: .3rem; cursor: pointer; list-style: none;
+    font-size: .62rem; text-transform: uppercase; letter-spacing: .06em;
+    padding: .05rem .5rem; border: 1px solid var(--ds-color-border); border-radius: 999px; color: var(--ds-color-muted);
+  }
+  .answer-head .answer-thinking > summary::-webkit-details-marker { display: none; }
+  .answer-head .answer-thinking > summary::after { content: ''; width: .4rem; height: .4rem; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); margin-left: .1rem; transition: transform 120ms; }
+  .answer-head .answer-thinking[open] > summary::after { transform: rotate(225deg); }
+  .answer-head .answer-thinking > summary:focus-visible { outline: 2px solid var(--ds-color-focus); outline-offset: 2px; }
   .narration { margin: 0 0 .5rem; font-size: .78rem; color: var(--ds-color-muted); }
   .narration-label { font-size: .6rem; text-transform: uppercase; letter-spacing: .05em; border: 1px solid var(--ds-color-border); border-radius: 999px; padding: 0 .4rem; margin-right: .3rem; }
   .bubble.assistant :global(> :first-child), .bubble.assistant .stream-text :global(> :first-child) { margin-top: 0; }
@@ -651,8 +754,6 @@
   .bubble.pending, .bubble.streaming { min-height: 2.5rem; display: grid; align-content: center; }
   .thinking { margin-bottom: .5rem; font-size: .8rem; color: var(--ds-color-muted); }
   .thinking summary { cursor: pointer; display: inline-flex; gap: .35rem; align-items: center; list-style: none; }
-  .thinking.live summary .dots { display: inline-flex; gap: 3px; margin-left: .3rem; }
-  .thinking.live summary .dots i { width: 4px; height: 4px; }
   .thinking p { margin: .3rem 0 0; padding: .4rem .6rem; border-left: 2px solid var(--ds-color-border); font-size: .78rem; }
   .stream-text { white-space: pre-wrap; }
   /* The working dots are STATIC (WCAG 2.2.2, workspace-panels): a run can
@@ -708,7 +809,6 @@
      the state (muted text on the tinted chip failed AA in light theme). */
   .skill-chip.dropped { color: var(--ds-color-text); text-decoration: line-through; }
   /* Delegation tree */
-  .research-progress { display: flex; align-items: center; gap: .5rem; color: var(--ds-color-muted); font-size: .85rem; }
   /* The live work stream */
   .composer-region { padding: .75rem clamp(.75rem, 3vw, 2rem) .5rem; display: grid; gap: .4rem; border-top: 1px solid var(--ds-color-border); background: var(--ds-color-sidebar); min-width: 0; max-width: 100%; overflow: hidden; }
   .ward-bar .leave-ward { margin-left: auto; min-height: 24px; padding: 0 .25rem; background: none; border: none; color: var(--ds-color-muted); font-size: .72rem; cursor: pointer; text-decoration: underline; }

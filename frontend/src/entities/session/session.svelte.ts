@@ -194,20 +194,33 @@ export function createSessions() {
       /* transient: the next frame retries */
     }
   }
-  function scheduleTranscriptRefresh() {
+  function scheduleTranscriptRefresh(delay = 120) {
     refreshPending = true;
     if (refreshTimer !== null) return;
     refreshTimer = setTimeout(() => {
       refreshTimer = null;
       if (refreshPending) void refreshTranscript();
-    }, 120);
+    }, delay);
+  }
+  // A run's LAST row (the answer) is committed within ~2ms of its terminal
+  // `session` frame — but the step frame 1ms before it already armed the
+  // 120ms coalescer, so the terminal's own refresh was absorbed and the
+  // pull ran before the row existed. Nothing follows a terminal, so the
+  // answer stayed missing until the next unrelated sync (measured: 2.7s
+  // with the roster already saying "completed"). One delayed re-pull
+  // closes it; the daemon's ordering makes 400ms comfortably safe.
+  function scheduleTerminalRefresh() {
+    setTimeout(() => { refreshPending = true; void refreshTranscript(); }, 400);
   }
   $effect(() => timeline.onFrame((ev) => {
     // Frames that write transcript rows: a tool result, a model step, a
     // delegation edge, a terminal. (chat_delta is volatile; the row lands
     // with the step frame.)
     if (ev.kind === 'tool_call' || ev.kind === 'agent_step' || ev.kind === 'delegation_completed' || ev.kind === 'session') {
-      if (ev.executionId === undefined || ev.executionId.startsWith('exec-')) scheduleTranscriptRefresh();
+      if (ev.executionId === undefined || ev.executionId.startsWith('exec-')) {
+        scheduleTranscriptRefresh();
+        if (ev.kind === 'session' && /completed|failed|cancelled/i.test(ev.text ?? '')) scheduleTerminalRefresh();
+      }
     }
     // The sidebar's "working" badge reads the roster's run flag: set when
     // a run starts, cleared when it ends — and the end is this terminal
@@ -489,6 +502,11 @@ export function createSessions() {
     applyLiveAnalysis,
     beginRun,
     get analysisEpoch() { return analysisEpoch; },
+    /** When the run of the ACTIVE session began (epoch ms), or null: the
+     *  anchor for "live" reads of the timeline — only frames received at
+     *  or after it belong to this run (the previous run's narration must
+     *  never pass for the new one's). */
+    get runSince() { return run && run.session === activeId ? run.at.ms : null; },
     get transcriptEpoch() { return transcriptEpoch; },
     get expandedWard() { return expandedWard; },
     isRunning(id: string) {

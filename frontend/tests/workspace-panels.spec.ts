@@ -378,8 +378,15 @@ test('running indicators are static (WCAG 2.2.2) and named "working"', async ({ 
   await expect(dot).toHaveAttribute('role', 'img');
   await expect(dot).toHaveAttribute('aria-label', 'working');
   expect(await dot.evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
-  const tabDot = page.getByRole('complementary', { name: 'Session context' }).getByRole('tab', { name: /Work/ }).locator('.live-dot');
-  await expect(tabDot).toHaveAttribute('aria-label', 'working');
+  // The TAB's dot: static (WCAG 2.2.2) and aria-hidden — the live state
+  // is the TAB'S DESCRIPTION, not a named child inside it: a named child
+  // made the tab "Work working" (unmatchable by name, and noise to a
+  // screen reader). The tab keeps the stable name "Work" and announces
+  // "working" as state (2026-12-02).
+  const workTab = page.getByRole('complementary', { name: 'Session context' }).getByRole('tab', { name: 'Work', exact: true });
+  await expect(workTab).toHaveAccessibleDescription('working');
+  const tabDot = workTab.locator('.live-dot');
+  await expect(tabDot).toHaveAttribute('aria-hidden', 'true');
   expect(await tabDot.evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
   // Completion is announced through the existing polite live region (the
   // spec's second half): a quick-chat reply that lands announces "Reply complete.".

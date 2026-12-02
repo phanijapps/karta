@@ -12,9 +12,12 @@
   // default; motion opts in).
   import { liveLinePreview, liveToolVerb, type LiveActivity } from './live-activity';
 
-  let { activity, agentLabel }: { activity: LiveActivity; agentLabel?: string } = $props();
+  // compact: the THREAD's card shows the agent's CURRENT line only (the
+  // newest narration — "not a log of every event"), under the message the
+  // reader is looking at. The rail keeps the last few lines for context.
+  let { activity, agentLabel, compact = false }: { activity: LiveActivity; agentLabel?: string; compact?: boolean } = $props();
 
-  const newestFirst = $derived([...activity.lines].reverse());
+  const newestFirst = $derived((compact ? activity.lines.slice(-1) : [...activity.lines]).reverse());
   const toolsNewestFirst = $derived([...activity.tools].reverse());
   // Stagger fallback for browsers without sibling-index(): a 1-based index
   // per item, set inline (the guide's JS path, only where needed).

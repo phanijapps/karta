@@ -435,9 +435,12 @@ test('switching sessions mid-send does not leak live output; returning reconcile
   await expect(page.getByLabel('Your message')).toContainText('quick hello');
 
   // Back to the research session: its transcript stands (the terminal
-  // exchange never arrived; reconciliation is the daemon's truth).
+  // exchange never arrived; reconciliation is the daemon's truth), AND the
+  // message still in flight is on screen as the live turn it is — shown
+  // as sending, never as a second copy of a landed row.
   await page.getByRole('navigation', { name: 'Workspace navigation' }).locator('.ward-row').click({ force: true });
-  await expect(page.getByLabel('Your message')).toContainText('AMD vs NVIDIA?');
+  await expect(page.getByLabel('Your message', { exact: true })).toContainText('AMD vs NVIDIA?');
+  await expect(page.getByRole('article', { name: 'Your message, sending' })).toHaveText('long question');
   await expect(page.getByLabel('Final answer').last()).toContainText('NVIDIA holds 90-98%');
 });
 

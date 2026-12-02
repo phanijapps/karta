@@ -67,15 +67,21 @@ test('deriveLive folds a replayed run and ignores unrelated kinds', () => {
   assert.equal(s.tools.length, 1);
 });
 
-test('liveToolVerb names the common tools and falls back gracefully', () => {
-  assert.equal(liveToolVerb('shell'), 'Ran shell');
+test('liveToolVerb names the common tools and NEVER embeds the tool name', () => {
+  // The card renders "verb · name": a verb that carried the name read as
+  // "Called ward_list ward_list" (2026-12-02).
+  for (const name of ['shell', 'read', 'karta_read_delegation', 'write', 'delegate_research-agent', 'mcp_brave-mcp_brave_web_search', 'karta_post', 'ward_use', 'ward_list']) {
+    const verb = liveToolVerb(name);
+    assert.ok(!verb.includes(name), `"${verb}" must not repeat the tool name "${name}"`);
+  }
+  assert.equal(liveToolVerb('shell'), 'Ran');
   assert.equal(liveToolVerb('read'), 'Read');
   assert.equal(liveToolVerb('karta_read_delegation'), 'Read');
   assert.equal(liveToolVerb('write'), 'Wrote');
   assert.equal(liveToolVerb('delegate_research-agent'), 'Delegated');
   assert.equal(liveToolVerb('mcp_brave-mcp_brave_web_search'), 'Searched');
-  assert.equal(liveToolVerb('karta_post'), 'Called karta_post');
-  assert.equal(liveToolVerb('ward_use'), 'Called ward_use');
+  assert.equal(liveToolVerb('karta_post'), 'Called');
+  assert.equal(liveToolVerb('ward_use'), 'Called');
 });
 
 test('liveLinePreview keeps a short line whole and cuts a long one at a sentence', () => {
@@ -87,4 +93,27 @@ test('liveLinePreview keeps a short line whole and cuts a long one at a sentence
   assert.ok(p.startsWith('x'.repeat(100) + '.'), 'cut lands after the first sentence');
   const noSentence = 'z'.repeat(500);
   assert.equal(liveLinePreview(noSentence, 220), 'z'.repeat(220) + '…');
+});
+
+test('a trailing frame after the terminal (the SessionEnd hook) never resurrects the run as live', () => {
+  // The real stream of a finished session ends: … agent_step, session "run
+  // completed", hook_decision "SessionEnd" — and a page load replays all of
+  // it. The last frame carries the execution id; the Work panel read the
+  // session as "live" forever (2026-12-02).
+  const exec = 'exec-root-s1';
+  let a = emptyLive();
+  a = reduceLive(a, { id: 'e1', kind: 'agent_step', text: 'Looking at the claim.', executionId: exec, receivedAt: 1 });
+  assert.equal(a.executionId, exec);
+  a = reduceLive(a, { id: 'e2', kind: 'tool_call', tool: 'shell', executionId: exec, receivedAt: 2 });
+  assert.equal(a.executionId, exec);
+  a = reduceLive(a, { id: 'e3', kind: 'session', text: 'run completed', executionId: exec, receivedAt: 3 });
+  assert.equal(a.executionId, '', 'the terminal closes the run');
+  a = reduceLive(a, { id: 'e4', kind: 'hook_decision', text: 'hook SessionEnd: allow', executionId: exec, receivedAt: 4 });
+  assert.equal(a.executionId, '', 'a trailing hook frame must NOT re-open it');
+  assert.equal(a.thinking, false);
+  // And the heartbeat alone (no narration yet) does mark a FRESH run live:
+  let b = reduceLive(emptyLive(), { id: 'f1', kind: 'agent_step', text: 'engine: thinking · context 1 est · budget 2', executionId: 'exec-root-s2', receivedAt: 5 });
+  assert.equal(b.executionId, 'exec-root-s2');
+  assert.equal(b.thinking, true, 'engine lines are the heartbeat while nothing is narrated');
+  assert.ok(b.lastFrameAt >= 5);
 });

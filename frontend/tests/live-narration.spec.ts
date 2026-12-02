@@ -63,7 +63,8 @@ test.describe('live narration rail', () => {
     await expect(tools.first().locator('.verb')).toHaveText('Delegated');
     await expect(tools.first().locator('.name')).toHaveText('delegate_research-agent');
     await expect(tools.nth(1).locator('.verb')).toHaveText('Read');
-    await expect(tools.nth(2).locator('.verb')).toHaveText('Ran shell');
+    await expect(tools.nth(2).locator('.verb')).toHaveText('Ran');
+    await expect(tools.nth(2).locator('.name')).toHaveText('shell');
     await info.attach('rail-tools', { body: await page.locator('#rail-host').screenshot(), contentType: 'image/png' });
   });
 
