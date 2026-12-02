@@ -199,9 +199,10 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 	// is present — a cold cache would download at runtime (local-first
 	// violation); keyword+graph recall covers the gap.
 	// The embedding model cache lives under the home (daemon-parity-2
-	// D-N4). The tokenizer library's cache dir is created at ITS package
-	// init from GO_TOKENIZER — a launcher's job (`zbot daemon start` sets
-	// it; a directly launched zbotd creates an empty ~/.cache/tokenizer).
+	// D-N4). The tokenizer cache dir is created by KARTA at boot
+	// (alaya.EnsureTokenizerCache, in wireEmbeddingProducer): the library
+	// used to create it as a package-init side effect and v0.3.0 made that
+	// lazy, so the home layout is no longer a dependency's accident.
 	// The embedding producer (memory-recall-embeddings): the gate, the
 	// drain and the state live in embedding.go.
 	embedStatus := wireEmbeddingProducer(ctx, cfg, home, alayaSys, log.Printf)

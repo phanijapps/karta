@@ -2,6 +2,7 @@ package alaya
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"time"
@@ -306,6 +307,22 @@ func EmbedModelDir(home string) string {
 // zbotd leaves the library's default (an empty ~/.cache/tokenizer).
 func TokenizerCacheDir(home string) string {
 	return filepath.Join(home, "data", "cache", "tokenizer")
+}
+
+// EnsureTokenizerCache creates the tokenizer cache directory under the
+// home, so the derived caches all live there (daemon-parity-2 D-N4)
+// regardless of the library's internals. The tokenizer used to create it
+// as a package-init side effect; sugarme/tokenizer v0.3.0 made that
+// lazy (an unexported initCachePath, run on first use), so a daemon that
+// never embedded left the directory absent — the conformance fixture
+// caught it (2026-12-02). Karta owns its own home layout; a dependency's
+// init is not a contract.
+func EnsureTokenizerCache(home string) error {
+	dir := TokenizerCacheDir(home)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return fmt.Errorf("alaya: tokenizer cache %s: %w", dir, err)
+	}
+	return nil
 }
 
 // EmbeddingStatus is the producer's state for the composition root

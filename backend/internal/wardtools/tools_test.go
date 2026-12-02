@@ -342,7 +342,12 @@ func TestShellTool(t *testing.T) {
 		// 400 numbered lines: the model must see the FIRST lines (what the
 		// command was) and the LAST lines (its result), never the middle,
 		// and the full text must be on disk in the ward, not discarded.
-		res := sh.Exec(ctx, `{"command":"for i in $(seq 1 400); do printf 'line-%03d %s\\n' $i \"$(head -c 300 /dev/zero | tr '\\0' 'x')\"; done"}`)
+		// ONE process makes the lines: the former loop forked head+tr 800
+		// times, and on this box a fork is ~3ms — the subtest alone cost
+		// 2.6s and pushed the suite over its 32s budget (2026-12-02). The
+		// output shape is identical (line-NNN + 300 x's); nothing the
+		// assertions check depends on how it was produced.
+		res := sh.Exec(ctx, `{"command":"awk 'BEGIN { pad=sprintf(\"%0300d\", 0); gsub(/0/, \"x\", pad); for (i = 1; i <= 400; i++) printf \"line-%03d %s\\n\", i, pad }'"}`)
 		if !strings.Contains(res.Output, "OUTPUT TRUNCATED") || !strings.Contains(res.Output, "lines omitted") {
 			t.Fatalf("missing summary notice: %.300s", res.Output)
 		}

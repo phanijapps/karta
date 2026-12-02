@@ -127,7 +127,7 @@ func (s *Server) refreshActiveRuns() {
 		// engine whose IsLive is not usable must not break listing). The
 		// next read retries; the boot sweep is the final backstop.
 		func() {
-			defer func() { _ = recover() }() //nolint:errcheck // the row stays 'running'; the next read retries
+			defer func() { _ = recover() }()                                                                                               //nolint:errcheck // the row stays 'running'; the next read retries
 			_, _ = s.db.ReconcileGhostRuns(s.engine.IsLive, "interrupted: no live run in this daemon lifetime (reconciled by the roster)") //nolint:errcheck // best effort
 		}()
 	}

@@ -19,6 +19,11 @@ import (
 // miss leaves the producer off with the contract's reason code; the
 // daemon never downloads. On success the worker drains the backlog.
 func wireEmbeddingProducer(ctx context.Context, cfg config.Config, home string, sys *alaya.System, logf func(string, ...any)) alaya.EmbeddingStatus {
+	// The tokenizer cache lives under the home by Karta's own act, not a
+	// dependency's package init (see alaya.EnsureTokenizerCache).
+	if err := alaya.EnsureTokenizerCache(home); err != nil {
+		logf("zbotd: %v", err)
+	}
 	model := cfg.Alaya.Embedding.Model
 	status := alaya.EmbeddingStatus{Producer: alaya.EmbeddingsOff, Model: model}
 	_, modelErr := alaya.ArtifactFor(model)
