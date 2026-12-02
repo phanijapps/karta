@@ -348,6 +348,10 @@ func (w *Wrapper) Resume(ctx context.Context, sessionID string, input domain.Use
 	return w.Engine.Resume(ctx, sessionID, input)
 }
 
+// IsLive reports whether the underlying engine has a live run for the
+// session (domain.AgentEngine): the wrapper adds no run state of its own.
+func (w *Wrapper) IsLive(sessionID string) bool { return w.Engine.IsLive(sessionID) }
+
 // Cancel passes through.
 func (w *Wrapper) Cancel(ctx context.Context, sessionID string) error {
 	return w.Engine.Cancel(ctx, sessionID)

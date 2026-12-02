@@ -132,3 +132,12 @@ func (a *Adapter) Steer(ctx context.Context, sessionID, text string) (int, error
 
 // ErrNoLiveRun is returned by Steer when the session has no run in flight.
 var ErrNoLiveRun = errors.New("engine: no live run to steer")
+
+// IsLive implements domain.AgentEngine: a run is live exactly when this
+// session has a registered cancel — the same truth Steer and Cancel use.
+func (a *Adapter) IsLive(sessionID string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	_, live := a.cancels[sessionID]
+	return live
+}

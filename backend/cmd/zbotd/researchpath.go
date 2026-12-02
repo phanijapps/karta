@@ -74,6 +74,12 @@ func wireResearchPath(chatSvc *chat.Service, eng *einoengine.Adapter, runEngine 
 			SessionID: sessionID, Goal: text, Model: providerName + "/" + model,
 		})
 		if err != nil {
+			// The run never started, so the engine never took ownership of
+			// the root row SendIn reopened as 'running' (a model that does
+			// not resolve, a context already cancelled because the browser
+			// closed during analysis). Close it here or it reads as a live
+			// run forever — the orphan class of 2026-12-01.
+			_ = db.AbandonExecution("exec-root-"+sessionID, "interrupted: the run could not start: "+err.Error()) //nolint:errcheck // best effort
 			return chat.SendOutcome{Err: err}
 		}
 		for range events { // drain to completion — the transcript is the truth

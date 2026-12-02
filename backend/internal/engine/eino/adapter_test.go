@@ -795,6 +795,7 @@ func (h *delegEngineHolder) Resume(ctx context.Context, sessionID string, input 
 func (h *delegEngineHolder) Cancel(ctx context.Context, sessionID string) error {
 	return h.eng.Cancel(ctx, sessionID)
 }
+func (h *delegEngineHolder) IsLive(sessionID string) bool { return h.eng.IsLive(sessionID) }
 
 func (h *delegEngineHolder) Steer(ctx context.Context, sessionID string, text string) (int, error) {
 	return h.eng.Steer(ctx, sessionID, text)

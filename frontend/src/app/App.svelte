@@ -31,7 +31,11 @@
   let removeButton = $state<HTMLButtonElement>();
   let removalError = $state('');
   let removing = $state(false);
-  const canDeleteSession = $derived(sessions.isResearch && !!sessions.activeWard && !sessions.active?.is_warden);
+  // Any ordinary research session — bound or not. A New Research shell that
+  // never entered a ward used to fall back to "clear the conversation",
+  // which left the session itself behind forever (the daemon protected
+  // unbound sessions too; corrected in delete-ward-sessions, 2026-12-01).
+  const canDeleteSession = $derived(sessions.isResearch && !sessions.active?.is_warden);
   $effect(() => { removalDialog?.showModal(); });
 
   function askRemoval() {

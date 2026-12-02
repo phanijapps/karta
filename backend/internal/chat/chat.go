@@ -135,10 +135,23 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 	if err != nil {
 		return SendOutcome{Err: err}
 	}
+	// EnsureSession reopened the root row as 'running' BEFORE anything ran.
+	// Until the model call completes and the exchange finishes the row,
+	// every early return owns closing it — or it reads as a live run
+	// forever (roster "working", deletion refused). finishRun-style
+	// terminal writes win: AbandonExecution leaves a closed row alone.
+	abandon := func(err error) {
+		reason := "interrupted: the exchange ended before the model replied"
+		if err != nil {
+			reason = "interrupted: " + err.Error()
+		}
+		_ = s.store.AbandonExecution(root, reason) //nolint:errcheck // best effort; the boot sweep and the roster reconcile are the backstops
+	}
 
 	// 1. Persist the user message before any network call.
 	user, err := s.store.Append(store.Message{ID: s.idGen(), SessionID: sessionID, ExecutionID: root, Role: "user", Content: text})
 	if err != nil {
+		abandon(err)
 		return SendOutcome{Err: err}
 	}
 	s.emitEvent(user, root, "")
@@ -146,6 +159,7 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 	fail := func(err error) SendOutcome {
 		outcome.Err = err
 		outcome.EndCursor = user.Seq
+		abandon(err)
 		return outcome
 	}
 
@@ -167,7 +181,9 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 	if s.persona != nil {
 		p, err := s.persona()
 		if err != nil {
-			return SendOutcome{Err: fmt.Errorf("chat: composed prompt: %w", err)} // never run on a broken/empty persona
+			err = fmt.Errorf("chat: composed prompt: %w", err) // never run on a broken/empty persona
+			abandon(err)
+			return SendOutcome{Err: err}
 		}
 		persona = p
 	}

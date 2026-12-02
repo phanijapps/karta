@@ -82,3 +82,39 @@ func TestDeleteWardSessionIsAtomicAndScoped(t *testing.T) {
 		t.Fatalf("second delete should report missing, got %v", err)
 	}
 }
+
+// An unbound research session (a New Research shell that never entered a
+// ward) is an ordinary session and IS deletable. Protecting "unbound" was
+// a rule from when the only unbound session was the one persistent shell;
+// it made every abandoned shell undeletable forever (2026-12-01).
+func TestDeleteUnboundResearchSessionIsAllowed(t *testing.T) {
+	t.Parallel()
+	s := openMem(t)
+	id := "research-shell-unbound"
+	root, err := s.EnsureSession(id, "research")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Append(Message{ID: "m1", SessionID: id, ExecutionID: root, Role: "user", Content: "hi"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteWardSession(id); err != nil {
+		t.Fatalf("unbound research session should be deletable, got %v", err)
+	}
+	if sess, _ := s.Session(id); sess != nil {
+		t.Fatal("session still present after delete")
+	}
+	var n int
+	if err := s.db.QueryRow(`SELECT count(*) FROM executions WHERE session_id = ?`, id).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("execution rows survived deletion: n=%d err=%v", n, err)
+	}
+	// The fixtures stay protected.
+	for _, protected := range []string{"default", "ward-x"} {
+		if _, err := s.EnsureSession(protected, "research"); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.DeleteWardSession(protected); !errors.Is(err, ErrSessionProtected) {
+			t.Fatalf("%s should be protected, got %v", protected, err)
+		}
+	}
+}

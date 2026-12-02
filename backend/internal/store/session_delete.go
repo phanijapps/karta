@@ -10,7 +10,7 @@ import (
 var ErrSessionMissing = errors.New("session not found")
 
 // ErrSessionProtected means the session is not an ordinary ward research session.
-var ErrSessionProtected = errors.New("only ordinary ward research sessions can be deleted")
+var ErrSessionProtected = errors.New("only ordinary research sessions can be deleted (Quick Chat and wardens are protected)")
 
 // DeleteWardSession removes an ordinary ward research session and all its
 // conversation rows. The caller must hold the session's run admission lease.
@@ -25,15 +25,20 @@ func (s *Store) DeleteWardSession(id string) error {
 	defer func() {
 		_ = tx.Rollback() //nolint:errcheck // cleanup; preserve the first error (or ErrTxDone after commit)
 	}()
-	var typ, ward string
-	err = tx.QueryRow(`SELECT type, COALESCE(ward, '') FROM sessions WHERE id = ?`, id).Scan(&typ, &ward)
+	var typ string
+	err = tx.QueryRow(`SELECT type FROM sessions WHERE id = ?`, id).Scan(&typ)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrSessionMissing
 	}
 	if err != nil {
 		return fmt.Errorf("store: read session for deletion: %w", err)
 	}
-	if typ != "research" || ward == "" || IsWardenID(id) {
+	// Protected: Quick Chat (default), wardens, and non-research types.
+	// An UNBOUND research session is NOT protected (correction 2026-12-01):
+	// New Research creates a fresh unbound shell per click, and protecting
+	// "unbound" — a rule from when the only one was the persistent shell —
+	// made every abandoned shell undeletable forever.
+	if typ != "research" || IsWardenID(id) {
 		return ErrSessionProtected
 	}
 	for _, statement := range []string{

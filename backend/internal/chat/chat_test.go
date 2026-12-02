@@ -175,6 +175,12 @@ func TestSendProviderFailureKeepsUserRow(t *testing.T) {
 	if len(rows) != 1 {
 		t.Fatalf("transcript: %+v", rows)
 	}
+	// The root row EnsureSession reopened as 'running' is CLOSED by the
+	// failed exchange: nothing else would ever close it, and it read as a
+	// live run forever (2026-12-01 — the orphan class).
+	if status, _, _ := st.ExecutionResult("exec-root-" + DefaultSessionID); status != "interrupted" {
+		t.Fatalf("root execution must be closed as interrupted after a failed exchange, got %q", status)
+	}
 }
 
 func TestSendFailureAfterToolRoundKeepsCommittedRows(t *testing.T) {

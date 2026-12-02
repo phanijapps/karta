@@ -19,6 +19,13 @@ type AgentEngine interface {
 	Resume(ctx context.Context, sessionID string, input UserInput) (<-chan TimelineEvent, error)
 	// Cancel stops a session's active run.
 	Cancel(ctx context.Context, sessionID string) error
+	// IsLive reports whether the engine has a live run for the session —
+	// the ONE independent truth about liveness. The durable execution row
+	// is opened optimistically ('running') before a run starts and can be
+	// left that way by any failure before the engine owns the run; readers
+	// that matter (the roster's run flag, deletion's busy check) reconcile
+	// the row against this before trusting it.
+	IsLive(sessionID string) bool
 	// Steer queues a user message for the session's active run; it is
 	// injected as a user turn before the next model call. Returns the
 	// queue depth. Safe when no run is active (the next run picks it up).

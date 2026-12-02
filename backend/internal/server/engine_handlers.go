@@ -113,9 +113,23 @@ func parseTime(v string) time.Time {
 }
 
 // refreshActiveRuns re-reads the live-run set (call before listing).
+// The durable row is reconciled against the engine's truth FIRST: a root
+// execution still 'running' with no live run is a ghost (its run died or
+// was abandoned before the engine owned it) and is closed here, so the
+// run flag below never reports a dead session as working.
 func (s *Server) refreshActiveRuns() {
 	if s.db == nil {
 		return
+	}
+	if s.engine != nil {
+		// Best effort and panic-isolated: the roster is the most-read
+		// endpoint and must never be taken down by the reconcile (an
+		// engine whose IsLive is not usable must not break listing). The
+		// next read retries; the boot sweep is the final backstop.
+		func() {
+			defer func() { _ = recover() }() //nolint:errcheck // the row stays 'running'; the next read retries
+			_, _ = s.db.ReconcileGhostRuns(s.engine.IsLive, "interrupted: no live run in this daemon lifetime (reconciled by the roster)") //nolint:errcheck // best effort
+		}()
 	}
 	runs, err := s.db.ActiveRuns()
 	if err == nil {

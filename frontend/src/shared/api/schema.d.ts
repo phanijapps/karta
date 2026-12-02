@@ -4486,7 +4486,13 @@ export interface operations {
              * @description A page of sessions, most recently active first, each with
              *     its `type` and `ward` binding (the sidebar groups: Chat /
              *     Ward Bots / Research). `truncated` is true when more
-             *     results exist.
+             *     results exist. `run` is `running` only for a session with a
+             *     LIVE run. Listing reconciles the durable record with the
+             *     engine first: a root execution still marked running whose
+             *     session has no live run (its client went away before the run
+             *     reached the engine, or the run was abandoned) is closed as
+             *     `interrupted` here, so `run` and deletion's busy check never
+             *     report a ghost (2026-12-01).
              */
             200: {
                 headers: {

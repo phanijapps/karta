@@ -83,6 +83,13 @@ func (f *fakeEngine) RunGoal(ctx context.Context, req domain.GoalRequest) (<-cha
 	return events, nil
 }
 
+func (f *fakeEngine) IsLive(sessionID string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	_, live := f.cancels[sessionID]
+	return live
+}
+
 func (f *fakeEngine) Cancel(_ context.Context, sessionID string) error {
 	f.mu.Lock()
 	cancel, ok := f.cancels[sessionID]

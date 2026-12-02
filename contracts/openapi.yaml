@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: z-Bot Daemon API
-  version: 0.10.0
+  version: 0.11.0
   description: |
     The local-first HTTP/SSE contract between the zbotd daemon and its
     clients (web UI, Wails desktop shell, Bubbletea CLI, future channels).
@@ -1833,7 +1833,13 @@ paths:
             A page of sessions, most recently active first, each with
             its `type` and `ward` binding (the sidebar groups: Chat /
             Ward Bots / Research). `truncated` is true when more
-            results exist.
+            results exist. `run` is `running` only for a session with a
+            LIVE run. Listing reconciles the durable record with the
+            engine first: a root execution still marked running whose
+            session has no live run (its client went away before the run
+            reached the engine, or the run was abandoned) is closed as
+            `interrupted` here, so `run` and deletion's busy check never
+            report a ghost (2026-12-01).
           content:
             application/json:
               schema:

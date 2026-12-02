@@ -38,6 +38,7 @@ func (f *fakeEngine) Resume(_ context.Context, _ string, _ domain.UserInput) (<-
 	return nil, errors.New("unused")
 }
 func (f *fakeEngine) Cancel(_ context.Context, _ string) error                 { return nil }
+func (f *fakeEngine) IsLive(_ string) bool                                   { return false }
 func (f *fakeEngine) Steer(_ context.Context, _ string, _ string) (int, error) { return 1, nil }
 
 func wrapSnap() registry.Snapshot {
