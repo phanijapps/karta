@@ -19,6 +19,18 @@ var errHandoffCandidateLimit = errors.New("handoff evidence exceeds the safe cap
 var errHandoffSourceUnavailable = errors.New("handoff source snapshot is unavailable or changed")
 var errHandoffIntentUnavailable = errors.New("handoff intent checkpoint is unavailable or changed")
 
+// handoffCandidateOrExplain captures the candidate and, when it cannot be
+// captured, says why at capture time: the parent's round would otherwise only
+// see a missing manifest hundreds of steps later, with the cause swallowed.
+func (a *Adapter) handoffCandidateOrExplain(ctx context.Context, in runInput, events chan domain.TimelineEvent) *store.HandoffEvidenceManifest {
+	manifest, err := a.snapshotHandoffCandidate(ctx, in)
+	if err != nil {
+		a.emitStep(events, in, "engine: complete handoff evidence could not be captured ("+err.Error()+"); the compact receipt and durable reference were saved and the evidence gap will be reported")
+		return nil
+	}
+	return manifest
+}
+
 // snapshotHandoffCandidate captures known source identities and approved
 // views for later verification. It does not establish dependency completeness
 // or authorize the views for a parent or a model.

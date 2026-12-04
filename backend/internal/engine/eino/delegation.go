@@ -382,10 +382,7 @@ func (a *Adapter) approveDelegation(ctx context.Context, events chan domain.Time
 	evt, row := a.delegationEvent(parent, domain.EventDelegationCompleted, &done, completionText(&done))
 	// Capture a candidate for future exact delivery when known sources can be
 	// reconstructed. It is not a completeness or authorization decision.
-	manifest, snapshotErr := a.snapshotHandoffCandidate(ctx, parent)
-	if snapshotErr != nil {
-		manifest = nil
-	}
+	manifest := a.handoffCandidateOrExplain(ctx, parent, events)
 	var saveErr error
 	if manifest != nil {
 		saveErr = a.st.SaveExactDelegationWithEvidence(id, parent.sessionID, parent.execID, done.ExecutionID, encoded, exact, readable, row, *manifest)
