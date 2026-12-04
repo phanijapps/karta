@@ -8,8 +8,6 @@ package mcpclient
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -199,11 +197,12 @@ func (e *Executor) start(ctx context.Context, want ServerSpec) error {
 	defer cancel()
 	cmd := exec.Command(resolveBinary(want.Spec.Command), want.Spec.Args...)
 	cmd.Env = append(cmd.Environ(), envPairs(want.Spec.Env)...)
-	var nonce [32]byte
-	if _, err := rand.Read(nonce[:]); err != nil {
-		return fmt.Errorf("server identity: %w", err)
-	}
-	generation := hex.EncodeToString(nonce[:])
+	// The generation identifies the server by its configured spec: a restart
+	// of the same configuration keeps it, so history reauthorizes across
+	// daemon restarts, while a server replaced under the same name with a
+	// different command, arguments or environment layout does not. Values
+	// are never hashed -- secrets do not belong in a stored digest.
+	generation := specGeneration(want)
 	invalid := &atomic.Bool{}
 	client := mcp.NewClient(&mcp.Implementation{Name: execClientName, Version: "0.0"}, &mcp.ClientOptions{
 		ToolListChangedHandler: func(context.Context, *mcp.ToolListChangedRequest) {

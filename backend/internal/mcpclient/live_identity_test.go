@@ -51,16 +51,33 @@ func TestLiveCapabilitiesRejectChangedConfigurationAndReplacement(t *testing.T) 
 	if err := e.WithCapabilities(snapshot, []tools.MCPOrigin{altered}, func() error { return nil }); err == nil {
 		t.Fatal("wrong collision-resolved name authorized")
 	}
+	// A restart of the SAME configuration keeps the server's identity: history
+	// recorded before it must still reauthorize (a daemon restart must not
+	// strand every session), and a fresh result carries the same generation.
 	e.Specs = func() []ServerSpec { return nil }
 	e.Refresh(ctx)
 	e.Specs = func() []ServerSpec { return []ServerSpec{{Name: "source", Spec: spec}} }
 	e.Refresh(ctx)
-	if err := e.WithCapabilities(snapshot, []tools.MCPOrigin{origin}, func() error { return nil }); err == nil {
-		t.Fatal("replaced process authorized")
+	bound = false
+	if err := e.WithCapabilities(snapshot, []tools.MCPOrigin{origin}, func() error { bound = true; return nil }); err != nil || !bound {
+		t.Fatalf("same-spec restart refused: %v", err)
 	}
 	fresh := e.Tools()[0].Exec(ctx, `{"q":"fresh"}`)
-	if fresh.Err != nil || fresh.MCPOrigin == nil || fresh.MCPOrigin.Generation == origin.Generation {
-		t.Fatalf("bad replacement identity: %+v", fresh)
+	if fresh.Err != nil || fresh.MCPOrigin == nil || fresh.MCPOrigin.Generation != origin.Generation {
+		t.Fatalf("restart changed the server identity: %+v", fresh)
+	}
+	// A server REPLACED under the same name with a different configuration is
+	// a different identity: earlier results are not authorized by the name.
+	reconfigured := spec
+	reconfigured.Args = append(append([]string(nil), spec.Args...), "--other")
+	e.Specs = func() []ServerSpec { return []ServerSpec{{Name: "source", Spec: reconfigured}} }
+	e.Refresh(ctx)
+	if err := e.WithCapabilities(snapshot, []tools.MCPOrigin{origin}, func() error { return nil }); err == nil {
+		t.Fatal("replaced server authorized the earlier identity")
+	}
+	replaced := e.Tools()[0].Exec(ctx, `{"q":"fresh"}`)
+	if replaced.Err != nil || replaced.MCPOrigin == nil || replaced.MCPOrigin.Generation == origin.Generation {
+		t.Fatalf("replaced server kept the identity: %+v", replaced)
 	}
 }
 

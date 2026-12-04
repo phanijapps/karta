@@ -40,6 +40,43 @@ func (h *Host) SourceIdentity() (domain.WardSourceIdentity, error) {
 	return h.sourceIdentityLocked()
 }
 
+// WithWardIdentity binds a history admission to the same ward directory by
+// name and applies the CURRENT policy through the admission's own checks. It
+// is for reauthorizing recorded sources on continuation. The token is
+// deliberately process-local (see wardSourceGuard) and is discarded on every
+// Leave, and the recorded policy digest is a snapshot -- Karta itself touches
+// last_used in the hashed .zbot/config.yaml on each entry -- so neither can be
+// required to hold still; "restart requires reauthorization" means the checks
+// run again here, not that the session is refused. Policy changes are
+// prospective: they apply at this boundary.
+func (h *Host) WithWardIdentity(expected domain.WardSourceIdentity, bind func() error) error {
+	if h == nil {
+		if expected.Ward != domain.UnhostedWardSourceIdentity().Ward {
+			return fmt.Errorf("ward source identity changed; review saved work before continuing")
+		}
+		return bind()
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	check := func() error {
+		current, err := h.sourceIdentityLocked()
+		if err != nil {
+			return err
+		}
+		if current.Ward != expected.Ward {
+			return fmt.Errorf("ward source identity changed; review saved work before continuing")
+		}
+		return nil
+	}
+	if err := check(); err != nil {
+		return err
+	}
+	if err := bind(); err != nil {
+		return err
+	}
+	return check()
+}
+
 // WithSourceIdentity prevents Karta ward transitions during a short source
 // commit or request bind. Direct external edits are prospective: the policy
 // is checked immediately before and after bind; no lock spans network IO.

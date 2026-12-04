@@ -71,13 +71,7 @@ func (p *historyPolicy) captureWardReads(rows []store.Message, snapshot store.Ex
 		if !slices.Contains(p.originActors, actor) {
 			p.originActors = append(p.originActors, actor)
 		}
-		names := map[string]struct{}{"read": {}}
-		for _, row := range rows {
-			if row.Role == "tool" && row.Seq < seq {
-				names[row.ToolName] = struct{}{}
-			}
-		}
-		p.addOriginNames(actor, names)
+		p.addOriginNames(actor, actorToolNames(rows, seq, "read"))
 	}
 	for _, item := range snapshot.WardReads {
 		ref := item.Reference

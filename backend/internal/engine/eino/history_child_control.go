@@ -118,12 +118,7 @@ func (p *historyPolicy) captureChildControls(rows []store.Message, refs []store.
 			p.names = make(map[string]struct{})
 		}
 		p.names[name] = struct{}{}
-		names := map[string]struct{}{name: {}}
-		for _, row := range rows {
-			if row.Role == "tool" && row.Seq < r.Seq {
-				names[row.ToolName] = struct{}{}
-			}
-		}
+		names := actorToolNames(rows, r.Seq, name)
 		for _, origin := range item.Origins {
 			actor := historyActor{name: origin.Agent, executionID: origin.ExecutionID, parentID: origin.ParentID, depth: origin.Depth}
 			if !slices.Contains(p.originActors, actor) {

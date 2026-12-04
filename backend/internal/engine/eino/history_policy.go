@@ -101,11 +101,8 @@ func (p *historyPolicy) capture(rows []store.Message, childFeeds []store.ChildFe
 			if restoredNames[actor] == nil {
 				restoredNames[actor] = make(map[string]struct{})
 			}
-			restoredNames[actor][readFeedToolName] = struct{}{}
-			for _, row := range rows {
-				if row.Role == "tool" && row.Seq < item.Seq {
-					restoredNames[actor][row.ToolName] = struct{}{}
-				}
+			for name := range actorToolNames(rows, item.Seq, readFeedToolName) {
+				restoredNames[actor][name] = struct{}{}
 			}
 		}
 	}
@@ -153,13 +150,7 @@ func (p *historyPolicy) captureMCP(rows []store.Message, refs []store.MCPHistory
 			if !slices.Contains(p.originActors, actor) {
 				p.originActors = append(p.originActors, actor)
 			}
-			names := map[string]struct{}{ref.ExternalName: {}}
-			for _, row := range rows {
-				if row.Role == "tool" && row.Seq < ref.Seq {
-					names[row.ToolName] = struct{}{}
-				}
-			}
-			p.addOriginNames(actor, names)
+			p.addOriginNames(actor, actorToolNames(rows, ref.Seq, ref.ExternalName))
 		}
 	}
 	for _, ref := range p.currentMCP {
@@ -380,7 +371,9 @@ func (a *Adapter) admitHistoryBound(ctx context.Context, p *historyPolicy, actor
 			if identityErr != nil {
 				return identityErr
 			}
-			err = p.wardHost.WithSourceIdentity(expected, false, admit)
+			// Same ward directory; the recorded policy digest is a snapshot and
+			// policy changes apply here, prospectively.
+			err = p.wardHost.WithWardIdentity(expected, admit)
 		} else {
 			err = admit()
 		}
@@ -427,6 +420,7 @@ func (a *Adapter) admitHistoryBound(ctx context.Context, p *historyPolicy, actor
 			for name := range names {
 				if delegationToolName(name) || name == readDelegationName {
 					if agent.MaxDepth <= actor.depth || a.depthCap <= actor.depth {
+						println("DBG-POLICY actor=", actor.name, "depth=", actor.depth, "exec=", actor.executionID, "tool=", name, "agent.MaxDepth=", agent.MaxDepth, "depthCap=", a.depthCap, "p.agent=", p.agent)
 						return fmt.Errorf("earlier research cannot be reauthorized under the current delegation policy")
 					}
 				} else if agent.Tools != nil && !slices.Contains(agent.Tools, name) {
@@ -446,8 +440,14 @@ func (a *Adapter) admitHistoryBound(ctx context.Context, p *historyPolicy, actor
 				}
 			}
 		}
+		// Each actor is reauthorized against the sources IT used at its own
+		// depth; an actor without recorded names falls back to the union.
 		for _, actor := range actors {
-			if err := checkAgent(actor, p.names); err != nil {
+			names := p.originNames[actor]
+			if names == nil {
+				names = p.names
+			}
+			if err := checkAgent(actor, names); err != nil {
 				return err
 			}
 		}

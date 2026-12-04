@@ -128,15 +128,26 @@ func TestNativeSourceWardPolicyRecheckedOnContinuation(t *testing.T) {
 					a = other
 				}
 				third := drainEvents(t, mustRun(t, a, domain.GoalRequest{SessionID: sid, Goal: "continue again", Model: "prov/m1", Budget: budget}))
-				if gen.callCount() != before {
-					t.Fatalf("source crossed ward change: calls=%d events=%+v", gen.callCount(), third)
+				if change == "ward" {
+					// The sources belong to a ward the session is no longer in:
+					// nothing is disclosed and the refusal names the ward.
+					if gen.callCount() != before {
+						t.Fatalf("source crossed ward change: calls=%d events=%+v", gen.callCount(), third)
+					}
+					found := false
+					for _, event := range third {
+						found = found || strings.Contains(event.Text, "native source") || strings.Contains(event.Text, "ward source")
+					}
+					if !found {
+						t.Fatalf("missing ward-policy explanation: %+v", third)
+					}
+					return
 				}
-				found := false
-				for _, event := range third {
-					found = found || strings.Contains(event.Text, "native source") || strings.Contains(event.Text, "ward source")
-				}
-				if !found {
-					t.Fatalf("missing ward-policy explanation: %+v", third)
+				// A policy edit or a daemon restart is not a ward change: the
+				// follow-up proceeds, reauthorized under the current policy, and
+				// never fetches the source again.
+				if !completed(third) || gen.callCount() != before+1 {
+					t.Fatalf("follow-up refused after %s: calls=%d events=%+v", change, gen.callCount(), third)
 				}
 			})
 		}

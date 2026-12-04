@@ -1,8 +1,12 @@
 package mcpclient
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"fmt"
 	"reflect"
+	"strings"
 	"sync/atomic"
 
 	"zbot/backend/internal/registry"
@@ -71,4 +75,17 @@ func (e *Executor) WithCapabilities(snapshot registry.Snapshot, origins []tools.
 		}
 	}
 	return bind()
+}
+
+// specGeneration derives a server's generation from its configured spec.
+func specGeneration(want ServerSpec) string {
+	h := sha256.New()
+	_, _ = fmt.Fprintf(h, "%s\x00%s\x00", want.Name, want.Spec.Command)
+	for _, arg := range want.Spec.Args {
+		_, _ = fmt.Fprintf(h, "%s\x00", arg)
+	}
+	for _, key := range envPairs(want.Spec.Env) {
+		_, _ = fmt.Fprintf(h, "%s\x00", strings.SplitN(key, "=", 2)[0])
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }

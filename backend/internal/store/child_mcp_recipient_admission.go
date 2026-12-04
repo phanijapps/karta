@@ -60,7 +60,7 @@ func validateChildMCPRecipientAdmission(ctx context.Context, conn *sql.Conn, roo
 	if unknown {
 		return fmt.Errorf("MCP child history lacks guarded coverage")
 	}
-	err = conn.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM messages m JOIN guarded_child_mcp_audits_v1 c ON c.execution_id=m.execution_id AND c.session_id=m.session_id LEFT JOIN guarded_child_mcp_history_v1 h ON h.message_id=m.id WHERE m.session_id=? AND m.seq<? AND m.role='tool' AND m.tool_name LIKE 'mcp\_%' ESCAPE '\' AND h.message_id IS NULL AND NOT EXISTS(SELECT 1 FROM retired_session_children_v1 r WHERE r.session_id=m.session_id AND r.execution_id=m.execution_id))`, root.SessionID, start).Scan(&unknown)
+	err = conn.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM messages m JOIN guarded_child_mcp_audits_v1 c ON c.execution_id=m.execution_id AND c.session_id=m.session_id LEFT JOIN guarded_child_mcp_history_v1 h ON h.message_id=m.id WHERE m.session_id=? AND m.seq<? AND m.role='tool' AND m.tool_name LIKE 'mcp\_%' ESCAPE '\'`+nonSourceMCPCondition+` AND h.message_id IS NULL AND NOT EXISTS(SELECT 1 FROM retired_session_children_v1 r WHERE r.session_id=m.session_id AND r.execution_id=m.execution_id))`, append([]any{root.SessionID, start}, nonSourceMCPResults()...)...).Scan(&unknown)
 	if err != nil {
 		return err
 	}

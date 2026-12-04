@@ -157,3 +157,45 @@ func TestWardSourceCommitSameEpochRejectsReentry(t *testing.T) {
 		t.Fatalf("re-entered ward accepted stale read: prepared=%v committed=%v err=%v", prepared, committed, err)
 	}
 }
+
+// History admission binds to the same ward by name and applies the current
+// policy through the admission itself. The token is process-local and Karta
+// touches last_used in the hashed ward config on every entry, so neither the
+// recorded token nor the recorded policy digest can be required to hold still
+// across a continuation; a different ward still is.
+func TestWardIdentityBindsAcrossPolicyTouchButNotAcrossWards(t *testing.T) {
+	t.Parallel()
+	host, vault := newTestHost(t)
+	if _, err := host.Reenter(t.Context(), "stock-analysis"); err != nil {
+		t.Fatal(err)
+	}
+	recorded, err := host.SourceIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	config := filepath.Join(vault.Root(), "stock-analysis", ".zbot", "config.yaml")
+	if err = os.WriteFile(config, []byte("last_used: 2026-12-04T16:44:14Z\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err = host.WithSourceIdentity(recorded, false, func() error { return nil }); err == nil {
+		t.Fatal("a policy change must still stop an in-flight source commit")
+	}
+	bound := false
+	if err = host.WithWardIdentity(recorded, func() error { bound = true; return nil }); err != nil || !bound {
+		t.Fatalf("history admission refused a policy-only change in the same ward: %v", err)
+	}
+	// The token is process-local and discarded on Leave: a restarted daemon
+	// (or the next run) must still be able to reauthorize the same ward.
+	restarted := recorded
+	restarted.Token = strings.Repeat("0", 64)
+	restarted.Policy = strings.Repeat("1", 64)
+	bound = false
+	if err = host.WithWardIdentity(restarted, func() error { bound = true; return nil }); err != nil || !bound {
+		t.Fatalf("history admission refused the same ward after a token change: %v", err)
+	}
+	other := recorded
+	other.Ward = "another-ward"
+	if err = host.WithWardIdentity(other, func() error { t.Fatal("another ward bound"); return nil }); err == nil {
+		t.Fatal("history admission accepted a different ward")
+	}
+}

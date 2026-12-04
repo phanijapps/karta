@@ -66,7 +66,7 @@ func validateChildNativeCoverage(ctx context.Context, conn *sql.Conn, root domai
 	for _, item := range refs {
 		byID[item.Reference.MessageID] = item.Reference.Seq
 	}
-	rows, err := conn.QueryContext(ctx, `SELECT CASE WHEN length(CAST(m.id AS BLOB))<=512 THEN m.id ELSE '' END,m.seq FROM messages m JOIN executions e ON e.id=m.execution_id AND e.session_id=m.session_id WHERE m.session_id=? AND m.execution_id!=? AND m.seq<? AND m.role='tool' AND m.tool_name='karta_fetch_url' AND NOT EXISTS(SELECT 1 FROM retired_session_children_v1 r WHERE r.session_id=m.session_id AND r.execution_id=m.execution_id) ORDER BY m.seq LIMIT 129`, root.SessionID, root.ExecutionID, start)
+	rows, err := conn.QueryContext(ctx, `SELECT CASE WHEN length(CAST(m.id AS BLOB))<=512 THEN m.id ELSE '' END,m.seq,COALESCE(m.content,'') FROM messages m JOIN executions e ON e.id=m.execution_id AND e.session_id=m.session_id WHERE m.session_id=? AND m.execution_id!=? AND m.seq<? AND m.role='tool' AND m.tool_name='karta_fetch_url' AND NOT EXISTS(SELECT 1 FROM retired_session_children_v1 r WHERE r.session_id=m.session_id AND r.execution_id=m.execution_id) ORDER BY m.seq LIMIT 129`, root.SessionID, root.ExecutionID, start)
 	if err != nil {
 		return err
 	}
@@ -77,14 +77,19 @@ func validateChildNativeCoverage(ctx context.Context, conn *sql.Conn, root domai
 		seq int64
 	}
 	for rows.Next() {
-		var id string
+		var id, content string
 		var seq int64
-		if err = rows.Scan(&id, &seq); err != nil {
+		if err = rows.Scan(&id, &seq, &content); err != nil {
 			return err
 		}
 		count++
 		if count > 128 || id == "" || seq <= 0 {
 			return fmt.Errorf("earlier child native history lacks a source receipt")
+		}
+		// A failed fetch carries no server content and gets no receipt; it is
+		// not a gap (see nonSourceNativeFetch).
+		if nonSourceNativeFetch(content) {
+			continue
 		}
 		if byID[id] != seq {
 			unresolved = append(unresolved, struct {

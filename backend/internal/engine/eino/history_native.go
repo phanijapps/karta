@@ -112,13 +112,7 @@ func (p *historyPolicy) captureNative(rows []store.Message, snapshot store.Exact
 		if !slices.Contains(p.originActors, actor) {
 			p.originActors = append(p.originActors, actor)
 		}
-		names := map[string]struct{}{"karta_fetch_url": {}}
-		for _, row := range rows {
-			if row.Role == "tool" && row.Seq < seq {
-				names[row.ToolName] = struct{}{}
-			}
-		}
-		p.addOriginNames(actor, names)
+		p.addOriginNames(actor, actorToolNames(rows, seq, "karta_fetch_url"))
 	}
 	// Reuse eligibility (response directives) gates review and retry, where
 	// source text is re-served as fresh evidence. A continuation shows the
