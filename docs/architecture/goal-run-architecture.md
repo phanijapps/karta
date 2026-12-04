@@ -461,9 +461,12 @@ rejects a local suggestion unless the root or ward is local. Pins and locality
 policy still take precedence; catalog membership does not prove reachability.
 An explicitly selected run model takes precedence over the ward's execution
 pin; when no run model is selected, the ward pin applies. The analyst retains
-its own model-selection precedence, except that an explicit model whose
-locality is local or unknown, and a local-only session, bypass analysis to
-avoid sending the goal through an independently configured cloud analyst.
+its own model-selection precedence and is a separate, policy-aware model call:
+the run model's locality routes the run and never gates analysis, so an
+explicit local or unknown-locality model still gets intent analysis from the
+configured analyst (the explicit run selection itself is never raised to a
+cloud model). Only a local-only session, where nothing may leave the device,
+bypasses analysis.
 Provider Settings can declare an endpoint's default `local` or `cloud`
 locality when discovery leaves it unknown. Known, endpoint-bound model
 metadata wins over that default. Managed provider files persist an endpoint

@@ -43,7 +43,10 @@ func TestLocalOnlyRejectsCloudAndSkipsCloudAnalysis(t *testing.T) {
 	}
 }
 
-func TestExplicitLocalSelectionDoesNotRaiseToWardOrAnalystCloud(t *testing.T) {
+// An explicit local run selection is never raised to the ward or orchestrator
+// model, and intent analysis still runs: the analyst is a separate, policy-aware
+// model call, so the run model's locality does not gate it.
+func TestExplicitLocalSelectionIsNotRaisedButStillAnalyzed(t *testing.T) {
 	fc := &fakeCompleter{responses: []string{wrapperContract}}
 	w := newWrapper(fc, wrapSnap(), nil)
 	w.Cfg.ModelIsLocal = func(ref string) bool { return ref == "p/local" }
@@ -59,19 +62,24 @@ func TestExplicitLocalSelectionDoesNotRaiseToWardOrAnalystCloud(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bypass := false
+	var analysis *domain.IntentAnalysisPayload
 	for event := range events {
-		if event.IntentAnalysis != nil && event.IntentAnalysis.Status == domain.IntentStatusBypassed {
-			bypass = true
+		if event.Kind == domain.EventAnalysisCompleted && event.IntentAnalysis != nil {
+			analysis = event.IntentAnalysis
 		}
 	}
 	engine := w.Engine.(*fakeEngine)
-	if !bypass || engine.lastReq.Model != "p/local" || engine.lastReq.ModelSource != "user" {
-		t.Fatalf("local selection raised: bypass=%t request=%+v", bypass, engine.lastReq)
+	if analysis == nil || analysis.Status != domain.IntentStatusAnalyzed {
+		t.Fatalf("an explicit local run model must still be analyzed: %+v", analysis)
+	}
+	if engine.lastReq.Model != "p/local" || engine.lastReq.ModelSource != "user" {
+		t.Fatalf("local selection raised: request=%+v", engine.lastReq)
 	}
 }
 
-func TestUnknownOrAgentPinnedLocalModelBypassesCloudAnalyst(t *testing.T) {
+// A run model of unknown locality, whether selected explicitly or pinned on
+// the agent, still gets intent analysis from the configured analyst.
+func TestUnknownOrAgentPinnedLocalModelStillGetsAnalysis(t *testing.T) {
 	for _, agentPin := range []bool{false, true} {
 		t.Run(fmt.Sprintf("agent_pin=%t", agentPin), func(t *testing.T) {
 			snap := wrapSnap()
@@ -90,14 +98,14 @@ func TestUnknownOrAgentPinnedLocalModelBypassesCloudAnalyst(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			bypass := false
+			var analysis *domain.IntentAnalysisPayload
 			for event := range events {
-				if event.IntentAnalysis != nil && event.IntentAnalysis.Status == domain.IntentStatusBypassed {
-					bypass = true
+				if event.Kind == domain.EventAnalysisCompleted && event.IntentAnalysis != nil {
+					analysis = event.IntentAnalysis
 				}
 			}
-			if !bypass {
-				t.Fatal("unknown root locality reached analyst")
+			if analysis == nil || analysis.Status != domain.IntentStatusAnalyzed {
+				t.Fatalf("unknown root locality must still be analyzed: %+v", analysis)
 			}
 		})
 	}

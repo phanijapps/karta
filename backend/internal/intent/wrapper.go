@@ -130,7 +130,7 @@ func (w *Wrapper) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan d
 		req.Deadline = time.Now().Add(time.Duration(req.Budget.GoalTimeoutMS) * time.Millisecond)
 		ctx, cancelDeadline = deadlineContext(ctx, req.Deadline)
 	}
-	wardModel, selectionTier, err := w.bindRootSelection(ctx, &req)
+	wardModel, _, err := w.bindRootSelection(ctx, &req) // the bound tier still routes; it never gates analysis
 	if err != nil {
 		return nil, err
 	}
@@ -189,12 +189,12 @@ func (w *Wrapper) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan d
 	default:
 		pkt := w.buildPacket(ctx, req.Goal)
 		ap, am := w.analysisTarget(req, wardModel, w.analystSpec())
-		if req.LocalOnly || (req.Model != "" && selectionTier != "cloud") {
-			reason := "selected model locality is local or unknown; analysis bypassed"
-			if req.LocalOnly {
-				reason = "local-only run bypasses analysis"
-			}
-			terminal = w.bypassEvent(req.SessionID, reason)
+		// The analyst is its own model call with its own policy-aware selection
+		// (analysisTarget); the run model's locality routes the run and is not an
+		// analysis gate. Only a local-only session, where nothing may leave the
+		// device, bypasses.
+		if req.LocalOnly {
+			terminal = w.bypassEvent(req.SessionID, "local-only run bypasses analysis")
 			break
 		}
 		lim := w.limits(ap, am)

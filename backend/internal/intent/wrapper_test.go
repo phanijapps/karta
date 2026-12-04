@@ -530,3 +530,60 @@ func TestExplicitGoalDeadlineLivesUntilStreamEnds(t *testing.T) {
 		t.Fatal("deadline context not released after stream")
 	}
 }
+
+// The run model's locality routes the run; it is not an analysis gate. The
+// analyst is a separate, policy-aware model call, so a local, unknown or
+// unbound run model still gets intent analysis.
+func TestWrapperRunModelLocalityDoesNotBypassAnalysis(t *testing.T) {
+	for _, tier := range []string{"local", "unknown", ""} {
+		t.Run("tier="+tier, func(t *testing.T) {
+			fc := &fakeCompleter{responses: []string{wrapperContract}}
+			w := newWrapper(fc, wrapSnap(), nil)
+			w.Cfg.BindModel = func(context.Context, string) (string, string, error) { return "fp", tier, nil }
+			evs, err := w.RunGoal(context.Background(), domain.GoalRequest{SessionID: "s-locality", Goal: "research amd vs intel", Model: "prov/on-prem"})
+			if err != nil {
+				t.Fatalf("RunGoal: %v", err)
+			}
+			var analysis *domain.IntentAnalysisPayload
+			for e := range evs {
+				if e.Kind == domain.EventAnalysisCompleted && e.IntentAnalysis != nil {
+					analysis = e.IntentAnalysis
+				}
+			}
+			if analysis == nil || analysis.Status != domain.IntentStatusAnalyzed {
+				t.Fatalf("a %q-locality run model must still be analyzed: %+v", tier, analysis)
+			}
+			fc.mu.Lock()
+			defer fc.mu.Unlock()
+			if fc.calls == 0 {
+				t.Fatal("the analyst was never invoked")
+			}
+		})
+	}
+}
+
+// A local-only session keeps bypassing: nothing may leave the device, so the
+// analyst is never asked.
+func TestWrapperLocalOnlySessionStillBypassesAnalysis(t *testing.T) {
+	fc := &fakeCompleter{responses: []string{wrapperContract}}
+	w := newWrapper(fc, wrapSnap(), nil)
+	w.Cfg.BindModel = func(context.Context, string) (string, string, error) { return "fp", "local", nil }
+	evs, err := w.RunGoal(context.Background(), domain.GoalRequest{SessionID: "s-local-only", Goal: "research amd vs intel", Model: "prov/on-prem", LocalOnly: true})
+	if err != nil {
+		t.Fatalf("RunGoal: %v", err)
+	}
+	var analysis *domain.IntentAnalysisPayload
+	for e := range evs {
+		if e.IntentAnalysis != nil {
+			analysis = e.IntentAnalysis
+		}
+	}
+	if analysis == nil || analysis.Status != domain.IntentStatusBypassed || !strings.Contains(analysis.Reason, "local-only") {
+		t.Fatalf("a local-only session must bypass analysis: %+v", analysis)
+	}
+	fc.mu.Lock()
+	defer fc.mu.Unlock()
+	if fc.calls != 0 {
+		t.Fatalf("analyst calls = %d; want 0", fc.calls)
+	}
+}
