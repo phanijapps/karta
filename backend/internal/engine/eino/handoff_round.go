@@ -87,7 +87,24 @@ func (t *executionTelemetry) finalizeReadyHandoffs(ctx context.Context, msgs []*
 			continue
 		}
 		ref, candidate, err := t.a.st.SnapshotHandoffManifest(ctx, t.in.sessionID, exact.ParentID, exact.MessageID)
-		if err != nil || ref.Delegation != exact {
+		if err != nil {
+			// Older handoffs whose evidence was never captured (no presence
+			// marker) are excluded from full delivery and the gap is reported;
+			// their compact receipts stay as unverified history. A captured
+			// manifest that went missing or changed is a gap that stops.
+			captured, probeErr := t.a.st.HandoffEvidenceCaptured(ctx, exact.MessageID)
+			t.in.historyPolicy.mu.RLock()
+			_, restored := t.in.historyPolicy.restoredDelegations[exact.MessageID]
+			t.in.historyPolicy.mu.RUnlock()
+			// Only recorded history is excluded: a handoff whose capture
+			// failed in THIS run still stops (TestMissingNestedHandoff…).
+			if probeErr != nil || captured || !restored {
+				return fmt.Errorf("complete nested delegation evidence is unavailable or changed; review source permissions or narrow the task")
+			}
+			t.emitSlow(ctx, "Earlier delegated evidence was never captured for one handoff; its compact receipt is kept as unverified history and the evidence gap is reported.")
+			continue
+		}
+		if ref.Delegation != exact {
 			return fmt.Errorf("complete nested delegation evidence is unavailable or changed; review source permissions or narrow the task")
 		}
 		seen[exact.MessageID] = true

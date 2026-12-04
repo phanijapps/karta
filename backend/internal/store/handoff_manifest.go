@@ -227,6 +227,17 @@ func (s *Store) SnapshotHandoffManifest(ctx context.Context, sessionID, parentID
 	return ref, manifest, nil
 }
 
+// HandoffEvidenceCaptured reports whether a complete handoff ever had its
+// evidence manifest recorded. The independent presence marker is written in
+// the same transaction as the manifest, so no marker means the manifest was
+// never captured (a capture-failed save) -- distinct from a marker whose
+// manifest later went missing or changed.
+func (s *Store) HandoffEvidenceCaptured(ctx context.Context, messageID string) (bool, error) {
+	var exists bool
+	err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM delegation_evidence_presence_v1 WHERE message_id=?)`, messageID).Scan(&exists)
+	return exists, err
+}
+
 func readHandoffManifest(ctx context.Context, db queryer, sessionID, parentID, messageID string) (HandoffManifestReference, HandoffEvidenceManifest, error) {
 	exact, _, err := readExactDelegation(ctx, db, sessionID, parentID, messageID)
 	if err != nil {

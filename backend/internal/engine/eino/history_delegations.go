@@ -290,6 +290,12 @@ func (a *Adapter) restoreDelegation(ctx context.Context, in runInput, id string)
 	}
 	if found {
 		in.historyPolicy.addDelegation(ref, nil)
+		in.historyPolicy.mu.Lock()
+		if in.historyPolicy.restoredDelegations == nil {
+			in.historyPolicy.restoredDelegations = make(map[string]struct{})
+		}
+		in.historyPolicy.restoredDelegations[id] = struct{}{}
+		in.historyPolicy.mu.Unlock()
 	}
 	return nil
 }

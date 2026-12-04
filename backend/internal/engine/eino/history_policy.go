@@ -51,6 +51,7 @@ type historyPolicy struct {
 	originActors         []historyActor
 	wardFailureOrigins   []historyActor
 	originNames          map[historyActor]map[string]struct{}
+	restoredDelegations  map[string]struct{} // recovered from recorded history (restoreDelegation), not tracked live
 	feedInspected        bool
 	nativeHistoryNotice  string
 	wardHost             *wardtools.Host
@@ -75,11 +76,12 @@ func (a *Adapter) bindHistoryGenerator(ctx context.Context, in runInput, candida
 }
 
 func (p *historyPolicy) capture(rows []store.Message, childFeeds []store.ChildFeedOccurrence, start int64, agent, sessionID, executionID string) {
-	names := make(map[string]struct{})
+	// A delegation row in the session history is the delegating parent's
+	// act, never this policy's own tool use -- root or child (actorToolNames).
+	names := actorToolNames(rows, start)
 	var feeds []store.FeedHistoryReference
 	for _, row := range rows {
 		if row.Seq < start && row.Role == "tool" {
-			names[row.ToolName] = struct{}{}
 			if row.ToolName == readFeedToolName && row.FeedHistoryRowID != 0 {
 				feeds = append(feeds, store.FeedHistoryReference{MessageID: row.ID, SessionID: row.SessionID, ExecutionID: row.ExecutionID, RowID: row.FeedHistoryRowID, Bytes: row.FeedHistoryBytes, Digest: row.FeedHistoryDigest})
 			}
@@ -371,8 +373,7 @@ func (a *Adapter) admitHistoryBound(ctx context.Context, p *historyPolicy, actor
 			if identityErr != nil {
 				return identityErr
 			}
-			// Same ward directory; the recorded policy digest is a snapshot and
-			// policy changes apply here, prospectively.
+			// Same ward by name; policy changes apply here, prospectively.
 			err = p.wardHost.WithWardIdentity(expected, admit)
 		} else {
 			err = admit()
@@ -440,8 +441,7 @@ func (a *Adapter) admitHistoryBound(ctx context.Context, p *historyPolicy, actor
 				}
 			}
 		}
-		// Each actor is reauthorized against the sources IT used at its own
-		// depth; an actor without recorded names falls back to the union.
+		// Each actor is checked against the sources IT used; no recorded names means the union.
 		for _, actor := range actors {
 			names := p.originNames[actor]
 			if names == nil {
