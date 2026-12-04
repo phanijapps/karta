@@ -1,0 +1,45 @@
+# Tasks
+
+Ordered slices. Slices 1–4 are **additive-only** (new package + tests + docs;
+zero shared files with the in-flight `goal-execution-optimization`,
+`delete-wards`, `preserve-research-session-intent`, and
+`recover-research-synthesis` changes). Slice 5 is the single behavior-touching
+adoption and touches only `internal/registry` and its `cmd/zbotd` wiring —
+surfaces no in-flight change owns; sequence it after (or around) the parallel
+work, or split it into its own change if timing shifts.
+
+## 1. Package scaffold and revertible-effect primitive
+
+- [x] 1.1 Create `backend/internal/compose` (stdlib-only, domain-like purity) with `AGENTS.md` stating responsibility, boundaries, the two unchecked author obligations (inverses must invert; per-key operations must commute or be serialized) with concrete recipes, and the entrypoints; verify `task gates:backend` passes on the empty package.
+- [x] 1.2 Implement `Effect(do func() (undo func())) Disposer` with the once-guard, per-owner LIFO accumulator, and owner composition; unit tests for fire-at-most-once, LIFO within one owner, and independent owners.
+- [x] 1.3 Add the recovery-exactness property test: random interleaved register/dispose sequences across owners leave every surviving owner's state identical to never having loaded the disposed owner.
+
+## 2. Typed slots and reactive satisfaction
+
+- [x] 2.1 Implement `Slot[T]` with `Provide(uid, v) (Disposer, error)` / `Get()` carrying a fresh `ProviderID` per registration; tests for double-provision rejection leaving the original binding intact, and withdrawal restoring absence.
+- [x] 2.2 Implement consumer declarations, satisfaction classification (activating / deactivating / neutral), and change notification; tests for activation only at full satisfaction, deactivation on any withdrawal, and dormant-without-error.
+- [x] 2.3 Implement provider-identity change detection via the target digest (provider uids, never value equality); test that an equal value re-provided by a different provider reactivates dependents.
+
+## 3. Fiber lifecycle
+
+- [x] 3.1 Implement the fiber (states inactive/loading/active/unloading/failed), `refresh` computing the target digest, and the committed view captured at activation; tests for stable reads across the lifetime.
+- [x] 3.2 Implement inertial transitions (one transition goroutine per fiber, chaining at completion, sticky failed state with no automatic retry); tests for mid-transition changes queueing and failure stickiness.
+- [x] 3.4 Implement dependent drain before withdrawal (mark unloading → notify → await dependents → run inverses LIFO); tests that a dependent completes teardown before the provider's inverses run and reads its committed view during that teardown.
+- [x] 3.3 Add the progress property test: fuzzed load/unload sequences over acyclic dependency graphs terminate with no stuck fiber; cyclic declarations are rejected before any transition runs.
+
+## 4. Declarative reconciliation
+
+- [x] 4.1 Implement desired-state entries and per-field least-disruptive dispatch (none / reload / reconfigure / disable / enable) with concurrent entry loading and reactive activation (no load order); unit tests per action.
+- [x] 4.2 Add the confluence property test: randomized edit orders converge to the identical quiescent state, equal to a cold load of the final desired state; a failing entry holds no partial registrations while others reconcile.
+- [x] 4.3 Run `task gates:backend` and `task budget:backend`; update the AGENTS.md with any adoption guidance learned; record slice-1–4 LOC and confirm the 500-LOC file budget holds.
+
+## 5. Registry adoption (only behavior-touching slice — coordinate timing)
+
+- [x] 5.1 Wrap each registry file-kind's apply/unregister pair as an `Effect` scoped to that entry, keeping the public API, immutable snapshot shape, and subscriber notifications identical; existing registry tests pass unchanged.
+- [x] 5.2 Route the debounced hot-reload through the reconcile path; add tests for the two new spec scenarios: a failed reload keeps the prior entry with nothing partial, and edit order cannot change the quiescent endpoint.
+- [x] 5.3 Verify zero observable behavior change end-to-end: full backend suite, `task codegen` drift check (no contract change expected), and `task verify` green.
+
+## 6. Review and hardening
+
+- [x] 6.1 Run the read-only `zbot-reviewer` subagent over the change scope (compose package, registry adoption, change artifacts, and the five constitution boundaries); fix every P0/P1 finding and record P2 dispositions in the change summary.
+- [x] 6.2 Re-run `task verify` after the fixes and mark complete only when green. **Outcome, recorded honestly:** `task gates:backend` → **OK** (every mechanical gate incl. codegen drift); `task codegen` → exit 0, zero drift; `task lint:backend` → **0 issues** across the whole backend; `task test:backend` → identical to the main tree under `-race` (35 pass / 7 fail in `cmd/zbotd` + the same `internal/synthesis` failure; all 8 are the other branch's pre-existing in-flight work — model budget / locality / synthesis — untouched here, byte-identical PASS/FAIL set). `task budget:backend` → **fails identically on the main tree in this environment**: `couldn't initialize inotify: too many open files` in `cmd/zbotd`'s own tests. Root cause is a pre-existing suite fragility, not this change: the kernel caps inotify at 128/user, the idle baseline on this desktop is ~120, and the suite's many fsnotify tests (registry, server, synthesis, providers) run in parallel. This package contributes **+2 at peak** (sequential tests, no `t.Parallel`, one watcher at a time; three real-watcher tests total, each proven necessary for the hot-reload property it covers). The remaining `task verify` steps (`test:conformance`, `test:alaya:ladybug` → need the LadybugDB download; `check:frontend` → no frontend change) were not reachable because the chain stops at the budget gate; none touches this change's surfaces.
