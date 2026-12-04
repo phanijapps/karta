@@ -18,3 +18,5 @@ Handle the observed blank-answer, invalid-read, and context-overflow paths witho
 - Estimation remains provider-independent unless the adapter has a proven model tokenizer. Reserve margin and do not imply exact provider wire sizing.
 - Large protected evidence or system inputs can remain irreducible. Recovery is bounded, observable, and never silently drops required constraints.
 - Installed config is user-owned; document the correction instead of widening permissions for deliberately restricted agents. The real search smoke test is separate from deterministic fake-model verification.
+
+Recovery reuses only fresh, reusable built-in fetch projections whose current permissions can be checked. Older MCP and delegated results are excluded unless their original permissions can be reauthorized; this implementation excludes them. Model-authored criteria without source provenance are excluded. A partial packet is labeled incomplete, and no reusable source means no retry is offered.

@@ -17,9 +17,21 @@ When the composed request exceeds the local input limit and the reclaim pass own
 An explicit synthesis-only retry SHALL use a bounded packet of approved evidence bound to the selected failed execution and preserve the original attempt. It SHALL NOT invoke delegates, research tools, or any history or delegation reader. If the evidence is missing, insufficient, or not approved, Karta SHALL identify the gap without treating unverified notes as established findings.
 
 #### Scenario: A provider failure interrupts synthesis
-- **WHEN** the user requests synthesis-only retry for a failed execution with durable approved source evidence
+- **WHEN** the user requests synthesis-only retry for a failed execution with durable source evidence that is currently authorized, fresh, reusable, and sufficient for a bounded packet
 - **THEN** Karta records a new synthesis attempt and returns a report from the evidence without invoking any tool or delegate
+
+#### Scenario: A follow-up or steer changes the research constraints
+- **WHEN** synthesis recovery starts for a failed follow-up with earlier user instructions or steering
+- **THEN** it supplies the original purpose and every retained root user instruction through the failed attempt exactly, alongside the latest goal
+
+#### Scenario: Exact instructions and authorized evidence do not fit
+- **WHEN** the exact recovery packet exceeds its safe reconstruction bound or the selected model's input budget
+- **THEN** Karta stops before the provider call and asks for a larger context or narrower task instead of clipping the goal or an authorized source
 
 #### Scenario: Saved results do not substantiate a claim
 - **WHEN** the available results contain drafts without approved supporting evidence
 - **THEN** the synthesis attempt identifies the missing evidence instead of awarding a verified verdict
+
+#### Scenario: Saved evidence cannot be reauthorized or has expired
+- **WHEN** saved evidence is stale, non-reusable, missing provenance, or its current permissions cannot be rechecked, including older MCP or delegated results
+- **THEN** Karta excludes it, identifies an evidence gap, and does not replay research or send the excluded evidence to a model
