@@ -18,7 +18,7 @@ func TestRecoveryExactness(t *testing.T) {
 	newWorld := func() (*Plate, *Slot[int]) {
 		p := New()
 		svc := NewSlot[int](p, "svc")
-		consumer := &fake{name: "consumer", needs: []binding{svc}}
+		consumer := &fake{name: "consumer", needs: []Binding{svc}}
 		bystander := &fake{name: "bystander"}
 		p.Mount(consumer)
 		p.Mount(bystander)
@@ -118,7 +118,7 @@ type committedConsumer struct {
 }
 
 func (c *committedConsumer) Name() string     { return "committed" }
-func (c *committedConsumer) Needs() []binding { return []binding{c.slot} }
+func (c *committedConsumer) Needs() []Binding { return []Binding{c.slot} }
 
 func (c *committedConsumer) On(ctx context.Context, v View, s *Scope) (func(), error) {
 	if uid, ok := v.Get(c.slot); ok {
@@ -152,8 +152,8 @@ func TestQuiescence(t *testing.T) {
 		a := NewSlot[int](p, "a")
 		b := NewSlot[int](p, "b")
 		// Graph: a → consumerA → consumerAB ← b  (acyclic)
-		consumerA := &fake{name: "consumerA", needs: []binding{a}}
-		consumerAB := &fake{name: "consumerAB", needs: []binding{a, b}}
+		consumerA := &fake{name: "consumerA", needs: []Binding{a}}
+		consumerAB := &fake{name: "consumerAB", needs: []Binding{a, b}}
 		p.Mount(consumerA)
 		p.Mount(consumerAB)
 

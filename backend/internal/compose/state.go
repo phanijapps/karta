@@ -67,7 +67,7 @@ type Piece interface {
 	Name() string
 	// Needs lists the slots this piece waits for. It activates only once
 	// every one is provided, and deactivates when any is withdrawn.
-	Needs() []binding
+	Needs() []Binding
 	// On turns the piece on. It reads its dependencies through view (the
 	// committed bindings it activated against) and registers everything it
 	// installs through scope so the plate can undo it. The returned undo
@@ -83,7 +83,7 @@ type Piece interface {
 type View interface {
 	// Get returns the value bound to s at activation and its provider.
 	// ok is false only for a slot that is not in the piece's Needs.
-	Get(s binding) (uid ProviderID, ok bool)
+	Get(s Binding) (uid ProviderID, ok bool)
 }
 
 // committedBinding is one slot's resolved provider in a piece's view.
@@ -102,7 +102,7 @@ type PieceState struct {
 	err       error
 	scope     *Scope
 	own       func() // the piece's non-effect undo, run after the scope's
-	committed map[binding]committedBinding
+	committed map[Binding]committedBinding
 	target    targetDigest
 	targetSet bool         // whether target has ever been computed
 	failedAt  targetDigest // the target at which the last failure happened
@@ -153,7 +153,7 @@ func (p *Plate) Unmount(ctx context.Context, name string) error {
 }
 
 // declares reports whether the piece waits on slot b.
-func (ps *PieceState) declares(b binding) bool {
+func (ps *PieceState) declares(b Binding) bool {
 	for _, n := range ps.spec.Needs() {
 		if n == b {
 			return true
@@ -181,10 +181,10 @@ func (ps *PieceState) Err() error {
 // replaced mid-life is never observed through the view.
 type pieceView struct {
 	p         *Plate
-	committed map[binding]committedBinding
+	committed map[Binding]committedBinding
 }
 
-func (v *pieceView) Get(b binding) (ProviderID, bool) {
+func (v *pieceView) Get(b Binding) (ProviderID, bool) {
 	c, ok := v.committed[b]
 	return c.uid, ok
 }
@@ -204,7 +204,7 @@ func Value[T any](v View, s *Slot[T]) (T, ProviderID, bool) {
 	}
 	val, uid, live := s.Get()
 	if uid != c.uid {
-		// The provider changed after activation; the committed binding is
+		// The provider changed after activation; the committed Binding is
 		// gone, which the lifecycle will act on. Report not-ok rather than
 		// hand the piece a value it never activated against.
 		var zero T

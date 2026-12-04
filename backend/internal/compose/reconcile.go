@@ -90,7 +90,7 @@ func (p *Plate) Reconcile(ctx context.Context, want []Entry) error {
 //
 // The caller has already withdrawn the provider's bindings (that is what
 // made the dependents start unloading), so this only waits.
-func (p *Plate) drain(provider *PieceState, provided []binding) {
+func (p *Plate) drain(provider *PieceState, provided []Binding) {
 	if len(provided) == 0 {
 		return
 	}
@@ -106,7 +106,7 @@ func (p *Plate) drain(provider *PieceState, provided []binding) {
 }
 
 // dependsOnAny reports whether the piece declares any of slots.
-func (ps *PieceState) dependsOnAny(slots []binding) bool {
+func (ps *PieceState) dependsOnAny(slots []Binding) bool {
 	for _, n := range ps.spec.Needs() {
 		for _, s := range slots {
 			if n == s {

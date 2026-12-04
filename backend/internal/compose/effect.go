@@ -42,7 +42,7 @@ type Scope struct {
 	live  atomic.Bool // false once close began; refuses new effects
 	mu    sync.Mutex
 	undo  []*undoEntry
-	bound []binding // slots this scope currently binds
+	bound []Binding // slots this scope currently binds
 }
 
 // Scope opens a new ownership scope on the plate.
@@ -108,17 +108,17 @@ func (s *Scope) remove(e *undoEntry) {
 }
 
 // binds records that this scope bound slot b; called from Slot.Provide.
-func (s *Scope) binds(b binding) {
+func (s *Scope) binds(b Binding) {
 	s.mu.Lock()
 	s.bound = append(s.bound, b)
 	s.mu.Unlock()
 }
 
 // provides returns the slots this scope bound, in order.
-func (s *Scope) provides() []binding {
+func (s *Scope) provides() []Binding {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return append([]binding(nil), s.bound...)
+	return append([]Binding(nil), s.bound...)
 }
 
 // run fires the entry's undo exactly once.

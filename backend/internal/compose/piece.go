@@ -165,7 +165,7 @@ func (ps *PieceState) load() {
 	ps.mu.Lock()
 	t0 := ps.target
 	scope := ps.plate.Scope()
-	committed := make(map[binding]committedBinding, len(t0))
+	committed := make(map[Binding]committedBinding, len(t0))
 	for i, b := range ps.spec.Needs() {
 		committed[b] = committedBinding{uid: t0[i]}
 	}
@@ -213,7 +213,7 @@ func (ps *PieceState) unload() {
 
 	// What this piece provides, read before its bindings are withdrawn:
 	// these are the slots whose consumers must drain before we undo more.
-	var provided []binding
+	var provided []Binding
 	if scope != nil {
 		provided = scope.provides()
 	}

@@ -2,9 +2,9 @@
 //
 // A Slot[T] is one typed socket. What sits behind it can change: a value
 // is provided under a fresh ProviderID, and consumers compare provider
-// identity, never value equality — a binding re-provided by a different
+// identity, never value equality — a Binding re-provided by a different
 // provider counts as a change even when the new value equals the old one.
-// Providing is itself a reversible effect, so withdrawing a binding is
+// Providing is itself a reversible effect, so withdrawing a Binding is
 // tracked and notified like any other mutation.
 
 package compose
@@ -20,13 +20,13 @@ import (
 type ProviderID uint64
 
 // ErrSlotTaken is returned when a second provider tries to bind a slot
-// that already has one. The original binding and both providers' scopes
+// that already has one. The original Binding and both providers' scopes
 // are left untouched.
 var ErrSlotTaken = errors.New("compose: slot already provided")
 
-// Slot is a typed socket holding at most one binding at a time. Create
+// Slot is a typed socket holding at most one Binding at a time. Create
 // slots through NewSlot so consumers can declare them and the plate can
-// notify those consumers when the binding changes.
+// notify those consumers when the Binding changes.
 type Slot[T any] struct {
 	plate *Plate
 	label string
@@ -46,7 +46,7 @@ func NewSlot[T any](p *Plate, name string) *Slot[T] {
 
 // Provide binds v to the slot under a fresh provider id, registered on
 // scope, and returns the disposer that withdraws it. It fails with
-// ErrSlotTaken — leaving the existing binding intact and registering
+// ErrSlotTaken — leaving the existing Binding intact and registering
 // nothing — when the slot is already bound. Both providing and withdrawing
 // notify the consumers that declare this slot.
 func (s *Slot[T]) Provide(scope *Scope, v T) (Disposer, error) {
@@ -78,7 +78,7 @@ func (s *Slot[T]) Provide(scope *Scope, v T) (Disposer, error) {
 	return d, nil
 }
 
-// Get returns the current binding and the provider that installed it.
+// Get returns the current Binding and the provider that installed it.
 func (s *Slot[T]) Get() (v T, uid ProviderID, ok bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -86,16 +86,16 @@ func (s *Slot[T]) Get() (v T, uid ProviderID, ok bool) {
 }
 
 // uidOf reports the current provider id; zero means unbound. Part of the
-// plate's type-erased view of a slot (the binding interface).
+// plate's type-erased view of a slot (the Binding interface).
 func (s *Slot[T]) uidOf() ProviderID {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.uid
 }
 
-// binding is the type-erased view the plate keeps of every declared slot,
+// Binding is the type-erased view the plate keeps of every declared slot,
 // so it can notify consumers and compute target digests without knowing T.
-type binding interface {
+type Binding interface {
 	uidOf() ProviderID
 	name() string
 }

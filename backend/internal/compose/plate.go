@@ -17,7 +17,7 @@ type Plate struct {
 	mu      sync.Mutex
 	root    *Scope    // outlives every piece; for wiring and tests
 	nextUID uint64    // provider ids, never reused
-	slots   []binding // every declared slot, type-erased
+	slots   []Binding // every declared slot, type-erased
 	pieces  map[string]*PieceState
 }
 
@@ -29,16 +29,16 @@ func New() *Plate {
 }
 
 // addSlot records a declared slot.
-func (p *Plate) addSlot(b binding) {
+func (p *Plate) addSlot(b Binding) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.slots = append(p.slots, b)
 }
 
 // notifySlot re-evaluates every piece that declares s against the new
-// binding. Runs outside p.mu (callers may already hold it, so we take it
+// Binding. Runs outside p.mu (callers may already hold it, so we take it
 // only to copy the piece list).
-func (p *Plate) notifySlot(s binding) {
+func (p *Plate) notifySlot(s Binding) {
 	p.mu.Lock()
 	pieces := make([]*PieceState, 0, len(p.pieces))
 	for _, ps := range p.pieces {

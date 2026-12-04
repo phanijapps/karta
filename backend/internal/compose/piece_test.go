@@ -74,7 +74,7 @@ func TestProviderIDNeverReused(t *testing.T) {
 // block in On until released.
 type fake struct {
 	name  string
-	needs []binding
+	needs []Binding
 	fail  error
 	block <-chan struct{}
 
@@ -82,7 +82,7 @@ type fake struct {
 }
 
 func (f *fake) Name() string     { return f.name }
-func (f *fake) Needs() []binding { return f.needs }
+func (f *fake) Needs() []Binding { return f.needs }
 func (f *fake) On(ctx context.Context, v View, s *Scope) (func(), error) {
 	f.on.Add(1)
 	if f.block != nil {
@@ -112,7 +112,7 @@ func waitState(t *testing.T, ps *PieceState, want State) {
 func TestPieceSleepsUntilNeedsProvided(t *testing.T) {
 	p := New()
 	dep := NewSlot[int](p, "dep")
-	f := &fake{name: "consumer", needs: []binding{dep}}
+	f := &fake{name: "consumer", needs: []Binding{dep}}
 	ps := p.Mount(f)
 	waitState(t, ps, Sleeping)
 	if f.on.Load() != 0 {
@@ -129,7 +129,7 @@ func TestPieceSleepsUntilNeedsProvided(t *testing.T) {
 func TestPieceDeactivatesOnWithdrawal(t *testing.T) {
 	p := New()
 	dep := NewSlot[int](p, "dep")
-	f := &fake{name: "consumer", needs: []binding{dep}}
+	f := &fake{name: "consumer", needs: []Binding{dep}}
 	ps := p.Mount(f)
 	d, _ := dep.Provide(p.root, 7)
 	waitState(t, ps, Active)
@@ -143,7 +143,7 @@ func TestPieceDeactivatesOnWithdrawal(t *testing.T) {
 func TestPieceReactivatesOnNewProvider(t *testing.T) {
 	p := New()
 	dep := NewSlot[int](p, "dep")
-	f := &fake{name: "consumer", needs: []binding{dep}}
+	f := &fake{name: "consumer", needs: []Binding{dep}}
 	ps := p.Mount(f)
 	d1, _ := dep.Provide(p.root, 7)
 	waitState(t, ps, Active)
@@ -160,7 +160,7 @@ func TestPieceReactivatesOnNewProvider(t *testing.T) {
 func TestFailureIsStickyAndLeavesNothing(t *testing.T) {
 	p := New()
 	dep := NewSlot[int](p, "dep")
-	f := &fake{name: "bad", needs: []binding{dep}, fail: errors.New("boom")}
+	f := &fake{name: "bad", needs: []Binding{dep}, fail: errors.New("boom")}
 	ps := p.Mount(f)
 	d, _ := dep.Provide(p.root, 1)
 	defer d()
@@ -211,7 +211,7 @@ func TestInertiaMidTransitionChangeQueues(t *testing.T) {
 	p := New()
 	dep := NewSlot[int](p, "dep")
 	release := make(chan struct{})
-	f := &fake{name: "slow", needs: []binding{dep}, block: release}
+	f := &fake{name: "slow", needs: []Binding{dep}, block: release}
 	ps := p.Mount(f)
 	d, _ := dep.Provide(p.root, 1)
 	waitState(t, ps, Loading)
@@ -235,7 +235,7 @@ func TestDrainBeforeWithdraw(t *testing.T) {
 	p := New()
 	svc := NewSlot[int](p, "svc")
 
-	consumer := &fake{name: "consumer", needs: []binding{svc}}
+	consumer := &fake{name: "consumer", needs: []Binding{svc}}
 	p.Mount(consumer)
 
 	var providerUndoRan, consumerOffAtProviderUndo atomic.Bool
@@ -267,7 +267,7 @@ type providerPiece struct {
 }
 
 func (pp *providerPiece) Name() string     { return pp.name }
-func (pp *providerPiece) Needs() []binding { return nil }
+func (pp *providerPiece) Needs() []Binding { return nil }
 func (pp *providerPiece) On(ctx context.Context, v View, s *Scope) (func(), error) {
 	_, err := pp.slot.Provide(s, 42)
 	if err != nil {
@@ -314,7 +314,7 @@ func TestConfluence(t *testing.T) {
 			case "store":
 				return &providerPiece{name: "store", slot: store, afterProvide: func() func() { return func() {} }}
 			case "memory":
-				return &fake{name: "memory", needs: []binding{store}}
+				return &fake{name: "memory", needs: []Binding{store}}
 			}
 			return nil
 		}
