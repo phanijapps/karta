@@ -1,4 +1,5 @@
 import { test, expect, type Page } from './helpers';
+import AxeBuilder from '@axe-core/playwright';
 
 // The shell's base routes (models, the chat default model) — the same
 // stubs sessions.spec.ts uses, inlined (test files cannot import each
@@ -98,6 +99,274 @@ export async function openInrSession(page: Page) {
   await nav.locator('.ward-row', { hasText: 'stock-analysis' }).click({ force: true });
   await expect(page.locator('.analysis-chip')).toContainText('analyze-inr-usd-pressures');
 }
+
+test('undelivered steering survives replay and stays in its session draft', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await mockBase(page);
+  await mockDaemon(page);
+  const instruction = 'Retain this constraint.\n' + 'x'.repeat(20000);
+  await page.route((url) => url.pathname === `/api/sessions/${INR}/events`, (route) => {
+    const frames = [
+      { kind: 'agent_step', id: 'steer-one', steering: { submission_id: 'steer-one', status: 'queued', text: instruction } },
+      { kind: 'session', id: 'steer-end', steering: { submission_id: 'steer-one', status: 'undelivered' } },
+      { kind: 'agent_step', id: 'steer-two', steering: { submission_id: 'steer-two', status: 'queued', text: 'Already sent' } },
+      { kind: 'session', id: 'steer-done', steering: { submission_id: 'steer-two', status: 'dispatched' } },
+    ];
+    const body = frames.map((event) => `event: ${event.kind}\ndata: ${JSON.stringify(event)}\n\n`).join('') + 'event: replay_done\ndata: {"type":"replay_done","last_event_id":"steer-done","count":4}\n\n';
+    return route.fulfill({ status: 200, contentType: 'text/event-stream', body });
+  });
+  await page.goto('/research/r-inr');
+  const summary = page.getByText('Review 1 instruction with unconfirmed delivery');
+  await expect(summary).toBeVisible();
+  await summary.click();
+  const recovery = page.getByRole('region', { name: 'Instructions with unconfirmed delivery' });
+  await expect(recovery).toContainText('Not delivered');
+  await expect(recovery).not.toContainText('Already sent');
+  expect((await new AxeBuilder({ page }).include('.steering-recovery').analyze()).violations).toEqual([]);
+  const composer = page.getByRole('textbox', { name: 'Research question' });
+  await composer.fill('Existing draft');
+  await recovery.getByRole('button', { name: 'Add to message' }).click();
+  await expect(composer).toHaveValue(`Existing draft\n\n${instruction}`);
+  await expect(composer).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Send message' })).toBeInViewport();
+  await page.evaluate(() => { history.pushState(null, '', '/research/r-inter'); window.dispatchEvent(new PopStateEvent('popstate')); });
+  await expect(page.getByRole('textbox', { name: 'Research question' })).toHaveValue('');
+  await page.evaluate(() => { history.pushState(null, '', '/research/r-inr'); window.dispatchEvent(new PopStateEvent('popstate')); });
+  await expect(page.getByRole('textbox', { name: 'Research question' })).toHaveValue(`Existing draft\n\n${instruction}`);
+  await page.reload();
+  await expect(page.getByText('Review 1 instruction with unconfirmed delivery')).toBeVisible();
+});
+
+for (const status of [200, 409]) {
+  test(`steering ${status} after a session switch cannot alter or send the other draft`, async ({ page }) => {
+    await mockBase(page);
+    await mockDaemon(page);
+    await page.route('**/api/sessions?limit=100', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sessions: [
+      { id: INR, type: 'research', status: 'completed', run: 'running', title: 'First session', updated_at: NOW },
+      { id: 'r-inter', type: 'research', status: 'completed', title: 'Second session', updated_at: NOW },
+    ], truncated: false }) }));
+    let release!: () => void;
+    let received!: () => void;
+    const blocked = new Promise<void>((resolve) => { release = resolve; });
+    const requested = new Promise<void>((resolve) => { received = resolve; });
+    let unexpectedSend = false;
+    await page.route('**/api/chat/messages', (route) => {
+      if (route.request().method() === 'GET') return route.fallback();
+      unexpectedSend = true;
+      return route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+    });
+    await page.route(`**/api/sessions/${INR}/steer`, async (route) => {
+      received();
+      await blocked;
+      await route.fulfill({ status, contentType: 'application/json', body: status === 200 ? '{"queued":1}' : '{"error":"no_live_run"}' });
+    });
+    await page.goto(`/research/${INR}`);
+    const composer = page.getByRole('textbox', { name: 'Research question' });
+    await composer.fill('Session A instruction');
+    await page.getByRole('button', { name: 'Send message' }).click();
+    await requested;
+    await page.evaluate(() => { history.pushState(null, '', '/research/r-inter'); window.dispatchEvent(new PopStateEvent('popstate')); });
+    await expect(page).toHaveURL(/\/research\/r-inter$/);
+    await expect(composer).toHaveValue('');
+    await composer.fill('Session B draft');
+    release();
+    await expect(composer).toHaveValue('Session B draft');
+    await page.waitForTimeout(150);
+    expect(unexpectedSend).toBe(false);
+  });
+}
+
+test('a delayed steering rejection preserves edits made while waiting', async ({ page }) => {
+  await mockBase(page);
+  await mockDaemon(page);
+  await page.route('**/api/sessions?limit=100', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sessions: [
+    { id: INR, type: 'research', run: 'running', title: 'First session', updated_at: NOW },
+  ], truncated: false }) }));
+  let release!: () => void;
+  let received!: () => void;
+  const blocked = new Promise<void>((resolve) => { release = resolve; });
+  const requested = new Promise<void>((resolve) => { received = resolve; });
+  let unexpectedSend = false;
+  await page.route('**/api/chat/messages', (route) => {
+    if (route.request().method() === 'GET') return route.fallback();
+    unexpectedSend = true;
+    return route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+  });
+  await page.route(`**/api/sessions/${INR}/steer`, async (route) => {
+    received();
+    await blocked;
+    await route.fulfill({ status: 409, contentType: 'application/json', body: '{"error":"no_live_run"}' });
+  });
+  await page.goto(`/research/${INR}`);
+  const composer = page.getByRole('textbox', { name: 'Research question' });
+  await composer.fill('Original message');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await requested;
+  await composer.fill('Edited message');
+  release();
+  await expect(page.getByText('The run ended before your instruction was sent. Review your message and send it again.')).toBeVisible();
+  await expect(composer).toHaveValue('Edited message');
+  expect(unexpectedSend).toBe(false);
+});
+
+for (const status of [200, 409]) {
+  test(`steering ${status} after a chat remount does not use the destroyed view`, async ({ page }) => {
+    await mockBase(page);
+    await mockDaemon(page);
+    await page.route('**/api/sessions?limit=100', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sessions: [
+      { id: INR, type: 'research', run: 'running', title: 'First session', updated_at: NOW },
+    ], truncated: false }) }));
+    let release!: () => void;
+    let received!: () => void;
+    const blocked = new Promise<void>((resolve) => { release = resolve; });
+    const requested = new Promise<void>((resolve) => { received = resolve; });
+    let unexpectedSend = false;
+    await page.route('**/api/chat/messages', (route) => {
+      if (route.request().method() === 'GET') return route.fallback();
+      unexpectedSend = true;
+      return route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+    });
+    await page.route(`**/api/sessions/${INR}/steer`, async (route) => {
+      received();
+      await blocked;
+      await route.fulfill({ status, contentType: 'application/json', body: status === 200 ? '{"queued":1}' : '{"error":"no_live_run"}' });
+    });
+    await page.goto(`/research/${INR}`);
+    const composer = page.getByRole('textbox', { name: 'Research question' });
+    await composer.fill('Original pending instruction');
+    await page.getByRole('button', { name: 'Send message' }).click();
+    await requested;
+    await page.evaluate(() => { history.pushState(null, '', '/wards'); window.dispatchEvent(new PopStateEvent('popstate')); });
+    await expect(composer).toHaveCount(0);
+    await page.evaluate(() => { history.pushState(null, '', '/research/r-inr'); window.dispatchEvent(new PopStateEvent('popstate')); });
+    await expect(composer).toHaveValue('Original pending instruction');
+    release();
+    if (status === 200) await expect(composer).toHaveValue('');
+    else {
+      await page.waitForTimeout(150);
+      await expect(composer).toHaveValue('Original pending instruction');
+    }
+    expect(unexpectedSend).toBe(false);
+  });
+}
+
+test('delegation telemetry replays with unknown usage and updates from live events', async ({ page }) => {
+  await mockBase(page);
+  await mockDaemon(page);
+  await page.addInitScript(() => {
+    class FakeEventSource {
+      static current: FakeEventSource | undefined;
+      listeners: Record<string, ((e: MessageEvent<string>) => void)[]> = {};
+      onopen: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor(_url: string) { FakeEventSource.current = this; setTimeout(() => this.onopen?.(), 0); }
+      addEventListener(kind: string, cb: (e: MessageEvent<string>) => void) { (this.listeners[kind] ??= []).push(cb); }
+      close() {}
+      emit(kind: string, data: unknown) { for (const cb of this.listeners[kind] ?? []) cb({ data: JSON.stringify(data) } as MessageEvent<string>); }
+    }
+    const w = window as unknown as { EventSource: unknown; emitTelemetry: (kind: string, data: unknown) => void };
+    w.EventSource = FakeEventSource;
+    w.emitTelemetry = (kind, data) => {
+      if (kind === '__reconnect') FakeEventSource.current?.onopen?.();
+      else FakeEventSource.current?.emit(kind, data);
+    };
+  });
+  await openInrSession(page);
+  await page.waitForTimeout(200);
+  const send = (kind: string, data: unknown) => page.evaluate(([k, d]) => {
+    (window as unknown as { emitTelemetry: (kind: string, data: unknown) => void }).emitTelemetry(k as string, d);
+  }, [kind, data]);
+  const payload = { phase: 'model', observed_at: new Date().toISOString(), elapsed_ms: 2000, phase_elapsed_ms: 0, model: 'provider/worker', usage_status: 'unknown' };
+  await send('__reconnect', {});
+  await send('delegation_queued', { id: 'queued-1', kind: 'delegation_queued', execution_id: 'exec-root-r-inr',
+    delegation: { child_agent: 'research-agent', task: 'research INR pressures', call_id: 'c1', status: 'queued' } });
+  await send('execution_telemetry', { id: 'telem-1', kind: 'execution_telemetry', execution_id: CHILD_RESEARCH, execution_telemetry: payload });
+  await send('replay_done', { type: 'replay_done', last_event_id: 'telem-1', count: 1 });
+  await expect(page.locator('.delegation-pill').first()).toContainText('Queued');
+  await send('delegation_dequeued', { id: 'dequeued-1', kind: 'delegation_dequeued', execution_id: 'exec-root-r-inr',
+    delegation: { child_agent: 'research-agent', task: 'research INR pressures', call_id: 'c1' } });
+  await expect(page.locator('.delegation-pill').first()).not.toContainText('Queued');
+  await page.locator('.delegation-pill').first().click();
+  const dialog = page.getByRole('dialog', { name: 'Delegation to research-agent' });
+  await expect(dialog).toContainText('Waiting for model');
+  await expect(dialog).toContainText('provider/worker');
+  await expect(dialog).toContainText('Selection: Unknown');
+  await expect(dialog).toContainText('Completed-call usage: Unknown');
+  await expect(dialog).toContainText('Time budget: Not available');
+  const accessibility = await new AxeBuilder({ page }).include('.slideout').analyze();
+  expect(accessibility.violations).toEqual([]);
+  await send('execution_telemetry', { id: 'telem-1', kind: 'execution_telemetry', execution_id: CHILD_RESEARCH,
+    execution_telemetry: { ...payload, phase: 'failed' } });
+  await expect(dialog).toContainText('Waiting for model'); // duplicate replay/live id is ignored
+  await send('execution_telemetry', { id: 'telem-2', kind: 'execution_telemetry', execution_id: CHILD_RESEARCH,
+    execution_telemetry: { ...payload, phase: 'tool', model_source: 'intent', model_reason: 'Source research', usage_status: 'available', tokens_in: 1200, tokens_out: 300, budget_remaining_ms: 20000 } });
+  await expect(dialog).toContainText('Using a tool');
+  await expect(dialog).toContainText('Selection: Task assignment');
+  await expect(dialog).toContainText('Reason: Source research');
+  await expect(dialog).toContainText('1.2k → 300 tokens');
+	await expect(dialog).toContainText(/Time budget: (1[0-9]|20)s/);
+  await send('execution_telemetry', { id: 'telem-3', kind: 'execution_telemetry', execution_id: CHILD_RESEARCH,
+    execution_telemetry: { ...payload, phase: 'failed', termination_reason: 'deadline_exceeded', usage_status: 'unknown', budget_remaining_ms: 0 } });
+  await expect(dialog).toContainText('Time limit reached; work may be incomplete.');
+  await expect(dialog).toContainText('Time budget: 0s');
+  await send('execution_telemetry', { id: 'telem-pin', kind: 'execution_telemetry', execution_id: CHILD_RESEARCH,
+    execution_telemetry: { ...payload, model_source: 'agent_pin', model_reason: 'Configured for this agent' } });
+  await expect(dialog).toContainText('Selection: Agent setting');
+  await send('execution_telemetry', { id: 'telem-fallback', kind: 'execution_telemetry', execution_id: CHILD_RESEARCH,
+    execution_telemetry: { ...payload, model_source: 'fallback', model_reason: 'Assignment rejected by current model policy; inherited parent model.' } });
+  await expect(dialog).toContainText('Selection: Fallback');
+  await expect(dialog).toContainText('Assignment rejected by current model policy');
+  await dialog.getByRole('button', { name: 'Close delegation' }).click();
+  await send('execution_telemetry', { id: 'root-selection', kind: 'execution_telemetry', agent: 'root', execution_id: 'exec-root-r-inr',
+    execution_telemetry: { ...payload, model: 'provider/root', model_source: 'user', model_reason: 'Explicit selection' } });
+  await page.getByRole('button', { name: 'Task analysis details' }).click();
+  await expect(page.getByText('provider/root (Selected by you)')).toBeVisible();
+  await expect(page.getByText('Explicit selection')).toBeVisible();
+  await page.getByRole('button', { name: 'Close task analysis' }).click();
+  const plan = { execution_id: 'exec-root-r-inr', revision: 1, steps: [{ id: 'research', task: 'Check sources', depends_on: [], acceptance_criteria: ['Cite evidence'], status: 'pending', agent: 'research-agent' }] };
+  await send('plan_created', { id: 'plan-1', kind: 'plan_created', execution_id: plan.execution_id, goal_plan: { plan } });
+  const planCard = page.locator('.goal-plan').first();
+  await expect(planCard).toContainText('Check sources');
+  await expect(planCard).toContainText('Cite evidence');
+  await send('plan_step_started', { id: 'plan-2', kind: 'plan_step_started', execution_id: plan.execution_id,
+    goal_plan: { plan: { ...plan, revision: 2, steps: [{ ...plan.steps[0], status: 'running' }] }, step_id: 'research' } });
+  await expect(planCard).toContainText('running');
+  const progress = { execution_id: plan.execution_id, revision: 2,
+    findings: [{ execution_id: CHILD_RESEARCH, agent: 'research-agent', summary: 'Early source summary', status: 'provisional' }],
+    unresolved: [{ step_id: 'research', criterion: 'Cite evidence', status: 'running' }] };
+  await send('goal_progress', { id: 'progress-1', kind: 'goal_progress', execution_id: plan.execution_id, goal_progress: progress });
+  const provisional = page.getByText('Provisional progress');
+  await expect(provisional).toBeVisible();
+  await expect(page.getByText(/Early source summary/)).toBeVisible();
+  await expect(page.getByText('These summaries and requirements are not factually verified.')).toBeVisible();
+  await send('goal_progress', { id: 'progress-2', kind: 'goal_progress', execution_id: plan.execution_id, goal_progress: { ...progress, revision: 3,
+    unresolved: [{ step_id: 'research', criterion: 'Cite evidence', status: 'evidence_attached', evidence_refs: ['msg-1'] },
+      { step_id: 'research', criterion: 'Resolve discrepancies', status: 'conflicting', evidence_refs: ['msg-1', 'msg-2'] }] } });
+  await expect(page.getByText(/Evidence attached \(1 source reference\)/)).toBeVisible();
+  await expect(page.getByText(/Resolve discrepancies · conflicting/)).toBeVisible();
+  expect((await new AxeBuilder({ page }).include('.goal-plan').analyze()).violations).toEqual([]);
+  await send('__reconnect', {});
+  await send('plan_created', { id: 'plan-1', kind: 'plan_created', execution_id: plan.execution_id, goal_plan: { plan } });
+  await send('plan_step_started', { id: 'plan-2', kind: 'plan_step_started', execution_id: plan.execution_id,
+    goal_plan: { plan: { ...plan, revision: 2, steps: [{ ...plan.steps[0], status: 'running' }] }, step_id: 'research' } });
+  await send('goal_progress', { id: 'progress-1', kind: 'goal_progress', execution_id: plan.execution_id, goal_progress: progress });
+  await send('replay_done', { type: 'replay_done', last_event_id: 'plan-2', count: 2 });
+  await expect(planCard).toContainText('running');
+  await expect(page.getByText(/Early source summary/)).toBeVisible();
+  await send('execution_telemetry', { id: 'root-deadline', kind: 'execution_telemetry', agent: 'root', execution_id: plan.execution_id,
+    execution_telemetry: { ...payload, phase: 'failed', termination_reason: 'deadline_exceeded', usage_status: 'unknown' } });
+  await expect(page.getByRole('status').filter({ hasText: 'Completed work remains available' })).toBeVisible();
+  await send('execution_telemetry', { id: 'root-partial', kind: 'execution_telemetry', agent: 'root', execution_id: plan.execution_id,
+    execution_telemetry: { ...payload, phase: 'partial', termination_reason: 'child_deadline_exceeded', usage_status: 'unknown' } });
+  await expect(page.getByRole('status').filter({ hasText: 'result is partial' })).toBeVisible();
+  await send('execution_telemetry', { id: 'root-model-timeout', kind: 'execution_telemetry', agent: 'root', execution_id: plan.execution_id,
+    execution_telemetry: { ...payload, phase: 'partial', termination_reason: 'model_timeout', usage_status: 'unknown' } });
+  await expect(page.getByRole('status').filter({ hasText: 'A model took too long to respond' })).toBeVisible();
+  await send('execution_telemetry', { id: 'root-plan-incomplete', kind: 'execution_telemetry', agent: 'root', execution_id: plan.execution_id,
+    execution_telemetry: { ...payload, phase: 'partial', termination_reason: 'plan_incomplete', usage_status: 'unknown' } });
+  await expect(page.getByRole('status').filter({ hasText: 'plan has unfinished steps' })).toBeVisible();
+  await expect(page.getByRole('article', { name: 'Partial answer' })).toContainText('Pressures on the Indian Rupee');
+});
 
 test('delegations are pills; the slideout shows the agent\'s calls and report; the answer is the only answer-styled block', async ({ page }) => {
   await mockBase(page);
@@ -421,4 +690,77 @@ test('a mixed id / id-less result sequence never strands a turn open', async ({ 
   await expect(main.getByRole('article', { name: 'Final answer' })).toHaveCount(2);
   await expect(main.getByRole('article', { name: 'Final answer' }).first()).toContainText('Final answer one.');
   await expect(main.locator('.delegation-pill .pill-live')).toHaveCount(0);
+});
+
+test('synthesis retry uses the saved attempt and reports completion without repeating research', async ({ page }) => {
+  await mockBase(page);
+  await mockDaemon(page);
+  await page.route((url) => url.pathname === `/api/sessions/${INR}/state`, (route) => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify({
+      session: { id: INR, type: 'research', status: 'failed', ward: 'stock-analysis', updated_at: NOW },
+      intent_analysis: { status: 'analyzed', primary_intent: 'analyze-inr-usd-pressures', complexity: 'M', step_budget: 8 },
+      executions: EXECUTIONS,
+      synthesis_candidate: { attempt_id: 'attempt-saved', execution_id: 'exec-root-r-inr', status: 'failed' },
+    }),
+  }));
+  let retryRequests = 0;
+  await page.route((url) => url.pathname === `/api/sessions/${INR}/synthesis-retries`, async (route) => {
+    retryRequests++;
+    expect(route.request().method()).toBe('POST');
+    expect(route.request().postDataJSON()).toEqual({ source_attempt_id: 'attempt-saved' });
+    await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ execution_id: 'exec-retry', source_attempt_id: 'attempt-saved' }) });
+  });
+  await page.addInitScript(() => {
+    class FakeEventSource {
+      static current: FakeEventSource | undefined;
+      listeners: Record<string, ((event: MessageEvent<string>) => void)[]> = {};
+      onopen: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor(_url: string) { FakeEventSource.current = this; setTimeout(() => this.onopen?.(), 0); }
+      addEventListener(kind: string, cb: (event: MessageEvent<string>) => void) { (this.listeners[kind] ??= []).push(cb); }
+      close() {}
+      emit(kind: string, value: unknown) { for (const cb of this.listeners[kind] ?? []) cb({ data: JSON.stringify(value) } as MessageEvent<string>); }
+    }
+    const w = window as unknown as { EventSource: unknown; finishRetry: () => void };
+    w.EventSource = FakeEventSource;
+    w.finishRetry = () => FakeEventSource.current?.emit('session', { id: 'retry-finish', kind: 'session', execution_id: 'exec-retry', text: 'Synthesis retry partial' });
+  });
+  await openInrSession(page);
+  const retry = page.getByRole('button', { name: 'Retry synthesis' });
+  await expect(retry).toBeVisible();
+  await retry.click();
+  await expect(page.getByRole('button', { name: 'Synthesizing…' })).toBeDisabled();
+  await page.evaluate(() => (window as unknown as { finishRetry: () => void }).finishRetry());
+  await expect(retry).toBeEnabled();
+  expect(retryRequests).toBe(1);
+});
+
+test('synthesis recovery explains when exact context exceeds its safe limit', async ({ page }) => {
+  await mockBase(page);
+  await mockDaemon(page);
+  await page.route((url) => url.pathname === `/api/sessions/${INR}/state`, (route) => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify({
+      session: { id: INR, type: 'research', status: 'failed', ward: 'stock-analysis', updated_at: NOW },
+      executions: EXECUTIONS,
+      synthesis_candidate: { attempt_id: 'attempt-saved', execution_id: 'exec-root-r-inr', status: 'failed', unavailable_reason: 'context_limit' },
+    }),
+  }));
+  await openInrSession(page);
+  await expect(page.getByRole('status').filter({ hasText: 'cannot be reconstructed exactly within safe limits' })).toContainText('Start a narrower research session');
+  await expect(page.getByRole('button', { name: 'Retry synthesis' })).toHaveCount(0);
+});
+
+test('synthesis recovery explains unsupported saved text', async ({ page }) => {
+  await mockBase(page);
+  await mockDaemon(page);
+  await page.route((url) => url.pathname === `/api/sessions/${INR}/state`, (route) => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify({
+      session: { id: INR, type: 'research', status: 'failed', ward: 'stock-analysis', updated_at: NOW },
+      executions: EXECUTIONS,
+      synthesis_candidate: { attempt_id: 'attempt-saved', execution_id: 'exec-root-r-inr', status: 'failed', unavailable_reason: 'unsupported_encoding' },
+    }),
+  }));
+  await openInrSession(page);
+  await expect(page.getByRole('status').filter({ hasText: 'cannot be preserved exactly' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Retry synthesis' })).toHaveCount(0);
 });

@@ -124,6 +124,14 @@ func (s *Server) EnsureWarden(w http.ResponseWriter, r *http.Request, name strin
 		writeError(w, http.StatusServiceUnavailable, "unavailable", "session store not wired")
 		return
 	}
+	if s.chat != nil {
+		release, ok := s.chat.TrySessionLease("ward-ensure-" + name)
+		if !ok {
+			writeError(w, http.StatusConflict, "vault_busy", "ward vault is busy")
+			return
+		}
+		defer release()
+	}
 	// Membership check: the ward must exist (typed unknown-ward).
 	if _, err := s.wards.Detail(r.Context(), name); err != nil {
 		writeError(w, http.StatusNotFound, "not_found", "no such ward: "+name)

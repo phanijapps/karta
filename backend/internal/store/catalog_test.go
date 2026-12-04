@@ -15,7 +15,7 @@ func TestCatalogPersistsWindowsRoundTrip(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = s.Close() })
 	at := time.Now().UTC().Truncate(time.Second)
-	models := []CatalogModel{{ID: "glm5", ContextWindow: 1048576}, {ID: "none"}}
+	models := []CatalogModel{{ID: "glm5", ContextWindow: 1048576, ToolsKnown: true, SupportsTools: true, Tier: "cloud"}, {ID: "none"}}
 	if err := s.SaveCatalogEntry("ollama", models, at); err != nil {
 		t.Fatal(err)
 	}

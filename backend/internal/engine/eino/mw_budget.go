@@ -23,6 +23,9 @@ type budgetMW struct {
 }
 
 func (m *budgetMW) BeforeModelRewriteState(ctx context.Context, state *adk.ChatModelAgentState, _ *adk.ModelContext) (context.Context, *adk.ChatModelAgentState, error) {
+	if m.st.calls >= m.st.steps {
+		return ctx, nil, adk.ErrExceedMaxIterations
+	}
 	step := m.st.calls
 	m.st.calls++
 	t := m.st.tracker
@@ -30,10 +33,11 @@ func (m *budgetMW) BeforeModelRewriteState(ctx context.Context, state *adk.ChatM
 	if t.ShouldStop() {
 		return ctx, nil, errStuck{score: t.Score(), iterations: t.Iterations()}
 	}
-	// 2. At the soft budget: extend if productive.
+	// 2. At the soft budget: reset the scoring window when eligible.
 	if step > 0 && step%m.st.soft == 0 && t.ShouldExtend(maxExtensions) {
+		score := t.Score()
 		t.Extend()
-		m.emit(domain.EventAgentStep, fmt.Sprintf("engine: extending run (productive, score %d, extension %d)", t.Score(), t.Extensions()))
+		m.emit(domain.EventAgentStep, fmt.Sprintf("engine: progress window reset (score %d, window %d; limits unchanged)", score, t.Extensions()))
 	}
 	t.Tick()
 	// Offer tools on all but the final step(s): the model must land a

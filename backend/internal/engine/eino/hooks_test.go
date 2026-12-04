@@ -106,7 +106,7 @@ func TestHookPreToolUseBlockNeverExecutes(t *testing.T) {
 	}
 	res := lastToolResult(gen.calls[1])
 	if res == nil || res.Content != "error: blocked by hook: pre-block: no ward writes" {
-		t.Fatalf("the model must see the hook's reason as a recoverable error: %q", res.Content)
+		t.Fatalf("the model must see the safe refusal as a recoverable error: %q", res.Content)
 	}
 	if rows := toolRows(t, a, "adk-hook-pre"); len(rows) != 1 || rows[0].Content != "error: blocked by hook: pre-block: no ward writes" {
 		t.Fatalf("the tool_call row records the blocked text: %+v", rows)
@@ -135,7 +135,7 @@ func TestHookPreToolUseBlockNeverExecutes(t *testing.T) {
 }
 
 // TestHookPostToolUseBlockHidesOutputOnly: the tool runs, the model sees the
-// hook's reason, the durable row keeps the real output.
+// fixed refusal, the durable row keeps the real output.
 func TestHookPostToolUseBlockHidesOutputOnly(t *testing.T) {
 	t.Parallel()
 	var execs int32
@@ -150,8 +150,8 @@ func TestHookPostToolUseBlockHidesOutputOnly(t *testing.T) {
 	if atomic.LoadInt32(&execs) != 1 {
 		t.Fatalf("a post-hook block runs after execution: %d executions", execs)
 	}
-	if res := lastToolResult(gen.calls[1]); res == nil || res.Content != "error: blocked by hook: post-block: redacted by policy" {
-		t.Fatalf("the model must see the hook's reason: %q", res.Content)
+	if res := lastToolResult(gen.calls[1]); res == nil || res.Content != "error: blocked by hook: tool result not approved" {
+		t.Fatalf("the model must see the safe refusal: %q", res.Content)
 	}
 	if rows := toolRows(t, a, "adk-hook-post"); len(rows) != 1 || rows[0].Content != "ok" {
 		t.Fatalf("the durable row keeps the real output: %+v", rows)
@@ -271,7 +271,7 @@ func TestHookPostToolUseSeesTheOutput(t *testing.T) {
 	events := drainEvents(t, mustRun(t, a, domain.GoalRequest{SessionID: "adk-hook-payload", Goal: "adk-hook-payload goal", Model: "prov/m1"}))
 	var warned bool
 	for _, e := range hookEvents(events, domain.EventHookDecision) {
-		if e.Hook.Action == domain.HookWarn && strings.Contains(e.Hook.Reason, "saw the output") {
+		if e.Hook.Action == domain.HookWarn && strings.Contains(e.Hook.Reason, "tool review requires attention") {
 			warned = true
 		}
 	}
@@ -490,7 +490,7 @@ func TestHookPostBlockOnTheLegacyRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	drainEvents(t, mustRun(t, a, domain.GoalRequest{SessionID: "adk-legacy-post", Goal: "adk-legacy-post goal", Model: "prov/m1"}))
-	if res := lastToolResult(gen.calls[1]); res == nil || res.Content != "error: blocked by hook: post-block: redacted" {
+	if res := lastToolResult(gen.calls[1]); res == nil || res.Content != "error: blocked by hook: tool result not approved" {
 		t.Fatalf("the legacy root's next request must carry the hook's verdict: %q", res.Content)
 	}
 	if rows := toolRows(t, a, "adk-legacy-post"); len(rows) != 1 || rows[0].Content != "ok" {
@@ -526,7 +526,7 @@ func TestHookOverlayIsKeyedByOccurrence(t *testing.T) {
 			toolMsgs = append(toolMsgs, m.Content)
 		}
 	}
-	if strings.Join(toolMsgs, "|") != "ok|error: blocked by hook: second-blocks: second call blocked" {
+	if strings.Join(toolMsgs, "|") != "ok|error: blocked by hook: tool result not approved" {
 		t.Fatalf("each occurrence carries its own verdict: %v", toolMsgs)
 	}
 	if rows := toolRows(t, a, "adk-legacy-occ"); len(rows) != 2 || rows[0].Content != "ok" || rows[1].Content != "ok" {

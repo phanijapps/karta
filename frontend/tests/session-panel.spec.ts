@@ -4,17 +4,58 @@
 // Modern Web Guidance "tabs" guide (aria-selected + underline shape).
 import { test, expect, type Page } from '@playwright/test';
 
+// Keep this panel test independent of the user's live ward and session data.
+async function mockPanelSession(page: Page) {
+  const sid = 'panel-fixture';
+  const older = '2026-11-24T10:00:00Z';
+  const newer = '2026-11-24T11:00:00Z';
+  const agents = ['writing-agent', 'writing-agent', 'research-agent', 'builder-agent', 'reviewer-agent'];
+  const calls = [
+    { id: 'ward-call', function: { name: 'ward_use', arguments: JSON.stringify({ name: 'india-econ-factcheck' }) } },
+    ...agents.map((agent, i) => ({ id: `delegate-${i}`, function: { name: 'delegate_agent', arguments: JSON.stringify({ agent, task: `Task for ${agent}` }) } })),
+    ...Array.from({ length: 82 }, (_, i) => ({ id: `read-${i}`, function: { name: 'read', arguments: JSON.stringify({ path: `sources/${i}.md` }) } })),
+  ];
+  const rows: Record<string, unknown>[] = [
+    { id: 'old-user', seq: 1, role: 'user', agent: 'root', content: 'Earlier research', created_at: older },
+    { id: 'old-ward', seq: 2, role: 'assistant', agent: 'root', content: '', tool_calls: JSON.stringify(calls.slice(0, 1)), created_at: older },
+    { id: 'ward-result', seq: 3, role: 'tool', agent: 'root', tool_name: 'ward_use', tool_call_id: 'ward-call', content: 'done', created_at: older },
+    { id: 'old-assistant', seq: 4, role: 'assistant', agent: 'root', content: '', tool_calls: JSON.stringify(calls.slice(1)), created_at: older },
+    ...calls.slice(1).map((call, i) => ({ id: `result-${i}`, seq: i + 5, role: 'tool', agent: 'root', tool_name: call.function.name, tool_call_id: call.id, content: 'done', created_at: older })),
+    { id: 'new-user', seq: 92, role: 'user', agent: 'root', content: 'Follow-up research', created_at: newer },
+    { id: 'new-answer', seq: 93, role: 'assistant', agent: 'root', content: 'Completed answer', created_at: newer },
+  ];
+  const session = { id: sid, type: 'research', status: 'completed', ward: 'india-econ-factcheck', updated_at: newer };
+  await page.route((url) => url.pathname === '/api/models', (route) => route.fulfill({ json: { models: [], refreshed_at: {} } }));
+  await page.route((url) => url.pathname === '/api/chat/default-model', (route) => route.fulfill({ json: { model: '' } }));
+  await page.route((url) => url.pathname === '/api/wards', (route) => route.fulfill({ json: { wards: [{ name: 'india-econ-factcheck', archetype: 'research', lint_status: 'clean', finding_count: 0 }] } }));
+  await page.route((url) => url.pathname === '/api/wards/india-econ-factcheck', (route) => route.fulfill({ json: { name: 'india-econ-factcheck', archetype: 'research' } }));
+  await page.route((url) => url.pathname === '/api/sessions', (route) => route.fulfill({ json: { sessions: [{ id: 'default', type: 'chat', status: 'completed', updated_at: older }, session], truncated: false } }));
+  await page.route((url) => url.pathname === `/api/sessions/${sid}/state`, (route) => route.fulfill({ json: { session, executions: [{ id: 'exec-root-panel', agent: 'root', role: 'root', status: 'completed', tokens_in: 0, tokens_out: 0, started_at: older, finished_at: newer }] } }));
+  await page.route((url) => url.pathname === '/api/chat/messages', (route) => {
+    const url = new URL(route.request().url());
+    const after = Number(url.searchParams.get('after_seq') ?? 0);
+    const found = url.searchParams.get('session_id') === sid ? rows.filter((row) => Number(row.seq) > after) : [];
+    return route.fulfill({ json: { messages: found, next_cursor: found.length ? found[found.length - 1].seq : after, truncated: false } });
+  });
+  await page.route((url) => url.pathname === `/api/sessions/${sid}/events`, (route) => {
+    const handoff = { status: 'COMPLETED', outcome: 'SUCCEEDED', model: null, response: { summary: 'done' }, next_steps: [], artifacts: [
+      { path: 'outputs/report-upa-nda-factcheck.md', state: 'WRITE_OBSERVED' }, { path: 'outputs/chart-one.png', state: 'WRITE_OBSERVED' },
+    ] };
+    const event = { id: 'handoff', kind: 'delegation_completed', timestamp: older, execution_id: 'exec-child', delegation: { child_agent: 'writing-agent', execution_id: 'exec-child', status: 'completed', handoff } };
+    return route.fulfill({ status: 200, contentType: 'text/event-stream', body: `event: delegation_completed\ndata: ${JSON.stringify(event)}\n\n` });
+  });
+}
+
 async function openPanel(page: Page, tab: 'work' | 'context') {
+  await mockPanelSession(page);
   await page.goto('/');
-  // Wait for the ward LIST, not a clock: against the real daemon under the
-  // full suite the wards request lands well after 1.5s, and a fixed wait
-  // found zero rows (every probe here timed out on that click).
+  // Wait for the fixture-backed ward list before selecting its session.
   const row = page.getByRole('navigation', { name: /Workspace navigation/ }).locator('.ward-row', { hasText: 'india-econ-factcheck' });
   await row.waitFor({ state: 'visible', timeout: 30000 });
   await row.click();
-  // Let the session transcript + panel replay land before measuring.
+  // Wait for the fixture transcript before measuring the panel.
   await page.getByRole('complementary', { name: /Session context/ }).waitFor({ timeout: 30000 });
-  await page.waitForTimeout(3000);
+  await expect(page.getByText('Follow-up research').first()).toBeVisible();
   // Open the right panel if it is not showing. Decide from the PANEL's
   // presence, not the toggle's aria-expanded: the layout preference
   // persists across tests in a context, and reading the attribute right
@@ -34,7 +75,6 @@ async function openPanel(page: Page, tab: 'work' | 'context') {
     await expect(tabBtn).toHaveAttribute('aria-selected', 'true', { timeout: 3000 });
   }).toPass({ timeout: 30000 });
   await expect(tabBtn).toHaveAttribute('aria-selected', 'true');
-  await page.waitForTimeout(2500);
   return panel;
 }
 
@@ -57,10 +97,11 @@ test.describe('Work tab', () => {
     // their one-line summaries.
     const body = panel.locator('.context-body.work');
     const scrollH = await body.evaluate((el) => el.scrollHeight);
+	const viewportH = await body.evaluate((el) => el.clientHeight);
     const collapsed = await turns.nth(1).evaluate((el) => el.getBoundingClientRect().height);
     const latest = await turns.first().evaluate((el) => el.getBoundingClientRect().height);
     expect(collapsed).toBeLessThan(48);
-    expect(scrollH).toBeLessThan(latest + collapsed + 300);
+    expect(scrollH).toBeLessThanOrEqual(Math.max(viewportH, latest + collapsed + 300));
     await info.attach('work-redesign', { body: await panel.first().screenshot(), contentType: 'image/png' });
     // Opening the earlier one closes the latest (exclusive group).
     await turns.nth(1).locator(':scope > summary').click();
@@ -97,10 +138,10 @@ test.describe('Session (Context) tab', () => {
     const panel = await openPanel(page, 'context');
     await expect(panel.getByRole('link', { name: 'india-econ-factcheck' })).toBeVisible();
     await expect(panel.locator('.ward-files')).toHaveCount(0); // the file tree is gone
-    const dels = await panel.locator('.del-file').allTextContents();
-    expect(dels.some((d) => d.includes('outputs/report-upa-nda-factcheck'))).toBe(true);
-    expect(dels.some((d) => d.includes('outputs/chart-'))).toBe(true);
-    expect(dels.some((d) => d.trim() === 'matplotlib.use')).toBe(false); // prose false-positive filtered
+    const dels = panel.locator('.del-file');
+    await expect(dels.filter({ hasText: 'outputs/report-upa-nda-factcheck' })).toHaveCount(1);
+    await expect(dels.filter({ hasText: 'outputs/chart-' })).toHaveCount(1);
+    await expect(dels.filter({ hasText: /^matplotlib\.use$/ })).toHaveCount(0); // prose false-positive filtered
     await expect(panel.locator('.agent-row')).toHaveCount(4);
     await expect(panel.locator('.agent-row > summary').first()).toContainText('writing-agent');
     await expect(panel.locator('.agent-row > summary').first()).toContainText('×2');

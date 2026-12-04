@@ -2,15 +2,15 @@ package eino
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/cloudwego/eino/schema"
 
 	"zbot/backend/internal/config"
+	"zbot/backend/internal/domain"
 	"zbot/backend/internal/store"
 	"zbot/backend/internal/tools"
 )
@@ -40,21 +40,75 @@ func (a *Adapter) rememberDelegation(id, view string, readable bool) string {
 // replayDelegations projects only copies for the model; immutable durable
 // rows continue to carry the audit record. Missing authorization is never
 // interpreted as permission to replay a raw delegation result.
-func (a *Adapter) replayDelegations(rows []store.Message) error {
+func (a *Adapter) replayDelegations(ctx context.Context, in runInput, rows []store.Message) error {
+	if in.historyPolicy != nil && !in.isChild {
+		selected, err := a.st.FullHandoffSelections(ctx, in.sessionID, in.execID)
+		if err != nil {
+			return fmt.Errorf("delegation selection cannot be restored: %w", err)
+		}
+		if err := in.historyPolicy.retainFullHandoffs(selected); err != nil {
+			return err
+		}
+		if err := a.restoreSelectedProofs(ctx, in, selected); err != nil {
+			return err
+		}
+	}
+	total := 0
+	for _, row := range rows {
+		total += len(row.Content) + len(row.ToolCalls) + len(row.ID) + len(row.SessionID) + len(row.ExecutionID) + len(row.Role) + len(row.Agent) + len(row.Provider) + len(row.Model) + len(row.ToolName) + len(row.ToolCallID)
+	}
+	if total > exactHistoryMaxBytes {
+		return fmt.Errorf("research history exceeds the safe reconstruction memory limit")
+	}
 	for i := range rows {
 		row := &rows[i]
 		if row.Role != "tool" {
 			continue
 		}
 		// Every tool result now carries an approved projection written after
-		// PostToolUse settled. A row with NO projection is denied or legacy,
-		// and an absent projection is never permission to reload raw bytes:
-		// it reads as the omission notice. (Rows that predate this change
-		// were never redacted, so their omission is a loss of convenience,
-		// never a leak — and get_message_by_id refuses them the same way.)
-		view, found, err := a.st.DelegationView(row.ID)
-		if err != nil {
-			return err
+		// PostToolUse settled. A row with NO projection is denied or legacy;
+		// an absent projection is never permission to reload raw bytes. Prior
+		// results also require a guard below because later assistant text may
+		// contain material derived from them.
+		view, found := row.Content, row.ApprovedViewPresent
+		var err error
+		if !row.ProjectionObserved {
+			view, found, err = a.st.DelegationView(row.ID)
+			if err != nil {
+				return err
+			}
+		}
+		if delegationToolName(row.ToolName) && found {
+			if err := a.restoreDelegation(ctx, in, row.ID); err != nil {
+				return fmt.Errorf("historical delegation identity cannot be restored: %w", err)
+			}
+		}
+		// A post-hook projection alone does not identify the MCP server or
+		// its current permissions. Later assistant text can repeat the result,
+		// so dropping just the tool row would still expose it.
+		if in.attemptStartSeq != nil && row.Seq < *in.attemptStartSeq && strings.HasPrefix(row.ToolName, "mcp_") && !row.MCPHistoryPresent {
+			return fmt.Errorf("earlier MCP research without authorization provenance cannot be reauthorized; review the saved work and start a new session")
+		}
+		// A missing approval on an older MCP/delegation result cannot be
+		// repaired by hiding its tool row: later assistant text may repeat it.
+		// Current-run results are handled by the live tool/hook path instead.
+		if !found && in.attemptStartSeq != nil && row.Seq < *in.attemptStartSeq && (hasDelegationView(row.ToolName) || strings.HasPrefix(row.ToolName, "mcp_")) {
+			return fmt.Errorf("earlier research contains a tool result without authorization provenance; review the saved work and start a new session")
+		}
+		if !found && row.ToolName == readFeedToolName {
+			actor := domain.Actor{SessionID: in.sessionID, ExecutionID: in.execID, Agent: in.agent(), Orchestrator: in.depth == 0}
+			view, found, err = a.st.ReadFeedHistoryVersioned(ctx, actor, row.ID, row.FeedHistoryRowID, row.FeedHistoryBytes, row.FeedHistoryDigest)
+			if err != nil {
+				return fmt.Errorf("historical feed result cannot be safely reauthorized: %w", err)
+			}
+		}
+		if !found && isSessionStateTool(row.ToolName) {
+			return fmt.Errorf("historical session-state result cannot be safely reauthorized; review the saved work and start a narrower session")
+		}
+		// An omitted tool row does not make its contents safe: subsequent
+		// assistant messages may repeat an unapproved or legacy result.
+		if !found && in.attemptStartSeq != nil && row.Seq < *in.attemptStartSeq {
+			return fmt.Errorf("earlier tool result lacks an approved view; review the saved work and start a new session")
 		}
 		if !found || view == "" {
 			if hasDelegationView(row.ToolName) {
@@ -62,6 +116,10 @@ func (a *Adapter) replayDelegations(rows []store.Message) error {
 			} else {
 				view = "[Historical result omitted; see the Timeline for the original.]"
 			}
+		}
+		total += len(view) - len(row.Content)
+		if total > exactHistoryMaxBytes {
+			return fmt.Errorf("research history exceeds the safe reconstruction memory limit")
 		}
 		row.Content = view
 	}
@@ -88,10 +146,8 @@ type delegationReader struct {
 	in runInput
 }
 
-const delegationReadChunkBytes = 4096
-
 func (delegationReader) Def() tools.Def {
-	return tools.Def{Name: readDelegationName, Description: "Read up to 4096 bytes of an authorized delegation result. Limit defaults to 4096 and larger requests are capped. Offset defaults to 0; use next_offset to continue.",
+	return tools.Def{Name: readDelegationName, Description: "Delegation detail retrieval is unavailable until source authorization can be verified. Use the bounded handoff and explain any missing evidence.",
 		ParamsJSON: `{"type":"object","properties":{"id":{"type":"string"},"offset":{"type":"integer","minimum":0},"limit":{"type":"integer","minimum":0}},"required":["id"],"additionalProperties":false}`}
 }
 
@@ -104,34 +160,5 @@ func (r delegationReader) Exec(_ context.Context, args string) tools.Result {
 	if err := json.Unmarshal([]byte(args), &req); err != nil || req.ID == "" || req.Offset < 0 || req.Offset > 1<<31-1 || req.Limit < 0 {
 		return tools.Result{Err: errors.New("read delegation: invalid id, offset, or limit")}
 	}
-	if req.Limit == 0 || req.Limit > delegationReadChunkBytes {
-		req.Limit = delegationReadChunkBytes
-	}
-	chunk, total, err := r.st.ReadDelegationRange(r.in.sessionID, r.in.execID, req.ID, req.Offset, req.Limit)
-	if err != nil || req.Offset > total {
-		return tools.Result{Err: errors.New("read delegation: result or range unavailable")}
-	}
-	// Prefer a readable UTF-8 chunk; keep whole runes at normal chunk
-	// boundaries. Explicit mid-rune offsets or binary data use base64.
-	if req.Offset+len(chunk) < total && len(chunk) > 0 {
-		last := len(chunk) - 1
-		for last > 0 && !utf8.RuneStart(chunk[last]) {
-			last--
-		}
-		if last > 0 && !utf8.FullRune(chunk[last:]) {
-			chunk = chunk[:last]
-		}
-	}
-	text, encoding := string(chunk), "utf-8"
-	if !utf8.Valid(chunk) {
-		text, encoding = base64.StdEncoding.EncodeToString(chunk), "base64"
-	}
-	next := req.Offset + len(chunk)
-	out, err := json.Marshal(struct {
-		Text       string `json:"text"`
-		Encoding   string `json:"encoding"`
-		NextOffset int    `json:"next_offset"`
-		EOF        bool   `json:"eof"`
-	}{text, encoding, next, next >= total})
-	return tools.Result{Output: string(out), Err: err}
+	return tools.Result{Err: errors.New("read delegation: detail unavailable until source authorization can be verified")}
 }

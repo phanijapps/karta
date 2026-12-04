@@ -204,6 +204,8 @@ func newTestAdapter(t *testing.T, mf *modelFactory) *Adapter {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	a := New(fakeProviderStore{}, db, eventbus.New(), tools.BuiltinProvider{}, nil)
+	a.SetResolvedCloudModel(func(providers.Provider, string) bool { return true })
+	installTestRestrictedAdmission(a)
 	a.newModel = mf.new
 	return a
 }
@@ -326,6 +328,7 @@ func suiteFixture(t *testing.T, loop string) contracttest.Fixture {
 // passed to RunGoal does NOT stop the run — only Cancel does. Flip this
 // test when the backend-engine-run-ownership follow-up fixes detachment.
 func TestCallerContextDetached(t *testing.T) {
+	t.Parallel()
 	mf := &modelFactory{}
 	a := newTestAdapter(t, mf)
 	ctx, cancelCaller := context.WithCancel(context.Background())
@@ -354,6 +357,7 @@ func TestCallerContextDetached(t *testing.T) {
 // the first run becomes uncancellable via Cancel. Flip when the follow-up
 // lands a run-ownership policy.
 func TestSameSessionOverlapOrphansFirstRun(t *testing.T) {
+	t.Parallel()
 	mf := &modelFactory{}
 	a := newTestAdapter(t, mf)
 
@@ -546,6 +550,22 @@ func agentSnap() registry.Snapshot {
 	return snap
 }
 
+// installTestSourceAdmissions mirrors the two admission leases the daemon
+// always wires (mcpexec.go, session_eviction.go), so a handoff with source
+// evidence is never refused merely because a test adapter left them nil. The
+// source and recipient policy still runs inside the bound closure; tests that
+// need specific policy set their own and override these.
+func installTestSourceAdmissions(a *Adapter, snapFn func() registry.Snapshot) {
+	a.SetHistoryAdmission(func(bind func(registry.Snapshot) error) error {
+		snap := registry.Snapshot{}
+		if snapFn != nil {
+			snap = snapFn()
+		}
+		return bind(snap)
+	})
+	a.SetMCPAdmission(func(_ registry.Snapshot, _ []tools.MCPOrigin, bind func() error) error { return bind() })
+}
+
 func newDelegatingAdapter(t *testing.T, gen chatGenerator, snapFn func() registry.Snapshot) *Adapter {
 	t.Helper()
 	db, err := store.Open(filepath.Join(t.TempDir(), "deleg.db"))
@@ -554,6 +574,9 @@ func newDelegatingAdapter(t *testing.T, gen chatGenerator, snapFn func() registr
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	a := New(fakeProviderStore{}, db, eventbus.New(), tools.BuiltinProvider{}, snapFn)
+	a.SetResolvedCloudModel(func(providers.Provider, string) bool { return true })
+	installTestRestrictedAdmission(a)
+	installTestSourceAdmissions(a, snapFn)
 	a.newModel = func(context.Context, providers.Provider, string, string) (chatGenerator, error) {
 		return gen, nil
 	}
@@ -950,7 +973,10 @@ func TestChildUsesToolResult(t *testing.T) {
 	// renders Text; the name lives only in the structured payload
 	// otherwise). Live-caught regression, now pinned.
 	var toolEvents []domain.TimelineEvent
-	deadline := time.After(5 * time.Second)
+	// The run delegates, runs a child tool and answers; under a full race run
+	// that can take well over five seconds, and this test is about the event's
+	// content, not latency.
+	deadline := time.After(30 * time.Second)
 loop:
 	for {
 		select {
@@ -1186,18 +1212,21 @@ func TestWardHostingEvents(t *testing.T) {
 	if res := use.Exec(context.Background(), `{"name":"stock-analysis"}`); res.Err != nil {
 		t.Fatalf("re-enter: %v", res.Err)
 	}
-	evs := drain(sub.Events(), 500*time.Millisecond)
 	var entered int
-	for _, ev := range evs {
+	deadline := time.After(500 * time.Millisecond)
+	for entered < 2 {
+		var ev domain.TimelineEvent
+		select {
+		case ev = <-sub.Events():
+		case <-deadline:
+			t.Fatalf("want 2 ward_entered events, got %d", entered)
+		}
 		if ev.Kind == domain.EventWardEntered {
 			entered++
 			if ev.Ward == nil || ev.Ward.Ward != "stock-analysis" || ev.Ward.Archetype == "" {
 				t.Fatalf("ward payload: %+v", ev.Ward)
 			}
 		}
-	}
-	if entered != 2 {
-		t.Fatalf("want 2 ward_entered events (enter + switch), got %d of %d", entered, len(evs))
 	}
 	// Persisted too (durable-first).
 	stored, _ := a.st.Events("s-ev", "", 64)
@@ -1215,15 +1244,18 @@ func TestWardHostingEvents(t *testing.T) {
 	if res := create.Exec(context.Background(), `{"name":"fresh-ward","archetype":"generic"}`); res.Err != nil {
 		t.Fatalf("create: %v", res.Err)
 	}
-	evs = drain(sub.Events(), 500*time.Millisecond)
 	created := false
-	for _, ev := range evs {
+	deadline = time.After(500 * time.Millisecond)
+	for !created {
+		var ev domain.TimelineEvent
+		select {
+		case ev = <-sub.Events():
+		case <-deadline:
+			t.Fatal("ward_created missing")
+		}
 		if ev.Kind == domain.EventWardCreated && ev.Ward != nil && ev.Ward.Ward == "fresh-ward" && ev.Ward.Previous == "stock-analysis" {
 			created = true
 		}
-	}
-	if !created {
-		t.Fatalf("ward_created missing: %+v", evs)
 	}
 
 	// Child Active Ward section: the delegate tool's child composes it.
@@ -1238,25 +1270,6 @@ func TestWardHostingEvents(t *testing.T) {
 	desc := a.delegateTool(context.Background(), make(chan domain.TimelineEvent, 1), in).Def().Description
 	if !strings.Contains(desc, "cannot enter, switch, or create wards") {
 		t.Fatalf("delegate description lacks the ward guard: %q", desc)
-	}
-}
-
-// drain reads a subscription until quiet (test helper).
-func drain(ch <-chan domain.TimelineEvent, quiet time.Duration) []domain.TimelineEvent {
-	var out []domain.TimelineEvent
-	timer := time.NewTimer(quiet)
-	defer timer.Stop()
-	for {
-		select {
-		case ev, ok := <-ch:
-			if !ok {
-				return out
-			}
-			out = append(out, ev)
-			timer.Reset(quiet)
-		case <-timer.C:
-			return out
-		}
 	}
 }
 
@@ -1348,7 +1361,13 @@ func TestDelegationLifecycleEvents(t *testing.T) {
 			{content: "child findings"},
 		},
 	}}
-	a := newDelegatingAdapter(t, gen, agentSnap)
+	a := newDelegatingAdapter(t, gen, func() registry.Snapshot {
+		snap := agentSnap()
+		spec := snap.Agents["researcher"]
+		spec.Tools = []string{"echo"}
+		snap.Agents["researcher"] = spec
+		return snap
+	})
 	ch, err := a.RunGoal(context.Background(), domain.GoalRequest{SessionID: "deleg-life", Goal: "delegate root goal", Model: "prov/m1"})
 	if err != nil {
 		t.Fatal(err)

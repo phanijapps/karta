@@ -279,6 +279,14 @@ applies to the combined conversation; this change does not resume synthesis.
 
 ## 8. What landed for Q2b — the ADK spine (engine-adk-spine, 2026-11-27)
 
+This section records the 2026-11-27 implementation, not the current context
+policy. Later work removed automatic tool-result reduction to preserve exact
+evidence. The parent still receives a bounded delegation receipt; complete
+write-ups are saved separately, and delivery of those write-ups with fully
+reauthorized source evidence remains unfinished. See
+[goal run architecture](goal-run-architecture.md) and the active
+`goal-execution-optimization` change for current behavior and open work.
+
 The context-budget levers of §4 ship as middlewares on the Eino ADK spine
 (`engine_loop: adk`, the default; the legacy loop stays selectable for one
 soak cycle). Each lever is a test-pinned mechanism, measurable per step

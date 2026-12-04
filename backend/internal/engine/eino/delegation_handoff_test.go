@@ -11,6 +11,7 @@ import (
 	"zbot/backend/internal/domain"
 	"zbot/backend/internal/registry"
 	"zbot/backend/internal/store"
+	"zbot/backend/internal/tools"
 	"zbot/backend/internal/wards"
 )
 
@@ -100,8 +101,8 @@ func TestDelegationHandoffTrustAndReplay(t *testing.T) {
 			if len(h.NextSteps) != 1 || !h.NextSteps[0].Required || len(h.Artifacts) != 3 || h.Artifacts[0].State != "PRESENT" || h.Artifacts[1].State == "PRESENT" || h.Artifacts[2].Path != "outputs/observed.md" || h.Artifacts[2].State != "WRITE_OBSERVED" || h.Artifacts[2].Description != "Chart notes" {
 				t.Fatalf("follow-ups, scope or receipts incorrect: %+v", h)
 			}
-			if got := assembleDelegation(t, r, h.Response.Ref); got != row.Content {
-				t.Fatalf("local range read did not reproduce the saved result: %q", got)
+			if got := readDelegateRange(t, r, h.Response.Ref, 0, 256); got.Err == nil {
+				t.Fatal("unverified raw result was readable")
 			}
 		})
 	}
@@ -163,4 +164,42 @@ func assertStoredHandoff(t *testing.T, db *store.Store, sid string, live *domain
 		return
 	}
 	t.Fatal("completion event not persisted")
+}
+
+func TestHandoffFlagsWriteUpOmittedByChildSummary(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, body, summary string
+		omitted             bool
+	}{
+		{"exact write-up", "Complete answer [1]", "Complete answer [1]", false},
+		{"different short summary", "Complete answer with evidence [1]", "Short answer", true},
+		{"clipped summary", strings.Repeat("evidence", 200), "", true},
+		{"whitespace is evidence", " answer ", "answer", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			meta := &tools.DelegationResult{BodyBytes: len(tc.body), Status: "completed", Summary: tc.summary}
+			h, encoded := delegationView(tc.body, "result-id", meta, 4096)
+			if h.OmittedDetail != tc.omitted || (h.Response.Ref != "") != tc.omitted {
+				t.Fatalf("incorrect omission signal: %+v", h)
+			}
+			var replay domain.DelegationHandoff
+			if err := json.Unmarshal([]byte(encoded), &replay); err != nil || replay.OmittedDetail != tc.omitted || replay.Response.Ref != h.Response.Ref {
+				t.Fatalf("incorrect encoded omission signal: %+v, %v", replay, err)
+			}
+		})
+	}
+}
+
+func TestHandoffFlagsClippedMetadataWithoutInventingReference(t *testing.T) {
+	t.Parallel()
+	for _, meta := range []*tools.DelegationResult{
+		{Status: "completed", FinishReason: strings.Repeat("reason", 50)},
+		{Status: "completed", ModelReason: strings.Repeat(`"`, 512)},
+	} {
+		h, _ := delegationView("", "result-id", meta, 768)
+		if !h.OmittedDetail || h.Response.Ref != "" {
+			t.Fatalf("clipped metadata was not reported correctly: %+v", h)
+		}
+	}
 }

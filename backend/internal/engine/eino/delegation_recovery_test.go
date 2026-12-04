@@ -1,10 +1,8 @@
 package eino
 
 import (
-	"encoding/json"
 	"strings"
 	"testing"
-	"unicode/utf8"
 
 	"zbot/backend/internal/domain"
 	"zbot/backend/internal/registry"
@@ -69,17 +67,8 @@ func TestOversizedDelegationRangeIsCappedWithinScope(t *testing.T) {
 	}
 	r := delegationReader{st: a.st, in: runInput{sessionID: sid, execID: exec}}
 	for _, offset := range []int{0, 4095} {
-		res := readDelegateRange(t, r, id, offset, 14000)
-		var chunk struct {
-			Text       string `json:"text"`
-			NextOffset int    `json:"next_offset"`
-			EOF        bool   `json:"eof"`
-		}
-		if res.Err != nil || json.Unmarshal([]byte(res.Output), &chunk) != nil || !utf8.ValidString(chunk.Text) || len(chunk.Text) > 4096 || chunk.NextOffset != offset+len(chunk.Text) || chunk.NextOffset <= offset || chunk.EOF {
-			t.Fatalf("invalid chunk at byte %d, length %d, next %d: %v", offset, len(chunk.Text), chunk.NextOffset, res.Err)
-		}
-		if body[offset:chunk.NextOffset] != chunk.Text {
-			t.Fatal("offset did not identify the returned bytes")
+		if res := readDelegateRange(t, r, id, offset, 14000); res.Err == nil {
+			t.Fatal("unverified raw range was readable")
 		}
 	}
 	if res := readDelegateRange(t, r, id, -1, 14000); res.Err == nil {

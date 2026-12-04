@@ -320,9 +320,8 @@ func TestAnalysisTargetNamedAgentModel(t *testing.T) {
 	}
 }
 
-// The disabled kill-switch still emits analysis_bypassed AND still lets
-// the ward's orchestrator model run the session — the wrapper is
-// always installed; only analysis turns off.
+// The disabled kill-switch still emits analysis_bypassed and preserves an
+// explicit run model; the wrapper remains installed when analysis is off.
 func TestDisabledKeepsOrchestratorAndEmitsBypass(t *testing.T) {
 	log := &eventLog{}
 	w := newWrapper(&fakeCompleter{}, wrapSnap(), nil)
@@ -341,8 +340,8 @@ func TestDisabledKeepsOrchestratorAndEmitsBypass(t *testing.T) {
 	eng := w.Engine.(*fakeEngine)
 	eng.mu.Lock()
 	defer eng.mu.Unlock()
-	if eng.lastReq.Model != "ollama/qwen3" {
-		t.Fatalf("the ward's model must still orchestrate a disabled run: %q", eng.lastReq.Model)
+	if eng.lastReq.Model != "zai/glm" {
+		t.Fatalf("the explicitly selected model must still orchestrate a disabled run: %q", eng.lastReq.Model)
 	}
 }
 

@@ -22,7 +22,7 @@
   <details>
     <summary>Handoff details</summary>
     {#if handoff.response.summary}<p class="write-up">{handoff.response.summary}</p>{/if}
-    {#if handoff.response.ref}<p class="note">Full response saved in the session. The orchestrator can read it as needed.</p>{/if}
+    {#if handoff.response.ref}<p class="note">Full response saved in the session. Its sources must be verified before reuse.</p>{/if}
     {#if handoff.advisory}<p class="note">{handoff.advisory}</p>{/if}
     {#if handoff.next_steps.length}
       <p><strong>Suggested next steps</strong></p>

@@ -16,6 +16,7 @@ const (
 	PacketCapAgents = 20
 	PacketCapMCPs   = 20
 	PacketCapWards  = 64
+	PacketCapModels = 32
 	// PacketDescLimit bounds one entry's description contribution.
 	PacketDescLimit = 512
 	// PacketRequestLimit bounds the embedded request echo (advisory
@@ -47,6 +48,7 @@ type Packet struct {
 	Agents []CatalogEntry
 	MCPs   []CatalogEntry
 	Wards  []CatalogEntry
+	Models []CatalogEntry
 }
 
 // advisory renders one entry's description line body (bounded,
@@ -102,7 +104,7 @@ func (p Packet) Capped(c Caps) Packet {
 	}
 	return Packet{
 		Skills: cut(p.Skills, c.Skills), Agents: cut(p.Agents, c.Agents),
-		MCPs: cut(p.MCPs, c.MCPs), Wards: cut(p.Wards, c.Wards),
+		MCPs: cut(p.MCPs, c.MCPs), Wards: cut(p.Wards, c.Wards), Models: cut(p.Models, PacketCapModels),
 	}
 }
 
@@ -144,6 +146,7 @@ func (roster Packet) Ranked(rank func(kind, id string) int) Packet {
 		Agents: rankEntries(roster.Agents, mk("agent"), PacketCapAgents),
 		MCPs:   rankEntries(roster.MCPs, mk("mcp"), PacketCapMCPs),
 		Wards:  rankEntries(roster.Wards, mk("ward"), PacketCapWards),
+		Models: rankEntries(roster.Models, nil, PacketCapModels),
 	}
 }
 

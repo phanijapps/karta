@@ -183,11 +183,20 @@ func TestListModels(t *testing.T) {
 	})
 
 	t.Run("timeout is typed unreachable", func(t *testing.T) {
+		release := make(chan struct{})
+		started := make(chan struct{})
+		defer close(release)
 		srv, client := newFakeProvider(t, func(w http.ResponseWriter, r *http.Request) {
-			time.Sleep(200 * time.Millisecond)
+			close(started)
+			<-release
 		})
-		client.HTTP = &http.Client{Timeout: 30 * time.Millisecond}
+		client.HTTP = &http.Client{Timeout: 100 * time.Millisecond}
 		_, err := client.ListModels(context.Background(), Provider{BaseURL: srv.URL}, "")
+		select {
+		case <-started:
+		default:
+			t.Fatal("request did not reach the stalled provider")
+		}
 		var failure *Failure
 		if !errors.As(err, &failure) || failure.Reason != ReasonUnreachable {
 			t.Fatalf("want unreachable failure, got: %v", err)

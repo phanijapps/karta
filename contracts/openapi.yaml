@@ -849,9 +849,7 @@ paths:
         the canonical page title when a canonical page exists.
         Conf-less wards are valid freeform wards (archetype `generic`);
         a ward whose ward-conf.yaml fails to parse lists with archetype
-        `unknown` and its findings carry the parse error. Read-only in
-        v1 — wards are created by agents (a later slice) or by hand;
-        the daemon never writes user files. The response also carries
+        `unknown` and its findings carry the parse error. The response also carries
         the resolved vault root (the UI empty state points at it).
       responses:
         '200':
@@ -913,6 +911,46 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteWard
+      summary: Permanently delete a ward and its sessions
+      description: |
+        Deletes the selected ward directory and its currently bound research
+        sessions, including its warden and their execution histories. Returns
+        a conflict while agent work can access the vault. Requires explicit
+        user confirmation; unrelated wards and sessions are preserved.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 255
+      responses:
+        '204':
+          description: The ward and its associated sessions were deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The vault is busy or deletion requires recovery.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: The deletion failed or cleanup requires recovery.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Ward deletion is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
   /api/wards/{name}/warden:
     post:
@@ -947,6 +985,12 @@ paths:
                 $ref: '#/components/schemas/Session'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: The ward vault is busy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '503':
           description: The ward vault is not wired (daemon wiring failure).
           content:
@@ -1589,8 +1633,10 @@ paths:
       summary: Clear a session's transcript (user-initiated, destructive)
       description: |
         Removes every message and timeline event for the named session
-        (default `default`, the quick chat). The session row itself
-        survives — the quick chat is never deleted.
+        (default `default`, the quick chat), its session feed and the
+        session's local-only history restriction. The session row itself
+        survives — the quick chat is never deleted. An active exchange or
+        research run blocks clearing.
       parameters:
         - name: session_id
           in: query
@@ -1604,6 +1650,8 @@ paths:
           description: Cleared. No body.
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 
   /api/chat/send:
     post:
@@ -1946,7 +1994,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: The default chat session has no ward binding.
+          description: The default chat session has no ward binding, or the session or vault is busy.
           content:
             application/json:
               schema:
@@ -2004,6 +2052,35 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+
+  /api/sessions/{sessionId}/synthesis-retries:
+    post:
+      operationId: retrySynthesis
+      summary: Start a tool-free synthesis attempt from approved saved evidence
+      description: Creates a new attempt without replaying research tools or changing the source attempt.
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SynthesisRetryRequest'
+      responses:
+        '201':
+          description: Synthesis attempt started; progress streams on the session timeline.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SynthesisRetryStarted'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /api/sessions/{sessionId}/resume:
     post:
@@ -2685,6 +2762,8 @@ components:
           pattern: '^https?://'
         credential:
           $ref: '#/components/schemas/CredentialInput'
+        locality:
+          $ref: '#/components/schemas/ProviderLocality'
 
     ProviderUpdate:
       type: object
@@ -2705,6 +2784,13 @@ components:
           pattern: '^https?://'
         credential:
           $ref: '#/components/schemas/CredentialInput'
+        locality:
+          $ref: '#/components/schemas/ProviderLocality'
+
+    ProviderLocality:
+      type: string
+      enum: [unknown, local, cloud]
+      description: Operator-declared default locality for models whose locality cannot be discovered. Known per-model metadata takes precedence.
 
     Provider:
       type: object
@@ -2722,6 +2808,8 @@ components:
           pattern: '^https?://'
           description: The provider's OpenAI-compatible API root, used
             verbatim (version prefix included, e.g. `http://localhost:11434/v1`).
+        locality:
+          $ref: '#/components/schemas/ProviderLocality'
         api_key_env:
           type: string
           minLength: 1
@@ -3020,7 +3108,7 @@ components:
 
     SessionStatus:
       type: string
-      enum: [created, running, waiting, completed, cancelled, failed]
+      enum: [created, running, waiting, completed, partial, cancelled, failed]
 
     Session:
       type: object
@@ -3234,10 +3322,18 @@ components:
       properties:
         session:
           $ref: '#/components/schemas/Session'
+        original_research_intent:
+          $ref: '#/components/schemas/OriginalResearchIntent'
         intent_analysis:
           $ref: '#/components/schemas/IntentAnalysisPayload'
         intent_analysis_event:
           $ref: '#/components/schemas/IntentAnalysisEvent'
+        goal_plan:
+          $ref: '#/components/schemas/GoalPlan'
+        goal_progress:
+          $ref: '#/components/schemas/GoalProgress'
+        synthesis_candidate:
+          $ref: '#/components/schemas/SynthesisCandidate'
         executions:
           type: array
           maxItems: 256
@@ -3246,6 +3342,24 @@ components:
             run's cost, readable without a new endpoint.
           items:
             $ref: '#/components/schemas/SessionExecution'
+
+    OriginalResearchIntent:
+      type: object
+      additionalProperties: false
+      required: [goal, analysis_availability]
+      properties:
+        goal:
+          type: string
+          description: The original user goal, retained independently of follow-up runs.
+        analysis_availability:
+          type: string
+          enum: [available, unavailable, ambiguous]
+        analysis:
+          $ref: '#/components/schemas/IntentAnalysisPayload'
+        analysis_event_id:
+          $ref: '#/components/schemas/Id'
+        analysis_execution_id:
+          $ref: '#/components/schemas/Id'
 
     SessionExecution:
       type: object
@@ -3277,6 +3391,282 @@ components:
         finished_at:
           type: string
           format: date-time
+        telemetry:
+          $ref: '#/components/schemas/ExecutionTelemetry'
+
+    ExecutionTelemetry:
+      type: object
+      description: >-
+        An execution's latest observed phase and completed-call usage.
+        Missing values are unknown, not zero; durations are per execution
+        and must not be summed to calculate overlapping wall time.
+      additionalProperties: false
+      required: [phase, observed_at, usage_status]
+      properties:
+        phase:
+          type: string
+          enum: [queued, running, model, waiting, tool, completed, partial, failed, cancelled, unknown]
+          description: >-
+            waiting means a model request exceeded the configured slow-work
+            observation threshold and is still in flight; it is an observation,
+            not a failure, and the request is never ended for being slow.
+        observed_at:
+          type: string
+          format: date-time
+        phase_started_at:
+          type: string
+          format: date-time
+        elapsed_ms:
+          type: integer
+          minimum: 0
+        phase_elapsed_ms:
+          type: integer
+          minimum: 0
+        phase_durations_ms:
+          $ref: '#/components/schemas/ExecutionPhaseDurations'
+        model:
+          type: string
+          maxLength: 384
+        model_source:
+          type: string
+          maxLength: 128
+        model_reason:
+          type: string
+          maxLength: 512
+        usage_status:
+          type: string
+          enum: [pending, available, unknown]
+        termination_reason:
+          type: string
+          enum: [deadline_exceeded, child_deadline_exceeded, retrieval_deadline_exceeded, retrieval_attempt_limit, model_call_limit, model_timeout, local_context_overflow, plan_incomplete]
+          description: A limit left the execution failed or partially complete.
+        tokens_in:
+          type: integer
+          minimum: 0
+        tokens_out:
+          type: integer
+          minimum: 0
+        budget_ms:
+          type: integer
+          minimum: 0
+        budget_remaining_ms:
+          type: integer
+          minimum: 0
+
+    ExecutionPhaseDurations:
+      type: object
+      description: Accumulated completed phase durations for this execution only.
+      additionalProperties: false
+      properties:
+        queued:
+          type: integer
+          minimum: 0
+        running:
+          type: integer
+          minimum: 0
+        model:
+          type: integer
+          minimum: 0
+        waiting:
+          type: integer
+          minimum: 0
+          description: Time the model request spent past the slow-work observation threshold while still silent.
+        tool:
+          type: integer
+          minimum: 0
+
+    SynthesisCandidate:
+      type: object
+      additionalProperties: false
+      required: [attempt_id, execution_id, status]
+      properties:
+        attempt_id:
+          $ref: '#/components/schemas/Id'
+        execution_id:
+          $ref: '#/components/schemas/Id'
+        status:
+          type: string
+          enum: [failed, partial]
+        unavailable_reason:
+          type: string
+          enum: [context_limit, unsupported_encoding]
+          description: The saved instructions or evidence cannot be reconstructed exactly within safe limits.
+
+    SynthesisRetryRequest:
+      type: object
+      additionalProperties: false
+      required: [source_attempt_id]
+      properties:
+        source_attempt_id:
+          $ref: '#/components/schemas/Id'
+        model:
+          type: string
+          maxLength: 384
+          description: Optional provider/model override; otherwise the original model is used.
+
+    SynthesisRetryStarted:
+      type: object
+      additionalProperties: false
+      required: [execution_id, source_attempt_id]
+      properties:
+        execution_id:
+          $ref: '#/components/schemas/Id'
+        source_attempt_id:
+          $ref: '#/components/schemas/Id'
+
+    GoalProgress:
+      type: object
+      additionalProperties: false
+      required: [execution_id, revision, findings, unresolved]
+      description: Attributed provisional work; it does not establish factual verification.
+      properties:
+        attempt_id:
+          description: Durable goal turn whose progress this snapshot describes, when available.
+          $ref: '#/components/schemas/Id'
+        execution_id:
+          $ref: '#/components/schemas/Id'
+        revision:
+          type: integer
+          minimum: 1
+        findings:
+          type: array
+          maxItems: 64
+          items:
+            $ref: '#/components/schemas/ProvisionalFinding'
+        unresolved:
+          type: array
+          maxItems: 128
+          items:
+            $ref: '#/components/schemas/UnresolvedRequirement'
+        truncated:
+          type: boolean
+          description: Older findings or requirements were omitted from this bounded view.
+
+    EvidenceReview:
+      type: object
+      additionalProperties: false
+      required: [status, usage_status]
+      description: A bounded independent relevance assessment, not factual verification.
+      properties:
+        status:
+          type: string
+          enum: [started, sufficient, insufficient, failed]
+        model:
+          type: string
+          maxLength: 384
+        usage_status:
+          type: string
+          enum: [pending, available, unknown]
+        tokens_in:
+          type: integer
+          minimum: 0
+        tokens_out:
+          type: integer
+          minimum: 0
+        duration_ms:
+          type: integer
+          minimum: 0
+
+    ProvisionalFinding:
+      type: object
+      additionalProperties: false
+      required: [execution_id, agent, summary, status]
+      properties:
+        execution_id:
+          $ref: '#/components/schemas/Id'
+        agent:
+          type: string
+          maxLength: 128
+        summary:
+          type: string
+          maxLength: 1024
+        status:
+          type: string
+          enum: [provisional, conflicting, unavailable]
+        ref:
+          $ref: '#/components/schemas/Id'
+
+    UnresolvedRequirement:
+      type: object
+      additionalProperties: false
+      required: [step_id, criterion, status]
+      properties:
+        step_id:
+          type: string
+          maxLength: 128
+        criterion:
+          type: string
+          maxLength: 1024
+        status:
+          type: string
+          enum: [pending, running, failed, cancelled, unverified, evidence_attached, missing, conflicting, unavailable]
+        evidence_refs:
+          description: Approved source result IDs with exact excerpts checked by the host; this does not verify the factual claim.
+          type: array
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/Id'
+
+    GoalPlan:
+      type: object
+      description: The single attributed, revisioned plan for one goal execution.
+      additionalProperties: false
+      required: [execution_id, revision, steps]
+      properties:
+        execution_id:
+          $ref: '#/components/schemas/Id'
+        revision:
+          type: integer
+          minimum: 1
+        steps:
+          type: array
+          maxItems: 64
+          items:
+            $ref: '#/components/schemas/GoalPlanStep'
+
+    GoalPlanStep:
+      type: object
+      description: A bounded goal step with explicit dependencies and acceptance criteria.
+      additionalProperties: false
+      required: [id, task, depends_on, acceptance_criteria, status]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        task:
+          type: string
+          minLength: 1
+          maxLength: 4096
+        depends_on:
+          type: array
+          maxItems: 64
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Id'
+        acceptance_criteria:
+          type: array
+          maxItems: 16
+          items:
+            type: string
+            maxLength: 1024
+        status:
+          type: string
+          enum: [pending, running, completed, failed, cancelled]
+        agent:
+          type: string
+          maxLength: 128
+        execution_id:
+          $ref: '#/components/schemas/Id'
+
+    GoalPlanEvent:
+      type: object
+      description: Plan snapshot and, for step events, the step that changed.
+      additionalProperties: false
+      required: [plan]
+      properties:
+        plan:
+          $ref: '#/components/schemas/GoalPlan'
+        step_id:
+          $ref: '#/components/schemas/Id'
     WardEventPayload:
       type: object
       description: |
@@ -3391,6 +3781,8 @@ components:
           pattern: '^[a-z0-9][a-z0-9-]{0,63}/[\s\S]+$'
           description: Qualified model selection (provider/model-id);
             overrides the agent's model.
+        budget:
+          $ref: '#/components/schemas/GoalExecutionBudget'
         context:
           type: array
           maxItems: 1000
@@ -3398,6 +3790,40 @@ components:
             (mirrors domain GoalRequest.Context).
           items:
             $ref: '#/components/schemas/Message'
+
+    GoalExecutionBudget:
+      type: object
+      description: >-
+        Optional run-specific limits. Goal, child and model time limits apply only
+        when explicitly supplied for the run; retrieval limits may use daemon
+        configuration. Child and retrieval deadlines cannot extend a parent deadline.
+      additionalProperties: false
+      properties:
+        goal_timeout_ms:
+          type: integer
+          minimum: 1
+          maximum: 86400000
+        model_timeout_ms:
+          description: Maximum time for one model step, including any safe pre-dispatch fallback; cannot extend the enclosing run deadline.
+          type: integer
+          minimum: 1
+          maximum: 3600000
+        child_timeout_ms:
+          type: integer
+          minimum: 1
+          maximum: 86400000
+        retrieval_timeout_ms:
+          type: integer
+          minimum: 1
+          maximum: 3600000
+        retrieval_attempts_per_host:
+          type: integer
+          minimum: 1
+          maximum: 10
+        max_model_calls:
+          type: integer
+          minimum: 1
+          maximum: 1000
 
     Message:
       type: object
@@ -3667,7 +4093,7 @@ components:
         (`analysis_completed`, `analysis_bypassed`, `analysis_failed`);
         the pre-existing `intent_analysis` kind is gone (durable replay
         translates legacy rows to the terminal kind by status).
-      enum: [session, agent_step, delegation, delegation_started, delegation_completed, tool_call, hook_decision, compaction_triggered, alaya_tool_invoked, chat_delta, analysis_started, analysis_completed, analysis_bypassed, analysis_failed, ward_entered, ward_created, post_created, follow_granted, post_reposted, post_pinned, post_closed]
+      enum: [session, agent_step, delegation, delegation_queued, delegation_dequeued, delegation_started, delegation_completed, tool_call, hook_decision, compaction_triggered, alaya_tool_invoked, chat_delta, analysis_started, analysis_completed, analysis_bypassed, analysis_failed, ward_entered, ward_created, post_created, follow_granted, post_reposted, post_pinned, post_closed, execution_telemetry, goal_progress, plan_created, plan_updated, plan_step_started, plan_step_completed, plan_step_failed, plan_step_cancelled]
 
     TimelineEvent:
       type: object
@@ -3719,6 +4145,46 @@ components:
             session-state and card consumers).
         ward:
           $ref: '#/components/schemas/WardEventPayload'
+        execution_telemetry:
+          $ref: '#/components/schemas/ExecutionTelemetry'
+        goal_plan:
+          $ref: '#/components/schemas/GoalPlanEvent'
+        goal_progress:
+          $ref: '#/components/schemas/GoalProgress'
+        evidence_review:
+          $ref: '#/components/schemas/EvidenceReview'
+        steering:
+          $ref: '#/components/schemas/SteeringEvent'
+
+    SteeringEvent:
+      type: object
+      additionalProperties: false
+      required: [submission_id, status]
+      description: >-
+        One user steering submission. The ID correlates lifecycle events;
+        queued means accepted but does not claim model delivery. Text is
+        present on the queued event so an undelivered instruction is recoverable.
+      properties:
+        submission_id:
+          $ref: '#/components/schemas/Id'
+        status:
+          type: string
+          enum: [queued, dispatched, confirmed, undelivered, unknown]
+          description: >-
+            dispatched means the exact instruction was included in a request
+            handed to the model; no response has been observed yet. confirmed
+            means a successful non-streaming response or the first real stream
+            chunk was observed for a request containing the exact instruction;
+            it does not prove that the model followed it. unknown includes
+            ambiguous provider failures. undelivered means the instruction
+            remained queued when the run ended, or preparation failed before
+            model invocation. Events recorded before confirmed existed carry
+            dispatched only after a response was observed, so a dispatched
+            event with no later outcome in an ended run is a delivered
+            instruction.
+        text:
+          type: string
+          maxLength: 65536
 
     ReplayDone:
       type: object
@@ -3735,6 +4201,28 @@ components:
           type: integer
           minimum: 0
           description: How many durable events were replayed.
+    IntentModelProposal:
+      type: object
+      additionalProperties: false
+      description: Analyst suggestion only; the host must validate it before routing.
+      required: [agent, model, reason]
+      properties:
+        agent:
+          type: string
+          minLength: 1
+          maxLength: 128
+        step_id:
+          type: string
+          maxLength: 128
+        model:
+          type: string
+          minLength: 1
+          maxLength: 384
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 512
+
     IntentAnalysisPayload:
       type: object
       description: One pre-execution intent analysis outcome for a root
@@ -3821,6 +4309,12 @@ components:
           items:
             type: string
             maxLength: 256
+        model_proposals:
+          type: array
+          maxItems: 64
+          description: Bounded analyst suggestions; not model selections or authorization.
+          items:
+            $ref: '#/components/schemas/IntentModelProposal'
         hidden_intents:
           type: array
           maxItems: 12
@@ -3965,6 +4459,10 @@ components:
           maxLength: 16384
         execution_id:
           $ref: '#/components/schemas/Id'
+        call_id:
+          type: string
+          maxLength: 256
+          description: Provider tool-call occurrence ID, shared by queued, started and completed events when available.
         tokens_in:
           type: integer
           minimum: 0
@@ -3998,6 +4496,16 @@ components:
           type: [string, 'null']
           description: Observed provider/model identifier, or null if no model was observed.
           maxLength: 256
+        finish_reason:
+          type: string
+          maxLength: 128
+          description: Provider-reported reason for the final model response, when available.
+        model_source:
+          type: string
+          maxLength: 128
+        model_reason:
+          type: string
+          maxLength: 512
         response:
           $ref: '#/components/schemas/DelegationHandoffResponse'
         next_steps:
@@ -4009,6 +4517,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DelegationHandoffArtifact'
+        shared_feed_refs:
+          description: References to this child's posts already promoted to the session's shared feed. Read the feed under its normal authorization rules.
+          type: array
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/Id'
         advisory:
           type: string
           maxLength: 1024
@@ -4027,7 +4541,7 @@ components:
           maxLength: 1024
         ref:
           $ref: '#/components/schemas/Id'
-          description: Opaque local delegation result ID for the existing bounded range reader. Not a filesystem path.
+          description: Opaque ID of the locally retained delegation result. Detail retrieval is unavailable until source authorization can be verified; this is not a filesystem path.
 
     DelegationHandoffStep:
       type: object

@@ -173,11 +173,13 @@ export function createProvider(
   name: string,
   baseUrl: string,
   credential?: CredentialInput,
+  locality?: components["schemas"]["ProviderLocality"],
 ): Promise<MutationOutcome> {
   return mutate("POST", "/api/providers", {
     name,
     base_url: baseUrl,
     ...(credential ? { credential } : {}),
+    ...(locality ? { locality } : {}),
   });
 }
 
@@ -185,6 +187,7 @@ export type ProviderUpdate = {
   name?: string;
   base_url?: string;
   credential?: CredentialInput;
+  locality?: components["schemas"]["ProviderLocality"];
 }; // shape mirrors the generated ProviderUpdate
 
 /** Edit a daemon-managed provider (absent fields retain). */
@@ -341,6 +344,19 @@ export async function getSessionState(
   }
 }
 
+const SYNTHESIS_RETRY_ROUTE = "/api/sessions/{sessionId}/synthesis-retries" satisfies keyof paths;
+type RetrySynthesisOperation = operations["retrySynthesis"];
+type RetrySynthesisBody = RetrySynthesisOperation["requestBody"]["content"]["application/json"];
+type RetrySynthesisResponse = RetrySynthesisOperation["responses"][201]["content"]["application/json"];
+
+/** Start a new tool-free synthesis from one saved attempt. */
+export async function retrySynthesis(sessionId: string, sourceAttemptId: string): Promise<{ ok: true; executionId: string } | { ok: false; error: string }> {
+  const body: RetrySynthesisBody = { source_attempt_id: sourceAttemptId };
+  return callOperation("retrySynthesis", SYNTHESIS_RETRY_ROUTE.replace("{sessionId}", encodeURIComponent(sessionId)),
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
+    (res, value) => res.status === 201 ? { ok: true, executionId: (value as RetrySynthesisResponse).execution_id } : null);
+}
+
 /**
  * Leave the session's ward — a GENERATED-operation call (the
  * OpenAPI-typed transport in this module; no hand-rolled binding).
@@ -365,6 +381,19 @@ const DELETE_WARD_SESSION = "/api/sessions/{sessionId}" as const satisfies keyof
 const DELETE_WARD_SESSION_METHOD = "delete" as const satisfies keyof paths[typeof DELETE_WARD_SESSION];
 type DeleteWardSession = paths[typeof DELETE_WARD_SESSION][typeof DELETE_WARD_SESSION_METHOD];
 const WARD_SESSION_DELETED = 204 satisfies keyof DeleteWardSession["responses"];
+
+const DELETE_WARD = "/api/wards/{name}" as const satisfies keyof paths;
+type DeleteWard = paths[typeof DELETE_WARD]["delete"];
+const WARD_DELETED = 204 satisfies keyof DeleteWard["responses"];
+
+/** Delete a ward and its bound sessions after user confirmation. */
+export async function deleteWard(name: DeleteWard["parameters"]["path"]["name"]) {
+  return callOperation<{ ok: true }>(
+    "deleteWard", DELETE_WARD.replace("{name}", encodeURIComponent(name)),
+    { method: "DELETE" },
+    (res) => res.status === WARD_DELETED ? { ok: true } : null,
+  );
+}
 
 /** Delete an ordinary ward research session and its execution tree. */
 export async function deleteWardSession(sessionId: DeleteWardSession["parameters"]["path"]["sessionId"]) {
@@ -422,7 +451,7 @@ export async function ensureWarden(
   try {
     const res = await fetch(
       `${BASE}${WARDEN_ROUTE.replace("{name}", encodeURIComponent(ward))}`,
-      { method: "POST", headers: { Accept: "application/json" } },
+      { method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json" } },
     );
     if (!res.ok) {
       const body = (await res.json().catch(() => null)) as { message?: string } | null;

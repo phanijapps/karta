@@ -80,6 +80,9 @@ func (s *Server) CreateProvider(w http.ResponseWriter, r *http.Request) {
 		Type:    string(providerType),
 		BaseURL: req.BaseUrl,
 	}
+	if req.Locality != nil {
+		entry.Locality = string(*req.Locality)
+	}
 	created, err := s.store.Create(r.Context(), entry, credentialInput(req.Credential))
 	if err != nil {
 		s.writeMutationError(w, err)
@@ -103,6 +106,10 @@ func (s *Server) UpdateProvider(w http.ResponseWriter, r *http.Request, name api
 	if req.BaseUrl != nil {
 		url := *req.BaseUrl
 		patch.BaseURL = &url
+	}
+	if req.Locality != nil {
+		locality := string(*req.Locality)
+		patch.Locality = &locality
 	}
 	patch.Credential = credentialInput(req.Credential)
 	updated, err := s.store.Update(r.Context(), string(name), patch)

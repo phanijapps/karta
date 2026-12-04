@@ -121,6 +121,49 @@ func (w *SessionStateWriter) Post(ctx context.Context, a domain.Actor, p domain.
 // post and its event commit together: an event-insert failure after the
 // shared insert rolls the post back and publishes nothing.
 func (w *SessionStateWriter) Repost(ctx context.Context, a domain.Actor, sourcePostID, note string) (domain.Post, error) {
+	return w.repost(ctx, a, sourcePostID, note, "")
+}
+
+// PrepareRepost returns the exact source body and candidate for inspection;
+// the source remains private until CommitRepost checks it and publishes.
+func (w *SessionStateWriter) PrepareRepost(ctx context.Context, a domain.Actor, sourceID, note string) (string, string, error) {
+	var author, body string
+	err := w.db.QueryRowContext(ctx, `SELECT author, body FROM posts WHERE id = ? AND session_id = ?`, sourceID, a.SessionID).Scan(&author, &body)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", "", domain.ErrStateNotFound
+	}
+	if err != nil {
+		return "", "", err
+	}
+	if !a.Orchestrator && a.ExecutionID != "" && author != actorFeed(a) {
+		return "", "", domain.ErrStateForbidden
+	}
+	var candidate domain.PostRequest
+	if err := json.Unmarshal([]byte(body), &candidate); err != nil {
+		return "", "", err
+	}
+	if note != "" {
+		candidate.Claim = note + "\n\n" + candidate.Claim
+	}
+	encoded, err := json.Marshal(candidate)
+	if err != nil {
+		return "", "", err
+	}
+	if len(encoded) > 4096 {
+		return "", "", fmt.Errorf("store: repost: candidate exceeds hook inspection limit")
+	}
+	return body, string(encoded), nil
+}
+
+// CommitRepost publishes only if the source still equals the inspected body.
+func (w *SessionStateWriter) CommitRepost(ctx context.Context, a domain.Actor, sourceID, note, expected string) (domain.Post, error) {
+	if expected == "" {
+		return domain.Post{}, fmt.Errorf("store: repost: missing inspected source")
+	}
+	return w.repost(ctx, a, sourceID, note, expected)
+}
+
+func (w *SessionStateWriter) repost(ctx context.Context, a domain.Actor, sourcePostID, note, expected string) (domain.Post, error) {
 	tx, err := w.db.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Post{}, fmt.Errorf("store: repost: begin: %w", err)
@@ -137,6 +180,9 @@ func (w *SessionStateWriter) Repost(ctx context.Context, a domain.Actor, sourceP
 	}
 	if !a.Orchestrator && a.ExecutionID != "" && srcAuthor != actorFeed(a) {
 		return domain.Post{}, domain.ErrStateForbidden
+	}
+	if expected != "" && srcBody != expected {
+		return domain.Post{}, fmt.Errorf("store: repost: source changed after inspection")
 	}
 	var body domain.PostRequest
 	if err := json.Unmarshal([]byte(srcBody), &body); err != nil {

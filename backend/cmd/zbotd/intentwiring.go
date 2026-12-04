@@ -51,6 +51,8 @@ type intentDeps struct {
 func wireIntentMiddleware(d intentDeps) domain.AgentEngine {
 	cfg, reg, db, bus, eng, provStore, catalog, wardVault, composePersona, configDir, ctx :=
 		d.cfg, d.reg, d.db, d.bus, d.eng, d.provStore, d.catalog, d.wardVault, d.composePersona, d.configDir, d.ctx
+	validateModel := preferredModelValidator(catalog, provStore, cfg.Providers)
+	eng.SetModelProposalValidator(validateModel)
 	runEngine := domain.AgentEngine(&intent.Wrapper{
 		Engine: eng,
 		Analyzer: &intent.Analyzer{
@@ -115,7 +117,13 @@ func wireIntentMiddleware(d intentDeps) domain.AgentEngine {
 			return memOnly, knowledge
 		},
 		Cfg: intent.Config{
-			Enabled: cfg.Intent.On(),
+			Enabled:               cfg.Intent.On(),
+			ModelCatalog:          func() []intent.CatalogEntry { return intentModelCatalog(catalog, provStore, cfg.Providers) },
+			ValidateModelProposal: validateModel,
+			LocalOnly:             wardLocalOnly(wardVault, db, eng.ActiveWardName),
+			ModelIsLocal:          modelIsLocal(catalog, provStore),
+			BindModel:             bindRoutingModel(catalog, provStore),
+			ExecutionBudget:       executionDefaults(cfg.Execution),
 			// Per-ward orchestrator: a bound ward's model override
 			// runs the hosted session — and, when a ward orchestrates,
 			// wins the analysis model (operator decision).
@@ -166,6 +174,26 @@ func wireIntentMiddleware(d intentDeps) domain.AgentEngine {
 					ID: ev.ID, SessionID: ev.SessionID, ExecutionID: ev.ExecutionID, Kind: string(ev.Kind), Payload: string(payload),
 				})
 				_ = bus.Publish(context.WithoutCancel(ctx), ev) //nolint:errcheck // fire-and-forget emit (F-15)
+			},
+			PrepareResearchIntent: func(sessionID, goal string) (bool, bool, string, *domain.IntentAnalysisPayload, error) {
+				return prepareResearchIntent(db, sessionID, goal)
+			},
+			AbortResearchStart: func(sessionID, goal string, owner bool) {
+				if owner {
+					if err := db.DiscardUnstartedResearchClaim(sessionID, goal); err != nil {
+						log.Printf("zbotd: discard unstarted research intent: %v", err)
+					}
+				}
+				if err := db.AbandonExecution("exec-root-"+sessionID, "interrupted: the run could not start"); err != nil {
+					log.Printf("zbotd: abandon unstarted research: %v", err)
+				}
+			},
+			CommitOriginalAnalysis: func(goal string, ev domain.TimelineEvent) error {
+				if err := db.AppendResearchAnalysis(goal, ev); err != nil {
+					return err
+				}
+				_ = bus.Publish(context.WithoutCancel(ctx), ev) //nolint:errcheck // fire-and-forget emit after durable commit
+				return nil
 			},
 			RecallResources: func(ctx context.Context, goal string) intent.Resources {
 				hits, err := d.resIndex.Relevant(ctx, goal, 12)

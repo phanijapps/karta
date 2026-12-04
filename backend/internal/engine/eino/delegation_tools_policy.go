@@ -2,12 +2,16 @@ package eino
 
 import (
 	"strings"
+	"sync"
 
 	"zbot/backend/internal/domain"
 	"zbot/backend/internal/tools"
 )
 
 func qualifyingWorkTool(name string) bool {
+	if name == "karta_fetch_url" {
+		return true
+	}
 	return !delegationToolName(name) && !strings.HasPrefix(name, reservedToolPrefix)
 }
 
@@ -17,17 +21,23 @@ func (d delegateTool) hasRequiredWorkTool(in runInput) bool {
 	if in.wardHost != nil && in.wardHost.Active() == nil {
 		in.wardHost = nil
 	}
+	available := make(map[string]bool)
+	work := false
 	for _, tool := range d.adapter.offeredTools(d.ctx, d.events, in) {
+		available[tool.Def().Name] = true
 		if qualifyingWorkTool(tool.Def().Name) {
-			return true
+			work = true
 		}
 	}
-	return false
+	return (!in.requireToolUse || work) && (in.capabilities == nil || in.capabilities.available(available))
 }
 
 func childOutcome(status string, child runInput) string {
 	if status == "completed" {
-		if child.toolEvidence != nil && !child.toolEvidence.Load() {
+		if child.finishReason != nil && (*child.finishReason == "length" || *child.finishReason == "content_filter") {
+			return "UNVERIFIED"
+		}
+		if (child.toolEvidence != nil && !child.toolEvidence.Load()) || (child.capabilities != nil && !child.capabilities.satisfied()) {
 			return "UNVERIFIED"
 		}
 		return "SUCCEEDED"
@@ -36,6 +46,42 @@ func childOutcome(status string, child runInput) string {
 		return "CANCELLED"
 	}
 	return "FAILED"
+}
+
+// requiredCapabilities records only successful, post-hook-approved operations.
+type requiredCapabilities struct {
+	mu     sync.Mutex
+	groups [][]string
+	seen   map[string]bool
+}
+
+func newRequiredCapabilities(groups [][]string) *requiredCapabilities {
+	return &requiredCapabilities{groups: groups, seen: make(map[string]bool)}
+}
+
+func (c *requiredCapabilities) available(names map[string]bool) bool {
+	for _, group := range c.groups {
+		found := false
+		for _, name := range group {
+			found = found || names[name]
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
+}
+
+func (c *requiredCapabilities) record(name string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.seen[name] = true
+}
+
+func (c *requiredCapabilities) satisfied() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.available(c.seen)
 }
 
 func (d delegateTool) refuseRequiredWork(child runInput, task string) tools.Result {

@@ -38,7 +38,7 @@ type Settings struct {
 	// glm-5.3* gets "low" (the rig-preflight evidence), other models
 	// nothing — their provider default.
 	ReasoningEffort string `json:"reasoning_effort,omitempty"`
-	// DeadlineSeconds bounds the whole decision (default 45).
+	// DeadlineSeconds optionally bounds the whole decision (default: no deadline).
 	DeadlineSeconds int `json:"deadline_seconds,omitempty"`
 	// MaxAttempts counts completions including correction retries
 	// (default 3).
@@ -47,7 +47,7 @@ type Settings struct {
 
 // DefaultDeadline and DefaultAttempts are the shipped bounds.
 const (
-	DefaultDeadline = 45 * time.Second
+	DefaultDeadline = time.Duration(0)
 	DefaultAttempts = 3
 )
 

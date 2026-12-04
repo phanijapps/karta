@@ -274,6 +274,7 @@ func TestOnEnterFires(t *testing.T) {
 // scrubs env, caps output, times out, and refuses without a ward.
 // Non-zero exits are RESULTS (model-visible), not tool errors.
 func TestShellTool(t *testing.T) {
+	t.Parallel()
 	host, vault := newTestHost(t)
 	sh := ShellTool{Host: host}
 	ctx := context.Background()
@@ -300,17 +301,6 @@ func TestShellTool(t *testing.T) {
 		}
 		if !strings.Contains(res.Output, host.Active().Dir) {
 			t.Fatalf("cwd not the ward: %s", res.Output)
-		}
-	})
-
-	t.Run("env scrubbed + ward vars present", func(t *testing.T) {
-		t.Setenv("SECRET_TOKEN", "leaky") //nolint:paralleltest // setenv in subtest
-		res := sh.Exec(ctx, `{"command":"echo ${SECRET_TOKEN:-no-secret} ${WARD_NAME:-no-ward}"}`)
-		if strings.Contains(res.Output, "leaky") {
-			t.Fatalf("env leaked: %s", res.Output)
-		}
-		if !strings.Contains(res.Output, "stock-analysis") {
-			t.Fatalf("WARD_NAME missing: %s", res.Output)
 		}
 	})
 
@@ -409,31 +399,71 @@ func TestShellTool(t *testing.T) {
 	})
 }
 
+// Environment mutation stays serial while the independent shell tests run in parallel.
+func TestShellToolScrubsEnvironment(t *testing.T) {
+	t.Setenv("SECRET_TOKEN", "leaky")
+	host, vault := newTestHost(t)
+	ctx := context.Background()
+	if result := (UseTool{Host: host, Vault: vault}).Exec(ctx, `{"name":"stock-analysis"}`); result.Err != nil {
+		t.Fatal(result.Err)
+	}
+	result := (ShellTool{Host: host}).Exec(ctx, `{"command":"echo ${SECRET_TOKEN:-no-secret} ${WARD_NAME:-no-ward}"}`)
+	if strings.Contains(result.Output, "leaky") {
+		t.Fatalf("env leaked: %s", result.Output)
+	}
+	if !strings.Contains(result.Output, "stock-analysis") {
+		t.Fatalf("WARD_NAME missing: %s", result.Output)
+	}
+}
+
 // TestShellTimeoutKillsGroup (gate fix): a command that backgrounds a
 // descendant cannot outlive the timeout — the process GROUP dies.
 func TestShellTimeoutKillsGroup(t *testing.T) {
+	t.Parallel()
 	host, vault := newTestHost(t)
 	use := UseTool{Host: host, Vault: vault}
 	if res := use.Exec(context.Background(), `{"name":"stock-analysis"}`); res.Err != nil {
 		t.Fatalf("enter: %v", res.Err)
 	}
 	sh := ShellTool{Host: host}
-	marker := filepath.Join(host.Active().Dir, "apps", ".group-marker")
-	res := sh.Exec(context.Background(), fmt.Sprintf(
-		`{"command":"rm -f %s && (sleep 1.2 && touch %s) & wait","timeout_seconds":1}`, marker, marker))
+	res := sh.Exec(context.Background(), `{"command":"sleep 30 & echo CHILD=$!; wait","timeout_seconds":1}`)
 	if !strings.Contains(res.Output, "[timeout after 1s]") {
 		t.Fatalf("timeout missing: %s", res.Output)
 	}
-	// The backgrounded touch must NOT survive: WITHOUT the group kill,
-	// the descendant lands at ~1.2s — poll to 1.9s so a regression
-	// FAILS (0.7s past the landing time).
-	deadline := time.Now().Add(1900 * time.Millisecond)
-	for time.Now().Before(deadline) {
-		if _, err := os.Stat(marker); err == nil {
-			t.Fatal("descendant survived the group kill")
-		}
-		time.Sleep(100 * time.Millisecond)
+	match := regexp.MustCompile(`CHILD=(\d+)`).FindStringSubmatch(res.Output)
+	if match == nil {
+		t.Fatalf("child PID missing: %s", res.Output)
 	}
+	pid, err := strconv.Atoi(match[1])
+	if err != nil || pid <= 0 {
+		t.Fatalf("invalid child PID: %q", match[1])
+	}
+	// Check the actual descendant, rather than relying on its scheduling to
+	// create a later marker. A zombie is dead even if init has not reaped it.
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		err := syscall.Kill(pid, 0)
+		if errors.Is(err, syscall.ESRCH) || processIsZombie(pid) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("descendant %d survived the group kill (probe: %v)", pid, err)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+func processIsZombie(pid int) bool {
+	data, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
+	if err != nil {
+		return false // platforms without procfs rely on reaping instead
+	}
+	end := strings.LastIndexByte(string(data), ')')
+	if end < 0 {
+		return false
+	}
+	fields := strings.Fields(string(data[end+1:]))
+	return len(fields) > 0 && fields[0] == "Z"
 }
 
 // TestHostLeave (harden-mcp-and-ux): Leave clears the active ward —
@@ -573,6 +603,7 @@ func TestSymlinkContainment(t *testing.T) {
 // with the group — by PID, never by name (a name match once caught this
 // test's own shell).
 func TestShellToolTimeoutReturnsEvenWithPipeHoldingDescendant(t *testing.T) {
+	t.Parallel()
 	host, vault := newTestHost(t)
 	sh := ShellTool{Host: host}
 	ctx := context.Background()

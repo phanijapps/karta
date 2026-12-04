@@ -1235,8 +1235,12 @@ test('decision ordering by identity and event time: the snapshot names its event
   let requestedB = 0;
   await page.route((url) => url.pathname === '/api/sessions/r-stock/state', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: 'r-stock', type: 'research' }, executions: [analystExec('exec-a-1')], intent_analysis: { status: 'analyzed', primary_intent: 'a-old', complexity: 'S', step_budget: 4, approach: 'simple' } }) }));
   await page.route((url) => url.pathname === '/api/sessions/r-cloud/state', async (route) => {
-    requestedB = Date.now();
-    await new Promise<void>((resolve) => { releaseB = resolve; });
+    // Hold only the initial snapshot. Later purpose-only refreshes must not
+    // change the timestamp against which this test constructs its events.
+    if (requestedB === 0) {
+      requestedB = Date.now();
+      await new Promise<void>((resolve) => { releaseB = resolve; });
+    }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: 'r-cloud', type: 'research' }, executions: [analystExec('exec-b-older'), analystExec('exec-b-1')], intent_analysis: { status: 'analyzed', primary_intent: 'b-snapshot', complexity: 'S', step_budget: 4, approach: 'simple' }, intent_analysis_event: { id: 'evt-b-1', execution_id: 'exec-b-1', timestamp: new Date(requestedB - 5000).toISOString() } }) });
   });
   await page.route((url) => url.pathname === '/api/chat/messages', (route) => {

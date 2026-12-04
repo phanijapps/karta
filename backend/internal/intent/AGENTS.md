@@ -9,6 +9,11 @@ Chat and child runs are NEVER analyzed. Decision document:
 `docs/architecture/intent-analysis-enhancement-plan.md` (S1 =
 intent-analyst-agent).
 
+The runtime adds the goal-plan response protocol to the selected rubric.
+Optional plan steps are bounded and checked for duplicate IDs, unknown or
+cyclic dependencies before they are passed to the engine. The host owns
+lifecycle state; a model response cannot mark a step complete.
+
 ## The intent-analyst agent (analyst.go)
 
 `AnalystAgentName` is the registry's reserved `intent-analyst`
@@ -28,8 +33,8 @@ token knobs.
 `Analyzer.Analyze(ctx, goal, packet, provider, model, Limits)` returns a
 `Decision` (contract + attempts + tokens + prompt size + trimming
 flags) or a typed `AnalysisUnavailable` — never a tool loop. ≤
-`MaxAttempts` CORRECTION-FEEDBACK completions inside the deadline
-(defaults 3 / 45s from the settings); validation against the packet's
+`MaxAttempts` CORRECTION-FEEDBACK completions (default 3); an explicit
+settings deadline is honored, and no deadline is imposed by default; validation against the packet's
 ID sets with a last-parsed fallback; z.ai glm-5.3* runs with
 reasoning_effort=low (an explicit setting goes to every model).
 
@@ -103,3 +108,7 @@ living spec is `openspec/specs/intent-analysis/`.
   inlining bodies, and the names ride `GoalRequest.Skills` so the
   engine's `skill` tool offers exactly those. False keeps the bodies
   (`sysprompt.Skills`) — the legacy loop and `skills.injection: bodies`.
+
+- Research continuations use the durable original goal and a bounded advisory
+  intent summary without rerunning the analyst or importing historical model
+  assignments. A first-goal claim is released if the run fails before start.

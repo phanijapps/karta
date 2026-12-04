@@ -15,6 +15,15 @@ layout template + digest.
   `SetOnEnter` wires the post-enter observer (the engine adapter binds
   it to the session-row ward binding — add-chat-modes); `Reenter` is
   the wiring-side enter (daemon restart recovery from the binding).
+- `SourceIdentity` pins the active directory with an `os.Root`, assigns a
+  process-local token, and hashes bounded ward policy without `last_used`.
+  `WithSourceIdentity` checks before and after a short commit or request bind;
+  `WithSourceCommitSameEpoch` holds that identity through staged commit and
+  rejects a re-entry since the read began.
+  it never holds the host lock over network IO. Direct external edits are
+  prospective, not serialized by the host lock. Leave closes the pinned root;
+  restart or leaving and re-entering yields a new token and requires source
+  reauthorization. It never writes an identity file to the vault.
 - `UseTool` / `CreateTool` — root-only structural tools. ward_use:
   exact index match (typed unknown error with the roster); the RESULT
   carries the Active Ward packet (mid-run entry can't retro-edit the

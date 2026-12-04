@@ -1,0 +1,165 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"log"
+	"time"
+	einoengine "zbot/backend/internal/engine/eino"
+	"zbot/backend/internal/eventbus"
+	"zbot/backend/internal/providers"
+	"zbot/backend/internal/registry"
+	"zbot/backend/internal/server"
+	"zbot/backend/internal/store"
+	"zbot/backend/internal/synthesis"
+	"zbot/backend/internal/wards"
+)
+
+func configureRecovery(s *server.Server, engine *einoengine.Adapter, db *store.Store, providerStore *providers.Store, catalog *providers.Catalog, vault *wards.Vault, bus *eventbus.Bus, budget func(string, string) (int, error), reg *registry.Registry, slowObservationMS int) *synthesis.Service {
+	localPolicy := wardLocalOnly(vault, db, engine.ActiveWardName)
+	engine.SetHistoryAdmission(reg.WithSnapshot)
+	engine.SetEvidenceReviewer(independentEvidenceReviewer(catalog, providerStore, reg, budget, localPolicy, evidenceReviewSourceGuard(engine, db)))
+	engine.SetLocalModelFallback(localModelFallback(catalog, providerStore, budget))
+	engine.SetRestrictedModelAdmission(restrictedModelAdmission(catalog, providerStore))
+	s.SetWardDropper(engine.DropWard)
+	s.SetSourceIndexDropper(engine.DropSourceIndex)
+	recovery := &synthesis.Service{Store: db, Providers: providerStore, Completer: providers.NewChatClient(), Bus: bus, SlowObservationMS: slowObservationMS,
+		LocalPolicy: localPolicy, ResolvedLocal: resolvedLocalModel(catalog), InputBudget: budget, AuthorizeReuse: synthesisReusePolicy(reg.Snapshot),
+		DispatchModel:  boundSynthesisModel(catalog, providerStore, reg, localPolicy, synthesisSourceGuard(engine, db)),
+		CommitEvidence: synthesisCommitGuard(engine, db)}
+	s.SetSynthesisService(recovery)
+	return recovery
+}
+
+// boundSynthesisModel admits an immutable binding and reauthorizes its result.
+func boundSynthesisModel(catalog *providers.Catalog, providerStore *providers.Store, reg *registry.Registry, localPolicy func(string) (bool, error), guard func(context.Context, string, []store.SynthesisEvidence, bool, func() error) error) func(context.Context, string, string, []store.SynthesisEvidence, providers.Provider, string, bool, func(providers.Provider, string) error, func() error) error {
+	return func(ctx context.Context, sessionID, agent string, evidence []store.SynthesisEvidence, expected providers.Provider, model string, local bool, invoke func(providers.Provider, string) error, commit func() error) error {
+		if catalog == nil || providerStore == nil || reg == nil || guard == nil {
+			return errors.New("synthesis: model policy unavailable")
+		}
+		admit := func(checkStore bool, action func(providers.Provider, string) error) error {
+			return reg.WithSnapshot(func(snap registry.Snapshot) error {
+				if err := checkRecoveryProvenance(snap, agent, evidence); err != nil {
+					return err
+				}
+				requireLocal := local
+				if localPolicy != nil {
+					current, err := localPolicy(sessionID)
+					if err != nil {
+						return err
+					}
+					requireLocal = requireLocal || current
+				}
+				return providerStore.WithResolvedProvider(ctx, expected.Name, func(current providers.Provider, token string) error {
+					if providers.RoutingFingerprint(current) != providers.RoutingFingerprint(expected) {
+						return errors.New("synthesis: provider changed")
+					}
+					return catalog.WithSnapshot(func(snapshot providers.CatalogSnapshot) error {
+						if requireLocal {
+							tier := current.Locality
+							for _, entry := range snapshot.Models {
+								if entry.Provider == current.Name && entry.ID == model && entry.ProviderFingerprint == providers.Fingerprint(current) && (entry.Tier == "local" || entry.Tier == "cloud") {
+									tier = entry.Tier
+									break
+								}
+							}
+							if tier != "local" {
+								return errors.New("synthesis: model locality changed")
+							}
+						}
+						if err := checkRecoveryProvenance(snap, agent, evidence); err != nil {
+							return err
+						}
+						if err := ctx.Err(); err != nil {
+							return err
+						}
+						return guard(ctx, sessionID, evidence, checkStore, func() error { return action(current, token) })
+					})
+				})
+			})
+		}
+		var bound providers.Provider
+		var boundToken string
+		if err := admit(true, func(p providers.Provider, token string) error { bound, boundToken = p, token; return nil }); err != nil {
+			return err
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := invoke(bound, boundToken); err != nil {
+			return err
+		}
+		return admit(false, func(_ providers.Provider, token string) error {
+			if token != boundToken {
+				return errors.New("synthesis: credentials changed")
+			}
+			return commit()
+		})
+	}
+}
+
+func shutdownRecovery(recovery *synthesis.Service) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second) // ctx-ok: bounded daemon shutdown cleanup
+	defer cancel()
+	if err := recovery.Shutdown(ctx); err != nil {
+		log.Printf("zbotd: synthesis shutdown: %v", err)
+	}
+}
+
+// synthesisSourceGuard holds ward identity around the short source bind or
+// atomic result commit; no ward or SQLite lock spans model inference.
+func synthesisSourceGuard(engine *einoengine.Adapter, db *store.Store) func(context.Context, string, []store.SynthesisEvidence, bool, func() error) error {
+	return func(ctx context.Context, sessionID string, evidence []store.SynthesisEvidence, checkStore bool, bind func() error) error {
+		if engine == nil || db == nil || len(evidence) == 0 || evidence[0].NativeRef == nil {
+			return errors.New("synthesis: source ward provenance unavailable")
+		}
+		ward := evidence[0].NativeRef.Ward
+		for _, item := range evidence {
+			if item.NativeRef == nil || item.NativeRef.Ward.Ward != ward.Ward || item.NativeRef.Ward.Token != ward.Token || item.NativeRef.Ward.Policy != ward.Policy {
+				return errors.New("synthesis: source ward identities differ")
+			}
+		}
+		if !checkStore {
+			return bind()
+		} // the guarded commit holds ward and SQLite guards
+		return engine.WithWardSourceIdentity(sessionID, ward, func() error {
+			return db.WithSynthesisSourceAdmission(ctx, sessionID, evidence, bind)
+		})
+	}
+}
+
+func synthesisCommitGuard(engine *einoengine.Adapter, db *store.Store) func(context.Context, store.Message, store.Event, int64, int64, []store.SynthesisEvidence) error {
+	return func(ctx context.Context, message store.Message, event store.Event, in, out int64, evidence []store.SynthesisEvidence) error {
+		if engine == nil || db == nil || len(evidence) == 0 || evidence[0].NativeRef == nil {
+			return errors.New("synthesis: guarded source commit unavailable")
+		}
+		ward := evidence[0].NativeRef.Ward
+		for _, item := range evidence {
+			if item.NativeRef == nil || item.NativeRef.Ward.Ward != ward.Ward || item.NativeRef.Ward.Token != ward.Token || item.NativeRef.Ward.Policy != ward.Policy {
+				return errors.New("synthesis: source ward identities differ")
+			}
+		}
+		return db.CommitSynthesisWithSources(ctx, message, event, in, out, evidence, func(prepare, commit func() error) error {
+			return engine.WithWardSourceCommit(message.SessionID, ward, prepare, commit)
+		})
+	}
+}
+
+// evidenceReviewSourceGuard validates active-attempt sources under the same
+// ward and SQLite lease used to bind the independent model.
+func evidenceReviewSourceGuard(engine *einoengine.Adapter, db *store.Store) func(context.Context, string, []store.SynthesisEvidence, store.ReviewInstructions, func() error) error {
+	return func(ctx context.Context, sessionID string, evidence []store.SynthesisEvidence, instructions store.ReviewInstructions, bind func() error) error {
+		if engine == nil || db == nil || len(evidence) == 0 || evidence[0].NativeRef == nil {
+			return errors.New("evidence review: source provenance unavailable")
+		}
+		first := evidence[0].NativeRef
+		for _, item := range evidence {
+			if item.NativeRef == nil || item.NativeRef.ExecutionID != first.ExecutionID || item.NativeRef.AttemptID != first.AttemptID || item.NativeRef.Ward.Ward != first.Ward.Ward || item.NativeRef.Ward.Token != first.Ward.Token || item.NativeRef.Ward.Policy != first.Ward.Policy {
+				return errors.New("evidence review: source identities differ")
+			}
+		}
+		return engine.WithWardSourceIdentity(sessionID, first.Ward, func() error {
+			return db.WithEvidenceReviewAdmission(ctx, sessionID, first.ExecutionID, first.AttemptID, evidence, instructions, bind)
+		})
+	}
+}

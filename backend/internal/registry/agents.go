@@ -32,6 +32,11 @@ type AgentSpec struct {
 	// answer carries no tool calls (the guard against narrated tool use —
 	// delegation-truthfulness). Off unless declared.
 	RequireToolUse bool `yaml:"require_tool_use,omitempty"`
+	// RequiredToolGroups lists exact tool names for each required capability.
+	// At least one permitted tool in every group must succeed.
+	RequiredToolGroups [][]string `yaml:"required_tool_groups,omitempty"`
+	// MaxOutputTokens is an opt-in cap for providers that support max_tokens.
+	MaxOutputTokens int `yaml:"max_output_tokens,omitempty"`
 	// ReasoningEffort is the thinking budget the engine passes to the
 	// model for this agent's runs (engine-adk-spine, decision D5): low,
 	// medium, high or none — the OpenAI-compatible `reasoning_effort`
@@ -110,6 +115,25 @@ func loadAgents(snap *Snapshot, dir string, errs *[]LoadError) {
 		}
 		if !validEffort(spec.ReasoningEffort) {
 			addErr(errs, path, KindAgent, fmt.Errorf("reasoning_effort must be one of %s, %s, %s, %s (got %q)", EffortLow, EffortMedium, EffortHigh, EffortNone, spec.ReasoningEffort))
+			continue
+		}
+		validGroups := true
+		for _, group := range spec.RequiredToolGroups {
+			if len(group) == 0 {
+				validGroups = false
+			}
+			for _, name := range group {
+				if strings.TrimSpace(name) == "" {
+					validGroups = false
+				}
+			}
+		}
+		if !validGroups {
+			addErr(errs, path, KindAgent, fmt.Errorf("required_tool_groups must contain nonempty groups of tool names"))
+			continue
+		}
+		if spec.MaxOutputTokens < 0 || spec.MaxOutputTokens > 131072 {
+			addErr(errs, path, KindAgent, fmt.Errorf("max_output_tokens must be between 0 and 131072"))
 			continue
 		}
 		spec.Path = path

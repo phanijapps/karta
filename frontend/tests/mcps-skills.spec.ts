@@ -172,8 +172,10 @@ test('mcp edit round-trips whitespace-bearing args and env byte-exactly', async 
 test('mcp test connection shows per-transport results, failures, and truncation', async ({ page }) => {
   await mockChat(page);
   await mockMcpList(page, [dualServer]);
-  await page.route('**/api/mcps/github/test', (route) =>
-    route.fulfill({
+  await page.route('**/api/mcps/github/test', (route) => {
+    expect(route.request().headers()['content-type']).toBe('application/json');
+    expect(route.request().postDataJSON()).toEqual({});
+    return route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
@@ -182,8 +184,8 @@ test('mcp test connection shows per-transport results, failures, and truncation'
           { transport: 'http', status: 'failed', failure: { reason: 'connect_failed', message: 'refused' } },
         ],
       }),
-    }),
-  );
+    });
+  });
   const dialog = await openSettings(page, 'MCP');
   await dialog.getByRole('button', { name: /github/ }).click();
   await dialog.getByRole('button', { name: 'Test connection' }).click();

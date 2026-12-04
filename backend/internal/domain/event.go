@@ -17,6 +17,10 @@ const (
 	// parent's live stream (the durable rows keep the original kinds
 	// under the child's execution, attributed by agent).
 	EventDelegation TimelineEventKind = "delegation"
+	// EventDelegationQueued records a child waiting for a scheduling slot.
+	EventDelegationQueued TimelineEventKind = "delegation_queued"
+	// EventDelegationDequeued records a queued call starting or being cancelled.
+	EventDelegationDequeued TimelineEventKind = "delegation_dequeued"
 	// EventDelegationStarted — a child run began (agent, task,
 	// execution). A delegation is a Timeline node.
 	EventDelegationStarted TimelineEventKind = "delegation_started"
@@ -29,6 +33,22 @@ const (
 	EventHookDecision TimelineEventKind = "hook_decision"
 	// EventCompactionTriggered — the context window was compacted.
 	EventCompactionTriggered TimelineEventKind = "compaction_triggered"
+	// EventExecutionTelemetry reports an attributed execution phase snapshot.
+	EventExecutionTelemetry TimelineEventKind = "execution_telemetry"
+	// EventGoalProgress reports a bounded snapshot of provisional work.
+	EventGoalProgress TimelineEventKind = "goal_progress"
+	// EventPlanCreated records a new plan.
+	EventPlanCreated TimelineEventKind = "plan_created"
+	// EventPlanUpdated records a plan revision.
+	EventPlanUpdated TimelineEventKind = "plan_updated"
+	// EventPlanStepStarted records a step starting.
+	EventPlanStepStarted TimelineEventKind = "plan_step_started"
+	// EventPlanStepCompleted records a step completing.
+	EventPlanStepCompleted TimelineEventKind = "plan_step_completed"
+	// EventPlanStepFailed records a step failing.
+	EventPlanStepFailed TimelineEventKind = "plan_step_failed"
+	// EventPlanStepCancelled records a step being cancelled.
+	EventPlanStepCancelled TimelineEventKind = "plan_step_cancelled"
 	// EventAlayaToolInvoked — one alaya tool call (memory_*/knowledge_*),
 	// success or failure — every alaya operation is observable.
 	EventAlayaToolInvoked TimelineEventKind = "alaya_tool_invoked"
@@ -90,10 +110,15 @@ type TimelineEvent struct {
 	Text string `json:"text,omitempty"`
 
 	// Kind-specific payloads; exactly the one matching Kind is set.
-	ToolCall   *ToolCallPayload   `json:"tool_call,omitempty"`
-	Delegation *DelegationPayload `json:"delegation,omitempty"`
-	Hook       *HookDecision      `json:"hook,omitempty"`
-	Compaction *CompactionStats   `json:"compaction,omitempty"`
+	ToolCall           *ToolCallPayload    `json:"tool_call,omitempty"`
+	Delegation         *DelegationPayload  `json:"delegation,omitempty"`
+	Hook               *HookDecision       `json:"hook,omitempty"`
+	Compaction         *CompactionStats    `json:"compaction,omitempty"`
+	ExecutionTelemetry *ExecutionTelemetry `json:"execution_telemetry,omitempty"`
+	GoalPlan           *GoalPlanEvent      `json:"goal_plan,omitempty"`
+	GoalProgress       *GoalProgress       `json:"goal_progress,omitempty"`
+	EvidenceReview     *EvidenceReview     `json:"evidence_review,omitempty"`
+	Steering           *SteeringEvent      `json:"steering,omitempty"`
 	// SessionState carries metadata for the post_*/follow_granted kinds:
 	// post ID, feed, actor and cited post — never a private feed's body.
 	SessionState *SessionStatePayload `json:"session_state,omitempty"`
@@ -104,6 +129,14 @@ type TimelineEvent struct {
 	// (exactly one of analyzed/bypassed/failed).
 	IntentAnalysis *IntentAnalysisPayload `json:"intent_analysis,omitempty"`
 	Ward           *WardEventPayload      `json:"ward,omitempty"`
+}
+
+// SteeringEvent records one user instruction's submission or lifecycle.
+// A queued instruction has not necessarily reached a model.
+type SteeringEvent struct {
+	SubmissionID string `json:"submission_id"`
+	Status       string `json:"status"`
+	Text         string `json:"text,omitempty"`
 }
 
 // IntentAnalysisPayload details one pre-execution intent analysis. A
@@ -123,10 +156,11 @@ type IntentAnalysisPayload struct {
 	// RecommendedSkills/Agents carry the SANITIZED (provisioned)
 	// rosters — the session-state surface renders them (the analysis
 	// card's skill chips and the context panel's roster).
-	RecommendedSkills []string `json:"recommended_skills,omitempty"`
-	RecommendedAgents []string `json:"recommended_agents,omitempty"`
-	RecommendedMCPs   []string `json:"recommended_mcp_tools,omitempty"`
-	Dropped           []string `json:"dropped,omitempty"`
+	RecommendedSkills []string              `json:"recommended_skills,omitempty"`
+	RecommendedAgents []string              `json:"recommended_agents,omitempty"`
+	ModelProposals    []IntentModelProposal `json:"model_proposals,omitempty"`
+	RecommendedMCPs   []string              `json:"recommended_mcp_tools,omitempty"`
+	Dropped           []string              `json:"dropped,omitempty"`
 	// The rest of the v1 contract the analyst decided (intent-analysis-
 	// detail): what it read into the request, how it plans to proceed,
 	// and why.
@@ -229,6 +263,7 @@ type DelegationPayload struct {
 	// ExecutionID, tokens, duration and status ride the completed
 	// event (the started one carries the execution id only).
 	ExecutionID string             `json:"execution_id,omitempty"`
+	CallID      string             `json:"call_id,omitempty"`
 	TokensIn    int64              `json:"tokens_in,omitempty"`
 	TokensOut   int64              `json:"tokens_out,omitempty"`
 	DurationMS  int64              `json:"duration_ms,omitempty"`

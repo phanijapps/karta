@@ -2,8 +2,8 @@
 
 The goal-run progress tracker (the operator's agentzero algorithm,
 Go): scores each tool call to distinguish productive work from stuck
-loops, drives nudges instead of hard stops, and decides when a run
-deserves auto-extension.
+loops, drives nudges, and decides when to reset its scoring window.
+The engine separately enforces model-call and tool limits.
 
 ## Responsibility
 
@@ -12,8 +12,8 @@ deserves auto-extension.
   low-diversity failure windows -3/-8).
 - `Tracker.Stuck()` — clearly looping (score ≤ -5 after 10+ calls).
 - `Tracker.ShouldStop()` — kill ONLY when stuck + warned + sinking.
-- `Tracker.ShouldExtend(max)` + `Extend()` — productive agents earn
-  more windows (resets the scoring state).
+- `Tracker.ShouldExtend(max)` + `Extend()` — reset scoring state when
+  the score is non-negative and not stuck; limits do not change.
 - `Tracker.Nudge(turn, soft, hard)` — the advisory message for this
   step: stuck warning, turn budget wrap-up, failing-call with error
   text, planning nudge.

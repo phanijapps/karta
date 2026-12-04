@@ -4,6 +4,17 @@
 
 The frontend is a pure Svelte 5/TypeScript/Vite SPA with Tailwind available and CSS semantic tokens for its visual foundation. It is a browser-compatible shell (the Wails desktop wrapper is target architecture, not landed) and a live client of the local daemon over `contracts/openapi.yaml` and its generated client: sessions, transcripts, the model catalog, providers, MCP, skills, wards, and the per-session SSE timeline. See `frontend/README.md` for runnable commands.
 
+Research sessions have bookmarkable `/research/<session-id>` paths. The app restores the session on reload or browser history navigation, looking up older sessions outside the sidebar roster when necessary. Unknown IDs show a recovery message. The SPA host must serve its entry document for these paths.
+
+The delegation details drawer displays the latest attributed execution phase, model, elapsed time, deadline budget and completed-call usage from `execution_telemetry` events. The daemon persists each phase snapshot and includes the latest snapshot in session state; the shared stream rebuilds its per-execution view in replay order. Missing usage and budgets remain explicitly unknown or unavailable. Delegation pills show queued calls until a slot becomes available or the call is cancelled.
+
+The task analysis panel shows the root model, selection source and available
+reason. Each delegation's details show the same fields for that child; an
+unavailable selection reason is left unknown and a rejected assignment is
+identified as a fallback rather than presented as the selected model.
+
+The goal plan is a revisioned host-owned snapshot from session state and the same replayable stream. It shows dependencies, acceptance criteria and work lifecycle separately from evidence assessment. A new unplanned run clears the previous plan.
+
 ## Design contract
 
 Mode: create. Surface genre: workspace. Supported minimum width: 375 CSS pixels. The primary job is the local agent workspace: navigation, the live transcript, model selection, the composer, and the right context panel (closed initially). Loading and daemon-unreachable states are explicit; so are empty states, disabled integrations, and the remaining preview destinations (Settings → Logging and Advanced are honest previews; every other destination is live).
@@ -82,3 +93,16 @@ MCP and Skills are live managed views (see manage-mcps-and-skills): MCP lists se
 No localStorage, sessionStorage, IndexedDB, cookies, analytics, or external fonts are used — the daemon remembers the shell's preferences under the user's home. The only HTTP calls are the daemon-contract requests from `shared/api/client.ts` (including the preferences GET/PUT) and the SSE timeline store (`shared/sse/timeline.svelte.ts`, one EventSource per active research session over the dev proxy); mock surfaces make none. The page does not access `~/.zbot/`. Sample data is not a hardcoded production agent/tool registry. No real agent work occurs, so no fabricated eventbus emission is appropriate.
 
 `task check:frontend` checks types/components and builds `frontend/dist`; `task test:frontend` runs deterministic Playwright behavior and axe checks. Both are included in `task verify`, alongside existing Go checks. Visual capture is separate from judgement: `pnpm build && node tests/capture.mjs` in `frontend/` creates images and a capture manifest; observations and known limitations belong in `frontend-shell-evidence.md`.
+
+When the latest failed or partial goal has approved saved work, the session
+state offers a synthesis-only retry. The client shows its progress separately;
+the returned answer is marked unverified and does not restart research tools.
+
+## Steering recovery
+
+The session timeline folds typed steering events by submission ID across
+live updates and replay. Instructions without confirmed dispatch remain
+available near the composer, with undelivered and uncertain outcomes kept
+distinct. Adding one to a draft does not send it. Drafts stay in memory per
+session while the app is open; a delayed steering response cannot redirect a
+fallback to another session or overwrite a newer draft.

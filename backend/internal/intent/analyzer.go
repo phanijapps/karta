@@ -111,12 +111,6 @@ func (e *AnalysisUnavailable) Error() string {
 	return "intent: analysis unavailable: " + e.Reason
 }
 
-// analysisDeadline bounds the whole decision (all attempts) —
-// agentzero's 45s budget: analysis is a classification, never worth an
-// unbounded wait. A var, not a const, solely so the deadline test can
-// prove the bound without sleeping 45s.
-var analysisDeadline = 45 * time.Second
-
 // defaultAttempts is the correction-retry ceiling when no settings say.
 const defaultAttempts = 3
 
@@ -135,8 +129,8 @@ type Analyzer struct {
 	// Snapshot supplies the registry (the analyst's prompt references and
 	// the user-owned intent-analysis prompt template).
 	Snapshot func() registry.Snapshot
-	// Deadline and MaxAttempts bound the decision (0 = the defaults:
-	// 45s, 3 attempts) — the daemon wires the settings file.
+	// Deadline is an explicit optional decision limit (0 means no deadline).
+	// MaxAttempts defaults to three validation attempts.
 	Deadline    time.Duration
 	MaxAttempts int
 	// ReasoningEffort, when set, is sent as reasoning_effort to every
@@ -149,7 +143,7 @@ func (a *Analyzer) deadline() time.Duration {
 	if a.Deadline > 0 {
 		return a.Deadline
 	}
-	return analysisDeadline
+	return 0
 }
 
 func (a *Analyzer) attempts() int {
@@ -190,8 +184,11 @@ func (a *Analyzer) Analyze(ctx context.Context, goal string, pkt Packet, provide
 		return d, err // prompt unusable or window too small: degrade (embedded fallback already tried)
 	}
 	budget := lim.Budget()
-	ctx, cancel := context.WithTimeout(ctx, a.deadline())
-	defer cancel()
+	if limit := a.deadline(); limit > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, limit)
+		defer cancel()
+	}
 	extra := a.extraBody(provider, model)
 	maxTokens := lim.ContextWindow
 	var lastCodes []string
@@ -347,7 +344,14 @@ type promptData struct{ Skills, Agents, MCPs, Wards string }
 // catalog agentzero's catalog.rs builds).
 func (a *Analyzer) renderPacketPrompt(pkt Packet) (string, error) {
 	sk, ag, mc, wd := pkt.Render()
-	return a.render(promptData{Skills: sk, Agents: ag, MCPs: mc, Wards: wd})
+	prompt, err := a.render(promptData{Skills: sk, Agents: ag, MCPs: mc, Wards: wd})
+	if err != nil {
+		return "", err
+	}
+	if len(pkt.Models) > 0 {
+		prompt += "\n\nAvailable model metadata (unknown means not reported):\n" + renderEntries(pkt.Models) + "\nOptionally include model_proposals: up to 64 objects with agent, optional step_id, model (exact catalog ID), and reason. Suggest a model appropriate to each job; proposals are advisory and the host checks permissions, capabilities and pins."
+	}
+	return prompt, nil
 }
 
 // render renders the rubric with the resource slots. The rubric text
@@ -358,6 +362,7 @@ func (a *Analyzer) renderPacketPrompt(pkt Packet) (string, error) {
 // (a broken user file degrades analysis to the shipped behavior — it
 // never blocks the run).
 func (a *Analyzer) render(data promptData) (string, error) {
+	const planProtocol = "\n\nFor goal execution, include plan_steps in the response: an array of up to 64 objects, each with id, task, depends_on (step IDs), acceptance_criteria (specific checkable criteria), and optional agent from Relevant Agents or root. Use [] if a plan is not useful. Dependencies must reference other steps and form an acyclic graph. Do not claim any step is already complete."
 	render := func(text string) (string, error) {
 		tmpl, err := template.New("intent").Parse(text)
 		if err != nil {
@@ -371,7 +376,7 @@ func (a *Analyzer) render(data promptData) (string, error) {
 	}
 	for _, candidate := range a.rubricCandidates() {
 		if out, err := render(candidate); err == nil && hasAllSlots(candidate) && strings.TrimSpace(out) != "" {
-			return out, nil
+			return out + planProtocol, nil
 		}
 		// broken/shape-invalid/empty candidate → next, then default
 	}
@@ -379,7 +384,7 @@ func (a *Analyzer) render(data promptData) (string, error) {
 	if err != nil {
 		return "", &AnalysisUnavailable{Reason: "embedded prompt broken (build bug)"}
 	}
-	return out, nil
+	return out + planProtocol, nil
 }
 
 // rubricCandidates lists the rubric texts in precedence order (see

@@ -146,15 +146,39 @@ func TestCredentialStatusFor(t *testing.T) {
 }
 
 func TestCallDeadlineBoundsStalledKeyring(t *testing.T) {
+	t.Parallel()
+	if secretDeadline != 3*time.Second {
+		t.Fatalf("unexpected production keyring deadline: %v", secretDeadline)
+	}
+	const deadline = 50 * time.Millisecond
+	release := make(chan struct{})
+	started := make(chan struct{})
+	defer close(release)
 	start := time.Now()
-	_, err := call(context.Background(), func() (struct{}, error) {
-		time.Sleep(secretDeadline + 2*time.Second)
-		return struct{}{}, nil
-	})
+	result := make(chan error, 1)
+	go func() {
+		_, err := callWithin(context.Background(), deadline, func() (struct{}, error) {
+			close(started)
+			<-release
+			return struct{}{}, nil
+		})
+		result <- err
+	}()
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("keyring operation did not start")
+	}
+	var err error
+	select {
+	case err = <-result:
+	case <-time.After(2 * time.Second):
+		t.Fatal("keyring deadline did not return")
+	}
 	if !errors.Is(err, ErrKeyringUnavailable) {
 		t.Fatalf("want deadline failure, got: %v", err)
 	}
-	if elapsed := time.Since(start); elapsed > secretDeadline+500*time.Millisecond {
+	if elapsed := time.Since(start); elapsed > deadline+500*time.Millisecond {
 		t.Fatalf("deadline not enforced: %v", elapsed)
 	}
 }

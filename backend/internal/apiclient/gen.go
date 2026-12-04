@@ -243,6 +243,177 @@ func (e DelegationHandoffArtifactState) Valid() bool {
 	}
 }
 
+// Defines values for EvidenceReviewStatus.
+const (
+	EvidenceReviewStatusFailed       EvidenceReviewStatus = "failed"
+	EvidenceReviewStatusInsufficient EvidenceReviewStatus = "insufficient"
+	EvidenceReviewStatusStarted      EvidenceReviewStatus = "started"
+	EvidenceReviewStatusSufficient   EvidenceReviewStatus = "sufficient"
+)
+
+// Valid indicates whether the value is a known member of the EvidenceReviewStatus enum.
+func (e EvidenceReviewStatus) Valid() bool {
+	switch e {
+	case EvidenceReviewStatusFailed:
+		return true
+	case EvidenceReviewStatusInsufficient:
+		return true
+	case EvidenceReviewStatusStarted:
+		return true
+	case EvidenceReviewStatusSufficient:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EvidenceReviewUsageStatus.
+const (
+	EvidenceReviewUsageStatusAvailable EvidenceReviewUsageStatus = "available"
+	EvidenceReviewUsageStatusPending   EvidenceReviewUsageStatus = "pending"
+	EvidenceReviewUsageStatusUnknown   EvidenceReviewUsageStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the EvidenceReviewUsageStatus enum.
+func (e EvidenceReviewUsageStatus) Valid() bool {
+	switch e {
+	case EvidenceReviewUsageStatusAvailable:
+		return true
+	case EvidenceReviewUsageStatusPending:
+		return true
+	case EvidenceReviewUsageStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExecutionTelemetryPhase.
+const (
+	ExecutionTelemetryPhaseCancelled ExecutionTelemetryPhase = "cancelled"
+	ExecutionTelemetryPhaseCompleted ExecutionTelemetryPhase = "completed"
+	ExecutionTelemetryPhaseFailed    ExecutionTelemetryPhase = "failed"
+	ExecutionTelemetryPhaseModel     ExecutionTelemetryPhase = "model"
+	ExecutionTelemetryPhasePartial   ExecutionTelemetryPhase = "partial"
+	ExecutionTelemetryPhaseQueued    ExecutionTelemetryPhase = "queued"
+	ExecutionTelemetryPhaseRunning   ExecutionTelemetryPhase = "running"
+	ExecutionTelemetryPhaseTool      ExecutionTelemetryPhase = "tool"
+	ExecutionTelemetryPhaseUnknown   ExecutionTelemetryPhase = "unknown"
+	ExecutionTelemetryPhaseWaiting   ExecutionTelemetryPhase = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the ExecutionTelemetryPhase enum.
+func (e ExecutionTelemetryPhase) Valid() bool {
+	switch e {
+	case ExecutionTelemetryPhaseCancelled:
+		return true
+	case ExecutionTelemetryPhaseCompleted:
+		return true
+	case ExecutionTelemetryPhaseFailed:
+		return true
+	case ExecutionTelemetryPhaseModel:
+		return true
+	case ExecutionTelemetryPhasePartial:
+		return true
+	case ExecutionTelemetryPhaseQueued:
+		return true
+	case ExecutionTelemetryPhaseRunning:
+		return true
+	case ExecutionTelemetryPhaseTool:
+		return true
+	case ExecutionTelemetryPhaseUnknown:
+		return true
+	case ExecutionTelemetryPhaseWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExecutionTelemetryTerminationReason.
+const (
+	ChildDeadlineExceeded     ExecutionTelemetryTerminationReason = "child_deadline_exceeded"
+	DeadlineExceeded          ExecutionTelemetryTerminationReason = "deadline_exceeded"
+	LocalContextOverflow      ExecutionTelemetryTerminationReason = "local_context_overflow"
+	ModelCallLimit            ExecutionTelemetryTerminationReason = "model_call_limit"
+	ModelTimeout              ExecutionTelemetryTerminationReason = "model_timeout"
+	PlanIncomplete            ExecutionTelemetryTerminationReason = "plan_incomplete"
+	RetrievalAttemptLimit     ExecutionTelemetryTerminationReason = "retrieval_attempt_limit"
+	RetrievalDeadlineExceeded ExecutionTelemetryTerminationReason = "retrieval_deadline_exceeded"
+)
+
+// Valid indicates whether the value is a known member of the ExecutionTelemetryTerminationReason enum.
+func (e ExecutionTelemetryTerminationReason) Valid() bool {
+	switch e {
+	case ChildDeadlineExceeded:
+		return true
+	case DeadlineExceeded:
+		return true
+	case LocalContextOverflow:
+		return true
+	case ModelCallLimit:
+		return true
+	case ModelTimeout:
+		return true
+	case PlanIncomplete:
+		return true
+	case RetrievalAttemptLimit:
+		return true
+	case RetrievalDeadlineExceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExecutionTelemetryUsageStatus.
+const (
+	ExecutionTelemetryUsageStatusAvailable ExecutionTelemetryUsageStatus = "available"
+	ExecutionTelemetryUsageStatusPending   ExecutionTelemetryUsageStatus = "pending"
+	ExecutionTelemetryUsageStatusUnknown   ExecutionTelemetryUsageStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the ExecutionTelemetryUsageStatus enum.
+func (e ExecutionTelemetryUsageStatus) Valid() bool {
+	switch e {
+	case ExecutionTelemetryUsageStatusAvailable:
+		return true
+	case ExecutionTelemetryUsageStatusPending:
+		return true
+	case ExecutionTelemetryUsageStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GoalPlanStepStatus.
+const (
+	GoalPlanStepStatusCancelled GoalPlanStepStatus = "cancelled"
+	GoalPlanStepStatusCompleted GoalPlanStepStatus = "completed"
+	GoalPlanStepStatusFailed    GoalPlanStepStatus = "failed"
+	GoalPlanStepStatusPending   GoalPlanStepStatus = "pending"
+	GoalPlanStepStatusRunning   GoalPlanStepStatus = "running"
+)
+
+// Valid indicates whether the value is a known member of the GoalPlanStepStatus enum.
+func (e GoalPlanStepStatus) Valid() bool {
+	switch e {
+	case GoalPlanStepStatusCancelled:
+		return true
+	case GoalPlanStepStatusCompleted:
+		return true
+	case GoalPlanStepStatusFailed:
+		return true
+	case GoalPlanStepStatusPending:
+		return true
+	case GoalPlanStepStatusRunning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthService.
 const (
 	Zbotd HealthService = "zbotd"
@@ -1029,6 +1200,27 @@ func (e OpenAiModelListObject) Valid() bool {
 	}
 }
 
+// Defines values for OriginalResearchIntentAnalysisAvailability.
+const (
+	OriginalResearchIntentAnalysisAvailabilityAmbiguous   OriginalResearchIntentAnalysisAvailability = "ambiguous"
+	OriginalResearchIntentAnalysisAvailabilityAvailable   OriginalResearchIntentAnalysisAvailability = "available"
+	OriginalResearchIntentAnalysisAvailabilityUnavailable OriginalResearchIntentAnalysisAvailability = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the OriginalResearchIntentAnalysisAvailability enum.
+func (e OriginalResearchIntentAnalysisAvailability) Valid() bool {
+	switch e {
+	case OriginalResearchIntentAnalysisAvailabilityAmbiguous:
+		return true
+	case OriginalResearchIntentAnalysisAvailabilityAvailable:
+		return true
+	case OriginalResearchIntentAnalysisAvailabilityUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProviderCredential.
 const (
 	ProviderCredentialEnv     ProviderCredential = "env"
@@ -1068,6 +1260,27 @@ func (e ProviderFailureReason) Valid() bool {
 	case ProviderFailureReasonUnauthorized:
 		return true
 	case ProviderFailureReasonUnreachable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProviderLocality.
+const (
+	ProviderLocalityCloud   ProviderLocality = "cloud"
+	ProviderLocalityLocal   ProviderLocality = "local"
+	ProviderLocalityUnknown ProviderLocality = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the ProviderLocality enum.
+func (e ProviderLocality) Valid() bool {
+	switch e {
+	case ProviderLocalityCloud:
+		return true
+	case ProviderLocalityLocal:
+		return true
+	case ProviderLocalityUnknown:
 		return true
 	default:
 		return false
@@ -1131,6 +1344,27 @@ const (
 func (e ProviderType) Valid() bool {
 	switch e {
 	case OpenaiCompatible:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProvisionalFindingStatus.
+const (
+	ProvisionalFindingStatusConflicting ProvisionalFindingStatus = "conflicting"
+	ProvisionalFindingStatusProvisional ProvisionalFindingStatus = "provisional"
+	ProvisionalFindingStatusUnavailable ProvisionalFindingStatus = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the ProvisionalFindingStatus enum.
+func (e ProvisionalFindingStatus) Valid() bool {
+	switch e {
+	case ProvisionalFindingStatusConflicting:
+		return true
+	case ProvisionalFindingStatusProvisional:
+		return true
+	case ProvisionalFindingStatusUnavailable:
 		return true
 	default:
 		return false
@@ -1356,6 +1590,7 @@ const (
 	SessionStatusCompleted SessionStatus = "completed"
 	SessionStatusCreated   SessionStatus = "created"
 	SessionStatusFailed    SessionStatus = "failed"
+	SessionStatusPartial   SessionStatus = "partial"
 	SessionStatusRunning   SessionStatus = "running"
 	SessionStatusWaiting   SessionStatus = "waiting"
 )
@@ -1370,6 +1605,8 @@ func (e SessionStatus) Valid() bool {
 	case SessionStatusCreated:
 		return true
 	case SessionStatusFailed:
+		return true
+	case SessionStatusPartial:
 		return true
 	case SessionStatusRunning:
 		return true
@@ -1536,6 +1773,69 @@ func (e SkillInstallStatus) Valid() bool {
 	}
 }
 
+// Defines values for SteeringEventStatus.
+const (
+	SteeringEventStatusConfirmed   SteeringEventStatus = "confirmed"
+	SteeringEventStatusDispatched  SteeringEventStatus = "dispatched"
+	SteeringEventStatusQueued      SteeringEventStatus = "queued"
+	SteeringEventStatusUndelivered SteeringEventStatus = "undelivered"
+	SteeringEventStatusUnknown     SteeringEventStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the SteeringEventStatus enum.
+func (e SteeringEventStatus) Valid() bool {
+	switch e {
+	case SteeringEventStatusConfirmed:
+		return true
+	case SteeringEventStatusDispatched:
+		return true
+	case SteeringEventStatusQueued:
+		return true
+	case SteeringEventStatusUndelivered:
+		return true
+	case SteeringEventStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SynthesisCandidateStatus.
+const (
+	SynthesisCandidateStatusFailed  SynthesisCandidateStatus = "failed"
+	SynthesisCandidateStatusPartial SynthesisCandidateStatus = "partial"
+)
+
+// Valid indicates whether the value is a known member of the SynthesisCandidateStatus enum.
+func (e SynthesisCandidateStatus) Valid() bool {
+	switch e {
+	case SynthesisCandidateStatusFailed:
+		return true
+	case SynthesisCandidateStatusPartial:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SynthesisCandidateUnavailableReason.
+const (
+	ContextLimit        SynthesisCandidateUnavailableReason = "context_limit"
+	UnsupportedEncoding SynthesisCandidateUnavailableReason = "unsupported_encoding"
+)
+
+// Valid indicates whether the value is a known member of the SynthesisCandidateUnavailableReason enum.
+func (e SynthesisCandidateUnavailableReason) Valid() bool {
+	switch e {
+	case ContextLimit:
+		return true
+	case UnsupportedEncoding:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TimelineEventKind.
 const (
 	TimelineEventKindAgentStep           TimelineEventKind = "agent_step"
@@ -1548,9 +1848,19 @@ const (
 	TimelineEventKindCompactionTriggered TimelineEventKind = "compaction_triggered"
 	TimelineEventKindDelegation          TimelineEventKind = "delegation"
 	TimelineEventKindDelegationCompleted TimelineEventKind = "delegation_completed"
+	TimelineEventKindDelegationDequeued  TimelineEventKind = "delegation_dequeued"
+	TimelineEventKindDelegationQueued    TimelineEventKind = "delegation_queued"
 	TimelineEventKindDelegationStarted   TimelineEventKind = "delegation_started"
+	TimelineEventKindExecutionTelemetry  TimelineEventKind = "execution_telemetry"
 	TimelineEventKindFollowGranted       TimelineEventKind = "follow_granted"
+	TimelineEventKindGoalProgress        TimelineEventKind = "goal_progress"
 	TimelineEventKindHookDecision        TimelineEventKind = "hook_decision"
+	TimelineEventKindPlanCreated         TimelineEventKind = "plan_created"
+	TimelineEventKindPlanStepCancelled   TimelineEventKind = "plan_step_cancelled"
+	TimelineEventKindPlanStepCompleted   TimelineEventKind = "plan_step_completed"
+	TimelineEventKindPlanStepFailed      TimelineEventKind = "plan_step_failed"
+	TimelineEventKindPlanStepStarted     TimelineEventKind = "plan_step_started"
+	TimelineEventKindPlanUpdated         TimelineEventKind = "plan_updated"
 	TimelineEventKindPostClosed          TimelineEventKind = "post_closed"
 	TimelineEventKindPostCreated         TimelineEventKind = "post_created"
 	TimelineEventKindPostPinned          TimelineEventKind = "post_pinned"
@@ -1584,11 +1894,31 @@ func (e TimelineEventKind) Valid() bool {
 		return true
 	case TimelineEventKindDelegationCompleted:
 		return true
+	case TimelineEventKindDelegationDequeued:
+		return true
+	case TimelineEventKindDelegationQueued:
+		return true
 	case TimelineEventKindDelegationStarted:
+		return true
+	case TimelineEventKindExecutionTelemetry:
 		return true
 	case TimelineEventKindFollowGranted:
 		return true
+	case TimelineEventKindGoalProgress:
+		return true
 	case TimelineEventKindHookDecision:
+		return true
+	case TimelineEventKindPlanCreated:
+		return true
+	case TimelineEventKindPlanStepCancelled:
+		return true
+	case TimelineEventKindPlanStepCompleted:
+		return true
+	case TimelineEventKindPlanStepFailed:
+		return true
+	case TimelineEventKindPlanStepStarted:
+		return true
+	case TimelineEventKindPlanUpdated:
 		return true
 	case TimelineEventKindPostClosed:
 		return true
@@ -1704,6 +2034,45 @@ func (e UiPreferencesLayoutRightTab) Valid() bool {
 	case UiPreferencesLayoutRightTabLessThannil:
 		return true
 	case UiPreferencesLayoutRightTabWork:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UnresolvedRequirementStatus.
+const (
+	UnresolvedRequirementStatusCancelled        UnresolvedRequirementStatus = "cancelled"
+	UnresolvedRequirementStatusConflicting      UnresolvedRequirementStatus = "conflicting"
+	UnresolvedRequirementStatusEvidenceAttached UnresolvedRequirementStatus = "evidence_attached"
+	UnresolvedRequirementStatusFailed           UnresolvedRequirementStatus = "failed"
+	UnresolvedRequirementStatusMissing          UnresolvedRequirementStatus = "missing"
+	UnresolvedRequirementStatusPending          UnresolvedRequirementStatus = "pending"
+	UnresolvedRequirementStatusRunning          UnresolvedRequirementStatus = "running"
+	UnresolvedRequirementStatusUnavailable      UnresolvedRequirementStatus = "unavailable"
+	UnresolvedRequirementStatusUnverified       UnresolvedRequirementStatus = "unverified"
+)
+
+// Valid indicates whether the value is a known member of the UnresolvedRequirementStatus enum.
+func (e UnresolvedRequirementStatus) Valid() bool {
+	switch e {
+	case UnresolvedRequirementStatusCancelled:
+		return true
+	case UnresolvedRequirementStatusConflicting:
+		return true
+	case UnresolvedRequirementStatusEvidenceAttached:
+		return true
+	case UnresolvedRequirementStatusFailed:
+		return true
+	case UnresolvedRequirementStatusMissing:
+		return true
+	case UnresolvedRequirementStatusPending:
+		return true
+	case UnresolvedRequirementStatusRunning:
+		return true
+	case UnresolvedRequirementStatusUnavailable:
+		return true
+	case UnresolvedRequirementStatusUnverified:
 		return true
 	default:
 		return false
@@ -2139,9 +2508,14 @@ type DelegationHandoff struct {
 	Advisory  *string                     `json:"advisory,omitempty"`
 	Artifacts []DelegationHandoffArtifact `json:"artifacts"`
 
+	// FinishReason Provider-reported reason for the final model response, when available.
+	FinishReason *string `json:"finish_reason,omitempty"`
+
 	// Model Observed provider/model identifier, or null if no model was observed.
-	Model     *string                 `json:"model"`
-	NextSteps []DelegationHandoffStep `json:"next_steps"`
+	Model       *string                 `json:"model"`
+	ModelReason *string                 `json:"model_reason,omitempty"`
+	ModelSource *string                 `json:"model_source,omitempty"`
+	NextSteps   []DelegationHandoffStep `json:"next_steps"`
 
 	// OmittedDetail True if optional detail was dropped to keep the record bounded.
 	OmittedDetail *bool `json:"omitted_detail,omitempty"`
@@ -2149,7 +2523,10 @@ type DelegationHandoff struct {
 	// Outcome SUCCEEDED means the execution met its configured tool-use check, not that all claims are verified.
 	Outcome  DelegationHandoffOutcome  `json:"outcome"`
 	Response DelegationHandoffResponse `json:"response"`
-	Status   DelegationHandoffStatus   `json:"status"`
+
+	// SharedFeedRefs References to this child's posts already promoted to the session's shared feed. Read the feed under its normal authorization rules.
+	SharedFeedRefs *[]Id                   `json:"shared_feed_refs,omitempty"`
+	Status         DelegationHandoffStatus `json:"status"`
 }
 
 // DelegationHandoffOutcome SUCCEEDED means the execution met its configured tool-use check, not that all claims are verified.
@@ -2174,7 +2551,7 @@ type DelegationHandoffArtifactState string
 
 // DelegationHandoffResponse defines model for DelegationHandoffResponse.
 type DelegationHandoffResponse struct {
-	// Ref Opaque local delegation result ID for the existing bounded range reader. Not a filesystem path.
+	// Ref Opaque ID of the locally retained delegation result. Detail retrieval is unavailable until source authorization can be verified; this is not a filesystem path.
 	Ref     *Id    `json:"ref,omitempty"`
 	Summary string `json:"summary"`
 }
@@ -2188,6 +2565,8 @@ type DelegationHandoffStep struct {
 
 // DelegationPayload A delegation's lifecycle. `delegation_started` carries the agent, task and execution; `delegation_completed` adds the child's token usage, duration, terminal status and approved handoff when available.
 type DelegationPayload struct {
+	// CallId Provider tool-call occurrence ID, shared by queued, started and completed events when available.
+	CallId         *string `json:"call_id,omitempty"`
 	ChildAgent     string  `json:"child_agent"`
 	ChildSessionId *string `json:"child_session_id,omitempty"`
 	DurationMs     *int    `json:"duration_ms,omitempty"`
@@ -2246,9 +2625,126 @@ type Error struct {
 	SessionId *Id    `json:"session_id,omitempty"`
 }
 
+// EvidenceReview A bounded independent relevance assessment, not factual verification.
+type EvidenceReview struct {
+	DurationMs  *int                      `json:"duration_ms,omitempty"`
+	Model       *string                   `json:"model,omitempty"`
+	Status      EvidenceReviewStatus      `json:"status"`
+	TokensIn    *int                      `json:"tokens_in,omitempty"`
+	TokensOut   *int                      `json:"tokens_out,omitempty"`
+	UsageStatus EvidenceReviewUsageStatus `json:"usage_status"`
+}
+
+// EvidenceReviewStatus defines model for EvidenceReview.Status.
+type EvidenceReviewStatus string
+
+// EvidenceReviewUsageStatus defines model for EvidenceReview.UsageStatus.
+type EvidenceReviewUsageStatus string
+
+// ExecutionPhaseDurations Accumulated completed phase durations for this execution only.
+type ExecutionPhaseDurations struct {
+	Model   *int `json:"model,omitempty"`
+	Queued  *int `json:"queued,omitempty"`
+	Running *int `json:"running,omitempty"`
+	Tool    *int `json:"tool,omitempty"`
+
+	// Waiting Time the model request spent past the slow-work observation threshold while still silent.
+	Waiting *int `json:"waiting,omitempty"`
+}
+
+// ExecutionTelemetry An execution's latest observed phase and completed-call usage. Missing values are unknown, not zero; durations are per execution and must not be summed to calculate overlapping wall time.
+type ExecutionTelemetry struct {
+	BudgetMs          *int      `json:"budget_ms,omitempty"`
+	BudgetRemainingMs *int      `json:"budget_remaining_ms,omitempty"`
+	ElapsedMs         *int      `json:"elapsed_ms,omitempty"`
+	Model             *string   `json:"model,omitempty"`
+	ModelReason       *string   `json:"model_reason,omitempty"`
+	ModelSource       *string   `json:"model_source,omitempty"`
+	ObservedAt        time.Time `json:"observed_at"`
+
+	// Phase waiting means a model request exceeded the configured slow-work observation threshold and is still in flight; it is an observation, not a failure, and the request is never ended for being slow.
+	Phase ExecutionTelemetryPhase `json:"phase"`
+
+	// PhaseDurationsMs Accumulated completed phase durations for this execution only.
+	PhaseDurationsMs *ExecutionPhaseDurations `json:"phase_durations_ms,omitempty"`
+	PhaseElapsedMs   *int                     `json:"phase_elapsed_ms,omitempty"`
+	PhaseStartedAt   *time.Time               `json:"phase_started_at,omitempty"`
+
+	// TerminationReason A limit left the execution failed or partially complete.
+	TerminationReason *ExecutionTelemetryTerminationReason `json:"termination_reason,omitempty"`
+	TokensIn          *int                                 `json:"tokens_in,omitempty"`
+	TokensOut         *int                                 `json:"tokens_out,omitempty"`
+	UsageStatus       ExecutionTelemetryUsageStatus        `json:"usage_status"`
+}
+
+// ExecutionTelemetryPhase waiting means a model request exceeded the configured slow-work observation threshold and is still in flight; it is an observation, not a failure, and the request is never ended for being slow.
+type ExecutionTelemetryPhase string
+
+// ExecutionTelemetryTerminationReason A limit left the execution failed or partially complete.
+type ExecutionTelemetryTerminationReason string
+
+// ExecutionTelemetryUsageStatus defines model for ExecutionTelemetry.UsageStatus.
+type ExecutionTelemetryUsageStatus string
+
+// GoalExecutionBudget Optional run-specific limits. Goal, child and model time limits apply only when explicitly supplied for the run; retrieval limits may use daemon configuration. Child and retrieval deadlines cannot extend a parent deadline.
+type GoalExecutionBudget struct {
+	ChildTimeoutMs *int `json:"child_timeout_ms,omitempty"`
+	GoalTimeoutMs  *int `json:"goal_timeout_ms,omitempty"`
+	MaxModelCalls  *int `json:"max_model_calls,omitempty"`
+
+	// ModelTimeoutMs Maximum time for one model step, including any safe pre-dispatch fallback; cannot extend the enclosing run deadline.
+	ModelTimeoutMs           *int `json:"model_timeout_ms,omitempty"`
+	RetrievalAttemptsPerHost *int `json:"retrieval_attempts_per_host,omitempty"`
+	RetrievalTimeoutMs       *int `json:"retrieval_timeout_ms,omitempty"`
+}
+
+// GoalPlan The single attributed, revisioned plan for one goal execution.
+type GoalPlan struct {
+	ExecutionId Id             `json:"execution_id"`
+	Revision    int            `json:"revision"`
+	Steps       []GoalPlanStep `json:"steps"`
+}
+
+// GoalPlanEvent Plan snapshot and, for step events, the step that changed.
+type GoalPlanEvent struct {
+	// Plan The single attributed, revisioned plan for one goal execution.
+	Plan   GoalPlan `json:"plan"`
+	StepId *Id      `json:"step_id,omitempty"`
+}
+
+// GoalPlanStep A bounded goal step with explicit dependencies and acceptance criteria.
+type GoalPlanStep struct {
+	AcceptanceCriteria []string           `json:"acceptance_criteria"`
+	Agent              *string            `json:"agent,omitempty"`
+	DependsOn          []Id               `json:"depends_on"`
+	ExecutionId        *Id                `json:"execution_id,omitempty"`
+	Id                 Id                 `json:"id"`
+	Status             GoalPlanStepStatus `json:"status"`
+	Task               string             `json:"task"`
+}
+
+// GoalPlanStepStatus defines model for GoalPlanStep.Status.
+type GoalPlanStepStatus string
+
+// GoalProgress Attributed provisional work; it does not establish factual verification.
+type GoalProgress struct {
+	// AttemptId Durable goal turn whose progress this snapshot describes, when available.
+	AttemptId   *Id                  `json:"attempt_id,omitempty"`
+	ExecutionId Id                   `json:"execution_id"`
+	Findings    []ProvisionalFinding `json:"findings"`
+	Revision    int                  `json:"revision"`
+
+	// Truncated Older findings or requirements were omitted from this bounded view.
+	Truncated  *bool                   `json:"truncated,omitempty"`
+	Unresolved []UnresolvedRequirement `json:"unresolved"`
+}
+
 // GoalRequest defines model for GoalRequest.
 type GoalRequest struct {
 	Agent *string `json:"agent,omitempty"`
+
+	// Budget Optional run-specific limits. Goal, child and model time limits apply only when explicitly supplied for the run; retrieval limits may use daemon configuration. Child and retrieval deadlines cannot extend a parent deadline.
+	Budget *GoalExecutionBudget `json:"budget,omitempty"`
 
 	// Context Prior conversation messages carried into the run (mirrors domain GoalRequest.Context).
 	Context *[]Message `json:"context,omitempty"`
@@ -2344,8 +2840,11 @@ type IntentAnalysisPayload struct {
 	Mode *string `json:"mode,omitempty"`
 
 	// Model The resolved analysis model as `provider/model`.
-	Model         *string `json:"model,omitempty"`
-	PrimaryIntent *string `json:"primary_intent,omitempty"`
+	Model *string `json:"model,omitempty"`
+
+	// ModelProposals Bounded analyst suggestions; not model selections or authorization.
+	ModelProposals *[]IntentModelProposal `json:"model_proposals,omitempty"`
+	PrimaryIntent  *string                `json:"primary_intent,omitempty"`
 
 	// Reason Why the analysis was bypassed or failed; absent for a successful analysis.
 	Reason *string `json:"reason,omitempty"`
@@ -2449,6 +2948,14 @@ type IntentAnalysisTestResultStatus string
 
 // IntentAnalysisTestResultWindowSource defines model for IntentAnalysisTestResult.WindowSource.
 type IntentAnalysisTestResultWindowSource string
+
+// IntentModelProposal Analyst suggestion only; the host must validate it before routing.
+type IntentModelProposal struct {
+	Agent  string  `json:"agent"`
+	Model  string  `json:"model"`
+	Reason string  `json:"reason"`
+	StepId *string `json:"step_id,omitempty"`
+}
 
 // KnowledgeType defines model for KnowledgeType.
 type KnowledgeType struct {
@@ -2904,6 +3411,21 @@ type OpenAiModelList struct {
 // OpenAiModelListObject defines model for OpenAiModelList.Object.
 type OpenAiModelListObject string
 
+// OriginalResearchIntent defines model for OriginalResearchIntent.
+type OriginalResearchIntent struct {
+	// Analysis One pre-execution intent analysis outcome for a root goal run — started (the call is in flight), analyzed (with the contract summary and its cost), bypassed (trivial goal or disabled), or failed (non-fatal; the run proceeds).
+	Analysis             *IntentAnalysisPayload                     `json:"analysis,omitempty"`
+	AnalysisAvailability OriginalResearchIntentAnalysisAvailability `json:"analysis_availability"`
+	AnalysisEventId      *Id                                        `json:"analysis_event_id,omitempty"`
+	AnalysisExecutionId  *Id                                        `json:"analysis_execution_id,omitempty"`
+
+	// Goal The original user goal, retained independently of follow-up runs.
+	Goal string `json:"goal"`
+}
+
+// OriginalResearchIntentAnalysisAvailability defines model for OriginalResearchIntent.AnalysisAvailability.
+type OriginalResearchIntentAnalysisAvailability string
+
 // Provider defines model for Provider.
 type Provider struct {
 	// ApiKeyEnv Environment variable NAME the daemon reads the credential from at request time. Absent when the provider needs no credential or uses the keyring.
@@ -2920,7 +3442,10 @@ type Provider struct {
 
 	// CredentialStatus Credential resolution state. `ready` — resolvable now; `missing` — referenced but unset or absent; `unavailable` — the keyring cannot be reached; `unset` — no credential reference.
 	CredentialStatus CredentialStatus `json:"credential_status"`
-	Name             Id               `json:"name"`
+
+	// Locality Operator-declared default locality for models whose locality cannot be discovered. Known per-model metadata takes precedence.
+	Locality *ProviderLocality `json:"locality,omitempty"`
+	Name     Id                `json:"name"`
 
 	// Origin Where the provider is declared. `file` entries live in `config/providers/` and are daemon-managed (editable); `config` entries live in the user-owned `config.yaml` (read-only via API).
 	Origin ProviderOrigin `json:"origin"`
@@ -2938,6 +3463,9 @@ type ProviderCreate struct {
 
 	// Credential Explicit credential intent. `none` clears; `env` requires `env_name`; `keyring` requires a one-shot `key` on create (stored in the platform keyring, never echoed) — on edit an absent `key` retains the stored key.
 	Credential *CredentialInput `json:"credential,omitempty"`
+
+	// Locality Operator-declared default locality for models whose locality cannot be discovered. Known per-model metadata takes precedence.
+	Locality *ProviderLocality `json:"locality,omitempty"`
 
 	// Name Daemon-managed name; becomes the file stem.
 	Name string `json:"name"`
@@ -2962,6 +3490,9 @@ type ProviderFailureReason string
 type ProviderList struct {
 	Providers []Provider `json:"providers"`
 }
+
+// ProviderLocality Operator-declared default locality for models whose locality cannot be discovered. Known per-model metadata takes precedence.
+type ProviderLocality string
 
 // ProviderMutationErrorCode Why a provider create, edit or delete failed — typed so every
 // generated client names the failure; no client keeps its own list
@@ -2989,8 +3520,23 @@ type ProviderUpdate struct {
 
 	// Credential Explicit credential intent. `none` clears; `env` requires `env_name`; `keyring` requires a one-shot `key` on create (stored in the platform keyring, never echoed) — on edit an absent `key` retains the stored key.
 	Credential *CredentialInput `json:"credential,omitempty"`
-	Name       *string          `json:"name,omitempty"`
+
+	// Locality Operator-declared default locality for models whose locality cannot be discovered. Known per-model metadata takes precedence.
+	Locality *ProviderLocality `json:"locality,omitempty"`
+	Name     *string           `json:"name,omitempty"`
 }
+
+// ProvisionalFinding defines model for ProvisionalFinding.
+type ProvisionalFinding struct {
+	Agent       string                   `json:"agent"`
+	ExecutionId Id                       `json:"execution_id"`
+	Ref         *Id                      `json:"ref,omitempty"`
+	Status      ProvisionalFindingStatus `json:"status"`
+	Summary     string                   `json:"summary"`
+}
+
+// ProvisionalFindingStatus defines model for ProvisionalFinding.Status.
+type ProvisionalFindingStatus string
 
 // RecallHit defines model for RecallHit.
 type RecallHit struct {
@@ -3180,8 +3726,11 @@ type SessionExecution struct {
 	Role       SessionExecutionRole `json:"role"`
 	StartedAt  time.Time            `json:"started_at"`
 	Status     string               `json:"status"`
-	TokensIn   int                  `json:"tokens_in"`
-	TokensOut  int                  `json:"tokens_out"`
+
+	// Telemetry An execution's latest observed phase and completed-call usage. Missing values are unknown, not zero; durations are per execution and must not be summed to calculate overlapping wall time.
+	Telemetry *ExecutionTelemetry `json:"telemetry,omitempty"`
+	TokensIn  int                 `json:"tokens_in"`
+	TokensOut int                 `json:"tokens_out"`
 }
 
 // SessionExecutionRole defines model for SessionExecution.Role.
@@ -3201,12 +3750,20 @@ type SessionState struct {
 	// Executions The session's execution rows (root, the intent analyst, every delegated child) with their token usage — the run's cost, readable without a new endpoint.
 	Executions *[]SessionExecution `json:"executions,omitempty"`
 
+	// GoalPlan The single attributed, revisioned plan for one goal execution.
+	GoalPlan *GoalPlan `json:"goal_plan,omitempty"`
+
+	// GoalProgress Attributed provisional work; it does not establish factual verification.
+	GoalProgress *GoalProgress `json:"goal_progress,omitempty"`
+
 	// IntentAnalysis One pre-execution intent analysis outcome for a root goal run — started (the call is in flight), analyzed (with the contract summary and its cost), bypassed (trivial goal or disabled), or failed (non-fatal; the run proceeds).
 	IntentAnalysis *IntentAnalysisPayload `json:"intent_analysis,omitempty"`
 
 	// IntentAnalysisEvent The terminal analysis event the state's `intent_analysis` came from — its durable identity, so a client orders decisions by identity rather than by arrival time.
-	IntentAnalysisEvent *IntentAnalysisEvent `json:"intent_analysis_event,omitempty"`
-	Session             Session              `json:"session"`
+	IntentAnalysisEvent    *IntentAnalysisEvent    `json:"intent_analysis_event,omitempty"`
+	OriginalResearchIntent *OriginalResearchIntent `json:"original_research_intent,omitempty"`
+	Session                Session                 `json:"session"`
+	SynthesisCandidate     *SynthesisCandidate     `json:"synthesis_candidate,omitempty"`
 }
 
 // SessionStatePayload Metadata for a session-state mutation (`post_created`, `follow_granted`, `post_reposted`, `post_pinned`, `post_closed`). `post_id` names the post (for `follow_granted`, the recipient execution); `feed` is `shared`, `orchestrator`, or an execution ID; `actor` is the acting execution or `orchestrator`; `ref` is the cited post on a repost or the superseding post on a close. Bodies never travel in events.
@@ -3419,10 +3976,50 @@ type SteerResult struct {
 	Queued int `json:"queued"`
 }
 
+// SteeringEvent One user steering submission. The ID correlates lifecycle events; queued means accepted but does not claim model delivery. Text is present on the queued event so an undelivered instruction is recoverable.
+type SteeringEvent struct {
+	// Status dispatched means the exact instruction was included in a request handed to the model; no response has been observed yet. confirmed means a successful non-streaming response or the first real stream chunk was observed for a request containing the exact instruction; it does not prove that the model followed it. unknown includes ambiguous provider failures. undelivered means the instruction remained queued when the run ended, or preparation failed before model invocation. Events recorded before confirmed existed carry dispatched only after a response was observed, so a dispatched event with no later outcome in an ended run is a delivered instruction.
+	Status       SteeringEventStatus `json:"status"`
+	SubmissionId Id                  `json:"submission_id"`
+	Text         *string             `json:"text,omitempty"`
+}
+
+// SteeringEventStatus dispatched means the exact instruction was included in a request handed to the model; no response has been observed yet. confirmed means a successful non-streaming response or the first real stream chunk was observed for a request containing the exact instruction; it does not prove that the model followed it. unknown includes ambiguous provider failures. undelivered means the instruction remained queued when the run ended, or preparation failed before model invocation. Events recorded before confirmed existed carry dispatched only after a response was observed, so a dispatched event with no later outcome in an ended run is a delivered instruction.
+type SteeringEventStatus string
+
 // Subgraph defines model for Subgraph.
 type Subgraph struct {
 	Entities      []Entity       `json:"entities"`
 	Relationships []Relationship `json:"relationships"`
+}
+
+// SynthesisCandidate defines model for SynthesisCandidate.
+type SynthesisCandidate struct {
+	AttemptId   Id                       `json:"attempt_id"`
+	ExecutionId Id                       `json:"execution_id"`
+	Status      SynthesisCandidateStatus `json:"status"`
+
+	// UnavailableReason The saved instructions or evidence cannot be reconstructed exactly within safe limits.
+	UnavailableReason *SynthesisCandidateUnavailableReason `json:"unavailable_reason,omitempty"`
+}
+
+// SynthesisCandidateStatus defines model for SynthesisCandidate.Status.
+type SynthesisCandidateStatus string
+
+// SynthesisCandidateUnavailableReason The saved instructions or evidence cannot be reconstructed exactly within safe limits.
+type SynthesisCandidateUnavailableReason string
+
+// SynthesisRetryRequest defines model for SynthesisRetryRequest.
+type SynthesisRetryRequest struct {
+	// Model Optional provider/model override; otherwise the original model is used.
+	Model           *string `json:"model,omitempty"`
+	SourceAttemptId Id      `json:"source_attempt_id"`
+}
+
+// SynthesisRetryStarted defines model for SynthesisRetryStarted.
+type SynthesisRetryStarted struct {
+	ExecutionId     Id `json:"execution_id"`
+	SourceAttemptId Id `json:"source_attempt_id"`
 }
 
 // TimelineEvent defines model for TimelineEvent.
@@ -3435,10 +4032,22 @@ type TimelineEvent struct {
 	Compaction       *CompactionStats         `json:"compaction,omitempty"`
 
 	// Delegation A delegation's lifecycle. `delegation_started` carries the agent, task and execution; `delegation_completed` adds the child's token usage, duration, terminal status and approved handoff when available.
-	Delegation  *DelegationPayload `json:"delegation,omitempty"`
-	ExecutionId *Id                `json:"execution_id,omitempty"`
-	Hook        *HookDecision      `json:"hook,omitempty"`
-	Id          Id                 `json:"id"`
+	Delegation *DelegationPayload `json:"delegation,omitempty"`
+
+	// EvidenceReview A bounded independent relevance assessment, not factual verification.
+	EvidenceReview *EvidenceReview `json:"evidence_review,omitempty"`
+	ExecutionId    *Id             `json:"execution_id,omitempty"`
+
+	// ExecutionTelemetry An execution's latest observed phase and completed-call usage. Missing values are unknown, not zero; durations are per execution and must not be summed to calculate overlapping wall time.
+	ExecutionTelemetry *ExecutionTelemetry `json:"execution_telemetry,omitempty"`
+
+	// GoalPlan Plan snapshot and, for step events, the step that changed.
+	GoalPlan *GoalPlanEvent `json:"goal_plan,omitempty"`
+
+	// GoalProgress Attributed provisional work; it does not establish factual verification.
+	GoalProgress *GoalProgress `json:"goal_progress,omitempty"`
+	Hook         *HookDecision `json:"hook,omitempty"`
+	Id           Id            `json:"id"`
 
 	// IntentAnalysis Carries the analysis payload for the four `analysis_*` kinds (the property keeps its name for the session-state and card consumers).
 	IntentAnalysis *IntentAnalysisPayload `json:"intent_analysis,omitempty"`
@@ -3450,9 +4059,12 @@ type TimelineEvent struct {
 
 	// SessionState Carries the metadata for the five post_* and follow_granted kinds. Never a post body: a private feed's content is readable only through the feed's visibility rules.
 	SessionState *SessionStatePayload `json:"session_state,omitempty"`
-	Text         *string              `json:"text,omitempty"`
-	Timestamp    time.Time            `json:"timestamp"`
-	ToolCall     *ToolCallPayload     `json:"tool_call,omitempty"`
+
+	// Steering One user steering submission. The ID correlates lifecycle events; queued means accepted but does not claim model delivery. Text is present on the queued event so an undelivered instruction is recoverable.
+	Steering  *SteeringEvent   `json:"steering,omitempty"`
+	Text      *string          `json:"text,omitempty"`
+	Timestamp time.Time        `json:"timestamp"`
+	ToolCall  *ToolCallPayload `json:"tool_call,omitempty"`
 
 	// Ward A ward hosting transition on a session — `ward_entered` (enter
 	// or switch into an existing ward) or `ward_created` (a new ward
@@ -3526,6 +4138,19 @@ type UiPreferencesLayoutRightMode string
 
 // UiPreferencesLayoutRightTab defines model for UiPreferences.Layout.RightTab.
 type UiPreferencesLayoutRightTab string
+
+// UnresolvedRequirement defines model for UnresolvedRequirement.
+type UnresolvedRequirement struct {
+	Criterion string `json:"criterion"`
+
+	// EvidenceRefs Approved source result IDs with exact excerpts checked by the host; this does not verify the factual claim.
+	EvidenceRefs *[]Id                       `json:"evidence_refs,omitempty"`
+	Status       UnresolvedRequirementStatus `json:"status"`
+	StepId       string                      `json:"step_id"`
+}
+
+// UnresolvedRequirementStatus defines model for UnresolvedRequirement.Status.
+type UnresolvedRequirementStatus string
 
 // UserInput defines model for UserInput.
 type UserInput struct {
@@ -3917,6 +4542,9 @@ type ResumeSessionJSONRequestBody = UserInput
 // SteerSessionJSONRequestBody defines body for SteerSession for application/json ContentType.
 type SteerSessionJSONRequestBody = UserInput
 
+// RetrySynthesisJSONRequestBody defines body for RetrySynthesis for application/json ContentType.
+type RetrySynthesisJSONRequestBody = SynthesisRetryRequest
+
 // CreateSkillJSONRequestBody defines body for CreateSkill for application/json ContentType.
 type CreateSkillJSONRequestBody = SkillCreate
 
@@ -4127,8 +4755,10 @@ type ClientInterface interface {
 	// ClearChat Clear a session's transcript (user-initiated, destructive)
 	//
 	// Removes every message and timeline event for the named session
-	// (default `default`, the quick chat). The session row itself
-	// survives — the quick chat is never deleted.
+	// (default `default`, the quick chat), its session feed and the
+	// session's local-only history restriction. The session row itself
+	// survives — the quick chat is never deleted. An active exchange or
+	// research run blocks clearing.
 	//
 	// Corresponds with DELETE /api/chat/messages (the `ClearChat` operationId).
 	ClearChat(ctx context.Context, params *ClearChatParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -4857,6 +5487,24 @@ type ClientInterface interface {
 	// Corresponds with POST /api/sessions/{sessionId}/steer (the `SteerSession` operationId).
 	SteerSession(ctx context.Context, sessionId SessionId, body SteerSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RetrySynthesisWithBody Start a tool-free synthesis attempt from approved saved evidence
+	//
+	// Creates a new attempt without replaying research tools or changing the source attempt.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/sessions/{sessionId}/synthesis-retries (the `RetrySynthesis` operationId).
+	RetrySynthesisWithBody(ctx context.Context, sessionId SessionId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RetrySynthesis Start a tool-free synthesis attempt from approved saved evidence
+	//
+	// Creates a new attempt without replaying research tools or changing the source attempt.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/sessions/{sessionId}/synthesis-retries (the `RetrySynthesis` operationId).
+	RetrySynthesis(ctx context.Context, sessionId SessionId, body RetrySynthesisJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListSkills List registered skills
 	//
 	// Every registered skill from the registry snapshot with name,
@@ -5081,13 +5729,21 @@ type ClientInterface interface {
 	// the canonical page title when a canonical page exists.
 	// Conf-less wards are valid freeform wards (archetype `generic`);
 	// a ward whose ward-conf.yaml fails to parse lists with archetype
-	// `unknown` and its findings carry the parse error. Read-only in
-	// v1 — wards are created by agents (a later slice) or by hand;
-	// the daemon never writes user files. The response also carries
+	// `unknown` and its findings carry the parse error. The response also carries
 	// the resolved vault root (the UI empty state points at it).
 	//
 	// Corresponds with GET /api/wards (the `ListWards` operationId).
 	ListWards(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteWard Permanently delete a ward and its sessions
+	//
+	// Deletes the selected ward directory and its currently bound research
+	// sessions, including its warden and their execution histories. Returns
+	// a conflict while agent work can access the vault. Requires explicit
+	// user confirmation; unrelated wards and sessions are preserved.
+	//
+	// Corresponds with DELETE /api/wards/{name} (the `DeleteWard` operationId).
+	DeleteWard(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetWard Read one ward (layout tree + lint findings)
 	//
@@ -5240,8 +5896,10 @@ func (c *Client) ListAgents(ctx context.Context, reqEditors ...RequestEditorFn) 
 // ClearChat Clear a session's transcript (user-initiated, destructive)
 //
 // Removes every message and timeline event for the named session
-// (default `default`, the quick chat). The session row itself
-// survives — the quick chat is never deleted.
+// (default `default`, the quick chat), its session feed and the
+// session's local-only history restriction. The session row itself
+// survives — the quick chat is never deleted. An active exchange or
+// research run blocks clearing.
 //
 // Corresponds with DELETE /api/chat/messages (the `ClearChat` operationId).
 func (c *Client) ClearChat(ctx context.Context, params *ClearChatParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -6620,6 +7278,44 @@ func (c *Client) SteerSession(ctx context.Context, sessionId SessionId, body Ste
 	return c.Client.Do(req)
 }
 
+// RetrySynthesisWithBody Start a tool-free synthesis attempt from approved saved evidence
+//
+// Creates a new attempt without replaying research tools or changing the source attempt.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/sessions/{sessionId}/synthesis-retries (the `RetrySynthesis` operationId).
+func (c *Client) RetrySynthesisWithBody(ctx context.Context, sessionId SessionId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRetrySynthesisRequestWithBody(c.Server, sessionId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RetrySynthesis Start a tool-free synthesis attempt from approved saved evidence
+//
+// Creates a new attempt without replaying research tools or changing the source attempt.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/sessions/{sessionId}/synthesis-retries (the `RetrySynthesis` operationId).
+func (c *Client) RetrySynthesis(ctx context.Context, sessionId SessionId, body RetrySynthesisJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRetrySynthesisRequest(c.Server, sessionId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListSkills List registered skills
 //
 // Every registered skill from the registry snapshot with name,
@@ -7024,14 +7720,32 @@ func (c *Client) PutUiPreferences(ctx context.Context, body PutUiPreferencesJSON
 // the canonical page title when a canonical page exists.
 // Conf-less wards are valid freeform wards (archetype `generic`);
 // a ward whose ward-conf.yaml fails to parse lists with archetype
-// `unknown` and its findings carry the parse error. Read-only in
-// v1 — wards are created by agents (a later slice) or by hand;
-// the daemon never writes user files. The response also carries
+// `unknown` and its findings carry the parse error. The response also carries
 // the resolved vault root (the UI empty state points at it).
 //
 // Corresponds with GET /api/wards (the `ListWards` operationId).
 func (c *Client) ListWards(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListWardsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteWard Permanently delete a ward and its sessions
+//
+// Deletes the selected ward directory and its currently bound research
+// sessions, including its warden and their execution histories. Returns
+// a conflict while agent work can access the vault. Requires explicit
+// user confirmation; unrelated wards and sessions are preserved.
+//
+// Corresponds with DELETE /api/wards/{name} (the `DeleteWard` operationId).
+func (c *Client) DeleteWard(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteWardRequest(c.Server, name)
 	if err != nil {
 		return nil, err
 	}
@@ -9338,6 +10052,53 @@ func NewSteerSessionRequestWithBody(server string, sessionId SessionId, contentT
 	return req, nil
 }
 
+// NewRetrySynthesisRequest calls the generic RetrySynthesis builder with application/json body
+func NewRetrySynthesisRequest(server string, sessionId SessionId, body RetrySynthesisJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRetrySynthesisRequestWithBody(server, sessionId, "application/json", bodyReader)
+}
+
+// NewRetrySynthesisRequestWithBody constructs an http.Request for the RetrySynthesis method, with any body, and a specified content type
+func NewRetrySynthesisRequestWithBody(server string, sessionId SessionId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "sessionId", sessionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/sessions/%s/synthesis-retries", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListSkillsRequest constructs an http.Request for the ListSkills method
 func NewListSkillsRequest(server string) (*http.Request, error) {
 	var err error
@@ -9813,6 +10574,40 @@ func NewListWardsRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewDeleteWardRequest constructs an http.Request for the DeleteWard method
+func NewDeleteWardRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/wards/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetWardRequest constructs an http.Request for the GetWard method
 func NewGetWardRequest(server string, name string) (*http.Request, error) {
 	var err error
@@ -10071,8 +10866,10 @@ type ClientWithResponsesInterface interface {
 	// ClearChatWithResponse Clear a session's transcript (user-initiated, destructive)
 	//
 	// Removes every message and timeline event for the named session
-	// (default `default`, the quick chat). The session row itself
-	// survives — the quick chat is never deleted.
+	// (default `default`, the quick chat), its session feed and the
+	// session's local-only history restriction. The session row itself
+	// survives — the quick chat is never deleted. An active exchange or
+	// research run blocks clearing.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -10859,6 +11656,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/sessions/{sessionId}/steer (the `SteerSession` operationId).
 	SteerSessionWithResponse(ctx context.Context, sessionId SessionId, body SteerSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*SteerSessionResponse, error)
 
+	// RetrySynthesisWithBodyWithResponse Start a tool-free synthesis attempt from approved saved evidence
+	//
+	// Creates a new attempt without replaying research tools or changing the source attempt.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/sessions/{sessionId}/synthesis-retries (the `RetrySynthesis` operationId).
+	RetrySynthesisWithBodyWithResponse(ctx context.Context, sessionId SessionId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RetrySynthesisResponse, error)
+
+	// RetrySynthesisWithResponse Start a tool-free synthesis attempt from approved saved evidence
+	//
+	// Creates a new attempt without replaying research tools or changing the source attempt.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/sessions/{sessionId}/synthesis-retries (the `RetrySynthesis` operationId).
+	RetrySynthesisWithResponse(ctx context.Context, sessionId SessionId, body RetrySynthesisJSONRequestBody, reqEditors ...RequestEditorFn) (*RetrySynthesisResponse, error)
+
 	// ListSkillsWithResponse List registered skills
 	//
 	// Every registered skill from the registry snapshot with name,
@@ -11093,15 +11908,25 @@ type ClientWithResponsesInterface interface {
 	// the canonical page title when a canonical page exists.
 	// Conf-less wards are valid freeform wards (archetype `generic`);
 	// a ward whose ward-conf.yaml fails to parse lists with archetype
-	// `unknown` and its findings carry the parse error. Read-only in
-	// v1 — wards are created by agents (a later slice) or by hand;
-	// the daemon never writes user files. The response also carries
+	// `unknown` and its findings carry the parse error. The response also carries
 	// the resolved vault root (the UI empty state points at it).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/wards (the `ListWards` operationId).
 	ListWardsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListWardsResponse, error)
+
+	// DeleteWardWithResponse Permanently delete a ward and its sessions
+	//
+	// Deletes the selected ward directory and its currently bound research
+	// sessions, including its warden and their execution histories. Returns
+	// a conflict while agent work can access the vault. Requires explicit
+	// user confirmation; unrelated wards and sessions are preserved.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/wards/{name} (the `DeleteWard` operationId).
+	DeleteWardWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*DeleteWardResponse, error)
 
 	// GetWardWithResponse Read one ward (layout tree + lint findings)
 	//
@@ -11299,6 +12124,8 @@ type ClearChatResponse struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
@@ -11309,6 +12136,11 @@ func (r ClearChatResponse) GetJSON400() *BadRequest {
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r ClearChatResponse) GetJSON404() *NotFound {
 	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ClearChatResponse) GetJSON409() *Conflict {
+	return r.JSON409
 }
 
 // GetBody returns the raw response body bytes
@@ -14142,6 +14974,75 @@ func (r SteerSessionResponse) ContentType() string {
 	return ""
 }
 
+type RetrySynthesisResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *SynthesisRetryStarted
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r RetrySynthesisResponse) GetJSON201() *SynthesisRetryStarted {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RetrySynthesisResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RetrySynthesisResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RetrySynthesisResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RetrySynthesisResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RetrySynthesisResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RetrySynthesisResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RetrySynthesisResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RetrySynthesisResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListSkillsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -14857,6 +15758,75 @@ func (r ListWardsResponse) ContentType() string {
 	return ""
 }
 
+type DeleteWardResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeleteWardResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteWardResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DeleteWardResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r DeleteWardResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r DeleteWardResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteWardResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteWardResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteWardResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteWardResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetWardResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -14937,6 +15907,8 @@ type EnsureWardenResponse struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *Error
 }
@@ -14959,6 +15931,11 @@ func (r EnsureWardenResponse) GetJSON400() *BadRequest {
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r EnsureWardenResponse) GetJSON404() *NotFound {
 	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r EnsureWardenResponse) GetJSON409() *Error {
+	return r.JSON409
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -15237,8 +16214,10 @@ func (c *ClientWithResponses) ListAgentsWithResponse(ctx context.Context, reqEdi
 // ClearChatWithResponse Clear a session's transcript (user-initiated, destructive)
 //
 // Removes every message and timeline event for the named session
-// (default `default`, the quick chat). The session row itself
-// survives — the quick chat is never deleted.
+// (default `default`, the quick chat), its session feed and the
+// session's local-only history restriction. The session row itself
+// survives — the quick chat is never deleted. An active exchange or
+// research run blocks clearing.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -16415,6 +17394,36 @@ func (c *ClientWithResponses) SteerSessionWithResponse(ctx context.Context, sess
 	return ParseSteerSessionResponse(rsp)
 }
 
+// RetrySynthesisWithBodyWithResponse Start a tool-free synthesis attempt from approved saved evidence
+//
+// Creates a new attempt without replaying research tools or changing the source attempt.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/sessions/{sessionId}/synthesis-retries (the `RetrySynthesis` operationId).
+func (c *ClientWithResponses) RetrySynthesisWithBodyWithResponse(ctx context.Context, sessionId SessionId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RetrySynthesisResponse, error) {
+	rsp, err := c.RetrySynthesisWithBody(ctx, sessionId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRetrySynthesisResponse(rsp)
+}
+
+// RetrySynthesisWithResponse Start a tool-free synthesis attempt from approved saved evidence
+//
+// Creates a new attempt without replaying research tools or changing the source attempt.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/sessions/{sessionId}/synthesis-retries (the `RetrySynthesis` operationId).
+func (c *ClientWithResponses) RetrySynthesisWithResponse(ctx context.Context, sessionId SessionId, body RetrySynthesisJSONRequestBody, reqEditors ...RequestEditorFn) (*RetrySynthesisResponse, error) {
+	rsp, err := c.RetrySynthesis(ctx, sessionId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRetrySynthesisResponse(rsp)
+}
+
 // ListSkillsWithResponse List registered skills
 //
 // Every registered skill from the registry snapshot with name,
@@ -16757,9 +17766,7 @@ func (c *ClientWithResponses) PutUiPreferencesWithResponse(ctx context.Context, 
 // the canonical page title when a canonical page exists.
 // Conf-less wards are valid freeform wards (archetype `generic`);
 // a ward whose ward-conf.yaml fails to parse lists with archetype
-// `unknown` and its findings carry the parse error. Read-only in
-// v1 — wards are created by agents (a later slice) or by hand;
-// the daemon never writes user files. The response also carries
+// `unknown` and its findings carry the parse error. The response also carries
 // the resolved vault root (the UI empty state points at it).
 //
 // Returns a wrapper object for the known response body format(s).
@@ -16771,6 +17778,24 @@ func (c *ClientWithResponses) ListWardsWithResponse(ctx context.Context, reqEdit
 		return nil, err
 	}
 	return ParseListWardsResponse(rsp)
+}
+
+// DeleteWardWithResponse Permanently delete a ward and its sessions
+//
+// Deletes the selected ward directory and its currently bound research
+// sessions, including its warden and their execution histories. Returns
+// a conflict while agent work can access the vault. Requires explicit
+// user confirmation; unrelated wards and sessions are preserved.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/wards/{name} (the `DeleteWard` operationId).
+func (c *ClientWithResponses) DeleteWardWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*DeleteWardResponse, error) {
+	rsp, err := c.DeleteWard(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteWardResponse(rsp)
 }
 
 // GetWardWithResponse Read one ward (layout tree + lint findings)
@@ -16997,6 +18022,13 @@ func ParseClearChatResponse(rsp *http.Response) (*ClearChatResponse, error) {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 
@@ -19223,6 +20255,60 @@ func ParseSteerSessionResponse(rsp *http.Response) (*SteerSessionResponse, error
 	return response, nil
 }
 
+// ParseRetrySynthesisResponse parses an HTTP response from a RetrySynthesisWithResponse call
+func ParseRetrySynthesisResponse(rsp *http.Response) (*RetrySynthesisResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RetrySynthesisResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest SynthesisRetryStarted
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListSkillsResponse parses an HTTP response from a ListSkillsWithResponse call
 func ParseListSkillsResponse(rsp *http.Response) (*ListSkillsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -19746,6 +20832,63 @@ func ParseListWardsResponse(rsp *http.Response) (*ListWardsResponse, error) {
 	return response, nil
 }
 
+// ParseDeleteWardResponse parses an HTTP response from a DeleteWardWithResponse call
+func ParseDeleteWardResponse(rsp *http.Response) (*DeleteWardResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteWardResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetWardResponse parses an HTTP response from a GetWardWithResponse call
 func ParseGetWardResponse(rsp *http.Response) (*GetWardResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -19841,6 +20984,13 @@ func ParseEnsureWardenResponse(rsp *http.Response) (*EnsureWardenResponse, error
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

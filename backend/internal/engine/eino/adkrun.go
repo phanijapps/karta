@@ -12,12 +12,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
-	"time"
 
 	"github.com/cloudwego/eino/adk"
-	"github.com/cloudwego/eino/adk/middlewares/reduction"
 	"github.com/cloudwego/eino/adk/middlewares/skill"
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/components/tool"
@@ -29,44 +26,38 @@ import (
 	"zbot/backend/internal/tools"
 )
 
-// runAgent is the ADK twin of runLoop: returns the final answer text
-// ("" on failure/cancellation, after describing it on the stream).
+// runAgent returns the final answer, or an empty answer after failure.
 func (a *Adapter) runAgent(ctx context.Context, events chan domain.TimelineEvent, in runInput) (string, error) {
 	s, err := a.prepareRun(ctx, events, in)
 	if err != nil {
 		return "", err
 	}
-	seed, summary, err := a.seedMessages(in)
+	seed, summary, err := a.seedMessages(ctx, in)
 	if err != nil {
+		if ctx.Err() != nil {
+			return "", a.failSeedContext(ctx, s, in, err)
+		}
 		s.emit(domain.EventAgentStep, "engine: "+err.Error())
 		a.finishRun(ctx, s.events, in, "failed", err.Error(), 0, 0)
 		return "", err
 	}
 	st := newRunState(in.maxSteps)
+	if in.budget.MaxModelCalls > 0 && in.budget.MaxModelCalls < st.steps {
+		st.steps = in.budget.MaxModelCalls
+	}
+	in.chargeReview = reserveADKReviewBudget(st)
+	s.telemetry = newExecutionTelemetry(a, events, in, st)
+	defer func() { s.telemetry.markClosed() }()
+	s.telemetry.phase(ctx, "running")
 	in.ids = st.ids
 	offered, dropped, collided := a.inventory(ctx, events, in)
 	if line := a.reportDrops(st, dropped, collided); line != "" {
 		s.emit(domain.EventAgentStep, line)
 	}
-	base := baseModelOf(s.chatModel)
-	// One offload directory per run (the continuation shares it): oversized
-	// tool results live here for the run's duration only — the durable rows
-	// keep the originals — and go with it.
-	var offload *offloadRoot
-	if a.opts.ToolResultCap > 0 && (in.toolAllow == nil || len(in.toolAllow) > 0) {
-		if o, err := newOffloadRoot(); err == nil {
-			offload = o
-			defer func() {
-				o.close()
-				_ = os.RemoveAll(o.dir) //nolint:errcheck // best-effort cleanup of a temp dir
-			}()
-		} else {
-			s.emit(domain.EventAgentStep, "engine: tool-result offload unavailable (results stay uncapped): "+err.Error())
-		}
-	}
+	base := baseModelOf(a.fallbackModel(in, events, s.chatModel))
 	input := seed
 	for attempt := 0; ; attempt++ {
-		final, err := a.runOnce(ctx, s, in, base, input, summary, st, offered, offload)
+		final, err := a.runOnce(ctx, s, in, base, input, summary, st, offered)
 		if err != nil {
 			return "", err // the failure path already described + finished itself
 		}
@@ -83,7 +74,9 @@ func (a *Adapter) runAgent(ctx context.Context, events chan domain.TimelineEvent
 		if attempt == 0 && in.requireToolUse && st.outputs == 1 {
 			// The nudged answer stays in the transcript as an intent row
 			// (ToolCalls "[]") — deliberately NOT a final-answer row.
-			a.appendAssistant(in, "nudge", final, "[]")
+			if err := a.appendAssistant(in, "nudge", final, "[]"); err != nil {
+				return "", a.failRun(ctx, s, in, st, err)
+			}
 			s.emit(domain.EventAgentStep, "engine: "+in.agent()+" answered without using any tools — nudged once (require_tool_use)")
 			input = append(append(append([]*schema.Message{}, seed...), final), schema.UserMessage(toolUseNudge))
 			if !in.isChild {
@@ -93,11 +86,22 @@ func (a *Adapter) runAgent(ctx context.Context, events chan domain.TimelineEvent
 			}
 			continue
 		}
-		a.appendAssistant(in, "final", final, "")
+		final.Content = labelNativeHistoryAnswer(in, final.Content)
+		if err := a.appendAssistant(in, "final", final, ""); err != nil {
+			return "", a.failRun(ctx, s, in, st, err)
+		}
+		recordFinishReason(in, final)
+		finalizePlan(ctx, in, s.emit)
+		status := completionStatus(in)
+		s.telemetry.phase(ctx, status)
 		s.emit(domain.EventAgentStep, finalStepText(in, final.Content))
-		s.emit(domain.EventSession, "run completed")
+		if status == "partial" {
+			s.emit(domain.EventSession, "run completed with partial results")
+		} else {
+			s.emit(domain.EventSession, "run completed")
+		}
 		tokensIn, tokensOut := st.usage()
-		a.finishRun(ctx, s.events, in, "completed", "", tokensIn, tokensOut)
+		a.finishRun(ctx, s.events, in, status, "", tokensIn, tokensOut)
 		return final.Content, nil
 	}
 }
@@ -105,7 +109,7 @@ func (a *Adapter) runAgent(ctx context.Context, events chan domain.TimelineEvent
 // runOnce drives one agent run end to end and returns the terminal
 // (tool-free) assistant message, or an error after describing the
 // failure on the stream and finishing the execution.
-func (a *Adapter) runOnce(ctx context.Context, s *runSetup, in runInput, base model.BaseModel[*schema.Message], input []*schema.Message, summary string, st *runState, offered []tools.Tool, offload *offloadRoot) (*schema.Message, error) {
+func (a *Adapter) runOnce(ctx context.Context, s *runSetup, in runInput, base model.BaseModel[*schema.Message], input []*schema.Message, summary string, st *runState, offered []tools.Tool) (*schema.Message, error) {
 	// The continuation run inherits the REMAINING iteration budget (the
 	// legacy ceiling counts every model call of the run, nudged or not).
 	remaining := st.steps - st.calls
@@ -124,7 +128,6 @@ func (a *Adapter) runOnce(ctx context.Context, s *runSetup, in runInput, base mo
 	// no engine extras either — nothing to cap, nothing to load.
 	noTools := in.toolAllow != nil && len(in.toolAllow) == 0
 	var extras []tools.Tool
-	var budgeting []adk.ChatModelAgentMiddleware
 	if a.needsDelegationReader(in, input) {
 		extras = append(extras, delegationReader{st: a.st, in: in})
 	}
@@ -150,25 +153,11 @@ func (a *Adapter) runOnce(ctx context.Context, s *runSetup, in runInput, base mo
 		}
 		extras = append(extras, set...)
 	}
-	if offload != nil && !noTools {
-		extras = append(extras, readFileTool{offload: offload})
-		red, err := newReduction(ctx, reduction.Config{
-			Backend:           offloadBackend{offload: offload},
-			ReadFileToolName:  readFileToolName,
-			RootDir:           offload.dir,
-			MaxLengthForTrunc: a.opts.ToolResultCap,
-			MaxTokensForClear: int64(a.runSummarizeAt(in)), // tool results alone never fill the window
-			TruncExcludeTools: []string{skillToolName, postToolName, repostToolName, readFeedToolName, grantFollowToolName, getMessageToolName},
-			ClearExcludeTools: []string{skillToolName, postToolName, repostToolName, readFeedToolName, grantFollowToolName, getMessageToolName},
-		})
-		if err != nil {
-			return nil, a.failRun(ctx, s, in, st, fmt.Errorf("reduction middleware: %w", err))
-		}
-		budgeting = append(budgeting, red)
-	}
 	budget := &budgetMW{st: st, emit: s.emit}
-	persist := &persistenceMW{a: a, ctx: ctx, events: s.events, in: in, st: st, emit: s.emit, extras: extras}
-	usage := &usageMW{st: st, effort: in.reasoningEffort, opt: a.effortOpt, name: in.providerName + "/" + in.modelID, limit: limit, invoked: in.modelInvoked}
+	persist := &persistenceMW{a: a, ctx: ctx, events: s.events, in: in, st: st, emit: s.emit, extras: extras, telemetry: s.telemetry}
+	dispatch := &steeringDispatch{a: a, in: in, pending: make(map[*schema.Message]steeringEntry)}
+	defer dispatch.settle(ctx)
+	usage := &usageMW{st: st, effort: in.reasoningEffort, opt: a.effortOpt, name: in.providerName + "/" + in.modelID, limit: limit, outputLimit: in.maxOutputTokens, invoked: in.modelInvoked, telemetry: s.telemetry, steering: dispatch}
 	// The ONE reclaim pass (thin bridge over the kernel policy in
 	// internal/compaction behind domain.Compactor). It is ordered AFTER
 	// budgetMW so it sees the refreshed tool inventory and the transient
@@ -178,28 +167,22 @@ func (a *Adapter) runOnce(ctx context.Context, s *runSetup, in runInput, base mo
 	if a.compactorFor != nil {
 		reclaim = &reclaimMW{
 			a: a, ctx: ctx, events: s.events, in: in, emit: s.emit,
-			comp:   a.compactorFor(in.providerName, in.modelID),
+			comp:   a.compactorForRun(in),
 			target: a.reclaimTarget(in, limit), limit: limit, summary: a.summaryCap(limit),
 		}
 	}
 	// Hook order = composition order. Steering comes FIRST: a queued user
 	// message is injected as a real user turn before anything else looks at
-	// the state, so reduction, budget, reclaim and the guard all size the
-	// request WITH the steer. Then reduction shrinks tool results in the
-	// tool path; persistence and budget compose the final state (the
+	// the state, so budget, reclaim and the guard all size the request
+	// WITH the steer. Exact tool results are retained; persistence and
+	// budget compose the final state (the
 	// budget's nudge is the last message); reclaim rewrites that final
 	// state in place before the send guard.
-	steer := &steerMW{queues: a.steers, session: in.sessionID, emit: s.emit, in: in, onlyRoot: true,
-		persist: func(msg *schema.Message) {
-			if _, err := a.st.Append(store.Message{
-				ID: fmt.Sprintf("msg-steer-%d-%d", time.Now().UnixNano(), nextID()), SessionID: in.sessionID,
-				ExecutionID: in.execID, Role: "user", Agent: in.agent(), Content: msg.Content,
-			}); err != nil {
-				s.emit(domain.EventAgentStep, "engine: steer not persisted: "+err.Error())
-			}
+	steer := &steerMW{queues: a.steers, session: in.sessionID, queue: steerQueueKey(in.sessionID, in.admission), emit: s.emit, in: in, onlyRoot: true, dispatch: dispatch,
+		persist: func(msgs []steeringEntry) error {
+			return a.st.AppendSteering(ctx, steeringBatch(in, msgs))
 		}}
 	handlers := []adk.ChatModelAgentMiddleware{steer}
-	handlers = append(handlers, budgeting...)
 	handlers = append(handlers, persist, budget)
 	if reclaim != nil {
 		handlers = append(handlers, reclaim)
@@ -279,7 +262,7 @@ func (a *Adapter) runOnce(ctx context.Context, s *runSetup, in runInput, base mo
 		GenModelInput: genModelInput(summary),
 		ToolsConfig: adk.ToolsConfig{ToolsNodeConfig: compose.ToolsNodeConfig{
 			Tools:               toolsForNode,
-			ExecuteSequentially: true, // the legacy loop's one-at-a-time tool rounds
+			ExecuteSequentially: in.parallel == nil || in.parallel.limit <= 1,
 			UnknownToolsHandler: persist.unknownHandler(),
 		}},
 		MaxIterations: remaining, // the run's absolute ceiling, less the calls already made
@@ -325,8 +308,16 @@ func (a *Adapter) runOnce(ctx context.Context, s *runSetup, in runInput, base mo
 // the execution — the legacy loop's terminal texts, by cause.
 func (a *Adapter) failRun(ctx context.Context, s *runSetup, in runInput, st *runState, err error) error {
 	tokensIn, tokensOut := st.usage()
+	if s.telemetry != nil {
+		s.telemetry.fail(ctx, err, st.calls)
+	}
 	var stuck errStuck
 	switch {
+	case errors.Is(ctx.Err(), context.DeadlineExceeded):
+		message := deadlineMessage(in)
+		s.emit(domain.EventSession, message)
+		a.finishRun(ctx, s.events, in, "failed", message, tokensIn, tokensOut)
+		return fmt.Errorf("engine: %s: %w", message, context.DeadlineExceeded)
 	case ctx.Err() != nil || errors.Is(err, context.Canceled):
 		// Cancelled while the model answered: never record that answer
 		// as the run's success.
@@ -363,27 +354,6 @@ func genModelInput(summary string) adk.GenModelInput {
 		}
 		return append(msgs, input.Messages...), nil
 	}
-}
-
-// seedMessages is the agent's INPUT: a root run's compaction-aware
-// history rows for its execution (the goal row included) plus the
-// summary to ride under the system prompt; a child's FRESH context is
-// the task alone (the parent embeds needed context in the task).
-func (a *Adapter) seedMessages(in runInput) (seed []*schema.Message, summary string, err error) {
-	if in.isChild {
-		return []*schema.Message{schema.UserMessage(in.goal)}, "", nil
-	}
-	hw, err := a.st.RootWindowFull(in.sessionID, in.execID, 200)
-	if err != nil {
-		return nil, "", fmt.Errorf("engine: history: %w", err)
-	}
-	if hw.Summary != nil {
-		summary = hw.Summary.Content
-	}
-	if err := a.replayDelegations(hw.Rows); err != nil {
-		return nil, "", fmt.Errorf("engine: project delegation history: %w", err)
-	}
-	return completeToolExchanges(rowsToMessages(hw.Rows)), summary, nil
 }
 
 // rowsToMessages converts history rows (user/assistant/tool) into the

@@ -35,7 +35,12 @@ type sseEvent struct {
 	Ward *domain.WardEventPayload
 	// Delegation carries the lifecycle payload for delegation_started /
 	// delegation_completed.
-	Delegation *domain.DelegationPayload
+	Delegation         *domain.DelegationPayload
+	ExecutionTelemetry *domain.ExecutionTelemetry
+	GoalPlan           *domain.GoalPlanEvent
+	GoalProgress       *domain.GoalProgress
+	EvidenceReview     *domain.EvidenceReview
+	Steering           *domain.SteeringEvent
 	// SessionState carries post/feed/actor metadata for the post_* and
 	// follow_granted kinds; never a body.
 	SessionState *domain.SessionStatePayload `json:"session_state,omitempty"`
@@ -78,6 +83,21 @@ func writeSSE(w http.ResponseWriter, e sseEvent) {
 	if e.Ward != nil {
 		body["ward"] = e.Ward
 	}
+	if e.ExecutionTelemetry != nil {
+		body["execution_telemetry"] = e.ExecutionTelemetry
+	}
+	if e.GoalPlan != nil {
+		body["goal_plan"] = e.GoalPlan
+	}
+	if e.GoalProgress != nil {
+		body["goal_progress"] = e.GoalProgress
+	}
+	if e.EvidenceReview != nil {
+		body["evidence_review"] = e.EvidenceReview
+	}
+	if e.Steering != nil {
+		body["steering"] = e.Steering
+	}
 	data, _ := json.Marshal(body)
 	_, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", e.Kind, data)
 }
@@ -109,12 +129,17 @@ func (s *Server) dbSessionEvents(sessionID, afterID string, limit int) ([]sseEve
 	out := make([]sseEvent, 0, len(storeEvents))
 	for _, e := range storeEvents {
 		var payload struct {
-			Text           string                        `json:"text"`
-			Agent          string                        `json:"agent"`
-			IntentAnalysis *domain.IntentAnalysisPayload `json:"intent_analysis"`
-			Ward           *domain.WardEventPayload      `json:"ward"`
-			Delegation     *domain.DelegationPayload     `json:"delegation"`
-			SessionState   *domain.SessionStatePayload   `json:"session_state"`
+			Text               string                        `json:"text"`
+			Agent              string                        `json:"agent"`
+			IntentAnalysis     *domain.IntentAnalysisPayload `json:"intent_analysis"`
+			Ward               *domain.WardEventPayload      `json:"ward"`
+			Delegation         *domain.DelegationPayload     `json:"delegation"`
+			SessionState       *domain.SessionStatePayload   `json:"session_state"`
+			ExecutionTelemetry *domain.ExecutionTelemetry    `json:"execution_telemetry"`
+			GoalPlan           *domain.GoalPlanEvent         `json:"goal_plan"`
+			GoalProgress       *domain.GoalProgress          `json:"goal_progress"`
+			EvidenceReview     *domain.EvidenceReview        `json:"evidence_review"`
+			Steering           *domain.SteeringEvent         `json:"steering"`
 		}
 		_ = json.Unmarshal([]byte(e.Payload), &payload)
 		kind := e.Kind
@@ -135,7 +160,7 @@ func (s *Server) dbSessionEvents(sessionID, afterID string, limit int) ([]sseEve
 			agent = e.Agent
 		}
 		ts, _ := time.Parse(time.RFC3339Nano, e.CreatedAt)
-		ev := sseEvent{ID: e.ID, SessionID: e.SessionID, Kind: kind, Text: payload.Text, Ward: payload.Ward, Agent: agent, ExecutionID: e.ExecutionID, Delegation: payload.Delegation, SessionState: payload.SessionState, Timestamp: ts}
+		ev := sseEvent{ID: e.ID, SessionID: e.SessionID, Kind: kind, Text: payload.Text, Ward: payload.Ward, Agent: agent, ExecutionID: e.ExecutionID, Delegation: payload.Delegation, SessionState: payload.SessionState, ExecutionTelemetry: payload.ExecutionTelemetry, GoalPlan: payload.GoalPlan, GoalProgress: payload.GoalProgress, EvidenceReview: payload.EvidenceReview, Steering: payload.Steering, Timestamp: ts}
 		if isAnalysisKind(domain.TimelineEventKind(kind)) {
 			ev.Intent = payload.IntentAnalysis
 		}

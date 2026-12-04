@@ -283,3 +283,31 @@ test('create at capacity conflicts with typed guidance', async ({ page }) => {
   await form.getByRole('button', { name: 'Create provider' }).click();
   await expect(form.getByText(/provider list is full/i)).toBeVisible();
 });
+
+test('provider locality is explicit and resets when its endpoint changes', async ({ page }) => {
+  let current = { ...managedProvider, locality: 'unknown' };
+  const patches: Record<string, unknown>[] = [];
+  await page.route('**/api/providers', (route) => route.fulfill({ json: { providers: [current] } }));
+  await page.route('**/api/providers/zai', (route) => {
+    if (route.request().method() !== 'PATCH') return route.fallback();
+    const patch = route.request().postDataJSON() as Record<string, unknown>;
+    patches.push(patch);
+    current = { ...current, ...patch, locality: typeof patch.locality === 'string' ? patch.locality : patch.base_url ? 'unknown' : current.locality } as typeof current;
+    return route.fulfill({ json: current });
+  });
+  const dialog = await openSettings(page);
+  await dialog.getByRole('button', { name: 'Edit', exact: true }).click();
+  let form = dialog.getByRole('form', { name: 'Edit provider' });
+  await form.getByLabel('Default model locality').selectOption('cloud');
+  await form.getByRole('button', { name: 'Save changes' }).click();
+  await expect(form).toHaveCount(0);
+  expect(patches[0].locality).toBe('cloud');
+  await dialog.getByRole('button', { name: 'Edit', exact: true }).click();
+  form = dialog.getByRole('form', { name: 'Edit provider' });
+  await form.getByRole('textbox', { name: 'Base URL' }).fill('http://localhost:11434/v1');
+  await expect(form.getByLabel('Default model locality')).toHaveValue('unknown');
+  await form.getByRole('button', { name: 'Save changes' }).click();
+  await expect(form).toHaveCount(0);
+  expect(patches[1].locality).toBeUndefined();
+  await expect(dialog.getByRole('textbox', { name: 'Default model locality' })).toHaveValue('unknown');
+});

@@ -240,6 +240,177 @@ func (e DelegationHandoffArtifactState) Valid() bool {
 	}
 }
 
+// Defines values for EvidenceReviewStatus.
+const (
+	EvidenceReviewStatusFailed       EvidenceReviewStatus = "failed"
+	EvidenceReviewStatusInsufficient EvidenceReviewStatus = "insufficient"
+	EvidenceReviewStatusStarted      EvidenceReviewStatus = "started"
+	EvidenceReviewStatusSufficient   EvidenceReviewStatus = "sufficient"
+)
+
+// Valid indicates whether the value is a known member of the EvidenceReviewStatus enum.
+func (e EvidenceReviewStatus) Valid() bool {
+	switch e {
+	case EvidenceReviewStatusFailed:
+		return true
+	case EvidenceReviewStatusInsufficient:
+		return true
+	case EvidenceReviewStatusStarted:
+		return true
+	case EvidenceReviewStatusSufficient:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EvidenceReviewUsageStatus.
+const (
+	EvidenceReviewUsageStatusAvailable EvidenceReviewUsageStatus = "available"
+	EvidenceReviewUsageStatusPending   EvidenceReviewUsageStatus = "pending"
+	EvidenceReviewUsageStatusUnknown   EvidenceReviewUsageStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the EvidenceReviewUsageStatus enum.
+func (e EvidenceReviewUsageStatus) Valid() bool {
+	switch e {
+	case EvidenceReviewUsageStatusAvailable:
+		return true
+	case EvidenceReviewUsageStatusPending:
+		return true
+	case EvidenceReviewUsageStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExecutionTelemetryPhase.
+const (
+	ExecutionTelemetryPhaseCancelled ExecutionTelemetryPhase = "cancelled"
+	ExecutionTelemetryPhaseCompleted ExecutionTelemetryPhase = "completed"
+	ExecutionTelemetryPhaseFailed    ExecutionTelemetryPhase = "failed"
+	ExecutionTelemetryPhaseModel     ExecutionTelemetryPhase = "model"
+	ExecutionTelemetryPhasePartial   ExecutionTelemetryPhase = "partial"
+	ExecutionTelemetryPhaseQueued    ExecutionTelemetryPhase = "queued"
+	ExecutionTelemetryPhaseRunning   ExecutionTelemetryPhase = "running"
+	ExecutionTelemetryPhaseTool      ExecutionTelemetryPhase = "tool"
+	ExecutionTelemetryPhaseUnknown   ExecutionTelemetryPhase = "unknown"
+	ExecutionTelemetryPhaseWaiting   ExecutionTelemetryPhase = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the ExecutionTelemetryPhase enum.
+func (e ExecutionTelemetryPhase) Valid() bool {
+	switch e {
+	case ExecutionTelemetryPhaseCancelled:
+		return true
+	case ExecutionTelemetryPhaseCompleted:
+		return true
+	case ExecutionTelemetryPhaseFailed:
+		return true
+	case ExecutionTelemetryPhaseModel:
+		return true
+	case ExecutionTelemetryPhasePartial:
+		return true
+	case ExecutionTelemetryPhaseQueued:
+		return true
+	case ExecutionTelemetryPhaseRunning:
+		return true
+	case ExecutionTelemetryPhaseTool:
+		return true
+	case ExecutionTelemetryPhaseUnknown:
+		return true
+	case ExecutionTelemetryPhaseWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExecutionTelemetryTerminationReason.
+const (
+	ChildDeadlineExceeded     ExecutionTelemetryTerminationReason = "child_deadline_exceeded"
+	DeadlineExceeded          ExecutionTelemetryTerminationReason = "deadline_exceeded"
+	LocalContextOverflow      ExecutionTelemetryTerminationReason = "local_context_overflow"
+	ModelCallLimit            ExecutionTelemetryTerminationReason = "model_call_limit"
+	ModelTimeout              ExecutionTelemetryTerminationReason = "model_timeout"
+	PlanIncomplete            ExecutionTelemetryTerminationReason = "plan_incomplete"
+	RetrievalAttemptLimit     ExecutionTelemetryTerminationReason = "retrieval_attempt_limit"
+	RetrievalDeadlineExceeded ExecutionTelemetryTerminationReason = "retrieval_deadline_exceeded"
+)
+
+// Valid indicates whether the value is a known member of the ExecutionTelemetryTerminationReason enum.
+func (e ExecutionTelemetryTerminationReason) Valid() bool {
+	switch e {
+	case ChildDeadlineExceeded:
+		return true
+	case DeadlineExceeded:
+		return true
+	case LocalContextOverflow:
+		return true
+	case ModelCallLimit:
+		return true
+	case ModelTimeout:
+		return true
+	case PlanIncomplete:
+		return true
+	case RetrievalAttemptLimit:
+		return true
+	case RetrievalDeadlineExceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExecutionTelemetryUsageStatus.
+const (
+	ExecutionTelemetryUsageStatusAvailable ExecutionTelemetryUsageStatus = "available"
+	ExecutionTelemetryUsageStatusPending   ExecutionTelemetryUsageStatus = "pending"
+	ExecutionTelemetryUsageStatusUnknown   ExecutionTelemetryUsageStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the ExecutionTelemetryUsageStatus enum.
+func (e ExecutionTelemetryUsageStatus) Valid() bool {
+	switch e {
+	case ExecutionTelemetryUsageStatusAvailable:
+		return true
+	case ExecutionTelemetryUsageStatusPending:
+		return true
+	case ExecutionTelemetryUsageStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GoalPlanStepStatus.
+const (
+	GoalPlanStepStatusCancelled GoalPlanStepStatus = "cancelled"
+	GoalPlanStepStatusCompleted GoalPlanStepStatus = "completed"
+	GoalPlanStepStatusFailed    GoalPlanStepStatus = "failed"
+	GoalPlanStepStatusPending   GoalPlanStepStatus = "pending"
+	GoalPlanStepStatusRunning   GoalPlanStepStatus = "running"
+)
+
+// Valid indicates whether the value is a known member of the GoalPlanStepStatus enum.
+func (e GoalPlanStepStatus) Valid() bool {
+	switch e {
+	case GoalPlanStepStatusCancelled:
+		return true
+	case GoalPlanStepStatusCompleted:
+		return true
+	case GoalPlanStepStatusFailed:
+		return true
+	case GoalPlanStepStatusPending:
+		return true
+	case GoalPlanStepStatusRunning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthService.
 const (
 	Zbotd HealthService = "zbotd"
@@ -1026,6 +1197,27 @@ func (e OpenAiModelListObject) Valid() bool {
 	}
 }
 
+// Defines values for OriginalResearchIntentAnalysisAvailability.
+const (
+	OriginalResearchIntentAnalysisAvailabilityAmbiguous   OriginalResearchIntentAnalysisAvailability = "ambiguous"
+	OriginalResearchIntentAnalysisAvailabilityAvailable   OriginalResearchIntentAnalysisAvailability = "available"
+	OriginalResearchIntentAnalysisAvailabilityUnavailable OriginalResearchIntentAnalysisAvailability = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the OriginalResearchIntentAnalysisAvailability enum.
+func (e OriginalResearchIntentAnalysisAvailability) Valid() bool {
+	switch e {
+	case OriginalResearchIntentAnalysisAvailabilityAmbiguous:
+		return true
+	case OriginalResearchIntentAnalysisAvailabilityAvailable:
+		return true
+	case OriginalResearchIntentAnalysisAvailabilityUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProviderCredential.
 const (
 	ProviderCredentialEnv     ProviderCredential = "env"
@@ -1065,6 +1257,27 @@ func (e ProviderFailureReason) Valid() bool {
 	case ProviderFailureReasonUnauthorized:
 		return true
 	case ProviderFailureReasonUnreachable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProviderLocality.
+const (
+	ProviderLocalityCloud   ProviderLocality = "cloud"
+	ProviderLocalityLocal   ProviderLocality = "local"
+	ProviderLocalityUnknown ProviderLocality = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the ProviderLocality enum.
+func (e ProviderLocality) Valid() bool {
+	switch e {
+	case ProviderLocalityCloud:
+		return true
+	case ProviderLocalityLocal:
+		return true
+	case ProviderLocalityUnknown:
 		return true
 	default:
 		return false
@@ -1128,6 +1341,27 @@ const (
 func (e ProviderType) Valid() bool {
 	switch e {
 	case OpenaiCompatible:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProvisionalFindingStatus.
+const (
+	ProvisionalFindingStatusConflicting ProvisionalFindingStatus = "conflicting"
+	ProvisionalFindingStatusProvisional ProvisionalFindingStatus = "provisional"
+	ProvisionalFindingStatusUnavailable ProvisionalFindingStatus = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the ProvisionalFindingStatus enum.
+func (e ProvisionalFindingStatus) Valid() bool {
+	switch e {
+	case ProvisionalFindingStatusConflicting:
+		return true
+	case ProvisionalFindingStatusProvisional:
+		return true
+	case ProvisionalFindingStatusUnavailable:
 		return true
 	default:
 		return false
@@ -1353,6 +1587,7 @@ const (
 	SessionStatusCompleted SessionStatus = "completed"
 	SessionStatusCreated   SessionStatus = "created"
 	SessionStatusFailed    SessionStatus = "failed"
+	SessionStatusPartial   SessionStatus = "partial"
 	SessionStatusRunning   SessionStatus = "running"
 	SessionStatusWaiting   SessionStatus = "waiting"
 )
@@ -1367,6 +1602,8 @@ func (e SessionStatus) Valid() bool {
 	case SessionStatusCreated:
 		return true
 	case SessionStatusFailed:
+		return true
+	case SessionStatusPartial:
 		return true
 	case SessionStatusRunning:
 		return true
@@ -1533,6 +1770,69 @@ func (e SkillInstallStatus) Valid() bool {
 	}
 }
 
+// Defines values for SteeringEventStatus.
+const (
+	SteeringEventStatusConfirmed   SteeringEventStatus = "confirmed"
+	SteeringEventStatusDispatched  SteeringEventStatus = "dispatched"
+	SteeringEventStatusQueued      SteeringEventStatus = "queued"
+	SteeringEventStatusUndelivered SteeringEventStatus = "undelivered"
+	SteeringEventStatusUnknown     SteeringEventStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the SteeringEventStatus enum.
+func (e SteeringEventStatus) Valid() bool {
+	switch e {
+	case SteeringEventStatusConfirmed:
+		return true
+	case SteeringEventStatusDispatched:
+		return true
+	case SteeringEventStatusQueued:
+		return true
+	case SteeringEventStatusUndelivered:
+		return true
+	case SteeringEventStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SynthesisCandidateStatus.
+const (
+	SynthesisCandidateStatusFailed  SynthesisCandidateStatus = "failed"
+	SynthesisCandidateStatusPartial SynthesisCandidateStatus = "partial"
+)
+
+// Valid indicates whether the value is a known member of the SynthesisCandidateStatus enum.
+func (e SynthesisCandidateStatus) Valid() bool {
+	switch e {
+	case SynthesisCandidateStatusFailed:
+		return true
+	case SynthesisCandidateStatusPartial:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SynthesisCandidateUnavailableReason.
+const (
+	ContextLimit        SynthesisCandidateUnavailableReason = "context_limit"
+	UnsupportedEncoding SynthesisCandidateUnavailableReason = "unsupported_encoding"
+)
+
+// Valid indicates whether the value is a known member of the SynthesisCandidateUnavailableReason enum.
+func (e SynthesisCandidateUnavailableReason) Valid() bool {
+	switch e {
+	case ContextLimit:
+		return true
+	case UnsupportedEncoding:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TimelineEventKind.
 const (
 	TimelineEventKindAgentStep           TimelineEventKind = "agent_step"
@@ -1545,9 +1845,19 @@ const (
 	TimelineEventKindCompactionTriggered TimelineEventKind = "compaction_triggered"
 	TimelineEventKindDelegation          TimelineEventKind = "delegation"
 	TimelineEventKindDelegationCompleted TimelineEventKind = "delegation_completed"
+	TimelineEventKindDelegationDequeued  TimelineEventKind = "delegation_dequeued"
+	TimelineEventKindDelegationQueued    TimelineEventKind = "delegation_queued"
 	TimelineEventKindDelegationStarted   TimelineEventKind = "delegation_started"
+	TimelineEventKindExecutionTelemetry  TimelineEventKind = "execution_telemetry"
 	TimelineEventKindFollowGranted       TimelineEventKind = "follow_granted"
+	TimelineEventKindGoalProgress        TimelineEventKind = "goal_progress"
 	TimelineEventKindHookDecision        TimelineEventKind = "hook_decision"
+	TimelineEventKindPlanCreated         TimelineEventKind = "plan_created"
+	TimelineEventKindPlanStepCancelled   TimelineEventKind = "plan_step_cancelled"
+	TimelineEventKindPlanStepCompleted   TimelineEventKind = "plan_step_completed"
+	TimelineEventKindPlanStepFailed      TimelineEventKind = "plan_step_failed"
+	TimelineEventKindPlanStepStarted     TimelineEventKind = "plan_step_started"
+	TimelineEventKindPlanUpdated         TimelineEventKind = "plan_updated"
 	TimelineEventKindPostClosed          TimelineEventKind = "post_closed"
 	TimelineEventKindPostCreated         TimelineEventKind = "post_created"
 	TimelineEventKindPostPinned          TimelineEventKind = "post_pinned"
@@ -1581,11 +1891,31 @@ func (e TimelineEventKind) Valid() bool {
 		return true
 	case TimelineEventKindDelegationCompleted:
 		return true
+	case TimelineEventKindDelegationDequeued:
+		return true
+	case TimelineEventKindDelegationQueued:
+		return true
 	case TimelineEventKindDelegationStarted:
+		return true
+	case TimelineEventKindExecutionTelemetry:
 		return true
 	case TimelineEventKindFollowGranted:
 		return true
+	case TimelineEventKindGoalProgress:
+		return true
 	case TimelineEventKindHookDecision:
+		return true
+	case TimelineEventKindPlanCreated:
+		return true
+	case TimelineEventKindPlanStepCancelled:
+		return true
+	case TimelineEventKindPlanStepCompleted:
+		return true
+	case TimelineEventKindPlanStepFailed:
+		return true
+	case TimelineEventKindPlanStepStarted:
+		return true
+	case TimelineEventKindPlanUpdated:
 		return true
 	case TimelineEventKindPostClosed:
 		return true
@@ -1701,6 +2031,45 @@ func (e UiPreferencesLayoutRightTab) Valid() bool {
 	case UiPreferencesLayoutRightTabLessThannil:
 		return true
 	case UiPreferencesLayoutRightTabWork:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UnresolvedRequirementStatus.
+const (
+	UnresolvedRequirementStatusCancelled        UnresolvedRequirementStatus = "cancelled"
+	UnresolvedRequirementStatusConflicting      UnresolvedRequirementStatus = "conflicting"
+	UnresolvedRequirementStatusEvidenceAttached UnresolvedRequirementStatus = "evidence_attached"
+	UnresolvedRequirementStatusFailed           UnresolvedRequirementStatus = "failed"
+	UnresolvedRequirementStatusMissing          UnresolvedRequirementStatus = "missing"
+	UnresolvedRequirementStatusPending          UnresolvedRequirementStatus = "pending"
+	UnresolvedRequirementStatusRunning          UnresolvedRequirementStatus = "running"
+	UnresolvedRequirementStatusUnavailable      UnresolvedRequirementStatus = "unavailable"
+	UnresolvedRequirementStatusUnverified       UnresolvedRequirementStatus = "unverified"
+)
+
+// Valid indicates whether the value is a known member of the UnresolvedRequirementStatus enum.
+func (e UnresolvedRequirementStatus) Valid() bool {
+	switch e {
+	case UnresolvedRequirementStatusCancelled:
+		return true
+	case UnresolvedRequirementStatusConflicting:
+		return true
+	case UnresolvedRequirementStatusEvidenceAttached:
+		return true
+	case UnresolvedRequirementStatusFailed:
+		return true
+	case UnresolvedRequirementStatusMissing:
+		return true
+	case UnresolvedRequirementStatusPending:
+		return true
+	case UnresolvedRequirementStatusRunning:
+		return true
+	case UnresolvedRequirementStatusUnavailable:
+		return true
+	case UnresolvedRequirementStatusUnverified:
 		return true
 	default:
 		return false
@@ -2136,9 +2505,14 @@ type DelegationHandoff struct {
 	Advisory  *string                     `json:"advisory,omitempty"`
 	Artifacts []DelegationHandoffArtifact `json:"artifacts"`
 
+	// FinishReason Provider-reported reason for the final model response, when available.
+	FinishReason *string `json:"finish_reason,omitempty"`
+
 	// Model Observed provider/model identifier, or null if no model was observed.
-	Model     *string                 `json:"model"`
-	NextSteps []DelegationHandoffStep `json:"next_steps"`
+	Model       *string                 `json:"model"`
+	ModelReason *string                 `json:"model_reason,omitempty"`
+	ModelSource *string                 `json:"model_source,omitempty"`
+	NextSteps   []DelegationHandoffStep `json:"next_steps"`
 
 	// OmittedDetail True if optional detail was dropped to keep the record bounded.
 	OmittedDetail *bool `json:"omitted_detail,omitempty"`
@@ -2146,7 +2520,10 @@ type DelegationHandoff struct {
 	// Outcome SUCCEEDED means the execution met its configured tool-use check, not that all claims are verified.
 	Outcome  DelegationHandoffOutcome  `json:"outcome"`
 	Response DelegationHandoffResponse `json:"response"`
-	Status   DelegationHandoffStatus   `json:"status"`
+
+	// SharedFeedRefs References to this child's posts already promoted to the session's shared feed. Read the feed under its normal authorization rules.
+	SharedFeedRefs *[]Id                   `json:"shared_feed_refs,omitempty"`
+	Status         DelegationHandoffStatus `json:"status"`
 }
 
 // DelegationHandoffOutcome SUCCEEDED means the execution met its configured tool-use check, not that all claims are verified.
@@ -2171,7 +2548,7 @@ type DelegationHandoffArtifactState string
 
 // DelegationHandoffResponse defines model for DelegationHandoffResponse.
 type DelegationHandoffResponse struct {
-	// Ref Opaque local delegation result ID for the existing bounded range reader. Not a filesystem path.
+	// Ref Opaque ID of the locally retained delegation result. Detail retrieval is unavailable until source authorization can be verified; this is not a filesystem path.
 	Ref     *Id    `json:"ref,omitempty"`
 	Summary string `json:"summary"`
 }
@@ -2185,6 +2562,8 @@ type DelegationHandoffStep struct {
 
 // DelegationPayload A delegation's lifecycle. `delegation_started` carries the agent, task and execution; `delegation_completed` adds the child's token usage, duration, terminal status and approved handoff when available.
 type DelegationPayload struct {
+	// CallId Provider tool-call occurrence ID, shared by queued, started and completed events when available.
+	CallId         *string `json:"call_id,omitempty"`
 	ChildAgent     string  `json:"child_agent"`
 	ChildSessionId *string `json:"child_session_id,omitempty"`
 	DurationMs     *int    `json:"duration_ms,omitempty"`
@@ -2243,9 +2622,126 @@ type Error struct {
 	SessionId *Id    `json:"session_id,omitempty"`
 }
 
+// EvidenceReview A bounded independent relevance assessment, not factual verification.
+type EvidenceReview struct {
+	DurationMs  *int                      `json:"duration_ms,omitempty"`
+	Model       *string                   `json:"model,omitempty"`
+	Status      EvidenceReviewStatus      `json:"status"`
+	TokensIn    *int                      `json:"tokens_in,omitempty"`
+	TokensOut   *int                      `json:"tokens_out,omitempty"`
+	UsageStatus EvidenceReviewUsageStatus `json:"usage_status"`
+}
+
+// EvidenceReviewStatus defines model for EvidenceReview.Status.
+type EvidenceReviewStatus string
+
+// EvidenceReviewUsageStatus defines model for EvidenceReview.UsageStatus.
+type EvidenceReviewUsageStatus string
+
+// ExecutionPhaseDurations Accumulated completed phase durations for this execution only.
+type ExecutionPhaseDurations struct {
+	Model   *int `json:"model,omitempty"`
+	Queued  *int `json:"queued,omitempty"`
+	Running *int `json:"running,omitempty"`
+	Tool    *int `json:"tool,omitempty"`
+
+	// Waiting Time the model request spent past the slow-work observation threshold while still silent.
+	Waiting *int `json:"waiting,omitempty"`
+}
+
+// ExecutionTelemetry An execution's latest observed phase and completed-call usage. Missing values are unknown, not zero; durations are per execution and must not be summed to calculate overlapping wall time.
+type ExecutionTelemetry struct {
+	BudgetMs          *int      `json:"budget_ms,omitempty"`
+	BudgetRemainingMs *int      `json:"budget_remaining_ms,omitempty"`
+	ElapsedMs         *int      `json:"elapsed_ms,omitempty"`
+	Model             *string   `json:"model,omitempty"`
+	ModelReason       *string   `json:"model_reason,omitempty"`
+	ModelSource       *string   `json:"model_source,omitempty"`
+	ObservedAt        time.Time `json:"observed_at"`
+
+	// Phase waiting means a model request exceeded the configured slow-work observation threshold and is still in flight; it is an observation, not a failure, and the request is never ended for being slow.
+	Phase ExecutionTelemetryPhase `json:"phase"`
+
+	// PhaseDurationsMs Accumulated completed phase durations for this execution only.
+	PhaseDurationsMs *ExecutionPhaseDurations `json:"phase_durations_ms,omitempty"`
+	PhaseElapsedMs   *int                     `json:"phase_elapsed_ms,omitempty"`
+	PhaseStartedAt   *time.Time               `json:"phase_started_at,omitempty"`
+
+	// TerminationReason A limit left the execution failed or partially complete.
+	TerminationReason *ExecutionTelemetryTerminationReason `json:"termination_reason,omitempty"`
+	TokensIn          *int                                 `json:"tokens_in,omitempty"`
+	TokensOut         *int                                 `json:"tokens_out,omitempty"`
+	UsageStatus       ExecutionTelemetryUsageStatus        `json:"usage_status"`
+}
+
+// ExecutionTelemetryPhase waiting means a model request exceeded the configured slow-work observation threshold and is still in flight; it is an observation, not a failure, and the request is never ended for being slow.
+type ExecutionTelemetryPhase string
+
+// ExecutionTelemetryTerminationReason A limit left the execution failed or partially complete.
+type ExecutionTelemetryTerminationReason string
+
+// ExecutionTelemetryUsageStatus defines model for ExecutionTelemetry.UsageStatus.
+type ExecutionTelemetryUsageStatus string
+
+// GoalExecutionBudget Optional run-specific limits. Goal, child and model time limits apply only when explicitly supplied for the run; retrieval limits may use daemon configuration. Child and retrieval deadlines cannot extend a parent deadline.
+type GoalExecutionBudget struct {
+	ChildTimeoutMs *int `json:"child_timeout_ms,omitempty"`
+	GoalTimeoutMs  *int `json:"goal_timeout_ms,omitempty"`
+	MaxModelCalls  *int `json:"max_model_calls,omitempty"`
+
+	// ModelTimeoutMs Maximum time for one model step, including any safe pre-dispatch fallback; cannot extend the enclosing run deadline.
+	ModelTimeoutMs           *int `json:"model_timeout_ms,omitempty"`
+	RetrievalAttemptsPerHost *int `json:"retrieval_attempts_per_host,omitempty"`
+	RetrievalTimeoutMs       *int `json:"retrieval_timeout_ms,omitempty"`
+}
+
+// GoalPlan The single attributed, revisioned plan for one goal execution.
+type GoalPlan struct {
+	ExecutionId Id             `json:"execution_id"`
+	Revision    int            `json:"revision"`
+	Steps       []GoalPlanStep `json:"steps"`
+}
+
+// GoalPlanEvent Plan snapshot and, for step events, the step that changed.
+type GoalPlanEvent struct {
+	// Plan The single attributed, revisioned plan for one goal execution.
+	Plan   GoalPlan `json:"plan"`
+	StepId *Id      `json:"step_id,omitempty"`
+}
+
+// GoalPlanStep A bounded goal step with explicit dependencies and acceptance criteria.
+type GoalPlanStep struct {
+	AcceptanceCriteria []string           `json:"acceptance_criteria"`
+	Agent              *string            `json:"agent,omitempty"`
+	DependsOn          []Id               `json:"depends_on"`
+	ExecutionId        *Id                `json:"execution_id,omitempty"`
+	Id                 Id                 `json:"id"`
+	Status             GoalPlanStepStatus `json:"status"`
+	Task               string             `json:"task"`
+}
+
+// GoalPlanStepStatus defines model for GoalPlanStep.Status.
+type GoalPlanStepStatus string
+
+// GoalProgress Attributed provisional work; it does not establish factual verification.
+type GoalProgress struct {
+	// AttemptId Durable goal turn whose progress this snapshot describes, when available.
+	AttemptId   *Id                  `json:"attempt_id,omitempty"`
+	ExecutionId Id                   `json:"execution_id"`
+	Findings    []ProvisionalFinding `json:"findings"`
+	Revision    int                  `json:"revision"`
+
+	// Truncated Older findings or requirements were omitted from this bounded view.
+	Truncated  *bool                   `json:"truncated,omitempty"`
+	Unresolved []UnresolvedRequirement `json:"unresolved"`
+}
+
 // GoalRequest defines model for GoalRequest.
 type GoalRequest struct {
 	Agent *string `json:"agent,omitempty"`
+
+	// Budget Optional run-specific limits. Goal, child and model time limits apply only when explicitly supplied for the run; retrieval limits may use daemon configuration. Child and retrieval deadlines cannot extend a parent deadline.
+	Budget *GoalExecutionBudget `json:"budget,omitempty"`
 
 	// Context Prior conversation messages carried into the run (mirrors domain GoalRequest.Context).
 	Context *[]Message `json:"context,omitempty"`
@@ -2341,8 +2837,11 @@ type IntentAnalysisPayload struct {
 	Mode *string `json:"mode,omitempty"`
 
 	// Model The resolved analysis model as `provider/model`.
-	Model         *string `json:"model,omitempty"`
-	PrimaryIntent *string `json:"primary_intent,omitempty"`
+	Model *string `json:"model,omitempty"`
+
+	// ModelProposals Bounded analyst suggestions; not model selections or authorization.
+	ModelProposals *[]IntentModelProposal `json:"model_proposals,omitempty"`
+	PrimaryIntent  *string                `json:"primary_intent,omitempty"`
 
 	// Reason Why the analysis was bypassed or failed; absent for a successful analysis.
 	Reason *string `json:"reason,omitempty"`
@@ -2446,6 +2945,14 @@ type IntentAnalysisTestResultStatus string
 
 // IntentAnalysisTestResultWindowSource defines model for IntentAnalysisTestResult.WindowSource.
 type IntentAnalysisTestResultWindowSource string
+
+// IntentModelProposal Analyst suggestion only; the host must validate it before routing.
+type IntentModelProposal struct {
+	Agent  string  `json:"agent"`
+	Model  string  `json:"model"`
+	Reason string  `json:"reason"`
+	StepId *string `json:"step_id,omitempty"`
+}
 
 // KnowledgeType defines model for KnowledgeType.
 type KnowledgeType struct {
@@ -2901,6 +3408,21 @@ type OpenAiModelList struct {
 // OpenAiModelListObject defines model for OpenAiModelList.Object.
 type OpenAiModelListObject string
 
+// OriginalResearchIntent defines model for OriginalResearchIntent.
+type OriginalResearchIntent struct {
+	// Analysis One pre-execution intent analysis outcome for a root goal run — started (the call is in flight), analyzed (with the contract summary and its cost), bypassed (trivial goal or disabled), or failed (non-fatal; the run proceeds).
+	Analysis             *IntentAnalysisPayload                     `json:"analysis,omitempty"`
+	AnalysisAvailability OriginalResearchIntentAnalysisAvailability `json:"analysis_availability"`
+	AnalysisEventId      *Id                                        `json:"analysis_event_id,omitempty"`
+	AnalysisExecutionId  *Id                                        `json:"analysis_execution_id,omitempty"`
+
+	// Goal The original user goal, retained independently of follow-up runs.
+	Goal string `json:"goal"`
+}
+
+// OriginalResearchIntentAnalysisAvailability defines model for OriginalResearchIntent.AnalysisAvailability.
+type OriginalResearchIntentAnalysisAvailability string
+
 // Provider defines model for Provider.
 type Provider struct {
 	// ApiKeyEnv Environment variable NAME the daemon reads the credential from at request time. Absent when the provider needs no credential or uses the keyring.
@@ -2917,7 +3439,10 @@ type Provider struct {
 
 	// CredentialStatus Credential resolution state. `ready` — resolvable now; `missing` — referenced but unset or absent; `unavailable` — the keyring cannot be reached; `unset` — no credential reference.
 	CredentialStatus CredentialStatus `json:"credential_status"`
-	Name             Id               `json:"name"`
+
+	// Locality Operator-declared default locality for models whose locality cannot be discovered. Known per-model metadata takes precedence.
+	Locality *ProviderLocality `json:"locality,omitempty"`
+	Name     Id                `json:"name"`
 
 	// Origin Where the provider is declared. `file` entries live in `config/providers/` and are daemon-managed (editable); `config` entries live in the user-owned `config.yaml` (read-only via API).
 	Origin ProviderOrigin `json:"origin"`
@@ -2935,6 +3460,9 @@ type ProviderCreate struct {
 
 	// Credential Explicit credential intent. `none` clears; `env` requires `env_name`; `keyring` requires a one-shot `key` on create (stored in the platform keyring, never echoed) — on edit an absent `key` retains the stored key.
 	Credential *CredentialInput `json:"credential,omitempty"`
+
+	// Locality Operator-declared default locality for models whose locality cannot be discovered. Known per-model metadata takes precedence.
+	Locality *ProviderLocality `json:"locality,omitempty"`
 
 	// Name Daemon-managed name; becomes the file stem.
 	Name string `json:"name"`
@@ -2959,6 +3487,9 @@ type ProviderFailureReason string
 type ProviderList struct {
 	Providers []Provider `json:"providers"`
 }
+
+// ProviderLocality Operator-declared default locality for models whose locality cannot be discovered. Known per-model metadata takes precedence.
+type ProviderLocality string
 
 // ProviderMutationErrorCode Why a provider create, edit or delete failed — typed so every
 // generated client names the failure; no client keeps its own list
@@ -2986,8 +3517,23 @@ type ProviderUpdate struct {
 
 	// Credential Explicit credential intent. `none` clears; `env` requires `env_name`; `keyring` requires a one-shot `key` on create (stored in the platform keyring, never echoed) — on edit an absent `key` retains the stored key.
 	Credential *CredentialInput `json:"credential,omitempty"`
-	Name       *string          `json:"name,omitempty"`
+
+	// Locality Operator-declared default locality for models whose locality cannot be discovered. Known per-model metadata takes precedence.
+	Locality *ProviderLocality `json:"locality,omitempty"`
+	Name     *string           `json:"name,omitempty"`
 }
+
+// ProvisionalFinding defines model for ProvisionalFinding.
+type ProvisionalFinding struct {
+	Agent       string                   `json:"agent"`
+	ExecutionId Id                       `json:"execution_id"`
+	Ref         *Id                      `json:"ref,omitempty"`
+	Status      ProvisionalFindingStatus `json:"status"`
+	Summary     string                   `json:"summary"`
+}
+
+// ProvisionalFindingStatus defines model for ProvisionalFinding.Status.
+type ProvisionalFindingStatus string
 
 // RecallHit defines model for RecallHit.
 type RecallHit struct {
@@ -3177,8 +3723,11 @@ type SessionExecution struct {
 	Role       SessionExecutionRole `json:"role"`
 	StartedAt  time.Time            `json:"started_at"`
 	Status     string               `json:"status"`
-	TokensIn   int                  `json:"tokens_in"`
-	TokensOut  int                  `json:"tokens_out"`
+
+	// Telemetry An execution's latest observed phase and completed-call usage. Missing values are unknown, not zero; durations are per execution and must not be summed to calculate overlapping wall time.
+	Telemetry *ExecutionTelemetry `json:"telemetry,omitempty"`
+	TokensIn  int                 `json:"tokens_in"`
+	TokensOut int                 `json:"tokens_out"`
 }
 
 // SessionExecutionRole defines model for SessionExecution.Role.
@@ -3198,12 +3747,20 @@ type SessionState struct {
 	// Executions The session's execution rows (root, the intent analyst, every delegated child) with their token usage — the run's cost, readable without a new endpoint.
 	Executions *[]SessionExecution `json:"executions,omitempty"`
 
+	// GoalPlan The single attributed, revisioned plan for one goal execution.
+	GoalPlan *GoalPlan `json:"goal_plan,omitempty"`
+
+	// GoalProgress Attributed provisional work; it does not establish factual verification.
+	GoalProgress *GoalProgress `json:"goal_progress,omitempty"`
+
 	// IntentAnalysis One pre-execution intent analysis outcome for a root goal run — started (the call is in flight), analyzed (with the contract summary and its cost), bypassed (trivial goal or disabled), or failed (non-fatal; the run proceeds).
 	IntentAnalysis *IntentAnalysisPayload `json:"intent_analysis,omitempty"`
 
 	// IntentAnalysisEvent The terminal analysis event the state's `intent_analysis` came from — its durable identity, so a client orders decisions by identity rather than by arrival time.
-	IntentAnalysisEvent *IntentAnalysisEvent `json:"intent_analysis_event,omitempty"`
-	Session             Session              `json:"session"`
+	IntentAnalysisEvent    *IntentAnalysisEvent    `json:"intent_analysis_event,omitempty"`
+	OriginalResearchIntent *OriginalResearchIntent `json:"original_research_intent,omitempty"`
+	Session                Session                 `json:"session"`
+	SynthesisCandidate     *SynthesisCandidate     `json:"synthesis_candidate,omitempty"`
 }
 
 // SessionStatePayload Metadata for a session-state mutation (`post_created`, `follow_granted`, `post_reposted`, `post_pinned`, `post_closed`). `post_id` names the post (for `follow_granted`, the recipient execution); `feed` is `shared`, `orchestrator`, or an execution ID; `actor` is the acting execution or `orchestrator`; `ref` is the cited post on a repost or the superseding post on a close. Bodies never travel in events.
@@ -3416,10 +3973,50 @@ type SteerResult struct {
 	Queued int `json:"queued"`
 }
 
+// SteeringEvent One user steering submission. The ID correlates lifecycle events; queued means accepted but does not claim model delivery. Text is present on the queued event so an undelivered instruction is recoverable.
+type SteeringEvent struct {
+	// Status dispatched means the exact instruction was included in a request handed to the model; no response has been observed yet. confirmed means a successful non-streaming response or the first real stream chunk was observed for a request containing the exact instruction; it does not prove that the model followed it. unknown includes ambiguous provider failures. undelivered means the instruction remained queued when the run ended, or preparation failed before model invocation. Events recorded before confirmed existed carry dispatched only after a response was observed, so a dispatched event with no later outcome in an ended run is a delivered instruction.
+	Status       SteeringEventStatus `json:"status"`
+	SubmissionId Id                  `json:"submission_id"`
+	Text         *string             `json:"text,omitempty"`
+}
+
+// SteeringEventStatus dispatched means the exact instruction was included in a request handed to the model; no response has been observed yet. confirmed means a successful non-streaming response or the first real stream chunk was observed for a request containing the exact instruction; it does not prove that the model followed it. unknown includes ambiguous provider failures. undelivered means the instruction remained queued when the run ended, or preparation failed before model invocation. Events recorded before confirmed existed carry dispatched only after a response was observed, so a dispatched event with no later outcome in an ended run is a delivered instruction.
+type SteeringEventStatus string
+
 // Subgraph defines model for Subgraph.
 type Subgraph struct {
 	Entities      []Entity       `json:"entities"`
 	Relationships []Relationship `json:"relationships"`
+}
+
+// SynthesisCandidate defines model for SynthesisCandidate.
+type SynthesisCandidate struct {
+	AttemptId   Id                       `json:"attempt_id"`
+	ExecutionId Id                       `json:"execution_id"`
+	Status      SynthesisCandidateStatus `json:"status"`
+
+	// UnavailableReason The saved instructions or evidence cannot be reconstructed exactly within safe limits.
+	UnavailableReason *SynthesisCandidateUnavailableReason `json:"unavailable_reason,omitempty"`
+}
+
+// SynthesisCandidateStatus defines model for SynthesisCandidate.Status.
+type SynthesisCandidateStatus string
+
+// SynthesisCandidateUnavailableReason The saved instructions or evidence cannot be reconstructed exactly within safe limits.
+type SynthesisCandidateUnavailableReason string
+
+// SynthesisRetryRequest defines model for SynthesisRetryRequest.
+type SynthesisRetryRequest struct {
+	// Model Optional provider/model override; otherwise the original model is used.
+	Model           *string `json:"model,omitempty"`
+	SourceAttemptId Id      `json:"source_attempt_id"`
+}
+
+// SynthesisRetryStarted defines model for SynthesisRetryStarted.
+type SynthesisRetryStarted struct {
+	ExecutionId     Id `json:"execution_id"`
+	SourceAttemptId Id `json:"source_attempt_id"`
 }
 
 // TimelineEvent defines model for TimelineEvent.
@@ -3432,10 +4029,22 @@ type TimelineEvent struct {
 	Compaction       *CompactionStats         `json:"compaction,omitempty"`
 
 	// Delegation A delegation's lifecycle. `delegation_started` carries the agent, task and execution; `delegation_completed` adds the child's token usage, duration, terminal status and approved handoff when available.
-	Delegation  *DelegationPayload `json:"delegation,omitempty"`
-	ExecutionId *Id                `json:"execution_id,omitempty"`
-	Hook        *HookDecision      `json:"hook,omitempty"`
-	Id          Id                 `json:"id"`
+	Delegation *DelegationPayload `json:"delegation,omitempty"`
+
+	// EvidenceReview A bounded independent relevance assessment, not factual verification.
+	EvidenceReview *EvidenceReview `json:"evidence_review,omitempty"`
+	ExecutionId    *Id             `json:"execution_id,omitempty"`
+
+	// ExecutionTelemetry An execution's latest observed phase and completed-call usage. Missing values are unknown, not zero; durations are per execution and must not be summed to calculate overlapping wall time.
+	ExecutionTelemetry *ExecutionTelemetry `json:"execution_telemetry,omitempty"`
+
+	// GoalPlan Plan snapshot and, for step events, the step that changed.
+	GoalPlan *GoalPlanEvent `json:"goal_plan,omitempty"`
+
+	// GoalProgress Attributed provisional work; it does not establish factual verification.
+	GoalProgress *GoalProgress `json:"goal_progress,omitempty"`
+	Hook         *HookDecision `json:"hook,omitempty"`
+	Id           Id            `json:"id"`
 
 	// IntentAnalysis Carries the analysis payload for the four `analysis_*` kinds (the property keeps its name for the session-state and card consumers).
 	IntentAnalysis *IntentAnalysisPayload `json:"intent_analysis,omitempty"`
@@ -3447,9 +4056,12 @@ type TimelineEvent struct {
 
 	// SessionState Carries the metadata for the five post_* and follow_granted kinds. Never a post body: a private feed's content is readable only through the feed's visibility rules.
 	SessionState *SessionStatePayload `json:"session_state,omitempty"`
-	Text         *string              `json:"text,omitempty"`
-	Timestamp    time.Time            `json:"timestamp"`
-	ToolCall     *ToolCallPayload     `json:"tool_call,omitempty"`
+
+	// Steering One user steering submission. The ID correlates lifecycle events; queued means accepted but does not claim model delivery. Text is present on the queued event so an undelivered instruction is recoverable.
+	Steering  *SteeringEvent   `json:"steering,omitempty"`
+	Text      *string          `json:"text,omitempty"`
+	Timestamp time.Time        `json:"timestamp"`
+	ToolCall  *ToolCallPayload `json:"tool_call,omitempty"`
 
 	// Ward A ward hosting transition on a session — `ward_entered` (enter
 	// or switch into an existing ward) or `ward_created` (a new ward
@@ -3523,6 +4135,19 @@ type UiPreferencesLayoutRightMode string
 
 // UiPreferencesLayoutRightTab defines model for UiPreferences.Layout.RightTab.
 type UiPreferencesLayoutRightTab string
+
+// UnresolvedRequirement defines model for UnresolvedRequirement.
+type UnresolvedRequirement struct {
+	Criterion string `json:"criterion"`
+
+	// EvidenceRefs Approved source result IDs with exact excerpts checked by the host; this does not verify the factual claim.
+	EvidenceRefs *[]Id                       `json:"evidence_refs,omitempty"`
+	Status       UnresolvedRequirementStatus `json:"status"`
+	StepId       string                      `json:"step_id"`
+}
+
+// UnresolvedRequirementStatus defines model for UnresolvedRequirement.Status.
+type UnresolvedRequirementStatus string
 
 // UserInput defines model for UserInput.
 type UserInput struct {
@@ -3914,6 +4539,9 @@ type ResumeSessionJSONRequestBody = UserInput
 // SteerSessionJSONRequestBody defines body for SteerSession for application/json ContentType.
 type SteerSessionJSONRequestBody = UserInput
 
+// RetrySynthesisJSONRequestBody defines body for RetrySynthesis for application/json ContentType.
+type RetrySynthesisJSONRequestBody = SynthesisRetryRequest
+
 // CreateSkillJSONRequestBody defines body for CreateSkill for application/json ContentType.
 type CreateSkillJSONRequestBody = SkillCreate
 
@@ -4149,6 +4777,9 @@ type ServerInterface interface {
 	// SteerSession Send a message into a session's active run
 	// (POST /api/sessions/{sessionId}/steer)
 	SteerSession(w http.ResponseWriter, r *http.Request, sessionId SessionId)
+	// RetrySynthesis Start a tool-free synthesis attempt from approved saved evidence
+	// (POST /api/sessions/{sessionId}/synthesis-retries)
+	RetrySynthesis(w http.ResponseWriter, r *http.Request, sessionId SessionId)
 	// ListSkills List registered skills
 	// (GET /api/skills)
 	ListSkills(w http.ResponseWriter, r *http.Request)
@@ -4188,6 +4819,9 @@ type ServerInterface interface {
 	// ListWards List vault wards
 	// (GET /api/wards)
 	ListWards(w http.ResponseWriter, r *http.Request)
+	// DeleteWard Permanently delete a ward and its sessions
+	// (DELETE /api/wards/{name})
+	DeleteWard(w http.ResponseWriter, r *http.Request, name string)
 	// GetWard Read one ward (layout tree + lint findings)
 	// (GET /api/wards/{name})
 	GetWard(w http.ResponseWriter, r *http.Request, name string)
@@ -4503,6 +5137,12 @@ func (_ Unimplemented) SteerSession(w http.ResponseWriter, r *http.Request, sess
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// RetrySynthesis Start a tool-free synthesis attempt from approved saved evidence
+// (POST /api/sessions/{sessionId}/synthesis-retries)
+func (_ Unimplemented) RetrySynthesis(w http.ResponseWriter, r *http.Request, sessionId SessionId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListSkills List registered skills
 // (GET /api/skills)
 func (_ Unimplemented) ListSkills(w http.ResponseWriter, r *http.Request) {
@@ -4578,6 +5218,12 @@ func (_ Unimplemented) PutUiPreferences(w http.ResponseWriter, r *http.Request) 
 // ListWards List vault wards
 // (GET /api/wards)
 func (_ Unimplemented) ListWards(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteWard Permanently delete a ward and its sessions
+// (DELETE /api/wards/{name})
+func (_ Unimplemented) DeleteWard(w http.ResponseWriter, r *http.Request, name string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -5974,6 +6620,32 @@ func (siw *ServerInterfaceWrapper) SteerSession(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// RetrySynthesis operation middleware
+func (siw *ServerInterfaceWrapper) RetrySynthesis(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sessionId" -------------
+	var sessionId SessionId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", chi.URLParam(r, "sessionId"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RetrySynthesis(w, r, sessionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListSkills operation middleware
 func (siw *ServerInterfaceWrapper) ListSkills(w http.ResponseWriter, r *http.Request) {
 
@@ -6202,6 +6874,32 @@ func (siw *ServerInterfaceWrapper) ListWards(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListWards(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteWard operation middleware
+func (siw *ServerInterfaceWrapper) DeleteWard(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteWard(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6488,6 +7186,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/api/wards", wrapper.ListWards)
 	})
 	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/wards/{name}", wrapper.DeleteWard)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/wards/{name}", wrapper.GetWard)
 	})
 	r.Group(func(r chi.Router) {
@@ -6588,6 +7289,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/sessions/{sessionId}/steer", wrapper.SteerSession)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/sessions/{sessionId}/synthesis-retries", wrapper.RetrySynthesis)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/sessions/{sessionId}/resume", wrapper.ResumeSession)

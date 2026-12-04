@@ -20,6 +20,9 @@ in the dependency graph (nothing here imports registry/eventbus/engine).
   valid in this file (files under `config/providers/` are the managed
   source; see internal/providers). Invalid entries fail startup naming
   the file and entry.
+  Optional `locality` needs `locality_endpoint`, the SHA-256 hex digest of
+  type, a NUL byte, and the exact base URL; an absent or stale binding is
+  treated as unknown. Managed providers can instead be configured in Settings.
 - `server.address` must be host:port. Loopback is the default and
   recommended bind (the daemon is unauthenticated); a wildcard (0.0.0.0/::)
   or LAN address is an explicit operator choice that exposes the
@@ -43,6 +46,15 @@ in the dependency graph (nothing here imports registry/eventbus/engine).
   (`seedassets/agents_v1/`) — edited copies are never touched.
 - `delegation.max_depth` (config, default 1) is the operator's hold on
   nested delegation; the daemon applies it with `SetDepthCap`.
+- `delegation.max_parallel_children` bounds concurrent siblings per parent
+  (default 3, range 1–16); 1 restores sequential delegation.
+- `execution` sets goal, child and retrieval deadlines in milliseconds,
+  the per-goal per-host retrieval attempt cap, and an optional model-call
+  cap. Absent or zero values use defaults: 3,600,000 ms per goal,
+  900,000 ms per child, 30,000 ms per retrieval and 10 host attempts;
+  zero model calls means the engine's existing step cap. Request-level
+  positive overrides take precedence, while child deadlines cannot extend
+  the goal deadline.
 - The intent analyst (intent-analyst-agent S1) seeds from
   `seedassets/system-agents/` into `~/.zbot/agents/intent-analyst.md`
   under its OWN marker (`.intent-analyst-seeded`, `seedIntentAnalyst`
@@ -52,7 +64,7 @@ in the dependency graph (nothing here imports registry/eventbus/engine).
 
 - The context budget knobs live in `context_budget.go` (engine-adk-spine
   slice 1): `skills.injection` (`progressive` default | `bodies`),
-  `compaction.tool_result_cap` (bytes, default 12 KB), and
+  `compaction.tool_result_cap` (legacy setting, still parsed; the daemon does not apply it under exact-evidence policy), and
   `compaction.summarizer` (optional provider/model; empty = the run's own
   model). Absent keys default; unknown values fail loudly. The builder
   seed carries `reasoning_effort: low` and upgrades once per home from

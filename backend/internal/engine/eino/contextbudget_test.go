@@ -1,7 +1,7 @@
 package eino
 
 // The context-budget middlewares (engine-adk-spine slice 1): tool-result
-// caps with a ranged re-read, skills on demand scoped to the analysis,
+// exact tool evidence, skills on demand scoped to the analysis,
 // in-run summarization on the timeline, and the reasoning effort riding
 // every call. Fakes throughout — no live provider.
 
@@ -9,7 +9,6 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -37,6 +36,8 @@ func newBudgetAdapter(t *testing.T, newModel func(modelID string) chatGenerator,
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	a := New(fakeProviderStore{}, db, eventbus.New(), tools.BuiltinProvider{}, snapFn)
+	a.SetResolvedCloudModel(func(providers.Provider, string) bool { return true })
+	installTestRestrictedAdmission(a)
 	a.newModel = func(_ context.Context, _ providers.Provider, _, modelID string) (chatGenerator, error) {
 		return newModel(modelID), nil
 	}
@@ -84,62 +85,64 @@ func lastToolResult(msgs []*schema.Message) *schema.Message {
 	return nil
 }
 
-var savedToPattern = regexp.MustCompile(`saved to: (\S+)`)
-
-// TestADKToolResultCapOffloadsAndRereads: a 30 KB single-line dump (the
-// solar run's shape) is capped to a head + tail preview with a pointer;
-// the model re-reads a BYTE range with karta_read_file — the exact
-// original bytes; the durable row keeps the whole dump; the offload goes
-// away with the run.
-func TestADKToolResultCapOffloadsAndRereads(t *testing.T) {
+// Tool evidence remains exact even when the old reduction cap is configured.
+// The request budget guard, not a preview or an offload pointer, decides
+// whether the complete model request fits.
+func TestADKToolResultCapPreservesEvidence(t *testing.T) {
 	t.Parallel()
-	const dump = "0123456789"
-	big := namedTool{name: "big", out: strings.Repeat(dump, 3000)} // 30,000 bytes, ONE line
+	original := strings.Repeat("0123456789", 3000)
+	big := namedTool{name: "big", out: original}
 	gen := &stepGen{}
-	var savedTo string
 	gen.next = func(call int, msgs []*schema.Message) *schema.Message {
-		switch call {
-		case 0:
+		if call == 0 {
 			return toolCallMsg("big", `{}`)
-		case 1:
-			res := lastToolResult(msgs)
-			if res == nil || !strings.Contains(res.Content, "<persisted-output>") || len(res.Content) > 6000 {
-				t.Fatalf("call 1 must see the capped notice (head + tail previews), not the 30 KB dump: %d bytes", len(res.Content))
-			}
-			m := savedToPattern.FindStringSubmatch(res.Content)
-			if m == nil {
-				t.Fatalf("the notice must point at the offload: %.300q", res.Content)
-			}
-			savedTo = m[1]
-			return toolCallMsg(readFileToolName, `{"path":`+quote(savedTo)+`,"offset":10000,"limit":30}`)
-		default:
-			res := lastToolResult(msgs)
-			if res == nil || !strings.HasPrefix(res.Content, "[bytes 10000-10030 of 30000] — continue with offset=10030") || !strings.HasSuffix(res.Content, "\n"+dump+dump+dump+"\n") {
-				t.Fatalf("karta_read_file must return exactly bytes 10000-10030 of the original: %q", res.Content)
-			}
-			return &schema.Message{Content: "done"}
 		}
+		res := lastToolResult(msgs)
+		if res == nil || res.Content != original {
+			t.Error("model did not receive the exact approved tool result")
+		}
+		return &schema.Message{Content: "done"}
 	}
 	a := newBudgetAdapter(t, func(string) chatGenerator { return gen }, nil)
 	a.toolProv = &liveProvider{ts: []tools.Tool{big}}
 	a.SetRunOptions(RunOptions{ToolResultCap: 4096})
-	drainEvents(t, mustRun(t, a, domain.GoalRequest{SessionID: "adk-cap", Goal: "adk-cap goal", Model: "prov/m1"}))
-	msgs, _ := a.st.Replay("adk-cap", 0, 50)
-	var full int
-	for _, m := range msgs {
-		if m.Role == "tool" && m.ToolName == "big" && len(m.Content) == 30000 {
-			full++
+	events := drainEvents(t, mustRun(t, a, domain.GoalRequest{SessionID: "adk-cap", Goal: "adk-cap goal", Model: "prov/m1"}))
+	if !completed(events) {
+		t.Fatalf("run did not complete with a fitting exact result: %+v", events)
+	}
+	msgs, err := a.st.Replay("adk-cap", 0, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, msg := range msgs {
+		if msg.Role == "tool" && msg.ToolName == "big" && msg.Content == original {
+			return
 		}
 	}
-	if full != 1 {
-		t.Fatalf("the durable tool row keeps the full dump: %d rows", full)
+	t.Fatal("durable tool row did not preserve the exact result")
+}
+
+func TestADKOversizedToolEvidenceStopsBeforeNextModelCall(t *testing.T) {
+	t.Parallel()
+	gen := &stepGen{next: func(_ int, _ []*schema.Message) *schema.Message {
+		return toolCallMsg("big", `{}`)
+	}}
+	a := newBudgetAdapter(t, func(string) chatGenerator { return gen }, nil)
+	a.toolProv = &liveProvider{ts: []tools.Tool{namedTool{name: "big", out: strings.Repeat("source evidence ", 3000)}}}
+	a.SetRunOptions(RunOptions{ToolResultCap: 1024, InputBudget: fixedBudget(func(_, _ string) int { return 3000 })})
+	events := drainEvents(t, mustRun(t, a, domain.GoalRequest{SessionID: "adk-source-overflow", Goal: "research", Model: "prov/m1"}))
+	gen.mu.Lock()
+	calls := len(gen.calls)
+	gen.mu.Unlock()
+	if calls != 1 {
+		t.Fatalf("oversized exact evidence reached another model call: %d", calls)
 	}
-	if savedTo == "" {
-		t.Fatal("no offload path observed")
+	for _, event := range events {
+		if strings.Contains(event.Text, "larger context") || strings.Contains(event.Text, "narrow the task") {
+			return
+		}
 	}
-	if _, err := os.Stat(savedTo); !os.IsNotExist(err) {
-		t.Fatalf("the offload must go away with the run: %v", err)
-	}
+	t.Fatalf("missing actionable context-limit explanation: %+v", events)
 }
 
 func quote(s string) string { return `"` + s + `"` }

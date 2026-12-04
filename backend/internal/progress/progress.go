@@ -1,10 +1,7 @@
 // Package progress is the goal-run progress tracker: scores each tool
 // call (diversity, success, repetition) to distinguish productive work
-// from stuck loops, drives nudges instead of hard stops, and decides
-// when a run deserves auto-extension (the operator's agentzero shape:
-// the engine never stops a productive agent — it nudges at soft
-// limits, extends when the score says the agent is working, and only
-// kills runs that are genuinely stuck).
+// from stuck loops, drives nudges, and decides when to reset its scoring
+// window. The engine separately enforces model-call and tool limits.
 //
 // Boundaries: pure state + scoring (no I/O, no LLM calls); the engine
 // adapter feeds it tool outcomes and reads its decisions per step.
@@ -14,10 +11,12 @@ import (
 	"fmt"
 	"hash/fnv"
 	"strings"
+	"sync"
 )
 
 // Tracker scores one goal run's tool-call stream.
 type Tracker struct {
+	mu sync.Mutex // tool results may finish concurrently within one model round
 	// Rolling state (last N calls).
 	recentCalls    []callKey // exact-repeat detection (last 5)
 	toolNameWindow []string  // diversity scoring (last 20 FAILED calls)
@@ -71,6 +70,8 @@ func hashArgs(args string) uint64 {
 // The score updates immediately; the engine reads Nudge()/Stuck()/
 // ShouldExtend() on the next step boundary.
 func (t *Tracker) Record(name, args string, callErr string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	t.totalIterations++
 	t.windowToolCalls++
 	key := callKey{name: name, hash: hashArgs(args)}
@@ -138,13 +139,13 @@ func (t *Tracker) ShouldStop() bool {
 	return t.stuckWarned && t.score <= -12
 }
 
-// ShouldExtend reports whether a productive agent that hit its budget
-// deserves more turns: positive-or-neutral score and not stuck.
+// ShouldExtend reports whether the scoring window may be reset:
+// positive-or-neutral score and not stuck. It does not change engine limits.
 func (t *Tracker) ShouldExtend(maxExtensions int) bool {
 	return t.extensions < maxExtensions && !t.Stuck() && t.score >= 0
 }
 
-// Extend grants one extension window (resets the window state).
+// Extend resets the scoring window without changing engine limits.
 func (t *Tracker) Extend() {
 	t.extensions++
 	t.score = 0

@@ -27,6 +27,8 @@ const (
 	SessionWaiting SessionStatus = "waiting" // paused, awaiting user input
 	// SessionCompleted — one of the SessionStatus values.
 	SessionCompleted SessionStatus = "completed"
+	// SessionPartial reports a run that returned incomplete work.
+	SessionPartial SessionStatus = "partial"
 	// SessionCancelled — one of the SessionStatus values.
 	SessionCancelled SessionStatus = "cancelled"
 	// SessionFailed — one of the SessionStatus values.

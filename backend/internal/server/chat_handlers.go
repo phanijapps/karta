@@ -471,26 +471,3 @@ func (s *Server) GetDefaultModel(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"model": model})
 }
-
-// ClearChat wipes one session's transcript (user-initiated,
-// destructive). The session row itself survives — the quick chat is
-// never deleted.
-func (s *Server) ClearChat(w http.ResponseWriter, r *http.Request, params apigen.ClearChatParams) {
-	sessionID := sessionIDOf(params.SessionId)
-	if sessionID != chat.DefaultSessionID {
-		sess, err := s.db.Session(sessionID)
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, "internal", err.Error())
-			return
-		}
-		if sess == nil {
-			writeError(w, http.StatusNotFound, "not_found", "no such session")
-			return
-		}
-	}
-	if err := s.db.ClearSession(sessionID); err != nil {
-		writeError(w, http.StatusInternalServerError, "internal", err.Error())
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
-}

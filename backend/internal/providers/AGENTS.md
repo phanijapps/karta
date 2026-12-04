@@ -12,6 +12,9 @@ code.
   carry `api_key_env` or the `api_key: keyring` marker). Duplicate names,
   malformed files, stem≠name, and combined overflow keep the last good
   set serving (`Store.LastError` + logs).
+- An operator may declare a provider's fallback locality in Settings.
+  Managed files bind it to the endpoint fingerprint; a changed or unbound
+  endpoint is unknown. Known endpoint-bound model metadata takes precedence.
 - `Store` serializes mutations and watcher reloads on one mutex;
   committed mutations publish immediately (local merge), external file
   changes land via fsnotify debounce (~150ms). Mutation order is fixed —
@@ -49,11 +52,18 @@ code.
 - Catalog: `Catalog` (catalog.go) is the in-memory model catalog —
   per-provider lists (ids + windows) + refresh timestamps, restored from
   the store at startup and persisted through `OnSet` on every refresh.
+
+- Ollama `/api/show` also contributes reported `capabilities`,
+  `remote_model`, and `remote_host` for routing. Missing capability data
+  remains unknown; a local endpoint may serve a remote model, so its tier
+  must use the returned remote metadata as well. The catalog persists
+  these observations with the existing model entry. See the upstream
+  [ShowResponse](https://github.com/ollama/ollama/blob/main/api/types.go).
   Manual-refresh semantics: only `Set` (the refresh endpoint and
   successful discovery share that path) populates it; reads are instant
   snapshot reads that never dial a provider; `Lookup(provider, id)` is
   the limits resolution's read.
-- Chat completions live with the engine change; this package stays
-  discovery + lifecycle only.
+- `ChatClient` applies no implicit completion timeout. Caller contexts carry
+  cancellation and explicit limits; discovery retains its separate short limit.
 - Unit tests run against in-memory fakes (`fakeSecrets`) and in-process
   `httptest` servers — zero live keyring/network in `go test`.

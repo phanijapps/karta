@@ -26,6 +26,61 @@ async function mockChat(page: Page) {
   );
 }
 
+test('ward deletion requires confirmation and reports busy work', async ({ page }) => {
+  await mockChat(page);
+  let deleted = false;
+  let requests = 0;
+  await page.route('**/api/wards', (route) => route.fulfill({ json: { vault_root: '/v', wards: deleted ? [] : [{ name: 'alpha', archetype: 'generic', lint_status: 'clean', finding_count: 0 }] } }));
+  await page.route('**/api/wards/alpha', (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { name: 'alpha', archetype: 'generic', lint_status: 'clean', finding_count: 0, findings: [] } });
+    requests++;
+    if (requests === 1) return route.fulfill({ status: 409, json: { code: 'vault_busy', message: 'Wait for running work.' } });
+    deleted = true;
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Wards' }).click();
+  await page.getByRole('button', { name: /Open ward alpha/ }).click();
+  await page.getByRole('button', { name: 'Delete ward' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Delete alpha?' });
+  await expect(dialog).toContainText('all its files');
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  expect(requests).toBe(0);
+  await page.getByRole('button', { name: 'Delete ward' }).click();
+  await dialog.getByRole('button', { name: 'Delete ward' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Wait for running work');
+  await dialog.getByRole('button', { name: 'Delete ward' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByLabel('Wards empty state')).toBeVisible();
+});
+
+test('deleting the active ward returns its session to Quick Chat', async ({ page }) => {
+  await mockChat(page);
+  let deleted = false;
+  const now = '2026-11-24T10:00:00Z';
+  await page.route('**/api/sessions', (route) => route.fulfill({ json: { sessions: [
+    { id: 'default', type: 'chat', status: 'created', updated_at: now, is_warden: false },
+    ...(!deleted ? [{ id: 'r-alpha', type: 'research', ward: 'alpha', status: 'created', updated_at: now, is_warden: false }] : []),
+  ], truncated: false } }));
+  await page.route('**/api/sessions/*/state', (route) => route.fulfill({ json: { session: { id: 'r-alpha', type: 'research', ward: 'alpha', status: 'created', updated_at: now, created_at: now, is_warden: false } } }));
+  await page.route('**/api/wards', (route) => route.fulfill({ json: { vault_root: '/v', wards: deleted ? [] : [{ name: 'alpha', archetype: 'generic', lint_status: 'clean', finding_count: 0 }] } }));
+  await page.route('**/api/wards/alpha', (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { name: 'alpha', archetype: 'generic', lint_status: 'clean', finding_count: 0, findings: [] } });
+    deleted = true;
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto('/research/r-alpha');
+  await expect(page.getByLabel('Research question')).toBeVisible();
+  await page.getByRole('button', { name: 'Wards' }).click();
+  await page.getByRole('button', { name: /Open ward alpha/ }).click();
+  await page.getByRole('button', { name: 'Delete ward' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete ward' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('textbox', { name: 'Message Karta' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Workspace navigation' })).not.toContainText('alpha');
+});
+
 test('wards page lists the roster with lint states and canonical titles @scenario:wards.list', async ({ page }) => {
   await mockChat(page);
   await page.route('**/api/wards', (route) =>

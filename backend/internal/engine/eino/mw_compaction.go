@@ -7,9 +7,16 @@ package eino
 
 import (
 	"github.com/cloudwego/eino/schema"
+	"sync"
 
 	"zbot/backend/internal/domain"
+	"zbot/backend/internal/store"
 )
+
+// SetCompactorFactory wires the in-run compaction policy.
+func (a *Adapter) SetCompactorFactory(f func(providerName, modelID string) domain.Compactor) {
+	a.compactorFor = f
+}
 
 // toDomainMessages converts the model-facing messages for the policy:
 // roles map through; an assistant message's tool calls are rendered into
@@ -63,7 +70,12 @@ func estimateTokens(msgs []*schema.Message) int {
 // wrote); intent rows by their first call; a peer post body (from read_feed)
 // is marked by provenance rather than given a readable ID of its own.
 type messageIDs struct {
-	byCallID map[string]string // tool call ID → row ID (result row, or intent row)
+	mu           sync.RWMutex
+	byCallID     map[string]string          // tool call ID → row ID (result row, or intent row)
+	byReplay     map[*schema.Message]string // exact restored occurrence → saved row ID
+	oldReplay    map[*schema.Message]bool
+	batchIntent  *schema.Message
+	batchResults map[string]string
 }
 
 func newMessageIDs() *messageIDs { return &messageIDs{byCallID: map[string]string{}} }
@@ -72,19 +84,35 @@ func (mi *messageIDs) recordResult(callID, rowID string) {
 	if mi == nil || callID == "" || rowID == "" {
 		return
 	}
+	mi.mu.Lock()
+	defer mi.mu.Unlock()
 	mi.byCallID["result:"+callID] = rowID
+	if mi.batchIntent != nil {
+		if previous := mi.batchResults[callID]; previous == "" {
+			mi.batchResults[callID] = rowID
+		} else if previous != rowID {
+			mi.batchResults[callID] = "\x00"
+		}
+	}
 }
 
 func (mi *messageIDs) recordIntent(callID, rowID string) {
 	if mi == nil || callID == "" || rowID == "" {
 		return
 	}
+	mi.mu.Lock()
+	defer mi.mu.Unlock()
 	mi.byCallID["intent:"+callID] = rowID
 }
 
 func (mi *messageIDs) resolve(m *schema.Message) string {
 	if mi == nil {
 		return ""
+	}
+	mi.mu.RLock()
+	defer mi.mu.RUnlock()
+	if id := mi.byReplay[m]; id != "" {
+		return id
 	}
 	switch {
 	case m.Role == schema.Tool && m.ToolCallID != "":
@@ -93,6 +121,67 @@ func (mi *messageIDs) resolve(m *schema.Message) string {
 		return mi.byCallID["intent:"+m.ToolCalls[0].ID]
 	}
 	return ""
+}
+
+// bindReplay associates each reconstructed message with its own row rather
+// than a call ID which another saved exchange may legitimately reuse.
+func (mi *messageIDs) bindReplay(rows []store.Message, msgs []*schema.Message, attemptStart *int64) {
+	if mi == nil {
+		return
+	}
+	bound := make(map[*schema.Message]string)
+	old := make(map[*schema.Message]bool)
+	index := 0
+	for _, row := range rows {
+		if row.Role != "user" && row.Role != "assistant" && row.Role != "tool" {
+			continue
+		}
+		if index >= len(msgs) || msgs[index] == nil || string(msgs[index].Role) != row.Role {
+			return
+		}
+		bound[msgs[index]] = row.ID
+		old[msgs[index]] = attemptStart != nil && row.Seq < *attemptStart
+		index++
+	}
+	if index != len(msgs) {
+		return
+	}
+	mi.mu.Lock()
+	mi.byReplay = bound
+	mi.oldReplay = old
+	mi.mu.Unlock()
+}
+
+func (mi *messageIDs) isReplay(m *schema.Message) bool {
+	if mi == nil {
+		return false
+	}
+	mi.mu.RLock()
+	defer mi.mu.RUnlock()
+	return mi.oldReplay[m]
+}
+
+func (mi *messageIDs) replayRowID(m *schema.Message) string {
+	if mi == nil {
+		return ""
+	}
+	mi.mu.RLock()
+	defer mi.mu.RUnlock()
+	return mi.byReplay[m]
+}
+
+func (mi *messageIDs) hasOldReplay() bool {
+	if mi == nil {
+		return false
+	}
+	mi.mu.RLock()
+	defer mi.mu.RUnlock()
+	for _, old := range mi.oldReplay {
+		if old {
+			return true
+		}
+	}
+	return false
 }
 
 // provenanceOf marks a tool message that is a read_feed page as a peer-post

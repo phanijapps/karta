@@ -76,7 +76,9 @@ type Service struct {
 	persona func() (string, error) // composed static system prompt (nil = none)
 	// extraTools mounts additional tool planes (the ward plane — the
 	// chat is the research surface; nil = none).
-	extraTools func() []tools.Tool
+	extraTools         func() []tools.Tool
+	extraToolsForModel func(string, providers.Provider, string) []tools.Tool
+	modelPolicy        func(string, providers.Provider, string) error
 	// activeWard renders the ## Active Ward section when the session
 	// hosts a ward (nil = never).
 	activeWard func() string
@@ -96,10 +98,13 @@ type Service struct {
 	toolProv  tools.Provider
 	bus       *eventbus.Bus
 
-	sendMu sync.Mutex // serializes whole exchanges (never holds a db tx over a provider call)
+	sendMu     sync.Mutex // serializes whole exchanges (never holds a db tx over a provider call)
+	clearEpoch atomic.Uint64
 	// busyMu/busy guard research sessions: one live engine run each.
-	busyMu sync.Mutex
-	busy   map[string]bool
+	busyMu        sync.Mutex
+	busy          map[string]bool
+	vaultDeleting bool
+	clearWard     func(string)
 
 	idGen func() string
 }
@@ -127,9 +132,12 @@ type SendOutcome struct {
 // and SendStreamIn (no drift between the paths; both are pinned by
 // tests). The caller already resolved sess (a chat-type session —
 // research sessions route to the engine before this runs).
-func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, providerName, model string, stream streamCompleteFn, onBoundary func()) SendOutcome {
+func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, providerName, model string, epoch uint64, stream streamCompleteFn, onBoundary func()) SendOutcome {
 	s.sendMu.Lock()
 	defer s.sendMu.Unlock()
+	if s.clearEpoch.Load() != epoch {
+		return SendOutcome{Err: fmt.Errorf("chat: session was cleared before the exchange began")}
+	}
 	sessionID := sess.ID
 	root, err := s.store.EnsureSession(sessionID, sess.Type)
 	if err != nil {
@@ -166,6 +174,11 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 	p, err := s.provider(providerName)
 	if err != nil {
 		return fail(err)
+	}
+	if s.modelPolicy != nil {
+		if err := s.modelPolicy(sessionID, p, model); err != nil {
+			return fail(err)
+		}
 	}
 	token, err := s.resolve(ctx, p)
 	if err != nil {
@@ -232,6 +245,11 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 	if s.extraTools != nil {
 		if extra := s.extraTools(); len(extra) > 0 {
 			toolProv = tools.Multi(s.toolProv, staticProvider{extra})
+		}
+	}
+	if s.extraToolsForModel != nil {
+		if extra := s.extraToolsForModel(sessionID, p, model); len(extra) > 0 {
+			toolProv = tools.Multi(toolProv, staticProvider{extra})
 		}
 	}
 	toolDefs := toolChatDefs(toolProv)
@@ -303,98 +321,6 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 	// Unreachable: the final round offers no tools, so the loop always
 	// returns inside it; keep a typed guard anyway.
 	return fail(fmt.Errorf("chat: tool rounds exhausted"))
-}
-
-// deltaCoalescer batches volatile chat deltas for the bus (~100ms or
-// kind-change flush) so bounded mailboxes never thrash on token rates,
-// while the caller's onDelta receives every fragment directly.
-type deltaCoalescer struct {
-	s       *Service
-	session string
-	onDelta func(Delta)
-	mu      sync.Mutex
-	closed  bool
-	bufKind string
-	buf     strings.Builder
-	timer   *time.Timer
-	stamp   time.Time
-}
-
-const deltaFlushInterval = 100 * time.Millisecond
-
-func newDeltaCoalescer(s *Service, sessionID string, onDelta func(Delta)) *deltaCoalescer {
-	c := &deltaCoalescer{s: s, session: sessionID, onDelta: onDelta}
-	c.mu.Lock()
-	c.timer = time.AfterFunc(deltaFlushInterval, c.tick)
-	c.mu.Unlock()
-	return c
-}
-
-func (c *deltaCoalescer) push(d Delta) {
-	if c.onDelta != nil {
-		c.onDelta(d) // direct leg: every fragment, no batching
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.closed {
-		return
-	}
-	if d.Kind != c.bufKind || time.Since(c.lastFlush()) >= deltaFlushInterval {
-		c.flushLocked()
-		c.bufKind = d.Kind
-	}
-	c.buf.WriteString(d.Text)
-}
-
-// lastFlush reads the flush timestamp; caller holds c.mu.
-func (c *deltaCoalescer) lastFlush() time.Time { return c.stamp }
-
-func (c *deltaCoalescer) tick() {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.closed {
-		return
-	}
-	c.flushLocked()
-	c.timer.Reset(deltaFlushInterval)
-}
-
-// flush publishes the buffered fragment as ONE volatile bus event.
-// ctx-ok: F-15-family fire-and-forget volatile emit (drop-oldest bus).
-func (c *deltaCoalescer) flush() {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.flushLocked()
-}
-
-// flushLocked publishes the buffer; caller holds c.mu.
-func (c *deltaCoalescer) flushLocked() {
-	if c.buf.Len() == 0 || c.s.bus == nil {
-		c.buf.Reset()
-		return
-	}
-	_ = c.s.bus.Publish(context.Background(), domain.TimelineEvent{ // ctx-ok: F-15-family volatile fire-and-forget emit (coalescer goroutine)
-		ID: c.s.idGen(), SessionID: c.session, Kind: domain.EventChatDelta, Text: c.buf.String(),
-	})
-	c.buf.Reset()
-	c.stamp = time.Now()
-}
-
-// close stops the timer and flushes the tail. After close, tick cannot
-// resurrect the timer (closed flag under the same mutex) and push is a
-// no-op on the bus leg.
-func (c *deltaCoalescer) close() {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.closed {
-		return
-	}
-	c.closed = true
-	if c.timer != nil {
-		c.timer.Stop()
-		c.timer = nil
-	}
-	c.flushLocked()
 }
 
 // windowToChatMessages maps a HistoryWindow to provider messages; the

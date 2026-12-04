@@ -16,15 +16,17 @@ import (
 // The analysis never runs tools and never browses; the runtime supplies
 // the schema and validates every recommended name against the index.
 type IntentAnalysis struct {
-	PrimaryIntent      string              `json:"primary_intent"`
-	HiddenIntents      []string            `json:"hidden_intents"`
-	SolutionPath       string              `json:"solution_path"`
-	Complexity         IntentComplexity    `json:"complexity"`
-	RecommendedSkills  []string            `json:"recommended_skills"`
-	RecommendedAgents  []string            `json:"recommended_agents"`
-	RecommendedMCPs    []string            `json:"recommended_mcp_tools"`
-	WardRecommendation WardRecommendation  `json:"ward_recommendation"`
-	ExecutionStrategy  IntentExecutionPlan `json:"execution_strategy"`
+	PrimaryIntent      string                `json:"primary_intent"`
+	HiddenIntents      []string              `json:"hidden_intents"`
+	SolutionPath       string                `json:"solution_path"`
+	Complexity         IntentComplexity      `json:"complexity"`
+	RecommendedSkills  []string              `json:"recommended_skills"`
+	RecommendedAgents  []string              `json:"recommended_agents"`
+	RecommendedMCPs    []string              `json:"recommended_mcp_tools"`
+	WardRecommendation WardRecommendation    `json:"ward_recommendation"`
+	ExecutionStrategy  IntentExecutionPlan   `json:"execution_strategy"`
+	PlanSteps          []IntentPlanStep      `json:"plan_steps,omitempty"`
+	ModelProposals     []IntentModelProposal `json:"model_proposals,omitempty"`
 }
 
 // IntentComplexity classifies task size; it maps to the run's step
@@ -126,6 +128,12 @@ func ParseIntentAnalysis(raw string) (IntentAnalysis, error) {
 	if err := a.requiredFields(); err != nil {
 		return IntentAnalysis{}, err
 	}
+	if err := ValidateIntentPlan(a.PlanSteps); err != nil {
+		return IntentAnalysis{}, fmt.Errorf("intent: invalid plan: %w", err)
+	}
+	if err := ValidateIntentModelProposals(a.ModelProposals, a.PlanSteps); err != nil {
+		return IntentAnalysis{}, fmt.Errorf("intent: invalid model proposals: %w", err)
+	}
 	return a, nil
 }
 
@@ -208,6 +216,22 @@ func (a IntentAnalysis) Sanitize(knownSkill, knownAgent, knownMCP, knownWard fun
 	a.RecommendedSkills = keepNames(a.RecommendedSkills, knownSkill)
 	a.RecommendedAgents = keepNames(a.RecommendedAgents, knownAgent)
 	a.RecommendedMCPs = keepNames(a.RecommendedMCPs, knownMCP)
+	proposals := make([]IntentModelProposal, 0, len(a.ModelProposals))
+	for _, proposal := range a.ModelProposals {
+		if proposal.Agent == "root" || (knownAgent != nil && knownAgent(proposal.Agent)) {
+			proposals = append(proposals, proposal)
+		} else {
+			dropped = append(dropped, "model_agent:"+proposal.Agent)
+		}
+	}
+	a.ModelProposals = proposals
+	for i := range a.PlanSteps {
+		agent := a.PlanSteps[i].Agent
+		if agent != "" && agent != "root" && (knownAgent == nil || !knownAgent(agent)) {
+			dropped = append(dropped, "plan_agent:"+agent)
+			a.PlanSteps[i].Agent = ""
+		}
+	}
 	switch a.WardRecommendation.Action {
 	case WardUseExisting:
 		if knownWard == nil || !knownWard(a.WardRecommendation.WardName) {

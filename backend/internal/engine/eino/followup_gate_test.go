@@ -68,6 +68,9 @@ func TestFollowUpTurnHydratesApprovedHistoryWithinBudget(t *testing.T) {
 	if blockedID == "" {
 		t.Fatal("fixture: blocked row not recorded in the audit")
 	}
+	// This fake hook has no inspectable registry manifest. Remove it for the
+	// follow-up: an active hook with unknown policy now correctly fails closed.
+	a.hooks = nil
 
 	// Turn two: same session, a follow-up question. Re-seed happens here.
 	second := drainEvents(t, mustRun(t, a, domain.GoalRequest{SessionID: sid, Goal: "second question", Model: "prov/m1"}))

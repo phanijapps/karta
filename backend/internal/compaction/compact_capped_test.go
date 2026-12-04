@@ -3,6 +3,8 @@ package compaction
 import (
 	"context"
 	"errors"
+	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -175,6 +177,72 @@ func TestClassifyStop(t *testing.T) {
 	for in, want := range cases {
 		if got := ClassifyStop(in); got != want {
 			t.Errorf("ClassifyStop(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestStrictEvidenceRejectsUnknownCitationWithoutCallingSummarizer(t *testing.T) {
+	sum := &cappedFake{summary: "summary", stop: StopComplete}
+	svc := &Service{Summarizer: sum, PreserveExactEvidence: true}
+	in := []domain.Message{
+		{Role: domain.RoleSystem, Content: "system"},
+		{Role: domain.RoleUser, Content: "Original goal"},
+		{Role: domain.RoleAssistant, Content: "Finding with citation format Smith § IV and its qualification."},
+		{Role: domain.RoleAssistant, Content: "Another step"},
+		{Role: domain.RoleUser, Content: "Latest instruction"},
+	}
+	out, _, err := svc.CompactCapped(t.Context(), in, domain.TokenBudget{MaxTotalTokens: 1000}, 200)
+	if !errors.Is(err, ErrExactEvidenceRequired) {
+		t.Fatalf("wanted exact evidence refusal, got %v", err)
+	}
+	if sum.shown != "" {
+		t.Fatal("summarizer received protected evidence")
+	}
+	if !reflect.DeepEqual(out, in) {
+		t.Fatal("refusal changed history")
+	}
+}
+
+func TestStrictEvidenceDoesNotDiscardUserMessageWithNudgePrefix(t *testing.T) {
+	sum := &cappedFake{summary: "summary", stop: StopComplete}
+	svc := &Service{Summarizer: sum, PreserveExactEvidence: true}
+	in := []domain.Message{{Role: domain.RoleSystem, Content: "system"}, {Role: domain.RoleUser, Content: "Original goal"}, {Role: domain.RoleUser, Content: "Progress check: never omit the pricing constraint"}, {Role: domain.RoleAssistant, Content: "work"}, {Role: domain.RoleUser, Content: "Follow-up"}}
+	out, _, err := svc.CompactCapped(t.Context(), in, domain.TokenBudget{MaxTotalTokens: 1000}, 200)
+	if !errors.Is(err, ErrExactEvidenceRequired) || !reflect.DeepEqual(in, out) {
+		t.Fatalf("user constraint was not protected: %v", err)
+	}
+}
+
+func TestStrictEvidenceDoesNotDropAuthorizedPeerPage(t *testing.T) {
+	sum := &cappedFake{summary: "summary", stop: StopComplete}
+	svc := &Service{Summarizer: sum, PreserveExactEvidence: true}
+	in := []domain.Message{{Role: domain.RoleSystem, Content: "system"}, {Role: domain.RoleUser, Content: "Original"}, {Role: domain.RoleTool, Provenance: domain.ProvenancePeerPost, Content: "Authorized peer source"}, {Role: domain.RoleAssistant, Content: "step"}, {Role: domain.RoleUser, Content: "Follow-up"}}
+	out, _, err := svc.CompactCapped(t.Context(), in, domain.TokenBudget{MaxTotalTokens: 1000}, 200)
+	if !errors.Is(err, ErrExactEvidenceRequired) || !reflect.DeepEqual(in, out) || sum.shown != "" {
+		t.Fatalf("peer source not protected: %v", err)
+	}
+}
+
+func TestExactPreservationDoesNotDiscardEmptyMessages(t *testing.T) {
+	t.Parallel()
+	for _, body := range []string{"", "  \n\t"} {
+		for _, capped := range []bool{false, true} {
+			t.Run(fmt.Sprintf("body=%q/capped=%t", body, capped), func(t *testing.T) {
+				t.Parallel()
+				sum := &cappedFake{summary: "replacement", stop: StopComplete}
+				svc := &Service{Summarizer: sum, PreserveExactEvidence: true, KeepRecent: 2}
+				in := []domain.Message{{Role: domain.RoleSystem, Content: "system"}, {Role: domain.RoleAssistant, Content: body}, {Role: domain.RoleAssistant, Content: body}, {Role: domain.RoleUser, Content: "current"}, {Role: domain.RoleAssistant, Content: "latest"}}
+				var out []domain.Message
+				var err error
+				if capped {
+					out, _, err = svc.CompactCapped(t.Context(), in, domain.TokenBudget{}, 100)
+				} else {
+					out, _, err = svc.Compact(t.Context(), in, domain.TokenBudget{})
+				}
+				if !errors.Is(err, ErrExactEvidenceRequired) || !reflect.DeepEqual(out, in) || sum.shown != "" {
+					t.Fatalf("empty message changed: %v, %+v", err, out)
+				}
+			})
 		}
 	}
 }

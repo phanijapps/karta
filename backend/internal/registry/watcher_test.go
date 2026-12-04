@@ -101,6 +101,7 @@ func TestWatchAddedChangedRemoved(t *testing.T) {
 }
 
 func TestWatchSkillDirCreatedMidRun(t *testing.T) {
+	t.Parallel()
 	d := tempDirs(t)
 	r, _, rec := startWatch(t, d)
 
@@ -113,6 +114,7 @@ func TestWatchSkillDirCreatedMidRun(t *testing.T) {
 }
 
 func TestWatchBurstCoalesces(t *testing.T) {
+	t.Parallel()
 	d := tempDirs(t)
 	_, _, rec := startWatch(t, d)
 
@@ -130,6 +132,7 @@ func TestWatchBurstCoalesces(t *testing.T) {
 }
 
 func TestWatchConfigFileNotifiesOnly(t *testing.T) {
+	t.Parallel()
 	d := tempDirs(t)
 	_, _, rec := startWatch(t, d)
 

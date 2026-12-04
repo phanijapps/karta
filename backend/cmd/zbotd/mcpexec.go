@@ -34,5 +34,6 @@ func wireRetrievalPlane(ctx context.Context, eng *einoengine.Adapter, snapshot f
 	mcpExec.BaseCtx = context.WithoutCancel(ctx)
 	mcpExec.Refresh(ctx)
 	eng.SetMCPTools(mcpExec.Tools)
+	eng.SetMCPAdmission(mcpExec.WithCapabilities)
 	return mcpExec
 }

@@ -27,6 +27,7 @@ type Config struct {
 	SystemPrompt SystemPromptConfig `yaml:"system_prompt"`
 	Intent       IntentConfig       `yaml:"intent_analysis"`
 	Delegation   DelegationConfig   `yaml:"delegation"`
+	Execution    ExecutionConfig    `yaml:"execution"`
 	Skills       SkillsConfig       `yaml:"skills"`
 }
 
@@ -149,17 +150,6 @@ var envNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 // idPattern mirrors the contract's Id schema so a configured provider
 // name can always be represented in API responses.
 var idPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
-
-// ProviderConfig is one model provider entry. BaseURL is the provider's
-// OpenAI-compatible API root used verbatim (version prefix included, e.g.
-// http://localhost:11434/v1); discovery appends only /models. Credentials
-// are referenced by environment-variable name, never stored.
-type ProviderConfig struct {
-	Name      string `yaml:"name"`
-	Type      string `yaml:"type"`
-	BaseURL   string `yaml:"base_url"`
-	APIKeyEnv string `yaml:"api_key_env,omitempty"`
-}
 
 // Bootstrap creates the control-plane tree (config subdirectories, data/), migrates a legacy config/agents directory to ~/.zbot/agents
 // (one-time, non-destructive), writes the defaults when config.yaml is
@@ -303,10 +293,18 @@ func Load(paths Paths) (Config, error) {
 	if err := applyContextBudgetDefaults(&cfg, paths.ConfigFile); err != nil {
 		return Config{}, err
 	}
+	if err := applyExecutionDefaults(&cfg.Execution, paths.ConfigFile); err != nil {
+		return Config{}, err
+	}
 	if cfg.Delegation.MaxDepth == 0 {
 		cfg.Delegation.MaxDepth = DefaultDelegationMaxDepth // absent key: the hold
 	} else if cfg.Delegation.MaxDepth < 0 {
 		return Config{}, fmt.Errorf("config: %s: delegation.max_depth must be at least 1", paths.ConfigFile)
+	}
+	if cfg.Delegation.MaxParallelChildren == 0 {
+		cfg.Delegation.MaxParallelChildren = 3
+	} else if cfg.Delegation.MaxParallelChildren < 1 || cfg.Delegation.MaxParallelChildren > 16 {
+		return Config{}, fmt.Errorf("config: %s: delegation.max_parallel_children must be between 1 and 16", paths.ConfigFile)
 	}
 	warnDeprecatedTokenKnobs(cfg)
 	if err := validateProviders(cfg, paths.ConfigFile); err != nil {
@@ -482,6 +480,12 @@ func validateProviders(cfg Config, file string) error {
 		}
 		if p.APIKeyEnv != "" && (!envNamePattern.MatchString(p.APIKeyEnv) || len(p.APIKeyEnv) > 128) {
 			return fmt.Errorf("config: %s: api_key_env must be an environment variable name of at most 128 characters (got %q)", at, p.APIKeyEnv)
+		}
+		if p.PreferTier != "" && p.PreferTier != "cloud" && p.PreferTier != "local" {
+			return fmt.Errorf("config: %s: prefer_tier must be cloud or local", at)
+		}
+		if p.Locality != "" && p.Locality != "unknown" && p.Locality != "local" && p.Locality != "cloud" {
+			return fmt.Errorf("config: %s: locality must be unknown, local, or cloud", at)
 		}
 	}
 	return nil

@@ -33,8 +33,37 @@ func checkModelRequest(name string, limit int, msgs []*schema.Message, opts []mo
 	if err != nil {
 		return fmt.Errorf("model input budget could not be estimated for %s", name)
 	}
-	return compaction.CheckRequest(name, limit, len(body))
+	if err := compaction.CheckRequest(name, limit, len(body)); err != nil {
+		fixed := make([]schema.Message, 0, len(shapes))
+		for _, message := range shapes {
+			if message.Role == schema.System {
+				fixed = append(fixed, message)
+			}
+		}
+		fixedBody, marshalErr := json.Marshal(struct {
+			Messages      []schema.Message   `json:"messages"`
+			Tools         []*schema.ToolInfo `json:"tools,omitempty"`
+			DeferredTools []*schema.ToolInfo `json:"deferred_tools,omitempty"`
+		}{fixed, o.Tools, o.DeferredTools})
+		component := "no accepted reclaim candidate or protected context"
+		if marshalErr == nil && compaction.CheckRequest(name, limit, len(fixedBody)) != nil {
+			component = "fixed instructions and tool schemas"
+		}
+		return &localContextOverflow{component: component, cause: err}
+	}
+	return nil
 }
+
+// localContextOverflow is a local preflight failure, not a provider response.
+type localContextOverflow struct {
+	component string
+	cause     error
+}
+
+func (e *localContextOverflow) Error() string {
+	return e.cause.Error() + "; limiting component: " + e.component + "; use a model with a larger context or narrow the task to preserve exact instructions and evidence"
+}
+func (e *localContextOverflow) Unwrap() error { return e.cause }
 
 func (a *Adapter) inputBudget(in runInput) int {
 	b, err := a.resolveInputBudget(in)
@@ -52,10 +81,6 @@ func (a *Adapter) resolveInputBudget(in runInput) (int, error) {
 		return 0, nil
 	}
 	return a.opts.InputBudget(in.providerName, in.modelID)
-}
-
-func (a *Adapter) runSummarizeAt(in runInput) int {
-	return compaction.CompactTrigger(a.opts.SummarizeAt, a.inputBudget(in))
 }
 
 // reclaimTarget is the compaction target in the GUARD's units (bytes/3 +
@@ -78,7 +103,7 @@ func (a *Adapter) reclaimTarget(in runInput, limit int) int {
 		}
 		return cfgGuard
 	}
-	target := limit * 3 / 4
+	target := limit * 7 / 10
 	if cfg > 0 && cfgGuard < target {
 		target = cfgGuard
 	}

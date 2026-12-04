@@ -107,3 +107,35 @@ func TestDiscoverWindowsEmpty(t *testing.T) {
 		t.Fatalf("empty list: %+v", got)
 	}
 }
+
+func TestDiscoverModelCapabilitiesAndTier(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/version" {
+			_, _ = w.Write([]byte(`{"version":"test"}`))
+			return
+		}
+		var request struct {
+			Model string `json:"model"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&request)
+		switch request.Model {
+		case "local":
+			_, _ = w.Write([]byte(`{"capabilities":["completion","tools"],"model_info":{"family.context_length":4096}}`))
+		case "remote":
+			_, _ = w.Write([]byte(`{"capabilities":["completion"],"remote_host":"https://example.invalid"}`))
+		default:
+			_, _ = w.Write([]byte(`{"model_info":{}}`))
+		}
+	}))
+	t.Cleanup(srv.Close)
+	out := NewClient().DiscoverWindows(t.Context(), Provider{BaseURL: srv.URL + "/v1"}, "", []Model{{ID: "local"}, {ID: "remote"}, {ID: "unknown"}})
+	if !out[0].ToolsKnown || !out[0].SupportsTools || out[0].Tier != "local" || out[0].ContextWindow != 4096 {
+		t.Fatalf("local: %+v", out[0])
+	}
+	if !out[1].ToolsKnown || out[1].SupportsTools || out[1].Tier != "cloud" {
+		t.Fatalf("remote: %+v", out[1])
+	}
+	if out[2].ToolsKnown {
+		t.Fatalf("missing capability treated as known: %+v", out[2])
+	}
+}

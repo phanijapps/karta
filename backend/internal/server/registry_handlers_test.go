@@ -37,6 +37,11 @@ func newTestServer(store *providers.Store, catalog *providers.Catalog) *Server {
 }
 
 func newTestServerWithProber(store *providers.Store, catalog *providers.Catalog, prober mcpclient.Prober) *Server {
+	srv, _ := newTestServerWithDirs(store, catalog, prober)
+	return srv
+}
+
+func newTestServerWithDirs(store *providers.Store, catalog *providers.Catalog, prober mcpclient.Prober) (*Server, registry.Dirs) {
 	root := tTempHome()
 	dirs := registry.Dirs{
 		Prompts:    filepath.Join(root, "config", "prompts"),
@@ -53,13 +58,8 @@ func newTestServerWithProber(store *providers.Store, catalog *providers.Catalog,
 	}
 	reg := registry.New()
 	reg.LoadAll(dirs)
-	lastTestDirs = dirs
-	return New(store, providers.NewClient(), catalog, newFakeChatService(), nil, nil, nil, reg, prober, nil, nil, "test")
+	return New(store, providers.NewClient(), catalog, newFakeChatService(), nil, nil, nil, reg, prober, nil, nil, "test"), dirs
 }
-
-// lastTestDirs remembers the dirs of the most recently built test server
-// (registryDirsOf only works when a snapshot has entries).
-var lastTestDirs registry.Dirs
 
 // tTempHome builds an isolated throwaway home root for one test server.
 func tTempHome() string {

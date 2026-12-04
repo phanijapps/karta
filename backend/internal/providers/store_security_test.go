@@ -120,9 +120,9 @@ func TestResolvedLookupAtomicAgainstDelete(t *testing.T) {
 	s, secrets, _ := newTestStore(t)
 	mustCreate(t, s, "zai", "http://127.0.0.1:1/v1", &CredentialInput{Kind: CredentialKeyring, Key: "K1"})
 
-	// Slow the credential read; a delete racing the resolution must not
+	// Hold the credential read; a delete racing the resolution must not
 	// strip the credential from the in-flight request.
-	slow := &slowSecrets{inner: secrets, delay: 250 * time.Millisecond}
+	slow := &slowSecrets{inner: secrets, entered: make(chan struct{}), release: make(chan struct{})}
 	s.secrets = slow
 
 	type result struct {
@@ -134,13 +134,21 @@ func TestResolvedLookupAtomicAgainstDelete(t *testing.T) {
 		_, token, err := s.ResolvedLookup(ctx, "zai")
 		done <- result{token, err}
 	}()
-	time.Sleep(50 * time.Millisecond) // resolution is inside its slow Get
+	<-slow.entered
+	deleteStarted := make(chan struct{})
+	deleteDone := make(chan error, 1)
 	go func() {
-		_ = s.Delete(ctx, "zai")
+		close(deleteStarted)
+		deleteDone <- s.Delete(ctx, "zai")
 	}()
+	<-deleteStarted
+	close(slow.release)
 	res := <-done
 	if res.err != nil || res.token != "K1" {
 		t.Fatalf("in-flight resolution must keep its credential, got %q err %v", res.token, res.err)
+	}
+	if err := <-deleteDone; err != nil {
+		t.Fatalf("delete failed: %v", err)
 	}
 }
 
@@ -210,22 +218,21 @@ func TestKeyringFenceLateWriteCannotOverwrite(t *testing.T) {
 	}
 }
 
-// slowSecrets wraps a SecretStore with a fixed delay.
+// slowSecrets holds a credential read until the test releases it.
 type slowSecrets struct {
-	inner SecretStore
-	delay time.Duration
+	inner            SecretStore
+	entered, release chan struct{}
 }
 
 func (s *slowSecrets) Set(ctx context.Context, name, value string) error {
-	time.Sleep(s.delay)
 	return s.inner.Set(ctx, name, value)
 }
 func (s *slowSecrets) Get(ctx context.Context, name string) (string, error) {
-	time.Sleep(s.delay)
+	close(s.entered)
+	<-s.release
 	return s.inner.Get(ctx, name)
 }
 func (s *slowSecrets) Delete(ctx context.Context, name string) error {
-	time.Sleep(s.delay)
 	return s.inner.Delete(ctx, name)
 }
 

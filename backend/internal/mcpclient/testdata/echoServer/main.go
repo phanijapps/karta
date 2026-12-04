@@ -29,6 +29,9 @@ func main() {
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
 		},
 			func(ctx context.Context, req *mcp.CallToolRequest, in map[string]any) (*mcp.CallToolResult, any, error) {
+				if secret, ok := in["fail"].(string); ok {
+					return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: secret}}}, nil, nil
+				}
 				// Echo the arguments back as text (executor tests assert
 				// the round-trip).
 				raw, _ := json.Marshal(in)

@@ -145,6 +145,9 @@ func TestADKToolRoundParity(t *testing.T) {
 	// tool_call → agent_step(final) → "run completed" last; all attributed.
 	var kinds []string
 	for _, evt := range events {
+		if evt.Kind == domain.EventExecutionTelemetry || evt.Kind == domain.EventPlanCreated || evt.Kind == domain.EventGoalProgress {
+			continue
+		}
 		kinds = append(kinds, string(evt.Kind))
 		if evt.Agent != domain.AgentRoot || evt.ExecutionID == "" || evt.SessionID != "adk-tools" {
 			t.Fatalf("event attribution: %+v", evt)
@@ -256,6 +259,45 @@ func mustRun(t *testing.T, a *Adapter, req domain.GoalRequest) <-chan domain.Tim
 // TestADKProgressNudgeIsTransient: the turn-budget nudge rides ONE model
 // call as its last message and is gone on the next — never persisted,
 // never sticky (the legacy posture, kept on the spine).
+func TestProgressWindowEventDoesNotCallZeroScoreProductive(t *testing.T) {
+	t.Parallel()
+	st := newRunState(2)
+	st.calls = 2
+	var event string
+	mw := budgetMW{st: st, emit: func(_ domain.TimelineEventKind, text string) { event = text }}
+	if _, _, err := mw.BeforeModelRewriteState(t.Context(), &adk.ChatModelAgentState{}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(event, "score 0") || !strings.Contains(event, "limits unchanged") || strings.Contains(event, "productive") {
+		t.Fatalf("misleading zero-score event: %q", event)
+	}
+}
+
+func TestProgressWindowEventReportsActualScoreAndLimit(t *testing.T) {
+	for _, loop := range []string{LoopADK, LoopLegacy} {
+		t.Run(loop, func(t *testing.T) {
+			t.Parallel()
+			gen := &scriptedGen{routingGenerator: routingGenerator{scripts: map[string][]fakeGenStep{
+				"progress": {{toolCall: "clock.now", args: `{"n":1}`}, {toolCall: "clock.now", args: `{"n":2}`}, {content: "done"}},
+			}}}
+			a := newADKDelegating(t, gen, nil)
+			if err := a.SetLoop(loop); err != nil {
+				t.Fatal(err)
+			}
+			events := drainEvents(t, mustRun(t, a, domain.GoalRequest{SessionID: "progress-" + loop, Goal: "progress", Model: "prov/m1", MaxSteps: 2}))
+			for _, event := range events {
+				if strings.Contains(event.Text, "progress window reset") {
+					if !strings.Contains(event.Text, "score 3") || !strings.Contains(event.Text, "limits unchanged") {
+						t.Fatalf("misleading progress event: %q", event.Text)
+					}
+					return
+				}
+			}
+			t.Fatal("progress window event missing")
+		})
+	}
+}
+
 func TestADKProgressNudgeIsTransient(t *testing.T) {
 	t.Parallel()
 	gen := &scriptedGen{routingGenerator: routingGenerator{scripts: scripts()}}
@@ -385,11 +427,15 @@ func TestADKWrapperRefusesSuppressedCalls(t *testing.T) {
 	t.Parallel()
 	a := newTestAdapter(t, &modelFactory{})
 	ctx := context.Background()
+	root, err := a.st.EnsureSession("adk-sup", "research")
+	if err != nil {
+		t.Fatal(err)
+	}
 	events := make(chan domain.TimelineEvent, 16)
 	st := newRunState(0)
 	st.suppress = true
 	executed := false
-	mw := &persistenceMW{a: a, ctx: ctx, events: events, in: runInput{sessionID: "adk-sup", execID: "exec-1"}, st: st, emit: func(domain.TimelineEventKind, string) {}}
+	mw := &persistenceMW{a: a, ctx: ctx, events: events, in: runInput{sessionID: "adk-sup", execID: root}, st: st, emit: func(domain.TimelineEventKind, string) {}}
 	endpoint, err := mw.WrapInvokableToolCall(ctx, func(context.Context, string, ...tool.Option) (string, error) {
 		executed = true
 		return "ran", nil
@@ -865,7 +911,7 @@ func TestADKFoldBackBoundsLatestExchange(t *testing.T) {
 	}
 	a := newADKDelegating(t, gen, agentSnap)
 	a.SetRunOptions(RunOptions{ToolResultCap: 4096})
-	drainEvents(t, mustRun(t, a, domain.GoalRequest{SessionID: "adk-fold", Goal: "adk-fold goal", Model: "prov/m1"}))
+	events := drainEvents(t, mustRun(t, a, domain.GoalRequest{SessionID: "adk-fold", Goal: "adk-fold goal", Model: "prov/m1"}))
 	// Calls interleave root/child on the shared generator: the LAST call is
 	// the root's, after the fold-back.
 	if len(gen.calls) < 3 {
@@ -875,8 +921,26 @@ func TestADKFoldBackBoundsLatestExchange(t *testing.T) {
 	if res == nil {
 		t.Fatal("the root's final call must see the fold-back result")
 	}
-	if len(res.Content) > 4096 || strings.Contains(res.Content, "hidden tail marker") || !strings.Contains(res.Content, `"ref":"msg-tool-`) {
-		t.Fatalf("the parent must receive a bounded view and durable reference, got %d bytes", len(res.Content))
+	// Two layers, per the engine-delegation spec: the persisted exchange is
+	// bounded by the fold-back cap, while an authorized child write-up reaches
+	// the parent's request complete ("the exact approved child write-up when
+	// they fit") — the context budget, not the per-result cap, is its limit.
+	if len(res.Content) <= 4096 || !strings.Contains(res.Content, "hidden tail marker") {
+		t.Fatalf("the parent must receive the complete authorized write-up, got %d bytes", len(res.Content))
+	}
+	// Timeline receipts remain bounded and never carry the full write-up.
+	var receipts int
+	for _, event := range events {
+		if event.ToolCall == nil || event.ToolCall.Tool != "delegate_researcher" {
+			continue
+		}
+		receipts++
+		if len(event.ToolCall.Output) > 4096 || strings.Contains(event.ToolCall.Output, "hidden tail marker") {
+			t.Fatalf("the Timeline receipt must stay bounded, got %d bytes", len(event.ToolCall.Output))
+		}
+	}
+	if receipts == 0 {
+		t.Fatal("no delegate receipt on the Timeline")
 	}
 	msgs := gen.calls[len(gen.calls)-1]
 	call := msgs[len(msgs)-2]

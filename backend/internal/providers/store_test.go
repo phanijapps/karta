@@ -277,6 +277,7 @@ func TestStoreConcurrentMutationsAndReloads(t *testing.T) {
 }
 
 func TestStoreWatcherPicksUpExternalChanges(t *testing.T) {
+	t.Parallel()
 	s, _, paths := newTestStore(t)
 	// External create.
 	if err := os.WriteFile(filepath.Join(paths.ProvidersDir, "external.yaml"), []byte("name: external\nbase_url: http://localhost:7/v1\n"), 0o644); err != nil {

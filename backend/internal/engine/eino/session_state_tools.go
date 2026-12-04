@@ -108,12 +108,27 @@ func (r repostTool) Exec(ctx context.Context, argsJSON string) tools.Result {
 	if err := json.Unmarshal([]byte(argsJSON), &args); err != nil || args.PostID == "" {
 		return tools.Result{Err: errors.New("repost: post_id required"), Failed: true}
 	}
-	post, err := r.base.state.Repost(ctx, r.base.actor, args.PostID, args.Note)
+	staged, ok := r.base.state.(interface {
+		PrepareRepost(context.Context, domain.Actor, string, string) (string, string, error)
+		CommitRepost(context.Context, domain.Actor, string, string, string) (domain.Post, error)
+	})
+	if !ok {
+		return tools.Result{Err: errors.New("repost: safe staging unavailable"), Failed: true}
+	}
+	source, candidate, err := staged.PrepareRepost(ctx, r.base.actor, args.PostID, args.Note)
 	if err != nil {
 		return tools.Result{Err: err, Failed: true}
 	}
-	r.base.streamCommitted()
-	return tools.Result{Output: fmt.Sprintf("Reposted %s as shared post %s.", args.PostID, post.ID)}
+	// Promotion becomes visible only after PostToolUse approves it. This
+	// prevents other children from reading a denied repost during the hook.
+	return tools.Result{Output: candidate, AfterApproval: func() (string, error) {
+		post, err := staged.CommitRepost(ctx, r.base.actor, args.PostID, args.Note, source)
+		if err != nil {
+			return "", err
+		}
+		r.base.streamCommitted()
+		return fmt.Sprintf("Reposted %s as shared post %s.", args.PostID, post.ID), nil
+	}}
 }
 
 // readFeedTool returns one bounded page of a feed the actor may read.
@@ -139,10 +154,10 @@ func (r readFeedTool) Exec(ctx context.Context, argsJSON string) tools.Result {
 	page, err := r.base.state.ReadFeed(ctx, r.base.actor, args.Feed, args.Before, args.Limit)
 	if err != nil {
 		// Metadata only: never a body in telemetry.
-		r.base.emit(domain.EventAgentStep, fmt.Sprintf("engine: read_feed %s denied: %v", args.Feed, err))
-		return tools.Result{Err: err, Failed: true}
+		r.base.emit(domain.EventAgentStep, "engine: read_feed denied")
+		return tools.Result{Err: errors.New("read_feed: unavailable"), Failed: true}
 	}
-	r.base.emit(domain.EventAgentStep, fmt.Sprintf("engine: read_feed %s page=%d allowed", args.Feed, len(page.Posts)))
+	r.base.emit(domain.EventAgentStep, fmt.Sprintf("engine: read_feed page=%d allowed", len(page.Posts)))
 	out, _ := json.Marshal(page)
 	return tools.Result{Output: string(out)}
 }

@@ -60,7 +60,10 @@ type Server struct {
 	// badges); refreshed before each list.
 	activeRuns map[string]bool
 	// wardDropper clears the engine's in-memory ward host on Leave.
-	wardDropper func(sessionID string)
+	wardDropper        func(sessionID string)
+	wardEvictor        func(ward string)
+	sourceIndexDropper func(sessionID string)
+	synthesis          SynthesisService
 	// intentTester runs the Settings card's Test analysis probe (nil =
 	// 503 from the endpoint, e.g. tests); intentEnabled mirrors the
 	// config.yaml kill-switch for the derivation; intentConfigDir
@@ -87,6 +90,15 @@ type Server struct {
 
 // SetWardDropper wires the engine's host-reset for leave-ward.
 func (s *Server) SetWardDropper(fn func(sessionID string)) { s.wardDropper = fn }
+
+// SetSourceIndexDropper revokes cached source material when a session is removed.
+func (s *Server) SetSourceIndexDropper(fn func(string)) { s.sourceIndexDropper = fn }
+
+// SetSynthesisService wires explicit tool-free recovery attempts.
+func (s *Server) SetSynthesisService(service SynthesisService) { s.synthesis = service }
+
+// SetWardEvictor clears all engine hosts holding a deleted ward.
+func (s *Server) SetWardEvictor(fn func(ward string)) { s.wardEvictor = fn }
 
 // SetV1Token arms the /v1 bearer check (server.api_token; empty keeps
 // the channel open on loopback).
@@ -221,6 +233,10 @@ func (s *Server) providerView(ctx context.Context, p providers.Provider) apigen.
 		Credential:           &credential,
 		CredentialStatus:     apigen.CredentialStatus(providers.CredentialStatusFor(ctx, p, s.store.Secrets())),
 		CredentialConfigured: false,
+	}
+	if p.Locality != "" {
+		locality := apigen.ProviderLocality(p.Locality)
+		view.Locality = &locality
 	}
 	if view.CredentialStatus == apigen.CredentialStatus(providers.CredentialReady) {
 		view.CredentialConfigured = true

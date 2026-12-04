@@ -36,8 +36,8 @@ func newStateTest(t *testing.T) (*Store, *SessionStateWriter, string, string, st
 	if err != nil {
 		t.Fatalf("session: %v", err)
 	}
-	childA, _ := s.CreateChildExecution("sess-1", root, "child-a")
-	childB, _ := s.CreateChildExecution("sess-1", root, "child-b")
+	childA, _ := s.CreateGuardedChildExecution("sess-1", root, "child-a")
+	childB, _ := s.CreateGuardedChildExecution("sess-1", root, "child-b")
 	w := s.SessionStateOf().Writer(fakeVerifier{"ref-ok": "the bulletin reported 401 and later 417"})
 	return s, w, root, childA, childB
 }

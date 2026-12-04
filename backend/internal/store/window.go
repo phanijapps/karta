@@ -21,10 +21,11 @@ import (
 //   - NeedsCompaction reports that the untrimmed suffix exceeded Bound
 //     (the compaction change consumes this signal).
 type HistoryWindow struct {
-	Summary         *Message // latest marker's summary row (nil when none)
-	Rows            []Message
-	Bound           int
-	NeedsCompaction bool
+	Summary          *Message // latest marker's summary row (nil when none)
+	Rows             []Message
+	Bound            int
+	NeedsCompaction  bool
+	HistoricalNotice string // host-authored warning; never a summary or a saved conversation row
 }
 
 // HistoryWindow computes the provider context for the root scope
@@ -107,14 +108,18 @@ func (s *Store) RootWindowFull(sessionID, rootExecID string, bound int) (History
 	rows, err := s.db.Query(`SELECT id, session_id, execution_id, seq, role, content, COALESCE(agent, ''),
 		COALESCE(reasoning, ''), COALESCE(tool_calls, ''), COALESCE(tool_call_id, ''), COALESCE(tool_name, ''),
 		COALESCE(provider, ''), COALESCE(model, ''), prompt_tokens, completion_tokens, created_at
-		FROM messages WHERE session_id = ? AND execution_id = ? AND role != 'summary' AND seq > ?
-		ORDER BY seq DESC LIMIT ?`, sessionID, rootExecID, baseSeq, bound)
+		FROM messages WHERE session_id = ? AND (execution_id = ? OR (role = 'assistant' AND execution_id IN (SELECT e.id FROM executions e JOIN synthesis_attempts a ON a.execution_id = e.id WHERE e.session_id = ? AND e.parent_id = ?))) AND role != 'summary' AND seq > ?
+		ORDER BY seq DESC LIMIT ?`, sessionID, rootExecID, sessionID, rootExecID, baseSeq, bound+1)
 	if err != nil {
 		return hw, fmt.Errorf("store: root window: %w", err)
 	}
 	tail, err := scanMessages(rows)
 	if err != nil {
 		return hw, err
+	}
+	if len(tail) > bound {
+		hw.NeedsCompaction = true
+		tail = tail[:bound]
 	}
 	// scan order is DESC (tail selection); reverse to chronological, then
 	// trim the front to an exchange boundary (no orphan tool results at

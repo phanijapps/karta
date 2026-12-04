@@ -24,8 +24,9 @@ type ZbotConfig struct {
 	Skills      []string `yaml:"skills"`
 	// Provider/Model are the ward's ORCHESTRATOR override ("provider"
 	// / "model-id"); empty inherits the daemon default (the picker).
-	Provider string `yaml:"provider"`
-	Model    string `yaml:"model"`
+	Provider  string `yaml:"provider"`
+	Model     string `yaml:"model"`
+	LocalOnly bool   `yaml:"local_only"`
 }
 
 // OrchestratorModel returns the ward's model override as a qualified
@@ -48,6 +49,7 @@ agents: []          # ward-scoped agent seeds (future surface)
 skills: []          # ward-scoped skill seeds (future surface)
 provider: ""        # orchestrator override ("zai"); empty = inherit
 model: ""           # orchestrator override ("glm-5.3"); empty = inherit
+local_only: false   # require local models for analysis, workers and compaction
 `
 
 // ReadZbotConfig reads the ward's .zbot/config.yaml (zero-value

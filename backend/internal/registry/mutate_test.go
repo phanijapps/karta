@@ -586,6 +586,7 @@ func TestMCPFieldValidation(t *testing.T) {
 // external edits still hot-reload, and an external edit racing a mutation
 // never reverts it.
 func TestMutationsCoexistWithWatcher(t *testing.T) {
+	t.Parallel()
 	d := tempDirs(t)
 	r := New()
 	r.LoadAll(d)

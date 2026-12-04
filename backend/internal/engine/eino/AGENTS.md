@@ -5,15 +5,109 @@ eino/eino-ext (constitution: engine isolation). A bounded loop over
 Generate + WithTools with direct control of step counting, cancellation
 checks, and durable-first event emission.
 
+Delegation results must have a body boundary matching the entire original
+write-up and valid UTF-8 on both sides of that boundary. Invalid results are
+refused before hooks or model delivery, and staged actions are not run.
+Approved child write-ups are stored separately from compact Timeline receipts.
+For completed root rounds with host-audited sources and no matching trusted
+result hook, the model request includes the full write-up and approved source
+views after budget and source-policy admission. Selection is durable and is
+reauthorized on replay. Audited nested write-ups and their approved source
+views are included when their whole proof chain can be rechecked. Generic
+source provenance, matching hooks and incomplete candidates still need full
+delivery support. New root and
+nested handoff identities and
+their parent chains are tracked in the run's history policy and rechecked
+under the model-admission lease. Present exact root receipts are restored on
+replay. A marker identifies new handoffs even if their exact row is deleted,
+but absence of both marker and row does not prove a receipt is legacy.
+Full handoff admission binds the originally dispatched delegation tool name.
+Older exact handoffs without that independent identity fail closed on replay.
+New handoffs also attempt to save a bounded candidate source manifest. A
+missing candidate for a saved exact handoff stops the parent. The candidate
+does not itself prove source completeness or authorize replay.
+Goal-run tool-call intents bind to the issuing attempt before either execution
+loop invokes tools; a failed intent write stops the tool round. Older or
+non-goal paths without an attempt remain unbound and cannot establish audit
+completeness.
+
 - `Adapter` implements `domain.AgentEngine` (RunGoal/Cancel; Resume is
   declared not-yet — the contract suite pins that deferral).
+- Root history reads validate the persisted current-goal sequence. A prior
+  MCP or delegation result without trusted provenance stops continuation
+  before a model call, since later assistant text may repeat that result.
+  Root MCP results saved with a process identity and exact-view tombstone can
+  continue while that same capability and source-agent policy remain valid;
+  guarded child MCP sources can also continue while every source and possible
+  recipient chain is currently authorized. Legacy unmarked children, missing
+  or denied MCP occurrences, and mixed historical feed/MCP child histories
+  stop conservatively. Process replacement or restart invalidates MCP reuse.
+  `history_policy.go` conservatively refuses historical tool content when a
+  current tool hook would inspect it or the named root agent no longer permits
+  the tool, rechecking before each model call under
+  the daemon's short registry admission lease, including local fallback and
+  restricted-model dispatch. Already admitted calls may complete after a
+  policy edit. This is a negative check, not proof of current authorization;
+  broader historical reauthorization remains open. Until delegation-result
+  lineage can prove a narrower dependency, a child at the host depth cap is
+  conservatively blocked from receiving tasks derived from prior delegations,
+  even when a historical receipt could otherwise be read.
+  Historical feed pages and pages read during the current run are rechecked at
+  each request against the exact page and the real reader chain. Dependencies
+  carried through child handoffs still need durable lineage across restart.
+  Guarded child feed occurrences are restored and reauthorized across
+  continuations; an unmarked child with prior root output stops because its
+  feed reads cannot be proven complete. Source unions may over-block siblings.
+  A matching current feed hook conservatively blocks later reuse even when it
+  approved the original read; per-occurrence hook proof remains open. Source
+  ancestors must retain feed access even where a private page may never have
+  passed through every ancestor; per-hop lineage could narrow this.
+  Restored ward-read receipts are checked with their current ward identity,
+  source actors and conservative potential recipients at model admission.
+  Successful live reads mint receipts after hook approval while the original
+  ward incarnation and epoch are checked through commit. Retained prior reads
+  without receipts stop continuation. Failed concrete ward reads and
+  hook-denied reads record fixed non-source results so they can be continued;
+  custom and older reads without proof remain blocked. This does not complete
+  recipient or generic-tool authorization.
+- Host-dispatched root `echo` and `clock.now` occurrences get versioned
+  receipts bound to their saved call and approved view; names or tool-supplied
+  claims cannot mint those receipts. Prior unreceipted builtin-looking results
+  stop before model dispatch, and current builtin availability, root/recipient
+  policy and guarded child coverage are checked under admission. These receipts
+  do not prove that text echoed from another source is authorized; generic and
+  other generic tool dependency completeness remains open. New delegated
+  builtin calls use separate audited receipts, source ancestry and conservative
+  same/later-attempt recipient checks; old unmarked children and missing
+  receipts stop continuation. Root and child pre/post-hook denials record a fixed
+  refusal so a proven denial can continue without replaying the call; failed
+  non-hook results still require provenance.
+- Post-tool hooks receive a 4096-byte preview. A larger result is refused
+  before model reuse if any post-tool hook ran, or if the runner cannot prove
+  none matched; a fixed hook decision explains the review limit. This avoids
+  treating a prefix review as approval of unseen bytes. A future full-review
+  protocol must handle hook failure and staged-action results explicitly.
+- Native fetch reuse metadata and source-cache approval require dispatch to
+  the run-owned `Retrieval` instance, not merely the tool name or a result's
+  claim. Root fetches atomically record their attempt, named-agent bit, exact
+  view and persisted-call arguments. Newly guarded child fetches record their
+  source execution and root attempt as well. Live and historical native source
+  dependencies are rechecked under the source lease with their actor and
+  potential recipient chains. Reusable historical content and its possible
+  derivatives are labelled unverified, including in the final answer; fresh
+  evidence and synthesis recovery retain the short freshness limit. Unknown
+  old results stop continuation, while a fixed, host-recorded refusal permits
+  a denied fetch to be retried. Ward-bound sources carry a process-local pinned
+  ward identity and policy snapshot; leaving a ward or restarting the daemon
+  invalidates that identity until a reauthorization flow is available.
 - `newModel` is the unexported model-factory seam: tests inject fake
   generators (no live provider); production builds the OpenAI-compatible
   client. The models cache keys on provider/model/token-hash.
 - Known, pinned bugs (characterization tests in adapter_test.go flip
   when the run-ownership follow-up lands): caller ctx is detached after
   RunGoal returns (F-23); same-session overlap orphans the first run's
-  cancel handle (F-24); the models-cache key omits BaseURL (F-26).
+  cancel handle (F-24). The model cache includes the resolved BaseURL so
+  provider endpoint edits cannot reuse a client bound to an older URL.
 - Imports engine + domain + providers + store + tools + eventbus;
   nothing else may import eino.
 
@@ -45,6 +139,21 @@ checks, and durable-first event emission.
   after them. Ward transitions are attributed through the per-session
   `runAttr` map (`setRunAttribution` at every run's start). `run.go`
   is the root wrapper around `runLoop`.
+- Goal plans (`goal_plan.go`) are created from validated intent steps per
+  root run. The host owns step lifecycle, gates starts on completed
+  dependencies, persists revisioned snapshots, and permits revisions only
+  to pending work. Delegation requires a plan step ID when a plan exists;
+  `karta_plan_step` handles root-owned work. Step completion describes work
+  lifecycle, not evidence verification. Empty plan snapshots clear the
+  prior run's plan; unfinished steps are cancelled on exit.
+- `parallel_scheduler.go` groups adjacent delegation calls within each
+  tool round and bounds simultaneous siblings. Other calls keep their input
+  order. Children share a cancellable side-effect gate: unclassified tools,
+  shell and hooks serialize; the bounded GET tool may overlap. A second
+  child writing the same ward path is refused. `delegation_queued` and
+  `delegation_dequeued` use the provider call ID; the started and completed
+  events carry that ID and the child execution ID. Set
+  `delegation.max_parallel_children: 1` to restore sequential execution.
 - Delegation truthfulness (operator decisions 2026-11-25): children
   share the ROOT's tool plane — builtins, memory, ward file/shell and
   the live MCP tools — bounded only by the agent's own `tools:`
@@ -139,30 +248,15 @@ checks, and durable-first event emission.
     `model.BaseModel`.
 
 - **The context budget (engine-adk-spine slice 1)** — `RunOptions`
-  (`SetRunOptions`, applied by the daemon from config) switches on Eino's
-  reduction middleware, the kernel compaction bridge and the effort seam;
+  (`SetRunOptions`, applied by the daemon from config) configures the kernel compaction bridge and the effort seam;
   the glue lives in `contextbudget.go`, the wiring in `runOnce`
-  (`adkrun.go`). Hook order is composition order: reduction → compaction
-  → persistence → budget → skill → usage (reduction shrinks tool results
-  before the policy counts them; the budget's nudge stays the last
-  message; the persistence row sees the ORIGINAL tool result before the
-  model-facing copy is capped — the durable rows keep the original).
-  - `reduction` (cap in BYTES, `compaction.tool_result_cap`, default 12 KB):
-    an oversized tool result becomes a `<persisted-output>` notice with the
-    first/last ~cap/4 bytes and a path; the ORIGINAL bytes are written by
-    `offloadBackend` under a per-run `offloadRoot` (a temp dir created
-    CANONICAL and held as an `os.Root`, whose methods can only reach
-    files BENEATH the root — escapes, symlinked directories out of the
-    tree and traversal writes are refused by the kernel-bounded root, no
-    path-name races; removed with the run). The pointer is actionable
-    through `karta_read_file` (`readFileTool`, an engine-provided extra:
-    BYTE ranges — the solar dumps were single 25–38 KB lines — always
-    advancing by a rune, opened through the same root).
-    Delegation results and `karta_read_delegation` chunks are exempt from
-    generic reduction because `delegation_context.go` bounds the body/range
-    before model history. `mw_reduction.go` recognizes their exact names
-    from the current call or actual history, including retired tools.
-    `karta_skill` retains its loaded-body exemption.
+  (`adkrun.go`). Middleware preserves exact tool evidence for the budget
+  guard. The compaction policy rejects loss of protected instructions or
+  source evidence; the guard reports when the request cannot fit.
+  - Tool evidence is not truncated or cleared before model dispatch.
+    If the exact prepared request exceeds the model input limit, the request
+    budget guard stops before dispatch and asks for a larger context or a
+    narrower task. Delegation handoffs remain bounded separately.
   - `request_budget.go` preflights the fully prepared ADK messages and actual
     offered tool schemas at `mw_usage.go` (both Generate and Stream). It
     uses the daemon's model input ceiling after output reserve, with an
@@ -247,11 +341,11 @@ checks, and durable-first event emission.
     stream, and they stay reachable through the dispatch alias. Every
     delegation return uses the same body/receipt/advisory split. The raw
     row stays unchanged; the bounded view is saved by occurrence after
-    PostToolUse (including range replies) and used by both loops on
-    replay. Old rows with no view give an omission notice; incomplete tool
-    batches are omitted from provider history. The user can still inspect
-    the unchanged raw Timeline. `karta_read_delegation` checks session, owning execution and
-    PostToolUse eligibility, not a provider call ID or filesystem path.
+    PostToolUse and used by both loops on replay. Historical missing
+    provenance can stop continuation because later text may repeat it.
+    `karta_read_delegation` currently returns a fixed unavailable error
+    without reading raw bytes: source and recipient closure is not yet
+    sufficient to authorize disclosure to hooks or models.
     A hallucinated `delegate_<unknown>` is refused naming the delegation
     tools that ARE offered.
 - **Hooks (hook-runner)** — `SetHookRunner` wires `internal/hooks.Runner`;
@@ -281,3 +375,42 @@ checks, and durable-first event emission.
   Tests: `hooks_test.go` with the real runner over manifests in a temp
   dir (both run paths; the roster executes uncancellable under each hook's
   own timeout, streaming stays cancellable).
+
+Independent early review requires host-issued native-fetch receipts and a
+single, durable original-goal user message. Continuations and runs with any
+accepted steer do not use automatic early stopping until their complete intent
+can be bound to the review. Steering is serialized with the verdict so an
+accepted message cannot be missed by the stop decision.
+Streaming and non-streaming provider requests have no implicit model timeout.
+An explicitly requested model timeout applies to opening and consuming a
+stream; the stream closes its provider reader and releases the deadline when
+it terminates. Ordinary run cancellation is retained separately.
+Queued user steering is written as one atomic batch before injection. A write
+failure stops the model turn instead of presenting unrecorded instructions.
+Acceptance first saves the submitted text in a replayable typed queued event;
+the run-scoped queue retains that submission ID and uses it as the eventual
+transcript row ID. Transcript persistence is preparation, not proof that a
+provider request was dispatched. A successful model response or first stream
+chunk records dispatch only for an unchanged message in that request; model
+errors are unknown and do not prove whether the provider saw the instruction.
+On normal run cleanup, entries still queued receive correlated undelivered
+events. Missing terminal events, such as after a crash, remain unknown.
+Generic child results without source provenance mark the child and its
+ancestors. Matching result hooks cannot receive subsequent handoffs in the
+shared run because source-derived text can reach siblings. This live-run
+guard also checks matching pre-tool hooks on delegation inputs; it is not
+replay proof or a general guard for other tool classes.
+When a saved exact handoff or its tracked nested proof lacks its candidate
+manifest, the parent stops rather than silently treating its receipt as the
+complete result. Round-level snapshot and finalization remain separate gaps.
+Round persistence failures stop the parent; source-validation and snapshot
+fallbacks remain open.
+Round capture and storage limits stop with a narrower-task message. The
+current 4 MiB capture cap can still be smaller than a model's usable context.
+If a finalized handoff contains source views and hook-free review cannot be
+proven, the parent stops; full-evidence hook review is not implemented yet.
+Reconstructed messages retain occurrence-specific row IDs; unbound matching
+messages during replay fail closed. ADK binds live results only beside their
+original model intent and a complete host-recorded batch. Prior attempts are
+checked against their own bounded intent audits and reauthorized source views;
+unsupported tool provenance and the call-ID fallback remain open.

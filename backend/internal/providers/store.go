@@ -44,6 +44,7 @@ var (
 type ProviderPatch struct {
 	Name       *string
 	BaseURL    *string
+	Locality   *string
 	Credential *CredentialInput
 }
 
@@ -180,6 +181,22 @@ func (s *Store) ResolvedLookup(ctx context.Context, name string) (Provider, stri
 	return p, token, nil
 }
 
+// WithResolvedProvider keeps endpoint, locality and credentials stable for a
+// bounded operation. Its callback must not call methods that acquire s.mu.
+func (s *Store) WithResolvedProvider(ctx context.Context, name string, fn func(Provider, string) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, err := s.snap.Load().Lookup(name)
+	if err != nil {
+		return err
+	}
+	token, err := ResolveCredential(ctx, p, s.secrets)
+	if err != nil {
+		return err
+	}
+	return fn(p, token)
+}
+
 // Secrets exposes the store's secret store for credential resolution.
 func (s *Store) Secrets() SecretStore { return s.secrets }
 
@@ -198,6 +215,9 @@ func (s *Store) Create(ctx context.Context, entry Provider, cred *CredentialInpu
 	}
 	if !validBaseURL(entry.BaseURL) {
 		return Provider{}, errors.New("providers: base_url must be an absolute http(s) URL (the provider's API root, e.g. http://localhost:11434/v1)")
+	}
+	if !validLocality(entry.Locality) {
+		return Provider{}, errors.New("providers: invalid locality")
 	}
 	if _, err := s.snap.Load().Lookup(entry.Name); err == nil {
 		return Provider{}, fmt.Errorf("%w: %q", ErrNameExists, entry.Name)
@@ -251,9 +271,18 @@ func (s *Store) Update(ctx context.Context, name string, patch ProviderPatch) (P
 	}
 
 	next := old
+	if patch.Locality != nil {
+		if !validLocality(*patch.Locality) {
+			return Provider{}, errors.New("providers: invalid locality")
+		}
+		next.Locality = *patch.Locality
+	}
 	if patch.BaseURL != nil {
 		if !validBaseURL(*patch.BaseURL) {
 			return Provider{}, errors.New("providers: base_url must be an absolute http(s) URL")
+		}
+		if *patch.BaseURL != old.BaseURL && patch.Locality == nil {
+			next.Locality = ""
 		}
 		next.BaseURL = *patch.BaseURL
 	}

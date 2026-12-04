@@ -64,6 +64,14 @@ imports config.
   decode in both forms): the engine nudges a run under the agent once
   when its first answer uses no tools — the research and builder seeds
   declare it (delegation-truthfulness).
+- `required_tool_groups` is an optional list of lists of exact tool names.
+  Each group requires one permitted, mounted tool before a child starts,
+  and one successful post-hook-approved invocation before its outcome can
+  be marked successful. For example, `[[search_a, search_b]]` permits
+  either search implementation; it never overrides `tools: []`.
+- An agent may set `max_output_tokens` (1–131072) when its selected
+  OpenAI-compatible provider supports `max_tokens`. It bounds each model
+  response, not a separate reasoning budget; absent means provider default.
 - System-role agents (`system.go`): `IsSystemAgent` holds the reserved
   host-run names (`intent-analyst`). They are ordinary roster entries
   (Settings lists them; the file is user-owned) but the engine never

@@ -16,7 +16,7 @@ import {
   type SessionExecution,
   type SessionView,
 } from '../../shared/api/client';
-import { createTimeline, type Timeline } from '../../shared/sse/timeline.svelte';
+import { createTimeline, type Timeline, type GoalPlan } from '../../shared/sse/timeline.svelte';
 import { isTerminalAnalysisKind } from '../timeline-event/analysisText';
 import { parseStamp, stampAfter, stampBefore, type Stamp } from '../timeline-event/stamps';
 
@@ -54,9 +54,13 @@ export function createSessions() {
   // the analysis card and the context panel render from this, never
   // from transcript parsing).
   let analysis = $state<SessionAnalysis | null>(null);
+  let originalResearchIntent = $state<import('../../shared/api/schema').components['schemas']['OriginalResearchIntent'] | undefined>();
   // The session's execution rows (root, analyst, children) with their
   // cost — the Work tab's run footer (run-legibility).
   let executions = $state<SessionExecution[]>([]);
+  let snapshotPlan = $state<GoalPlan | undefined>();
+  let snapshotProgress = $state<import('../../shared/sse/timeline.svelte').GoalProgress | undefined>();
+	let synthesisCandidate = $state<import('../../shared/api/schema').components['schemas']['SynthesisCandidate'] | undefined>();
   // Analysis generation: only the LATEST request's response may land
   // (switching sessions mid-fetch must not leak another session's
   // analysis into the active card/panel).
@@ -64,6 +68,7 @@ export function createSessions() {
   // Guards the executions/cost read independently of live analysis
   // events: only the NEWEST state response may write them.
   let stateGeneration = 0;
+  let purposeGeneration = 0;
   let sendError = $state('');
 
   const groups = $derived.by<SessionGroups>(() => {
@@ -212,6 +217,18 @@ export function createSessions() {
   function scheduleTerminalRefresh() {
     setTimeout(() => { refreshPending = true; void refreshTranscript(); }, 400);
   }
+  let analysisRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+  function scheduleAnalysisRefresh(sessionId: string) {
+    if (analysisRefreshTimer !== null) clearTimeout(analysisRefreshTimer);
+    analysisRefreshTimer = setTimeout(() => {
+      analysisRefreshTimer = null;
+      if (sessionId === activeId) void refreshOriginalPurpose(sessionId);
+    }, 120);
+  }
+  $effect(() => () => {
+    if (analysisRefreshTimer !== null) clearTimeout(analysisRefreshTimer);
+    purposeGeneration++;
+  });
   $effect(() => timeline.onFrame((ev) => {
     // Frames that write transcript rows: a tool result, a model step, a
     // delegation edge, a terminal. (chat_delta is volatile; the row lands
@@ -227,7 +244,11 @@ export function createSessions() {
     // frame. Without re-reading the roster here, a run started from
     // another tab or the API left the badge stuck on "working" until a
     // manual reload (2026-12-01).
-    if (ev.kind === 'session' && /completed|failed|cancelled/i.test(ev.text ?? '')) void loadRoster();
+    if (ev.kind === 'session' && /completed|failed|cancelled|partial/i.test(ev.text ?? '')) {
+      void loadRoster();
+      if (!ev.replayed) void loadAnalysis(activeId);
+    }
+    if (ev.kind === 'session' && ev.text === 'Synthesis retry started' && !ev.replayed) void loadRoster();
     if (!isTerminalAnalysisKind(ev.kind) || !ev.intentAnalysis) return;
     const at = parseStamp(ev.timestamp);
     if (run !== null && run.session === activeId && (at === null || !stampBefore(at, run.at))) analysisEpoch++;
@@ -235,6 +256,9 @@ export function createSessions() {
     if (at && analysisAt && stampBefore(at, analysisAt)) return; // an older decision than the one known
     analysis = ev.intentAnalysis as SessionAnalysis;
     if (at) analysisAt = at;
+    // The original purpose and terminal event commit together. Replay is
+    // heuristic, so refresh even for accepted frames tagged as replayed.
+    if (ev.kind === 'analysis_completed') scheduleAnalysisRefresh(activeId);
   }));
   /** A send started in the ACTIVE session: terminal frames stamped before
    *  this moment (or from another session) are previous runs' decisions. */
@@ -254,20 +278,23 @@ export function createSessions() {
     // constructed here (contract-parity); a truncated page without one
     // ends the loop.
     let cursor: string | undefined;
+    let incomplete = false;
     for (let page = 0; page < 5; page++) {
       const res = await listSessions(100, cursor);
-      if (!res.ok) break;
+      if (!res.ok) { incomplete = true; break; }
       all = page === 0 ? res.sessions : [...(all ?? []), ...res.sessions];
+      incomplete = res.truncated;
       if (!res.truncated || !res.nextCursor) break;
       cursor = res.nextCursor;
     }
     if (epoch !== deletionEpoch) return; // a stale roster could resurrect a deleted session
     if (all !== null) {
+      const active = sessions.find((s) => s.id === activeId);
+      if (incomplete && active && !all.some((s) => s.id === active.id)) all.push(active);
       sessions = all;
       rosterError = '';
     } else {
       rosterError = 'daemon';
-      sessions = [];
     }
     // The ward roster rides along (fail-soft: wards are enrichment).
     try {
@@ -340,13 +367,18 @@ export function createSessions() {
   async function loadAnalysis(sessionId: string) {
     const mine = ++analysisGeneration;
     const mineState = ++stateGeneration;
+    const minePurpose = ++purposeGeneration;
     const requestedAt = Date.now(); // the fallback watermark when a snapshot names no event
     const state = await getSessionState(sessionId);
     if (sessionId !== activeId) return; // switched away
     if (mineState !== stateGeneration) return; // a newer state response won (no stale totals)
     if (state === null) return; // a FAILED request is not a snapshot: keep what is known
     // The cost always applies (a live analysis event cannot invalidate it).
+    if (minePurpose === purposeGeneration) originalResearchIntent = state.original_research_intent;
     executions = state.executions ?? [];
+    snapshotPlan = state.goal_plan;
+    snapshotProgress = state.goal_progress;
+		synthesisCandidate = state.synthesis_candidate;
     if (mine !== analysisGeneration) return; // an external apply won (applyLiveAnalysis)
     const event = state.intent_analysis_event;
     const snapshotAt = event?.timestamp ? parseStamp(event.timestamp) : { ms: requestedAt, ns: 0 };
@@ -358,17 +390,32 @@ export function createSessions() {
     snapshotExecution = event?.execution_id || null;
   }
 
+  async function refreshOriginalPurpose(sessionId: string) {
+    const mine = ++purposeGeneration;
+    const state = await getSessionState(sessionId);
+    if (sessionId === activeId && mine === purposeGeneration && state !== null) {
+      originalResearchIntent = state.original_research_intent;
+    }
+  }
+
   /** Switch the active session (loads its transcript on first visit). */
   async function select(sessionId: string) {
     if (sessionId === activeId) return;
+    if (analysisRefreshTimer !== null) clearTimeout(analysisRefreshTimer);
+    analysisRefreshTimer = null;
     activeId = sessionId;
     sendError = '';
     analysis = null;
+    originalResearchIntent = undefined;
     analysisAt = null;
     snapshotExecution = null;
     run = null; // the previous session's run is not this one's
     executions = [];
+    snapshotPlan = undefined;
+		snapshotProgress = undefined;
+		synthesisCandidate = undefined;
     analysisGeneration++; // pending state fetches for the old session are stale
+    purposeGeneration++;
     if (!(sessionId in transcripts)) {
       try {
         await loadTranscript(sessionId);
@@ -382,7 +429,7 @@ export function createSessions() {
   /** Select a WARD (its unique row): expand it and activate its LAST
    * EXECUTED session — the warden is ensured only when the ward has
    * no sessions at all. Selecting a session row picks that one. */
-  async function selectWard(ward: string) {
+  async function selectWard(ward: string, isCurrent: () => boolean = () => true) {
     expandedWard = ward;
     const group = groups.wardBots.find((g) => g.ward === ward);
     if (group && group.latestId) {
@@ -390,13 +437,25 @@ export function createSessions() {
       return;
     }
     const res = await ensureWarden(ward);
+    if (!isCurrent()) return;
     if (res.ok) {
       await loadRoster();
+      if (!isCurrent()) return;
       expandedWard = ward;
       await select(res.sessionId);
     } else {
       sendError = res.error;
     }
+  }
+
+  /** Resolve an older session that is outside the bounded sidebar roster. */
+  async function findResearch(id: string, isCurrent: () => boolean) {
+    if (sessions.some((s) => s.id === id && s.type === 'research')) return 'found';
+    const state = await getSessionState(id);
+    if (!isCurrent()) return 'cancelled';
+    if (!state?.session || state.session.type !== 'research') return 'missing';
+    sessions = [...sessions, state.session];
+    return 'found';
   }
 
   /** [+ New Research]: create a shell session and activate it. */
@@ -459,6 +518,18 @@ export function createSessions() {
   function clearedLocally(sessionId: string) {
     transcripts = { ...transcripts, [sessionId]: [] };
     cursors = { ...cursors, [sessionId]: 0 };
+    if (sessionId === activeId) {
+      // Ignore a state request started before the clear completed.
+      if (analysisRefreshTimer !== null) clearTimeout(analysisRefreshTimer);
+      analysisRefreshTimer = null;
+      analysisGeneration++;
+      stateGeneration++;
+      purposeGeneration++;
+      analysis = null;
+      originalResearchIntent = undefined;
+      analysisAt = null;
+      snapshotExecution = null;
+    }
   }
 
   async function deletedLocally(sessionId: string) {
@@ -469,16 +540,31 @@ export function createSessions() {
     if (activeId === sessionId) await select('default');
   }
 
+  async function deletedWardLocally(ward: string) {
+    const removed = sessions.filter((s) => s.ward === ward || (s.id === `ward-${ward}` && !s.ward));
+    const activeRemoved = removed.some((s) => s.id === activeId);
+    for (const s of removed) deletedAt.set(s.id, ++deletionEpoch);
+    sessions = sessions.filter((s) => !removed.some((r) => r.id === s.id));
+    wards = wards.filter((w) => w.name !== ward);
+    if (expandedWard === ward) expandedWard = null;
+    for (const s of removed) { delete transcripts[s.id]; delete cursors[s.id]; }
+    if (activeRemoved) await select('default');
+    await loadRoster();
+    return activeRemoved;
+  }
+
   return {
     load,
     loadRoster,
     select,
     selectWard,
+    findResearch,
     leaveActiveWard,
     newResearch,
     reconcile,
     clearedLocally,
     deletedLocally,
+    deletedWardLocally,
     get groups() { return groups; },
     get sessions() { return sessions; },
     /** Whether a session id is in the client's roster — the Memory view
@@ -497,7 +583,11 @@ export function createSessions() {
     get loading() { return loading; },
     get rosterError() { return rosterError; },
     get analysis() { return analysis; },
+    get originalResearchIntent() { return originalResearchIntent; },
     get executions() { return executions; },
+    get goalPlan() { return timeline.goalPlan ?? snapshotPlan; },
+    get goalProgress() { return timeline.goalProgress ?? snapshotProgress; },
+		get synthesisCandidate() { return synthesisCandidate; },
     get timeline() { return timeline; },
     applyLiveAnalysis,
     beginRun,

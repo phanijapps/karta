@@ -13,6 +13,7 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	"zbot/backend/internal/domain"
+	"zbot/backend/internal/providers"
 	"zbot/backend/internal/store"
 )
 
@@ -26,6 +27,7 @@ type runSetup struct {
 	events    chan domain.TimelineEvent
 	chatModel chatGenerator
 	emit      emitFunc
+	telemetry *executionTelemetry
 }
 
 // prepareRun runs the prologue every run (root or child) shares. A
@@ -35,8 +37,8 @@ func (a *Adapter) prepareRun(ctx context.Context, events chan domain.TimelineEve
 	// Attribution for this run: host-level events (ward transitions)
 	// and — for the root — the execution row's agent column (rows are
 	// created before the run knows its agent).
-	a.setRunAttribution(in.sessionID, in)
 	if !in.isChild {
+		a.setRunAttribution(in.sessionID, in)
 		_ = a.st.SetExecutionAgent(in.execID, in.agent()) //nolint:errcheck // provenance only; attribution still rides the events
 	}
 	s := &runSetup{in: in, events: events}
@@ -75,10 +77,15 @@ func (a *Adapter) prepareRun(ctx context.Context, events chan domain.TimelineEve
 	// SessionStart first, before anything can fail: every SessionEnd then
 	// has its start on the record.
 	a.sessionStart(ctx, events, in)
+	if in.localOnly {
+		s.emit(domain.EventAgentStep, "engine: local-only policy disables shared memory writes and model-based compaction")
+	} else if in.rootLocal {
+		s.emit(domain.EventAgentStep, "engine: local or unknown model locality disables model-based compaction")
+	}
 
 	// Build or reuse the chat model (cached per provider+model+key to
 	// avoid re-initializing the HTTP client on every run).
-	modelKey := in.providerName + "/" + in.modelID + "/" + hashToken(in.token)
+	modelKey := in.providerName + "/" + in.modelID + "/" + hashToken(in.token) + "\x00" + in.prov.BaseURL
 	a.mu.Lock()
 	chatModel, ok := a.models[modelKey]
 	a.mu.Unlock()
@@ -97,7 +104,7 @@ func (a *Adapter) prepareRun(ctx context.Context, events chan domain.TimelineEve
 	s.chatModel = chatModel
 
 	// Append the goal as the opening user message.
-	_, err := a.st.Append(store.Message{
+	goal, err := a.st.Append(store.Message{
 		ID: fmt.Sprintf("msg-goal-%d-%d", time.Now().UnixNano(), nextID()), SessionID: in.sessionID,
 		ExecutionID: in.execID, Role: "user", Agent: in.agent(), Content: in.goal,
 	})
@@ -106,22 +113,81 @@ func (a *Adapter) prepareRun(ctx context.Context, events chan domain.TimelineEve
 		a.finishRun(ctx, events, in, "failed", err.Error(), 0, 0)
 		return nil, fmt.Errorf("engine: persist goal: %w", err)
 	}
+	if !in.isChild && in.attemptID != nil {
+		// Unknown locality is restricted just like local for later recovery.
+		local := in.localOnly || in.rootLocal
+		id, err := a.st.BeginGoalAttempt(in.sessionID, in.execID, goal.ID, in.providerName, in.modelID, goal.Seq, providers.Fingerprint(in.prov), local)
+		if err != nil {
+			s.emit(domain.EventAgentStep, "engine: failed to record goal attempt")
+			a.finishRun(ctx, events, in, "failed", err.Error(), 0, 0)
+			return nil, fmt.Errorf("engine: record goal attempt: %w", err)
+		}
+		*in.attemptID = id
+		if in.admission != nil {
+			in.admission.setAttemptID(id)
+		}
+		if in.attemptStartSeq != nil {
+			*in.attemptStartSeq = goal.Seq
+		}
+	}
 	s.emit(domain.EventSession, fmt.Sprintf("goal: %s", in.goal))
+	if in.plan != nil {
+		if err := in.plan.create(ctx); err != nil {
+			if !in.plan.active() {
+				return s, nil // no plan to enforce; preserve the existing append-failure posture
+			}
+			s.emit(domain.EventAgentStep, "engine: failed to persist goal plan")
+			a.finishRun(ctx, events, in, "failed", err.Error(), 0, 0)
+			return nil, fmt.Errorf("engine: persist goal plan: %w", err)
+		}
+	}
 	return s, nil
 }
 
 // appendAssistant persists one assistant row (intent, final answer or
 // the nudged non-answer) under the run's execution, with the step's
 // usage — the legacy row shape and ID scheme (msg-<kind>-<nano>-<seq>).
-func (a *Adapter) appendAssistant(in runInput, kind string, m *schema.Message, toolCalls string) {
+func (a *Adapter) appendAssistant(in runInput, kind string, m *schema.Message, toolCalls string) error {
 	id := fmt.Sprintf("msg-%s-%d-%d", kind, time.Now().UnixNano(), nextID())
+	provider, model, _, _ := in.selectedModel()
+	row := store.Message{
+		ID: id, SessionID: in.sessionID,
+		ExecutionID: in.execID, Role: "assistant", Agent: in.agent(), Content: m.Content, Reasoning: m.ReasoningContent,
+		ToolCalls: toolCalls, Provider: provider, Model: model,
+		PromptTokens: usageOrNull(m.ResponseMeta, true), CompletionTokens: usageOrNull(m.ResponseMeta, false),
+	}
+	var err error
+	if len(m.ToolCalls) > 0 {
+		_, err = a.appendToolIntent(in, row)
+	} else {
+		_, err = a.st.Append(row)
+	}
+	if err != nil {
+		return err
+	}
 	if in.ids != nil && len(m.ToolCalls) > 0 {
 		in.ids.recordIntent(m.ToolCalls[0].ID, id) // compaction cites this row for the intent
 	}
-	_, _ = a.st.Append(store.Message{ //nolint:errcheck // attempted-durable-first (the loop's posture for transcript rows)
-		ID: id, SessionID: in.sessionID,
-		ExecutionID: in.execID, Role: "assistant", Agent: in.agent(), Content: m.Content, Reasoning: m.ReasoningContent,
-		ToolCalls: toolCalls, Provider: in.providerName, Model: in.modelID,
-		PromptTokens: usageOrNull(m.ResponseMeta, true), CompletionTokens: usageOrNull(m.ResponseMeta, false),
-	})
+	return nil
+}
+
+func (a *Adapter) appendToolIntent(in runInput, row store.Message) (store.Message, error) {
+	attempt := in.attemptID
+	if in.isChild {
+		attempt = in.sourceAttemptID
+	}
+	if attempt != nil {
+		if *attempt == "" {
+			return row, fmt.Errorf("tool intent attempt is unavailable")
+		}
+		return a.st.AppendToolIntent(row, *attempt)
+	}
+	return a.st.Append(row) // older/non-goal paths have no attempt proof
+}
+
+func (a *Adapter) failLegacyToolIntent(ctx context.Context, events chan domain.TimelineEvent, in runInput, telemetry *executionTelemetry, emit emitFunc, step int, tokensIn, tokensOut int64, err error) error {
+	telemetry.fail(ctx, err, step)
+	emit(domain.EventAgentStep, "engine: could not persist tool intent")
+	a.finishRun(ctx, events, in, "failed", "could not persist tool intent", tokensIn, tokensOut)
+	return fmt.Errorf("engine: persist tool intent: %w", err)
 }

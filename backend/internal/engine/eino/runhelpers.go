@@ -19,6 +19,7 @@ import (
 	"zbot/backend/internal/engine"
 	"zbot/backend/internal/store"
 	"zbot/backend/internal/tools"
+	"zbot/backend/internal/wardtools"
 )
 
 // hashToken produces a short stable hash for cache keying (never the
@@ -32,10 +33,37 @@ func hashToken(token string) string {
 // execOffered executes one tool call against the step's offered inventory
 // (allowlist + delegate). Unknown or non-offered names are typed errors the
 // model can see — never silent execution outside the inventory.
-func execOffered(ctx context.Context, offered []tools.Tool, name, argsJSON string) tools.Result {
+func execOffered(ctx context.Context, offered []tools.Tool, name, argsJSON string, native *tools.Retrieval, ward *wardtools.Host) tools.Result {
 	for _, t := range offered {
 		if t.Def().Name == name {
-			return t.Exec(ctx, argsJSON)
+			wardRead := false
+			switch actual := t.(type) {
+			case wardtools.ReadTool:
+				wardRead = ward != nil && actual.F.Host == ward
+			case *wardtools.ReadTool:
+				wardRead = actual != nil && ward != nil && actual.F.Host == ward
+			}
+			var readIdentity *domain.WardSourceIdentity
+			if wardRead {
+				identity, err := ward.SourceIdentity()
+				if err != nil {
+					return tools.Result{Err: err}
+				}
+				readIdentity = &identity
+			}
+			result := t.Exec(ctx, argsJSON)
+			// Only the engine's own delegate tool can mint a handoff. A user
+			// tool must not supply trusted delegation metadata or callbacks.
+			_, engineDelegate := t.(delegateTool)
+			if result.Delegation != nil && !engineDelegate {
+				return tools.Result{Err: fmt.Errorf("unsupported delegation result"), Failed: true}
+			}
+			retriever, ok := t.(*tools.Retrieval)
+			// Never trust a tool-supplied claim about its own origin.
+			result.NativeFetch = ok && native != nil && retriever == native
+			result.ControlOrigin = builtinControlOrigin(t)
+			result.WardRead, result.WardReadIdentity = wardRead, readIdentity
+			return result
 		}
 	}
 	return tools.Result{Err: fmt.Errorf("%w: %q", ErrToolNotOffered, name)}
@@ -147,11 +175,23 @@ func (a *Adapter) inventory(ctx context.Context, events chan domain.TimelineEven
 	// The `karta_` prefix is RESERVED for engine tools (they would shadow
 	// an engine tool or break a notice's pointer).
 	for _, t := range offered {
+		if in.localOnly && domain.SharedMemoryWriteTool(t.Def().Name) {
+			continue
+		}
 		if strings.HasPrefix(t.Def().Name, reservedToolPrefix) {
 			dropped = append(dropped, t)
 			continue
 		}
 		kept = append(kept, t)
+	}
+	if in.plan.active() && !in.isChild {
+		kept = append(kept, filterWardTools([]tools.Tool{goalPlanTool{plan: in.plan}, goalPlanUpdateTool{plan: in.plan}, goalEvidenceTool{in: in, adapter: a}, goalAssessmentTool{in: in, adapter: a}}, in.toolAllow)...)
+		if a.evidenceReviewer != nil {
+			kept = append(kept, filterWardTools([]tools.Tool{goalSynthesisTool{in: in, adapter: a, events: events}}, in.toolAllow)...)
+		}
+	}
+	if in.retrieval != nil {
+		kept = append(kept, filterWardTools([]tools.Tool{in.retrieval}, in.toolAllow)...)
 	}
 	return kept, dropped, collided
 }

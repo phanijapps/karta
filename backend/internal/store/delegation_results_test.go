@@ -1,10 +1,6 @@
 package store
 
-import (
-	"database/sql"
-	"errors"
-	"testing"
-)
+import "testing"
 
 func TestClearSessionRemovesDelegationViews(t *testing.T) {
 	t.Parallel()
@@ -20,17 +16,10 @@ func TestClearSessionRemovesDelegationViews(t *testing.T) {
 	if err := s.SaveDelegationView(original.ID, "bounded view", true); err != nil {
 		t.Fatal(err)
 	}
-	chunk, size, err := s.ReadDelegationRange("delegation-views", execution, original.ID, 4, 6)
-	if err != nil || string(chunk) != "result" || size != 10 {
-		t.Fatalf("invalid raw byte range: %q, %d, %v", chunk, size, err)
-	}
 	if err := s.ClearSession("delegation-views"); err != nil {
 		t.Fatal(err)
 	}
 	if _, found, err := s.DelegationView(original.ID); err != nil || found {
 		t.Fatalf("old projection survives clear: %t, %v", found, err)
-	}
-	if _, _, err := s.ReadDelegationRange("delegation-views", execution, original.ID, 0, 3); !errors.Is(err, sql.ErrNoRows) {
-		t.Fatalf("old original remains readable: %v", err)
 	}
 }

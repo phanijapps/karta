@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -81,4 +82,15 @@ type stubTool struct{ name string }
 func (s stubTool) Def() Def { return Def{Name: s.name} }
 func (s stubTool) Exec(ctx context.Context, args string) Result {
 	return Result{Output: "stub"}
+}
+
+func TestMCPOriginIsNotSerialized(t *testing.T) {
+	t.Parallel()
+	raw, err := json.Marshal(Result{Output: "visible", MCPOrigin: &MCPOrigin{Generation: "private-generation"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "private-generation") || strings.Contains(string(raw), "MCPOrigin") {
+		t.Fatalf("host identity serialized: %s", raw)
+	}
 }

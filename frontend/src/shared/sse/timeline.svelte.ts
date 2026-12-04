@@ -8,6 +8,7 @@
 import type { components } from "../api/schema";
 import type { IntentAnalysisPayload } from "../api/client";
 import { RecentIds } from "./recent-ids";
+import { applySteering, type SteeringEvent, type SteeringRecord } from './steering-status';
 
 /** The contract's TimelineEventKind (regenerated) — the closed set the
  * daemon streams; re-exported for consumers that want it. */
@@ -16,6 +17,10 @@ export type TimelineEventKind = components["schemas"]["TimelineEventKind"];
 export type WardEventPayload = components["schemas"]["WardEventPayload"];
 /** The contract's delegation lifecycle payload (delegation_started/completed). */
 export type DelegationPayload = components["schemas"]["DelegationPayload"];
+export type ExecutionTelemetry = components["schemas"]["ExecutionTelemetry"];
+export type GoalPlan = components["schemas"]["GoalPlan"];
+export type GoalPlanEvent = components["schemas"]["GoalPlanEvent"];
+export type GoalProgress = components["schemas"]["GoalProgress"];
 
 export type TimelineEvent = {
   id: string;
@@ -28,6 +33,10 @@ export type TimelineEvent = {
   intentAnalysis?: IntentAnalysisPayload | Record<string, unknown>;
   ward?: WardEventPayload;
   delegation?: DelegationPayload;
+  executionTelemetry?: ExecutionTelemetry;
+  goalPlan?: GoalPlanEvent;
+  goalProgress?: GoalProgress;
+  steering?: SteeringEvent;
   /** The event's own time (the contract's `timestamp`: the row's created_at
    *  on replay, the event's time live) — the ordering fact for decisions,
    *  independent of when a frame arrives. */
@@ -70,6 +79,18 @@ export function createTimeline() {
   let events = $state<TimelineEvent[]>([]);
   // Ordinary work traffic must not evict the last delegation receipts.
   let handoffs = $state<TimelineEvent[]>([]);
+  // Keep one latest phase per execution independently of the bounded
+  // display history. Reconnect rebuilds this map in durable event order.
+  let executionTelemetry = $state<Record<string, ExecutionTelemetry>>({});
+  let replayTelemetry: Record<string, ExecutionTelemetry> = {};
+  let goalPlan = $state<GoalPlan | undefined>();
+  let replayPlan: GoalPlan | undefined;
+  let goalProgress = $state<GoalProgress | undefined>();
+  let replayProgress: GoalProgress | undefined;
+  let queuedDelegations = $state<Record<string, DelegationPayload>>({});
+  let replayQueue: Record<string, DelegationPayload> = {};
+  let steering = $state<Record<string, SteeringRecord>>({});
+  let replaySteering: Record<string, SteeringRecord> = {};
   let connected = $state(false);
   let source: EventSource | null = null;
   let generation = 0;
@@ -90,6 +111,16 @@ export function createTimeline() {
     // The replayed view = the LAST MAX_EVENTS replayed frames.
     events = replay.slice(-MAX_EVENTS);
     handoffs = replay.filter(hasHandoff).slice(-MAX_HANDOFFS);
+    executionTelemetry = replayTelemetry;
+    replayTelemetry = {};
+    goalPlan = replayPlan;
+    replayPlan = undefined;
+    goalProgress = replayProgress;
+    replayProgress = undefined;
+    queuedDelegations = replayQueue;
+    replayQueue = {};
+    steering = replaySteering;
+    replaySteering = {};
     replay = [];
   }
   function scheduleReplayEnd() {
@@ -102,6 +133,28 @@ export function createTimeline() {
     ev.replayed = replaying; // tagged before consumers see it
     // Every consumer sees every new frame, before any display bound.
     for (const listener of frameListeners) listener(ev);
+    if (ev.executionId && ev.executionTelemetry) {
+      if (replaying) replayTelemetry[ev.executionId] = ev.executionTelemetry;
+      else executionTelemetry = { ...executionTelemetry, [ev.executionId]: ev.executionTelemetry };
+    }
+    if (ev.goalPlan?.plan) {
+      if (replaying) replayPlan = ev.goalPlan.plan;
+      else goalPlan = ev.goalPlan.plan;
+    }
+    if (ev.goalProgress) {
+      if (replaying) replayProgress = ev.goalProgress;
+      else goalProgress = ev.goalProgress;
+    }
+    if (ev.steering) {
+      if (replaying) replaySteering = applySteering(replaySteering, ev.steering);
+      else steering = applySteering(steering, ev.steering);
+    }
+    if (ev.delegation?.call_id && (ev.kind === 'delegation_queued' || ev.kind === 'delegation_dequeued' || ev.kind === 'delegation_started')) {
+      const queue = replaying ? replayQueue : { ...queuedDelegations };
+      if (ev.kind === 'delegation_queued') queue[ev.delegation.call_id] = ev.delegation;
+      else delete queue[ev.delegation.call_id];
+      if (!replaying) queuedDelegations = queue;
+    }
     if (replaying) {
       replay.push(ev);
       scheduleReplayEnd();
@@ -133,6 +186,10 @@ export function createTimeline() {
           intent_analysis?: IntentAnalysisPayload;
           ward?: WardEventPayload;
           delegation?: DelegationPayload;
+          execution_telemetry?: ExecutionTelemetry;
+          goal_plan?: GoalPlanEvent;
+          goal_progress?: GoalProgress;
+          steering?: SteeringEvent;
         };
         push({
           id: raw.id ?? `${kind}-${msg.lastEventId || Math.random()}`,
@@ -143,6 +200,10 @@ export function createTimeline() {
           intentAnalysis: raw.intent_analysis,
           ward: raw.ward,
           delegation: raw.delegation,
+          executionTelemetry: raw.execution_telemetry,
+          goalPlan: raw.goal_plan,
+          goalProgress: raw.goal_progress,
+          steering: raw.steering,
           timestamp: typeof raw.timestamp === "string" ? raw.timestamp : undefined,
           receivedAt: Date.now(),
         });
@@ -155,8 +216,18 @@ export function createTimeline() {
       "agent_step",
       "tool_call",
       "delegation",
+      "delegation_queued",
+      "delegation_dequeued",
       "delegation_started",
       "delegation_completed",
+      "execution_telemetry",
+      "goal_progress",
+      "plan_created",
+      "plan_updated",
+      "plan_step_started",
+      "plan_step_completed",
+      "plan_step_failed",
+      "plan_step_cancelled",
       "hook_decision",
       "compaction_triggered",
       "alaya_tool_invoked",
@@ -185,6 +256,11 @@ export function createTimeline() {
       // view stays.
       replaying = true;
       replay = [];
+      replayTelemetry = {};
+      replayPlan = undefined;
+      replayProgress = undefined;
+      replayQueue = {};
+      replaySteering = {};
       replayStartedAt = Date.now();
       seen.clear();
       scheduleReplayEnd();
@@ -212,6 +288,15 @@ export function createTimeline() {
     }
     events = [];
     handoffs = [];
+    executionTelemetry = {};
+    replayTelemetry = {};
+    goalPlan = undefined;
+    goalProgress = undefined;
+    replayPlan = undefined;
+    queuedDelegations = {};
+    replayQueue = {};
+    steering = {};
+    replaySteering = {};
     seen.clear();
   }
 
@@ -235,6 +320,17 @@ export function createTimeline() {
     get handoffs() {
       return handoffs;
     },
+    get executionTelemetry() {
+      return executionTelemetry;
+    },
+    get goalPlan() {
+      return goalPlan;
+    },
+    get goalProgress() { return goalProgress; },
+    get queuedDelegations() {
+      return queuedDelegations;
+    },
+    get steering() { return steering; },
     get connected() {
       return connected;
     },

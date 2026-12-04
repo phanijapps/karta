@@ -1,7 +1,13 @@
+<script module lang="ts">
+  // In-memory only: keep an unfinished draft when the chat view remounts.
+  const sessionDrafts = new Map<string, string>();
+  const draftListeners = new Set<(session: string, text: string) => void>();
+</script>
+
 <script lang="ts">
-  import { tick, untrack } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import { ArrowUp, Brain, Sparkles, Microscope, FolderOpen, RefreshCw, Info, X, Users } from '@lucide/svelte';
-  import { sendChatMessage, streamChatMessage, continueSession, steerSession } from '../../shared/api/client';
+  import { sendChatMessage, streamChatMessage, continueSession, steerSession, retrySynthesis } from '../../shared/api/client';
   import { costText, fmtTokens } from '../../entities/timeline-event/analysisText';
   import DelegationSlideout from './DelegationSlideout.svelte';
   import { delegationGroups, openDelegationTracker, parseCalls, type DelegationGroup } from './steps';
@@ -10,19 +16,57 @@
   import type { ChatMessage, IntentAnalysisPayload } from '../../shared/api/client';
   import { withPendingTurn, awaitingRow, PENDING_TURN_KEY } from './pending-turn';
   import { isDelegationTool } from './delegation';
+  import { steeringDelivered } from '../../shared/sse/steering-status';
   import LiveNarration from './LiveNarration.svelte';
   import { deriveLive } from './live-activity';
   let { sessions, onresearch }: { sessions: Sessions; onresearch?: () => void } = $props();
   let draft = $state('');
+  let draftSession = '';
+  let alive = true;
+  const acknowledgeDraft = (session: string, text: string) => {
+    if (sessions.activeId === session && draft.trim() === text) draft = '';
+  };
+  draftListeners.add(acknowledgeDraft);
+  onDestroy(() => {
+    alive = false;
+    draftListeners.delete(acknowledgeDraft);
+    if (draftSession) sessionDrafts.set(draftSession, draft);
+  });
+  $effect(() => {
+    const next = sessions.activeId ?? '';
+    untrack(() => {
+      if (next === draftSession) return;
+      if (draftSession) sessionDrafts.set(draftSession, draft);
+      draft = sessionDrafts.get(next) ?? '';
+      draftSession = next;
+    });
+  });
   let sending = $state(false);
   let transcriptEl: HTMLElement;
   let composerEl: HTMLTextAreaElement;
+  const steeringToReview = $derived(Object.values(sessions.timeline.steering).filter((item) => !steeringDelivered(item.status)));
+  function addSteeringToDraft(text: string) {
+    draft = draft ? `${draft}\n\n${text}` : text;
+    composerEl?.focus();
+  }
   // Live stream state (volatile view; the transcript stays the truth).
   let reasoning = $state('');
   let content = $state('');
   let streaming = $state(false);
   let thinkingOpen = $state(true);
   let announced = $state('');
+  let retryingSynthesis = $state(false);
+  let retryError = $state('');
+  let retrySession = $state('');
+  function requirementStatus(status: string): string {
+    return status === 'evidence_attached' ? 'Evidence attached' : status.replaceAll('_', ' ');
+  }
+  function modelSelection(source?: string): string {
+    return ({ user: 'Selected by you', ward: 'Ward setting', agent_pin: 'Agent setting', intent: 'Task assignment', inherited: 'Inherited from parent', fallback: 'Fallback' } as Record<string, string>)[source ?? ''] ?? 'Unknown';
+  }
+  $effect(() => {
+    if (retrySession && retrySession !== sessions.activeId) { retrySession = ''; retryingSynthesis = false; retryError = ''; }
+  });
   // Continue bar (research sessions near budget).
   let budgetRemaining = $state<number | null>(null);
   // The session a send originated in: volatile output and the pending
@@ -42,12 +86,26 @@
   // shared with the right panel (workspace-panels G1 F4): this view only
   // reads it.
   const timeline = $derived(sessions.timeline);
-  // One-shot load (cursor changes inside load() must not retrigger).
-  let loaded = $state(false);
-  $effect(() => {
-    if (loaded) return;
-    loaded = true;
-    void sessions.load();
+  $effect(() => timeline.onFrame((event) => {
+    if (retryingSynthesis && retrySession === sessions.activeId && event.kind === 'session' && /^Synthesis retry (completed|failed|cancelled|partial)/.test(event.text)) {
+      retryingSynthesis = false;
+      announced = event.text;
+    }
+  }));
+  async function startSynthesisRetry() {
+    const candidate = sessions.synthesisCandidate;
+    if (!candidate || retryingSynthesis) return;
+    const sessionId = sessions.activeId;
+    retrySession = sessionId;
+    retryingSynthesis = true;
+    retryError = '';
+    const result = await retrySynthesis(sessionId, candidate.attempt_id);
+    if (!result.ok && retrySession === sessionId) { retryingSynthesis = false; retryError = result.error; }
+  }
+  const rootTelemetry = $derived.by(() => {
+    const root = sessions.executions.find((execution) => execution.role === 'root');
+    const id = sessions.goalPlan?.execution_id ?? root?.id;
+    return (id ? timeline.executionTelemetry[id] : undefined) ?? root?.telemetry;
   });
   async function scrollToLatest() {
     await tick();
@@ -232,20 +290,29 @@
   // the placeholder — the ENGINE is the truth: if it reports no live run
   // (409) the message falls through to a normal send, so a stale roster
   // can never misroute a turn (2026-12-01).
-  async function steer(text: string): Promise<boolean> {
-    const sessionId = sessions.activeId;
+  async function steer(sessionId: string, text: string): Promise<boolean> {
     sessions.sendError = '';
     try {
       await steerSession(sessionId, text);
-      draft = '';
+      if (sessionDrafts.get(sessionId)?.trim() === text) {
+        sessionDrafts.delete(sessionId);
+      }
+      for (const listener of draftListeners) listener(sessionId, text);
+      if (alive && sessions.activeId === sessionId) pendingSteer = text;
       // Visible confirmation: the injected row lands at the run's next
       // model call; until then show the user their message was taken.
-      pendingSteer = text;
       return true;
     } catch (e) {
       const status = (e as { status?: number }).status;
-      if (status === 409) return false; // no live run → normal send
-      sessions.sendError = e instanceof Error ? e.message : String(e);
+      if (status === 409) {
+        if (!alive || sessions.activeId !== sessionId) return true;
+        if (draft.trim() !== text) {
+          sessions.sendError = 'The run ended before your instruction was sent. Review your message and send it again.';
+          return true;
+        }
+        return false;
+      }
+      if (alive && sessions.activeId === sessionId) sessions.sendError = e instanceof Error ? e.message : String(e);
       return true; // a real failure: keep the draft, don't double-send
     }
   }
@@ -253,9 +320,11 @@
   async function send() {
     const text = draft.trim();
     if (!text || sending) return;
-    if (sessions.isRunning(sessions.activeId)) {
-      if (await steer(text)) return;
+    const sessionId = sessions.activeId;
+    if (sessions.isRunning(sessionId)) {
+      if (await steer(sessionId, text)) return;
     }
+    if (sessions.activeId !== sessionId) return;
     sending = true;
     // Unconditional: the session's type may still be resolving — the chip
     // (research only) must never flash the previous decision during a run.
@@ -267,7 +336,6 @@
     announced = '';
     budgetRemaining = null;
     sessions.sendError = '';
-    const sessionId = sessions.activeId;
     sendSessionId = sessionId;
     sessions.beginRun(); // terminal frames stamped before now are previous runs' decisions
     draft = ''; // clear at send start — a multi-minute run never holds the text
@@ -372,6 +440,43 @@
   {/if}
   <span class="sr-only" aria-live="polite">{announced}</span>
   <div class="transcript" bind:this={transcriptEl} aria-label="Conversation transcript">
+    {#if rootTelemetry?.termination_reason === 'deadline_exceeded'}
+      <p class="chat-banner" role="status">Time limit reached. Completed work remains available, but this research may be incomplete.</p>
+    {:else if rootTelemetry?.termination_reason === 'model_timeout'}
+      <p class="chat-banner" role="status">A model took too long to respond. Completed work remains available; this research may be incomplete.</p>
+    {:else if rootTelemetry?.termination_reason === 'model_call_limit'}
+      <p class="chat-banner" role="status">Model call limit reached. Completed work remains available, but this research may be incomplete.</p>
+    {:else if rootTelemetry?.termination_reason === 'plan_incomplete'}
+      <p class="chat-banner" role="status">The plan has unfinished steps. This result is partial; review the plan for details.</p>
+    {:else if rootTelemetry?.phase === 'partial'}
+      <p class="chat-banner" role="status">Some work reached a limit. The result is partial and may have missing evidence.</p>
+    {/if}
+    {#if isResearch && sessions.synthesisCandidate}
+      <div class="chat-banner">
+        {#if sessions.synthesisCandidate.unavailable_reason === 'context_limit'}
+          <p role="status">The saved instructions and evidence cannot be reconstructed exactly within safe limits. Start a narrower research session.</p>
+        {:else if sessions.synthesisCandidate.unavailable_reason === 'unsupported_encoding'}
+          <p role="status">Saved instructions or evidence contain text that cannot be preserved exactly. Review the saved work before retrying.</p>
+        {:else}
+          <p>Saved approved evidence is available for a synthesis retry. Research tools will not run again.</p>
+          <button type="button" onclick={() => void startSynthesisRetry()} disabled={retryingSynthesis || sessions.isRunning(sessions.activeId)}>{retryingSynthesis ? 'Synthesizing…' : 'Retry synthesis'}</button>
+          {#if retryError}<p role="alert">{retryError}</p>{/if}
+        {/if}
+      </div>
+    {/if}
+    {#if isResearch && sessions.originalResearchIntent}
+      <details class="chat-banner original-purpose">
+        <summary>Original research purpose</summary>
+        <p>{sessions.originalResearchIntent.goal}</p>
+        {#if sessions.originalResearchIntent.analysis_availability === 'available'}
+          <p>Original analysis: {sessions.originalResearchIntent.analysis?.primary_intent || 'Available'}</p>
+        {:else if sessions.originalResearchIntent.analysis_availability === 'ambiguous'}
+          <p>Original analysis could not be reliably attributed.</p>
+        {:else}
+          <p>Original analysis is unavailable.</p>
+        {/if}
+      </details>
+    {/if}
     {#if isResearch}
       <!-- Task Analysis: a compact chip + (i) — the analysis popover
            (intent, complexity, budget, approach, ward, skills, dropped,
@@ -393,7 +498,7 @@
                  show the PREVIOUS decision (workspace-panels G3 F5), so it
                  says the run is analyzing; the live card under the message
                  is the one voice that MOVES. -->
-            <span class="chip-intent muted">{analysisPending ? 'Analyzing…' : 'No analysis yet'}</span>
+            <span class="chip-intent muted">{analysisPending ? 'Analyzing…' : (sessions.analysis?.status === 'bypassed' && sessions.analysis.reason === 'research continuation reuses original session purpose') ? 'Original purpose reused' : 'No analysis yet'}</span>
           {/if}
           <button
             type="button"
@@ -435,7 +540,11 @@
             {/if}
             <div><dt>Status</dt><dd>{(sessions.analysis as Record<string, any>).status}</dd></div>
             {#if (sessions.analysis as Record<string, any>).model}
-              <div><dt>Model</dt><dd>{(sessions.analysis as Record<string, any>).model}</dd></div>
+              <div><dt>Analysis model</dt><dd>{(sessions.analysis as Record<string, any>).model}</dd></div>
+            {/if}
+            {#if rootTelemetry?.model}
+              <div><dt>Run model</dt><dd>{rootTelemetry.model} ({modelSelection(rootTelemetry.model_source)})</dd></div>
+              {#if rootTelemetry.model_reason}<div><dt>Selection reason</dt><dd>{rootTelemetry.model_reason}</dd></div>{/if}
             {/if}
             {#if analysisCost}
               <div><dt>Cost</dt><dd>{analysisCost}</dd></div>
@@ -461,6 +570,17 @@
             <section class="analysis-section" aria-label="Solution path">
               <h4>Solution path</h4>
               <p class="analysis-prose">{ia.solution_path}</p>
+            </section>
+          {/if}
+          {#if ia.model_proposals?.length}
+            <section class="analysis-section" aria-label="Model suggestions">
+              <h4>Model suggestions</h4>
+              <p class="muted small">Suggestions are checked against settings; actual models appear with each delegation.</p>
+              <ul class="analysis-list">
+                {#each ia.model_proposals as proposal}
+                  <li>{proposal.agent}{proposal.step_id ? ` · ${proposal.step_id}` : ''}: {proposal.model} — {proposal.reason}</li>
+                {/each}
+              </ul>
             </section>
           {/if}
           {#if ia.recommended_skills?.length || ia.recommended_agents?.length || ia.recommended_mcp_tools?.length || ia.dropped?.length}
@@ -491,6 +611,47 @@
           {/if}
         </div>
       </div>
+    {/if}
+    {#if sessions.goalPlan && sessions.goalPlan.steps.length}
+      <details class="goal-plan" open>
+        <summary>Goal plan</summary>
+        <p>Steps show work status; evidence is assessed separately.</p>
+        <ol>
+          {#each sessions.goalPlan.steps as step (step.id)}
+            <li>
+              <strong>{step.task}</strong> <span class="plan-status">{step.status}</span>
+              {#if step.agent}<span> · {step.agent}</span>{/if}
+              {#if step.depends_on.length}<p>Depends on: {step.depends_on.join(', ')}</p>{/if}
+              {#if step.acceptance_criteria.length}
+                <ul>{#each step.acceptance_criteria as criterion}<li>{criterion}</li>{/each}</ul>
+              {/if}
+            </li>
+          {/each}
+        </ol>
+      </details>
+    {/if}
+    {#if sessions.goalProgress && (sessions.goalProgress.findings.length || sessions.goalProgress.unresolved.length)}
+      <details class="goal-plan" open>
+        <summary>Provisional progress</summary>
+        <p>These summaries and requirements are not factually verified.</p>
+        {#if sessions.goalProgress.findings.length}
+          <h4>Findings</h4>
+          <ul>
+            {#each sessions.goalProgress.findings as finding}
+              <li><strong>{finding.agent}</strong> · {finding.status}: {finding.summary}</li>
+            {/each}
+          </ul>
+        {/if}
+        {#if sessions.goalProgress.unresolved.length}
+          <h4>Requirements to verify</h4>
+          <ul>
+            {#each sessions.goalProgress.unresolved as requirement}
+              <li>{requirement.criterion} · {requirementStatus(requirement.status)}{#if requirement.evidence_refs?.length}{' '}({requirement.evidence_refs.length} source {requirement.evidence_refs.length === 1 ? 'reference' : 'references'}){/if}</li>
+            {/each}
+          </ul>
+        {/if}
+        {#if sessions.goalProgress.truncated}<p>Some earlier progress is omitted from this view.</p>{/if}
+      </details>
     {/if}
     {#if sessions.loading}
       <div class="chat-empty"><Sparkles size={28} strokeWidth={1.2} /><p class="muted">Loading the conversation…</p></div>
@@ -531,16 +692,17 @@
                 aria-haspopup="dialog"
                 aria-expanded={openDelegation?.callId === g.callId}
                 onclick={(e) => showDelegation(turn.key, g, e.currentTarget)}
-              ><Users size={13} aria-hidden="true" /> {g.agent}{#if !g.done}<span class="pill-live" aria-label="working"></span>{/if}</button>
+              ><Users size={13} aria-hidden="true" /> {g.agent}{#if timeline.queuedDelegations[g.callId]} <span>Queued</span>{:else if !g.done}<span class="pill-live" aria-label="working"></span>{/if}</button>
             {/each}
           </div>
         {/if}
         {#each turn.answers as m, ai (m.id)}
           {@const isFinal = isResearch && ai === turn.answers.length - 1}
-          <article class="bubble assistant" class:final-answer={isFinal} aria-label={isFinal ? 'Final answer' : 'Assistant message'}>
+          {@const isPartial = rootTelemetry?.phase === 'partial' && turn.key === turns[turns.length - 1]?.key}
+          <article class="bubble assistant" class:final-answer={isFinal} aria-label={isFinal ? (isPartial ? 'Partial answer' : 'Final answer') : 'Assistant message'}>
             {#if isFinal}
               <div class="answer-head">
-                <span class="answer-tag">The answer</span>
+                <span class="answer-tag">{isPartial ? 'Partial answer' : 'The answer'}</span>
                 <!-- Who answered, only when it is NOT the root: "root" said
                      nothing a reader can use and read like a status chip. -->
                 {#if m.agent && m.agent !== 'root'}
@@ -621,9 +783,26 @@
       {/if}
   </div>
   {#if openGroup}
-    <DelegationSlideout group={openGroup} executions={sessions.executions} onclose={closeDelegation} />
+    <DelegationSlideout group={openGroup} executions={sessions.executions} telemetry={openGroup.executionId ? timeline.executionTelemetry[openGroup.executionId] : undefined} onclose={closeDelegation} />
   {/if}
   <div class="composer-region">
+    {#if steeringToReview.length}
+      <details class="steering-recovery">
+        <summary>Review {steeringToReview.length} instruction{steeringToReview.length === 1 ? '' : 's'} with unconfirmed delivery</summary>
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex: the scroll region needs keyboard scrolling -->
+        <div class="steering-list" role="region" aria-label="Instructions with unconfirmed delivery" tabindex="0">
+        <ul>
+          {#each steeringToReview as instruction (instruction.id)}
+            <li>
+              <strong>{instruction.status === 'undelivered' ? 'Not delivered' : 'Delivery not confirmed'}</strong>
+              <p>{instruction.text}</p>
+              <button type="button" onclick={() => addSteeringToDraft(instruction.text)}>Add to message</button>
+            </li>
+          {/each}
+        </ul>
+        </div>
+      </details>
+    {/if}
     <!-- Ward context strip (research sessions with a sticky binding) -->
     {#if isResearch && ward}
       <div class="ward-bar" aria-label="Active ward">
@@ -674,6 +853,12 @@
   .chat-region { display: grid; grid-template-rows: 1fr auto; min-height: 0; height: 100%; }
   .chat-region.research { --accent: var(--ds-color-accent); }
   .transcript { overflow-y: auto; padding: 1rem clamp(.75rem, 3vw, 2rem); display: grid; gap: .6rem; align-content: start; }
+  .goal-plan { padding: .65rem .8rem; border: 1px solid var(--ds-color-border); border-radius: .6rem; background: var(--ds-color-surface); font-size: .85rem; overflow-wrap: anywhere; }
+  .goal-plan summary { cursor: pointer; font-weight: 600; }
+  .goal-plan ol { margin: .55rem 0 0; padding-left: 1.4rem; }
+  .goal-plan li { margin: .35rem 0; }
+  .goal-plan p { margin: .2rem 0; color: var(--ds-color-muted); }
+  .plan-status { color: var(--ds-color-muted); }
   .chat-empty { display: grid; gap: .5rem; justify-items: center; align-content: center; min-height: 50%; text-align: center; }
   .chat-empty h3 { margin: 0; }
   .chat-banner { margin: .5rem 1rem; padding: .6rem 1rem; border-radius: 8px; border: 1px solid var(--ds-color-danger); background: var(--ds-color-danger-soft); }
@@ -761,6 +946,9 @@
   .dots { display: inline-flex; gap: 4px; }
   .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--ds-color-muted); }
   .thinking summary { cursor: pointer; display: inline-flex; gap: .35rem; align-items: center; list-style: none; }
+  .original-purpose p { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .original-purpose summary { cursor: pointer; }
+
   /* Task Analysis: compact chip + (i) popover (fed by session state) */
   .analysis-chip-row { display: flex; justify-self: start; max-width: min(48rem, 90%); }
   .analysis-chip { position: relative; display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .4rem .3rem .65rem; border-radius: 999px; border: 1px solid var(--accent, var(--ds-color-accent)); background: var(--ds-color-surface); color: var(--ds-color-accent-text); font-size: .76rem; }
@@ -811,6 +999,13 @@
   /* Delegation tree */
   /* The live work stream */
   .composer-region { padding: .75rem clamp(.75rem, 3vw, 2rem) .5rem; display: grid; gap: .4rem; border-top: 1px solid var(--ds-color-border); background: var(--ds-color-sidebar); min-width: 0; max-width: 100%; overflow: hidden; }
+  .steering-recovery { color: var(--ds-color-text); font-size: .875rem; min-width: 0; }
+  .steering-recovery summary { cursor: pointer; padding-block: .3rem; }
+  .steering-list { max-height: min(25vh, 15rem); overflow-y: auto; overscroll-behavior: contain; }
+  .steering-recovery ul { padding-inline-start: 1.25rem; }
+  .steering-recovery li { margin-block: .6rem; }
+  .steering-recovery p { white-space: pre-wrap; overflow-wrap: anywhere; margin-block: .3rem; }
+  .steering-recovery button { min-height: 2.25rem; padding: .3rem .65rem; border: 1px solid var(--ds-color-border); border-radius: .4rem; background: var(--ds-color-field); color: var(--ds-color-text); cursor: pointer; }
   .ward-bar .leave-ward { margin-left: auto; min-height: 24px; padding: 0 .25rem; background: none; border: none; color: var(--ds-color-muted); font-size: .72rem; cursor: pointer; text-decoration: underline; }
   .ward-bar .ward-note { font-size: .68rem; }
   /* The ward strip: full-contrast text; the border + icon carry the ward
@@ -827,5 +1022,5 @@
   .send { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 10px; border: none; background: var(--ds-color-accent); color: var(--ds-color-on-accent); cursor: pointer; }
   .send:disabled { opacity: .4; cursor: not-allowed; }
   .composer-note { margin: 0; font-size: .72rem; color: var(--ds-color-muted); text-align: center; }
-  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .sr-only { position: absolute; top: 0; left: 0; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 </style>

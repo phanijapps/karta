@@ -46,3 +46,14 @@ engine maps to Timeline text. A dead server entry is KEPT across
 retries so the backoff grows; a spec change resets it; Exec-side
 redials honor the window; stale tools on deconfigured servers return
 typed unavailable (never a nil-session panic).
+
+## Live source identity
+
+Each connected stdio process has an opaque random generation. A successful
+tool result carries that generation and the collision-resolved server/tool
+identity as host-only metadata. `WithCapabilities` checks it under the
+executor mutex against the current registry snapshot and live inventory; it
+only binds a request and never performs transport I/O under the lock.
+Disconnects, tool-list changes, process replacement and manifest changes
+invalidate reuse. The generation is process-local, not durable proof for an
+old research continuation. Server-supplied error bodies are not exposed.

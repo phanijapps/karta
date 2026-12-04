@@ -30,6 +30,8 @@
   let editing = $state<Provider | null>(null);
   let formName = $state('');
   let formUrl = $state('');
+  let formLocality = $state<'unknown' | 'local' | 'cloud'>('unknown');
+  let localityTouched = $state(false);
   let formCredKind = $state<'none' | 'env' | 'keyring'>('none');
   let formCredEnv = $state('');
   let formCredKey = $state('');
@@ -91,6 +93,8 @@
     editing = null;
     formName = '';
     formUrl = '';
+    formLocality = 'unknown';
+    localityTouched = false;
     formCredKind = 'none';
     formCredEnv = '';
     formCredKey = '';
@@ -102,6 +106,8 @@
     editing = p;
     formName = p.name;
     formUrl = p.base_url;
+    formLocality = p.locality ?? 'unknown';
+    localityTouched = false;
     // Existing credential reference (never its value) preselects the kind.
     formCredKind = p.credential === 'env' || p.credential === 'keyring' ? p.credential : 'none';
     formCredEnv = p.api_key_env ?? '';
@@ -169,10 +175,11 @@
     saving = true;
     const result =
       editing === null
-        ? await createProvider(formName, formUrl, credential)
+        ? await createProvider(formName, formUrl, credential, formLocality === 'unknown' ? undefined : formLocality)
         : await updateProvider(editing.name, {
             name: formName !== editing.name ? formName : undefined,
             base_url: formUrl !== editing.base_url ? formUrl : undefined,
+            locality: localityTouched ? formLocality : undefined,
             credential,
           });
     saving = false;
@@ -244,6 +251,7 @@
         <label>Provider name<input readonly value={selected.name} /></label>
         <label>Connection type<input readonly value={selected.type} /></label>
         <label class="full">Base URL<input readonly value={selected.base_url} spellcheck="false" /></label>
+        <label class="full">Default model locality<input readonly value={selected.locality ?? 'unknown'} /><small class="muted">Used only when a model does not report its locality.</small></label>
         <label class="full">Credential<input readonly value={credentialSummary(selected)} spellcheck="false" /><small class="muted">{credentialHint(selected)}</small></label>
       </div>
       <div class="actions">
@@ -277,8 +285,10 @@
     <div class="form-backdrop" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) showForm = false; }}>
       <form class="provider-form" aria-label={editing ? 'Edit provider' : 'Add provider'} onsubmit={(e) => { e.preventDefault(); void save(); }}>
         <h3>{editing ? `Edit ${editing.name}` : 'Add provider'}</h3>
+        {#if editing}<p class="muted">Changes apply to new model calls. Calls already admitted may finish with their previous settings.</p>{/if}
         <label>Provider name<input bind:value={formName} placeholder="lowercase-kebab" spellcheck="false" />{#if !validManagedName(formName) && formName !== ''}<small class="muted">Lowercase letters, digits, dashes; 1–64 chars; not a reserved device name (e.g. con). The name becomes the file name — use "zai", not "z.ai".</small>{/if}</label>
-        <label>Base URL<input bind:value={formUrl} placeholder="http://localhost:11434/v1" spellcheck="false" />{#if formUrl !== '' && !/^https?:\/\/.+/.test(formUrl.trim())}<small class="muted">Absolute http(s) URL including the API root — did the https:// prefix get lost?</small>{/if}</label>
+        <label>Base URL<input bind:value={formUrl} oninput={(event) => { if (editing && event.currentTarget.value !== editing.base_url) { formLocality = 'unknown'; localityTouched = false; } else if (editing && !localityTouched) { formLocality = editing.locality ?? 'unknown'; } }} placeholder="http://localhost:11434/v1" spellcheck="false" />{#if formUrl !== '' && !/^https?:\/\/.+/.test(formUrl.trim())}<small class="muted">Absolute http(s) URL including the API root — did the https:// prefix get lost?</small>{/if}</label>
+        <label>Default model locality<select bind:value={formLocality} onchange={() => { localityTouched = true; }}><option value="unknown">Unknown</option><option value="local">Local to this device</option><option value="cloud">Cloud or remote service</option></select><small class="muted">For models that do not report locality. Cloud may send goal content to other cloud models; choose local only when the model runs on this device.</small></label>
         <fieldset>
           <legend>Credential</legend>
           <label class="radio"><input type="radio" name="cred" value="none" bind:group={formCredKind} />None (e.g. local ollama)</label>

@@ -10,7 +10,6 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"time"
 )
 
 // ChatMessage is one turn sent to / received from a chat completion.
@@ -96,17 +95,12 @@ type chatResponseRaw struct {
 	Usage ChatUsage `json:"usage"`
 }
 
-// chatTimeout is the generous, fixed bound for completions (the eino
-// spike proved local 32B models exceed 60s; discovery keeps its own
-// short 10s client). Callers cancel earlier via context.
-const chatTimeout = 180 * time.Second
-
-// ChatClient performs OpenAI-compatible chat completions with its own
-// generous deadline, separate from the short-bound discovery client.
+// ChatClient performs OpenAI-compatible completions. Request cancellation and
+// any explicit deadline belong to the caller's context.
 type ChatClient struct{ HTTP *http.Client }
 
-// NewChatClient returns the chat completion client.
-func NewChatClient() *ChatClient { return &ChatClient{HTTP: &http.Client{Timeout: chatTimeout}} }
+// NewChatClient leaves model duration unbounded unless the caller limits it.
+func NewChatClient() *ChatClient { return &ChatClient{HTTP: &http.Client{}} }
 
 // ChatCompletion posts {base_url}/chat/completions. token is the
 // caller-resolved credential (empty sends none). A nil tools slice

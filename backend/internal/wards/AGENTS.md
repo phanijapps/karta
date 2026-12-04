@@ -45,8 +45,9 @@ identity fields.
 - Imports stdlib only (no `internal/` deps today) — sits in the
   `compaction/hooks/memory/tools/wards` tier of the dependency graph;
   NEVER imports `engine/*`, `server`, or client code.
-- The vault is USER DATA: after bootstrap this package only reads it.
-  Ward creation/mutation belongs to ward tools (slice 3) or the user.
+- The vault is USER DATA: after bootstrap this package reads it except
+  for an explicit, user-confirmed ward deletion through the daemon API.
+  Ward creation and other mutation belong to ward tools or the user.
 - Like `internal/registry`, the package owns plain filesystem scans;
   I/O entry points still take `ctx` first (go-rules 2.2) and check
   cancellation between entries — individual os calls are not

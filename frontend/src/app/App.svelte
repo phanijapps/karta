@@ -57,6 +57,7 @@
       removing = false;
       if (!result.ok) { removalError = result.error; return; }
       void sessions.deletedLocally(target.id);
+      if (sessions.activeId === 'default') writePath('/', true);
     } else {
       const ok = await clearChat(target.id);
       removing = false;
@@ -66,6 +67,63 @@
     closeRemoval();
   }
   let view = $state<'chat' | 'schedules' | 'wards' | 'memory'>('chat');
+  let routeError = $state('');
+  let routePending = $state(true);
+  let routeReady = false;
+  let routeGeneration = 0;
+
+  function sessionPath(id: string) {
+    return id === 'default' ? '/' : `/research/${encodeURIComponent(id)}`;
+  }
+  function writePath(path: string, replace = false) {
+    if (window.location.pathname === path) return;
+    if (replace) history.replaceState(history.state, '', path);
+    else history.pushState(null, '', path);
+  }
+  async function restoreRoute() {
+    const generation = ++routeGeneration;
+    const path = window.location.pathname;
+    let id = 'default';
+    if (path === '/schedules' || path === '/wards' || path === '/memory') {
+      routePending = false;
+      routeError = '';
+      view = path.slice(1) as 'schedules' | 'wards' | 'memory';
+      return;
+    }
+    if (path !== '/') {
+      routePending = true;
+      const match = /^\/research\/([^/]+)\/?$/.exec(path);
+      try { id = match ? decodeURIComponent(match[1]) : ''; } catch { id = ''; }
+      const result = id ? await sessions.findResearch(id, () => generation === routeGeneration) : 'missing';
+      if (generation !== routeGeneration) return;
+      if (result !== 'found') {
+        routePending = false;
+        routeError = sessions.rosterError ? 'Could not load sessions. Check that the daemon is running and reload.' : 'Research session not found.';
+        view = 'chat';
+        return;
+      }
+    }
+    routeError = '';
+    view = 'chat';
+    await sessions.select(id);
+    if (generation !== routeGeneration) return;
+    routePending = false;
+  }
+  $effect(() => {
+    let cancelled = false;
+    const initialGeneration = routeGeneration;
+    void sessions.load().then(() => {
+      if (cancelled) return;
+      routeReady = true;
+      if (routeGeneration === initialGeneration) void restoreRoute();
+    });
+    return () => { cancelled = true; };
+  });
+  function onHistory() { if (routeReady) void restoreRoute(); }
+  $effect(() => {
+    document.title = !routeError && view === 'chat' && sessions.isResearch
+      ? `${sessions.active?.title || 'Research'} | Karta` : 'Karta';
+  });
   const tracks = $derived(gridTracks(view === 'memory' ? { ...layout.view, effRight: 'closed', rightW: 0 } : layout.view));
   // Browser-only SPA (no SSR): the appearance store reads the OS scheme
   // synchronously so the first paint matches it instead of flashing.
@@ -122,26 +180,34 @@
     else if (event.code === 'KeyB' && event.shiftKey) { event.preventDefault(); recoverFocus('left-sidebar', leftToggle, layout.toggleLeftHidden); }
     else if (event.code === 'KeyJ' && !event.shiftKey && view !== 'memory') { event.preventDefault(); onToggleRight(); }
   }
-  async function showChat() { layout.drawer = null; view = 'chat'; await tick(); main.focus(); }
-  async function showSession(id: string) { layout.drawer = null; view = 'chat'; await sessions.select(id); await tick(); main.focus(); }
+  async function showSession(id: string) { routeGeneration++; routePending = false; routeError = ''; layout.drawer = null; view = 'chat'; writePath(sessionPath(id)); await sessions.select(id); await tick(); main.focus(); }
   /** A ward row (expanded or rail): the rail expands, the entity opens
    *  the ward and activates its last session. */
   async function showWard(ward: string) {
+    const generation = ++routeGeneration;
     if (layout.view.effLeft === 'rail') layout.expandLeft();
     layout.drawer = null;
     view = 'chat';
-    await sessions.selectWard(ward);
+    await sessions.selectWard(ward, () => generation === routeGeneration);
+    if (generation !== routeGeneration) return;
+    routePending = false;
+    routeError = '';
+    writePath(sessionPath(sessions.activeId));
     await tick();
     main.focus();
   }
-  async function showSchedules() { layout.drawer = null; view = 'schedules'; await tick(); main.focus(); }
-  async function showWards() { layout.drawer = null; view = 'wards'; await tick(); main.focus(); }
-  async function showMemory() { layout.drawer = null; view = 'memory'; await tick(); main.focus(); }
+  async function showSchedules() { routeGeneration++; routePending = false; routeError = ''; writePath('/schedules'); layout.drawer = null; view = 'schedules'; await tick(); main.focus(); }
+  async function showWards() { routeGeneration++; routePending = false; routeError = ''; writePath('/wards'); layout.drawer = null; view = 'wards'; await tick(); main.focus(); }
+  async function showMemory() { routeGeneration++; routePending = false; routeError = ''; writePath('/memory'); layout.drawer = null; view = 'memory'; await tick(); main.focus(); }
+  async function wardDeleted(name: string) {
+    const activeRemoved = await sessions.deletedWardLocally(name);
+    if (activeRemoved) await showSession('default');
+  }
   let settingsSection = $state<'Appearance' | 'Advanced'>('Appearance');
   async function openSettings(section: 'Appearance' | 'Advanced' = 'Appearance') { settingsSection = section; layout.drawer = null; await tick(); settings = true; }
 </script>
 
-<svelte:window onkeydown={onShortcut} />
+<svelte:window onkeydown={onShortcut} onpopstate={onHistory} />
 <a class="skip-link" href="#workspace">{view === 'memory' ? 'Skip to Memory' : 'Skip to conversation'}</a>
 <div class="workspace" bind:this={workspace!} class:dragging style:grid-template-columns={tracks}>
   {#if layout.view.effLeft === 'expanded' || layout.view.effLeft === 'rail'}
@@ -156,20 +222,20 @@
     <header class="workspace-header">
       <button class="icon-button" bind:this={leftToggle!} onclick={onToggleLeft} aria-label="Toggle left sidebar" title={`Toggle left sidebar (${mod}B · ${shift}B hides)`} aria-expanded={layout.leftExpanded} aria-controls={layout.view.effLeft !== 'closed' ? 'left-sidebar' : undefined}><PanelLeft size={20} strokeWidth={1.5} /></button>
       <div class="header-model">{#if view !== 'memory'}<ModelPicker id="header-model" label="Header model" bind:value={sessions.model} />{/if}</div>
-      <div class="header-actions">{#if view !== 'memory'}<button class="icon-button" bind:this={removeButton!} onclick={askRemoval} aria-label={canDeleteSession ? 'Delete session' : 'Clear conversation'} title={canDeleteSession ? 'Delete session' : 'Clear conversation'}><Trash2 size={18} strokeWidth={1.6} /></button>{/if}<button class="icon-button" onclick={appearance.toggleScheme} aria-label={appearance.resolved === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>{#if appearance.resolved === 'dark'}<Sun size={18} />{:else}<Moon size={18} />{/if}</button>{#if view !== 'memory'}<button class="icon-button" bind:this={rightToggle!} onclick={onToggleRight} aria-label="Toggle right sidebar" title={`Toggle right sidebar (${mod}J)`} aria-expanded={layout.rightExpanded} aria-controls={layout.view.effRight !== 'closed' ? 'right-sidebar' : undefined}><PanelRight size={20} strokeWidth={1.5} /></button>{/if}</div>
+      <div class="header-actions">{#if view === 'chat' && !routeError && !routePending}<button class="icon-button" bind:this={removeButton!} onclick={askRemoval} aria-label={canDeleteSession ? 'Delete session' : 'Clear conversation'} title={canDeleteSession ? 'Delete session' : 'Clear conversation'}><Trash2 size={18} strokeWidth={1.6} /></button>{/if}<button class="icon-button" onclick={appearance.toggleScheme} aria-label={appearance.resolved === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>{#if appearance.resolved === 'dark'}<Sun size={18} />{:else}<Moon size={18} />{/if}</button>{#if view !== 'memory' && !routeError && !routePending}<button class="icon-button" bind:this={rightToggle!} onclick={onToggleRight} aria-label="Toggle right sidebar" title={`Toggle right sidebar (${mod}J)`} aria-expanded={layout.rightExpanded} aria-controls={layout.view.effRight !== 'closed' ? 'right-sidebar' : undefined}><PanelRight size={20} strokeWidth={1.5} /></button>{/if}</div>
     </header>
     <main id="workspace" bind:this={main!} tabindex="-1">
-      {#if view === 'schedules'}<Schedules onopenSession={() => { view = 'chat'; }} />{:else if view === 'wards'}<Wards />{:else if view === 'memory'}<Memory onopenSession={showSession} sessionKnown={(id) => sessions.knows(id)} onregistry={() => void openSettings('Advanced')} />{:else}<Chat {sessions} onresearch={layout.openRight} />{/if}
+      {#if routePending}<div class="route-error" role="status">Loading session…</div>{:else if routeError}<div class="route-error" role="alert"><p>{routeError}</p><button onclick={() => void showSession('default')}>Open Quick Chat</button></div>{:else if view === 'schedules'}<Schedules onopenSession={() => void showSession(sessions.activeId)} />{:else if view === 'wards'}<Wards ondeleted={wardDeleted} />{:else if view === 'memory'}<Memory onopenSession={showSession} sessionKnown={(id) => sessions.knows(id)} onregistry={() => void openSettings('Advanced')} />{:else}<Chat {sessions} onresearch={layout.openRight} />{/if}
     </main>
   </div>
-  {#if view !== 'memory' && layout.view.effRight === 'docked'}
+  {#if view !== 'memory' && !routeError && !routePending && layout.view.effRight === 'docked'}
     <div class="right-panel" id="right-sidebar">
       <ContextPanel {sessions} {layout} resizable onclose={onToggleRight} />
       <SplitHandle side="right" label="Resize right context panel" controls="right-sidebar" value={layout.view.rightW} min={layout.view.rightRange[0]} max={layout.view.rightRange[1]} onchange={layout.setRightWidth} onreset={layout.resetRightWidth} ondrag={(d) => (dragging = d)} />
     </div>
   {/if}
 </div>
-{#if layout.drawer === 'left'}<Modal label="Workspace navigation" kind="left" onclose={() => (layout.drawer = null)}><div id="left-sidebar" class="drawer-content"><Sidebar {sessions} current={view} ontoggle={() => (layout.drawer = null)} onselect={showSession} onselectWard={showWard} onsettings={() => void openSettings()} onschedules={showSchedules} onwards={showWards} onmemory={showMemory} /></div></Modal>{:else if layout.drawer === 'right'}<Modal label="Session context" kind="right" onclose={() => (layout.drawer = null)}><div id="right-sidebar" class="drawer-content"><ContextPanel {sessions} {layout} onclose={() => (layout.drawer = null)} /></div></Modal>{/if}
+{#if layout.drawer === 'left'}<Modal label="Workspace navigation" kind="left" onclose={() => (layout.drawer = null)}><div id="left-sidebar" class="drawer-content"><Sidebar {sessions} current={view} ontoggle={() => (layout.drawer = null)} onselect={showSession} onselectWard={showWard} onsettings={() => void openSettings()} onschedules={showSchedules} onwards={showWards} onmemory={showMemory} /></div></Modal>{:else if layout.drawer === 'right' && !routeError && !routePending}<Modal label="Session context" kind="right" onclose={() => (layout.drawer = null)}><div id="right-sidebar" class="drawer-content"><ContextPanel {sessions} {layout} onclose={() => (layout.drawer = null)} /></div></Modal>{/if}
 {#if removal}
   <dialog bind:this={removalDialog} class="confirm-card" role="alertdialog" aria-labelledby={removal.deleteSession ? 'removal-title' : undefined} aria-label={removal.deleteSession ? undefined : 'Clear conversation'} aria-describedby="removal-description" oncancel={(event) => { event.preventDefault(); closeRemoval(); }}>
     <h3 id="removal-title">{removal.deleteSession ? 'Delete this session?' : 'Clear this conversation?'}</h3>
@@ -197,6 +263,7 @@
   .header-model { display: flex; align-items: center; gap: var(--ds-space-1); min-width: 0; }
   .header-actions { margin-left: auto; display: flex; gap: var(--ds-space-1); }
   main { flex: 1; min-height: 0; outline: none; }
+  .route-error { padding: var(--ds-space-6); }
   .drawer-content { height: 100%; }
   @media (max-width: 767px) { .workspace-header { padding: 0 var(--ds-space-2); } }
 

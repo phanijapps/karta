@@ -8,9 +8,26 @@ import (
 	"log"
 	"time"
 
+	einoengine "zbot/backend/internal/engine/eino"
 	"zbot/backend/internal/providers"
 	zbotstore "zbot/backend/internal/store"
 )
+
+func restoreCatalogAndRouting(db *zbotstore.Store, engine *einoengine.Adapter, store *providers.Store) *providers.Catalog {
+	catalog := restoreCatalog(db)
+	engine.SetModelProposalValidator(modelProposalValidator(catalog, store))
+	engine.SetPinnedModelPolicy(pinnedModelPolicy(catalog, store))
+	engine.SetResolvedLocalModel(resolvedLocalModel(catalog))
+	engine.SetResolvedCloudModel(resolvedCloudModel(catalog))
+	engine.SetResolvedModelTier(func(provider providers.Provider, model string) string {
+		tier := resolvedModelTier(catalog, provider, model)
+		if tier != "local" && tier != "cloud" {
+			return "unknown"
+		}
+		return tier
+	})
+	return catalog
+}
 
 // restoreCatalog builds the model catalog over the store's persisted
 // entries (warm restarts; zero provider traffic). Windows persist with
@@ -21,7 +38,7 @@ func restoreCatalog(db *zbotstore.Store) *providers.Catalog {
 		for _, e := range entries {
 			models := make([]providers.Model, 0, len(e.Models))
 			for _, m := range e.Models {
-				models = append(models, providers.Model{ID: m.ID, ContextWindow: m.ContextWindow})
+				models = append(models, providers.Model{ID: m.ID, ContextWindow: m.ContextWindow, ToolsKnown: m.ToolsKnown, SupportsTools: m.SupportsTools, Tier: m.Tier, ProviderFingerprint: m.ProviderFingerprint})
 			}
 			catalog.LoadEntry(e.Provider, models, e.RefreshedAt)
 		}
@@ -30,7 +47,7 @@ func restoreCatalog(db *zbotstore.Store) *providers.Catalog {
 	catalog.OnSet(func(provider string, models []providers.Model, refreshedAt time.Time) {
 		entries := make([]zbotstore.CatalogModel, 0, len(models))
 		for _, m := range models {
-			entries = append(entries, zbotstore.CatalogModel{ID: m.ID, ContextWindow: m.ContextWindow})
+			entries = append(entries, zbotstore.CatalogModel{ID: m.ID, ContextWindow: m.ContextWindow, ToolsKnown: m.ToolsKnown, SupportsTools: m.SupportsTools, Tier: m.Tier, ProviderFingerprint: m.ProviderFingerprint})
 		}
 		if err := db.SaveCatalogEntry(provider, entries, refreshedAt); err != nil {
 			log.Printf("zbotd: catalog persist for %q failed: %v", provider, err)

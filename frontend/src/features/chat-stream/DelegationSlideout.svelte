@@ -12,14 +12,17 @@
   import { fmtTokens } from '../../entities/timeline-event/analysisText';
   import { taskGist, type DelegationGroup } from './steps';
   import type { SessionExecution } from '../../shared/api/client';
+  import type { ExecutionTelemetry } from '../../shared/sse/timeline.svelte';
 
   let {
     group,
     executions = [],
+    telemetry,
     onclose,
   }: {
     group: DelegationGroup;
     executions?: SessionExecution[];
+    telemetry?: ExecutionTelemetry;
     onclose: () => void;
   } = $props();
 
@@ -30,6 +33,51 @@
   const exec = $derived(
     group.executionId ? executions.find((e) => e.id === group.executionId) : undefined,
   );
+  const current = $derived(telemetry ?? exec?.telemetry);
+  const modelSource = $derived(({ user: 'Selected by you', ward: 'Ward setting', agent_pin: 'Agent setting', intent: 'Task assignment', inherited: 'Inherited from parent', fallback: 'Fallback' } as Record<string, string>)[current?.model_source ?? ''] ?? 'Unknown');
+  let clock = $state(Date.now());
+  $effect(() => {
+    if (!current || ['completed', 'partial', 'failed', 'cancelled'].includes(current.phase)) return;
+    clock = Date.now();
+    const timer = setInterval(() => { clock = Date.now(); }, 1000);
+    return () => clearInterval(timer);
+  });
+  const phaseText = $derived.by(() => {
+    if (!current) return '';
+    const labels: Record<ExecutionTelemetry['phase'], string> = {
+      queued: 'Queued', running: 'Working', model: 'Waiting for model', waiting: 'Still waiting for the model', tool: 'Using a tool',
+      completed: 'Completed', partial: 'Partial', failed: 'Failed', cancelled: 'Cancelled', unknown: 'Phase unknown',
+    };
+    const active = !['completed', 'partial', 'failed', 'cancelled'].includes(current.phase);
+    const since = Date.parse(current.observed_at);
+    const delta = active && Number.isFinite(since) ? Math.max(0, clock - since) : 0;
+    const elapsed = (current.elapsed_ms ?? 0) + delta;
+    const duration = current.elapsed_ms === undefined ? '' : fmtDuration(elapsed);
+    const phaseDuration = current.phase_elapsed_ms === undefined ? '' : fmtDuration(current.phase_elapsed_ms + delta);
+    return [labels[current.phase], phaseDuration ? `${phaseDuration} in phase` : '', duration ? `${duration} total` : ''].filter(Boolean).join(' · ');
+  });
+  const breakdown = $derived.by(() => {
+    if (!current?.phase_durations_ms) return '';
+    const active = !['completed', 'partial', 'failed', 'cancelled'].includes(current.phase);
+    const observed = Date.parse(current.observed_at);
+    const delta = active && Number.isFinite(observed) ? Math.max(0, clock - observed) : 0;
+    const phases = [
+      ['model', 'Model'], ['waiting', 'Waiting'], ['tool', 'Tools'], ['running', 'Other work'],
+    ] as const;
+    return phases.map(([key, label]) => {
+      const recorded = current.phase_durations_ms?.[key];
+      if (recorded === undefined && current.phase !== key) return '';
+      const duration = fmtDuration((recorded ?? 0) + (current.phase === key ? delta : 0));
+      return duration ? `${label}: ${duration}` : '';
+    }).filter(Boolean).join(' · ');
+  });
+  const budgetText = $derived.by(() => {
+    if (current?.budget_remaining_ms === undefined) return 'Not available';
+    const active = !['completed', 'partial', 'failed', 'cancelled'].includes(current.phase);
+    const observed = Date.parse(current.observed_at);
+    const delta = active && Number.isFinite(observed) ? Math.max(0, clock - observed) : 0;
+    return fmtDuration(Math.max(0, current.budget_remaining_ms - delta)) || '0s';
+  });
   const cost = $derived.by<string>(() => {
     const e = exec;
     if (!e) return group.done ? 'completed' : 'running';
@@ -92,6 +140,23 @@
       <span class="cost">{cost}</span>
       <button type="button" class="icon-button" aria-label="Close delegation" onclick={onclose}><X size={16} /></button>
     </header>
+    {#if current}
+      <div class="telemetry">
+        <p><strong>Progress:</strong> {phaseText}</p>
+        {#if current.termination_reason === 'deadline_exceeded'}<p>Time limit reached; work may be incomplete.</p>{:else if current.termination_reason === 'model_timeout'}<p>The model took too long to respond; work may be incomplete.</p>{/if}
+        {#if breakdown}<p><strong>Time spent:</strong> {breakdown}</p>{/if}
+        <p><strong>Model:</strong> {current.model ?? 'Unknown'}</p>
+        <p><strong>Selection:</strong> {modelSource}</p>
+        {#if current.model_reason}<p><strong>Reason:</strong> {current.model_reason}</p>{/if}
+        <p><strong>Completed-call usage:</strong>
+          {#if current.usage_status === 'available' && current.tokens_in !== undefined && current.tokens_out !== undefined}
+            {fmtTokens(current.tokens_in)} → {fmtTokens(current.tokens_out)} tokens
+          {:else if current.usage_status === 'pending'}Pending
+          {:else}Unknown{/if}
+        </p>
+        <p><strong>Time budget:</strong> {budgetText}</p>
+      </div>
+    {/if}
     {#if group.task}
       <!-- A one-line gist; the full task on demand (it can run to
            thousands of characters, ward preamble included). -->
@@ -128,6 +193,8 @@
   .who { display: inline-flex; align-items: center; gap: .45rem; color: var(--ds-color-accent-text); }
   .who strong { color: var(--ds-color-text); }
   .cost { margin-left: auto; color: var(--ds-color-muted); font-size: .78rem; font-variant-numeric: tabular-nums; }
+  .telemetry { padding: .6rem 1rem; border-bottom: 1px solid var(--ds-color-border); color: var(--ds-color-muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+  .telemetry p { margin: .2rem 0; overflow-wrap: anywhere; }
   .task { margin: 0; padding: .55rem 1rem; color: var(--ds-color-muted); font-size: .82rem; border-bottom: 1px dashed var(--ds-color-border); }
   .task > summary { cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .task-full { margin: .5rem 0 0; padding: .6rem .7rem; max-height: 12rem; overflow: auto; white-space: pre-wrap; font: inherit; font-size: .78rem; border-radius: 8px; background: var(--ds-color-hover); }

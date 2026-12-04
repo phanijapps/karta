@@ -31,15 +31,23 @@ import (
 
 type persistenceMW struct {
 	adk.BaseChatModelAgentMiddleware
-	a      *Adapter
-	ctx    context.Context
-	events chan domain.TimelineEvent
-	in     runInput
-	st     *runState
-	emit   emitFunc
+	a         *Adapter
+	ctx       context.Context
+	events    chan domain.TimelineEvent
+	in        runInput
+	st        *runState
+	emit      emitFunc
+	telemetry *executionTelemetry
 	// extras are engine-provided tools outside the user's plane (the
 	// offload reader); they are offered and executed like the rest.
-	extras []tools.Tool
+	extras               []tools.Tool
+	inventoryOverride    []tools.Tool
+	useInventoryOverride bool
+}
+
+func (m *persistenceMW) BeforeModelRewriteState(ctx context.Context, state *adk.ChatModelAgentState, _ *adk.ModelContext) (context.Context, *adk.ChatModelAgentState, error) {
+	m.st.ids.bindCompletedBatch(state.Messages)
+	return ctx, state, nil
 }
 
 func (m *persistenceMW) AfterModelRewriteState(ctx context.Context, state *adk.ChatModelAgentState, _ *adk.ModelContext) (context.Context, *adk.ChatModelAgentState, error) {
@@ -48,15 +56,22 @@ func (m *persistenceMW) AfterModelRewriteState(ctx context.Context, state *adk.C
 		// Tool round: persist the intent before any tool executes.
 		if last.Role == schema.Assistant && len(last.ToolCalls) > 0 {
 			intentJSON, _ := json.Marshal(last.ToolCalls)
-			m.a.appendAssistant(m.in, "intent", last, string(intentJSON))
+			if err := m.a.appendAssistant(m.in, "intent", last, string(intentJSON)); err != nil {
+				return ctx, state, fmt.Errorf("persist tool intent: %w", err)
+			}
+			m.st.ids.beginBatch(last)
 			m.emit(domain.EventAgentStep, last.Content)
 			// Remember name → call ID so a refusal (which the ADK hands
 			// to the unknown-tool handler without the ID) pairs its row.
-			if m.st.pendingIDs == nil {
-				m.st.pendingIDs = map[string][]string{}
-			}
+			m.st.pendingMu.Lock()
+			m.st.pendingIDs = map[string][]string{}
 			for _, tc := range last.ToolCalls {
-				m.st.pendingIDs[tc.Function.Name] = append(m.st.pendingIDs[tc.Function.Name], tc.ID)
+				key := tc.Function.Name + "\x00" + tc.Function.Arguments
+				m.st.pendingIDs[key] = append(m.st.pendingIDs[key], tc.ID)
+			}
+			m.st.pendingMu.Unlock()
+			if m.in.parallel != nil && m.in.parallel.limit > 1 {
+				m.st.round = newToolRound(last.ToolCalls, m.in.parallel.limit)
 			}
 		}
 	}
@@ -78,7 +93,7 @@ func (m *persistenceMW) WrapInvokableToolCall(_ context.Context, endpoint adk.In
 // or appeared mid-run) through the same live-inventory round.
 func (m *persistenceMW) unknownHandler() func(context.Context, string, string) (string, error) {
 	return func(ctx context.Context, name, input string) (string, error) {
-		return m.execute(ctx, name, input, m.st.pendingID(name), nil), nil
+		return m.execute(ctx, name, input, m.st.pendingID(name, input), nil), nil
 	}
 }
 
@@ -89,6 +104,21 @@ func (m *persistenceMW) unknownHandler() func(context.Context, string, string) (
 // error as "error: …". Every outcome is recorded with the tracker and
 // surfaces as a tool_call row + event, exactly like the legacy loop.
 func (m *persistenceMW) execute(ctx context.Context, name, argsJSON, callID string, endpoint adk.InvokableToolCallEndpoint) string {
+	if m.st.round != nil {
+		release, err := m.st.round.enter(ctx, callID, func(queued, cancelled bool) { m.queueEvent(ctx, name, argsJSON, callID, queued, cancelled) })
+		if err != nil {
+			if ctx.Err() != nil {
+				return "error: " + err.Error()
+			}
+			return m.a.executeTool(ctx, m.events, m.in, m.st.tracker, name, argsJSON, callID, func() tools.Result { return tools.Result{Err: err} })
+		}
+		defer release()
+	}
+	ctx = withToolCallID(ctx, callID)
+	if m.telemetry != nil {
+		m.telemetry.startTool(ctx)
+		defer m.telemetry.finishTool(ctx)
+	}
 	return m.a.executeTool(ctx, m.events, m.in, m.st.tracker, name, argsJSON, callID, func() tools.Result {
 		switch {
 		case m.st.suppress:
@@ -110,7 +140,13 @@ func (m *persistenceMW) execute(ctx context.Context, name, argsJSON, callID stri
 			out, err := endpoint(ctx, argsJSON)
 			return tools.Result{Output: out, Err: err}
 		default:
-			return execOffered(ctx, m.inventory(), name, argsJSON) // the LIVE plane (empty → not offered)
+			call := func() tools.Result {
+				return execOffered(ctx, m.inventory(), name, argsJSON, m.in.retrieval, m.in.wardHost)
+			}
+			if m.in.isChild && m.in.parallel != nil && m.in.parallel.limit > 1 {
+				return m.in.parallel.guardWrite(m.in, name, argsJSON, call)
+			}
+			return call() // the LIVE plane (empty → not offered)
 		}
 	})
 }
@@ -118,6 +154,9 @@ func (m *persistenceMW) execute(ctx context.Context, name, argsJSON, callID stri
 // inventory is the executable plane at call time: the user's live tools
 // plus the engine's extras (the offload reader).
 func (m *persistenceMW) inventory() []tools.Tool {
+	if m.useInventoryOverride {
+		return m.inventoryOverride
+	}
 	return append(m.a.offeredTools(m.ctx, m.events, m.in), m.extras...)
 }
 

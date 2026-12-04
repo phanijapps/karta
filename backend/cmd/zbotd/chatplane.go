@@ -19,11 +19,20 @@ import (
 	"zbot/backend/internal/domain"
 	"zbot/backend/internal/eventbus"
 	"zbot/backend/internal/mcpclient"
+	"zbot/backend/internal/providers"
 	zbotstore "zbot/backend/internal/store"
 	"zbot/backend/internal/tools"
+	"zbot/backend/internal/warddelete"
 	"zbot/backend/internal/wards"
 	"zbot/backend/internal/wardtools"
 )
+
+func openWardVault(ctx context.Context, root string, db *zbotstore.Store) (*wards.Vault, error) {
+	if err := (warddelete.Coordinator{Store: db, Root: root}).Recover(ctx); err != nil {
+		return nil, fmt.Errorf("ward deletion recovery: %w", err)
+	}
+	return wards.Open(ctx, root)
+}
 
 // emptyProvider offers nothing (the chat base plane is the ward+MCP
 // set below — clock/echo/alaya stay off quick chat).
@@ -32,8 +41,13 @@ type emptyProvider struct{}
 func (emptyProvider) Tools() []tools.Tool { return nil }
 
 // wireChatToolPlane mounts the ward + MCP planes on the lean exchange.
-func wireChatToolPlane(chatSvc *chat.Service, vault *wards.Vault, mcpExec *mcpclient.Executor, db *zbotstore.Store, bus *eventbus.Bus) {
+func wireChatToolPlane(chatSvc *chat.Service, vault *wards.Vault, mcpExec *mcpclient.Executor, db *zbotstore.Store, bus *eventbus.Bus, catalog *providers.Catalog) {
 	host := wardtools.NewHost(vault)
+	chatSvc.SetWardEvictor(func(name string) {
+		if view := host.Active(); view != nil && view.Name == name {
+			host.Leave()
+		}
+	})
 	// Hosting transitions are observable on the chat surface too (the
 	// lean exchange emits session/tool rows, not Timeline events — the
 	// host's own emitter covers the ward_entered / ward_created events
@@ -55,10 +69,21 @@ func wireChatToolPlane(chatSvc *chat.Service, vault *wards.Vault, mcpExec *mcpcl
 			ID: id, SessionID: chat.DefaultSessionID, Kind: kind, Text: text, Ward: payload, Timestamp: time.Now().UTC(),
 		})
 	})
-	chatSvc.SetExtraTools(func() []tools.Tool {
+	chatSvc.SetModelPolicy(chatLocalModelPolicy(host, db, catalog))
+	chatSvc.SetExtraToolsForModel(func(sessionID string, provider providers.Provider, model string) []tools.Tool {
 		set := wardtools.ChatToolSet(host)
+		for i, tool := range set {
+			if tool.Def().Name == "ward_use" || tool.Def().Name == "ward_create" {
+				set[i] = chatWardGuard{inner: tool, host: host, db: db, sessionID: sessionID, local: resolvedLocalModel(catalog)(provider, model), create: tool.Def().Name == "ward_create"}
+			}
+		}
 		if mcpExec != nil {
-			set = append(set, mcpExec.Tools()...)
+			for _, tool := range mcpExec.Tools() {
+				if domain.SharedMemoryWriteTool(tool.Def().Name) {
+					tool = chatMemoryGuard{inner: tool, db: db, sessionID: sessionID}
+				}
+				set = append(set, tool)
+			}
 		}
 		return set
 	})

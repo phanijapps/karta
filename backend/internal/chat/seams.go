@@ -21,6 +21,16 @@ func (s *Service) SetPersona(fn func() (string, error)) { s.persona = fn }
 // ward plane: wards index + structural + file tools).
 func (s *Service) SetExtraTools(fn func() []tools.Tool) { s.extraTools = fn }
 
+// SetExtraToolsForModel mounts tools with the resolved provider's identity.
+func (s *Service) SetExtraToolsForModel(fn func(string, providers.Provider, string) []tools.Tool) {
+	s.extraToolsForModel = fn
+}
+
+// SetModelPolicy checks the resolved provider before a lean model call.
+func (s *Service) SetModelPolicy(fn func(string, providers.Provider, string) error) {
+	s.modelPolicy = fn
+}
+
 // SetActiveWard wires the Active Ward section renderer (composed after
 // the persona when the session hosts a ward).
 func (s *Service) SetActiveWard(fn func() string) { s.activeWard = fn }
@@ -51,6 +61,7 @@ func (s *Service) SetResearchPath(fn func(ctx context.Context, sessionID, text, 
 // no deltas). The session's TYPE routes: chat → the lean exchange,
 // research → the engine pipeline when wired.
 func (s *Service) SendIn(ctx context.Context, sessionID, text, providerName, model string) SendOutcome {
+	epoch := s.clearEpoch.Load()
 	sess, err := s.resolveSession(sessionID)
 	if err != nil {
 		return SendOutcome{Err: err}
@@ -58,7 +69,7 @@ func (s *Service) SendIn(ctx context.Context, sessionID, text, providerName, mod
 	if s.isResearch(sess) {
 		return s.researchLocked(ctx, sess.ID, text, providerName, model)
 	}
-	return s.runExchange(ctx, sess, text, providerName, model, nil, nil)
+	return s.runExchange(ctx, sess, text, providerName, model, epoch, nil, nil)
 }
 
 // SendStreamIn runs the same serialized exchange, streaming volatile
@@ -69,6 +80,7 @@ func (s *Service) SendIn(ctx context.Context, sessionID, text, providerName, mod
 // every emit. Research sessions complete as units (the engine pipeline
 // is not a token stream): the delta callback never fires for them.
 func (s *Service) SendStreamIn(ctx context.Context, sessionID, text, providerName, model string, onDelta func(Delta)) SendOutcome {
+	epoch := s.clearEpoch.Load()
 	sess, err := s.resolveSession(sessionID)
 	if err != nil {
 		return SendOutcome{Err: err}
@@ -79,7 +91,7 @@ func (s *Service) SendStreamIn(ctx context.Context, sessionID, text, providerNam
 	sc, ok := s.completer.(StreamingCompleter)
 	if !ok {
 		// Degenerate but honest: the completer cannot stream.
-		return s.runExchange(ctx, sess, text, providerName, model, nil, nil)
+		return s.runExchange(ctx, sess, text, providerName, model, epoch, nil, nil)
 	}
 	coal := newDeltaCoalescer(s, sess.ID, onDelta)
 	defer coal.close()
@@ -88,7 +100,20 @@ func (s *Service) SendStreamIn(ctx context.Context, sessionID, text, providerNam
 			coal.push(Delta{Kind: string(d.Kind), Text: d.Text})
 		})
 	}
-	return s.runExchange(ctx, sess, text, providerName, model, complete, coal.flush)
+	return s.runExchange(ctx, sess, text, providerName, model, epoch, complete, coal.flush)
+}
+
+// TryLeanClear excludes quick-chat exchanges and invalidates queued sends.
+func (s *Service) TryLeanClear() (func(bool), bool) {
+	if !s.sendMu.TryLock() {
+		return nil, false
+	}
+	return func(cleared bool) {
+		if cleared {
+			s.clearEpoch.Add(1)
+		}
+		s.sendMu.Unlock()
+	}, true
 }
 
 // SessionBusy reports whether a run or deletion holds the session's
@@ -198,7 +223,7 @@ func (s *Service) researchLocked(ctx context.Context, sessionID, text, providerN
 func (s *Service) TrySessionLease(sessionID string) (release func(), ok bool) {
 	s.busyMu.Lock()
 	defer s.busyMu.Unlock()
-	if s.busy[sessionID] {
+	if s.vaultDeleting || s.busy[sessionID] {
 		return nil, false
 	}
 	if s.busy == nil {
@@ -210,6 +235,38 @@ func (s *Service) TrySessionLease(sessionID string) (release func(), ok bool) {
 		delete(s.busy, sessionID)
 		s.busyMu.Unlock()
 	}, true
+}
+
+// TryVaultDeletion excludes lean exchanges and every admitted named run.
+// Release after the ward and its sessions have reached a durable decision.
+func (s *Service) TryVaultDeletion() (func(), bool) {
+	if !s.sendMu.TryLock() {
+		return nil, false
+	}
+	s.busyMu.Lock()
+	if s.vaultDeleting || len(s.busy) != 0 {
+		s.busyMu.Unlock()
+		s.sendMu.Unlock()
+		return nil, false
+	}
+	s.vaultDeleting = true
+	s.busyMu.Unlock()
+	return func() {
+		s.busyMu.Lock()
+		s.vaultDeleting = false
+		s.busyMu.Unlock()
+		s.sendMu.Unlock()
+	}, true
+}
+
+// SetWardEvictor wires Quick Chat's independently owned ward host.
+func (s *Service) SetWardEvictor(fn func(string)) { s.clearWard = fn }
+
+// EvictWard clears Quick Chat's active ward while deletion owns the gate.
+func (s *Service) EvictWard(name string) {
+	if s.clearWard != nil {
+		s.clearWard(name)
+	}
 }
 
 // isResearch reports whether the exchange should run the research

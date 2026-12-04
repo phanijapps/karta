@@ -47,6 +47,9 @@ func (w *Wrapper) buildPacket(ctx context.Context, goal string) Packet {
 
 	snap := w.snapshot()
 	roster := Packet{}
+	if w.Cfg.ModelCatalog != nil {
+		roster.Models = w.Cfg.ModelCatalog()
+	}
 	for name, s := range snap.Skills {
 		roster.Skills = append(roster.Skills, CatalogEntry{ID: name, Description: s.Description})
 	}

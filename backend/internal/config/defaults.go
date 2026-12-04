@@ -9,7 +9,8 @@ package config
 // children never — whatever any agent's max_depth grants — until the
 // operator raises it (delegation-truthfulness, decision 2).
 type DelegationConfig struct {
-	MaxDepth int `yaml:"max_depth"`
+	MaxDepth            int `yaml:"max_depth"`
+	MaxParallelChildren int `yaml:"max_parallel_children"`
 }
 
 // Engine run paths (engine-adk-spine). The hand-rolled ReAct loop
@@ -28,7 +29,8 @@ func Default() Config {
 	return Config{
 		Engine:       "eino",
 		EngineLoop:   LoopADK,
-		Delegation:   DelegationConfig{MaxDepth: DefaultDelegationMaxDepth},
+		Delegation:   DelegationConfig{MaxDepth: DefaultDelegationMaxDepth, MaxParallelChildren: 3},
+		Execution:    defaultExecutionConfig(),
 		Server:       ServerConfig{Address: "127.0.0.1:8787"},
 		Compaction:   CompactionConfig{ToolResultCap: DefaultToolResultCap},
 		Skills:       SkillsConfig{Injection: SkillsProgressive},

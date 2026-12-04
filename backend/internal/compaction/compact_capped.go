@@ -16,6 +16,16 @@ import (
 // smaller. The working history is left unchanged.
 var ErrSummaryRejected = errors.New("compaction: summary rejected")
 
+// ErrExactEvidenceRequired means the older span cannot safely be summarized.
+var ErrExactEvidenceRequired = fmt.Errorf("%w: exact instructions or source evidence must be retained; use a larger context or narrower task", ErrSummaryRejected)
+
+func containsProtectedContent(messages []domain.Message) bool {
+	// The domain projection does not represent every model message field.
+	// Even an empty body can carry tool or multimodal structure, so strict
+	// preservation cannot classify any existing message as disposable.
+	return len(messages) != 0
+}
+
 // literalPatterns pick out the things a research summary must not invent.
 // Each match must appear verbatim in the approved input or it is stripped.
 // Units travel with their number (5% ≠ 5) and identifiers include camel
@@ -93,6 +103,9 @@ func (s *Service) CompactCapped(ctx context.Context, messages []domain.Message, 
 	}
 	old := messages[protected.firstOld:split]
 	tail := messages[split:]
+	if s.PreserveExactEvidence && containsProtectedContent(old) {
+		return messages, domain.CompactionStats{Strategy: "none", TokensBefore: before, TokensAfter: before}, ErrExactEvidenceRequired
+	}
 
 	own := filterOwn(old)
 	var summary string
@@ -117,8 +130,23 @@ func (s *Service) CompactCapped(ctx context.Context, messages []domain.Message, 
 	if _, capped := s.Summarizer.(CappedSummarizer); capped && reason != StopComplete {
 		return messages, domain.CompactionStats{Strategy: "error", TokensBefore: before}, fmt.Errorf("%w: stop=%s", ErrSummaryRejected, reason)
 	}
-	approved := collectApproved(messages)
+	// The original task and instructions remain visible verbatim in the
+	// rebuilt request; excluded peer posts and the later tail do not authorize
+	// literals in the summary.
+	approved := collectApproved(append(filterOwn(messages[:protected.firstOld]), own...))
 	summary, removed := approved.stripUnapproved(summary)
+	summary, err = retainCitationPassages(summary, own)
+	if err != nil {
+		return messages, domain.CompactionStats{Strategy: "error", TokensBefore: before}, err
+	}
+	summary, err = retainCitations(summary, own)
+	if err != nil {
+		return messages, domain.CompactionStats{Strategy: "error", TokensBefore: before}, err
+	}
+	summary, err = retainUserConstraints(summary, own)
+	if err != nil {
+		return messages, domain.CompactionStats{Strategy: "error", TokensBefore: before}, err
+	}
 
 	out := make([]domain.Message, 0, len(messages)-len(old)+1)
 	out = append(out, messages[:protected.firstOld]...)
@@ -203,6 +231,14 @@ func protectedSplit(messages []domain.Message) (split int, p protectedSpans) {
 }
 
 type protectedSpans struct{ firstOld int }
+
+// ReclaimableSpan returns the half-open message range the capped policy may
+// summarize. Messages outside it remain verbatim; callers must not infer
+// authorization to summarize a message inside it from this range alone.
+func ReclaimableSpan(messages []domain.Message) (int, int) {
+	end, protected := protectedSplit(messages)
+	return protected.firstOld, end
+}
 
 // isTransient recognises the budget middleware's progress nudge and the
 // require_tool_use nudge by their stable openers.

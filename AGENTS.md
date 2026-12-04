@@ -37,7 +37,9 @@ the rebrand does not authorize an API or data migration.
    via `wards.vault_root` in config.yaml; absolute paths only, and the
    resolver REJECTS roots inside `~/.zbot` — wards are documented
    knowledge the user owns, not daemon state). The daemon only reads
-   and lints the vault; bootstrap creates it and seeds the archetype
+   and lints the vault, except for explicit user-confirmed ward deletion
+   through the daemon API (which removes that ward and its sessions);
+   bootstrap creates it and seeds the archetype
    templates plus a `.gitignore` starter write-once, never overwriting
    user files. No cloud storage, no remote state, no other data leaving
    the device.

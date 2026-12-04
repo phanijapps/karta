@@ -37,6 +37,9 @@ type Summarizer interface {
 // Service implements domain.Compactor. The zero value never compacts.
 type Service struct {
 	Summarizer Summarizer
+	// PreserveExactEvidence rejects compaction of any older message, whose
+	// model-visible structure may exceed this domain projection.
+	PreserveExactEvidence bool
 	// KeepRecent messages stay verbatim after the summary (0 = the default).
 	KeepRecent int
 	// DefaultModel, when set, summarizes instead of the per-call run model
@@ -114,6 +117,9 @@ func (s *Service) Compact(ctx context.Context, messages []domain.Message, budget
 		return messages, domain.CompactionStats{Strategy: "none", TokensBefore: before, TokensAfter: before, MessagesBefore: len(messages), MessagesAfter: len(messages)}, ErrNothingToSummarize
 	}
 	old, tail := messages[prefix:split], messages[split:]
+	if s.PreserveExactEvidence && containsProtectedContent(old) {
+		return messages, domain.CompactionStats{Strategy: "none", TokensBefore: before, TokensAfter: before}, ErrExactEvidenceRequired
+	}
 	ref := s.ref
 	if s.DefaultModel != nil {
 		ref = *s.DefaultModel

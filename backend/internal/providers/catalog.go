@@ -100,9 +100,13 @@ type CatalogSnapshot struct {
 
 // CatalogModel is one flat catalog entry.
 type CatalogModel struct {
-	Provider      string
-	ID            string
-	ContextWindow int // 0 = unknown
+	Provider            string
+	ID                  string
+	ContextWindow       int // 0 = unknown
+	ToolsKnown          bool
+	SupportsTools       bool
+	Tier                string
+	ProviderFingerprint string
 }
 
 // ModelOrID returns the catalogued entry, or a bare Model carrying
@@ -120,6 +124,18 @@ func (c *Catalog) ModelOrID(provider, id string) Model {
 func (c *Catalog) Snapshot() CatalogSnapshot {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	return c.snapshotLocked()
+}
+
+// WithSnapshot keeps catalog metadata stable through a bounded operation.
+// The callback must not call back into Catalog.
+func (c *Catalog) WithSnapshot(fn func(CatalogSnapshot) error) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return fn(c.snapshotLocked())
+}
+
+func (c *Catalog) snapshotLocked() CatalogSnapshot {
 	snap := CatalogSnapshot{Models: []CatalogModel{}, RefreshedAt: map[string]time.Time{}}
 	names := make([]string, 0, len(c.entries))
 	for name := range c.entries {
@@ -130,7 +146,7 @@ func (c *Catalog) Snapshot() CatalogSnapshot {
 		e := c.entries[name]
 		snap.RefreshedAt[name] = e.refreshedAt
 		for _, m := range e.models {
-			snap.Models = append(snap.Models, CatalogModel{Provider: name, ID: m.ID, ContextWindow: m.ContextWindow})
+			snap.Models = append(snap.Models, CatalogModel{Provider: name, ID: m.ID, ContextWindow: m.ContextWindow, ToolsKnown: m.ToolsKnown, SupportsTools: m.SupportsTools, Tier: m.Tier, ProviderFingerprint: m.ProviderFingerprint})
 		}
 	}
 	return snap

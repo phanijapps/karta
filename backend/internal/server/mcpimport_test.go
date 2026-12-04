@@ -119,8 +119,7 @@ func TestImportHandlerDocumentRejections(t *testing.T) {
 }
 
 func TestImportHandlerDuplicateOutranksCapacity(t *testing.T) {
-	srv := newTestServer(nil, providers.NewCatalog())
-	dirs := lastTestDirs
+	srv, dirs := newTestServerWithDirs(nil, providers.NewCatalog(), &fakeProber{})
 	for i := 0; i < 128; i++ {
 		stem := string(rune('a'+i%26)) + string(rune('a'+i/26))
 		if err := os.WriteFile(filepath.Join(dirs.MCPs, stem+".yaml"), []byte("command: x\n"), 0o644); err != nil {
@@ -149,9 +148,8 @@ func TestImportHandlerIOErrorsKeepReport(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("permission-based injection does not work as root")
 	}
-	srv := newTestServer(nil, providers.NewCatalog())
+	srv, dirs := newTestServerWithDirs(nil, providers.NewCatalog(), &fakeProber{})
 	daemon := startDaemon(t, srv)
-	dirs := lastTestDirs
 	if err := os.Chmod(dirs.MCPs, 0o500); err != nil {
 		t.Fatal(err)
 	}
@@ -244,12 +242,10 @@ func TestImportHandlerReplaceModeValidation(t *testing.T) {
 
 func TestImportHandlerUnconfiguredPreflight(t *testing.T) {
 	// A registry never LoadAll'd: document-level 500 before any entry.
-	dirs := lastTestDirs
 	fresh := registry.New()
 	srv := New(nil, providers.NewClient(), providers.NewCatalog(), newFakeChatService(), nil, nil, nil, fresh, nil, nil, nil, "test")
 	daemon := httptest.NewServer(srv.Routes())
 	defer daemon.Close()
-	_ = dirs
 	code, _, body := postImport(t, daemon.URL, importBody(`{"mcpServers": {"a": {"command": "x"}}}`, "", ""))
 	if code != http.StatusInternalServerError || !strings.Contains(body, "unconfigured") {
 		t.Fatalf("unconfigured registry: %d %s", code, body)
@@ -257,8 +253,7 @@ func TestImportHandlerUnconfiguredPreflight(t *testing.T) {
 }
 
 func TestImportHandlerLastSlotAndOrdering(t *testing.T) {
-	srv := newTestServer(nil, providers.NewCatalog())
-	dirs := lastTestDirs
+	srv, dirs := newTestServerWithDirs(nil, providers.NewCatalog(), &fakeProber{})
 	// Fill to capacity-1, then import two entries whose keys collide on
 	// one slug: the first fills the last slot, the second must SKIP as
 	// duplicate (not capacity).
@@ -380,6 +375,7 @@ func TestMcpEnabledHandlerRoundTrip(t *testing.T) {
 }
 
 func TestMarketplaceHandlerFlows(t *testing.T) {
+	t.Parallel()
 	srv := newTestServer(nil, providers.NewCatalog())
 	store, err := skillhub.NewStore(t.TempDir())
 	if err != nil {

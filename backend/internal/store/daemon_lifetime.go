@@ -35,7 +35,19 @@ func (s *Store) SweepOrphans(reason string) (int, error) {
 	if daemonID == "" {
 		return 0, nil
 	}
-	res, err := s.db.Exec(`
+	tx, err := s.db.Begin()
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback() }() //nolint:errcheck // rollback is best effort after commit
+	_, err = tx.Exec(`UPDATE goal_attempts SET status = 'partial',
+		end_seq = (SELECT COALESCE(MAX(seq), 0) FROM messages WHERE session_id = goal_attempts.session_id),
+		finished_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+		WHERE status = 'running' AND EXISTS (SELECT 1 FROM executions e WHERE e.id = goal_attempts.execution_id AND (e.status <> 'running' OR COALESCE(e.daemon_id, '') <> ?))`, string(daemonID))
+	if err != nil {
+		return 0, fmt.Errorf("store: reconcile goal attempts: %w", err)
+	}
+	res, err := tx.Exec(`
 		UPDATE executions
 		   SET status = 'interrupted',
 		       error = COALESCE(NULLIF(error, ''), ?),
@@ -49,6 +61,9 @@ func (s *Store) SweepOrphans(reason string) (int, error) {
 	n, err := res.RowsAffected()
 	if err != nil {
 		return 0, fmt.Errorf("store: sweep orphans: rows: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("store: commit orphan sweep: %w", err)
 	}
 	if n > 0 {
 		log.Printf("store: closed %d orphaned execution(s) from a previous daemon lifetime", n)

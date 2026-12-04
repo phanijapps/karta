@@ -24,29 +24,48 @@ type Def struct {
 	ParamsJSON string
 }
 
+// MCPOrigin identifies the actual live server process and tool that returned a result.
+// It is host metadata, never sent to a model.
+type MCPOrigin struct {
+	Server, Tool, ExternalName, Generation string
+}
+
 // Result is one tool execution outcome; Err carries a typed failure the
 // model can see (never panic, never secrets).
 type Result struct {
-	Output     string
-	Err        error
-	Failed     bool              // The tool ran and returned output, but its operation did not succeed.
-	WardWrite  string            // Host-observed ward-relative write; empty for ordinary results.
-	Delegation *DelegationResult // set only by the engine's delegate tools
+	Output           string
+	MCPOrigin        *MCPOrigin `json:"-"` // host-only capability identity
+	Err              error
+	Failed           bool                       // The tool ran and returned output, but its operation did not succeed.
+	WardWrite        string                     // Host-observed ward-relative write; empty for ordinary results.
+	SourceCacheable  bool                       // An HTTP response permits session-local reuse.
+	SourceCached     bool                       // A prior approved source was reused; do not refresh its age.
+	SourceFetchedAt  time.Time                  // Actual HTTP completion time, not approval time.
+	NativeFetch      bool                       `json:"-"` // Set by the engine only after dispatching its run-owned retriever.
+	ControlOrigin    string                     `json:"-"` // Host-stamped builtin class; tool-supplied claims are discarded.
+	WardRead         bool                       `json:"-"` // Host-stamped read from this run's ward; not itself authorization.
+	WardReadIdentity *domain.WardSourceIdentity `json:"-"` // Ward identity captured before the dispatched read.
+	Delegation       *DelegationResult          // set only by the engine's delegate tools
+	AfterApproval    func() (string, error)     `json:"-"` // host-only staged mutation; never serialized
 }
 
 // DelegationResult separates the answer from trusted handoff metadata.
 // BodyBytes is the length of the free-text prefix of the rendered result.
 type DelegationResult struct {
-	BodyBytes  int
-	Status     string
-	Outcome    string
-	Receipts   string
-	Advisory   string
-	Summary    string
-	Model      *string
-	NextSteps  []domain.DelegationHandoffStep
-	Artifacts  []domain.DelegationHandoffArtifact
-	Completion *domain.DelegationPayload
+	BodyBytes    int
+	Status       string
+	Outcome      string
+	Receipts     string
+	Advisory     string
+	Summary      string
+	Model        *string
+	FinishReason string
+	ModelSource  string
+	ModelReason  string
+	NextSteps    []domain.DelegationHandoffStep
+	Artifacts    []domain.DelegationHandoffArtifact
+	Completion   *domain.DelegationPayload
+	FinalizePlan func(bool) `json:"-"` // host-only: settle plan after handoff approval
 }
 
 // Tool is one executable unit.
@@ -137,7 +156,7 @@ type multiProvider struct{ providers []Provider }
 // Duplicate names panic HERE — at composition time (startup), never
 // mid-run (final-gate finding: the panic must not lurk in Tools()).
 func Multi(providers ...Provider) Provider {
-	m := multiProvider{providers}
+	m := multiProvider{providers: append([]Provider(nil), providers...)}
 	_ = m.Tools() // eager duplicate-name validation
 	return m
 }

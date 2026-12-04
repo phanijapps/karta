@@ -28,11 +28,13 @@ func validEnvName(name string) bool { return envNamePattern.MatchString(name) }
 // providerFile is the on-disk shape of config/providers/<name>.yaml.
 // Strict decoding: unknown keys are rejected.
 type providerFile struct {
-	Name      string `yaml:"name"`
-	Type      string `yaml:"type"`
-	BaseURL   string `yaml:"base_url"`
-	APIKeyEnv string `yaml:"api_key_env,omitempty"`
-	APIKey    string `yaml:"api_key,omitempty"` // must be KeyringMarker when set
+	Name             string `yaml:"name"`
+	Type             string `yaml:"type"`
+	BaseURL          string `yaml:"base_url"`
+	Locality         string `yaml:"locality,omitempty"`
+	LocalityEndpoint string `yaml:"locality_endpoint,omitempty"`
+	APIKeyEnv        string `yaml:"api_key_env,omitempty"`
+	APIKey           string `yaml:"api_key,omitempty"` // must be KeyringMarker when set
 }
 
 // loadProviderFiles reads every *.yaml under dir (sorted, deterministic).
@@ -95,6 +97,13 @@ func loadProviderFile(path, stem string) (Provider, error) {
 	if !validBaseURL(f.BaseURL) {
 		return Provider{}, fmt.Errorf("providers: %s: base_url must be an absolute http(s) URL (the provider's API root, e.g. http://localhost:11434/v1)", path)
 	}
+	if !validLocality(f.Locality) {
+		return Provider{}, fmt.Errorf("providers: %s: invalid locality", path)
+	}
+	// A hand-edited endpoint must not inherit the former endpoint's trust.
+	if f.LocalityEndpoint != Fingerprint(Provider{Type: f.Type, BaseURL: f.BaseURL}) {
+		f.Locality = ""
+	}
 	if f.APIKeyEnv != "" && !validEnvName(f.APIKeyEnv) {
 		return Provider{}, fmt.Errorf("providers: %s: api_key_env %q must be an environment variable name", path, f.APIKeyEnv)
 	}
@@ -108,6 +117,7 @@ func loadProviderFile(path, stem string) (Provider, error) {
 		Name:       f.Name,
 		Type:       f.Type,
 		BaseURL:    f.BaseURL,
+		Locality:   f.Locality,
 		APIKeyEnv:  f.APIKeyEnv,
 		UseKeyring: f.APIKey == KeyringMarker,
 		Origin:     OriginFile,
@@ -157,7 +167,10 @@ func writeProviderFileNew(dir string, p Provider) error {
 
 // marshalProviderFile serializes the on-disk shape.
 func marshalProviderFile(p Provider) ([]byte, error) {
-	f := providerFile{Name: p.Name, Type: p.Type, BaseURL: p.BaseURL, APIKeyEnv: p.APIKeyEnv}
+	f := providerFile{Name: p.Name, Type: p.Type, BaseURL: p.BaseURL, Locality: p.Locality, APIKeyEnv: p.APIKeyEnv}
+	if p.Locality != "" && p.Locality != "unknown" {
+		f.LocalityEndpoint = Fingerprint(p)
+	}
 	if p.UseKeyring {
 		f.APIKey = KeyringMarker
 	}

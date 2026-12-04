@@ -31,14 +31,19 @@ policy is the script's job (parse the JSON; a raw `grep` on it is brittle).
 
 (`tool_input` is the parsed call; `payload` carries the subject for the other
 events — the output for PostToolUse, the goal for SessionStart, the status
-for SessionEnd, the agent/status/execution for SubagentStop.)
+for SessionEnd, the agent/status/execution for SubagentStop.) PostToolUse
+receives at most 4096 bytes of output. If a post-tool hook runs and the result
+is longer, Karta refuses the result and records a review-limit decision: the
+hook's decision on a prefix cannot authorize the unseen remainder. A long
+result continues when the registry hook runner confirms that no hook matched.
+Custom runners fail closed for long results because their no-match claims are not independently verified.
 
 ## Exit-code contract
 
 | Exit | Decision | What the run does |
 |---|---|---|
 | 0 | allow | proceeds; the decision is still on the Timeline |
-| 2 | **block** | PreToolUse: the call is **not executed**, the model sees `error: blocked by hook: <stderr>`; PostToolUse: the model sees `<stderr>` instead of the output (the durable row keeps the real output); PreCompact: the pass is skipped; Session*/SubagentStop: read as a warning |
+| 2 | **block** | PreToolUse: the call is **not executed**, the model sees `error: blocked by hook: <stderr>`; PostToolUse: the model sees a fixed refusal instead of the output (the durable row keeps the real output); PreCompact: the pass is skipped; Session*/SubagentStop: read as a warning |
 | other | warn | proceeds; stderr is the reason on the Timeline (and, for SubagentStop, appended to the report the root reads) |
 | timeout | warn | killed at `timeout_ms`; "timed out after …" |
 

@@ -48,8 +48,12 @@ func (f *Failure) Unwrap() error { return f.Err }
 // (Ollama /api/show), else 0 = unknown (the limits table or the
 // fallback apply).
 type Model struct {
-	ID            string `json:"id"`
-	ContextWindow int    `json:"context_window,omitempty"`
+	ID                  string `json:"id"`
+	ContextWindow       int    `json:"context_window,omitempty"`
+	ToolsKnown          bool   `json:"tools_known,omitempty"`
+	SupportsTools       bool   `json:"supports_tools,omitempty"`
+	Tier                string `json:"tier,omitempty"` // local, cloud, or empty when unknown
+	ProviderFingerprint string `json:"provider_fingerprint,omitempty"`
 }
 
 // openAIModelList is the OpenAI-compatible list-models response shape.

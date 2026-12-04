@@ -435,9 +435,7 @@ export interface paths {
          *     the canonical page title when a canonical page exists.
          *     Conf-less wards are valid freeform wards (archetype `generic`);
          *     a ward whose ward-conf.yaml fails to parse lists with archetype
-         *     `unknown` and its findings carry the parse error. Read-only in
-         *     v1 — wards are created by agents (a later slice) or by hand;
-         *     the daemon never writes user files. The response also carries
+         *     `unknown` and its findings carry the parse error. The response also carries
          *     the resolved vault root (the UI empty state points at it).
          */
         get: operations["listWards"];
@@ -467,7 +465,14 @@ export interface paths {
         get: operations["getWard"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Permanently delete a ward and its sessions
+         * @description Deletes the selected ward directory and its currently bound research
+         *     sessions, including its warden and their execution histories. Returns
+         *     a conflict while agent work can access the vault. Requires explicit
+         *     user confirmation; unrelated wards and sessions are preserved.
+         */
+        delete: operations["deleteWard"];
         options?: never;
         head?: never;
         patch?: never;
@@ -891,8 +896,10 @@ export interface paths {
         /**
          * Clear a session's transcript (user-initiated, destructive)
          * @description Removes every message and timeline event for the named session
-         *     (default `default`, the quick chat). The session row itself
-         *     survives — the quick chat is never deleted.
+         *     (default `default`, the quick chat), its session feed and the
+         *     session's local-only history restriction. The session row itself
+         *     survives — the quick chat is never deleted. An active exchange or
+         *     research run blocks clearing.
          */
         delete: operations["clearChat"];
         options?: never;
@@ -1134,6 +1141,26 @@ export interface paths {
          * @description Queues a user message into the session's LIVE run. It is injected as a real user turn before the run's next model call, so the model reads it mid-run and adjusts. It never interrupts a tool or a model call in flight, and it persists in the transcript like any user turn. Requires a run in flight: with no live run the call is refused (409) and the client sends a normal turn instead — a message is never queued against an idle session. Steering reaches the root run; delegated children run under their brief and are not steered directly.
          */
         post: operations["steerSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{sessionId}/synthesis-retries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a tool-free synthesis attempt from approved saved evidence
+         * @description Creates a new attempt without replaying research tools or changing the source attempt.
+         */
+        post: operations["retrySynthesis"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1431,18 +1458,26 @@ export interface components {
             type: components["schemas"]["ProviderType"];
             base_url: string;
             credential?: components["schemas"]["CredentialInput"];
+            locality?: components["schemas"]["ProviderLocality"];
         };
         /** @description Absent fields keep their current values; a present `credential` replaces or clears the credential. */
         ProviderUpdate: {
             name?: string;
             base_url?: string;
             credential?: components["schemas"]["CredentialInput"];
+            locality?: components["schemas"]["ProviderLocality"];
         };
+        /**
+         * @description Operator-declared default locality for models whose locality cannot be discovered. Known per-model metadata takes precedence.
+         * @enum {string}
+         */
+        ProviderLocality: "unknown" | "local" | "cloud";
         Provider: {
             name: components["schemas"]["Id"];
             type: components["schemas"]["ProviderType"];
             /** @description The provider's OpenAI-compatible API root, used verbatim (version prefix included, e.g. `http://localhost:11434/v1`). */
             base_url: string;
+            locality?: components["schemas"]["ProviderLocality"];
             /** @description Environment variable NAME the daemon reads the credential from at request time. Absent when the provider needs no credential or uses the keyring. */
             api_key_env?: string;
             /**
@@ -1563,7 +1598,7 @@ export interface components {
             reason: components["schemas"]["ProviderFailureReason"];
         };
         /** @enum {string} */
-        SessionStatus: "created" | "running" | "waiting" | "completed" | "cancelled" | "failed";
+        SessionStatus: "created" | "running" | "waiting" | "completed" | "partial" | "cancelled" | "failed";
         Session: {
             id: components["schemas"]["Id"];
             /**
@@ -1674,10 +1709,23 @@ export interface components {
         };
         SessionState: {
             session: components["schemas"]["Session"];
+            original_research_intent?: components["schemas"]["OriginalResearchIntent"];
             intent_analysis?: components["schemas"]["IntentAnalysisPayload"];
             intent_analysis_event?: components["schemas"]["IntentAnalysisEvent"];
+            goal_plan?: components["schemas"]["GoalPlan"];
+            goal_progress?: components["schemas"]["GoalProgress"];
+            synthesis_candidate?: components["schemas"]["SynthesisCandidate"];
             /** @description The session's execution rows (root, the intent analyst, every delegated child) with their token usage — the run's cost, readable without a new endpoint. */
             executions?: components["schemas"]["SessionExecution"][];
+        };
+        OriginalResearchIntent: {
+            /** @description The original user goal, retained independently of follow-up runs. */
+            goal: string;
+            /** @enum {string} */
+            analysis_availability: "available" | "unavailable" | "ambiguous";
+            analysis?: components["schemas"]["IntentAnalysisPayload"];
+            analysis_event_id?: components["schemas"]["Id"];
+            analysis_execution_id?: components["schemas"]["Id"];
         };
         SessionExecution: {
             id: components["schemas"]["Id"];
@@ -1692,6 +1740,125 @@ export interface components {
             started_at: string;
             /** Format: date-time */
             finished_at?: string;
+            telemetry?: components["schemas"]["ExecutionTelemetry"];
+        };
+        /** @description An execution's latest observed phase and completed-call usage. Missing values are unknown, not zero; durations are per execution and must not be summed to calculate overlapping wall time. */
+        ExecutionTelemetry: {
+            /**
+             * @description waiting means a model request exceeded the configured slow-work observation threshold and is still in flight; it is an observation, not a failure, and the request is never ended for being slow.
+             * @enum {string}
+             */
+            phase: "queued" | "running" | "model" | "waiting" | "tool" | "completed" | "partial" | "failed" | "cancelled" | "unknown";
+            /** Format: date-time */
+            observed_at: string;
+            /** Format: date-time */
+            phase_started_at?: string;
+            elapsed_ms?: number;
+            phase_elapsed_ms?: number;
+            phase_durations_ms?: components["schemas"]["ExecutionPhaseDurations"];
+            model?: string;
+            model_source?: string;
+            model_reason?: string;
+            /** @enum {string} */
+            usage_status: "pending" | "available" | "unknown";
+            /**
+             * @description A limit left the execution failed or partially complete.
+             * @enum {string}
+             */
+            termination_reason?: "deadline_exceeded" | "child_deadline_exceeded" | "retrieval_deadline_exceeded" | "retrieval_attempt_limit" | "model_call_limit" | "model_timeout" | "local_context_overflow" | "plan_incomplete";
+            tokens_in?: number;
+            tokens_out?: number;
+            budget_ms?: number;
+            budget_remaining_ms?: number;
+        };
+        /** @description Accumulated completed phase durations for this execution only. */
+        ExecutionPhaseDurations: {
+            queued?: number;
+            running?: number;
+            model?: number;
+            /** @description Time the model request spent past the slow-work observation threshold while still silent. */
+            waiting?: number;
+            tool?: number;
+        };
+        SynthesisCandidate: {
+            attempt_id: components["schemas"]["Id"];
+            execution_id: components["schemas"]["Id"];
+            /** @enum {string} */
+            status: "failed" | "partial";
+            /**
+             * @description The saved instructions or evidence cannot be reconstructed exactly within safe limits.
+             * @enum {string}
+             */
+            unavailable_reason?: "context_limit" | "unsupported_encoding";
+        };
+        SynthesisRetryRequest: {
+            source_attempt_id: components["schemas"]["Id"];
+            /** @description Optional provider/model override; otherwise the original model is used. */
+            model?: string;
+        };
+        SynthesisRetryStarted: {
+            execution_id: components["schemas"]["Id"];
+            source_attempt_id: components["schemas"]["Id"];
+        };
+        /** @description Attributed provisional work; it does not establish factual verification. */
+        GoalProgress: {
+            /** @description Durable goal turn whose progress this snapshot describes, when available. */
+            attempt_id?: components["schemas"]["Id"];
+            execution_id: components["schemas"]["Id"];
+            revision: number;
+            findings: components["schemas"]["ProvisionalFinding"][];
+            unresolved: components["schemas"]["UnresolvedRequirement"][];
+            /** @description Older findings or requirements were omitted from this bounded view. */
+            truncated?: boolean;
+        };
+        /** @description A bounded independent relevance assessment, not factual verification. */
+        EvidenceReview: {
+            /** @enum {string} */
+            status: "started" | "sufficient" | "insufficient" | "failed";
+            model?: string;
+            /** @enum {string} */
+            usage_status: "pending" | "available" | "unknown";
+            tokens_in?: number;
+            tokens_out?: number;
+            duration_ms?: number;
+        };
+        ProvisionalFinding: {
+            execution_id: components["schemas"]["Id"];
+            agent: string;
+            summary: string;
+            /** @enum {string} */
+            status: "provisional" | "conflicting" | "unavailable";
+            ref?: components["schemas"]["Id"];
+        };
+        UnresolvedRequirement: {
+            step_id: string;
+            criterion: string;
+            /** @enum {string} */
+            status: "pending" | "running" | "failed" | "cancelled" | "unverified" | "evidence_attached" | "missing" | "conflicting" | "unavailable";
+            /** @description Approved source result IDs with exact excerpts checked by the host; this does not verify the factual claim. */
+            evidence_refs?: components["schemas"]["Id"][];
+        };
+        /** @description The single attributed, revisioned plan for one goal execution. */
+        GoalPlan: {
+            execution_id: components["schemas"]["Id"];
+            revision: number;
+            steps: components["schemas"]["GoalPlanStep"][];
+        };
+        /** @description A bounded goal step with explicit dependencies and acceptance criteria. */
+        GoalPlanStep: {
+            id: components["schemas"]["Id"];
+            task: string;
+            depends_on: components["schemas"]["Id"][];
+            acceptance_criteria: string[];
+            /** @enum {string} */
+            status: "pending" | "running" | "completed" | "failed" | "cancelled";
+            agent?: string;
+            execution_id?: components["schemas"]["Id"];
+        };
+        /** @description Plan snapshot and, for step events, the step that changed. */
+        GoalPlanEvent: {
+            plan: components["schemas"]["GoalPlan"];
+            step_id?: components["schemas"]["Id"];
         };
         /**
          * @description A ward hosting transition on a session — `ward_entered` (enter
@@ -1749,8 +1916,19 @@ export interface components {
             agent?: string;
             /** @description Qualified model selection (provider/model-id); overrides the agent's model. */
             model?: string;
+            budget?: components["schemas"]["GoalExecutionBudget"];
             /** @description Prior conversation messages carried into the run (mirrors domain GoalRequest.Context). */
             context?: components["schemas"]["Message"][];
+        };
+        /** @description Optional run-specific limits. Goal, child and model time limits apply only when explicitly supplied for the run; retrieval limits may use daemon configuration. Child and retrieval deadlines cannot extend a parent deadline. */
+        GoalExecutionBudget: {
+            goal_timeout_ms?: number;
+            /** @description Maximum time for one model step, including any safe pre-dispatch fallback; cannot extend the enclosing run deadline. */
+            model_timeout_ms?: number;
+            child_timeout_ms?: number;
+            retrieval_timeout_ms?: number;
+            retrieval_attempts_per_host?: number;
+            max_model_calls?: number;
         };
         Message: {
             /** @enum {string} */
@@ -1863,7 +2041,7 @@ export interface components {
          * @description Mirrors the domain TimelineEventKind set. The analysis trail is `analysis_started` followed by exactly one terminal kind (`analysis_completed`, `analysis_bypassed`, `analysis_failed`); the pre-existing `intent_analysis` kind is gone (durable replay translates legacy rows to the terminal kind by status).
          * @enum {string}
          */
-        TimelineEventKind: "session" | "agent_step" | "delegation" | "delegation_started" | "delegation_completed" | "tool_call" | "hook_decision" | "compaction_triggered" | "alaya_tool_invoked" | "chat_delta" | "analysis_started" | "analysis_completed" | "analysis_bypassed" | "analysis_failed" | "ward_entered" | "ward_created" | "post_created" | "follow_granted" | "post_reposted" | "post_pinned" | "post_closed";
+        TimelineEventKind: "session" | "agent_step" | "delegation" | "delegation_queued" | "delegation_dequeued" | "delegation_started" | "delegation_completed" | "tool_call" | "hook_decision" | "compaction_triggered" | "alaya_tool_invoked" | "chat_delta" | "analysis_started" | "analysis_completed" | "analysis_bypassed" | "analysis_failed" | "ward_entered" | "ward_created" | "post_created" | "follow_granted" | "post_reposted" | "post_pinned" | "post_closed" | "execution_telemetry" | "goal_progress" | "plan_created" | "plan_updated" | "plan_step_started" | "plan_step_completed" | "plan_step_failed" | "plan_step_cancelled";
         TimelineEvent: {
             id: components["schemas"]["Id"];
             session_id: components["schemas"]["Id"];
@@ -1885,6 +2063,21 @@ export interface components {
             /** @description Carries the analysis payload for the four `analysis_*` kinds (the property keeps its name for the session-state and card consumers). */
             intent_analysis?: components["schemas"]["IntentAnalysisPayload"];
             ward?: components["schemas"]["WardEventPayload"];
+            execution_telemetry?: components["schemas"]["ExecutionTelemetry"];
+            goal_plan?: components["schemas"]["GoalPlanEvent"];
+            goal_progress?: components["schemas"]["GoalProgress"];
+            evidence_review?: components["schemas"]["EvidenceReview"];
+            steering?: components["schemas"]["SteeringEvent"];
+        };
+        /** @description One user steering submission. The ID correlates lifecycle events; queued means accepted but does not claim model delivery. Text is present on the queued event so an undelivered instruction is recoverable. */
+        SteeringEvent: {
+            submission_id: components["schemas"]["Id"];
+            /**
+             * @description dispatched means the exact instruction was included in a request handed to the model; no response has been observed yet. confirmed means a successful non-streaming response or the first real stream chunk was observed for a request containing the exact instruction; it does not prove that the model followed it. unknown includes ambiguous provider failures. undelivered means the instruction remained queued when the run ended, or preparation failed before model invocation. Events recorded before confirmed existed carry dispatched only after a response was observed, so a dispatched event with no later outcome in an ended run is a delivered instruction.
+             * @enum {string}
+             */
+            status: "queued" | "dispatched" | "confirmed" | "undelivered" | "unknown";
+            text?: string;
         };
         ReplayDone: {
             /** @enum {string} */
@@ -1893,6 +2086,13 @@ export interface components {
             last_event_id: string;
             /** @description How many durable events were replayed. */
             count: number;
+        };
+        /** @description Analyst suggestion only; the host must validate it before routing. */
+        IntentModelProposal: {
+            agent: string;
+            step_id?: string;
+            model: string;
+            reason: string;
         };
         /** @description One pre-execution intent analysis outcome for a root goal run — started (the call is in flight), analyzed (with the contract summary and its cost), bypassed (trivial goal or disabled), or failed (non-fatal; the run proceeds). */
         IntentAnalysisPayload: {
@@ -1935,6 +2135,8 @@ export interface components {
             recommended_skills?: string[];
             /** @description The validated agent names recommended for delegation. */
             recommended_agents?: string[];
+            /** @description Bounded analyst suggestions; not model selections or authorization. */
+            model_proposals?: components["schemas"]["IntentModelProposal"][];
             /** @description Actionable unstated expectations the analyst read into the request (the v1 contract's hidden intents). */
             hidden_intents?: string[];
             /** @description The analyst's high-level solution path (the v1 string; S2 replaces it with a structured plan). */
@@ -1987,6 +2189,8 @@ export interface components {
             child_session_id?: string;
             task: string;
             execution_id?: components["schemas"]["Id"];
+            /** @description Provider tool-call occurrence ID, shared by queued, started and completed events when available. */
+            call_id?: string;
             tokens_in?: number;
             tokens_out?: number;
             duration_ms?: number;
@@ -2004,9 +2208,15 @@ export interface components {
             outcome: "SUCCEEDED" | "UNVERIFIED" | "BLOCKED" | "FAILED" | "CANCELLED";
             /** @description Observed provider/model identifier, or null if no model was observed. */
             model: string | null;
+            /** @description Provider-reported reason for the final model response, when available. */
+            finish_reason?: string;
+            model_source?: string;
+            model_reason?: string;
             response: components["schemas"]["DelegationHandoffResponse"];
             next_steps: components["schemas"]["DelegationHandoffStep"][];
             artifacts: components["schemas"]["DelegationHandoffArtifact"][];
+            /** @description References to this child's posts already promoted to the session's shared feed. Read the feed under its normal authorization rules. */
+            shared_feed_refs?: components["schemas"]["Id"][];
             /** @description Host hook advisory. A warning is not a grant of permission. */
             advisory?: string;
             /** @description True if optional detail was dropped to keep the record bounded. */
@@ -2014,7 +2224,7 @@ export interface components {
         };
         DelegationHandoffResponse: {
             summary: string;
-            /** @description Opaque local delegation result ID for the existing bounded range reader. Not a filesystem path. */
+            /** @description Opaque ID of the locally retained delegation result. Detail retrieval is unavailable until source authorization can be verified; this is not a filesystem path. */
             ref?: components["schemas"]["Id"];
         };
         DelegationHandoffStep: {
@@ -3570,6 +3780,55 @@ export interface operations {
             };
         };
     };
+    deleteWard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ward and its associated sessions were deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            /** @description The vault is busy or deletion requires recovery. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The deletion failed or cleanup requires recovery. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Ward deletion is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     ensureWarden: {
         parameters: {
             query?: never;
@@ -3601,6 +3860,15 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
+            /** @description The ward vault is busy. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description The ward vault is not wired (daemon wiring failure). */
             503: {
                 headers: {
@@ -4282,6 +4550,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     streamChatMessage: {
@@ -4639,7 +4908,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
-            /** @description The default chat session has no ward binding. */
+            /** @description The default chat session has no ward binding, or the session or vault is busy. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4701,6 +4970,36 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    retrySynthesis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SynthesisRetryRequest"];
+            };
+        };
+        responses: {
+            /** @description Synthesis attempt started; progress streams on the session timeline. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SynthesisRetryStarted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     resumeSession: {

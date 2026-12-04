@@ -2,6 +2,7 @@ package eino
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -163,8 +164,29 @@ func TestFeedReadIsNotSavedAsReadersApprovedProjection(t *testing.T) {
 		t.Fatal(err)
 	}
 	in := runInput{sessionID: sid, execID: execID}
-	seen := a.executeTool(t.Context(), make(chan domain.TimelineEvent, 20), in, progress.New(), readFeedToolName, `{"feed":"peer-exec"}`, "c-feed", func() tools.Result {
-		return tools.Result{Output: `{"posts":[{"id":"peer-post-1","feed":"peer-exec","body":{"claim":"PEER finding 439"}}]}`}
+	peer, err := a.st.CreateChildExecution(sid, execID, "peer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	writer := a.st.SessionStateOf().Writer(nil)
+	if _, err = writer.Post(t.Context(), domain.Actor{SessionID: sid, ExecutionID: peer, Agent: "peer"}, domain.PostRequest{Claim: "PEER finding 439"}); err != nil {
+		t.Fatal(err)
+	}
+	actor := domain.Actor{SessionID: sid, ExecutionID: execID, Agent: "root", Orchestrator: true}
+	page, err := writer.ReadFeed(t.Context(), actor, peer, "", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := json.Marshal(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	args, err := json.Marshal(map[string]string{"feed": peer})
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := a.executeTool(t.Context(), make(chan domain.TimelineEvent, 20), in, progress.New(), readFeedToolName, string(args), "c-feed", func() tools.Result {
+		return tools.Result{Output: string(body)}
 	})
 	if !strings.Contains(seen, "PEER finding 439") {
 		t.Fatalf("feed read did not return its page: %q", seen)
@@ -172,6 +194,13 @@ func TestFeedReadIsNotSavedAsReadersApprovedProjection(t *testing.T) {
 	rows := toolRows(t, a, sid)
 	if len(rows) != 1 {
 		t.Fatalf("expected one tool row, got %d", len(rows))
+	}
+	replay, err := a.st.ExactRootWindow(t.Context(), sid, execID, 100, exactHistoryMaxBytes)
+	if err != nil || len(replay) != 1 {
+		t.Fatalf("feed snapshot: %+v %v", replay, err)
+	}
+	if err := a.replayDelegations(t.Context(), in, replay); err != nil || replay[0].Content != seen {
+		t.Fatalf("authorized feed replay: %+v %v", replay, err)
 	}
 	// The read result has NO approved projection: get_message_by_id refuses it.
 	if _, err := a.st.ReadApprovedMessage(context.Background(), sid, execID, false, rows[0].ID, 0); !errors.Is(err, store.ErrMessageUnreadable) {
@@ -220,5 +249,32 @@ func TestPinStreamsCommittedFrame(t *testing.T) {
 	}
 	if !replayed {
 		t.Fatal("pin event not durable for replay")
+	}
+}
+
+func TestBlockedFeedReadReplaysOnlyRefusal(t *testing.T) {
+	t.Parallel()
+	const sid = "blocked-feed-history"
+	a := hookedAdapter(t, &routingGenerator{}, agentSnap, map[string]registry.HookSpec{
+		"hide": {Event: domain.HookPostToolUse, Command: `if grep -q "SECRET-FEED"; then exit 2; fi`},
+	})
+	root, err := a.st.EnsureSession(sid, "research")
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := runInput{sessionID: sid, execID: root}
+	seen := a.executeTool(t.Context(), make(chan domain.TimelineEvent, 20), in, progress.New(), readFeedToolName, `{"feed":"shared"}`, "blocked-feed", func() tools.Result { return tools.Result{Output: `{"posts":[{"claim":"SECRET-FEED"}]}`} })
+	if !strings.Contains(seen, "feed result not approved") || strings.Contains(seen, "SECRET-FEED") {
+		t.Fatalf("bad blocked result: %q", seen)
+	}
+	rows := toolRows(t, a, sid)
+	if len(rows) != 1 {
+		t.Fatalf("rows: %+v", rows)
+	}
+	if err = a.replayDelegations(t.Context(), in, rows); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(rows[0].Content, "feed result not approved") || strings.Contains(rows[0].Content, "SECRET-FEED") {
+		t.Fatal("raw blocked feed replayed")
 	}
 }

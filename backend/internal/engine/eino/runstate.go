@@ -14,12 +14,12 @@ import (
 	"zbot/backend/internal/progress"
 )
 
-// maxExtensions: productive agents can earn up to 3 windows.
+// maxExtensions bounds scoring-window resets; it does not move the limits.
 const maxExtensions = 3
 
 // budgetFor derives a run's step budgets from the request's bound: the
-// soft budget (intent-derived, clamped to MaxSteps), the hard stop (2x
-// soft) and the absolute ceiling (hard + the extension windows).
+// soft budget (intent-derived, clamped to MaxSteps), the tool-suppression
+// threshold (2x soft) and the fixed ceiling (hard + three soft windows).
 func budgetFor(maxSteps int) (soft, hard, steps int) {
 	soft = maxSteps
 	if soft <= 0 || soft > MaxSteps {
@@ -47,8 +47,10 @@ type runState struct {
 	suppress          bool                // tools suppressed on the current call (near the ceiling)
 	nudgeMsg          *schema.Message     // the transient progress nudge, matched by identity so a reclaim pass that shortens history cannot orphan it
 	stripMsg          *schema.Message     // the continuation run's require_tool_use nudge (removed by identity after its first model call; root runs; nil = none)
-	pendingIDs        map[string][]string // latest intent's tool name → queued call IDs (refusal rows pair with them)
-	ids               *messageIDs         // model message → store row ID, so compaction can cite it
+	pendingIDs        map[string][]string // name + arguments → queued occurrence IDs
+	pendingMu         sync.Mutex
+	round             *toolRound
+	ids               *messageIDs // model message → store row ID, so compaction can cite it
 
 	// reportedDrops remembers the reserved-name drops and wire-name
 	// collisions already reported on the stream (once each per run), so a
@@ -73,12 +75,15 @@ func newRunState(maxSteps int) *runState {
 // pendingID returns the next queued call ID for a tool name — the one a
 // refusal of that name must pair with. Tool calls execute sequentially,
 // so the order matches the intent's. Empty when none is queued.
-func (s *runState) pendingID(name string) string {
-	q := s.pendingIDs[name]
+func (s *runState) pendingID(name, args string) string {
+	s.pendingMu.Lock()
+	defer s.pendingMu.Unlock()
+	key := name + "\x00" + args
+	q := s.pendingIDs[key]
 	if len(q) == 0 {
 		return ""
 	}
-	s.pendingIDs[name] = q[1:]
+	s.pendingIDs[key] = q[1:]
 	return q[0]
 }
 
@@ -100,9 +105,11 @@ func (s *runState) usage() (int64, int64) {
 }
 
 // baseModelOf widens the cached chat generator to the model.BaseModel
-// the ADK requires. Production models (the OpenAI-compatible client)
-// already implement both calls; a Generate-only fake (tests) gets a
-// Stream that materializes its single message — runs are non-streaming.
+// the ADK requires, which streams every model call through usageModel.Stream
+// (see model_stream.go). Production models (the OpenAI-compatible client)
+// already implement both calls; a Generate-only fake (tests) gets a Stream
+// that materializes its single message as one chunk. The legacy loop calls
+// Generate directly and never streams.
 func baseModelOf(g chatGenerator) model.BaseModel[*schema.Message] {
 	if bm, ok := g.(model.BaseModel[*schema.Message]); ok {
 		return bm

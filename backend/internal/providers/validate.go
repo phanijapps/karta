@@ -6,6 +6,10 @@ import (
 	"zbot/backend/internal/config"
 )
 
+func validLocality(value string) bool {
+	return value == "" || value == "unknown" || value == "local" || value == "cloud"
+}
+
 // configProviderType names the single supported connection family today.
 const configProviderType = config.ProviderTypeOpenAICompatible
 

@@ -1,6 +1,30 @@
 <script lang="ts">
   import { Folder, FolderOpen, CircleAlert, CircleCheck, FileText, RefreshCw } from '@lucide/svelte';
-  import { listWards, getWard, type WardSummary, type Ward, type WardNode, type WardFinding } from '../../shared/api/client';
+  import { listWards, getWard, deleteWard, type WardSummary, type Ward, type WardNode, type WardFinding } from '../../shared/api/client';
+
+  let { ondeleted }: { ondeleted: (name: string) => Promise<void> } = $props();
+  let deleteTarget = $state<string | null>(null);
+  let deleteDialog = $state<HTMLDialogElement>();
+  let deleting = $state(false);
+  let deleteError = $state('');
+  $effect(() => { if (deleteTarget && deleteDialog && !deleteDialog.open) deleteDialog.showModal(); });
+
+  function cancelDelete() { if (!deleting) { deleteDialog?.close(); deleteTarget = null; } }
+  async function confirmDelete() {
+    const name = deleteTarget;
+    if (!name || deleting) return;
+    deleting = true;
+    deleteError = '';
+    const result = await deleteWard(name);
+    if (!result.ok) { deleteError = result.error; deleting = false; return; }
+    detailReq++;
+    selected = null;
+    detail = null;
+    await refresh();
+    await ondeleted(name);
+    deleting = false;
+    cancelDelete();
+  }
 
   let wards = $state<WardSummary[]>([]);
   let vaultRoot = $state('');
@@ -76,7 +100,7 @@
 
 <div class="wards-page">
   <header class="page-head">
-    <div><h1>Wards</h1><p class="muted">Documented-knowledge workspaces in your vault. Wards are yours — Karta reads and lints them.</p></div>
+    <div><h1>Wards</h1><p class="muted">Documented-knowledge workspaces in your vault.</p></div>
   </header>
 
   {#if !loaded}
@@ -119,6 +143,7 @@
 
           {#if selected === w.name}
             <div class="ward-detail">
+              <button class="delete-ward" onclick={() => { deleteError = ''; deleteTarget = w.name; }}>Delete ward</button>
               {#if detailState === 'loading'}
                 <p class="muted" role="status">Loading ward…</p>
               {:else if detailState === 'failed'}
@@ -156,6 +181,18 @@
   {/if}
 </div>
 
+{#if deleteTarget}
+  <dialog bind:this={deleteDialog} aria-labelledby="delete-ward-title" aria-describedby="delete-ward-description" oncancel={(event) => { if (deleting) event.preventDefault(); }} onclose={() => { if (!deleting) deleteTarget = null; }}>
+    <h2 id="delete-ward-title">Delete {deleteTarget}?</h2>
+    <p id="delete-ward-description">This permanently deletes the ward folder, all its files, and its research sessions and history. This cannot be undone.</p>
+    {#if deleteError}<p role="alert">{deleteError}</p>{/if}
+    <div class="delete-actions">
+      <!-- svelte-ignore a11y_autofocus: The safe action receives focus in this destructive confirmation. -->
+      <button autofocus disabled={deleting} onclick={cancelDelete}>Cancel</button><button disabled={deleting} onclick={() => void confirmDelete()}>{deleting ? 'Deleting…' : 'Delete ward'}</button>
+    </div>
+  </dialog>
+{/if}
+
 <style>
   .wards-page { max-width: 56rem; margin: 0 auto; padding: 1.5rem 1rem; display: grid; gap: 1rem; }
   .page-head h1 { margin: 0; font-size: 1.4rem; }
@@ -170,6 +207,11 @@
   .badge.lint-dirty { color: var(--ds-color-danger-text); }
   .canonical { display: inline-flex; align-items: center; gap: .3rem; color: var(--ds-color-muted); font-size: .85rem; margin-left: auto; }
   .ward-detail { border-top: 1px solid var(--ds-color-border); padding: .8rem 1rem 1rem; display: grid; gap: .5rem; }
+  .delete-ward { justify-self: end; color: var(--ds-color-danger-text); background: transparent; border: 1px solid var(--ds-color-danger-text); border-radius: 8px; padding: .45rem .7rem; cursor: pointer; }
+  dialog { color: var(--ds-color-text); background: var(--ds-color-background); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-dialog); padding: var(--ds-space-6); max-width: min(28rem, 90vw); overscroll-behavior: contain; }
+  dialog::backdrop { background: var(--ds-color-overlay); overflow: hidden; overscroll-behavior: contain; }
+  .delete-actions { display: flex; justify-content: end; gap: var(--ds-space-2); }
+  .delete-actions button { padding: var(--ds-space-2) var(--ds-space-4); cursor: pointer; }
   .ward-detail h3 { margin: .2rem 0 0; font-size: .85rem; text-transform: uppercase; letter-spacing: .04em; color: var(--ds-color-muted); }
   .findings { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; font-size: .85rem; }
   .findings li { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }

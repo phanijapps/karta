@@ -48,8 +48,12 @@ func loadCompactionFormat(paths config.Paths) []byte {
 // wireCompactor binds the kernel compaction policy to the daemon per run:
 // the summarizer (the configured cheap model, or the run's own), the same
 // input budget the run uses, and the operator's compaction.md format.
+func configureCompactors(engine *einoengine.Adapter, provStore *providers.Store, budget func(string, string) (int, error), paths config.Paths, summarizer string) {
+	engine.SetCompactorFactory(wireCompactor(provStore, budget, paths, summarizer))
+}
+
 func wireCompactor(provStore *providers.Store, budget func(string, string) (int, error), paths config.Paths, summarizer string) func(string, string) domain.Compactor {
-	svc := &compaction.Service{Summarizer: compaction.LLMSummarizer{
+	svc := &compaction.Service{PreserveExactEvidence: true, Summarizer: compaction.LLMSummarizer{
 		Completer: llmCaller{provStore, providers.NewChatClient()},
 		InputBudget: func(p, m string) int {
 			n, err := budget(p, m) // the summarizer preflights against the same budget; a config error reads as "no budget"

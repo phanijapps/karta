@@ -15,7 +15,10 @@ package eino
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/cloudwego/eino/schema"
 
@@ -25,44 +28,10 @@ import (
 	"zbot/backend/internal/tools"
 )
 
+const synthesisRecoveryInstruction = "Independent evidence assessment was recorded as sufficient but unverified. Stop exploring and synthesize with citations and uncertainty."
+
 // SetHookRunner wires the hook runner (nil = no hooks: every decision allows).
 func (a *Adapter) SetHookRunner(r domain.HookRunner) { a.hooks = r }
-
-// runHook raises one event through the runner and emits the decision. A
-// runner error becomes a warn (visible), never a run failure.
-func (a *Adapter) runHook(ctx context.Context, events chan domain.TimelineEvent, in runInput, ev domain.HookEvent) domain.HookDecision {
-	if a.hooks == nil {
-		return domain.HookDecision{Action: domain.HookAllow}
-	}
-	// EXECUTION ignores the run's cancellation (a terminal audit hook must
-	// run) — each hook is bounded by its OWN manifest timeout, so a slow
-	// earlier hook can never downgrade a later blocking one to a warning;
-	// STREAMING keeps the cancellable ctx, so a vanished consumer can never
-	// wedge the run on a full channel.
-	d, err := a.hooks.Run(context.WithoutCancel(ctx), ev)
-	if err != nil {
-		d = domain.HookDecision{Action: domain.HookWarn, Reason: "hook runner: " + err.Error()}
-	}
-	// The hook can inspect the result, but its decision event must not
-	// publish an unapproved response, candidate handoff or range reply.
-	if ev.Event == domain.HookPostToolUse && hasDelegationView(ev.ToolName) {
-		d.Context = map[string]any{"result_saved_locally": true}
-		if d.Action == domain.HookBlock {
-			d.Reason = "delegation result not approved"
-		}
-		a.emitHook(ctx, events, in, ev, d)
-		return d
-	}
-	// Other decisions carry their ordinary hook context.
-	if len(ev.Payload) > 0 {
-		if d.Context == nil {
-			d.Context = map[string]any{}
-		}
-		d.Context["payload"] = ev.Payload
-	}
-	a.emitHook(ctx, events, in, ev, d)
-	return d
-}
 
 // hookText renders the decision line the Timeline carries.
 func hookText(ev domain.HookEvent, d domain.HookDecision) string {
@@ -110,6 +79,11 @@ func (a *Adapter) finishRun(ctx context.Context, events chan domain.TimelineEven
 			Payload: map[string]any{"status": status, "tokens_in": tokensIn, "tokens_out": tokensOut}})
 	}
 	_ = a.st.FinishExecution(in.execID, status, errText, tokensIn, tokensOut)
+	if !in.isChild && in.attemptID != nil && *in.attemptID != "" {
+		if err := a.st.FinishGoalAttempt(*in.attemptID, status); err != nil {
+			a.emitStep(events, in, "engine: could not close the goal attempt")
+		}
+	}
 }
 
 // sessionStart raises SessionStart for a root run (advisory).
@@ -135,17 +109,105 @@ func toolInput(argsJSON string) map[string]any {
 // a post-block replaces the MODEL-FACING result only. Returns what the
 // model sees.
 func (a *Adapter) executeTool(ctx context.Context, events chan domain.TimelineEvent, in runInput, tracker *progress.Tracker, name, argsJSON, callID string, call func() tools.Result) string {
+	if name == readFeedToolName {
+		in.historyPolicy.markFeedInspected()
+	}
+	if in.admission != nil && (in.isChild || name != goalSynthesisReviewTool) {
+		release, err := in.admission.enter()
+		if err != nil {
+			content := "error: " + err.Error()
+			tracker.Record(name, argsJSON, err.Error())
+			id := a.emitToolCall(ctx, events, in, schema.ToolCall{ID: callID, Function: schema.FunctionCall{Name: name}}, content, false, true)
+			if hasDelegationView(name) {
+				return a.rememberDelegation(id, content, false)
+			}
+			return content
+		}
+		defer release()
+	}
 	ev := domain.HookEvent{Event: domain.HookPreToolUse, SessionID: in.sessionID, ToolName: name, ToolInput: toolInput(argsJSON)}
-	if d := a.runHook(ctx, events, in, ev); d.Action == domain.HookBlock {
+	preRunner, preDenied := a.delegationPreHookRunner(in, name)
+	if preDenied {
+		content := "error: delegation source authorization changed; review permissions and retry"
+		tracker.Record(name, argsJSON, content)
+		id := a.emitToolCall(ctx, events, in, schema.ToolCall{ID: callID, Function: schema.FunctionCall{Name: name}}, content, false, true)
+		return a.rememberDelegation(id, content, false)
+	}
+	if d := a.runHookWithRunner(ctx, events, in, ev, preRunner); d.Action == domain.HookBlock {
 		content := "error: blocked by hook: " + d.Reason
+		if strings.HasPrefix(name, "mcp_") {
+			content = store.MCPRefusal
+		}
+		switch name {
+		case "read":
+			content = store.WardReadDenied
+		case repostToolName:
+			content = "error: shared promotion not approved"
+		case readFeedToolName:
+			content = "error: feed access not approved"
+		case "karta_fetch_url":
+			content = store.NativeFetchRefusal
+		}
+		if rootControlRefusal(in, name) {
+			content = store.ControlRefusal
+		}
 		tracker.Record(name, argsJSON, "blocked by hook")
 		id := a.emitToolCall(ctx, events, in, schema.ToolCall{ID: callID, Function: schema.FunctionCall{Name: name}}, content, false, true) // a pre-block never executed: nothing to deny
+		if strings.HasPrefix(name, "mcp_") && a.saveMCPRefusal(ctx, in, id, name, argsJSON) != nil {
+			a.emitStep(events, in, "engine: could not persist the MCP refusal")
+			return "error: could not persist the MCP refusal"
+		}
+		if name == "karta_fetch_url" {
+			if id == "" || a.saveNativeRefusal(ctx, in, id) != nil {
+				a.emitStep(events, in, "engine: could not persist the fetch refusal")
+				return "error: could not persist the fetch refusal"
+			}
+		}
+		if name == "read" {
+			if err := a.saveWardReadDenial(ctx, in, id, argsJSON); err != nil {
+				return "error: could not persist the read refusal"
+			}
+			return content
+		}
+		if rootControlRefusal(in, name) {
+			if err := a.saveControlRefusal(ctx, in, id, name, argsJSON); err != nil {
+				return "error: could not persist the builtin refusal"
+			}
+		}
 		if hasDelegationView(name) {
 			return a.rememberDelegation(id, content, false)
 		}
 		return content
 	}
-	res := call()
+	var res tools.Result
+	var ward domain.WardSourceIdentity
+	if name == "karta_fetch_url" {
+		ward, res.Err = in.wardHost.SourceIdentity()
+	}
+	if res.Err == nil {
+		if in.isChild && in.parallel != nil && in.parallel.limit > 1 {
+			release, err := in.parallel.acquireEffect(ctx, name)
+			if err != nil {
+				res.Err = err
+			} else {
+				res = call()
+				release()
+			}
+		} else {
+			res = call()
+		}
+	}
+	res, postRunner := a.recheckDelegationBeforeHook(ctx, events, in, name, res)
+	if strings.HasPrefix(name, "mcp_") && (res.AfterApproval != nil || res.Delegation != nil) {
+		res.AfterApproval, res.Delegation = nil, nil
+		res.Err, res.Failed = errors.New("unsupported MCP result"), true
+	}
+	if errors.Is(res.Err, tools.ErrRetrievalDeadline) {
+		in.partial.mark("retrieval_deadline_exceeded")
+	}
+	if errors.Is(res.Err, tools.ErrRetrievalAttemptLimit) {
+		in.partial.mark("retrieval_attempt_limit")
+	}
 	// A hook can suppress the reply, but cannot undo an observed write.
 	if in.wardWrites != nil && res.WardWrite != "" && res.Err == nil && !res.Failed {
 		in.wardWrites.record(res.WardWrite)
@@ -156,39 +218,138 @@ func (a *Adapter) executeTool(ctx context.Context, events chan domain.TimelineEv
 	} else if res.Failed {
 		errText = "tool operation did not succeed"
 	}
-	if res.Delegation != nil {
-		content += res.Delegation.Advisory + res.Delegation.Receipts
+	if strings.HasPrefix(name, "mcp_") && (res.Err != nil || res.Failed) {
+		content, errText = "error: MCP tool failed", "MCP tool failed"
 	}
-	tracker.Record(name, argsJSON, errText)
-	// Record first (durable-first: the audit row + event row keep the real
-	// outcome); publish only after PostToolUse with the model-facing text.
-	id := a.emitToolCall(ctx, events, in, schema.ToolCall{ID: callID, Function: schema.FunctionCall{Name: name}}, content, res.Delegation != nil || name == readDelegationName, false)
+	if res.Delegation != nil {
+		bodyLimit := len(content)
+		content += res.Delegation.Advisory + res.Delegation.Receipts
+		if res.Delegation.BodyBytes != bodyLimit || !utf8.ValidString(content) || !utf8.ValidString(content[:bodyLimit]) {
+			if res.Delegation.FinalizePlan != nil {
+				res.Delegation.FinalizePlan(false)
+			}
+			a.completeDeniedDelegation(ctx, events, in, res.Delegation)
+			res.Delegation = nil
+			res.AfterApproval = nil
+			res.Failed = true
+			content = "error: delegation result has invalid text or body boundary"
+			errText = "delegation result has invalid text or body boundary"
+		}
+	}
+	if res.AfterApproval == nil {
+		tracker.Record(name, argsJSON, errText)
+	}
+	// Record first; publish the model-facing text after PostToolUse.
+	id := ""
+	if res.AfterApproval == nil {
+		id = a.emitToolCall(ctx, events, in, schema.ToolCall{ID: callID, Function: schema.FunctionCall{Name: name}}, content, res.Delegation != nil || name == readDelegationName, false)
+		if id == "" {
+			if res.Delegation != nil && res.Delegation.FinalizePlan != nil {
+				res.Delegation.FinalizePlan(false)
+			}
+			a.emitStep(events, in, "engine: tool result could not be recorded")
+			return "error: could not persist the approved result view"
+		}
+	}
 	ev.Event = domain.HookPostToolUse
-	ev.Payload = map[string]any{"output": boundText(content, 4096), "error": errText}
+	ev.Payload = map[string]any{"output": boundText(content, maxHookReviewBytes), "error": errText}
 	var handoff domain.DelegationHandoff
 	var encoded string
 	if res.Delegation != nil {
 		handoff, encoded = delegationView(content, id, res.Delegation, a.delegationCap())
+		handoff, encoded = a.addSharedFeedReferences(ctx, in, res.Delegation, handoff, encoded)
 		// Hooks can inspect proposed summary, follow-ups and artifacts too.
 		// The reference is not usable until the projection is saved below.
 		ev.Payload["handoff"] = handoff
 	}
-	if d := a.runHook(ctx, events, in, ev); d.Action == domain.HookBlock {
-		blocked := "error: blocked by hook: " + d.Reason
+	hookDecision := a.runResultHookWithRunner(ctx, events, in, ev, len(content), postRunner)
+	if hookDecision.Action == domain.HookBlock {
+		blocked := "error: blocked by hook: tool result not approved"
+		if strings.HasPrefix(name, "mcp_") {
+			blocked = store.MCPRefusal
+			if a.saveMCPRefusal(ctx, in, id, name, argsJSON) != nil {
+				return "error: could not persist the MCP refusal"
+			}
+		}
+		if name == "read" {
+			return a.denyWardReadResult(ctx, events, in, tracker, id, callID, argsJSON, res.AfterApproval != nil)
+		}
+		if name == readFeedToolName {
+			blocked = "error: feed result not approved"
+		}
+		if name == "karta_fetch_url" {
+			blocked = store.NativeFetchRefusal
+			if err := a.saveNativeRefusal(ctx, in, id); err != nil {
+				a.emitStep(events, in, "engine: could not persist the fetch refusal")
+				return "error: could not persist the approved result view"
+			}
+		}
+		if res.AfterApproval != nil {
+			blocked = "error: tool action not approved"
+			if name == repostToolName {
+				blocked = "error: shared promotion not approved"
+			}
+			tracker.Record(name, argsJSON, "blocked by hook")
+			a.emitToolCall(ctx, events, in, schema.ToolCall{ID: callID, Function: schema.FunctionCall{Name: name}}, blocked, false, true)
+			return blocked
+		}
 		if hasDelegationView(name) {
+			if res.Delegation != nil && res.Delegation.FinalizePlan != nil {
+				res.Delegation.FinalizePlan(false)
+			}
 			view := a.rememberDelegation(id, blocked, false)
 			a.completeDeniedDelegation(ctx, events, in, res.Delegation)
 			a.publishFinal(ctx, events, in, id, callID, name, view)
 			return view
 		}
+		if rootControlRefusal(in, name) {
+			blocked = store.ControlRefusal
+			if err := a.saveControlRefusal(ctx, in, id, name, argsJSON); err != nil {
+				return "error: could not persist the builtin refusal"
+			}
+		}
+		if name != "karta_fetch_url" && !strings.HasPrefix(name, "mcp_") && !rootControlRefusal(in, name) && id != "" {
+			// Store only the fixed refusal, never the rejected result. This lets
+			// a later continuation distinguish it from unknown legacy output.
+			if err := a.st.SaveDelegationView(id, blocked, false); err != nil {
+				return "error: could not persist the tool refusal"
+			}
+		}
 		a.publishFinal(ctx, events, in, id, callID, name, blocked)
 		return blocked
+	}
+	if res.AfterApproval != nil {
+		var err error
+		content, err = res.AfterApproval()
+		if err != nil {
+			content = "error: " + err.Error()
+			res.Failed = true
+			errText = err.Error()
+		}
+		tracker.Record(name, argsJSON, errText)
+		id = a.emitToolCall(ctx, events, in, schema.ToolCall{ID: callID, Function: schema.FunctionCall{Name: name}}, content, false, true)
+		if id == "" {
+			a.emitStep(events, in, "engine: tool action result could not be recorded")
+			if name == goalSynthesisReviewTool && in.admission != nil && in.admission.isStopped() {
+				return synthesisRecoveryInstruction
+			}
+			return "error: tool action ran but its result could not be recorded"
+		}
 	}
 	if in.toolEvidence != nil && res.Err == nil && !res.Failed && qualifyingWorkTool(name) {
 		in.toolEvidence.Store(true)
 	}
+	if in.capabilities != nil && res.Err == nil && !res.Failed {
+		in.capabilities.record(name)
+	}
 	if res.Delegation != nil {
-		view := a.approveDelegation(ctx, events, in, res.Delegation, handoff, id, encoded)
+		view := a.approveDelegationAfterHook(ctx, events, in, res.Delegation, handoff, id, encoded, content, hookDecision)
+		if res.Delegation.FinalizePlan != nil {
+			res.Delegation.FinalizePlan(view == encoded)
+		}
+		if !in.isChild && view == encoded && in.progress != nil {
+			in.progress.finding(ctx, res.Delegation.Completion, handoff)
+		}
 		a.publishFinal(ctx, events, in, id, callID, name, view)
 		return view
 	}
@@ -206,13 +367,31 @@ func (a *Adapter) executeTool(ctx context.Context, events chan domain.TimelineEv
 		return view
 	}
 	if isSessionStateTool(name) {
-		// A feed read is NOT this agent's own material: it carries another
-		// agent's post body under the feed's visibility rules. Saving it as
-		// the reader's approved projection would let a later excerpt cite a
-		// peer's post as reader-owned and bypass the source's promotion
-		// restriction (review P1). It is readable only by re-reading the feed.
-		// Other session-state tools (post/repost/grant) return receipts, not
-		// evidence, and need no projection.
+		// A feed page can contain private peer posts and cannot be stored as
+		// the reader's approved view. Other state-tool results are receipts:
+		// retain their post-hook view but never make the raw row readable.
+		if name == readFeedToolName && res.Err == nil && !res.Failed {
+			var args struct {
+				Feed string `json:"feed"`
+			}
+			if err := json.Unmarshal([]byte(argsJSON), &args); err != nil || args.Feed == "" {
+				return "error: could not persist the authorized feed page"
+			}
+			actor := domain.Actor{SessionID: in.sessionID, ExecutionID: in.execID, Agent: in.agent(), Orchestrator: in.depth == 0}
+			ref, err := a.st.SaveFeedHistoryReference(ctx, actor, id, args.Feed, content)
+			if err != nil {
+				a.emitStep(events, in, "engine: could not persist the authorized feed page")
+				return "error: could not persist the authorized feed page"
+			}
+			if in.historyPolicy != nil {
+				in.historyPolicy.addCurrentFeed(ref, in.historyActors)
+			}
+			return content
+		}
+		if id == "" || a.st.SaveDelegationView(id, content, false) != nil {
+			a.emitStep(events, in, "engine: could not persist the session-state receipt")
+			return "error: could not persist the session-state receipt"
+		}
 		return content
 	}
 	// Ordinary tool result: persist the APPROVED model-facing projection now
@@ -220,7 +399,29 @@ func (a *Adapter) executeTool(ctx context.Context, events chan domain.TimelineEv
 	// exactly this (never the raw audit row). On failure the model sees a
 	// defined paired error for this exchange: the result stays in the audit,
 	// no reference is issued, nothing partial is adopted.
-	view := a.rememberApproved(id, content, in, events)
+	if strings.HasPrefix(name, "mcp_") && res.Err == nil && !res.Failed && a.mcpAdmission != nil {
+		if res.MCPOrigin == nil || res.MCPOrigin.ExternalName != name || (!in.isChild && (in.attemptID == nil || *in.attemptID == "")) || (in.isChild && (in.sourceAttemptID == nil || *in.sourceAttemptID == "" || in.sourceRootID == "")) || in.historyPolicy.recordMCPOrigin(*res.MCPOrigin) != nil {
+			content = "error: MCP source identity unavailable"
+			res.Failed = true
+		}
+	}
+	if res.WardRead && (res.Err != nil || res.Failed) {
+		content = store.WardReadFailure
+	}
+	view, provenanceRecorded := a.rememberApproved(ctx, id, content, name, argsJSON, res, in, events, ward)
+	trackGenericChildResult(in, name, id, content, view, provenanceRecorded)
+	if strings.HasPrefix(name, "mcp_") && id != "" && view == content && res.Err == nil && !res.Failed {
+		in.historyPolicy.addCurrentTool(name, in.historyActors)
+	}
+	if name == goalSynthesisReviewTool && in.admission != nil && in.admission.isStopped() && view != content {
+		// The durable review verdict already closed admission. This fixed,
+		// non-sensitive recovery message lets the root synthesize even if the
+		// tool's separate approved projection could not be written.
+		view = synthesisRecoveryInstruction
+	}
+	if id != "" && view == content && name == "karta_fetch_url" && res.NativeFetch && in.retrieval != nil && res.Err == nil && !res.Failed && res.SourceCacheable && !res.SourceCached {
+		in.retrieval.Approve(argsJSON, content, res.SourceFetchedAt)
+	}
 	a.publishFinal(ctx, events, in, id, callID, name, view)
 	return view
 }
@@ -233,21 +434,6 @@ func (a *Adapter) publishFinal(ctx context.Context, events chan domain.TimelineE
 		return
 	}
 	a.recordAndPublishToolCall(ctx, events, in, id, schema.ToolCall{ID: callID, Function: schema.FunctionCall{Name: name}}, boundText(visible, a.delegationCap()))
-}
-
-// rememberApproved saves the approved projection of an ordinary tool result
-// and returns what the model sees. The projection is what PostToolUse left
-// (a block already replaced content above); a failed write is surfaced as
-// a safe paired error rather than silently leaving the result unreferencable.
-func (a *Adapter) rememberApproved(id, content string, in runInput, events chan domain.TimelineEvent) string {
-	if id == "" {
-		return content
-	}
-	if err := a.st.SaveDelegationView(id, content, true); err != nil {
-		a.emitStep(events, in, "engine: approved projection not saved — "+err.Error())
-		return "error: could not persist the approved result view"
-	}
-	return content
 }
 
 func (a *Adapter) emitStep(events chan domain.TimelineEvent, in runInput, text string) {

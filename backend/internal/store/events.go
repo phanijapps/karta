@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 )
@@ -19,6 +20,22 @@ type Event struct {
 	// the root run) — the attribution fallback for rows whose payload
 	// predates agents riding it (run-legibility).
 	Agent string
+}
+
+// AppendEventContext records an event while honoring cancellation of a slow observer.
+func (s *Store) AppendEventContext(ctx context.Context, e Event) error {
+	if e.ID == "" || e.SessionID == "" || e.Kind == "" {
+		return fmt.Errorf("store: event requires id, session, kind")
+	}
+	if e.CreatedAt == "" {
+		e.CreatedAt = now()
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO timeline_events (id, session_id, execution_id, parent_id, kind, payload, created_at)
+ VALUES (?, ?, ?, ?, ?, ?, ?)`, e.ID, e.SessionID, nullStr(e.ExecutionID), nullStr(e.ParentID), e.Kind, e.Payload, e.CreatedAt)
+	if err != nil {
+		return fmt.Errorf("store: append event: %w", err)
+	}
+	return nil
 }
 
 // AppendEvent durably records one timeline event.
@@ -75,6 +92,28 @@ func (s *Store) Events(sessionID, afterID string, limit int) ([]Event, error) {
 		}
 		e.SessionID = sessionID
 		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// LatestExecutionEvents returns the newest event of a kind for each execution
+// in a session. Row order is authoritative even when wall clocks move.
+func (s *Store) LatestExecutionEvents(sessionID, kind string) (map[string]string, error) {
+	rows, err := s.db.Query(`SELECT e.execution_id, e.payload FROM timeline_events e
+		JOIN (SELECT execution_id, MAX(rowid) AS latest FROM timeline_events
+			WHERE session_id = ? AND kind = ? AND execution_id IS NOT NULL GROUP BY execution_id) last
+		ON e.rowid = last.latest`, sessionID, kind)
+	if err != nil {
+		return nil, fmt.Errorf("store: latest execution events: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := make(map[string]string)
+	for rows.Next() {
+		var id, payload string
+		if err := rows.Scan(&id, &payload); err != nil {
+			return nil, fmt.Errorf("store: latest execution event scan: %w", err)
+		}
+		out[id] = payload
 	}
 	return out, rows.Err()
 }

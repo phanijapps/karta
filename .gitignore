@@ -2,6 +2,9 @@
 progress.md
 AGENTS.local.md
 
+# Review checkouts & reports (e.g. .review/deepseek-harness)
+.review/
+
 
 # Task runner
 .task/
@@ -34,3 +37,6 @@ backend/bin/
 Thumbs.db
 third_party/
 backend/tmp/
+
+# compiled test binaries (go test -c)
+backend/*.test

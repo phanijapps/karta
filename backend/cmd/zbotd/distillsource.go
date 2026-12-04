@@ -13,7 +13,10 @@ import (
 
 // storeSource adapts the conversation store to the distiller's
 // SessionSource (kernel seam read; newest sessions first).
-type storeSource struct{ db *zbotstore.Store }
+type storeSource struct {
+	db          *zbotstore.Store
+	localPolicy func(string) (bool, error)
+}
 
 func (s storeSource) FinishedSessions(ctx context.Context, limit int) ([]distiller.Session, error) {
 	sessions, err := s.db.ListSessions(limit)
@@ -22,7 +25,13 @@ func (s storeSource) FinishedSessions(ctx context.Context, limit int) ([]distill
 	}
 	var out []distiller.Session
 	for _, sess := range sessions {
-		msgs, err := s.db.Replay(sess.ID, 0, 500)
+		if s.localPolicy != nil {
+			local, err := s.localPolicy(sess.ID)
+			if err != nil || local {
+				continue
+			}
+		}
+		msgs, err := s.db.DistillationMessages(ctx, sess.ID, 500)
 		if err != nil || len(msgs) == 0 {
 			continue
 		}

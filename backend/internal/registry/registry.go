@@ -100,7 +100,7 @@ type Registry struct {
 	// mutations). Without it, two concurrent reloads can interleave
 	// load→store and silently revert each other's kind rebuild (a
 	// lost-update race that is not a data race, so -race cannot catch it).
-	reloadMu sync.Mutex
+	reloadMu sync.RWMutex
 
 	// dirsPtr holds the last configured Dirs (set by LoadAll/Watch) so
 	// mutations can resolve their kind directories.
@@ -129,6 +129,14 @@ func New() *Registry {
 
 // Snapshot returns the current immutable state.
 func (r *Registry) Snapshot() Snapshot { return *r.snap.Load() }
+
+// WithSnapshot holds a registry generation stable for the bounded operation.
+// It must not be used by a callback that mutates the registry.
+func (r *Registry) WithSnapshot(fn func(Snapshot) error) error {
+	r.reloadMu.RLock()
+	defer r.reloadMu.RUnlock()
+	return fn(*r.snap.Load())
+}
 
 // Errors returns the most recent load errors across kinds, coherent with
 // the current snapshot (refreshed on initial load, watcher reloads, and

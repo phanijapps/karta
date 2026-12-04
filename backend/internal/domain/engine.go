@@ -1,6 +1,9 @@
 package domain
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // AgentEngine abstracts the underlying orchestration framework (CloudWeGo
 // Eino by default; Google ADK Go, a custom ReAct loop, or any future Go
@@ -58,6 +61,23 @@ type GoalRequest struct {
 	// spine (progressive injection, engine-adk-spine D3). json:"-" for
 	// the same reason as SystemPrompt; empty = every provisioned skill.
 	Skills []string `json:"-"`
+	// PlanSteps are validated advisory steps from intent analysis; the host owns lifecycle.
+	PlanSteps           []IntentPlanStep      `json:"-"`
+	ModelAssignments    []IntentModelProposal `json:"-"`
+	ModelSource         string                `json:"-"`
+	ModelReason         string                `json:"-"`
+	ProviderFingerprint string                `json:"-"` // internal binding across analysis and invocation
+	BoundModelTier      string                `json:"-"` // observed locality before analysis
+	FreezeAgentModel    bool                  `json:"-"` // pin presence was resolved before analysis
+	LocalOnly           bool                  `json:"-"`
+	Budget              GoalExecutionBudget   `json:"budget,omitempty"`
+	// Research continuation state is daemon-owned and cannot be supplied by API clients.
+	ResearchContinuation     bool                   `json:"-"`
+	ResearchIntentOwner      bool                   `json:"-"`
+	ResearchOriginalGoal     string                 `json:"-"`
+	ResearchOriginalAnalysis *IntentAnalysisPayload `json:"-"`
+	// Deadline is set by the daemon before analysis and cannot be supplied by clients.
+	Deadline time.Time `json:"-"`
 }
 
 // UserInput is a user turn delivered to a waiting session.

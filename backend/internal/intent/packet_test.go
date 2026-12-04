@@ -141,13 +141,9 @@ func TestAnalyzerUnknownResidueFallsBackToParsed(t *testing.T) {
 // TestAnalyzerDeadline (task 1.2): the whole decision is bounded — a
 // hanging model call degrades typed at the deadline.
 func TestAnalyzerDeadline(t *testing.T) {
-	// Shorten the bound so the test proves the mechanism, not the wait.
-	prev := analysisDeadline
-	analysisDeadline = 150 * time.Millisecond
-	t.Cleanup(func() { analysisDeadline = prev })
 	pkt := Packet{}
 	hang := &hangingCompleter{}
-	a := Analyzer{Completer: hang}
+	a := Analyzer{Completer: hang, Deadline: 150 * time.Millisecond}
 	start := time.Now()
 	_, err := a.Analyze(context.Background(), "goal", pkt, "p", "m", Limits{})
 	var du *AnalysisUnavailable
@@ -193,5 +189,23 @@ func TestAnalyzerProviderParams(t *testing.T) {
 		if got != tc.want {
 			t.Fatalf("%s/%s: want reasoning_effort=%q, got %q (bodies %v)", tc.provider, tc.model, tc.want, got, fc.extraBodies)
 		}
+	}
+}
+
+type noDeadlineCompleter struct{ hadDeadline bool }
+
+func (p *noDeadlineCompleter) Complete(ctx context.Context, _, _, _, _ string) (string, error) {
+	_, p.hadDeadline = ctx.Deadline()
+	return validContract, nil
+}
+func TestAnalyzerHasNoImplicitDeadline(t *testing.T) {
+	probe := &noDeadlineCompleter{}
+	a := Analyzer{Completer: probe, MaxAttempts: 1}
+	_, err := a.Analyze(t.Context(), "research a topic", Packet{}, "p", "m", Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if probe.hadDeadline {
+		t.Fatal("analyst imposed an implicit deadline")
 	}
 }

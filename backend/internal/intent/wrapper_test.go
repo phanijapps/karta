@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"zbot/backend/internal/domain"
 	"zbot/backend/internal/registry"
@@ -73,7 +74,7 @@ func newWrapper(fc *fakeCompleter, snap registry.Snapshot, wards []WardInfo) *Wr
 		RecallFn: func(context.Context, string) ([]string, []string) {
 			return []string{"prior fact"}, []string{"entity: ACME"}
 		},
-		Cfg: Config{Enabled: true, ComposePersona: func() (string, error) {
+		Cfg: Config{Enabled: true, BindModel: func(context.Context, string) (string, string, error) { return "", "cloud", nil }, ComposePersona: func() (string, error) {
 			return "## Role\n\nI am Karta.", nil
 		}},
 	}
@@ -285,9 +286,8 @@ func TestWrapperOrderPersistenceConcurrency(t *testing.T) {
 	})
 }
 
-// TestWrapperOrchestratorOverride (per-ward orchestrator): a bound
-// ward's model override becomes the run's model before analysis and
-// execution; no override keeps the picker default.
+// TestWrapperOrchestratorOverride: an explicit run model wins for execution,
+// while the analyst retains its separate ward-model precedence.
 func TestWrapperOrchestratorOverride(t *testing.T) {
 	fc := &fakeCompleter{responses: []string{wrapperContract}}
 	w := newWrapper(fc, wrapSnap(), nil)
@@ -307,11 +307,21 @@ func TestWrapperOrchestratorOverride(t *testing.T) {
 	eng.mu.Lock()
 	got := eng.lastReq.Model
 	eng.mu.Unlock()
-	if got != "ollama/qwen3" {
-		t.Fatalf("ward override must win: %q", got)
+	if got != "zai/glm-5.3-flash" {
+		t.Fatalf("explicit selection must win: %q", got)
 	}
 	if analysisModel != "qwen3" {
 		t.Fatalf("analysis must follow the ward's model: %q", analysisModel)
+	}
+	if _, err := w.RunGoal(context.Background(), domain.GoalRequest{SessionID: "s-ward", Goal: "g"}); err != nil {
+		t.Fatal(err)
+	}
+	eng.mu.Lock()
+	got = eng.lastReq.Model
+	source := eng.lastReq.ModelSource
+	eng.mu.Unlock()
+	if got != "ollama/qwen3" || source != "ward" {
+		t.Fatalf("ward default: %s (%s)", got, source)
 	}
 	// No override: the picker default stands.
 	eng.mu.Lock()
@@ -393,5 +403,130 @@ func TestWrapperProgressiveSkills(t *testing.T) {
 	}
 	if len(req.Skills) != 1 || req.Skills[0] != "clean-code" {
 		t.Fatalf("the engine must receive the provisioned recommendations: %v", req.Skills)
+	}
+}
+
+func TestContinuationReusesOriginalWithoutAnalystOrOldPlan(t *testing.T) {
+	fc := &fakeCompleter{responses: []string{wrapperContract}}
+	w := newWrapper(fc, wrapSnap(), nil)
+	events, err := w.RunGoal(t.Context(), domain.GoalRequest{SessionID: "s1", Goal: "Focus on the second question", ResearchContinuation: true, ResearchOriginalGoal: "Original goal with exact constraints", ResearchOriginalAnalysis: &domain.IntentAnalysisPayload{PrimaryIntent: "original-purpose", SolutionPath: "OLD-PLAN-SENTINEL"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []domain.TimelineEvent
+	for ev := range events {
+		got = append(got, ev)
+	}
+	if fc.calls != 0 {
+		t.Fatalf("continuation called analyst %d times", fc.calls)
+	}
+	if len(got) != 2 || got[1].Kind != domain.EventAnalysisBypassed {
+		t.Fatalf("events: %+v", got)
+	}
+	engine := w.Engine.(*fakeEngine)
+	engine.mu.Lock()
+	defer engine.mu.Unlock()
+	if engine.lastReq.Goal != "Focus on the second question" || !strings.Contains(engine.lastReq.SystemPrompt, "Original goal with exact constraints") || !strings.Contains(engine.lastReq.SystemPrompt, "original-purpose") || strings.Contains(engine.lastReq.SystemPrompt, "OLD-PLAN-SENTINEL") {
+		t.Fatalf("request: %+v", engine.lastReq)
+	}
+	if !engine.lastReq.ResearchContinuation || engine.lastReq.ResearchIntentOwner || engine.lastReq.ResearchOriginalGoal != "Original goal with exact constraints" {
+		t.Fatal("continuation identity was not passed to the engine")
+	}
+	if len(engine.lastReq.PlanSteps) != 0 || len(engine.lastReq.ModelAssignments) != 0 {
+		t.Fatal("reused executable plan or model assignment")
+	}
+}
+
+func TestContinuationReportsUnknownOriginalPurpose(t *testing.T) {
+	fc := &fakeCompleter{responses: []string{wrapperContract}}
+	w := newWrapper(fc, wrapSnap(), nil)
+	events, err := w.RunGoal(t.Context(), domain.GoalRequest{SessionID: "s1", Goal: "Later follow-up", ResearchContinuation: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var terminal *domain.IntentAnalysisPayload
+	for event := range events {
+		if event.Kind == domain.EventAnalysisBypassed {
+			terminal = event.IntentAnalysis
+		}
+	}
+	if terminal == nil || !strings.Contains(terminal.Reason, "purpose unavailable") {
+		t.Fatalf("bypass event misstates the unavailable purpose: %+v", terminal)
+	}
+	engine := w.Engine.(*fakeEngine)
+	engine.mu.Lock()
+	defer engine.mu.Unlock()
+	prompt := engine.lastReq.SystemPrompt
+	if fc.calls != 0 || !strings.Contains(prompt, "original research session purpose is unavailable") || strings.Contains(prompt, "## Original research session purpose (user data)") {
+		t.Fatalf("unknown purpose was not represented correctly: analyst calls=%d prompt=%q", fc.calls, prompt)
+	}
+}
+
+type failingGoalEngine struct{ fakeEngine }
+
+func (f *failingGoalEngine) RunGoal(context.Context, domain.GoalRequest) (<-chan domain.TimelineEvent, error) {
+	return nil, errors.New("startup rejected")
+}
+
+func TestResearchAdmissionDoesNotClaimRejectedModelAndCleansFailedStart(t *testing.T) {
+	w := newWrapper(&fakeCompleter{}, wrapSnap(), nil)
+	claims, aborts := 0, 0
+	w.Cfg.PrepareResearchIntent = func(string, string) (bool, bool, string, *domain.IntentAnalysisPayload, error) {
+		claims++
+		return true, true, "goal", nil, nil
+	}
+	w.Cfg.AbortResearchStart = func(_ string, _ string, owner bool) {
+		if owner {
+			aborts++
+		}
+	}
+	w.Cfg.BindModel = func(context.Context, string) (string, string, error) { return "", "", errors.New("invalid model") }
+	if _, err := w.RunGoal(t.Context(), domain.GoalRequest{SessionID: "new", Goal: "goal", Model: "bad/model"}); err == nil {
+		t.Fatal("invalid model accepted")
+	}
+	if claims != 0 || aborts != 0 {
+		t.Fatalf("invalid model mutated session: claims=%d aborts=%d", claims, aborts)
+	}
+	w.Cfg.BindModel = func(context.Context, string) (string, string, error) { return "fingerprint", "cloud", nil }
+	w.Cfg.Enabled = false
+	w.Engine = &failingGoalEngine{}
+	if _, err := w.RunGoal(t.Context(), domain.GoalRequest{SessionID: "new", Goal: "goal", Model: "ok/model"}); err == nil {
+		t.Fatal("startup failure ignored")
+	}
+	if claims != 1 || aborts != 1 {
+		t.Fatalf("unreleased claim: claims=%d aborts=%d", claims, aborts)
+	}
+}
+
+type asyncGoalEngine struct {
+	fakeEngine
+	ctx    context.Context
+	events chan domain.TimelineEvent
+}
+
+func (f *asyncGoalEngine) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan domain.TimelineEvent, error) {
+	f.ctx = ctx
+	return f.events, nil
+}
+func TestExplicitGoalDeadlineLivesUntilStreamEnds(t *testing.T) {
+	w := newWrapper(&fakeCompleter{}, wrapSnap(), nil)
+	w.Cfg.Enabled = false
+	eng := &asyncGoalEngine{events: make(chan domain.TimelineEvent, 1)}
+	w.Engine = eng
+	events, err := w.RunGoal(t.Context(), domain.GoalRequest{SessionID: "s1", Goal: "goal", Model: "p/m", Budget: domain.GoalExecutionBudget{GoalTimeoutMS: 2000}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if eng.ctx.Err() != nil {
+		t.Fatalf("context canceled when RunGoal returned: %v", eng.ctx.Err())
+	}
+	eng.events <- domain.TimelineEvent{SessionID: "s1", Kind: domain.EventSession}
+	close(eng.events)
+	for range events {
+	}
+	select {
+	case <-eng.ctx.Done():
+	case <-time.After(time.Second):
+		t.Fatal("deadline context not released after stream")
 	}
 }

@@ -12,6 +12,7 @@ import (
 
 	"zbot/backend/internal/compaction"
 	"zbot/backend/internal/domain"
+	"zbot/backend/internal/registry"
 	"zbot/backend/internal/tools"
 	"zbot/backend/internal/wards"
 )
@@ -30,11 +31,20 @@ func TestADKRequestBudgetCountsActualToolSchemas(t *testing.T) {
 	a := newADKDelegating(t, gen, nil)
 	a.toolProv = &liveProvider{ts: []tools.Tool{largeSchemaTool{namedTool{name: "schema_probe"}}}}
 	a.SetRunOptions(RunOptions{InputBudget: fixedBudget(func(_, _ string) int { return 1500 })})
-	drainEvents(t, mustRun(t, a, domain.GoalRequest{SessionID: "budget-schemas", Goal: "tiny input", Model: "prov/m1"}))
+	events := drainEvents(t, mustRun(t, a, domain.GoalRequest{SessionID: "budget-schemas", Goal: "tiny input", Model: "prov/m1"}))
 	if gen.callCount() != 0 {
 		t.Fatal("provider was called with an oversized tool schema")
 	}
 	assertDurableBudgetFailure(t, a, "budget-schemas", 1500, "schema data")
+	found := false
+	for _, event := range events {
+		if event.ExecutionTelemetry != nil && event.ExecutionTelemetry.TerminationReason == "local_context_overflow" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("local overflow missing from execution telemetry")
+	}
 }
 
 func TestADKRequestBudgetAfterCompaction(t *testing.T) {
@@ -181,4 +191,27 @@ func assertDurableBudgetFailure(t *testing.T, a *Adapter, session string, limit 
 // adapter takes, for tests that do not exercise configuration errors.
 func fixedBudget(f func(provider, model string) int) func(string, string) (int, error) {
 	return func(p, m string) (int, error) { return f(p, m), nil }
+}
+
+func TestDeniedReclaimLeavesLocalOverflowWithoutToolReplay(t *testing.T) {
+	const sid = "budget-denied-reclaim"
+	gen := &scriptedGen{routingGenerator: routingGenerator{scripts: map[string][]fakeGenStep{sid: {{toolCall: "big", args: `{}`}, {content: "must not call provider again"}}}}}
+	a := hookedAdapter(t, gen, nil, map[string]registry.HookSpec{"deny-compact": {Event: domain.HookPreCompact, Command: `echo denied >&2; exit 2`}})
+	a.toolProv = &liveProvider{ts: []tools.Tool{namedTool{name: "big", out: strings.Repeat("protected result ", 500)}}}
+	sum := &fakeSummarizer{}
+	a.SetCompactorFactory(func(_, _ string) domain.Compactor { return &compaction.Service{Summarizer: sum} })
+	a.SetRunOptions(RunOptions{SummarizeAt: 400, InputBudget: fixedBudget(func(_, _ string) int { return 1500 })})
+	events := drainEvents(t, mustRun(t, a, domain.GoalRequest{SessionID: sid, Goal: sid, Model: "prov/m1"}))
+	blocked, overflow := false, false
+	for _, event := range events {
+		if event.Hook != nil && event.Hook.Action == domain.HookBlock && strings.Contains(event.Text, "PreCompact") {
+			blocked = true
+		}
+		if event.ExecutionTelemetry != nil && event.ExecutionTelemetry.TerminationReason == "local_context_overflow" {
+			overflow = true
+		}
+	}
+	if !blocked || !overflow || gen.callCount() != 1 || len(toolRows(t, a, sid)) != 1 || sum.calls != 0 {
+		t.Fatalf("blocked=%t overflow=%t model calls=%d tools=%d summaries=%d", blocked, overflow, gen.callCount(), len(toolRows(t, a, sid)), sum.calls)
+	}
 }

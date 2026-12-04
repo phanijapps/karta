@@ -66,6 +66,7 @@ const TRANSCRIPTS: Record<string, unknown[]> = {
 async function mockStates(page: Page) {
   await page.route((url) => /^\/api\/sessions\/[^/]+\/state$/.test(url.pathname), (route) => {
     const sid = new URL(route.request().url()).pathname.split('/')[3];
+    if (sid === 'missing') return route.fulfill({ status: 404, json: { message: 'Not found' } });
     const session = sid === 'default'
       ? { id: 'default', type: 'chat', status: 'completed', updated_at: NOW }
       : { id: sid, type: 'research', status: 'completed', ward: 'stock-analysis', updated_at: NOW };
@@ -130,6 +131,48 @@ async function mockTranscripts(page: Page) {
     });
   });
 }
+
+test('research URLs restore sessions and follow browser history', async ({ page }) => {
+  await mockBase(page);
+  await mockSessions(page);
+  await mockTranscripts(page);
+  await mockStates(page);
+  await page.goto('/research/r-stock');
+  await expect(page.getByLabel('Your message')).toContainText('AMD vs NVIDIA?');
+  await page.reload();
+  await expect(page.getByLabel('Your message')).toContainText('AMD vs NVIDIA?');
+  const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
+  await nav.getByRole('button', { name: /Cloud Pricing/ }).click();
+  await expect(page).toHaveURL(/\/research\/r-cloud$/);
+  await page.goBack();
+  await expect(page.getByLabel('Your message')).toContainText('AMD vs NVIDIA?');
+  await page.goForward();
+  await expect(page).toHaveURL(/\/research\/r-cloud$/);
+  await expect(nav.getByRole('button', { name: /Cloud Pricing/ })).toHaveAttribute('aria-current', 'true');
+});
+
+test('unknown research URLs show an error and allow return to chat', async ({ page }) => {
+  await mockBase(page);
+  await mockSessions(page);
+  await mockTranscripts(page);
+  await mockStates(page);
+  await page.goto('/research/missing');
+  await expect(page.getByRole('alert')).toContainText('Research session not found');
+  await page.getByRole('button', { name: 'Open Quick Chat' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByLabel('Your message')).toContainText('quick hello');
+});
+
+test('a research session outside the sidebar roster can be opened by ID', async ({ page }) => {
+  await mockBase(page);
+  await mockSessions(page);
+  await mockTranscripts(page);
+  await mockStates(page);
+  await page.goto('/research/r-older');
+  await expect(page.getByLabel('Research question')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Delete session' })).toBeVisible();
+});
 
 test('deleting a ward session removes the run from navigation but keeps Quick Chat and the warden', async ({ page }) => {
   await mockBase(page);
@@ -496,6 +539,7 @@ test('unique ward rows: expand + latest selected; empty wards ensure their warde
   });
   await page.route((url) => url.pathname === '/api/wards/empty-ward/warden', (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
+    expect(route.request().headers()['content-type']).toBe('application/json');
     ensured++;
     return route.fulfill({
       status: 201, contentType: 'application/json',
@@ -542,6 +586,10 @@ test('a live research run shows its latest thinking in the thread; the analysis 
   await mockTranscripts(page);
   await mockStates(page);
   let sendStarted = false;
+  await page.route((url) => url.pathname === '/api/sessions/r-stock/state', (route) => route.fulfill({ json: {
+    session: { id: 'r-stock', type: 'research', status: 'running', updated_at: NOW },
+    ...(sendStarted ? { original_research_intent: { goal: 'The original live question', analysis_availability: 'available', analysis: { status: 'analyzed', primary_intent: 'nvda-check' } } } : {}),
+  } }));
   await page.route((url) => url.pathname === '/api/chat/messages', (route) => {
     if (route.request().method() === 'GET') return route.fallback();
     sendStarted = true;
@@ -579,6 +627,9 @@ test('a live research run shows its latest thinking in the thread; the analysis 
   // The analysis chip lands mid-run from the TERMINAL event, with its
   // cost in the popover.
   await expect(page.locator('.analysis-chip')).toContainText('nvda-check');
+  await expect(page.locator('details.original-purpose')).toBeVisible();
+  await page.locator('details.original-purpose summary').click();
+  await expect(page.locator('details.original-purpose')).toContainText('The original live question');
   await page.getByRole('button', { name: 'Task analysis details' }).click();
   const popover = page.getByRole('dialog', { name: 'Task Analysis' });
   await expect(popover).toContainText('1.2k in / 180 out');
@@ -788,4 +839,106 @@ test('a legacy session shows delegation pills from the delegate_agent intents; t
   await expect(dialog).toContainText('completed');
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
+});
+
+for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 700 }]) {
+  test(`long running research keeps the document within the viewport at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await mockBase(page);
+    await mockSessions(page);
+    await mockStates(page);
+    await mockTranscripts(page);
+    let sendStarted = false;
+    await page.route((url) => url.pathname === '/api/chat/messages', (route) => {
+      if (route.request().method() !== 'GET') { sendStarted = true; return new Promise(() => {}); }
+      const url = new URL(route.request().url());
+      if (url.searchParams.get('session_id') !== 'r-stock') return route.fallback();
+      const after = Number(url.searchParams.get('after_seq') ?? 0);
+      const rows = [
+        { id: 'long-user', seq: 1, role: 'user', content: 'Research this', created_at: NOW },
+        { id: 'long-answer', seq: 2, role: 'assistant', content: 'Long research evidence.\n\n'.repeat(200), created_at: NOW },
+      ].filter((row) => row.seq > after);
+      return route.fulfill({ json: { messages: rows, next_cursor: rows.at(-1)?.seq ?? after, truncated: false } });
+    });
+    await page.goto('/research/r-stock');
+    await page.getByLabel('Research question').fill('Continue');
+    await page.getByLabel('Research question').press('Enter');
+    await expect.poll(() => sendStarted).toBe(true);
+    await expect(page.getByLabel('Assistant is working')).toBeVisible();
+    const transcript = page.getByLabel('Conversation transcript');
+    await expect.poll(() => transcript.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    const dimensions = await page.evaluate(() => ({ height: document.documentElement.scrollHeight, viewport: innerHeight }));
+    expect(dimensions.height).toBeLessThanOrEqual(dimensions.viewport + 1);
+    await transcript.evaluate((el) => { el.scrollTop = 0; });
+    await transcript.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    expect(await transcript.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  });
+}
+
+test('original research purpose remains separate from a bypassed follow-up and clears on session switch', async ({ page }) => {
+  await mockBase(page);
+  await mockSessions(page);
+  await mockTranscripts(page);
+  await mockStates(page);
+  await page.route((url) => url.pathname === '/api/sessions/r-stock/state', (route) => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify({
+      session: { id: 'r-stock', type: 'research', status: 'completed', ward: 'stock-analysis', updated_at: NOW },
+      original_research_intent: { goal: 'Compare chips using the original constraints.', analysis_availability: 'available', analysis: { status: 'analyzed', primary_intent: 'chip-comparison' } },
+      intent_analysis: { status: 'bypassed', reason: 'research continuation reuses original session purpose' },
+    }),
+  }));
+  await page.goto('/research/r-stock');
+  const purpose = page.locator('details.original-purpose');
+  await expect(purpose).toBeVisible();
+  await purpose.locator('summary').click();
+  await expect(purpose).toContainText('Compare chips using the original constraints.');
+  await expect(purpose).toContainText('Original analysis: chip-comparison');
+  await expect(page.getByText('Original purpose reused')).toBeVisible();
+  await page.reload();
+  await page.locator('details.original-purpose summary').click();
+  await expect(page.locator('details.original-purpose')).toContainText('Compare chips using the original constraints.');
+  await page.getByRole('navigation', { name: /Workspace navigation/ }).getByText('Cloud Pricing').click();
+  await expect(page.locator('details.original-purpose')).toHaveCount(0);
+});
+
+test('a pre-clear state response cannot restore a cleared original purpose', async ({ page }) => {
+  await mockBase(page);
+  await mockSessions(page);
+  await mockTranscripts(page);
+  await mockStates(page);
+  const response = { session: { id: 'r-stock', type: 'research', status: 'completed', ward: 'stock-analysis', updated_at: NOW },
+    original_research_intent: { goal: 'A purpose that will be cleared', analysis_availability: 'unavailable' } };
+  await page.route('**/api/sessions/r-stock/state', (route) => route.fulfill({ json: response }));
+  await page.goto('/');
+  await page.evaluate(async (path) => {
+    const { sessionDeletionFixture }: typeof import('./fixtures/session-deletion.svelte') = await import(path);
+    const fixture = sessionDeletionFixture();
+    Object.assign(window, { deletionTest: fixture });
+    await fixture.state.load();
+    await fixture.state.select('r-stock');
+  }, '/tests/fixtures/session-deletion.svelte.ts');
+  await expect.poll(() => page.evaluate(() => (window as DeletionWindow).deletionTest!.state.originalResearchIntent?.goal)).toBe(response.original_research_intent.goal);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  let requested = false;
+  await page.route('**/api/sessions/r-stock/state', async (route) => {
+    requested = true;
+    await held;
+    await route.fulfill({ json: response });
+  });
+  await page.evaluate(() => {
+    const fixture = (window as DeletionWindow).deletionTest!;
+    fixture.pending = fixture.state.reconcile('r-stock');
+  });
+  try {
+    await expect.poll(() => requested).toBe(true);
+    await page.evaluate(() => (window as DeletionWindow).deletionTest!.state.clearedLocally('r-stock'));
+  } finally { release(); }
+  expect(await page.evaluate(async () => {
+    const { state, pending, dispose } = (window as DeletionWindow).deletionTest!;
+    await pending;
+    const goal = state.originalResearchIntent?.goal ?? null;
+    dispose();
+    return goal;
+  })).toBeNull();
 });

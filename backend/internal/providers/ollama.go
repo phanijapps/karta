@@ -14,7 +14,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
+	"net/url"
+	"slices"
 	"strings"
 	"time"
 )
@@ -50,8 +53,10 @@ func (c *Client) DiscoverWindows(ctx context.Context, p Provider, token string, 
 		if ctx.Err() != nil {
 			return models // budget spent: the rest stay unknown
 		}
-		if w, err := c.ollamaContextLength(ctx, root, token, models[i].ID); err == nil && w > 0 {
-			models[i].ContextWindow = w
+		if metadata, err := c.ollamaMetadata(ctx, root, token, models[i].ID); err == nil {
+			models[i].ContextWindow = metadata.ContextWindow
+			models[i].ToolsKnown, models[i].SupportsTools, models[i].Tier = metadata.ToolsKnown, metadata.SupportsTools, metadata.Tier
+			models[i].ProviderFingerprint = Fingerprint(p)
 		}
 	}
 	return models
@@ -71,12 +76,13 @@ func (c *Client) isOllama(ctx context.Context, root string) bool {
 	return resp.StatusCode == http.StatusOK
 }
 
-// ollamaContextLength reads one model's `*.context_length`.
-func (c *Client) ollamaContextLength(ctx context.Context, root, token, model string) (int, error) {
+// ollamaMetadata reads the model's declared features without guessing unknowns.
+func (c *Client) ollamaMetadata(ctx context.Context, root, token, model string) (Model, error) {
+	result := Model{ID: model}
 	body, _ := json.Marshal(map[string]string{"model": model})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, root+"/api/show", bytes.NewReader(body))
 	if err != nil {
-		return 0, err
+		return result, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	if token != "" {
@@ -84,19 +90,35 @@ func (c *Client) ollamaContextLength(ctx context.Context, root, token, model str
 	}
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return 0, err
+		return result, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return 0, fmt.Errorf("ollama: /api/show %s: %s", model, resp.Status)
+		return result, fmt.Errorf("ollama: /api/show %s: %s", model, resp.Status)
 	}
 	// model_info mixes types (general.architecture is a string); only the
 	// numeric *.context_length matters.
 	var out struct {
-		ModelInfo map[string]json.RawMessage `json:"model_info"`
+		ModelInfo    map[string]json.RawMessage `json:"model_info"`
+		Capabilities []string                   `json:"capabilities"`
+		RemoteHost   string                     `json:"remote_host"`
+		RemoteModel  string                     `json:"remote_model"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(nil, resp.Body, 4<<20)).Decode(&out); err != nil {
-		return 0, err
+		return result, err
+	}
+	result.ToolsKnown = out.Capabilities != nil
+	result.SupportsTools = slices.Contains(out.Capabilities, "tools")
+	if out.RemoteHost != "" || out.RemoteModel != "" || strings.HasSuffix(model, ":cloud") {
+		result.Tier = "cloud"
+	} else if endpoint, err := url.Parse(root); err == nil {
+		host := endpoint.Hostname()
+		ip := net.ParseIP(host)
+		if host == "localhost" || (ip != nil && (ip.IsLoopback() || ip.IsPrivate())) {
+			result.Tier = "local"
+		} else if host == "ollama.com" {
+			result.Tier = "cloud"
+		}
 	}
 	for k, raw := range out.ModelInfo {
 		if !strings.HasSuffix(k, contextLengthSuffix) {
@@ -104,8 +126,9 @@ func (c *Client) ollamaContextLength(ctx context.Context, root, token, model str
 		}
 		var v float64
 		if json.Unmarshal(raw, &v) == nil && v > 0 {
-			return int(v), nil
+			result.ContextWindow = int(v)
+			break
 		}
 	}
-	return 0, fmt.Errorf("ollama: %s: no *.context_length in model_info", model)
+	return result, nil
 }

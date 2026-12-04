@@ -1,0 +1,189 @@
+package eino
+
+import (
+	"encoding/json"
+	"fmt"
+	"slices"
+
+	"zbot/backend/internal/store"
+	"zbot/backend/internal/tools"
+)
+
+// captureChildMCP retains every historical source and conservatively tracks
+// children from the same or a later attempt as possible recipients.
+func (p *historyPolicy) captureChildMCP(rootRefs []store.MCPHistoryReference, childRefs []store.ChildMCPHistoryReference, coverage store.ChildMCPCoverage, start int64) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.childMCPRefs = p.childMCPRefs[:0]
+	p.mcpRecipients = p.mcpRecipients[:0]
+	var sources []store.MCPHistoryReference
+	for _, ref := range rootRefs {
+		if ref.Seq < start {
+			sources = append(sources, ref)
+		}
+	}
+	for _, item := range childRefs {
+		ref := item.Reference
+		if ref.Seq >= start {
+			continue
+		}
+		sources = append(sources, ref)
+		p.childMCPRefs = append(p.childMCPRefs, item)
+		if p.mcpOrigins == nil {
+			p.mcpOrigins = make(map[tools.MCPOrigin]struct{})
+		}
+		p.mcpOrigins[tools.MCPOrigin{Server: ref.Server, Tool: ref.Tool, ExternalName: ref.ExternalName, Generation: ref.Generation}] = struct{}{}
+		if p.names == nil {
+			p.names = make(map[string]struct{})
+		}
+		p.names[ref.ExternalName] = struct{}{}
+	}
+	for _, ref := range p.currentChildMCP {
+		p.childMCPRefs = append(p.childMCPRefs, ref)
+	}
+	p.verifyMCPCoverage = len(sources) != 0
+	for _, recipient := range coverage.Recipients {
+		if recipient.AttemptStart >= start {
+			continue
+		}
+		names := make(map[string]struct{})
+		for _, source := range sources {
+			if source.AttemptID == recipient.AttemptID || source.Seq < recipient.AttemptStart {
+				names[source.ExternalName] = struct{}{}
+			}
+		}
+		if len(names) == 0 {
+			continue
+		}
+		if len(p.mcpRecipients) >= 128 {
+			return fmt.Errorf("MCP recipient history exceeds safety limits")
+		}
+		p.mcpRecipients = append(p.mcpRecipients, recipient)
+		for _, origin := range recipient.Origins {
+			actor := historyActor{name: origin.Agent, executionID: origin.ExecutionID, parentID: origin.ParentID, depth: origin.Depth}
+			if !slices.Contains(p.originActors, actor) {
+				p.originActors = append(p.originActors, actor)
+			}
+			p.addOriginNames(actor, names)
+		}
+	}
+	for _, recipient := range p.currentMCPRecipients {
+		p.mcpRecipients = append(p.mcpRecipients, recipient)
+	}
+	if len(p.mcpRecipients) > 128 || len(p.mcpRefs)+len(p.childMCPRefs) > 128 || len(p.originActors) > 128 {
+		return fmt.Errorf("MCP dependency history exceeds safety limits")
+	}
+	return nil
+}
+
+// stageMCPRecipientLocked prepares a recipient without changing policy.
+// The caller commits it only after every admission check has succeeded.
+func (p *historyPolicy) stageMCPRecipientLocked(actors []historyActor) (*store.ChildMCPRecipient, map[string]struct{}, error) {
+	if len(actors) == 0 || (len(p.mcpOrigins) == 0 && len(p.nativeRoots) == 0 && len(p.nativeChildren) == 0 && !p.hasWardReadSourcesLocked() && len(p.controlRoots) == 0 && len(p.controlChildren) == 0) {
+		return nil, nil, nil
+	}
+	if p.attemptID == "" || p.attemptStart <= 0 || len(actors) > 15 {
+		return nil, nil, fmt.Errorf("MCP recipient identity is unavailable")
+	}
+	origins := make([]store.FeedOriginActor, 0, len(actors))
+	extra := 0
+	for i := len(actors) - 1; i >= 0; i-- {
+		a := actors[i]
+		origins = append(origins, store.FeedOriginActor{ExecutionID: a.executionID, ParentID: a.parentID, Agent: a.name, Depth: a.depth})
+		if !slices.Contains(p.originActors, a) {
+			extra++
+		}
+	}
+	if len(p.originActors)+extra > 128 {
+		return nil, nil, fmt.Errorf("MCP recipient history exceeds safety limits")
+	}
+	recipient := store.ChildMCPRecipient{Origins: origins, AttemptID: p.attemptID, AttemptStart: p.attemptStart}
+	leaf := actors[len(actors)-1].executionID
+	if old, exists := p.currentMCPRecipients[leaf]; exists {
+		if old.AttemptID != recipient.AttemptID || old.AttemptStart != recipient.AttemptStart || !slices.Equal(old.Origins, recipient.Origins) {
+			return nil, nil, fmt.Errorf("MCP recipient chain changed")
+		}
+	} else if len(p.mcpRecipients) >= 128 {
+		return nil, nil, fmt.Errorf("MCP recipient history exceeds safety limits")
+	}
+	names := make(map[string]struct{}, len(p.mcpOrigins))
+	for origin := range p.mcpOrigins {
+		names[origin.ExternalName] = struct{}{}
+	}
+	if len(p.nativeRoots)+len(p.nativeChildren) != 0 {
+		names["karta_fetch_url"] = struct{}{}
+	}
+	if p.hasWardReadSourcesLocked() {
+		names["read"] = struct{}{}
+	}
+	for _, ref := range p.controlRoots {
+		if name := builtinControlTool(ref.Class); name != "" {
+			names[name] = struct{}{}
+		}
+	}
+	for _, item := range p.controlChildren {
+		if name := builtinControlTool(item.Reference.Class); name != "" {
+			names[name] = struct{}{}
+		}
+	}
+	return &recipient, names, nil
+}
+
+// commitMCPRecipientLocked runs immediately before the immutable model bind.
+func (p *historyPolicy) commitMCPRecipientLocked(recipient *store.ChildMCPRecipient, actors []historyActor, names map[string]struct{}) {
+	if recipient == nil {
+		return
+	}
+	if p.currentMCPRecipients == nil {
+		p.currentMCPRecipients = make(map[string]store.ChildMCPRecipient)
+	}
+	leaf := actors[len(actors)-1].executionID
+	if _, exists := p.currentMCPRecipients[leaf]; !exists {
+		p.currentMCPRecipients[leaf] = *recipient
+		p.mcpRecipients = append(p.mcpRecipients, *recipient)
+	}
+	for _, actor := range actors {
+		if !slices.Contains(p.originActors, actor) {
+			p.originActors = append(p.originActors, actor)
+		}
+		p.addOriginNames(actor, names)
+	}
+}
+
+// historicalFeedUsed includes both saved results and tool intents so a denied
+// or incomplete private feed cannot silently bypass the mixed-source guard.
+func historicalFeedUsed(rows []store.Message, snapshot store.ExactRootHistory, start int64) (bool, error) {
+	if snapshot.FirstChildFeedSeq > 0 && snapshot.FirstChildFeedSeq < start {
+		return true, nil
+	}
+	for _, item := range snapshot.ChildFeeds {
+		if item.Seq < start {
+			return true, nil
+		}
+	}
+	for _, row := range rows {
+		if row.Seq >= start {
+			continue
+		}
+		if row.Role == "tool" && row.ToolName == readFeedToolName {
+			return true, nil
+		}
+		if row.Role != "assistant" || row.ToolCalls == "" {
+			continue
+		}
+		var calls []struct {
+			Function struct {
+				Name string `json:"name"`
+			} `json:"function"`
+		}
+		if err := json.Unmarshal([]byte(row.ToolCalls), &calls); err != nil {
+			return false, fmt.Errorf("saved tool exchange is malformed")
+		}
+		for _, call := range calls {
+			if call.Function.Name == readFeedToolName {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}

@@ -22,5 +22,14 @@ never hold the policy.
   `Service.For(ref)` binds a run's model, `DefaultModel` overrides it
   with the cheap summarizer (`compaction.summarizer`, decision D4).
 - `ErrNothingToSummarize` means "skip", never a run failure.
+- `CompactCapped` retains intermediate user instructions and bounded,
+  citation-bearing passages from eligible messages with their message IDs.
+  Retained passages are unverified data. Overflow or a result that does not
+  shrink the request rejects compaction and leaves the original history intact.
 - Imports domain only. Tests: `compaction_test.go` (contract, token bound,
   orphan rule, folding, hooks, errors).
+
+- The daemon enables `PreserveExactEvidence`: an older span containing any
+  message is never summarized, including empty or whitespace-only content
+  whose model message may carry other structure. The input guard reports overflow instead. The kernel's optional
+  non-strict mode remains available to isolated callers and older tests.

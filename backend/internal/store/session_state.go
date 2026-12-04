@@ -62,7 +62,7 @@ func actorFeed(a domain.Actor) string {
 
 // mayRead reports whether the actor may read feed. The orchestrator follows
 // every feed in the session: that is a capability of the role, not a row.
-func mayRead(q queryer, a domain.Actor, feed string) (bool, error) {
+func mayRead(ctx context.Context, q queryer, a domain.Actor, feed string) (bool, error) {
 	if a.Orchestrator || feed == domain.SharedFeed || feed == actorFeed(a) {
 		return true, nil
 	}
@@ -70,21 +70,21 @@ func mayRead(q queryer, a domain.Actor, feed string) (bool, error) {
 		return false, nil
 	}
 	var n int
-	err := q.QueryRow(`SELECT COUNT(*) FROM follows WHERE session_id = ? AND follower_execution_id = ? AND feed = ?`,
+	err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM follows WHERE session_id = ? AND follower_execution_id = ? AND feed = ?`,
 		a.SessionID, a.ExecutionID, feed).Scan(&n)
 	return n > 0, err
 }
 
-// queryer is the common subset of *sql.DB and *sql.Tx the state code needs.
+// queryer is the common subset of *sql.DB, *sql.Tx and *sql.Conn used here.
 type queryer interface {
-	QueryRow(query string, args ...any) *sql.Row
+	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
 
 // ReadFeed returns one bounded page newest first, pinned first. Visibility
 // and page resolve in one query. A page is never delivered for a deleted
 // session: the rows are gone, and callers hold the session admission lease.
 func (s *SessionState) ReadFeed(ctx context.Context, a domain.Actor, feed string, before string, limit int) (domain.FeedPage, error) {
-	ok, err := mayRead(s.db, a, feed)
+	ok, err := mayRead(ctx, s.db, a, feed)
 	if err != nil {
 		return domain.FeedPage{}, fmt.Errorf("store: read feed: %w", err)
 	}

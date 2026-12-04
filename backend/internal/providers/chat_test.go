@@ -65,16 +65,34 @@ func TestChatCompletion(t *testing.T) {
 		}
 	})
 
-	t.Run("chat deadline is generous and caller-cancelable", func(t *testing.T) {
-		if NewChatClient().HTTP.Timeout < 170*time.Second {
-			t.Fatal("chat deadline must be generous (spike: local 32B models exceed 60s)")
+	t.Run("chat has no implicit deadline and is caller-cancelable", func(t *testing.T) {
+		if NewChatClient().HTTP.Timeout != 0 {
+			t.Fatal("model calls must not have an implicit client deadline")
 		}
-		srv, _ := newFakeChat(t, func(w http.ResponseWriter, r *http.Request) { time.Sleep(300 * time.Millisecond) })
-		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+		release := make(chan struct{})
+		started := make(chan struct{})
+		defer close(release)
+		srv, _ := newFakeChat(t, func(w http.ResponseWriter, r *http.Request) { close(started); <-release })
+		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		_, err := NewChatClient().ChatCompletion(ctx, Provider{BaseURL: srv.URL}, "m", "", nil, nil)
-		if err == nil {
-			t.Fatal("caller cancellation must abort")
+		result := make(chan error, 1)
+		go func() {
+			_, err := NewChatClient().ChatCompletion(ctx, Provider{BaseURL: srv.URL}, "m", "", nil, nil)
+			result <- err
+		}()
+		select {
+		case <-started:
+		case <-time.After(2 * time.Second):
+			t.Fatal("request did not reach the stalled provider")
+		}
+		cancel()
+		select {
+		case err := <-result:
+			if err == nil {
+				t.Fatal("caller cancellation must abort")
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("caller cancellation did not abort the request")
 		}
 	})
 }

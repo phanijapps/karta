@@ -47,7 +47,9 @@ type Host struct {
 	// previous, or created) for the Timeline event. Nil = no events.
 	onTransition func(ev Transition)
 	// orchModel is the ward's orchestrator override ("" = inherit).
-	orchModel string
+	orchModel   string
+	sourceGuard *wardSourceGuard
+	sourceEpoch uint64
 }
 
 // SetOnEnter wires the post-enter observer (see Host.onEnter). Called
@@ -124,6 +126,10 @@ func (h *Host) enterKind(ctx context.Context, name string, created bool) (*WardV
 	zc := wards.ReadZbotConfig(dir)
 	h.mu.Lock()
 	previous := h.wardName
+	if previous != name {
+		h.closeSourceGuardLocked()
+	}
+	h.sourceEpoch++
 	h.wardName = name
 	h.wardDir = dir
 	h.conf = conf
@@ -159,6 +165,8 @@ func (h *Host) Reenter(ctx context.Context, name string) (*WardView, error) {
 func (h *Host) Leave() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.closeSourceGuardLocked()
+	h.sourceEpoch++
 	h.wardName, h.wardDir, h.conf, h.constitution, h.digest, h.orchModel = "", "", nil, "", "", ""
 }
 

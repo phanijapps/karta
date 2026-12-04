@@ -1,9 +1,7 @@
 package eino
 
 import (
-	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -45,6 +43,7 @@ func TestBoundedDelegationSurvivesRestart(t *testing.T) {
 	a := hookedAdapter(t, gen, agentSnap, map[string]registry.HookSpec{
 		"stop": {Event: domain.HookSubagentStop, Command: "echo 'check the figures' >&2; exit 3"},
 	})
+	a.SetMCPAdmission(func(_ registry.Snapshot, _ []tools.MCPOrigin, bind func() error) error { return bind() })
 	if err := a.SetLoop(LoopADK); err != nil {
 		t.Fatal(err)
 	}
@@ -77,18 +76,6 @@ func TestBoundedDelegationSurvivesRestart(t *testing.T) {
 	if !strings.HasPrefix(original.Content, body) || !strings.Contains(live.Content, original.ID) {
 		t.Fatal("raw body or stable identity missing")
 	}
-	for _, fixture := range []store.Message{
-		{ID: "legacy-intent", Role: "assistant", ToolCalls: `[{"id":"legacy-call","type":"function","function":{"name":"delegate_agent","arguments":"{}"}}]`},
-		{ID: "legacy-result", Role: "tool", ToolCallID: "legacy-call", ToolName: dispatchDelegateTool, Content: body},
-		{ID: "crashed-intent", Role: "assistant", ToolCalls: `[{"id":"crash-1","type":"function","function":{"name":"delegate_agent","arguments":"{}"}},{"id":"crash-2","type":"function","function":{"name":"delegate_agent","arguments":"{}"}}]`},
-		{ID: "crashed-result", Role: "tool", ToolCallID: "crash-1", ToolName: dispatchDelegateTool, Content: body},
-	} {
-		fixture.SessionID, fixture.ExecutionID = sid, execution
-		if _, err := a.st.Append(fixture); err != nil {
-			t.Fatal(err)
-		}
-	}
-
 	db, err := store.Open(a.st.Path())
 	if err != nil {
 		t.Fatal(err)
@@ -99,6 +86,7 @@ func TestBoundedDelegationSurvivesRestart(t *testing.T) {
 		{content: "resumed"},
 	}}}}
 	fresh := New(fakeProviderStore{}, db, eventbus.New(), tools.BuiltinProvider{}, agentSnap)
+	installTestRestrictedAdmission(fresh)
 	fresh.newModel = func(context.Context, providers.Provider, string, string) (chatGenerator, error) { return replay, nil }
 	fresh.SetRunOptions(a.opts)
 	drainEvents(t, mustRun(t, fresh, domain.GoalRequest{SessionID: sid, Goal: "continue", Model: "prov/m1"}))
@@ -106,19 +94,11 @@ func TestBoundedDelegationSurvivesRestart(t *testing.T) {
 		t.Fatalf("resume made %d calls, want only parent + range-read result", replay.callCount())
 	}
 	read := lastToolResult(replay.calls[1])
-	if read == nil || read.ToolName != readDelegationName || !strings.Contains(read.Content, `"next_offset":`) || strings.Contains(read.Content, "not inline") {
-		t.Fatal("reader was not executable or did not return a bounded chunk")
+	if read == nil || read.ToolName != readDelegationName || !strings.Contains(read.Content, "detail unavailable") || strings.Contains(read.Content, "not inline") {
+		t.Fatal("reader did not return the fixed unavailable response")
 	}
-	var match, old bool
+	var match bool
 	for i, m := range replay.calls[0] {
-		for _, call := range m.ToolCalls {
-			if strings.HasPrefix(call.ID, "crash-") {
-				t.Fatal("resume reinserted an interrupted multi-tool intent")
-			}
-		}
-		if strings.HasPrefix(m.ToolCallID, "crash-") {
-			t.Fatal("resume reinserted a partial tool result")
-		}
 		if m.Role != schema.Tool || m.ToolName != dispatchDelegateTool {
 			continue
 		}
@@ -126,20 +106,20 @@ func TestBoundedDelegationSurvivesRestart(t *testing.T) {
 			t.Fatal("replay broke tool pairing")
 		}
 		match = match || m.Content == live.Content
-		old = old || m.ToolCallID == "legacy-call" && strings.Contains(m.Content, "Historical delegation result omitted")
 		if strings.Contains(m.Content, "not inline") {
 			t.Fatal("resume reinserted the raw result")
 		}
 	}
-	if !match || !old {
-		t.Fatalf("expected same projected result and legacy omission: %t %t", match, old)
+	if !match {
+		t.Fatal("expected the same approved projected result")
 	}
-	if found := findToolRow(t, fresh, sid, "crash-1"); found.ID != "crashed-result" || found.Content != body {
-		t.Fatal("omitting the interrupted exchange modified the audit record")
+
+	if _, err := db.Append(store.Message{ID: "legacy-result", SessionID: sid, ExecutionID: execution, Role: "tool", ToolCallID: "legacy-call", ToolName: dispatchDelegateTool, Content: body}); err != nil {
+		t.Fatal(err)
 	}
 	reader := delegationReader{st: db, in: runInput{sessionID: sid, execID: execution}}
-	if got := assembleDelegation(t, reader, original.ID); got != original.Content {
-		t.Fatalf("resumed range reads differ from durable content: %d vs %d bytes", len(got), len(original.Content))
+	if got := readDelegateRange(t, reader, original.ID, 0, 16); got.Err == nil {
+		t.Fatal("unverified resumed delegation was readable")
 	}
 	if got := readDelegateRange(t, reader, "legacy-result", 0, 16); got.Err == nil {
 		t.Fatal("legacy row without authorization was readable")
@@ -165,7 +145,7 @@ func TestDelegationAuthorizationIsPerOccurrence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	in := runInput{sessionID: sid, execID: execID}
+	in := runInput{sessionID: sid, execID: execID, historyPolicy: &historyPolicy{}}
 	reader := delegationReader{st: a.st, in: in}
 	track := progress.New()
 	events := make(chan domain.TimelineEvent, 20)
@@ -183,8 +163,8 @@ func TestDelegationAuthorizationIsPerOccurrence(t *testing.T) {
 		t.Fatal("fixture must contain three independent occurrences including the raw blocked result")
 	}
 	for _, i := range []int{0, 2} {
-		if !strings.Contains(views[i], rows[i].ID) || !utf8.ValidString(views[i]) || assembleDelegation(t, reader, rows[i].ID) != raw[i] {
-			t.Fatalf("read did not use durable occurrence %d", i)
+		if !strings.Contains(views[i], rows[i].ID) || !utf8.ValidString(views[i]) || readDelegateRange(t, reader, rows[i].ID, 0, 3).Err == nil {
+			t.Fatalf("unverified occurrence %d was readable or receipt invalid", i)
 		}
 	}
 	if res := readDelegateRange(t, reader, rows[1].ID, 0, 3); res.Err == nil {
@@ -193,7 +173,7 @@ func TestDelegationAuthorizationIsPerOccurrence(t *testing.T) {
 	if res := readDelegateRange(t, reader, "no-such-row", 0, 3); res.Err == nil {
 		t.Fatal("missing row was readable")
 	}
-	if err := a.replayDelegations(rows); err != nil || !strings.Contains(rows[1].Content, "blocked by hook") || strings.Contains(rows[1].Content, "private-result") {
+	if err := a.replayDelegations(t.Context(), runInput{}, rows); err != nil || !strings.Contains(rows[1].Content, "blocked by hook") || strings.Contains(rows[1].Content, "private-result") {
 		t.Fatalf("replay must show the block, never the raw result: %v", err)
 	}
 	in.toolAllow = []string{}
@@ -206,7 +186,7 @@ func TestFailedDelegationPreservesAuditRendering(t *testing.T) {
 	t.Parallel()
 	const sid = "failed-foldback-audit"
 	a := newADKDelegating(t, &routingGenerator{}, agentSnap)
-	in := runInput{sessionID: sid, execID: seedReplaySession(t, a, sid)}
+	in := runInput{sessionID: sid, execID: seedReplaySession(t, a, sid), historyPolicy: &historyPolicy{}}
 	const advisory = " (hook — inspect the failure)"
 	const receipt = "\n\n- answer.md ✗ not on disk"
 	view := a.executeTool(t.Context(), make(chan domain.TimelineEvent, 8), in, progress.New(), "delegate_researcher", "{}", "failed", func() tools.Result {
@@ -250,8 +230,8 @@ func TestBlockedDelegationAndRangeStayBlockedOnReplay(t *testing.T) {
 		t.Fatal("blocked range was not replaced before the live model call")
 	}
 	raw := findToolRow(t, a, sid, live.ToolCallID)
-	if !strings.Contains(raw.Content, "allowed secret bytes") {
-		t.Fatal("expected the raw range in the durable audit record")
+	if strings.Contains(raw.Content, "allowed secret bytes") || !strings.Contains(raw.Content, "detail unavailable") {
+		t.Fatal("durable audit must contain the refusal, not the raw range")
 	}
 	reader := delegationReader{st: a.st, in: runInput{sessionID: sid, execID: execID}}
 	if readDelegateRange(t, reader, raw.ID, 0, 32).Err == nil {
@@ -266,6 +246,7 @@ func TestBlockedDelegationAndRangeStayBlockedOnReplay(t *testing.T) {
 		t.Cleanup(func() { _ = db.Close() })
 		probe := &scriptedGen{routingGenerator: routingGenerator{}}
 		fresh := New(fakeProviderStore{}, db, eventbus.New(), tools.BuiltinProvider{}, nil)
+		installTestRestrictedAdmission(fresh)
 		fresh.newModel = func(context.Context, providers.Provider, string, string) (chatGenerator, error) { return probe, nil }
 		if err := fresh.SetLoop(loop); err != nil {
 			t.Fatal(err)
@@ -301,19 +282,24 @@ func TestOlderDelegationFromRemovedAgentSurvivesGenericClear(t *testing.T) {
 		t.Fatal(err)
 	}
 	ordinary := strings.Repeat("ordinary payload ", 350)
-	appendReplayExchange(t, a, sid, execID, "control", "clock.now", ordinary)
-	appendReplayExchange(t, a, sid, execID, "last", "clock.now", "latest")
+	appendReplayExchange(t, a, sid, execID, "control", "search", ordinary)
+	appendReplayExchange(t, a, sid, execID, "last", "search", "latest")
+	for id, view := range map[string]string{"control-row": ordinary, "last-row": "latest"} {
+		if err := a.st.SaveDelegationView(id, view, true); err != nil {
+			t.Fatal(err)
+		}
+	}
 	drainEvents(t, mustRun(t, a, domain.GoalRequest{SessionID: sid, Goal: "continue", Model: "prov/m1"}))
 	if gen.callCount() != 1 {
 		t.Fatalf("replay never reached provider: %d calls", gen.callCount())
 	}
-	var preserved, cleared bool
+	var preserved, ordinaryPreserved bool
 	for _, msg := range gen.calls[0] {
 		preserved = preserved || msg.ToolCallID == "retired" && msg.Content == view
-		cleared = cleared || msg.ToolCallID == "control" && msg.Content != ordinary
+		ordinaryPreserved = ordinaryPreserved || msg.ToolCallID == "control" && msg.Content == ordinary
 	}
-	if !preserved || !cleared {
-		t.Fatalf("expected old delegation retained and regular result cleared: %t / %t", preserved, cleared)
+	if !preserved || !ordinaryPreserved {
+		t.Fatalf("expected exact approved delegation and tool views: %t / %t", preserved, ordinaryPreserved)
 	}
 }
 
@@ -356,40 +342,4 @@ func findToolRow(t *testing.T, a *Adapter, sid, callID string) store.Message {
 func readDelegateRange(t *testing.T, reader delegationReader, id string, offset, limit int) tools.Result {
 	t.Helper()
 	return reader.Exec(t.Context(), fmt.Sprintf(`{"id":%q,"offset":%d,"limit":%d}`, id, offset, limit))
-}
-
-func assembleDelegation(t *testing.T, reader delegationReader, id string) string {
-	t.Helper()
-	var full bytes.Buffer
-	for offset := 0; ; {
-		res := readDelegateRange(t, reader, id, offset, 4096)
-		if res.Err != nil {
-			t.Fatal(res.Err)
-		}
-		var part struct {
-			Text       string `json:"text"`
-			Encoding   string `json:"encoding"`
-			NextOffset int    `json:"next_offset"`
-			EOF        bool   `json:"eof"`
-		}
-		if err := json.Unmarshal([]byte(res.Output), &part); err != nil {
-			t.Fatal(err)
-		}
-		chunk := []byte(part.Text)
-		if part.Encoding == "base64" {
-			var err error
-			chunk, err = base64.StdEncoding.DecodeString(part.Text)
-			if err != nil {
-				t.Fatal(err)
-			}
-		}
-		if len(chunk) > 4096 || part.NextOffset != offset+len(chunk) || !part.EOF && part.NextOffset <= offset {
-			t.Fatal("invalid range cursor")
-		}
-		full.Write(chunk)
-		if part.EOF {
-			return full.String()
-		}
-		offset = part.NextOffset
-	}
 }

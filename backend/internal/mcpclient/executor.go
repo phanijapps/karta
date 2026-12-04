@@ -8,13 +8,17 @@ package mcpclient
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os/exec"
+	"reflect"
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -82,10 +86,12 @@ type Executor struct {
 // managedServer is one live stdio session (or a dead one awaiting
 // backoff).
 type managedServer struct {
-	name    string
-	spec    ServerSpec
-	session *mcp.ClientSession
-	tools   []*mcp.Tool
+	name       string
+	generation string
+	invalid    *atomic.Bool
+	spec       ServerSpec
+	session    *mcp.ClientSession
+	tools      []*mcp.Tool
 	// startFailures counts consecutive start failures (backoff); a
 	// healthy start resets it. notBefore gates Refresh re-dials.
 	startFailures int
@@ -113,43 +119,48 @@ func (e *Executor) Refresh(ctx context.Context) {
 		e.servers = map[string]*managedServer{}
 	}
 	type liveEntry struct {
+		server    *managedServer
 		spec      ServerSpec
 		dead      bool // session dropped by a failed call
 		notBefore time.Time
 	}
-	specKey := func(s ServerSpec) string {
-		return strings.Join(append([]string{s.Spec.Command, s.Spec.URL}, append(s.Spec.Args, envPairs(s.Spec.Env)...)...), "|")
-	}
+
 	live := make(map[string]liveEntry, len(e.servers))
 	for name, s := range e.servers {
-		live[name] = liveEntry{spec: s.spec, dead: s.session == nil, notBefore: s.notBefore}
+		live[name] = liveEntry{server: s, spec: s.spec, dead: s.session == nil, notBefore: s.notBefore}
 	}
 	e.mu.Unlock()
 	for _, want := range desired {
 		cur, ok := live[want.Name]
-		if ok && !cur.dead && specKey(cur.spec) == specKey(want) {
+		if ok && !cur.dead && sameServerSpec(cur.spec, want) {
 			continue // healthy + unchanged
 		}
 		// Backoff FIRST: a crash-looping server (dead, unchanged spec)
 		// is retried on its schedule, not on every Refresh (which
 		// Tools() calls per model round). A spec CHANGE resets it.
-		if ok && cur.dead && specKey(cur.spec) == specKey(want) && time.Now().Before(cur.notBefore) {
+		if ok && cur.dead && sameServerSpec(cur.spec, want) && time.Now().Before(cur.notBefore) {
 			continue
 		}
-		if ok && !cur.dead { // live but changed spec: close, restart below
+		if ok && !cur.dead { // Detach under lock; close may block on transport I/O.
 			e.mu.Lock()
-			if s := e.servers[want.Name]; s != nil && s.session != nil {
-				_ = s.session.Close()
+			var old *mcp.ClientSession
+			if s := e.servers[want.Name]; s == cur.server {
+				old = s.session
+				delete(e.servers, want.Name)
 			}
-			delete(e.servers, want.Name)
 			e.mu.Unlock()
+			if old != nil {
+				_ = old.Close()
+			}
 		}
 		// A DEAD entry (unchanged spec, window expired) is kept in place:
 		// recordStartFailure below bumps its count so the backoff GROWS
 		// (2s → 4s → 8s…) across successive failed retries.
-		if ok && cur.dead && specKey(cur.spec) != specKey(want) {
+		if ok && cur.dead && !sameServerSpec(cur.spec, want) {
 			e.mu.Lock() // spec changed: reset the failure history
-			delete(e.servers, want.Name)
+			if e.servers[want.Name] == cur.server {
+				delete(e.servers, want.Name)
+			}
 			e.mu.Unlock()
 		}
 		if err := e.start(ctx, want); err != nil {
@@ -159,6 +170,7 @@ func (e *Executor) Refresh(ctx context.Context) {
 	}
 	// Drop deconfigured servers.
 	e.mu.Lock()
+	var removed []*mcp.ClientSession
 	for name := range e.servers {
 		found := false
 		for _, want := range desired {
@@ -169,12 +181,15 @@ func (e *Executor) Refresh(ctx context.Context) {
 		}
 		if !found {
 			if s := e.servers[name]; s != nil && s.session != nil {
-				_ = s.session.Close()
+				removed = append(removed, s.session)
 			}
 			delete(e.servers, name)
 		}
 	}
 	e.mu.Unlock()
+	for _, session := range removed {
+		_ = session.Close()
+	}
 }
 
 // start dials one server and lists its tools (bounded by the probe
@@ -184,7 +199,17 @@ func (e *Executor) start(ctx context.Context, want ServerSpec) error {
 	defer cancel()
 	cmd := exec.Command(resolveBinary(want.Spec.Command), want.Spec.Args...)
 	cmd.Env = append(cmd.Environ(), envPairs(want.Spec.Env)...)
-	client := mcp.NewClient(&mcp.Implementation{Name: execClientName, Version: "0.0"}, nil)
+	var nonce [32]byte
+	if _, err := rand.Read(nonce[:]); err != nil {
+		return fmt.Errorf("server identity: %w", err)
+	}
+	generation := hex.EncodeToString(nonce[:])
+	invalid := &atomic.Bool{}
+	client := mcp.NewClient(&mcp.Implementation{Name: execClientName, Version: "0.0"}, &mcp.ClientOptions{
+		ToolListChangedHandler: func(context.Context, *mcp.ToolListChangedRequest) {
+			e.invalidate(want.Name, generation, invalid)
+		},
+	})
 	sess, err := client.Connect(dialCtx, &mcp.CommandTransport{Command: cmd}, nil)
 	if err != nil {
 		return fmt.Errorf("connect: %w", err)
@@ -203,7 +228,13 @@ func (e *Executor) start(ctx context.Context, want ServerSpec) error {
 		}
 		cursor = res.NextCursor
 	}
+
 	e.mu.Lock()
+	if invalid.Load() {
+		e.mu.Unlock()
+		_ = sess.Close()
+		return fmt.Errorf("server tools changed during startup")
+	}
 	if cur := e.servers[want.Name]; cur != nil && cur.session != nil {
 		// A concurrent Refresh/start won: discard THIS session (its
 		// process closes) rather than stranding it as a leaked child.
@@ -212,8 +243,12 @@ func (e *Executor) start(ctx context.Context, want ServerSpec) error {
 		e.logf("server %q: concurrent start discarded", want.Name)
 		return nil
 	}
-	e.servers[want.Name] = &managedServer{name: want.Name, spec: want, session: sess, tools: live}
+	e.servers[want.Name] = &managedServer{name: want.Name, generation: generation, invalid: invalid, spec: want, session: sess, tools: live}
 	e.mu.Unlock()
+	go func() {
+		_ = sess.Wait() //nolint:errcheck // any disconnect invalidates the generation
+		e.invalidate(want.Name, generation, invalid)
+	}()
 	e.logf("server %q live (%d tools)", want.Name, len(live))
 	return nil
 }
@@ -350,6 +385,9 @@ func (t *mcpTool) Exec(ctx context.Context, argsJSON string) tools.Result {
 			return tools.Result{Err: &ExecFailure{Kind: FailUnavailable, Server: t.server, Tool: t.tool.Name, Err: errors.New("server not running")}}
 		}
 	}
+	if !e.matchesLiveTool(srv, t) {
+		return tools.Result{Err: &ExecFailure{Kind: FailUnavailable, Server: t.server, Tool: t.tool.Name, Err: errors.New("tool inventory changed")}}
+	}
 	res, err := srv.session.CallTool(callCtx, &mcp.CallToolParams{Name: t.tool.Name, Arguments: args})
 	if err != nil {
 		kind := FailProtocol
@@ -358,17 +396,20 @@ func (t *mcpTool) Exec(ctx context.Context, argsJSON string) tools.Result {
 		}
 		// The session may be dead — drop it so the next call re-dials.
 		e.mu.Lock()
-		if cur := e.servers[t.server]; cur == srv {
-			_ = srv.session.Close()
+		detached := e.servers[t.server] == srv
+		if detached {
 			delete(e.servers, t.server)
 		}
 		e.mu.Unlock()
-		return tools.Result{Err: &ExecFailure{Kind: kind, Server: t.server, Tool: t.tool.Name, Err: err}}
+		if detached {
+			_ = srv.session.Close()
+		}
+		return tools.Result{Err: &ExecFailure{Kind: kind, Server: t.server, Tool: t.tool.Name, Err: errors.New("server call failed")}}
 	}
 	if res != nil && res.IsError {
-		return tools.Result{Err: &ExecFailure{Kind: FailServer, Server: t.server, Tool: t.tool.Name, Err: errors.New(strings.TrimSpace(contentText(res)))}}
+		return tools.Result{Err: &ExecFailure{Kind: FailServer, Server: t.server, Tool: t.tool.Name, Err: errors.New("server reported a tool failure")}}
 	}
-	return tools.Result{Output: contentText(res)}
+	return tools.Result{Output: contentText(res), MCPOrigin: &tools.MCPOrigin{Server: t.server, Tool: t.tool.Name, ExternalName: t.extName, Generation: srv.generation}}
 }
 
 // contentText renders an MCP tool result's content blocks to text
@@ -405,6 +446,11 @@ func (e *Executor) Tools() []tools.Tool {
 	e.Refresh(ctx)
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	return e.liveToolsLocked()
+}
+
+// liveToolsLocked reconstructs the exact collision-resolved live tool names.
+func (e *Executor) liveToolsLocked() []tools.Tool {
 	var out []tools.Tool
 	names := make([]string, 0, len(e.servers))
 	for name := range e.servers {
@@ -416,7 +462,7 @@ func (e *Executor) Tools() []tools.Tool {
 		srv := e.servers[name]
 		for _, tl := range srv.tools {
 			ext := sanitizeName("mcp", name, tl.Name)
-			if owner, clash := seen[ext]; clash {
+			if _, clash := seen[ext]; clash {
 				// Normalization collision (e.g. "a b" vs "a_b"): suffix
 				// a stable hash of the ORIGINAL pair (bounded to 64).
 				suffix := "_" + fmt.Sprintf("%08x", fnv32(name+"/"+tl.Name))
@@ -428,7 +474,6 @@ func (e *Executor) Tools() []tools.Tool {
 				if _, again := seen[ext]; again {
 					continue // pathological: drop rather than alias
 				}
-				e.logf("tool name collision resolved: %s (%s vs %s)", ext, owner, name+"/"+tl.Name)
 			}
 			seen[ext] = name + "/" + tl.Name
 			out = append(out, &mcpTool{exec: e, server: name, tool: tl, extName: ext})
@@ -438,3 +483,10 @@ func (e *Executor) Tools() []tools.Tool {
 }
 
 var _ tools.Tool = (*mcpTool)(nil)
+
+// sameServerSpec compares fields structurally; separators in arguments or
+// environment values must never alias a different server configuration.
+func sameServerSpec(a, b ServerSpec) bool {
+	a.Spec.Path, b.Spec.Path = "", ""
+	return reflect.DeepEqual(a, b)
+}

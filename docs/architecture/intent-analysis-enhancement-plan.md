@@ -25,7 +25,7 @@ So "run as a separate agent" should mean what it means in agentzero:
 a **separately configured, separately observed, separately budgeted
 decision step** with its own prompt, model, token limits, and event
 trail — *not* a ReAct loop with tools. A tool-loop intent agent would
-add latency (every tool call is a round trip against the 45s wall) and
+add latency (every tool call is another round trip) and
 re-introduce the exact "model writes prose instead of calling the
 submit tool" failure that drove agentzero's rewrite. §3.2 defines the
 agent boundary accordingly.
@@ -181,7 +181,7 @@ Derived (never configured):
 
 | Knob | Value | Guard |
 |---|---|---|
-| analyst `max_tokens` (output) | **the model's context window** — sent as `max_tokens: <window>` so the API never truncates a valid contract | the validator + 45s deadline are the real bounds; a response larger than a contract is a failed decision, typed |
+| analyst `max_tokens` (output) | **the model's context window** — sent as `max_tokens: <window>` so the API never truncates a valid contract | the validator and any explicitly configured deadline are the bounds; a response larger than a contract is a failed decision, typed |
 | analyst input (packet) | **the packet fits the window**: catalog caps stay 20/20/20/64 + the request echo (32k chars ≈ 8k tokens); the composed analyst prompt is measured (~4 chars/token) and compared to the window | if it ever exceeds `window − output_reserve(4k)`, per-kind caps shrink proportionally — a safety valve that fires only on a tiny-window model, not a routine budget |
 | packet trimming | only the safety valve above | — |
 
@@ -190,7 +190,7 @@ The card shows the derivation read-only — *"glm-5.3-flash · window 1,048,576 
 `intent-analysis.json` (the daemon-managed file the card writes) holds
 only: `provider`, `model`, `reasoning_effort` (default `low` for
 glm-5.3* per the rig-preflight evidence, else `medium`),
-`deadline_seconds` (45), `max_attempts` (3). The card is a picker plus
+`deadline_seconds` (optional; no default deadline), `max_attempts` (3). The card is a picker plus
 the read-only summary; advanced fields are editable in the file.
 
 ### 3.5 Provider-aware output modes (G13)

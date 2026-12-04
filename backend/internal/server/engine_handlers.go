@@ -26,6 +26,11 @@ func (s *Server) CreateGoal(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_request", "goal must not be empty")
 		return
 	}
+	budget, err := goalBudget(req.Budget)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
 
 	// Model precedence: request > agent spec > refuse.
 	modelRef := ""
@@ -57,7 +62,7 @@ func (s *Server) CreateGoal(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	events, err := s.engine.RunGoal(r.Context(), domain.GoalRequest{
-		SessionID: sessionID, Goal: req.Goal, Agent: agent, Model: modelRef,
+		SessionID: sessionID, Goal: req.Goal, Agent: agent, Model: modelRef, Budget: budget,
 	})
 	if err != nil {
 		release()
@@ -97,19 +102,14 @@ var sessionCounter atomic.Uint64
 // with no messages yet is `created` (a fresh shell); anything with a
 // transcript is `completed` (live-run liveness arrives with run-state
 // surfacing — the Continue endpoint already answers 409 when idle).
-func sessionStatus(hasMessages bool) apigen.SessionStatus {
+func sessionStatus(hasMessages bool, executionStatus string) apigen.SessionStatus {
+	if executionStatus == "partial" {
+		return apigen.SessionStatusPartial
+	}
 	if hasMessages {
 		return apigen.SessionStatusCompleted
 	}
 	return apigen.SessionStatusCreated
-}
-
-func parseTime(v string) time.Time {
-	t, err := time.Parse(time.RFC3339, v)
-	if err != nil {
-		return time.Time{}
-	}
-	return t
 }
 
 // refreshActiveRuns re-reads the live-run set (call before listing).
@@ -134,6 +134,11 @@ func (s *Server) refreshActiveRuns() {
 	runs, err := s.db.ActiveRuns()
 	if err == nil {
 		s.activeRuns = runs
+		if s.synthesis != nil {
+			for _, id := range s.synthesis.ActiveSessions() {
+				s.activeRuns[id] = true
+			}
+		}
 	}
 }
 
@@ -184,7 +189,7 @@ func (s *Server) ListSessions(w http.ResponseWriter, r *http.Request, params api
 	for _, info := range infos {
 		summary := apigen.SessionSummary{
 			Id: apigen.Id(info.ID), Type: apigen.SessionSummaryType(info.Type),
-			Status: sessionStatus(info.HasMessages),
+			Status: sessionStatus(info.HasMessages, info.ExecutionStatus),
 			Title:  nilStrPtr(info.Title), Ward: nilStrPtr(info.Ward),
 			IsWarden:  zbotstore.IsWardenID(info.ID),
 			UpdatedAt: parseTime(info.UpdatedAt),
@@ -252,7 +257,7 @@ func (s *Server) sessionView(sess *zbotstore.Session, hasMessages bool, updatedA
 	}
 	view := apigen.Session{
 		Id: apigen.Id(sess.ID), Type: apigen.SessionType(sess.Type),
-		Status: sessionStatus(hasMessages),
+		Status: s.sessionStatusForView(sess.ID, hasMessages),
 		Title:  nilStrPtr(sess.Title), Ward: nilStrPtr(sess.Ward),
 		IsWarden:  zbotstore.IsWardenID(sess.ID),
 		CreatedAt: sess.CreatedAt, UpdatedAt: updatedAt,
@@ -304,6 +309,14 @@ func (s *Server) LeaveWard(w http.ResponseWriter, r *http.Request, sessionId api
 		writeError(w, http.StatusConflict, "not_bound", "the quick chat has no ward binding")
 		return
 	}
+	if s.chat != nil {
+		release, ok := s.chat.TrySessionLease(sid)
+		if !ok {
+			writeError(w, http.StatusConflict, "session_busy", "wait for running work before leaving the ward")
+			return
+		}
+		defer release()
+	}
 	sess, err := s.db.Session(sid)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
@@ -325,6 +338,9 @@ func (s *Server) LeaveWard(w http.ResponseWriter, r *http.Request, sessionId api
 
 // CancelSession stops a session's active run.
 func (s *Server) CancelSession(w http.ResponseWriter, r *http.Request, sessionId apigen.SessionId) {
+	if s.synthesis != nil {
+		s.synthesis.Cancel(string(sessionId))
+	}
 	if err := s.engine.Cancel(r.Context(), string(sessionId)); err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
 		return
@@ -406,6 +422,19 @@ func (s *Server) GetSessionState(w http.ResponseWriter, r *http.Request, session
 		return
 	}
 	state := apigen.SessionState{Session: s.sessionView(sess, latest > 0, time.Time{})}
+	if err := s.loadOriginalResearchIntent(sess, &state); err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", "could not read original research intent")
+		return
+	}
+	if err := s.loadGoalState(r.Context(), sid, &state); err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", err.Error())
+		return
+	}
+	telemetry, err := s.db.LatestExecutionEvents(sid, string(domain.EventExecutionTelemetry))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", err.Error())
+		return
+	}
 	// The run's shape and cost: every execution row (root, the analyst,
 	// delegated children) with its token usage — run-legibility.
 	if execs, err := s.db.SessionExecutions(sid); err != nil {
@@ -417,6 +446,14 @@ func (s *Server) GetSessionState(w http.ResponseWriter, r *http.Request, session
 			view := apigen.SessionExecution{
 				Id: apigen.Id(e.ID), Agent: e.Agent, Role: apigen.SessionExecutionRole(e.Role()),
 				Status: e.Status, TokensIn: int(e.TokensIn), TokensOut: int(e.TokensOut), StartedAt: e.StartedAt,
+			}
+			if payload := telemetry[e.ID]; payload != "" {
+				var event struct {
+					Telemetry *apigen.ExecutionTelemetry `json:"execution_telemetry"`
+				}
+				if json.Unmarshal([]byte(payload), &event) == nil {
+					view.Telemetry = event.Telemetry
+				}
 			}
 			switch {
 			case e.Delegation != "root" && e.Delegation != "":

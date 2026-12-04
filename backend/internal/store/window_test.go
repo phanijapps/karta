@@ -188,3 +188,24 @@ func TestTrimBoundaryEmptyToolCallsIsNotAnIntent(t *testing.T) {
 		t.Fatalf("a real intent without its results must still be dropped: %+v", got)
 	}
 }
+
+func TestRootWindowReportsOverflowInsteadOfHidingIt(t *testing.T) {
+	s := openMem(t)
+	root, err := s.EnsureSession("research-bound", "research")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 4; i++ {
+		if _, err = s.Append(Message{ID: fmt.Sprintf("r-%d", i), SessionID: "research-bound", ExecutionID: root, Role: "user", Content: fmt.Sprintf("goal %d", i)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hw, err := s.RootWindowFull("research-bound", root, 3)
+	if err != nil || !hw.NeedsCompaction || len(hw.Rows) != 3 {
+		t.Fatalf("overflow: %+v %v", hw, err)
+	}
+	exact, err := s.RootWindowFull("research-bound", root, 4)
+	if err != nil || exact.NeedsCompaction || len(exact.Rows) != 4 {
+		t.Fatalf("exact: %+v %v", exact, err)
+	}
+}

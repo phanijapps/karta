@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 	"zbot/backend/internal/domain"
+	"zbot/backend/internal/registry"
 	"zbot/backend/internal/store"
 	"zbot/backend/internal/tools"
 	"zbot/backend/internal/wards"
@@ -37,8 +38,8 @@ func wardToolSet(in runInput) []tools.Tool {
 	}
 	if !in.isChild {
 		set = append(set,
-			wardtools.UseTool{Host: in.wardHost, Vault: in.wardHost.Vault()},
-			wardtools.CreateTool{Host: in.wardHost, Vault: in.wardHost.Vault()},
+			guardWardPolicy{inner: wardtools.UseTool{Host: in.wardHost, Vault: in.wardHost.Vault()}, in: in},
+			guardWardPolicy{inner: wardtools.CreateTool{Host: in.wardHost, Vault: in.wardHost.Vault()}, in: in, create: true},
 		)
 	}
 	return set
@@ -49,6 +50,20 @@ func wardToolSet(in runInput) []tools.Tool {
 // the session's active ward is STICKY across runs. Nil disables.
 func (a *Adapter) SetWardVault(fn func() *wards.Vault) {
 	a.wardVault = fn
+}
+
+// ActiveWardName reads the actual hosted ward without creating a host.
+func (a *Adapter) ActiveWardName(sessionID string) string {
+	a.mu.Lock()
+	host := a.wardHosts[sessionID]
+	a.mu.Unlock()
+	if host == nil {
+		return ""
+	}
+	if view := host.Active(); view != nil {
+		return view.Name
+	}
+	return ""
 }
 
 // wardHost returns the session's sticky ward host, creating it on
@@ -173,6 +188,18 @@ func (a *Adapter) DropWard(sessionID string) {
 	a.wardHost(sessionID).Leave()
 }
 
+// EvictWard clears every cached host that currently holds the named ward.
+// The caller excludes concurrent runs before invoking it.
+func (a *Adapter) EvictWard(name string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, host := range a.wardHosts {
+		if active := host.Active(); active != nil && active.Name == name {
+			host.Leave()
+		}
+	}
+}
+
 // EnsureWard re-enters a session's bound ward on a fresh host (daemon
 // restart recovery: the binding survives in the session row, the host
 // does not). A host that already carries a ward keeps it — its state
@@ -202,4 +229,26 @@ func activeWardSection(in runInput) string {
 		return ""
 	}
 	return strings.Replace(wardtools.Packet(view), "ACTIVE WARD:", "## Active Ward\n", 1)
+}
+
+// SetMCPAdmission binds model requests to the live source capabilities.
+func (a *Adapter) SetMCPAdmission(fn func(registry.Snapshot, []tools.MCPOrigin, func() error) error) {
+	a.mcpAdmission = fn
+}
+
+// WithWardSourceIdentity binds a saved source to the current session ward for
+// a short admission or commit. An absent host can authorize only unhosted data.
+func (a *Adapter) WithWardSourceIdentity(sessionID string, expected domain.WardSourceIdentity, bind func() error) error {
+	a.mu.Lock()
+	host := a.wardHosts[sessionID]
+	a.mu.Unlock()
+	return host.WithSourceIdentity(expected, false, bind)
+}
+
+// WithWardSourceCommit stages and commits while the current ward is pinned.
+func (a *Adapter) WithWardSourceCommit(sessionID string, expected domain.WardSourceIdentity, prepare, commit func() error) error {
+	a.mu.Lock()
+	host := a.wardHosts[sessionID]
+	a.mu.Unlock()
+	return host.WithSourceCommit(expected, prepare, commit)
 }

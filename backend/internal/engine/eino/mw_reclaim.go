@@ -18,11 +18,9 @@ import (
 // usageMW's send guard, so it measures the exact composed payload the guard
 // will: final state.ToolInfos, injected context, nudge in place.
 //
-// Order: (1) shorten eligible older tool replies to their approved previews
-// (already done by the reduction middleware, which runs earlier in the tool
-// path); (2) if the composed request is still over the compaction target,
-// make ONE bounded summary attempt through the kernel policy's capped path;
-// (3) re-measure. The guard remains the final word — this pass never sends.
+// If the composed request is over the compaction target, make one bounded
+// summary attempt through the kernel policy and re-measure. The guard is
+// the final word — this pass never sends or clears exact tool evidence.
 //
 // Replaces compactionMW. Like it, raises PreCompact through the hook runner
 // so the decision is on the Timeline with run attribution.
@@ -78,6 +76,9 @@ func (m *reclaimMW) BeforeModelRewriteState(ctx context.Context, state *adk.Chat
 				line += fmt.Sprintf(" · budget %d", m.limit)
 			}
 			m.emit(domain.EventAgentStep, line)
+			if fixed, protected, err := contextContributions(state, m.ids); err == nil {
+				m.emit(domain.EventAgentStep, fmt.Sprintf("engine: context composition · fixed %d est · protected %d est (overlapping)", fixed, protected))
+			}
 		}
 	}
 	return ctx, state, err
@@ -94,6 +95,10 @@ func (m *reclaimMW) reclaim(ctx context.Context, state *adk.ChatModelAgentState,
 	// Reclaim when over the target, OR over a known limit even if a
 	// configuration set the target above it (the guard would reject).
 	if est <= m.target && (m.limit <= 0 || est <= m.limit) {
+		return ctx, state, nil
+	}
+	if m.in.historyPolicy.hasFullHandoffs() || containsDelegationResult(state.Messages) {
+		m.emit(domain.EventAgentStep, "engine: reclaim skipped to retain complete delegated evidence; use a larger context or narrower task if it does not fit")
 		return ctx, state, nil
 	}
 	// Over target. Reclaim runs at most once per model call.

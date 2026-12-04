@@ -46,6 +46,45 @@ func wardOrchestratorModel(vault *wards.Vault, db *zbotstore.Store) func(session
 	}
 }
 
+func wardLocalOnly(vault *wards.Vault, db *zbotstore.Store, activeWard func(string) string) func(string) (bool, error) {
+	return func(sessionID string) (bool, error) {
+		if vault == nil || db == nil || sessionID == "" {
+			return false, nil
+		}
+		sess, err := db.Session(sessionID)
+		if err != nil {
+			return false, err
+		}
+		actual := ""
+		if activeWard != nil {
+			actual = activeWard(sessionID)
+		}
+		if actual != "" && (sess == nil || sess.Ward != actual) {
+			return false, fmt.Errorf("active ward does not match session binding")
+		}
+		if sess == nil {
+			return false, nil
+		}
+		tainted, err := db.SessionLocalOnly(sessionID)
+		if err != nil {
+			return false, err
+		}
+		if sess.Ward == "" {
+			return tainted, nil
+		}
+		local, err := wards.ReadLocalOnly(filepath.Join(vault.Root(), sess.Ward))
+		if err != nil {
+			return false, err
+		}
+		if local {
+			if err := db.MarkSessionLocalOnly(sessionID); err != nil {
+				return false, err
+			}
+		}
+		return local || tainted, nil
+	}
+}
+
 // wireResearchPath routes research-SESSION sends through the engine's
 // full pipeline (the session model, add-chat-modes): the wrapped engine
 // (intent analysis → composed prompt → bounded run) executes the send
@@ -54,9 +93,13 @@ func wardOrchestratorModel(vault *wards.Vault, db *zbotstore.Store) func(session
 // not a token stream.
 func wireResearchPath(chatSvc *chat.Service, eng *einoengine.Adapter, runEngine domain.AgentEngine, db *zbotstore.Store) {
 	chatSvc.SetResearchPath(func(ctx context.Context, sessionID, text, providerName, model string) chat.SendOutcome {
+		failBeforeStart := func(err error) chat.SendOutcome {
+			_ = db.AbandonExecution("exec-root-"+sessionID, "interrupted: the run could not start: "+err.Error()) //nolint:errcheck // best effort
+			return chat.SendOutcome{Err: err}
+		}
 		before, err := db.LatestSeq(sessionID)
 		if err != nil {
-			return chat.SendOutcome{Err: err}
+			return failBeforeStart(err)
 		}
 		// Restart recovery: a session whose row carries a ward binding
 		// re-enters it on the fresh host BEFORE the run (the binding is
@@ -79,8 +122,7 @@ func wireResearchPath(chatSvc *chat.Service, eng *einoengine.Adapter, runEngine 
 			// not resolve, a context already cancelled because the browser
 			// closed during analysis). Close it here or it reads as a live
 			// run forever — the orphan class of 2026-12-01.
-			_ = db.AbandonExecution("exec-root-"+sessionID, "interrupted: the run could not start: "+err.Error()) //nolint:errcheck // best effort
-			return chat.SendOutcome{Err: err}
+			return failBeforeStart(err)
 		}
 		for range events { // drain to completion — the transcript is the truth
 		}

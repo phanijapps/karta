@@ -20,6 +20,7 @@ import (
 // paths (phase-3 gate F2): complexity, approach, ward, drops, and the
 // cost fields reach clients, not just text.
 func TestIntentAnalysisPayloadStreams(t *testing.T) {
+	t.Parallel()
 	db, err := zbotstore.Open(t.TempDir() + "/intent.db")
 	if err != nil {
 		t.Fatal(err)
@@ -78,6 +79,7 @@ func TestIntentAnalysisPayloadStreams(t *testing.T) {
 // each to the terminal analysis kind its status names (payload intact)
 // so old sessions keep their card.
 func TestReplayTranslatesLegacyIntentAnalysis(t *testing.T) {
+	t.Parallel()
 	db, err := zbotstore.Open(t.TempDir() + "/legacy.db")
 	if err != nil {
 		t.Fatal(err)
@@ -135,6 +137,7 @@ func TestReplayTranslatesLegacyIntentAnalysis(t *testing.T) {
 // for rows that predate it, from the execution they belong to; the
 // delegation lifecycle payload rides its kinds.
 func TestSSEFramesAttributed(t *testing.T) {
+	t.Parallel()
 	db, err := zbotstore.Open(t.TempDir() + "/attrib.db")
 	if err != nil {
 		t.Fatal(err)

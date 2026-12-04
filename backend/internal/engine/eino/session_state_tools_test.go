@@ -20,6 +20,22 @@ type fakeState struct {
 	deniedAll bool
 }
 
+type privateFeedErrorState struct{ fakeState }
+
+func (*privateFeedErrorState) ReadFeed(context.Context, domain.Actor, string, string, int) (domain.FeedPage, error) {
+	return domain.FeedPage{}, errors.New("private-feed-error-sentinel")
+}
+
+func TestFeedReadErrorDoesNotExposePrivateBackendDetails(t *testing.T) {
+	t.Parallel()
+	var emitted []string
+	tool := readFeedTool{base: &sessionStateTools{state: &privateFeedErrorState{}, actor: domain.Actor{SessionID: "s", ExecutionID: "e"}, emit: func(_ domain.TimelineEventKind, text string) { emitted = append(emitted, text) }}}
+	result := tool.Exec(t.Context(), `{"feed":"shared"}`)
+	if result.Err == nil || strings.Contains(result.Err.Error(), "private-feed-error-sentinel") || strings.Contains(strings.Join(emitted, " "), "private-feed-error-sentinel") {
+		t.Fatalf("private backend error leaked: result=%v emitted=%v", result.Err, emitted)
+	}
+}
+
 func (f *fakeState) Post(_ context.Context, a domain.Actor, p domain.PostRequest) (domain.Post, error) {
 	if f.deniedAll {
 		return domain.Post{}, domain.ErrStateForbidden
@@ -139,7 +155,7 @@ func TestSessionStateReadFeedEmitsMetadataOnly(t *testing.T) {
 	}
 	st.deniedAll = true
 	r = runTool(t, toolByName(set, readFeedToolName), `{"feed":"exec-z"}`)
-	if !errors.Is(r.Err, domain.ErrStateForbidden) || !r.Failed {
+	if r.Err == nil || r.Err.Error() != "read_feed: unavailable" || !r.Failed {
 		t.Fatalf("denied read: %v", r.Err)
 	}
 	for _, line := range emitted {

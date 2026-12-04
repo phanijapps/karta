@@ -223,7 +223,7 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 	if err := wards.Bootstrap(ctx, vaultRoot); err != nil {
 		return fmt.Errorf("ward vault bootstrap: %w", err)
 	}
-	wardVault, err := wards.Open(ctx, vaultRoot)
+	wardVault, err := openWardVault(ctx, vaultRoot, db)
 	if err != nil {
 		return fmt.Errorf("ward vault open: %w", err)
 	}
@@ -252,23 +252,22 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 	eng.SetWardVault(func() *wards.Vault { return wardVault })
 	// The operator's hold on nesting (delegation.max_depth; default 1:
 	// the root delegates, children never — regardless of agent grants).
-	eng.SetDepthCap(cfg.Delegation.MaxDepth)
+	configureDelegation(eng, cfg.Delegation)
 	// The run path (engine_loop: legacy during the transition, adk after
 	// the delegation slice). Unknown values never reach here: Load is strict.
 	if err := eng.SetLoop(cfg.EngineLoop); err != nil {
 		return fmt.Errorf("engine loop: %w", err)
 	}
-	// The context budget (engine-adk-spine slice 1): tool results capped
-	// by bytes (head + ranged re-read), in-run summarization for roots and
-	// children at the compaction threshold, the optional cheap summarizer
-	// (D4), skills on demand (D3). The reasoning effort (D5) is per agent.
-	catalog := restoreCatalog(db)
+	// Exact-evidence policy: retain the approved tool result in the model
+	// request, then use the context guard rather than silently offloading it.
+	// Compaction and skill provisioning stay behind their existing seams.
+	catalog := restoreCatalogAndRouting(db, eng, provStore)
 	budget := modelInputBudget(provStore, catalog)
 	eng.SetRunOptions(einoengine.RunOptions{
 		InputBudget:   budget,
-		ToolResultCap: cfg.Compaction.ToolResultCap,
+		ToolResultCap: 0, // exact-evidence policy: legacy cap remains readable
 		// No SummarizeAt from config: the reclaim target is derived from the
-		// resolved budget (75% of it) so one number drives compaction and the
+		// resolved budget (70% of it) so one number drives compaction and the
 		// send guard alike.
 		ProgressiveSkills: cfg.Skills.Injection == config.SkillsProgressive,
 	})
@@ -280,7 +279,7 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 	eng.SetHookRunner(hookRunner)
 	// The policy's own Hooks stays nil: the engine's compaction bridge raises
 	// PreCompact through runHook so the decision is emitted with attribution.
-	eng.SetCompactorFactory(wireCompactor(provStore, budget, paths, cfg.Compaction.Summarizer))
+	configureCompactors(eng, provStore, budget, paths, cfg.Compaction.Summarizer)
 	wireSessionState(eng, db)
 
 	// Resource index: registry snapshot + probed MCP tools → alaya
@@ -303,7 +302,7 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 
 	// Quick chat's tool plane (operator direction): ward read/write/
 	// shell + the live MCP tools — no clock/echo/alaya tools.
-	wireChatToolPlane(chatSvc, wardVault, mcpExec, db, bus)
+	wireChatToolPlane(chatSvc, wardVault, mcpExec, db, bus, catalog)
 
 	// The session model (add-chat-modes): research sessions run the
 	// engine pipeline in their own transcript, and ward enters update
@@ -333,7 +332,9 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 	// context (the child of main's signal context), exactly as a signal does.
 	daemonSrv.SetShutdown(runCancel)
 	daemonSrv.SetV1Token(cfg.Server.ApiToken)
-	daemonSrv.SetWardDropper(eng.DropWard)
+	recovery := configureRecovery(daemonSrv, eng, db, provStore, catalog, wardVault, bus, budget, reg, cfg.Execution.SlowObservationMS)
+	defer shutdownRecovery(recovery)
+	daemonSrv.SetWardEvictor(eng.EvictWard)
 	daemonSrv.SetSkillHub(skillhub.NewHTTPIndexClient(), skillhub.NewGitHubRepoFetcher(), skillStore)
 	// The Intent Analysis card: the wrapped engine is the probe, the
 	// config dir locates the settings file, config.yaml's kill-switch
@@ -370,7 +371,7 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 	// Distiller: sessions → alaya (trusted seam, source: distiller).
 	// Settings re-read each pass from the daemon-managed
 	// distillation.json (Settings → Advanced); ticker-only in v1.
-	go distiller.New(alayaSys, storeSource{db}, llmCaller{provStore, providers.NewChatClient()},
+	go distiller.New(alayaSys, storeSource{db: db, localPolicy: wardLocalOnly(wardVault, db, eng.ActiveWardName)}, llmCaller{provStore, providers.NewChatClient()},
 		&distiller.FileSettings{Dir: paths.ConfigDir("")},
 		func(format string, args ...any) { log.Printf("zbotd: "+format, args...) }).
 		Run(ctx)

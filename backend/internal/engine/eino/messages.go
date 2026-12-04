@@ -1,6 +1,7 @@
 package eino
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/cloudwego/eino/schema"
@@ -11,7 +12,7 @@ import (
 // prompt + the delegated task only (the parent embeds needed context
 // in the task; inheriting the whole session transcript pollutes the
 // child and bills the parent's history twice).
-func (a *Adapter) buildMessages(in runInput, childMsgs []*schema.Message, modelFacing map[string][]string) ([]*schema.Message, []*schema.Message, error) {
+func (a *Adapter) buildMessages(ctx context.Context, in runInput, childMsgs []*schema.Message, modelFacing map[string][]string) ([]*schema.Message, []*schema.Message, error) {
 	var msgs []*schema.Message
 	if in.isChild && childMsgs != nil {
 		msgs = childMsgs // retained child conversation (tool rounds feed back)
@@ -20,21 +21,33 @@ func (a *Adapter) buildMessages(in runInput, childMsgs []*schema.Message, modelF
 	}
 	if in.isChild {
 		if childMsgs == nil {
+			if notice := in.historyPolicy.nativeNotice(); notice != "" {
+				msgs = append(msgs, schema.SystemMessage(notice))
+			}
 			msgs = append(msgs, schema.UserMessage(in.goal))
 			childMsgs = msgs // fresh child context (first step)
 		}
 	} else {
-		hw, err := a.st.RootWindowFull(in.sessionID, in.execID, 200)
+		hw, err := a.exactRootWindow(ctx, in)
 		if err != nil {
 			return nil, nil, fmt.Errorf("engine: history: %w", err)
 		}
 		if hw.Summary != nil {
 			msgs = append(msgs, schema.SystemMessage(hw.Summary.Content))
 		}
-		if err := a.replayDelegations(hw.Rows); err != nil {
+		if hw.HistoricalNotice != "" {
+			msgs = append(msgs, schema.SystemMessage(hw.HistoricalNotice))
+		}
+		if err := a.replayDelegations(ctx, in, hw.Rows); err != nil {
 			return nil, nil, fmt.Errorf("engine: project delegation history: %w", err)
 		}
-		msgs = append(msgs, completeToolExchanges(rowsToMessagesOverlay(hw.Rows, modelFacing))...)
+		restored := rowsToMessagesOverlay(hw.Rows, modelFacing)
+		in.ids.bindReplay(hw.Rows, restored, in.attemptStartSeq)
+		history, err := exactToolExchanges(hw.Rows, restored)
+		if err != nil {
+			return nil, nil, err
+		}
+		msgs = append(msgs, history...)
 	}
 
 	return msgs, childMsgs, nil
@@ -60,7 +73,14 @@ func completeToolExchanges(msgs []*schema.Message) []*schema.Message {
 			end++
 		}
 		if pairedToolExchange(msg.ToolCalls, msgs[i+1:end]) {
-			out = append(out, msgs[i:end]...)
+			out = append(out, msg)
+			byID := make(map[string]*schema.Message, end-i-1)
+			for _, result := range msgs[i+1 : end] {
+				byID[result.ToolCallID] = result
+			}
+			for _, call := range msg.ToolCalls {
+				out = append(out, byID[call.ID])
+			}
 		}
 		i = end
 	}

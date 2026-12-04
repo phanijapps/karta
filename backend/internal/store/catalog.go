@@ -10,8 +10,12 @@ import (
 // CatalogModel is one persisted catalog entry: the model id plus its
 // context window when the provider reported it (0 = unknown).
 type CatalogModel struct {
-	ID            string `json:"id"`
-	ContextWindow int    `json:"context_window,omitempty"`
+	ID                  string `json:"id"`
+	ContextWindow       int    `json:"context_window,omitempty"`
+	ToolsKnown          bool   `json:"tools_known,omitempty"`
+	SupportsTools       bool   `json:"supports_tools,omitempty"`
+	Tier                string `json:"tier,omitempty"`
+	ProviderFingerprint string `json:"provider_fingerprint,omitempty"`
 }
 
 // CatalogEntry is one provider's persisted model list.

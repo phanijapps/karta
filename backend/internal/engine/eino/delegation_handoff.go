@@ -9,6 +9,8 @@ import (
 	"sync"
 	"unicode/utf8"
 
+	"github.com/cloudwego/eino/schema"
+
 	"zbot/backend/internal/domain"
 	"zbot/backend/internal/tools"
 	"zbot/backend/internal/wardtools"
@@ -46,11 +48,18 @@ func observedChildModel(in runInput) *string {
 	if in.modelInvoked == nil || !in.modelInvoked.Load() {
 		return nil
 	}
-	name := in.providerName + "/" + in.modelID
+	provider, model, _, _ := in.selectedModel()
+	name := provider + "/" + model
 	if len(name) > 256 || !utf8.ValidString(name) {
 		return nil
 	}
 	return &name
+}
+
+func recordFinishReason(in runInput, message *schema.Message) {
+	if in.finishReason != nil && message != nil && message.ResponseMeta != nil {
+		*in.finishReason = message.ResponseMeta.FinishReason
+	}
 }
 
 // delegatedWrites records successful, host-stamped writes for one child.
@@ -173,13 +182,17 @@ func delegationView(content, id string, meta *tools.DelegationResult, limit int)
 		summary = strings.TrimSpace(body)
 	}
 	h := domain.DelegationHandoff{
-		Status: status, Outcome: outcome, Model: meta.Model,
+		Status: status, Outcome: outcome, Model: meta.Model, FinishReason: clipHandoffText(meta.FinishReason, 128), ModelSource: clipHandoffText(meta.ModelSource, 128), ModelReason: clipHandoffText(meta.ModelReason, 512),
 		Response:  domain.DelegationHandoffResponse{Summary: clipHandoffText(summary, min(limit, 1024))},
 		NextSteps: make([]domain.DelegationHandoffStep, 0), Artifacts: make([]domain.DelegationHandoffArtifact, 0),
 		Advisory: clipHandoffText(strings.TrimSpace(meta.Advisory), 1024),
 	}
-	h.OmittedDetail = h.Advisory != strings.TrimSpace(meta.Advisory)
-	if id != "" && outcome != "BLOCKED" && (strings.TrimSpace(body) != "" && body != h.Response.Summary || meta.Receipts != "" || strings.TrimSpace(meta.Advisory) != h.Advisory) {
+	// A summary can be shorter than the write-up even when it fits the JSON
+	// budget. Tell the parent that the reference contains additional detail.
+	bodyOmitted := body != "" && body != h.Response.Summary
+	refDetail := bodyOmitted || meta.Receipts != "" || h.Advisory != strings.TrimSpace(meta.Advisory)
+	h.OmittedDetail = refDetail || h.Response.Summary != summary || h.FinishReason != meta.FinishReason || h.ModelSource != meta.ModelSource || h.ModelReason != meta.ModelReason
+	if id != "" && outcome != "BLOCKED" && refDetail {
 		h.Response.Ref = id
 	}
 	// Keep the mandatory envelope regardless of extreme operator prose caps.
@@ -191,6 +204,12 @@ func delegationView(content, id string, meta *tools.DelegationResult, limit int)
 	for len(encode()) > budget {
 		h.OmittedDetail = true
 		switch {
+		case h.ModelReason != "":
+			h.ModelReason = clipHandoffText(h.ModelReason, len(h.ModelReason)/2)
+		case h.ModelSource != "":
+			h.ModelSource = ""
+		case h.FinishReason != "":
+			h.FinishReason = ""
 		case h.Response.Summary != "":
 			h.Response.Summary = clipHandoffText(h.Response.Summary, len(h.Response.Summary)/2)
 		case h.Advisory != "":
@@ -198,7 +217,8 @@ func delegationView(content, id string, meta *tools.DelegationResult, limit int)
 		default:
 			h.Model = nil // only possible for an unusually escaped model identifier
 		}
-		if id != "" && outcome != "BLOCKED" {
+		refDetail = refDetail || (body != "" && body != h.Response.Summary) || h.Advisory != strings.TrimSpace(meta.Advisory)
+		if id != "" && outcome != "BLOCKED" && refDetail {
 			h.Response.Ref = id
 		}
 	}

@@ -86,6 +86,11 @@ func (k *KeyringStore) user(name string) string {
 
 // call runs a blocking keyring operation under the store deadline.
 func call[T any](ctx context.Context, op func() (T, error)) (T, error) {
+	return callWithin(ctx, secretDeadline, op)
+}
+
+// callWithin keeps deadline behavior testable without a multi-second sleep.
+func callWithin[T any](ctx context.Context, deadline time.Duration, op func() (T, error)) (T, error) {
 	type result struct {
 		val T
 		err error
@@ -95,7 +100,7 @@ func call[T any](ctx context.Context, op func() (T, error)) (T, error) {
 		val, err := op()
 		done <- result{val, err}
 	}()
-	timer := time.NewTimer(secretDeadline)
+	timer := time.NewTimer(deadline)
 	defer timer.Stop()
 	select {
 	case r := <-done:

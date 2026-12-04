@@ -18,7 +18,7 @@ import (
 )
 
 // SchemaVersion bumps on schema changes; bootstrap is idempotent.
-const SchemaVersion = 2
+const SchemaVersion = 29
 
 // Message is one conversation turn row. PromptTokens/CompletionTokens
 // are REQUEST usage from the completion response (nullable; not content
@@ -41,6 +41,13 @@ type Message struct {
 	PromptTokens     sql.NullInt64
 	CompletionTokens sql.NullInt64
 	CreatedAt        time.Time
+	// ProjectionObserved marks an authorized-history snapshot and its saved views.
+	ProjectionObserved  bool
+	ApprovedViewPresent bool
+	MCPHistoryPresent   bool
+	FeedHistoryRowID    int64
+	FeedHistoryBytes    int64
+	FeedHistoryDigest   string
 }
 
 // Session is a conversation row (the session model: type + ward
@@ -127,7 +134,6 @@ CREATE TABLE IF NOT EXISTS model_catalog (
     model_ids    TEXT NOT NULL,
     refreshed_at TEXT NOT NULL
 );
-PRAGMA user_version = %d;
 `
 
 // Store is the local database handle. One writer connection keeps
@@ -149,7 +155,12 @@ func (s *Store) Path() string { return s.path }
 // session model (add-chat-modes): the toggle-era `mode` column RENAMES
 // to `type` (SQLite ≥3.25), and the `ward` binding column is added.
 // Fresh databases already carry both in schemaSQL. Idempotent.
-func migrateSessionType(db *sql.DB) error {
+type schemaExecutor interface {
+	Exec(string, ...any) (sql.Result, error)
+	Query(string, ...any) (*sql.Rows, error)
+}
+
+func migrateSessionType(db schemaExecutor) error {
 	cols, err := tableColumns(db, "sessions")
 	if err != nil {
 		return err
@@ -172,7 +183,7 @@ func migrateSessionType(db *sql.DB) error {
 }
 
 // tableColumns lists one table's column names (migration guards).
-func tableColumns(db *sql.DB, table string) (map[string]bool, error) {
+func tableColumns(db schemaExecutor, table string) (map[string]bool, error) {
 	rows, err := db.Query(`PRAGMA table_info(` + table + `)`)
 	if err != nil {
 		return nil, fmt.Errorf("store: probe %s columns: %w", table, err)
@@ -199,7 +210,7 @@ func tableColumns(db *sql.DB, table string) (map[string]bool, error) {
 // migrateMessagesAgent adds the messages.agent column (run-legibility:
 // the acting agent on every row) to databases created before it existed
 // (guarded: absent column only) — the house pattern.
-func migrateMessagesAgent(db *sql.DB) error {
+func migrateMessagesAgent(db schemaExecutor) error {
 	cols, err := tableColumns(db, "messages")
 	if err != nil {
 		return err
@@ -255,16 +266,23 @@ func Open(path string) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("store: open %s: %w", path, err)
 	}
-	if _, err := db.Exec(fmt.Sprintf(schemaSQL, SchemaVersion) + delegationResultSQL + sessionStateSQL); err != nil {
+	tx, err := db.Begin()
+	if err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("store: begin schema bootstrap: %w", err)
+	}
+	if _, err := tx.Exec(schemaSQL + delegationResultSQL + sessionStateSQL + wardDeletionSQL + localPolicySQL + goalAttemptSQL + goalAttemptProviderSQL + goalAttemptVerdictSQL + synthesisAttemptSQL + researchIntentSQL + feedHistorySQL + childFeedAuditSQL + guardedChildFeedAuditSQL + mcpHistoryV2SQL + mcpHistorySQL + childMCPAuditSQL + childMCPHistorySQL + mcpRefusalSQL + retiredChildrenSQL + toolfreeChildSQL + nativeFetchHistorySQL + childNativeFetchSQL + nativeFetchRefusalSQL + nativeWardBindingSQL + controlHistorySQL + controlRefusalSQL + childControlHistorySQL + steeringReceiptSQL + wardReadHistorySQL + toolIntentAuditSQL); err != nil {
+		_ = tx.Rollback() //nolint:errcheck // preserve the bootstrap error
 		_ = db.Close()
 		return nil, fmt.Errorf("store: bootstrap schema: %w", err)
 	}
-	if err := migrateSessionType(db); err != nil {
+	if err := tx.Commit(); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("store: commit schema bootstrap: %w", err)
+	}
+	if err := migrateIntentTrigger(db); err != nil {
 		_ = db.Close()
 		return nil, err
-	}
-	if err := migrateMessagesAgent(db); err != nil {
-		return nil, fmt.Errorf("store: %w", err)
 	}
 	if err := migrateReasoning(db); err != nil {
 		_ = db.Close()
@@ -273,6 +291,24 @@ func Open(path string) (*Store, error) {
 	if err := migrateDaemonID(db); err != nil {
 		_ = db.Close()
 		return nil, err
+	}
+	if err := migrateNativeFetchNamed(db); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("store: migrate native fetch identity: %w", err)
+	}
+	if err := migrateSteeringReceiptAnchor(db); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("store: migrate steering receipt anchor: %w", err)
+	}
+	if err := migrateWardReadOutcome(db); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("store: migrate ward read outcome: %w", err)
+	}
+	// Guarded migrations are idempotent, but may fail after schema creation.
+	// Mark the version only after all of them have succeeded.
+	if _, err := db.Exec(fmt.Sprintf("PRAGMA user_version = %d", SchemaVersion)); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("store: set schema version: %w", err)
 	}
 	return &Store{db: db, path: path}, nil
 }
@@ -305,41 +341,6 @@ func (s *Store) Append(m Message) (Message, error) {
 	}
 	_ = res
 	return m, nil
-}
-
-// SessionInfo is one session row (for consumers like the distiller
-// and the session navigator). UpdatedAt is the recency hint: the
-// latest message time, falling back to creation.
-type SessionInfo struct {
-	ID          string
-	Title       string
-	Type        string
-	Ward        string
-	CreatedAt   string
-	UpdatedAt   string
-	HasMessages bool
-}
-
-// ListSessions returns up to limit sessions, most recently active
-// first (the sidebar's ordering).
-func (s *Store) ListSessions(limit int) ([]SessionInfo, error) {
-	rows, err := s.db.Query(`SELECT id, COALESCE(title,''), COALESCE(type,'chat'), COALESCE(ward,''), created_at,
-		COALESCE((SELECT MAX(created_at) FROM messages WHERE session_id = sessions.id), created_at) AS updated_at,
-		EXISTS(SELECT 1 FROM messages WHERE session_id = sessions.id) AS has_messages
-		FROM sessions ORDER BY updated_at DESC LIMIT ?`, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-	var out []SessionInfo
-	for rows.Next() {
-		var info SessionInfo
-		if err := rows.Scan(&info.ID, &info.Title, &info.Type, &info.Ward, &info.CreatedAt, &info.UpdatedAt, &info.HasMessages); err != nil {
-			return nil, err
-		}
-		out = append(out, info)
-	}
-	return out, rows.Err()
 }
 
 // SessionUpdated returns the session's recency hint — the latest
@@ -426,54 +427,11 @@ func nullStr(s string) any {
 	return s
 }
 
-// ClearSession removes all messages and events for a session (the
-// user-initiated "clear chat" — destructive by design).
-func (s *Store) ClearSession(sessionID string) error {
-	if _, err := s.db.Exec(`DELETE FROM messages WHERE session_id = ?`, sessionID); err != nil {
-		return fmt.Errorf("store: clear messages: %w", err)
-	}
-	if _, err := s.db.Exec(`DELETE FROM timeline_events WHERE session_id = ?`, sessionID); err != nil {
-		return fmt.Errorf("store: clear events: %w", err)
-	}
-	if _, err := s.db.Exec(`DELETE FROM compactions WHERE session_id = ?`, sessionID); err != nil {
-		return fmt.Errorf("store: clear compactions: %w", err)
-	}
-	return nil
-}
-
 // CreateChildExecution records one delegated child execution under a
 // parent, returning its id. The executions table's parent_id + delegation
 // columns carry the tree.
 func (s *Store) CreateChildExecution(sessionID, parentExecID, agentName string) (string, error) {
-	id := fmt.Sprintf("exec-child-%s-%d", agentName, time.Now().UnixNano())
-	if _, err := s.db.Exec(`INSERT INTO executions (id, session_id, parent_id, agent, status, delegation, created_at)
-		VALUES (?, ?, ?, ?, 'running', ?, ?)`,
-		id, sessionID, parentExecID, agentName, agentName, now()); err != nil {
-		return "", fmt.Errorf("store: create child execution: %w", err)
-	}
-	return id, nil
-}
-
-// CreateAnalysisExecution records the intent-analyst's decision row
-// under the session's root execution, returning its id. The root row is
-// ensured first (the parent FK must resolve even for an ad-hoc goal
-// session; a missing session row is created as `research` — a goal run's
-// type). task is the goal text, bounded.
-func (s *Store) CreateAnalysisExecution(sessionID, agent, task string) (string, error) {
-	root, err := s.EnsureSession(sessionID, "research")
-	if err != nil {
-		return "", err
-	}
-	if len(task) > 512 {
-		task = task[:512]
-	}
-	id := fmt.Sprintf("exec-intent-%d", time.Now().UnixNano())
-	if _, err := s.db.Exec(`INSERT INTO executions (id, session_id, parent_id, agent, task, status, delegation, created_at, daemon_id)
-		VALUES (?, ?, ?, ?, ?, 'running', ?, ?, ?)`,
-		id, sessionID, root, agent, task, agent, now(), daemonIDOrNull()); err != nil {
-		return "", fmt.Errorf("store: create analysis execution: %w", err)
-	}
-	return id, nil
+	return s.createChildExecution(sessionID, parentExecID, agentName, false, "", "", false)
 }
 
 // QueryChildExecutions lists child executions for a session (delegation
