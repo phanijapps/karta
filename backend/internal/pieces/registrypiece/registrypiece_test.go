@@ -101,7 +101,6 @@ func mountWith(t *testing.T, dirs registry.Dirs, w Watcher) (*compose.Plate, *co
 	return p, slot, ps
 }
 
-
 func waitActive(t *testing.T, ps *compose.PieceState) {
 	t.Helper()
 	deadline := time.Now().Add(3 * time.Second)
