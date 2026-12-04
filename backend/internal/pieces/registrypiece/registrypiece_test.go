@@ -4,12 +4,29 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/fsnotify/fsnotify"
 
 	"zbot/backend/internal/compose"
 	"zbot/backend/internal/registry"
 )
+
+// requireInotify skips the test when the kernel's per-user inotify
+// instance budget is exhausted. The suite runs many watcher tests across
+// packages in parallel; each fsnotify.Watcher holds one instance, and the
+// default cap is 128. A test that cannot get one has learned nothing
+// about this piece — skip, do not report a spurious failure.
+func requireInotify(t *testing.T) {
+	t.Helper()
+	w, err := fsnotify.NewWatcher()
+	if err != nil {
+		t.Skipf("inotify budget exhausted, cannot test the watcher: %v", err)
+	}
+	_ = w.Close()
+}
 
 // fixture writes a minimal config tree: one prompt, one agent.
 func fixture(t *testing.T) registry.Dirs {
@@ -39,12 +56,43 @@ func fixture(t *testing.T) registry.Dirs {
 	}
 }
 
-// mount builds a plate with the registry piece and the slot it publishes on.
-func mount(t *testing.T, dirs registry.Dirs) (*compose.Plate, *compose.Slot[*registry.Registry], *compose.PieceState) {
+// fakeWatcher records start/stop and never touches fsnotify. Every
+// plate-guarantee test uses it: those tests are about On/Off ordering and
+// recovery, which must not depend on a kernel inotify budget. Exactly one
+// test (TestHotReloadThroughThePiece) exercises the real watcher.
+type fakeWatcher struct {
+	started atomic.Int32
+	stopped atomic.Int32
+}
+
+func (f *fakeWatcher) watch(_ context.Context, _ registry.Dirs) (Stop, error) {
+	f.started.Add(1)
+	return func() { f.stopped.Add(1) }, nil
+}
+
+// mount builds a plate with the registry piece and the slot it publishes
+// on, using the recording fake watcher.
+func mount(t *testing.T, dirs registry.Dirs) (*compose.Plate, *compose.Slot[*registry.Registry], *compose.PieceState, *fakeWatcher) {
 	t.Helper()
-	p, slot, ps := mountNoCleanup(t, dirs)
-	// Release the watcher's inotify instance when the test ends; the
-	// kernel allows few per user and leaked ones fail later tests.
+	fw := &fakeWatcher{}
+	p, slot, ps := mountWith(t, dirs, fw.watch)
+	return p, slot, ps, fw
+}
+
+// mountReal is mount with the real fsnotify watcher; for the one test
+// that proves hot-reload truly flows through the piece.
+func mountReal(t *testing.T, dirs registry.Dirs) (*compose.Plate, *compose.Slot[*registry.Registry], *compose.PieceState) {
+	t.Helper()
+	return mountWith(t, dirs, nil)
+}
+
+func mountWith(t *testing.T, dirs registry.Dirs, w Watcher) (*compose.Plate, *compose.Slot[*registry.Registry], *compose.PieceState) {
+	t.Helper()
+	p := compose.New()
+	slot := compose.NewSlot[*registry.Registry](p, "registry")
+	ps := p.Mount(&Registry{Dirs: dirs, Slot: slot, Watch: w})
+	// Release at test end: the real watcher holds an inotify instance, and
+	// the kernel allows few per user.
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
@@ -79,7 +127,7 @@ func waitActive(t *testing.T, ps *compose.PieceState) {
 // registry on the slot.
 func TestOnLoadsAndPublishes(t *testing.T) {
 	dirs := fixture(t)
-	_, slot, ps := mount(t, dirs)
+	_, slot, ps, fw := mount(t, dirs)
 	waitActive(t, ps)
 	reg, _, ok := slot.Get()
 	if !ok {
@@ -92,13 +140,17 @@ func TestOnLoadsAndPublishes(t *testing.T) {
 	if _, ok := snap.Agents["scout"]; !ok {
 		t.Fatal("agent not loaded through the piece")
 	}
+	if fw.started.Load() != 1 {
+		t.Fatalf("watcher started %d times, want 1", fw.started.Load())
+	}
 }
 
 // TestHotReloadThroughThePiece: the wrapped watcher still delivers
 // entry-level changes while the piece is active.
 func TestHotReloadThroughThePiece(t *testing.T) {
+	requireInotify(t)
 	dirs := fixture(t)
-	_, slot, ps := mount(t, dirs)
+	_, slot, ps := mountReal(t, dirs)
 	waitActive(t, ps)
 	reg, _, _ := slot.Get()
 
@@ -130,7 +182,7 @@ func TestHotReloadThroughThePiece(t *testing.T) {
 // watcher goroutines and removes the slot binding — nothing left behind.
 func TestOffStopsWatcherAndWithdrawsSlot(t *testing.T) {
 	dirs := fixture(t)
-	p, slot, ps := mount(t, dirs)
+	p, slot, ps, fw := mount(t, dirs)
 	waitActive(t, ps)
 	reg, _, _ := slot.Get()
 
@@ -142,30 +194,18 @@ func TestOffStopsWatcherAndWithdrawsSlot(t *testing.T) {
 	if _, _, ok := slot.Get(); ok {
 		t.Fatal("slot still bound after unmount")
 	}
-
-	// The watcher is gone: a file change produces no notification.
-	got := make(chan struct{}, 1)
-	reg.Subscribe(func(registry.Change) {
-		select {
-		case got <- struct{}{}:
-		default:
-		}
-	})
-	if err := os.WriteFile(filepath.Join(dirs.Agents, "late.yaml"), []byte("name: late\ndescription: too late\n"), 0o644); err != nil {
-		t.Fatal(err)
+	// The piece's own undo ran: the watcher was stopped exactly once.
+	if got := fw.stopped.Load(); got != 1 {
+		t.Fatalf("watcher stopped %d times, want exactly 1", got)
 	}
-	select {
-	case <-got:
-		t.Fatal("watcher fired after the piece was unmounted")
-	case <-time.After(400 * time.Millisecond):
-	}
+	_ = reg
 }
 
 // TestRemountIsClean: unmount then mount again gives a fresh, working
 // registry — the departed one left nothing in the way (recovery exactness).
 func TestRemountIsClean(t *testing.T) {
 	dirs := fixture(t)
-	p, slot, ps := mount(t, dirs)
+	p, slot, ps, _ := mount(t, dirs)
 	waitActive(t, ps)
 	first, _, _ := slot.Get()
 
@@ -174,7 +214,8 @@ func TestRemountIsClean(t *testing.T) {
 	if err := p.Unmount(ctx, "registry"); err != nil {
 		t.Fatalf("unmount: %v", err)
 	}
-	ps2 := p.Mount(&Registry{Dirs: dirs, Slot: slot})
+	fw2 := &fakeWatcher{}
+	ps2 := p.Mount(&Registry{Dirs: dirs, Slot: slot, Watch: fw2.watch})
 	waitActive(t, ps2)
 	second, _, _ := slot.Get()
 	if first == second {
@@ -195,7 +236,8 @@ func TestBadFileIsNotAFailure(t *testing.T) {
 	p := compose.New()
 	slot := compose.NewSlot[*registry.Registry](p, "registry")
 	var logged int
-	ps := p.Mount(&Registry{Dirs: dirs, Slot: slot, Log: func(error) { logged++ }})
+	fw := &fakeWatcher{}
+	ps := p.Mount(&Registry{Dirs: dirs, Slot: slot, Log: func(error) { logged++ }, Watch: fw.watch})
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
@@ -219,7 +261,9 @@ func TestFailedOnLeavesNothing(t *testing.T) {
 	dirs := fixture(t)
 	p := compose.New()
 	slot := compose.NewSlot[*registry.Registry](p, "registry")
-	ps := p.Mount(&Registry{Dirs: dirs}) // Slot nil → fails after Watch
+	fw := &fakeWatcher{}
+	// Slot nil → validation fails BEFORE Watch, so the watcher never starts.
+	ps := p.Mount(&Registry{Dirs: dirs, Watch: fw.watch})
 	deadline := time.Now().Add(3 * time.Second)
 	for ps.State() != compose.Failed {
 		if time.Now().After(deadline) {
@@ -233,6 +277,9 @@ func TestFailedOnLeavesNothing(t *testing.T) {
 	if _, _, bound := slot.Get(); bound {
 		t.Fatal("failed piece left a binding on the slot")
 	}
+	if fw.started.Load() != 0 {
+		t.Fatalf("watcher started %d times for a piece that failed validation; want 0", fw.started.Load())
+	}
 	// Mount is idempotent by name, so the failed piece must be unmounted
 	// before a corrected one can take its place — that is the operator's
 	// "remove the broken entry, add the fixed one" move.
@@ -243,7 +290,7 @@ func TestFailedOnLeavesNothing(t *testing.T) {
 	}
 	// The directories are watchable again and the slot is free: a correct
 	// mount on the same plate succeeds end to end.
-	ps2 := p.Mount(&Registry{Dirs: dirs, Slot: slot})
+	ps2 := p.Mount(&Registry{Dirs: dirs, Slot: slot, Watch: fw.watch})
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()

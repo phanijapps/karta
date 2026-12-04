@@ -23,6 +23,17 @@ import (
 	"zbot/backend/internal/registry"
 )
 
+// Stop stops the hot-reload watcher and its goroutines. It is the piece's
+// own undo for the watcher, which is not a plate effect.
+type Stop func()
+
+// Watcher is the seam over the registry's fsnotify watcher: start a
+// hot-reload watcher on dirs and return how to stop it. The default is
+// the real registry.Watch; tests inject an in-process stand-in so the
+// plate's guarantees (ordering, drain, recovery) are proven without a
+// kernel inotify budget, and one integration test exercises the real one.
+type Watcher func(ctx context.Context, dirs registry.Dirs) (Stop, error)
+
 // Registry is the piece. The registry it owns is created in On and exposed
 // through the slot, so consumers resolve it by name rather than by import.
 type Registry struct {
@@ -35,6 +46,9 @@ type Registry struct {
 	// Slot is where the live *registry.Registry is published on activation.
 	// Create it with compose.NewSlot[*registry.Registry](plate, "registry").
 	Slot *compose.Slot[*registry.Registry]
+	// Watch starts the hot-reload watcher. Nil means the real fsnotify
+	// watcher (registry.Watch). Tests inject a stand-in.
+	Watch Watcher
 }
 
 // Name identifies the piece on the plate.
@@ -63,16 +77,26 @@ func (p *Registry) On(ctx context.Context, _ compose.View, s *compose.Scope) (fu
 		}
 	}
 
-	w, err := reg.Watch(ctx, p.Dirs)
+	watch := p.Watch
+	if watch == nil {
+		watch = func(ctx context.Context, dirs registry.Dirs) (Stop, error) {
+			w, err := reg.Watch(ctx, dirs)
+			if err != nil {
+				return nil, err
+			}
+			return w.Close, nil
+		}
+	}
+	stop, err := watch(ctx, p.Dirs)
 	if err != nil {
 		return nil, fmt.Errorf("registrypiece: watch: %w", err)
 	}
 	if _, err := p.Slot.Provide(s, reg); err != nil {
-		w.Close()
+		stop()
 		return nil, fmt.Errorf("registrypiece: publish: %w", err)
 	}
 
 	// The slot binding is a scope effect (undone by the scope). The watcher
-	// is not a plate effect, so it is the piece's own undo.
-	return w.Close, nil
+	// is not a plate effect, so stopping it is the piece's own undo.
+	return func() { stop() }, nil
 }

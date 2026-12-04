@@ -25,10 +25,15 @@ type confluenceWorld struct {
 
 func newConfluenceWorld(t *testing.T) *confluenceWorld {
 	t.Helper()
+	requireInotify(t)
 	w := &confluenceWorld{t: t, dirs: fixture(t)}
+	// The REAL fsnotify watcher: confluence and bad-file isolation are
+	// properties of hot-reload, so they must be proven against it. These
+	// two worlds are the package's only real watchers besides the one
+	// hot-reload test — three inotify instances in total.
 	w.plate = compose.New()
 	w.slot = compose.NewSlot[*registry.Registry](w.plate, "registry")
-	ps := w.plate.Mount(&Registry{Dirs: w.dirs, Slot: w.slot})
+	ps := w.plate.Mount(&Registry{Dirs: w.dirs, Slot: w.slot, Watch: nil})
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
