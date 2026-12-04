@@ -57,17 +57,29 @@ func firstChildToolSequences(ctx context.Context, tx *sql.Tx, sessionID, rootID 
 	if count > int64(maxRows) || bytes > int64(maxBytes) {
 		return 0, 0, false, fmt.Errorf("research child history exceeds the safe reconstruction limit")
 	}
-	rows, err := tx.QueryContext(ctx, descendantCTE+`SELECT m.seq,m.role,CASE WHEN m.role='tool' THEN m.tool_name ELSE '' END,COALESCE(m.tool_calls,'')
+	// Tool rows carry a flag for fixed non-source results (a failed MCP tool,
+	// one without identity, or a recorded refusal). An MCP call counts as
+	// research only once its result is known to be a source; a fixed failure
+	// or refusal is not, and a missing result stays counted.
+	rows, err := tx.QueryContext(ctx, descendantCTE+`SELECT m.seq,m.role,CASE WHEN m.role='tool' THEN m.tool_name ELSE '' END,COALESCE(m.tool_calls,''),COALESCE(m.tool_call_id,''),
+ CASE WHEN m.role='tool' AND (m.content IN (?,?,?) OR EXISTS(SELECT 1 FROM mcp_refusals_v1 r WHERE r.message_id=m.id)) THEN 1 ELSE 0 END
  FROM messages m JOIN descendants d ON d.id=m.execution_id WHERE m.session_id=?
- AND ((m.role='tool' AND (m.tool_name='karta_read_feed' OR m.tool_name LIKE 'mcp\_%' ESCAPE '\')) OR (m.role='assistant' AND COALESCE(m.tool_calls,'')!='')) ORDER BY m.seq`, sessionID, rootID, sessionID, sessionID)
+ AND ((m.role='tool' AND (m.tool_name='karta_read_feed' OR m.tool_name LIKE 'mcp\_%' ESCAPE '\')) OR (m.role='assistant' AND COALESCE(m.tool_calls,'')!='')) ORDER BY m.seq`, append(append([]any{sessionID, rootID, sessionID}, nonSourceMCPResults()...), sessionID)...)
 	if err != nil {
 		return 0, 0, false, err
 	}
 	defer func() { _ = rows.Close() }()
+	type mcpCall struct {
+		seq  int64
+		id   string
+		name string
+	}
+	var pending []mcpCall
+	fixed := make(map[string]bool)
 	for rows.Next() {
-		var seq int64
-		var role, name, raw string
-		if err := rows.Scan(&seq, &role, &name, &raw); err != nil {
+		var seq, nonSource int64
+		var role, name, raw, callID string
+		if err := rows.Scan(&seq, &role, &name, &raw, &callID, &nonSource); err != nil {
 			return 0, 0, false, err
 		}
 		if seq <= 0 {
@@ -77,12 +89,15 @@ func firstChildToolSequences(ctx context.Context, tx *sql.Tx, sessionID, rootID 
 			if name == "karta_read_feed" && feed == 0 {
 				feed = seq
 			}
-			if strings.HasPrefix(name, "mcp_") && mcp == 0 {
+			if nonSource == 1 {
+				fixed[callID] = true
+			} else if strings.HasPrefix(name, "mcp_") && (mcp == 0 || seq < mcp) {
 				mcp = seq
 			}
 			continue
 		}
 		var calls []struct {
+			ID       string `json:"id"`
 			Function *struct {
 				Name string `json:"name"`
 			} `json:"function"`
@@ -97,9 +112,14 @@ func firstChildToolSequences(ctx context.Context, tx *sql.Tx, sessionID, rootID 
 			if call.Function.Name == "karta_read_feed" && feed == 0 {
 				feed = seq
 			}
-			if strings.HasPrefix(call.Function.Name, "mcp_") && mcp == 0 {
-				mcp = seq
+			if strings.HasPrefix(call.Function.Name, "mcp_") {
+				pending = append(pending, mcpCall{seq: seq, id: call.ID, name: call.Function.Name})
 			}
+		}
+	}
+	for _, call := range pending {
+		if !fixed[call.id] && (mcp == 0 || call.seq < mcp) {
+			mcp = call.seq
 		}
 	}
 	return feed, mcp, true, rows.Err()

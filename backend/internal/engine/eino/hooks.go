@@ -219,7 +219,7 @@ func (a *Adapter) executeTool(ctx context.Context, events chan domain.TimelineEv
 		errText = "tool operation did not succeed"
 	}
 	if strings.HasPrefix(name, "mcp_") && (res.Err != nil || res.Failed) {
-		content, errText = "error: MCP tool failed", "MCP tool failed"
+		content, errText = store.MCPToolFailure, "MCP tool failed"
 	}
 	if res.Delegation != nil {
 		bodyLimit := len(content)
@@ -401,7 +401,7 @@ func (a *Adapter) executeTool(ctx context.Context, events chan domain.TimelineEv
 	// no reference is issued, nothing partial is adopted.
 	if strings.HasPrefix(name, "mcp_") && res.Err == nil && !res.Failed && a.mcpAdmission != nil {
 		if res.MCPOrigin == nil || res.MCPOrigin.ExternalName != name || (!in.isChild && (in.attemptID == nil || *in.attemptID == "")) || (in.isChild && (in.sourceAttemptID == nil || *in.sourceAttemptID == "" || in.sourceRootID == "")) || in.historyPolicy.recordMCPOrigin(*res.MCPOrigin) != nil {
-			content = "error: MCP source identity unavailable"
+			content = store.MCPSourceUnavailable
 			res.Failed = true
 		}
 	}

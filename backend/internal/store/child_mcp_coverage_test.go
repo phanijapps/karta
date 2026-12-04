@@ -63,3 +63,38 @@ func TestToolFreeAnalysisMarkerIsAtomic(t *testing.T) {
 		t.Fatalf("partial analysis execution: %d %v", count, err)
 	}
 }
+
+// A failed MCP tool, one without source identity, or a recorded refusal
+// carries no server content: none is a provenance gap on continuation. A real
+// success without history still is.
+func TestChildMCPCoverageExemptsFixedNonSourceResults(t *testing.T) {
+	t.Parallel()
+	s, root, ref := childMCPFixture(t)
+	_ = ref
+	for label, text := range map[string]string{"failed": MCPToolFailure, "unavailable": MCPSourceUnavailable} {
+		if _, err := s.db.Exec(`UPDATE messages SET content=? WHERE id='child-mcp'`, text); err != nil {
+			t.Fatal(err)
+		}
+		snap, err := s.ExactRootSnapshot(t.Context(), "research", root, 100, 4096)
+		if err != nil || snap.ChildMCPCoverage.FirstUnrecordedSeq != 0 || snap.FirstChildMCPSeq != 0 {
+			t.Fatalf("%s MCP result treated as a source: coverage=%+v first=%d %v", label, snap.ChildMCPCoverage, snap.FirstChildMCPSeq, err)
+		}
+	}
+	if _, err := s.db.Exec(`UPDATE messages SET content='server text' WHERE id='child-mcp'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(`INSERT INTO mcp_refusals_v1(message_id,session_id,root_execution_id,execution_id,agent,attempt_id,tool,args_digest) VALUES('child-mcp','research',?,?,?,?,'mcp_web_search','d')`, root, ref.ExecutionID, ref.Agent, ref.AttemptID); err != nil {
+		t.Fatal(err)
+	}
+	refused, err := s.ExactRootSnapshot(t.Context(), "research", root, 100, 4096)
+	if err != nil || refused.ChildMCPCoverage.FirstUnrecordedSeq != 0 || refused.FirstChildMCPSeq != 0 {
+		t.Fatalf("recorded refusal treated as a source: %+v first=%d %v", refused.ChildMCPCoverage, refused.FirstChildMCPSeq, err)
+	}
+	if _, err = s.db.Exec(`DELETE FROM mcp_refusals_v1 WHERE message_id='child-mcp'`); err != nil {
+		t.Fatal(err)
+	}
+	real, err := s.ExactRootSnapshot(t.Context(), "research", root, 100, 4096)
+	if err != nil || real.ChildMCPCoverage.FirstUnrecordedSeq == 0 || real.FirstChildMCPSeq == 0 {
+		t.Fatalf("an unrecorded real source must still be a gap: %+v first=%d %v", real.ChildMCPCoverage, real.FirstChildMCPSeq, err)
+	}
+}

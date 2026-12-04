@@ -88,6 +88,6 @@ func childMCPExecutionCoverage(ctx context.Context, tx *sql.Tx, sessionID, rootI
 	if orphan {
 		return out, fmt.Errorf("tool-free child execution is unavailable")
 	}
-	err = tx.QueryRowContext(ctx, `SELECT COALESCE(MIN(m.seq),0) FROM messages m JOIN guarded_child_mcp_audits_v1 c ON c.execution_id=m.execution_id AND c.session_id=m.session_id LEFT JOIN guarded_child_mcp_history_v1 h ON h.message_id=m.id WHERE m.session_id=? AND m.role='tool' AND m.tool_name LIKE 'mcp\_%' ESCAPE '\' AND h.message_id IS NULL AND NOT EXISTS(SELECT 1 FROM retired_session_children_v1 r WHERE r.session_id=m.session_id AND r.execution_id=m.execution_id)`, sessionID).Scan(&out.FirstUnrecordedSeq)
+	err = tx.QueryRowContext(ctx, `SELECT COALESCE(MIN(m.seq),0) FROM messages m JOIN guarded_child_mcp_audits_v1 c ON c.execution_id=m.execution_id AND c.session_id=m.session_id LEFT JOIN guarded_child_mcp_history_v1 h ON h.message_id=m.id WHERE m.session_id=? AND m.role='tool' AND m.tool_name LIKE 'mcp\_%' ESCAPE '\'`+nonSourceMCPCondition+` AND h.message_id IS NULL AND NOT EXISTS(SELECT 1 FROM retired_session_children_v1 r WHERE r.session_id=m.session_id AND r.execution_id=m.execution_id)`, append([]any{sessionID}, nonSourceMCPResults()...)...).Scan(&out.FirstUnrecordedSeq)
 	return out, err
 }

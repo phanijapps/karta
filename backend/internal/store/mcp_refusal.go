@@ -11,6 +11,22 @@ import (
 // MCPRefusal is a fixed denial, never a server response.
 const MCPRefusal = "error: MCP tool call not approved"
 
+// Fixed, non-source MCP results. A failed tool or one without source identity
+// carries no server content, so it is never a provenance gap on continuation.
+const (
+	MCPToolFailure       = "error: MCP tool failed"
+	MCPSourceUnavailable = "error: MCP source identity unavailable"
+)
+
+// nonSourceMCPResults are the fixed texts an mcp_* tool row can hold without
+// being a source; a recorded refusal is the fourth case and lives in its own
+// table.
+func nonSourceMCPResults() []any { return []any{MCPRefusal, MCPToolFailure, MCPSourceUnavailable} }
+
+// nonSourceMCPCondition exempts fixed non-source results and recorded
+// refusals from provenance coverage, for an mcp_* tool row aliased m.
+const nonSourceMCPCondition = ` AND m.content NOT IN (?,?,?) AND NOT EXISTS(SELECT 1 FROM mcp_refusals_v1 r WHERE r.message_id=m.id)`
+
 const mcpRefusalSQL = `
 CREATE TABLE IF NOT EXISTS mcp_refusals_v1 (
  message_id TEXT PRIMARY KEY,
