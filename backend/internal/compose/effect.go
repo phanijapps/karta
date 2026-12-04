@@ -42,7 +42,15 @@ type Scope struct {
 	live  atomic.Bool // false once close began; refuses new effects
 	mu    sync.Mutex
 	undo  []*undoEntry
-	bound []Binding // slots this scope currently binds
+	// bindings are the slot provisions this scope made, paired with their
+	// undo entries so withdraw can run exactly those, before anything else.
+	bindings []slotBinding
+}
+
+// slotBinding is one provision and the accumulator entry that undoes it.
+type slotBinding struct {
+	slot  Binding
+	entry *undoEntry
 }
 
 // Scope opens a new ownership scope on the plate.
@@ -62,29 +70,46 @@ func (p *Plate) Scope() *Scope { s := &Scope{plate: p}; s.live.Store(true); retu
 // disposer is a no-op — a piece that is already unloading must not
 // install anything new.
 func (s *Scope) Effect(do func() (undo, after func())) Disposer {
+	_, d := s.effect(func(e *undoEntry) (undo func(), after func(*undoEntry)) {
+		u, a := do()
+		return u, func(*undoEntry) {
+			if a != nil {
+				a()
+			}
+		}
+	})
+	return d
+}
+
+// effect is Effect with the accumulator entry exposed: the after hook
+// receives the entry, so a caller that must treat one entry specially (a
+// slot provision) can pair with it before anything else runs.
+func (s *Scope) effect(do func(e *undoEntry) (undo func(), after func(*undoEntry))) (*undoEntry, Disposer) {
 	p := s.plate
 	p.mu.Lock()
 	if !s.live.Load() {
 		p.mu.Unlock()
-		return func() {}
+		return nil, func() {}
 	}
-	undo, after := do()
-	e := &undoEntry{undo: undo}
+	e := &undoEntry{}
+	undo, after := do(e)
+	e.undo = undo
 	s.mu.Lock()
 	s.undo = append(s.undo, e)
 	s.mu.Unlock()
 	p.mu.Unlock()
 	if after != nil {
-		after()
+		after(e)
 	}
 
 	var once sync.Once
-	return func() {
+	d := func() {
 		once.Do(func() {
 			s.remove(e)
 			e.run()
 		})
 	}
+	return e, d
 }
 
 // Effect registers a reversible mutation on the plate's root scope, for
@@ -107,10 +132,11 @@ func (s *Scope) remove(e *undoEntry) {
 	}
 }
 
-// binds records that this scope bound slot b; called from Slot.Provide.
-func (s *Scope) binds(b Binding) {
+// binds records that this scope bound slot b through entry e; called
+// from Slot.Provide.
+func (s *Scope) binds(b Binding, e *undoEntry) {
 	s.mu.Lock()
-	s.bound = append(s.bound, b)
+	s.bindings = append(s.bindings, slotBinding{slot: b, entry: e})
 	s.mu.Unlock()
 }
 
@@ -118,7 +144,11 @@ func (s *Scope) binds(b Binding) {
 func (s *Scope) provides() []Binding {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return append([]Binding(nil), s.bound...)
+	out := make([]Binding, 0, len(s.bindings))
+	for _, b := range s.bindings {
+		out = append(out, b.slot)
+	}
+	return out
 }
 
 // run fires the entry's undo exactly once.
@@ -130,15 +160,42 @@ func (e *undoEntry) run() {
 	})
 }
 
-// close marks the scope dead, takes its effects, and runs their undos
-// newest-first — outside every lock, in reverse order.
+// withdraw runs ONLY the slot provisions this scope made, newest first,
+// and takes them off the accumulator. It is step one of a provider's
+// teardown: dependents see the loss at once and begin their own unloading,
+// while every other effect this scope registered stays in place until
+// close. Nothing else is undone here.
+func (s *Scope) withdraw() {
+	s.mu.Lock()
+	entries := make([]*undoEntry, 0, len(s.bindings))
+	for _, b := range s.bindings {
+		entries = append(entries, b.entry)
+	}
+	s.bindings = nil
+	s.mu.Unlock()
+	for i := len(entries) - 1; i >= 0; i-- {
+		entries[i].run()
+	}
+}
+
+// close marks the scope dead and runs every remaining effect's undo
+// newest-first — outside every lock, in reverse order. The live flip and
+// the take happen under the plate lock so an Effect racing with close is
+// either refused or undone, never lost in between.
 func (s *Scope) close() {
+	p := s.plate
+	p.mu.Lock()
 	s.live.Store(false)
 	s.mu.Lock()
 	mine := s.undo
 	s.undo = nil
 	s.mu.Unlock()
+	p.mu.Unlock()
 	for i := len(mine) - 1; i >= 0; i-- {
 		mine[i].run()
 	}
 }
+
+// Alive reports whether the scope still accepts effects. False once close
+// or withdraw has begun: the piece that owns it is unloading.
+func (s *Scope) Alive() bool { return s.live.Load() }

@@ -76,30 +76,44 @@ func (ps *PieceState) refresh() {
 
 // schedule starts the transition the current state and target require.
 // The caller must not hold ps.mu.
+// schedule starts the transition the current state and target require,
+// unless one is already running (inertia: the running transition
+// re-checks the target when it lands). The caller must not hold ps.mu.
 func (ps *PieceState) schedule() {
 	ps.mu.Lock()
-	if ps.inflight {
-		ps.mu.Unlock()
-		return
+	start := ps.startLocked()
+	ps.mu.Unlock()
+	if start != nil {
+		go start()
 	}
-	// A retired (unmounted) piece may only ever unload.
+}
+
+// startLocked is the dispatch: given the current state and target it
+// selects and CLAIMS the next transition, setting state and inflight
+// before returning the function to run. The caller holds ps.mu. Claiming
+// under the lock is what makes inflight never falsely false between two
+// chained transitions (the reviewer's P2: a provider's drain could
+// otherwise observe a consumer as idle in the gap between load landing
+// and its chained unload being scheduled). Returns nil when nothing runs.
+//
+// A retired (unmounted) piece may only ever unload.
+func (ps *PieceState) startLocked() func() {
+	if ps.inflight {
+		return nil
+	}
 	if ps.retired {
 		if ps.state == Active {
 			ps.state, ps.inflight = Unloading, true
-			ps.mu.Unlock()
-			go ps.unload()
-			return
+			return ps.unload
 		}
-		ps.mu.Unlock()
-		return
+		return nil
 	}
 	want := ps.target.satisfied()
-	var start func()
 	switch ps.state {
 	case Sleeping:
 		if want {
 			ps.state, ps.inflight = Loading, true
-			start = ps.load
+			return ps.load
 		}
 	case Failed:
 		// Sticky: only a target that differs from the one we failed at
@@ -113,20 +127,17 @@ func (ps *PieceState) schedule() {
 			}
 		} else if !ps.target.equal(ps.failedAt) {
 			ps.state, ps.inflight = Loading, true
-			start = ps.load
+			return ps.load
 		}
 	case Active:
 		if !want || !ps.committedMatches(ps.target) {
 			ps.state, ps.inflight = Unloading, true
-			start = ps.unload
+			return ps.unload
 		}
 	case Unloading, Loading:
 		// in flight; it re-checks the target on landing
 	}
-	ps.mu.Unlock()
-	if start != nil {
-		go start()
-	}
+	return nil
 }
 
 // committedMatches reports whether the committed view still equals t.
@@ -143,20 +154,31 @@ func (ps *PieceState) committedMatches(t targetDigest) bool {
 	return true
 }
 
-// landed marks the transition finished, wakes waiters, and returns whether
-// the target moved while it ran (so the caller can chain).
-func (ps *PieceState) landed() (moved bool) {
+// landed marks the transition finished, wakes waiters, and — under the
+// same lock hold — claims the next transition if the target moved while
+// this one ran (inertia's chaining). Claiming under the hold means
+// inflight is never false between chained transitions, so a provider's
+// drain sees this piece idle only when it truly has nothing more to do.
+//
+// A retired piece always re-enters dispatch: if its load landed Active,
+// startLocked runs the real unload (so its effects are undone, its ctx
+// cancelled and its own() called). Parking it as Sleeping here leaked
+// exactly those — the reviewer's P1.
+func (ps *PieceState) landed() {
 	ps.mu.Lock()
 	ps.inflight = false
 	close(ps.settled)
 	ps.settled = make(chan struct{})
-	moved = !ps.target.equal(ps.landedAt)
+	moved := ps.retired || !ps.target.equal(ps.landedAt)
 	ps.landedAt = ps.target
-	if ps.retired {
-		ps.state = Sleeping
+	var start func()
+	if moved {
+		start = ps.startLocked()
 	}
 	ps.mu.Unlock()
-	return moved
+	if start != nil {
+		go start()
+	}
 }
 
 // load runs On under a fresh scope, commits the view on success, fails
@@ -167,7 +189,11 @@ func (ps *PieceState) load() {
 	scope := ps.plate.Scope()
 	committed := make(map[Binding]committedBinding, len(t0))
 	for i, b := range ps.spec.Needs() {
-		committed[b] = committedBinding{uid: t0[i]}
+		var frozen any
+		if sn, ok := b.(snapshottable); ok {
+			frozen = sn.snapshot()
+		}
+		committed[b] = committedBinding{uid: t0[i], value: frozen}
 	}
 	ps.scope = scope
 	view := &pieceView{p: ps.plate, committed: committed}
@@ -194,10 +220,7 @@ func (ps *PieceState) load() {
 	ps.committed = committed
 	ps.state = Active
 	ps.mu.Unlock()
-
-	if ps.landed() {
-		ps.schedule()
-	}
+	ps.landed()
 }
 
 // unload is the one teardown path. Order matters and is the drain rule:
@@ -221,33 +244,31 @@ func (ps *PieceState) unload() {
 	if cancel != nil {
 		cancel() // the piece's ctx ends before its undos run
 	}
+	// Step 1 — withdraw ONLY the slot bindings. Dependents see the loss at
+	// once and begin their own unloading. Every other effect this piece
+	// registered (a store it opened, a listener it bound) is still live.
 	if scope != nil {
-		scope.close() // bindings withdraw here, notifying dependents
+		scope.withdraw()
 	}
+	// Step 2 — wait for every dependent to finish unloading, while those
+	// other effects are still in place to serve the teardown they read.
 	ps.plate.drain(ps, provided) // ctx-ok: drain is a teardown barrier, never a request ctx
-
+	// Step 3 — now undo everything else, newest first, then the piece's own.
+	if scope != nil {
+		scope.close()
+	}
 	if own != nil {
 		own()
 	}
 
 	ps.mu.Lock()
 	ps.committed = nil
-	if ps.retired {
-		ps.state = Sleeping
-	} else if ps.target.satisfied() {
-		ps.state = Loading // needs came back while unloading: chain
-		ps.inflight = true
-		ps.mu.Unlock()
-		ps.signal()
-		go ps.load()
-		return
-	} else {
-		ps.state = Sleeping
-	}
+	// Land as Sleeping; if needs came back while unloading, landed() sees a
+	// target that differs from what this transition was for and chains a
+	// load. Either way there is no gap with inflight false.
+	ps.state = Sleeping
 	ps.mu.Unlock()
-	if ps.landed() {
-		ps.schedule()
-	}
+	ps.landed()
 }
 
 // retire marks the piece removed from the plate so no new transition
@@ -257,15 +278,6 @@ func (ps *PieceState) retire() {
 	ps.retired = true
 	ps.mu.Unlock()
 	ps.schedule()
-}
-
-// signal wakes waiters without marking a landing.
-func (ps *PieceState) signal() {
-	ps.mu.Lock()
-	ch := ps.settled
-	ps.settled = make(chan struct{})
-	ps.mu.Unlock()
-	close(ch)
 }
 
 // Wait blocks until the piece is Active or Failed, or ctx ends. A piece

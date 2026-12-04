@@ -47,6 +47,15 @@ func (p *Registry) Needs() []compose.Binding { return nil }
 // registry on the slot. Every error path undoes what it already did, so a
 // failed On leaves nothing behind.
 func (p *Registry) On(ctx context.Context, _ compose.View, s *compose.Scope) (func(), error) {
+	// Validate configuration before touching the filesystem or fsnotify:
+	// a misconfigured piece must not spin up a watcher only to close it.
+	if p.Slot == nil {
+		return nil, fmt.Errorf("registrypiece: no slot configured")
+	}
+	if !s.Alive() {
+		return nil, compose.ErrScopeClosed
+	}
+
 	reg := registry.New()
 	if _, errs := reg.LoadAll(p.Dirs); len(errs) > 0 && p.Log != nil {
 		for _, e := range errs {
@@ -57,11 +66,6 @@ func (p *Registry) On(ctx context.Context, _ compose.View, s *compose.Scope) (fu
 	w, err := reg.Watch(ctx, p.Dirs)
 	if err != nil {
 		return nil, fmt.Errorf("registrypiece: watch: %w", err)
-	}
-
-	if p.Slot == nil {
-		w.Close()
-		return nil, fmt.Errorf("registrypiece: no slot configured")
 	}
 	if _, err := p.Slot.Provide(s, reg); err != nil {
 		w.Close()

@@ -62,7 +62,12 @@ reviewer-only rules than that is aspiration).
    and goroutine-worker tops. **[gate]** (literal Background/TODO grep;
    every surviving site carries an inline `// ctx-ok: <ledger-id>` marker
    naming its owning follow-up — currently F-15 chat+adapter emits, F-19
-   embedding worker, F-23 detach, plus the eval-harness root; the
+   embedding worker, F-23 detach, the eval-harness root, and the two
+   composition-runtime worker-tops (the per-piece load ctx in
+   `internal/compose/piece.go`, which IS the piece's lifetime and is
+   cancelled at unload; and the drain barrier in `reconcile.go`, which
+   must not be cancellable by a request ctx or a provider could tear down
+   under a live consumer — composition-runtime D4/D5); the
    `alaya/internal/ladybug/` directory is exempt wholesale pending F-17)
    **+[reviewer]** (signature shape — "new I/O function takes ctx first" —
    is not mechanically checkable)

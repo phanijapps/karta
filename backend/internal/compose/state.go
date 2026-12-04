@@ -78,17 +78,20 @@ type Piece interface {
 }
 
 // View is a piece's committed read of the world: the bindings it activated
-// against, stable for its whole life. Get is typed by the slot's own type
-// parameter, so a piece never type-asserts.
+// against, frozen at activation and stable for its whole life — teardown
+// included, which is the moment it matters most. Use the typed Value[T]
+// helper to read a slot's value; a piece never type-asserts.
 type View interface {
-	// Get returns the value bound to s at activation and its provider.
+	// Get returns the provider identity bound to s at activation.
 	// ok is false only for a slot that is not in the piece's Needs.
 	Get(s Binding) (uid ProviderID, ok bool)
 }
 
-// committedBinding is one slot's resolved provider in a piece's view.
+// committedBinding is one slot's resolved provider in a piece's view:
+// its identity and the value frozen at activation.
 type committedBinding struct {
-	uid ProviderID
+	uid   ProviderID
+	value any
 }
 
 // PieceState is the plate's record of one mounted piece: lifecycle, scope,
@@ -137,7 +140,10 @@ func (p *Plate) Mount(spec Piece) *PieceState {
 }
 
 // Unmount removes a piece from the plate, unloading it first if active.
-// Blocks until the piece has fully unloaded, or ctx ends.
+// Blocks until the piece has fully torn down — its effects undone, its
+// ctx cancelled, its own() run — not merely until no transition is in
+// flight: a retired piece whose load landed Active has its unload chained
+// from landed(), and "idle" alone could return before that chain ran.
 func (p *Plate) Unmount(ctx context.Context, name string) error {
 	p.mu.Lock()
 	ps, ok := p.pieces[name]
@@ -149,7 +155,29 @@ func (p *Plate) Unmount(ctx context.Context, name string) error {
 		return nil
 	}
 	ps.retire()
-	return ps.WaitIdle(ctx)
+	return ps.WaitTornDown(ctx)
+}
+
+// WaitTornDown blocks until the piece is retired and no longer Active or
+// Loading — i.e. nothing of it is left live — or ctx ends.
+func (ps *PieceState) WaitTornDown(ctx context.Context) error {
+	for {
+		ps.mu.Lock()
+		retired, st, ch := ps.retired, ps.state, ps.settled
+		ps.mu.Unlock()
+		if retired && st != Active && st != Loading && st != Unloading {
+			return nil
+		}
+		if !retired {
+			// Not an unmount target; idle is the only meaningful wait.
+			return ps.WaitIdle(ctx)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-ch:
+		}
+	}
 }
 
 // declares reports whether the piece waits on slot b.
@@ -191,6 +219,10 @@ func (v *pieceView) Get(b Binding) (ProviderID, bool) {
 
 // Value reads slot s's current value, for a piece that holds it in view.
 // The generic keeps the piece's read typed.
+// Value reads slot s through the committed view: the value frozen at
+// activation and the provider that supplied it. It never consults the
+// live slot, so a provider that withdrew mid-teardown cannot make the
+// piece's own teardown read a replacement it never activated against.
 func Value[T any](v View, s *Slot[T]) (T, ProviderID, bool) {
 	pv, ok := v.(*pieceView)
 	if !ok {
@@ -202,13 +234,10 @@ func Value[T any](v View, s *Slot[T]) (T, ProviderID, bool) {
 		var zero T
 		return zero, 0, false
 	}
-	val, uid, live := s.Get()
-	if uid != c.uid {
-		// The provider changed after activation; the committed Binding is
-		// gone, which the lifecycle will act on. Report not-ok rather than
-		// hand the piece a value it never activated against.
+	val, ok := c.value.(T)
+	if !ok {
 		var zero T
 		return zero, 0, false
 	}
-	return val, uid, live
+	return val, c.uid, true
 }

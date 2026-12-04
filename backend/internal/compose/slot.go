@@ -24,6 +24,11 @@ type ProviderID uint64
 // are left untouched.
 var ErrSlotTaken = errors.New("compose: slot already provided")
 
+// ErrScopeClosed is returned when a provision is attempted on a scope that
+// has begun closing. The piece that owns it is unloading and must not
+// install anything new; reporting it beats a silent no-op binding.
+var ErrScopeClosed = errors.New("compose: scope is closed")
+
 // Slot is a typed socket holding at most one Binding at a time. Create
 // slots through NewSlot so consumers can declare them and the plate can
 // notify those consumers when the Binding changes.
@@ -39,9 +44,9 @@ type Slot[T any] struct {
 // function rather than a method because Go methods cannot have their own
 // type parameters. The name is for diagnostics and the plate's reports.
 func NewSlot[T any](p *Plate, name string) *Slot[T] {
-	s := &Slot[T]{plate: p, label: name}
-	p.addSlot(s)
-	return s
+	// The slot needs the plate only to notify consumers; it is not
+	// registered in a plate-wide list (pieces reference it in Needs).
+	return &Slot[T]{plate: p, label: name}
 }
 
 // Provide binds v to the slot under a fresh provider id, registered on
@@ -50,8 +55,13 @@ func NewSlot[T any](p *Plate, name string) *Slot[T] {
 // nothing — when the slot is already bound. Both providing and withdrawing
 // notify the consumers that declare this slot.
 func (s *Slot[T]) Provide(scope *Scope, v T) (Disposer, error) {
+	if !scope.live.Load() {
+		return nil, ErrScopeClosed
+	}
 	var taken bool
-	d := scope.Effect(func() (undo, after func()) {
+	// do receives the accumulator entry and returns (undo, after); after
+	// receives the same entry so the provision can be paired with it.
+	entry, d := scope.effect(func(e *undoEntry) (func(), func(*undoEntry)) {
 		// Runs under the plate lock: the check and the bind are atomic.
 		s.mu.Lock()
 		if s.uid != 0 {
@@ -63,15 +73,22 @@ func (s *Slot[T]) Provide(scope *Scope, v T) (Disposer, error) {
 		s.uid = ProviderID(s.plate.nextUID)
 		s.value = v
 		s.mu.Unlock()
-		scope.binds(s)
-		return func() {
+		undo := func() {
 			s.mu.Lock()
 			var zero T
 			s.value, s.uid = zero, 0
 			s.mu.Unlock()
 			s.plate.notifySlot(s)
-		}, func() { s.plate.notifySlot(s) }
+		}
+		after := func(e *undoEntry) {
+			// Pair the provision with its accumulator entry: withdraw runs
+			// this undo first, before any other effect the scope registered.
+			scope.binds(s, e)
+			s.plate.notifySlot(s)
+		}
+		return undo, after
 	})
+	_ = entry
 	if taken {
 		return nil, ErrSlotTaken
 	}
@@ -91,6 +108,24 @@ func (s *Slot[T]) uidOf() ProviderID {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.uid
+}
+
+// snapshottable is implemented by Slot[T]: the plate uses it at
+// activation to freeze the value a consumer activated against, under the
+// slot's own lock, so the consumer can read that value through its
+// committed view for its whole life — teardown included.
+type snapshottable interface {
+	snapshot() any
+}
+
+// snapshot returns the current value boxed, or nil when unbound.
+func (s *Slot[T]) snapshot() any {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.uid == 0 {
+		return nil
+	}
+	return s.value
 }
 
 // Binding is the type-erased view the plate keeps of every declared slot,

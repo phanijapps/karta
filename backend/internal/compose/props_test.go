@@ -77,9 +77,9 @@ func TestCommittedViewStableDuringTeardown(t *testing.T) {
 	p := New()
 	svc := NewSlot[int](p, "svc")
 
-	var sawAtTeardown atomic.Int64
+	var sawAtTeardown, sawValueAtTeardown atomic.Int64
 	var teardownStarted = make(chan struct{})
-	c := &committedConsumer{slot: svc, teardownStarted: teardownStarted, release: make(chan struct{}), saw: &sawAtTeardown}
+	c := &committedConsumer{slot: svc, teardownStarted: teardownStarted, release: make(chan struct{}), saw: &sawAtTeardown, sawValue: &sawValueAtTeardown}
 	p.Mount(c)
 
 	d1, _ := svc.Provide(p.root, 1)
@@ -102,6 +102,9 @@ func TestCommittedViewStableDuringTeardown(t *testing.T) {
 	if got := sawAtTeardown.Load(); got != 1 {
 		t.Fatalf("teardown read provider %d through the committed view; a committed view is frozen at activation and must report the activated-against provider (1), never the replacement (2)", got)
 	}
+	if got := sawValueAtTeardown.Load(); got != 1 {
+		t.Fatalf("teardown read value %d through the committed view; it must read the frozen activated-against value (1), not the replacement's (2) nor not-ok", got)
+	}
 	if c.activatedWith.Load() != 2 {
 		t.Fatalf("re-activated against provider %d, want 2", c.activatedWith.Load())
 	}
@@ -112,9 +115,10 @@ type committedConsumer struct {
 	slot            *Slot[int]
 	teardownStarted chan struct{}
 	release         chan struct{}
-	saw             *atomic.Int64
-	activatedWith   atomic.Int64 // the provider uid the latest On saw
-	first           sync.Once    // only the first teardown blocks and reports
+	saw             *atomic.Int64 // the uid read through the view at teardown
+	sawValue        *atomic.Int64 // the VALUE read through the view at teardown
+	activatedWith   atomic.Int64  // the provider uid the latest On saw
+	first           sync.Once     // only the first teardown blocks and reports
 }
 
 func (c *committedConsumer) Name() string     { return "committed" }
@@ -130,13 +134,19 @@ func (c *committedConsumer) On(ctx context.Context, v View, s *Scope) (func(), e
 			<-c.release
 			// Read through the committed view DURING teardown. A committed
 			// view is frozen at activation: it reports the provider this
-			// activation ran against (1), never the replacement (2) that
-			// landed mid-flight. That stability is the property.
+			// activation ran against (1) and the VALUE it bound (1), never
+			// the replacement (2) that landed mid-flight — even though the
+			// live slot now holds 2. That stability is the property.
 			uid, ok := v.Get(c.slot)
 			if !ok {
 				c.saw.Store(-1)
 			} else {
 				c.saw.Store(int64(uid))
+			}
+			if val, _, ok := Value(v, c.slot); ok {
+				c.sawValue.Store(int64(val))
+			} else {
+				c.sawValue.Store(-1)
 			}
 		})
 	}, nil

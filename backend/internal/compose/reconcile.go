@@ -54,9 +54,8 @@ func (p *Plate) Reconcile(ctx context.Context, want []Entry) error {
 			continue
 		}
 		if e.Piece.Name() != e.ID {
-			// The piece's name is its identity on the plate; an entry whose
-			// ID disagrees is a caller bug we refuse silently in release
-			// builds and loudly in tests via TestEntryIDMustMatchName.
+			// The piece's name is its identity on the plate. An entry whose
+			// ID disagrees is a caller bug; skip it (TestEntryIDMustMatchName).
 			continue
 		}
 		if _, ok := mounted[e.ID]; ok {
@@ -65,13 +64,12 @@ func (p *Plate) Reconcile(ctx context.Context, want []Entry) error {
 		pending = append(pending, p.Mount(e.Piece))
 	}
 
-	for n, ps := range mounted {
+	for n := range mounted {
 		e, ok := wantByID[n]
 		if !ok || e.Disabled {
 			if err := p.Unmount(ctx, n); err != nil {
 				return err
 			}
-			_ = ps
 		}
 	}
 

@@ -15,9 +15,8 @@ import "sync"
 // Plate is the socket plate. Create one with New.
 type Plate struct {
 	mu      sync.Mutex
-	root    *Scope    // outlives every piece; for wiring and tests
-	nextUID uint64    // provider ids, never reused
-	slots   []Binding // every declared slot, type-erased
+	root    *Scope // outlives every piece; for wiring and tests
+	nextUID uint64 // provider ids, never reused
 	pieces  map[string]*PieceState
 }
 
@@ -26,13 +25,6 @@ func New() *Plate {
 	p := &Plate{pieces: map[string]*PieceState{}}
 	p.root = p.Scope()
 	return p
-}
-
-// addSlot records a declared slot.
-func (p *Plate) addSlot(b Binding) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.slots = append(p.slots, b)
 }
 
 // notifySlot re-evaluates every piece that declares s against the new

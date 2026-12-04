@@ -42,6 +42,10 @@ The tree has two zones (the `add-chitta` change made this explicit — archived 
   adapter stays at `internal/engine/eino`.
 
 ```
+compose                   (the socket plate — stdlib ONLY, like domain; purity_test.go enforces it.
+                            Nothing in it knows about Karta. pieces/* and cmd/zbotd import it; never the reverse)
+pieces/<name>             (a capability's compose jacket: imports compose + the ONE package it wraps —
+                            never another piece, never cmd/zbotd. If it needs a third import, it is two pieces)
 domain                    (pure types & interfaces ONLY — zero internal imports)
   → config, registry, eventbus, uiprefs (a leaf: stdlib + yaml only; imported by
     server alone — go-rules 5.5a)
@@ -52,7 +56,8 @@ apiclient                (generated leaf: stdlib + oapi-codegen/runtime — the 
 plugin zone (outside internal/):
 alaya → domain, config, eventbus, tools  (kernel never imports alaya)
 distiller → domain, alaya (public surface) + kernel seams via cmd adapters
-cmd/zbotd → server + plugins             (composition root — the ONE process that owns ~/.zbot)
+cmd/zbotd → server + plugins + pieces    (composition root — the ONE process that owns ~/.zbot;
+                                            mount.go is the mount list: the one front door that mounts pieces)
 cmd/<client> → internal/apiclient only   (rule 5.5b: the CLI, adapters, tests included)
 
 Zone rule extension (the `chitta-distillation` change, archived): a plugin-zone composition

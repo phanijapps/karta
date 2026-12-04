@@ -77,6 +77,7 @@ type fake struct {
 	needs []Binding
 	fail  error
 	block <-chan struct{}
+	rec   func(string) // optional: records its undo for ordering tests
 
 	on, off atomic.Int32
 }
@@ -95,7 +96,12 @@ func (f *fake) On(ctx context.Context, v View, s *Scope) (func(), error) {
 	if f.fail != nil {
 		return nil, f.fail
 	}
-	return func() { f.off.Add(1) }, nil
+	return func() {
+		f.off.Add(1)
+		if f.rec != nil {
+			f.rec(f.name + "-off")
+		}
+	}, nil
 }
 
 func waitState(t *testing.T, ps *PieceState, want State) {
@@ -229,33 +235,44 @@ func TestInertiaMidTransitionChangeQueues(t *testing.T) {
 	}
 }
 
-// TestDrainBeforeWithdraw: a provider's remaining undo does not run until
-// its consumer has finished unloading.
+// TestDrainBeforeWithdraw: a provider's bindings withdraw FIRST, its
+// dependents finish unloading, and ONLY THEN does any other undo run —
+// both its other scope effects and its own(). The reviewer's P1: the old
+// test only observed own(), so it could not see a scope effect (e.g.
+// "close the store") racing ahead of the drain.
 func TestDrainBeforeWithdraw(t *testing.T) {
 	p := New()
 	svc := NewSlot[int](p, "svc")
 
-	consumer := &fake{name: "consumer", needs: []Binding{svc}}
+	var events []string
+	var mu sync.Mutex
+	rec := func(e string) {
+		mu.Lock()
+		defer mu.Unlock()
+		events = append(events, e)
+	}
+	consumer := &fake{name: "consumer", needs: []Binding{svc}, rec: rec}
 	p.Mount(consumer)
-
-	var providerUndoRan, consumerOffAtProviderUndo atomic.Bool
-	provider := &providerPiece{name: "provider", slot: svc, afterProvide: func() func() {
-		return func() {
-			providerUndoRan.Store(true)
-			consumerOffAtProviderUndo.Store(consumer.off.Load() > 0)
-		}
-	}}
+	provider := &providerPiece{
+		name: "provider", slot: svc,
+		extraEffect: func(s *Scope) {
+			s.Effect(func() (func(), func()) { return func() { rec("scope-effect-undo") }, nil })
+		},
+		afterProvide: func() func() { return func() { rec("own-undo") } },
+	}
 	p.Mount(provider)
 	waitState(t, p.pieces["consumer"], Active)
 
 	if err := p.Unmount(context.Background(), "provider"); err != nil {
 		t.Fatalf("unmount provider: %v", err)
 	}
-	if !providerUndoRan.Load() {
-		t.Fatal("provider undo never ran")
-	}
-	if !consumerOffAtProviderUndo.Load() {
-		t.Fatal("provider's undo ran before its consumer finished unloading — drain violated")
+	waitState(t, p.pieces["consumer"], Sleeping)
+
+	mu.Lock()
+	defer mu.Unlock()
+	want := []string{"consumer-off", "scope-effect-undo", "own-undo"}
+	if !reflect.DeepEqual(events, want) {
+		t.Fatalf("teardown order %v, want %v (bindings → drain → other effects → own)", events, want)
 	}
 }
 
@@ -263,15 +280,18 @@ func TestDrainBeforeWithdraw(t *testing.T) {
 type providerPiece struct {
 	name         string
 	slot         *Slot[int]
-	afterProvide func() func()
+	afterProvide func() func()  // the piece's own undo
+	extraEffect  func(s *Scope) // an additional scope effect, for ordering tests
 }
 
 func (pp *providerPiece) Name() string     { return pp.name }
 func (pp *providerPiece) Needs() []Binding { return nil }
 func (pp *providerPiece) On(ctx context.Context, v View, s *Scope) (func(), error) {
-	_, err := pp.slot.Provide(s, 42)
-	if err != nil {
+	if _, err := pp.slot.Provide(s, 42); err != nil {
 		return nil, err
+	}
+	if pp.extraEffect != nil {
+		pp.extraEffect(s)
 	}
 	return pp.afterProvide(), nil
 }
@@ -380,14 +400,19 @@ func TestMountIsIdempotent(t *testing.T) {
 	}
 }
 
-// TestUnmountWhileLoading: unmount during On waits for it to land and
-// never leaves the piece active.
+// TestUnmountWhileLoading: unmount during On waits for it to land, then
+// runs the REAL unload — the piece's scope effects are undone, its ctx is
+// cancelled and its own() runs. The reviewer's P1: the old test used an
+// effect-less fake and asserted only "Sleeping", blessing a leak where a
+// retired piece that landed Active was parked with its effects still live.
 func TestUnmountWhileLoading(t *testing.T) {
 	p := New()
 	release := make(chan struct{})
-	f := &fake{name: "slow", block: release}
-	ps := p.Mount(f)
-	waitState(t, ps, Loading)
+	var scopeUndone, ownRan, ctxWasCancelled atomic.Bool
+	f := &recordingPiece{name: "slow", block: release, ctxWasCancelled: &ctxWasCancelled, scopeUndone: &scopeUndone, ownRan: &ownRan}
+	p.Mount(f)
+	waitState(t, p.pieces["slow"], Loading)
+
 	var wg sync.WaitGroup
 	wg.Add(1)
 	go func() {
@@ -397,9 +422,48 @@ func TestUnmountWhileLoading(t *testing.T) {
 	time.Sleep(10 * time.Millisecond)
 	close(release)
 	wg.Wait()
-	if ps.State() != Sleeping {
-		t.Fatalf("state after unmount-while-loading: %s", ps.State())
+
+	if ps := p.pieces["slow"]; ps != nil {
+		// Unmount removes it from the plate; its state object must report
+		// Sleeping with nothing left to undo.
+		if ps.State() != Sleeping {
+			t.Fatalf("state after unmount-while-loading: %s", ps.State())
+		}
 	}
+	if !ctxWasCancelled.Load() {
+		t.Fatal("piece's ctx was never cancelled after unmount-while-loading")
+	}
+	if !scopeUndone.Load() || !ownRan.Load() {
+		t.Fatalf("leak: scopeUndone=%v ownRan=%v — the landed-Active piece was not unloaded", scopeUndone.Load(), ownRan.Load())
+	}
+}
+
+// recordingPiece registers one scope effect and an own undo, both
+// observable, and reports ctx cancellation.
+type recordingPiece struct {
+	name            string
+	block           <-chan struct{}
+	ctxWasCancelled *atomic.Bool // set by own() from ctx.Err(): a synchronous observation
+	scopeUndone     *atomic.Bool
+	ownRan          *atomic.Bool
+}
+
+func (r *recordingPiece) Name() string     { return r.name }
+func (r *recordingPiece) Needs() []Binding { return nil }
+func (r *recordingPiece) On(ctx context.Context, v View, s *Scope) (func(), error) {
+	scopeUndone, ownRan := r.scopeUndone, r.ownRan
+	s.Effect(func() (func(), func()) { return func() { scopeUndone.Store(true) }, nil })
+	select {
+	case <-r.block:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	return func() {
+		// own() runs after cancel(): ctx.Err() is observable right here,
+		// with no goroutine hand-off to race with the test's assertion.
+		r.ctxWasCancelled.Store(ctx.Err() != nil)
+		ownRan.Store(true)
+	}, nil
 }
 
 // livePieces2 exposes the name→state map for tests.

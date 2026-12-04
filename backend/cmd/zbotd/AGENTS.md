@@ -9,10 +9,16 @@ is an explicit operator choice that adapts the request guard, see
 internal/server/guard.go) with graceful SIGINT/SIGTERM shutdown. Provider
 changes: managed files under `config/providers/` (create/edit/delete,
 watched) apply immediately; `config.yaml` provider entries apply on
-restart. Control-plane registry: loads config/{prompts,skills,hooks,mcps} and ~/.zbot/agents once at startup and hot-reloads on external edits
-(`registry.Watch`); Settings MCP/skill management mutates through the
-registry's write paths, and the MCP connection probe is wired to
-`mcpclient.GoSDKProber`. `version` is stamped via `-ldflags "-X main.version=..."`.
+restart. Control-plane registry is a compose piece mounted through `mount.go` (the
+mount list — the daemon's one front door): `pieces/registrypiece` loads
+config/{prompts,skills,hooks,mcps} and ~/.zbot/agents, starts the
+hot-reload watcher, and publishes the live registry on a typed slot;
+`main.go` reads it through that slot and every downstream consumer is
+unchanged. Shutdown unmounts in reverse order (the watcher closes there).
+Settings MCP/skill management mutates through the registry's write paths,
+and the MCP connection probe is wired to `mcpclient.GoSDKProber`.
+Further capabilities become pieces under `internal/pieces/` and get one
+line in `mount.go`; see `openspec/changes/add-composition-runtime`. `version` is stamped via `-ldflags "-X main.version=..."`.
 
 ## `--setup` (setup.go)
 
