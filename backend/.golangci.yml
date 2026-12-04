@@ -40,6 +40,11 @@ linters:
       # primary result (bodies, rows, files, dirs, embedders, sessions).
       - linters: [errcheck]
         source: '\.Close\(|os\.Remove(All)?\(|RemoveAll\(|filepath\.(Glob|WalkDir)|removeProviderFile|\.Add\('
+      # compose drain barrier: the dependent's WaitIdle runs on a
+      # context.Background teardown ctx that cannot fire, so the only
+      # error path is unreachable (composition-runtime D4 drain rule).
+      - linters: [errcheck]
+        source: 'ps\.WaitIdle\(context\.Background\(\)\)'
       # json Marshal/Unmarshal/Encode of internally-built shapes (cannot
       # fail in practice; unknown tool args surface as tool errors instead)
       # and SSE writes to a possibly-dying connection.
