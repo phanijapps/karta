@@ -87,16 +87,18 @@ func TestHistoricalNativeFetchRemainsAvailableAsContext(t *testing.T) {
 	}
 }
 
-func TestHistoricalNativeFetchRejectsNoStoreAndFutureTime(t *testing.T) {
+func TestHistoricalNativeFetchRejectsFutureTimeOnly(t *testing.T) {
 	now := time.Now().UTC()
 	ref := NativeFetchHistoryReference{FetchedAt: now.Add(-time.Hour).Format(time.RFC3339Nano), Reusable: true}
 	if !nativeFetchHistoricalAllowed(ref, now) {
 		t.Fatal("old authorized context rejected")
 	}
+	// Reuse eligibility is a review/retry freshness concern, not history admission.
 	ref.Reusable = false
-	if nativeFetchHistoricalAllowed(ref, now) {
-		t.Fatal("non-reusable source accepted")
+	if !nativeFetchHistoricalAllowed(ref, now) {
+		t.Fatal("non-reusable source rejected as history")
 	}
+	ref.Reusable = true
 	ref.Reusable = true
 	ref.FetchedAt = now.Add(time.Second).Format(time.RFC3339Nano)
 	if nativeFetchHistoricalAllowed(ref, now) {

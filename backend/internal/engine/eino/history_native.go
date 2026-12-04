@@ -120,12 +120,13 @@ func (p *historyPolicy) captureNative(rows []store.Message, snapshot store.Exact
 		}
 		p.addOriginNames(actor, names)
 	}
+	// Reuse eligibility (response directives) gates review and retry, where
+	// source text is re-served as fresh evidence. A continuation shows the
+	// session its own recorded history, labelled historical and unverified,
+	// and never fetches again; it is not an HTTP-cache reuse.
 	for _, ref := range snapshot.NativeSources {
 		if ref.Seq >= start {
 			continue
-		}
-		if !ref.Reusable {
-			return fmt.Errorf("earlier native source does not permit reuse; review the saved work and start a new session")
 		}
 		if err := rememberTime(ref.FetchedAt); err != nil {
 			return err
@@ -143,9 +144,6 @@ func (p *historyPolicy) captureNative(rows []store.Message, snapshot store.Exact
 		ref := item.Reference
 		if ref.Seq >= start {
 			continue
-		}
-		if !ref.Reusable {
-			return fmt.Errorf("earlier delegated source does not permit reuse; review the saved work and start a new session")
 		}
 		if err := rememberTime(ref.FetchedAt); err != nil {
 			return err

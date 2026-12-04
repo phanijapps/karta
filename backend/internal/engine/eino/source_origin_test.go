@@ -385,6 +385,7 @@ func TestHistoricalNoStoreSourceIsNotReplayed(t *testing.T) {
 			t.Cleanup(server.Close)
 			gen := &scriptedGen{routingGenerator: routingGenerator{scripts: map[string][]fakeGenStep{
 				"research goal": {{toolCall: "karta_fetch_url", args: `{"url":"` + server.URL + `"}`}, {content: "first done"}, {content: "unexpected"}},
+				"continue":      {{content: "follow-up done"}},
 			}}}
 			a := newADKDelegating(t, gen, agentSnap)
 			if err := a.SetLoop(loop); err != nil {
@@ -393,17 +394,23 @@ func TestHistoricalNoStoreSourceIsNotReplayed(t *testing.T) {
 			budget := domain.GoalExecutionBudget{RetrievalTimeoutMS: 1000, RetrievalAttemptsPerHost: 2}
 			sid := "no-store-history-" + loop
 			first := drainEvents(t, mustRun(t, a, domain.GoalRequest{SessionID: sid, Goal: "research goal", Model: "prov/m1", Budget: budget}))
-			before := gen.callCount()
+			// A follow-up is the ordinary use of a finished research session. A
+			// no-store source is never fetched again; it stays in the history the
+			// model is shown, labelled historical and unverified.
 			second := drainEvents(t, mustRun(t, a, domain.GoalRequest{SessionID: sid, Goal: "continue", Model: "prov/m1", Budget: budget}))
-			if !completed(first) || gen.callCount() != before || requests.Load() != 1 {
-				t.Fatalf("non-reusable source replayed or fetched again: calls=%d requests=%d first=%+v second=%+v", gen.callCount(), requests.Load(), first, second)
+			if !completed(first) || !completed(second) || requests.Load() != 1 {
+				t.Fatalf("non-reusable source fetched again or follow-up refused: requests=%d first=%+v second=%+v", requests.Load(), first, second)
 			}
-			found := false
-			for _, event := range second {
-				found = found || strings.Contains(event.Text, "does not permit reuse")
+			gen.mu.Lock()
+			last := gen.calls[len(gen.calls)-1]
+			gen.mu.Unlock()
+			var input strings.Builder
+			for _, message := range last {
+				input.WriteString(message.Content)
+				input.WriteByte('\n')
 			}
-			if !found {
-				t.Fatalf("missing source policy explanation: %+v", second)
+			if !strings.Contains(input.String(), "historical and unverified") || !strings.Contains(input.String(), "private source") {
+				t.Fatalf("follow-up must carry the labelled history: %q", input.String())
 			}
 		})
 	}

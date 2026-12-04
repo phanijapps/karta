@@ -100,7 +100,11 @@ func validateNativeFetchCoverage(ctx context.Context, conn *sql.Conn, root domai
 	return ctx.Err()
 }
 
+// nativeFetchHistoricalAllowed sanity-checks a prior-attempt source's recorded
+// time for history admission. Reuse eligibility (response directives) is a
+// freshness concern for review and retry (FreshSource), not for showing a
+// session its own recorded history.
 func nativeFetchHistoricalAllowed(ref NativeFetchHistoryReference, now time.Time) bool {
 	fetched, err := time.Parse(time.RFC3339Nano, ref.FetchedAt)
-	return err == nil && ref.Reusable && !fetched.IsZero() && !fetched.After(now)
+	return err == nil && !fetched.IsZero() && !fetched.After(now)
 }
