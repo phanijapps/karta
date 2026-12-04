@@ -101,13 +101,6 @@ func mountWith(t *testing.T, dirs registry.Dirs, w Watcher) (*compose.Plate, *co
 	return p, slot, ps
 }
 
-func mountNoCleanup(t *testing.T, dirs registry.Dirs) (*compose.Plate, *compose.Slot[*registry.Registry], *compose.PieceState) {
-	t.Helper()
-	p := compose.New()
-	slot := compose.NewSlot[*registry.Registry](p, "registry")
-	ps := p.Mount(&Registry{Dirs: dirs, Slot: slot})
-	return p, slot, ps
-}
 
 func waitActive(t *testing.T, ps *compose.PieceState) {
 	t.Helper()
