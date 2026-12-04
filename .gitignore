@@ -40,3 +40,6 @@ backend/tmp/
 
 # compiled test binaries (go test -c)
 backend/*.test
+
+# archify generated receipts (the .html + candidate.json are source)
+.archify/**/*.json
