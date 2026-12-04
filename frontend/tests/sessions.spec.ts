@@ -627,11 +627,13 @@ test('a live research run shows its latest thinking in the thread; the analysis 
   // The analysis chip lands mid-run from the TERMINAL event, with its
   // cost in the popover.
   await expect(page.locator('.analysis-chip')).toContainText('nvda-check');
-  await expect(page.locator('details.original-purpose')).toBeVisible();
-  await page.locator('details.original-purpose summary').click();
-  await expect(page.locator('details.original-purpose')).toContainText('The original live question');
   await page.getByRole('button', { name: 'Task analysis details' }).click();
   const popover = page.getByRole('dialog', { name: 'Task Analysis' });
+  // The original purpose is telemetry: it lives in the dialog, never in the
+  // main content area.
+  await expect(popover.getByRole('region', { name: 'Original research purpose' })).toContainText('The original live question');
+  // The label occurs exactly once -- the dialog's heading -- never as a content block.
+  await expect(page.getByText('Original research purpose')).toHaveCount(1);
   await expect(popover).toContainText('1.2k in / 180 out');
   await expect(popover).toContainText('900 ms');
   await expect(popover).toContainText('zai/glm-5.3-flash');
@@ -888,17 +890,27 @@ test('original research purpose remains separate from a bypassed follow-up and c
     }),
   }));
   await page.goto('/research/r-stock');
-  const purpose = page.locator('details.original-purpose');
-  await expect(purpose).toBeVisible();
-  await purpose.locator('summary').click();
+  // Analysis was bypassed, so the dialog opens on run telemetry alone and
+  // shows the original purpose there — never in the main content area.
+  const details = page.getByRole('button', { name: 'Task analysis details' });
+  await expect(details).toBeEnabled();
+  await details.click();
+  const purpose = page.getByRole('dialog', { name: 'Task Analysis' }).getByRole('region', { name: 'Original research purpose' });
   await expect(purpose).toContainText('Compare chips using the original constraints.');
   await expect(purpose).toContainText('Original analysis: chip-comparison');
   await expect(page.getByText('Original purpose reused')).toBeVisible();
+  // The label occurs exactly once -- the dialog's heading -- never as a content block.
+  await expect(page.getByText('Original research purpose')).toHaveCount(1);
   await page.reload();
-  await page.locator('details.original-purpose summary').click();
-  await expect(page.locator('details.original-purpose')).toContainText('Compare chips using the original constraints.');
+  await page.getByRole('button', { name: 'Task analysis details' }).click();
+  await expect(page.getByRole('dialog', { name: 'Task Analysis' }).getByRole('region', { name: 'Original research purpose' })).toContainText('Compare chips using the original constraints.');
   await page.getByRole('navigation', { name: /Workspace navigation/ }).getByText('Cloud Pricing').click();
-  await expect(page.locator('details.original-purpose')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Original research purpose' })).toHaveCount(0);
+  const after = page.getByRole('button', { name: 'Task analysis details' });
+  if (await after.isEnabled()) {
+    await after.click();
+    await expect(page.getByRole('dialog', { name: 'Task Analysis' }).getByRole('region', { name: 'Original research purpose' })).toHaveCount(0);
+  }
 });
 
 test('a pre-clear state response cannot restore a cleared original purpose', async ({ page }) => {

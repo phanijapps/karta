@@ -325,9 +325,13 @@ test('delegation telemetry replays with unknown usage and updates from live even
   await page.getByRole('button', { name: 'Close task analysis' }).click();
   const plan = { execution_id: 'exec-root-r-inr', revision: 1, steps: [{ id: 'research', task: 'Check sources', depends_on: [], acceptance_criteria: ['Cite evidence'], status: 'pending', agent: 'research-agent' }] };
   await send('plan_created', { id: 'plan-1', kind: 'plan_created', execution_id: plan.execution_id, goal_plan: { plan } });
-  const planCard = page.locator('.goal-plan').first();
+  // Plan and provisional progress are telemetry: shown in the Task Analysis
+  // dialog, never in the main content area.
+  await page.getByRole('button', { name: 'Task analysis details' }).click();
+  const planCard = page.getByRole('dialog', { name: 'Task Analysis' });
   await expect(planCard).toContainText('Check sources');
   await expect(planCard).toContainText('Cite evidence');
+  await expect(page.getByText('Goal plan')).toHaveCount(1); // only the dialog's heading, never a content block
   await send('plan_step_started', { id: 'plan-2', kind: 'plan_step_started', execution_id: plan.execution_id,
     goal_plan: { plan: { ...plan, revision: 2, steps: [{ ...plan.steps[0], status: 'running' }] }, step_id: 'research' } });
   await expect(planCard).toContainText('running');
@@ -335,16 +339,16 @@ test('delegation telemetry replays with unknown usage and updates from live even
     findings: [{ execution_id: CHILD_RESEARCH, agent: 'research-agent', summary: 'Early source summary', status: 'provisional' }],
     unresolved: [{ step_id: 'research', criterion: 'Cite evidence', status: 'running' }] };
   await send('goal_progress', { id: 'progress-1', kind: 'goal_progress', execution_id: plan.execution_id, goal_progress: progress });
-  const provisional = page.getByText('Provisional progress');
-  await expect(provisional).toBeVisible();
-  await expect(page.getByText(/Early source summary/)).toBeVisible();
-  await expect(page.getByText('These summaries and requirements are not factually verified.')).toBeVisible();
+  await expect(planCard).toContainText('Provisional progress');
+  await expect(planCard).toContainText(/Early source summary/);
+  await expect(planCard).toContainText('These summaries and requirements are not factually verified.');
+  await expect(page.getByText('Provisional progress')).toHaveCount(1);
   await send('goal_progress', { id: 'progress-2', kind: 'goal_progress', execution_id: plan.execution_id, goal_progress: { ...progress, revision: 3,
     unresolved: [{ step_id: 'research', criterion: 'Cite evidence', status: 'evidence_attached', evidence_refs: ['msg-1'] },
       { step_id: 'research', criterion: 'Resolve discrepancies', status: 'conflicting', evidence_refs: ['msg-1', 'msg-2'] }] } });
-  await expect(page.getByText(/Evidence attached \(1 source reference\)/)).toBeVisible();
-  await expect(page.getByText(/Resolve discrepancies · conflicting/)).toBeVisible();
-  expect((await new AxeBuilder({ page }).include('.goal-plan').analyze()).violations).toEqual([]);
+  await expect(planCard).toContainText(/Evidence attached \(1 source reference\)/);
+  await expect(planCard).toContainText(/Resolve discrepancies · conflicting/);
+  expect((await new AxeBuilder({ page }).include('.analysis-popover').analyze()).violations).toEqual([]);
   await send('__reconnect', {});
   await send('plan_created', { id: 'plan-1', kind: 'plan_created', execution_id: plan.execution_id, goal_plan: { plan } });
   await send('plan_step_started', { id: 'plan-2', kind: 'plan_step_started', execution_id: plan.execution_id,

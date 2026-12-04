@@ -261,6 +261,16 @@
   // The analyst's full decision (hidden intents, solution path, resources,
   // ward reason, explanation) for the popover's detail sections.
   const ia = $derived((sessions.analysis ?? {}) as Partial<IntentAnalysisPayload>);
+  // The goal plan, provisional progress and the original purpose are run
+  // telemetry: they live in the Task Analysis dialog, never in the main
+  // content area.
+  const hasRunTelemetry = $derived(
+    isResearch
+      && (sessions.originalResearchIntent !== undefined
+        || (sessions.goalPlan?.steps.length ?? 0) > 0
+        || (sessions.goalProgress?.findings.length ?? 0) > 0
+        || (sessions.goalProgress?.unresolved.length ?? 0) > 0),
+  );
   $effect(() => {
     if (analysisOpen) void tick().then(() => document.getElementById('analysis-popover')?.focus());
   });
@@ -464,19 +474,6 @@
         {/if}
       </div>
     {/if}
-    {#if isResearch && sessions.originalResearchIntent}
-      <details class="chat-banner original-purpose">
-        <summary>Original research purpose</summary>
-        <p>{sessions.originalResearchIntent.goal}</p>
-        {#if sessions.originalResearchIntent.analysis_availability === 'available'}
-          <p>Original analysis: {sessions.originalResearchIntent.analysis?.primary_intent || 'Available'}</p>
-        {:else if sessions.originalResearchIntent.analysis_availability === 'ambiguous'}
-          <p>Original analysis could not be reliably attributed.</p>
-        {:else}
-          <p>Original analysis is unavailable.</p>
-        {/if}
-      </details>
-    {/if}
     {#if isResearch}
       <!-- Task Analysis: a compact chip + (i) — the analysis popover
            (intent, complexity, budget, approach, ward, skills, dropped,
@@ -507,30 +504,33 @@
             aria-label="Task analysis details"
             aria-expanded={analysisOpen}
             aria-controls="analysis-popover"
-            disabled={!analysisAvailable}
+            disabled={!analysisAvailable && !hasRunTelemetry}
             onclick={() => (analysisOpen = !analysisOpen)}
           ><Info size={14} aria-hidden="true" /></button>
         </span>
       </div>
     {/if}
-    {#if analysisOpen && analysisAvailable}
+    {#if analysisOpen && (analysisAvailable || hasRunTelemetry)}
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
       <div class="analysis-popover-wrap" role="presentation">
         <div id="analysis-popover" class="analysis-popover" role="dialog" aria-label="Task Analysis" tabindex="-1" onkeydown={(e) => { if (e.key === 'Escape') void closeAnalysis(); }}>
           <header class="analysis-head">
             <Microscope size={16} aria-hidden="true" />
             <strong>Task Analysis</strong>
-            {#if (sessions.analysis as Record<string, any>).approach}
-              <span class="badge approach">{(sessions.analysis as Record<string, any>).approach}</span>
-            {/if}
-            {#if (sessions.analysis as Record<string, any>).complexity}
-              <span class="badge complexity" data-complexity={(sessions.analysis as Record<string, any>).complexity}>{(sessions.analysis as Record<string, any>).complexity}</span>
-            {/if}
-            {#if (sessions.analysis as Record<string, any>).ward_action}
-              <span class="badge ward"><FolderOpen size={11} aria-hidden="true" /> {(sessions.analysis as Record<string, any>).ward_name} · {(sessions.analysis as Record<string, any>).ward_action}</span>
+            {#if analysisAvailable}
+              {#if (sessions.analysis as Record<string, any>).approach}
+                <span class="badge approach">{(sessions.analysis as Record<string, any>).approach}</span>
+              {/if}
+              {#if (sessions.analysis as Record<string, any>).complexity}
+                <span class="badge complexity" data-complexity={(sessions.analysis as Record<string, any>).complexity}>{(sessions.analysis as Record<string, any>).complexity}</span>
+              {/if}
+              {#if (sessions.analysis as Record<string, any>).ward_action}
+                <span class="badge ward"><FolderOpen size={11} aria-hidden="true" /> {(sessions.analysis as Record<string, any>).ward_name} · {(sessions.analysis as Record<string, any>).ward_action}</span>
+              {/if}
             {/if}
             <button type="button" class="icon-button pop-close" aria-label="Close task analysis" onclick={() => void closeAnalysis()}><X size={16} /></button>
           </header>
+          {#if analysisAvailable}
           <dl class="analysis-meta">
             {#if (sessions.analysis as Record<string, any>).primary_intent}
               <div><dt>Intent</dt><dd>{(sessions.analysis as Record<string, any>).primary_intent}</dd></div>
@@ -553,6 +553,7 @@
               <div><dt>Window</dt><dd>{fmtTokens((sessions.analysis as Record<string, any>).context_window)}{(sessions.analysis as Record<string, any>).window_source ? ` (${(sessions.analysis as Record<string, any>).window_source})` : ''}{(sessions.analysis as Record<string, any>).trimmed ? ' · packet trimmed to fit' : ''}</dd></div>
             {/if}
           </dl>
+          {/if}
           <!-- The analyst's full decision: what it read into the request,
                how it plans to proceed, and why. -->
           {#if ia.hidden_intents?.length || ia.explanation}
@@ -606,52 +607,63 @@
           {#if ia.ward_reason}
             <p class="muted analysis-note">Ward — {ia.ward_reason}{ia.ward_archetype ? ` (${ia.ward_archetype} archetype)` : ''}</p>
           {/if}
-          {#if (sessions.analysis as Record<string, any>).status === 'failed' && (sessions.analysis as Record<string, any>).reason}
+          {#if analysisAvailable && (sessions.analysis as Record<string, any>).status === 'failed' && (sessions.analysis as Record<string, any>).reason}
             <p class="muted analysis-note">Analysis degraded: {(sessions.analysis as Record<string, any>).reason}</p>
+          {/if}
+          {#if sessions.originalResearchIntent}
+            <section class="analysis-section" aria-label="Original research purpose">
+              <h4>Original research purpose</h4>
+              <p class="analysis-prose">{sessions.originalResearchIntent.goal}</p>
+              {#if sessions.originalResearchIntent.analysis_availability === 'available'}
+                <p class="muted small">Original analysis: {sessions.originalResearchIntent.analysis?.primary_intent || 'Available'}</p>
+              {:else if sessions.originalResearchIntent.analysis_availability === 'ambiguous'}
+                <p class="muted small">Original analysis could not be reliably attributed.</p>
+              {:else}
+                <p class="muted small">Original analysis is unavailable.</p>
+              {/if}
+            </section>
+          {/if}
+          {#if sessions.goalPlan && sessions.goalPlan.steps.length}
+            <section class="analysis-section" aria-label="Goal plan">
+              <h4>Goal plan</h4>
+              <p class="muted small">Steps show work status; evidence is assessed separately.</p>
+              <ol class="analysis-list">
+                {#each sessions.goalPlan.steps as step (step.id)}
+                  <li>
+                    <strong>{step.task}</strong> <span class="muted">{step.status}</span>
+                    {#if step.agent}<span> · {step.agent}</span>{/if}
+                    {#if step.depends_on.length}<p class="muted small">Depends on: {step.depends_on.join(', ')}</p>{/if}
+                    {#if step.acceptance_criteria.length}
+                      <ul>{#each step.acceptance_criteria as criterion}<li>{criterion}</li>{/each}</ul>
+                    {/if}
+                  </li>
+                {/each}
+              </ol>
+            </section>
+          {/if}
+          {#if sessions.goalProgress && (sessions.goalProgress.findings.length || sessions.goalProgress.unresolved.length)}
+            <section class="analysis-section" aria-label="Provisional progress">
+              <h4>Provisional progress</h4>
+              <p class="muted small">These summaries and requirements are not factually verified.</p>
+              {#if sessions.goalProgress.findings.length}
+                <ul class="analysis-list">
+                  {#each sessions.goalProgress.findings as finding}
+                    <li><strong>{finding.agent}</strong> · {finding.status}: {finding.summary}</li>
+                  {/each}
+                </ul>
+              {/if}
+              {#if sessions.goalProgress.unresolved.length}
+                <ul class="analysis-list">
+                  {#each sessions.goalProgress.unresolved as requirement}
+                    <li>{requirement.criterion} · {requirementStatus(requirement.status)}{#if requirement.evidence_refs?.length}{' '}({requirement.evidence_refs.length} source reference{requirement.evidence_refs.length === 1 ? '' : 's'}){/if}</li>
+                  {/each}
+                </ul>
+              {/if}
+              {#if sessions.goalProgress.truncated}<p class="muted small">Some earlier progress is omitted from this view.</p>{/if}
+            </section>
           {/if}
         </div>
       </div>
-    {/if}
-    {#if sessions.goalPlan && sessions.goalPlan.steps.length}
-      <details class="goal-plan" open>
-        <summary>Goal plan</summary>
-        <p>Steps show work status; evidence is assessed separately.</p>
-        <ol>
-          {#each sessions.goalPlan.steps as step (step.id)}
-            <li>
-              <strong>{step.task}</strong> <span class="plan-status">{step.status}</span>
-              {#if step.agent}<span> · {step.agent}</span>{/if}
-              {#if step.depends_on.length}<p>Depends on: {step.depends_on.join(', ')}</p>{/if}
-              {#if step.acceptance_criteria.length}
-                <ul>{#each step.acceptance_criteria as criterion}<li>{criterion}</li>{/each}</ul>
-              {/if}
-            </li>
-          {/each}
-        </ol>
-      </details>
-    {/if}
-    {#if sessions.goalProgress && (sessions.goalProgress.findings.length || sessions.goalProgress.unresolved.length)}
-      <details class="goal-plan" open>
-        <summary>Provisional progress</summary>
-        <p>These summaries and requirements are not factually verified.</p>
-        {#if sessions.goalProgress.findings.length}
-          <h4>Findings</h4>
-          <ul>
-            {#each sessions.goalProgress.findings as finding}
-              <li><strong>{finding.agent}</strong> · {finding.status}: {finding.summary}</li>
-            {/each}
-          </ul>
-        {/if}
-        {#if sessions.goalProgress.unresolved.length}
-          <h4>Requirements to verify</h4>
-          <ul>
-            {#each sessions.goalProgress.unresolved as requirement}
-              <li>{requirement.criterion} · {requirementStatus(requirement.status)}{#if requirement.evidence_refs?.length}{' '}({requirement.evidence_refs.length} source {requirement.evidence_refs.length === 1 ? 'reference' : 'references'}){/if}</li>
-            {/each}
-          </ul>
-        {/if}
-        {#if sessions.goalProgress.truncated}<p>Some earlier progress is omitted from this view.</p>{/if}
-      </details>
     {/if}
     {#if sessions.loading}
       <div class="chat-empty"><Sparkles size={28} strokeWidth={1.2} /><p class="muted">Loading the conversation…</p></div>
@@ -853,12 +865,6 @@
   .chat-region { display: grid; grid-template-rows: 1fr auto; min-height: 0; height: 100%; }
   .chat-region.research { --accent: var(--ds-color-accent); }
   .transcript { overflow-y: auto; padding: 1rem clamp(.75rem, 3vw, 2rem); display: grid; gap: .6rem; align-content: start; }
-  .goal-plan { padding: .65rem .8rem; border: 1px solid var(--ds-color-border); border-radius: .6rem; background: var(--ds-color-surface); font-size: .85rem; overflow-wrap: anywhere; }
-  .goal-plan summary { cursor: pointer; font-weight: 600; }
-  .goal-plan ol { margin: .55rem 0 0; padding-left: 1.4rem; }
-  .goal-plan li { margin: .35rem 0; }
-  .goal-plan p { margin: .2rem 0; color: var(--ds-color-muted); }
-  .plan-status { color: var(--ds-color-muted); }
   .chat-empty { display: grid; gap: .5rem; justify-items: center; align-content: center; min-height: 50%; text-align: center; }
   .chat-empty h3 { margin: 0; }
   .chat-banner { margin: .5rem 1rem; padding: .6rem 1rem; border-radius: 8px; border: 1px solid var(--ds-color-danger); background: var(--ds-color-danger-soft); }
@@ -946,8 +952,6 @@
   .dots { display: inline-flex; gap: 4px; }
   .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--ds-color-muted); }
   .thinking summary { cursor: pointer; display: inline-flex; gap: .35rem; align-items: center; list-style: none; }
-  .original-purpose p { white-space: pre-wrap; overflow-wrap: anywhere; }
-  .original-purpose summary { cursor: pointer; }
 
   /* Task Analysis: compact chip + (i) popover (fed by session state) */
   .analysis-chip-row { display: flex; justify-self: start; max-width: min(48rem, 90%); }
