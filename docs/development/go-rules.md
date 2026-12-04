@@ -115,19 +115,31 @@ reviewer-only rules than that is aspiration).
 
 4.3 The full backend suite has a warm-run wall-clock budget with a machine
    qualifier (measured on this dev box, **without -race** — rule 3.1's race
-   run is unbudgeted: **≤ 32s** per-package sum — the
+   run is unbudgeted: **≤ 44s** per-package sum — the
    ledger of raises lives with the constant in `scripts/backend-gates.sh`:
    20→25 add-chat-streaming, 25→28 add-chat-modes, 28→30
    ward-v2/harden-mcp/add-ward-hosting, 30→32 engine-adk-spine/hook-runner/
-   ui-preferences (the suites that landed after the 30s line put it ~1–3s
+   ui-preferences, 32→44 complete-goal-runtime-followups + delegation triage
+   (2026-12-04: the engine's delegation/handoff/steering/review suites now
+   complete instead of aborting at the handoff barrier; three warm runs 41.6 /
+   39.6 / 37.0s, internal/engine/eino 14–17s flagged and justified; the ledger
+   names the next lever — fixed cost from file-backed test databases — not
+   another raise) (the suites that landed after the 30s line put it ~1–3s
    over the 28.2s baseline on a box with ±1s run variance: 30.9 / 30.1 /
    29.1s in three consecutive warm runs, the first two over the line;
    seven runs that day spanned 29.1–31.1s);
    every raise followed a measurement, and the note names what moved the
    number — a budget attributed to the wrong package hides the real
    drift; packages over 5s are flagged and justified); budgets come from
-   measurement, never aspiration. **[gate]** (`task budget:backend` — runs the suite, parses
-   timings, fails over budget; reports go version + hostname)
+   measurement, never aspiration. The timing run defaults to at most four
+   Go scheduler threads (or fewer on a smaller host), while an explicit
+   positive-integer `GOMAXPROCS` overrides it. On Lab with Go 1.27.4, three warm four-thread
+   runs measured 29.3, 30.3 and 30.0 seconds; an unrestricted interleaved run
+   measured 37.7 seconds. These workloads have different concurrency and
+   are not directly comparable. The separate race suite does not receive this
+   cap, though it can still inherit the caller's environment.
+   **[gate]** (`task budget:backend` — runs the suite, parses timings, fails
+   over budget; reports scheduler setting, Go version and hostname)
    *Why:* the suite is run after every task; a slow suite is a skipped suite.
 
 4.4 Every defect fix lands with a regression test that fails on the pre-fix
