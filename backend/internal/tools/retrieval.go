@@ -9,9 +9,13 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"zbot/backend/internal/domain"
 )
 
 const maxRetrievedBytes = 1 << 20
@@ -41,6 +45,38 @@ func (r *Retrieval) SetSourceIndex(index *SourceIndex) { r.index = index }
 
 // SetGoalContext binds shared reads to the enclosing goal, not one child.
 func (r *Retrieval) SetGoalContext(ctx context.Context) { r.goalContext = ctx }
+
+// sourceReusable reports whether the response's own directives permit the
+// same client to reuse this representation within the short reuse window
+// (domain.SourceReuseTTL). Directives that forbid storage or tie the body to
+// this exchange disqualify it. An explicit max-age or Expires PERMITS reuse
+// for that long, so only a lifetime shorter than the window disqualifies; a
+// redirect does not change the final representation's reusability, and Vary
+// concerns other clients' requests, not this one's.
+func sourceReusable(resp *http.Response) bool {
+	cacheControl := strings.ToLower(resp.Header.Get("Cache-Control"))
+	for _, forbidden := range []string{"no-store", "no-cache"} {
+		if strings.Contains(cacheControl, forbidden) {
+			return false
+		}
+	}
+	if strings.Contains(strings.ToLower(resp.Header.Get("Pragma")), "no-cache") || resp.Header.Get("Set-Cookie") != "" {
+		return false
+	}
+	if m := maxAgePattern.FindStringSubmatch(cacheControl); m != nil {
+		if seconds, err := strconv.Atoi(m[1]); err == nil && time.Duration(seconds)*time.Second < domain.SourceReuseTTL {
+			return false
+		}
+	}
+	if expires := resp.Header.Get("Expires"); expires != "" {
+		if t, err := http.ParseTime(expires); err == nil && time.Until(t) < domain.SourceReuseTTL {
+			return false
+		}
+	}
+	return true
+}
+
+var maxAgePattern = regexp.MustCompile(`\bmax-age="?(\d+)"?`)
 
 // Approve records a successful, post-hook-approved response for later reuse.
 func (r *Retrieval) Approve(rawArgs, content string, fetched time.Time) {
@@ -227,9 +263,7 @@ func (r *Retrieval) read(parent context.Context, u *url.URL) Result {
 		if len(body) > maxRetrievedBytes {
 			return Result{Err: fmt.Errorf("retrieval: source exceeds %d bytes", maxRetrievedBytes)}
 		}
-		cacheControl := strings.ToLower(resp.Header.Get("Cache-Control"))
-		cacheable := redirects == 0 && !strings.Contains(cacheControl, "no-store") && !strings.Contains(cacheControl, "no-cache") && !strings.Contains(cacheControl, "max-age") && resp.Header.Get("Expires") == "" && !strings.Contains(strings.ToLower(resp.Header.Get("Pragma")), "no-cache") && resp.Header.Get("Vary") == "" && resp.Header.Get("Set-Cookie") == ""
-		return Result{Output: fmt.Sprintf("Source: %s\nContent-Type: %s\n\n%s", u.String(), contentType, body), SourceCacheable: cacheable, SourceFetchedAt: time.Now()}
+		return Result{Output: fmt.Sprintf("Source: %s\nContent-Type: %s\n\n%s", u.String(), contentType, body), SourceCacheable: sourceReusable(resp), SourceFetchedAt: time.Now()}
 	}
 	return Result{Err: fmt.Errorf("retrieval: redirect limit reached")}
 }
