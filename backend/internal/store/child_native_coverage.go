@@ -34,7 +34,7 @@ func childNativeExecutionCoverage(ctx context.Context, tx *sql.Tx, sessionID, ro
 			}
 		}
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT CASE WHEN length(CAST(m.id AS BLOB))<=512 THEN m.id ELSE '' END,m.seq FROM messages m JOIN executions e ON e.id=m.execution_id AND e.session_id=m.session_id LEFT JOIN guarded_child_native_fetch_v1 h ON h.message_id=m.id AND h.session_id=m.session_id AND h.execution_id=m.execution_id WHERE m.session_id=? AND m.execution_id!=? AND m.role='tool' AND m.tool_name='karta_fetch_url' AND h.message_id IS NULL AND NOT EXISTS(SELECT 1 FROM retired_session_children_v1 r WHERE r.session_id=m.session_id AND r.execution_id=m.execution_id) ORDER BY m.seq LIMIT 129`, sessionID, rootID)
+	rows, err := tx.QueryContext(ctx, `SELECT CASE WHEN length(CAST(m.id AS BLOB))<=512 THEN m.id ELSE '' END,m.seq,COALESCE(m.content,'') FROM messages m JOIN executions e ON e.id=m.execution_id AND e.session_id=m.session_id LEFT JOIN guarded_child_native_fetch_v1 h ON h.message_id=m.id AND h.session_id=m.session_id AND h.execution_id=m.execution_id WHERE m.session_id=? AND m.execution_id!=? AND m.role='tool' AND m.tool_name='karta_fetch_url' AND h.message_id IS NULL AND NOT EXISTS(SELECT 1 FROM retired_session_children_v1 r WHERE r.session_id=m.session_id AND r.execution_id=m.execution_id) ORDER BY m.seq LIMIT 129`, sessionID, rootID)
 	if err != nil {
 		return out, err
 	}
@@ -43,15 +43,18 @@ func childNativeExecutionCoverage(ctx context.Context, tx *sql.Tx, sessionID, ro
 		seq int64
 	}
 	for rows.Next() {
-		var id string
+		var id, content string
 		var seq int64
-		if err = rows.Scan(&id, &seq); err != nil {
+		if err = rows.Scan(&id, &seq, &content); err != nil {
 			_ = rows.Close()
 			return out, err
 		}
 		if id == "" || seq <= 0 || len(missing) >= 128 {
 			_ = rows.Close()
 			return out, fmt.Errorf("child native history exceeds coverage limits")
+		}
+		if nonSourceNativeFetch(content) {
+			continue
 		}
 		missing = append(missing, struct {
 			id  string

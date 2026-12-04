@@ -31,6 +31,9 @@ func firstUnrecordedNativeFetch(ctx context.Context, db queryer, sessionID, root
 	var first int64
 	checked := 0
 	for _, row := range rows {
+		if nonSourceNativeFetch(row.Content) {
+			continue
+		}
 		if row.Role == "tool" && row.ToolName == "karta_fetch_url" && (row.Seq <= 0 || byID[row.ID] != row.Seq) && (first == 0 || row.Seq < first) {
 			checked++
 			if checked > 128 {

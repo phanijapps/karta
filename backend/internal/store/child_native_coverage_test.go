@@ -61,3 +61,40 @@ func TestChildNativeCoverageDoesNotPromoteOldChild(t *testing.T) {
 		t.Fatalf("old child was treated as guarded: %+v %v", coverage, err)
 	}
 }
+
+// A failed fetch ("error: …") carries no server content: it is never a
+// provenance gap. A real unrecorded projection still is.
+func TestNativeCoverageExemptsFailedFetches(t *testing.T) {
+	t.Parallel()
+	s, root, _, _ := childNativeFetchFixture(t)
+	if _, err := s.db.Exec(`UPDATE messages SET content='error: retrieval: source returned HTTP 403' WHERE id='fetch'`); err != nil {
+		t.Fatal(err)
+	}
+	coverage, err := readChildNativeCoverage(t.Context(), s, root)
+	if err != nil || coverage.FirstUnrecordedSeq != 0 {
+		t.Fatalf("a failed child fetch treated as a source: %+v %v", coverage, err)
+	}
+	snap, err := s.ExactRootSnapshot(t.Context(), "research", root, 100, 4096)
+	if err != nil || snap.ChildNativeCoverage.FirstUnrecordedSeq != 0 {
+		t.Fatalf("snapshot flagged a failed child fetch: %+v %v", snap.ChildNativeCoverage, err)
+	}
+	if _, err = s.db.Exec(`UPDATE messages SET content='Source: https://example.invalid/
+
+real server text' WHERE id='fetch'`); err != nil {
+		t.Fatal(err)
+	}
+	coverage, err = readChildNativeCoverage(t.Context(), s, root)
+	if err != nil || coverage.FirstUnrecordedSeq <= 0 {
+		t.Fatalf("a real unrecorded projection must still be a gap: %+v %v", coverage, err)
+	}
+	// The root-level check keys on the same invariant.
+	refs := []NativeFetchHistoryReference{}
+	rows := []Message{{ID: "f-root", Role: "tool", ToolName: "karta_fetch_url", Seq: 3, Content: "error: retrieval: source returned HTTP 403"}}
+	if first, err := firstUnrecordedNativeFetch(t.Context(), s.db, "research", root, rows, refs); err != nil || first != 0 {
+		t.Fatalf("failed root fetch treated as a source: first=%d %v", first, err)
+	}
+	rows[0].Content = "Source: https://example.invalid/\n\nreal server text"
+	if first, err := firstUnrecordedNativeFetch(t.Context(), s.db, "research", root, rows, refs); err != nil || first != 3 {
+		t.Fatalf("real root fetch must still be a gap: first=%d %v", first, err)
+	}
+}

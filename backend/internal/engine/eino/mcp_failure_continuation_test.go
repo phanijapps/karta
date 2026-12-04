@@ -42,7 +42,7 @@ func TestFailedChildMCPResultDoesNotBlockContinuation(t *testing.T) {
 			}
 			origin := &tools.MCPOrigin{Server: "web", Tool: "search", ExternalName: "mcp_identity_search", Generation: strings.Repeat("a", 64)}
 			gen := &scriptedGen{routingGenerator: routingGenerator{scripts: map[string][]fakeGenStep{
-				"parent goal": {call, {content: "first answer"}},
+				"parent goal":  {call, {content: "first answer"}},
 				"search child": {{toolCall: "mcp_identity_search", args: `{}`}, {content: "child done"}},
 				"continue":     {{content: "continued"}},
 			}}}
@@ -56,7 +56,7 @@ func TestFailedChildMCPResultDoesNotBlockContinuation(t *testing.T) {
 			if !completed(first) {
 				t.Fatalf("first run failed: %+v", first)
 			}
-						second := drainEvents(t, mustRun(t, a, domain.GoalRequest{SessionID: sid, Goal: "continue", Model: "prov/m1"}))
+			second := drainEvents(t, mustRun(t, a, domain.GoalRequest{SessionID: sid, Goal: "continue", Model: "prov/m1"}))
 			for _, ev := range second {
 				if strings.Contains(ev.Text, "cannot be reauthorized") {
 					t.Fatalf("a failed MCP result blocked the continuation: %s", ev.Text)

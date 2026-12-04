@@ -3,10 +3,17 @@ package store
 import (
 	"context"
 	"fmt"
+	"strings"
 )
 
 // NativeFetchRefusal is the fixed model-facing result for a denied fetch.
 const NativeFetchRefusal = "error: fetch not approved"
+
+// nonSourceNativeFetch reports a karta_fetch_url row that carries no server
+// content. An approved projection always begins with "Source: <url>"
+// (tools/retrieval.go); a failure or refusal is recorded as "error: …". Such
+// a row is never a source, so it cannot be a provenance gap on continuation.
+func nonSourceNativeFetch(content string) bool { return strings.HasPrefix(content, "error: ") }
 
 const nativeFetchRefusalSQL = `
 CREATE TABLE IF NOT EXISTS native_fetch_refusals_v1 (
