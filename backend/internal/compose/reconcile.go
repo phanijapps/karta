@@ -99,8 +99,7 @@ func (p *Plate) drain(provider *PieceState, provided []Binding) {
 			continue
 		}
 		if ps.dependsOnAny(provided) {
-			// ctx-ok: goroutine-worker top (unload); a request ctx here would let a provider tear down under a live consumer.
-			_ = ps.WaitIdle(context.Background())
+			_ = ps.WaitIdle(context.Background()) // ctx-ok: goroutine-worker top (unload); a request ctx here would let a provider tear down under a live consumer
 		}
 	}
 }

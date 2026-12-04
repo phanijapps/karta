@@ -106,12 +106,10 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 		return fmt.Errorf("skill staging: %w", err)
 	}
 
-	// Control-plane registry: load prompts/agents/skills/hooks/mcps once,
-	// then hot-reload on every change under the config tree. MCP and
-	// skill management (Settings) mutate through the registry's write
-	// paths; the watcher coexists with them by design.
-	reg := registry.New()
-	if _, errs := reg.LoadAll(registry.Dirs{
+	// Control-plane registry, mounted as a compose piece (the mount list is
+	// the one front door — see mount.go). Load errors are logged by the
+	// piece; the registry isolates bad files and loads what it can.
+	dirs := registry.Dirs{
 		Prompts:    paths.ConfigDir("prompts"),
 		Agents:     paths.AgentsDir,
 		Skills:     paths.SkillsDir,
@@ -119,11 +117,19 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 		MCPs:       paths.ConfigDir("mcps"),
 		Schedules:  paths.ConfigDir("schedules"),
 		ConfigFile: paths.ConfigFile,
-	}); len(errs) > 0 {
-		for _, e := range errs {
-			log.Printf("zbotd: registry: %v", e)
-		}
 	}
+	mounted, err := mountAll(ctx, dirs, log.Default())
+	if err != nil {
+		return err
+	}
+	defer func() {
+		shutCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		if err := mounted.Shutdown(shutCtx); err != nil {
+			log.Printf("zbotd: shutdown: %v", err)
+		}
+	}()
+	reg := mounted.getRegistry()
 
 	db, err := zbotstore.Open(paths.DataDir + "/zbot.db")
 	if err != nil {
@@ -376,19 +382,10 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 		func(format string, args ...any) { log.Printf("zbotd: "+format, args...) }).
 		Run(ctx)
 
-	// Registry hot-reload: external config edits land without a restart.
-	watcher, err := reg.Watch(ctx, registry.Dirs{
-		Prompts:    paths.ConfigDir("prompts"),
-		Agents:     paths.AgentsDir,
-		Skills:     paths.SkillsDir,
-		Hooks:      paths.HooksDir,
-		MCPs:       paths.ConfigDir("mcps"),
-		Schedules:  paths.ConfigDir("schedules"),
-		ConfigFile: paths.ConfigFile,
-	})
-	if err != nil {
-		return fmt.Errorf("registry watch: %w", err)
-	}
+	// Registry hot-reload is live from mount (the piece owns the watcher).
+	// Everything that must follow config edits subscribes through reg;
+	// the piece's Off stops the watcher at shutdown.
+	//
 	// Resource index follows the registry: every change SIGNALS a
 	// coalescing worker (the watcher callback must not block — sync
 	// does alaya I/O; the worker takes the latest snapshot).
@@ -401,7 +398,7 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 			}
 		}
 	}()
-	watcher.OnChange(func(registry.Change) {
+	reg.Subscribe(func(registry.Change) {
 		mcpExec.Refresh(context.WithoutCancel(ctx)) // live tools follow the registry
 		select {                                    // coalesce: one pending signal is enough
 		case indexDirty <- struct{}{}:
