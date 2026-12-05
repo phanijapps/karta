@@ -62,18 +62,45 @@ the rebrand does not authorize an API or data migration.
    to the Timeline Tree and streams to all clients via SSE. Silent work is a
    bug.
 
-## Repository Map (target structure)
+## Repository Map
+
+The tree is being rebuilt unit by unit into the shape below
+(`docs/architecture/goal-repository-layout.md` is the ratified target;
+`openspec/changes/README.md` sequences it). Two trees coexist until the
+new one runs the full conformance suite against a real daemon — that day
+the donor is deleted.
 
 ```
 contracts/openapi.yaml   # API source of truth
-backend/                 # Go daemon (zbotd) + Bubbletea CLI (zbot)
-frontend/                # Svelte 5 SPA (pure, zero SSR)
-desktop/                 # Wails v3 shell (thin)
+zh/                      # THE HARNESS — module zbot/zh. Knows no product, no shard.
+  compose/               #   the plate: Slot · Scope · Piece · Mount/Unmount (rule 6.1: imports nothing outside zh)
+  domain/                #   pure contracts: tool, memory, engine seams, the timeline envelope
+  eventbus/ textutil/ typeref/   # each copied when a shard named it
+shards/                  # CAPABILITIES — each its own module, imports zh + itself (rule 6.2, ENFORCED)
+  tools/                 #   builtins + MCP executor (child processes owned, killed at Off)
+  memory/                #   alaya + pieces + distiller (owns a DB lock; releases it at Off)
+backend/                 # THE DONOR — the previous tree. Reference only; copy from it, never into it.
+frontend/                # retires into agent-jk/ui/ when agent-jk is proposed
 docs/product/            # product truth
-docs/architecture/       # founding brief & architecture records
-.agents/skills/          # workspace-local development skills
-.pi/agents/              # workspace-local sub-agent roster
+docs/architecture/       # founding brief, the layout goal, research
+.agents/skills/  .pi/agents/
 ```
+
+**Three kinds of unit, three rules** — the whole point of the layout:
+
+| Unit | May import | Enforced by |
+|---|---|---|
+| `zh/` | stdlib only, within `zh` | `purity_test.go` in every zh package; gates rule 6.1 |
+| `shards/<name>` | `zbot/zh`, itself, third-party | `boundary_test.go` per shard (GOWORK=off, full -test closure); gates rule 6.2 — **enforced** for shards in `ENFORCED_SHARDS` |
+| `agent-jk/` (future) | zh + shards; nothing imports it | gates rule 6.3 |
+
+**How code enters the new tree — copied by reference, never by weight.**
+A declaration is copied from the donor only when a unit's code names it
+or a copied declaration references it. The compiler is the oracle for
+what is referenced; `deadcode` over the whole workspace is the backstop
+against orphans. Nothing speculative survives: no `Register`/`Boot`/
+`Wire` until a shard needs them, no kernel package until a shard
+imports it.
 
 ## Working Rules
 
@@ -95,10 +122,21 @@ Run the checks relevant to what you touched. Never claim a task is complete base
 
 - **Contracts (if `contracts/openapi.yaml` or handlers changed):**
   - `task codegen` — regenerate Go server types and TS client; verify zero uncommitted drift.
-- **Backend (`backend/`):**
+- **The new tree — `zh/` and `shards/` (any change there):**
+  - `task test:zh` — every zh package, standalone (`GOWORK=off`), `-race`. The
+    purity test in each package fails the build on a non-stdlib import,
+    including an intra-`zh` one that the stdlib rule cannot see.
+  - `task test:shards` — every shard module, standalone (`GOWORK=off`),
+    `-race`. Each shard's `boundary_test.go` walks the full `-test` closure;
+    a module that cannot resolve its own imports is a failure, never an empty pass.
+  - `task gates:backend` — rule 6.2 is **enforced** for every shard in
+    `ENFORCED_SHARDS` (default: the landed shards): the gate runs `go build`
+    standalone and fails on any `zbot/` path outside `zh` and the shard.
+  - `task hygiene` — the ratchet (go-rules rule 7): deadcode, over-budget
+    files, nolint, markers, panics, `any` fields — numbers may only go down.
+- **The donor (`backend/`) — while it still ships:**
   - `task test:backend` (or `go test -race ./...`) — all unit/integration tests pass using in-memory SQLite and fake LLM/engine stubs (zero live API calls).
-  - `task lint:backend` (`golangci-lint run`, configured by `backend/.golangci.yml` — errcheck blank-discard, revive exported, errorlint) — zero lint errors.
-  - `task gates:backend` (`scripts/backend-gates.sh`) — mechanical engineering gates: 500-LOC file budget with named grandfathers, banned generic names, `ctx-ok:` context markers, test floor, AGENTS.md coverage, and the constitution boundaries (eino isolation, channel-agnostic core) — these replaced the hand-run greps.
+  - `task lint:backend` (`golangci-lint run`, configured by `backend/.golangci.yml`) — zero lint errors.
   - `task budget:backend` — suite runtime budget (machine-qualified, see go-rules 4.3).
   - The backend engineering rules these enforce live in [`docs/development/go-rules.md`](docs/development/go-rules.md) — every rule states its rationale and enforcement; a rule without enforcement does not belong there.
 - **Frontend (`frontend/`):**
@@ -109,7 +147,7 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     only then, not before (reviewer finding: this bullet previously named a
     `task build:desktop` that does not exist).
 - **Full repo (before opening a PR or closing an OpenSpec change):**
-  - `task verify` — gates, codegen (+ contract-drift regenerate-and-compare), lint, tests (incl. real-LadybugDB suite), runtime budget, and build end-to-end. A contract change runs with `CONTRACT_CHANGE=1` declared and the diff recorded in its change.
+  - `task verify` — gates, codegen (+ contract-drift regenerate-and-compare), lint, the donor's tests (incl. real-LadybugDB suite), runtime budget, **`test:zh` + `test:shards` + `hygiene` for the new tree**, and build end-to-end. A contract change runs with `CONTRACT_CHANGE=1` declared and the diff recorded in its change.
 
 - **Documents Updated:**
   - Documents in `docs/` need to be updated as implemenation changes. (product, architecture or guidelines)

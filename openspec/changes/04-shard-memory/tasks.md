@@ -32,5 +32,22 @@ Copy by reference from `backend/shards/memory`. Per commit: shard
 
 ## 4. Seal
 
-- [ ] 4.1 6.2 enforced for `shards/memory`. `deadcode` 0. Reviewer
-  read-only; fix P0/P1; record P2s.
+- [x] 4.1 6.2 enforced for `shards/memory` (`ENFORCED_SHARDS=tools memory`).
+  `deadcode`: 5 names remain, all harness entry points (SetExtensionDir,
+  LegacyDirNames, Distiller.Run/SetInterval, IdleThreshold) whose caller
+  is the rebuilt composition root — recorded in the shard's AGENTS.md,
+  not deleted, not given a fake caller.
+- [ ] 4.2 `zbot-reviewer` read-only; fix P0/P1; record P2s.
+
+  **Scope corrections vs the proposal (all measured, recorded in the
+  AC with dates):** noclobber NOT copied (only config's dep); eventbus
+  copied NOW (alaya emits through it); config.Load replaced by
+  ZBOT_HOME/KARTA_EMBED_MODEL; LOC is 10,665 not <6,500 (the "browse/
+  settings surface" is not separable — the shard is the engine whole);
+  three donor test files belong to 05.
+
+  **Gate fixes found en route:** the 6.2 block needs CGO_ENABLED=1 (a
+  cgo shard is legitimate; task runs gates without it); rule 5.7's
+  allowlist is by path and needed the new-tree twins of the alaya
+  rename seams; the AC regexes needed the root-package/test-package
+  variants and the go.sum exclusion.

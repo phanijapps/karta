@@ -257,7 +257,7 @@ fi
 # migrate, their tests, the rule texts, the archives and the dated
 # records — and in the comments that POINT at archived change names.
 # Anywhere else, either is a missed rename.
-retired_allow='^(openspec/changes/archive/|openspec/specs/alaya/spec\.md$|openspec/specs/config-plane/spec\.md$|docs/architecture/|docs/development/go-rules\.md$|docs/SESSION-HANDOFF\.md$|scripts/backend-gates\.sh$|backend/zbotd$|backend/AGENTS\.md$|backend/zh/config/config\.go$|backend/zh/config/config_test\.go$|backend/zh/domain/memory\.go$|backend/zh/cmd/zhd/(AGENTS\.md|main\.go)$|backend/internal/domain/memory\.go$|backend/shards/memory/alaya/(AGENTS\.md|recallpipe\.go|open\.go|datadir_test\.go)$|backend/shards/memory/alaya/internal/ladybug/(AGENTS\.md|db\.go|legacy_meta\.go|legacy_meta_test\.go)$|backend/internal/config/config(_test)?\.go$)'
+retired_allow='^(openspec/changes/archive/|openspec/specs/alaya/spec\.md$|openspec/specs/config-plane/spec\.md$|docs/architecture/|docs/development/go-rules\.md$|docs/SESSION-HANDOFF\.md$|scripts/backend-gates\.sh$|backend/zbotd$|backend/AGENTS\.md$|backend/zh/config/config\.go$|backend/zh/config/config_test\.go$|backend/zh/domain/memory\.go$|backend/zh/cmd/zhd/(AGENTS\.md|main\.go)$|backend/internal/domain/memory\.go$|backend/shards/memory/alaya/(AGENTS\.md|recallpipe\.go|open\.go|datadir_test\.go)$|backend/shards/memory/alaya/internal/ladybug/(AGENTS\.md|db\.go|legacy_meta\.go|legacy_meta_test\.go)$|backend/internal/config/config(_test)?\.go$)|shards/memory/alaya/(AGENTS\.md|shards/memory/alaya/internal/ladybug/(AGENTS\.md'
 # `|| true`: an empty hit list makes xargs exit 1 (123), which set -e would read as a gate crash.
 # -co --exclude-standard: tracked AND untracked files (a new file must not
 # slip past before its first `git add`).
@@ -335,13 +335,15 @@ fi
 #     accident, and the module would not build where it is deployed alone.
 #   - go list failing is a FAILURE, never an empty pass. A broken module
 #     must not sail through because the grep saw no output.
-ENFORCED_SHARDS="${ENFORCED_SHARDS:-tools}"
+ENFORCED_SHARDS="${ENFORCED_SHARDS:-tools memory}"
 for name in $ENFORCED_SHARDS; do
   dir="$REPO_ROOT/shards/$name"
   [[ -d "$dir" ]] || continue
   # go build, not go list: only building verifies go.sum. A module with a
   # missing or stale go.sum resolves under `go list` and fails everywhere else.
-  if ! (cd "$dir" && GOWORK=off go build ./... >/dev/null 2>&1); then
+  # CGO_ENABLED=1: a shard may legitimately use cgo (memory's LadybugDB
+  # driver); the gate must not inherit a disabled-cgo environment.
+  if ! (cd "$dir" && CGO_ENABLED=1 GOWORK=off go build ./... >/dev/null 2>&1); then
     fail=1
     echo "GATE FAIL: rule 6.2: shards/$name does not resolve its own imports standalone (GOWORK=off) — run go mod tidy in the shard" >&2
     continue
@@ -349,7 +351,7 @@ for name in $ENFORCED_SHARDS; do
   while read -r dep; do
     fail=1
     echo "GATE FAIL: rule 6.2: shards/$name reaches outside zh/ and itself: $dep" >&2
-  done < <(cd "$dir" && GOWORK=off go list -deps -test ./... 2>/dev/null \
+  done < <(cd "$dir" && CGO_ENABLED=1 GOWORK=off go list -deps -test ./... 2>/dev/null \
            | grep '^zbot/' \
            | grep -vE "^zbot/zh(/|\.|$)|^zbot/shard/$name(/|\.|_test|\[|$)" \
            | sort -u)
