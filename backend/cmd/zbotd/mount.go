@@ -17,7 +17,9 @@ import (
 
 	"zbot/backend/alaya"
 	"zbot/backend/internal/compose"
+	"zbot/backend/internal/config"
 	"zbot/backend/internal/domain"
+	"zbot/backend/internal/eventbus"
 	"zbot/backend/internal/pieces/memorypiece"
 	"zbot/backend/internal/pieces/registrypiece"
 	"zbot/backend/internal/registry"
@@ -113,4 +115,59 @@ func (m *mounts) Shutdown(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// resolveMemoryRequest turns the alaya config section into what the memory
+// piece needs. It also performs the three process-level facts that belong
+// to the composition root rather than to a piece, because none of them can
+// be undone by an Off:
+//
+//   - alaya.SetExtensionDir: a package global selecting the vendored
+//     LadybugDB extension files (a configured directory wins over the
+//     exe-dir and working-directory walks; daemon-parity-2 D-N2).
+//   - alaya.DataDir: the one-time rename of the pre-rename directory —
+//     the ONLY sanctioned resolver. A legacy directory left beside it is
+//     reported, never touched.
+//   - the --seed-memory fresh-home check (G2 P1-4): the fixture seed must
+//     refuse an existing database BEFORE anything opens it.
+//
+// dataDir is the home's data directory; seedFresh is true when the seed
+// flag is set. The returned request carries the bus and the recall
+// settings resolved from cfg, so the piece's On is the one place memory
+// becomes fully configured.
+func resolveMemoryRequest(cfg config.Config, dataDir string, bus *eventbus.Bus, seedFresh bool) (*memoryRequest, string, error) {
+	alaya.SetExtensionDir(cfg.Alaya.ExtensionDir) // "" keeps the walks
+	if seedFresh {
+		if err := seedTargetFresh(dataDir); err != nil {
+			return nil, "", err
+		}
+	}
+	alayaDir, err := alaya.DataDir(dataDir)
+	if err != nil {
+		return nil, "", err
+	}
+	for _, left := range alaya.LegacyDirs(dataDir) {
+		log.Printf("zbotd: alaya/ is in use; a legacy directory sits next to it under %s, left untouched — %s — check which of the two holds your data before removing either", dataDir, left)
+	}
+
+	rerank := true
+	if cfg.Alaya.Recall.Rerank != nil {
+		rerank = *cfg.Alaya.Recall.Rerank
+	}
+	return &memoryRequest{
+		Dir:     alayaDir,
+		Options: alaya.Options{Bus: bus, EmbeddingDim: cfg.Alaya.Embedding.Dim},
+		Recall: domain.RecallSettings{
+			WeightKeyword:       cfg.Alaya.Recall.Weights.Keyword,
+			WeightVector:        cfg.Alaya.Recall.Weights.Vector,
+			WeightGraph:         cfg.Alaya.Recall.Weights.Graph,
+			BlendRecency:        cfg.Alaya.Recall.BlendRecency,
+			BlendConfidence:     cfg.Alaya.Recall.BlendConfidence,
+			BlendMentions:       cfg.Alaya.Recall.BlendMentions,
+			RecencyHalfLifeDays: cfg.Alaya.Recall.HalflifeDays,
+			MMRLambda:           cfg.Alaya.Recall.MMRLambda,
+			Rerank:              rerank,
+			RerankTop:           cfg.Alaya.Recall.RerankTop,
+		},
+	}, alayaDir, nil
 }

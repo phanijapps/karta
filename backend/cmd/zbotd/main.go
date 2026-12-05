@@ -19,7 +19,6 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
-	"zbot/backend/alaya"
 	"zbot/backend/distiller"
 	"zbot/backend/internal/domain"
 
@@ -147,46 +146,15 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 
 	bus := eventbus.New()
 
-	// Alaya (memory + knowledge core) is a compose piece, mounted through
-	// the mount list (see mount.go). The process-level facts it needs are
-	// resolved HERE, in the composition root, because a piece must not
-	// mutate state it cannot undo: the LadybugDB extension directory is a
-	// package global, and the data-directory rename is one-time.
-	// The vendored LadybugDB extensions: a configured directory wins over
-	// the exe-dir and working-directory walks (daemon-parity-2 D-N2).
-	alaya.SetExtensionDir(cfg.Alaya.ExtensionDir) // "" keeps the walks
-	if seedPath != "" {                           // the fixture seed refuses an existing database BEFORE anything opens it (G2 P1-4)
-		if err := seedTargetFresh(paths.DataDir); err != nil {
-			return err
-		}
-	}
-	alayaDir, err := alaya.DataDir(paths.DataDir) // the one-time rename of the pre-rename directory; the ONLY sanctioned resolver
+	// Memory is a compose piece; the process-level facts it needs (the
+	// LadybugDB extension directory, the one-time data-directory rename,
+	// the fresh-home check for --seed-memory) are resolved in mount.go
+	// next to the piece, because a piece must not mutate state it cannot undo.
+	memReq, alayaDir, err := resolveMemoryRequest(cfg, paths.DataDir, bus, seedPath != "")
 	if err != nil {
 		return err
 	}
-	for _, left := range alaya.LegacyDirs(paths.DataDir) {
-		log.Printf("zbotd: alaya/ is in use; a legacy directory sits next to it under %s, left untouched — %s — check which of the two holds your data before removing either", paths.DataDir, left)
-	}
-	rerank := true
-	if cfg.Alaya.Recall.Rerank != nil {
-		rerank = *cfg.Alaya.Recall.Rerank
-	}
-	if err := mounted.mountMemory(ctx, &memoryRequest{
-		Dir:     alayaDir,
-		Options: alaya.Options{Bus: bus, EmbeddingDim: cfg.Alaya.Embedding.Dim},
-		Recall: domain.RecallSettings{
-			WeightKeyword:       cfg.Alaya.Recall.Weights.Keyword,
-			WeightVector:        cfg.Alaya.Recall.Weights.Vector,
-			WeightGraph:         cfg.Alaya.Recall.Weights.Graph,
-			BlendRecency:        cfg.Alaya.Recall.BlendRecency,
-			BlendConfidence:     cfg.Alaya.Recall.BlendConfidence,
-			BlendMentions:       cfg.Alaya.Recall.BlendMentions,
-			RecencyHalfLifeDays: cfg.Alaya.Recall.HalflifeDays,
-			MMRLambda:           cfg.Alaya.Recall.MMRLambda,
-			Rerank:              rerank,
-			RerankTop:           cfg.Alaya.Recall.RerankTop,
-		},
-	}); err != nil {
+	if err := mounted.mountMemory(ctx, memReq); err != nil {
 		return err
 	}
 	alayaSys := mounted.getMemory()
