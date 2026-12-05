@@ -19,7 +19,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"zbot/backend/shards/tools/core"
 	"zbot/backend/zh/domain"
 	"zbot/backend/zh/eventbus"
 	"zbot/backend/zh/providers"
@@ -76,8 +75,8 @@ type Service struct {
 	persona func() (string, error) // composed static system prompt (nil = none)
 	// extraTools mounts additional tool planes (the ward plane — the
 	// chat is the research surface; nil = none).
-	extraTools         func() []tools.Tool
-	extraToolsForModel func(string, providers.Provider, string) []tools.Tool
+	extraTools         func() []domain.Tool
+	extraToolsForModel func(string, providers.Provider, string) []domain.Tool
 	modelPolicy        func(string, providers.Provider, string) error
 	// activeWard renders the ## Active Ward section when the session
 	// hosts a ward (nil = never).
@@ -95,7 +94,7 @@ type Service struct {
 	provider  func(name string) (providers.Provider, error)
 	resolve   CredentialResolver
 	completer Completer
-	toolProv  tools.Provider
+	toolProv  domain.Provider
 	bus       *eventbus.Bus
 
 	sendMu     sync.Mutex // serializes whole exchanges (never holds a db tx over a provider call)
@@ -111,7 +110,7 @@ type Service struct {
 
 // New wires the chat service. idGen is injectable for deterministic ids.
 // The provider+credential are resolved atomically when provStore is set.
-func New(st *store.Store, providerLookup func(string) (providers.Provider, error), resolve CredentialResolver, completer Completer, toolProv tools.Provider, bus *eventbus.Bus, idGen func() string) *Service {
+func New(st *store.Store, providerLookup func(string) (providers.Provider, error), resolve CredentialResolver, completer Completer, toolProv domain.Provider, bus *eventbus.Bus, idGen func() string) *Service {
 	if idGen == nil {
 		idGen = func() string {
 			return fmt.Sprintf("msg-%d-%06d", time.Now().UnixNano(), atomic.AddUint64(&idCounter, 1))
@@ -244,12 +243,12 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 	toolProv := s.toolProv
 	if s.extraTools != nil {
 		if extra := s.extraTools(); len(extra) > 0 {
-			toolProv = tools.Multi(s.toolProv, staticProvider{extra})
+			toolProv = domain.Multi(s.toolProv, staticProvider{extra})
 		}
 	}
 	if s.extraToolsForModel != nil {
 		if extra := s.extraToolsForModel(sessionID, p, model); len(extra) > 0 {
-			toolProv = tools.Multi(toolProv, staticProvider{extra})
+			toolProv = domain.Multi(toolProv, staticProvider{extra})
 		}
 	}
 	toolDefs := toolChatDefs(toolProv)
@@ -300,7 +299,7 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 
 		// Execute each requested tool; persist result rows.
 		for _, call := range res.Message.ToolCalls {
-			result := tools.Execute(ctx, toolProv, call.Function.Name, call.Function.Arguments)
+			result := domain.Execute(ctx, toolProv, call.Function.Name, call.Function.Arguments)
 			s.emitToolEvent(sessionID, root, call.Function.Name, result)
 			content := result.Output
 			if result.Err != nil {
@@ -343,7 +342,7 @@ func windowToChatMessages(hw store.HistoryWindow) []providers.ChatMessage {
 func chatToProvider(m providers.ChatMessage) providers.ChatMessage { return m }
 
 // toolChatDefs maps the provider's tools to OpenAI defs.
-func toolChatDefs(p tools.Provider) []providers.ChatToolDef {
+func toolChatDefs(p domain.Provider) []providers.ChatToolDef {
 	var defs []providers.ChatToolDef
 	for _, tool := range p.Tools() {
 		d := tool.Def()
@@ -381,7 +380,7 @@ func (s *Service) emitEvent(m store.Message, execID, toolName string) {
 }
 
 // emitToolEvent is emitEvent for tool-call events (same F-15 semantics).
-func (s *Service) emitToolEvent(sessionID, execID, name string, result tools.Result) {
+func (s *Service) emitToolEvent(sessionID, execID, name string, result domain.Result) {
 	payload, _ := json.Marshal(map[string]any{"tool": name, "output": result.Output, "error": errString(result.Err)})
 	evt := store.Event{ID: s.idGen(), SessionID: sessionID, ExecutionID: execID, Kind: "tool_call", Payload: string(payload)}
 	if err := s.store.AppendEvent(evt); err == nil && s.bus != nil {
@@ -411,7 +410,7 @@ type ProviderStore interface {
 // NewStoreBacked wires the chat over the providers store's atomic
 // lookup+credential seam, avoiding the update-race where a provider's
 // new key could be sent to its old URL.
-func NewStoreBacked(db *store.Store, provStore ProviderStore, completer Completer, toolProv tools.Provider, bus *eventbus.Bus, idGen func() string) *Service {
+func NewStoreBacked(db *store.Store, provStore ProviderStore, completer Completer, toolProv domain.Provider, bus *eventbus.Bus, idGen func() string) *Service {
 	svc := New(db,
 		provStore.Lookup,
 		func(ctx context.Context, p providers.Provider) (string, error) {

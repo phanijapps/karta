@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"zbot/backend/zh/config"
 
 	"zbot/backend/zh/registry"
 )
@@ -58,28 +59,28 @@ func TestRubricResolution(t *testing.T) {
 
 func TestSettingsFile(t *testing.T) {
 	dir := t.TempDir()
-	if s := ReadSettings(dir); s.Selected() || s.Qualified() != "" || s.Deadline() != DefaultDeadline || s.Attempts() != DefaultAttempts {
+	if s := config.ReadIntentSettings(dir); s.Selected() || s.Qualified() != "" || s.Deadline() != config.DefaultIntentDeadline || s.Attempts() != config.DefaultIntentAttempts {
 		t.Fatalf("absent file must read as defaults: %+v", s)
 	}
-	file := filepath.Join(dir, SettingsFileName)
+	file := filepath.Join(dir, config.IntentSettingsFileName)
 	if err := os.WriteFile(file, []byte(`{"provider":"zai","model":"glm-5.3-flash","deadline_seconds":20,"max_attempts":2,"reasoning_effort":"low"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s := ReadSettings(dir)
+	s := config.ReadIntentSettings(dir)
 	if !s.Selected() || s.Qualified() != "zai/glm-5.3-flash" || s.Deadline() != 20*time.Second || s.Attempts() != 2 {
 		t.Fatalf("settings: %+v", s)
 	}
 	a := &Analyzer{}
-	s.ApplyTo(a)
+	ApplySettings(s, a)
 	if a.Deadline != 20*time.Second || a.MaxAttempts != 2 || a.ReasoningEffort != "low" {
 		t.Fatalf("ApplyTo: %+v", a)
 	}
 	// A broken file is the zero value; absurd bounds fall to defaults.
 	_ = os.WriteFile(file, []byte(`{not json`), 0o644)
-	if s := ReadSettings(dir); s.Selected() {
+	if s := config.ReadIntentSettings(dir); s.Selected() {
 		t.Fatal("broken file must read as zero")
 	}
-	if s := (Settings{DeadlineSeconds: -5, MaxAttempts: 0}); s.Deadline() != DefaultDeadline || s.Attempts() != DefaultAttempts {
+	if s := (Settings{DeadlineSeconds: -5, MaxAttempts: 0}); s.Deadline() != config.DefaultIntentDeadline || s.Attempts() != config.DefaultIntentAttempts {
 		t.Fatalf("absurd bounds: %+v", s)
 	}
 	// The analyst name is the registry's reserved system agent.

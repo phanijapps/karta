@@ -267,3 +267,26 @@ func (a IntentAnalysis) Sanitize(knownSkill, knownAgent, knownMCP, knownWard fun
 	a.WardRecommendation.Archetype = clampLen(a.WardRecommendation.Archetype, MaxWardArchetypeLen)
 	return a, dropped
 }
+
+// IntentTestResult is one operator probe's outcome (Settings → Advanced →
+// Intent Analysis → Test analysis): the real packet and decision with
+// its cost — no session, no execution row, no timeline events.
+type IntentTestResult struct {
+	Status        IntentAnalysisStatus // analyzed | failed
+	Reason        string
+	Model         string
+	ContextWindow int
+	WindowSource  IntentWindowSource
+	Attempts      int
+	TokensIn      int64
+	TokensOut     int64
+	DurationMS    int64
+	Trimmed       bool
+	// PacketTokens estimates the composed prompt (rubric + request).
+	PacketTokens int
+	Analysis     *IntentAnalysisPayload
+}
+
+// IntentOutputReserve is the one safety valve's hold-back: a composed prompt
+// may not push the request within this many tokens of the model's window.
+const IntentOutputReserve = 4000

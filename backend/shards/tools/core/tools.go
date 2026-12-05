@@ -16,69 +16,24 @@ import (
 	"zbot/backend/zh/domain"
 )
 
-// Def is one tool's static description (offered to models).
-type Def struct {
-	Name        string
-	Description string
-	// ParamsJSON is an OpenAI-style JSON-schema object for arguments.
-	ParamsJSON string
-}
-
-// MCPOrigin identifies the actual live server process and tool that returned a result.
-// It is host metadata, never sent to a model.
-type MCPOrigin struct {
-	Server, Tool, ExternalName, Generation string
-}
-
-// Result is one tool execution outcome; Err carries a typed failure the
-// model can see (never panic, never secrets).
-type Result struct {
-	Output           string
-	MCPOrigin        *MCPOrigin `json:"-"` // host-only capability identity
-	Err              error
-	Failed           bool                       // The tool ran and returned output, but its operation did not succeed.
-	WardWrite        string                     // Host-observed ward-relative write; empty for ordinary results.
-	SourceCacheable  bool                       // An HTTP response permits session-local reuse.
-	SourceCached     bool                       // A prior approved source was reused; do not refresh its age.
-	SourceFetchedAt  time.Time                  // Actual HTTP completion time, not approval time.
-	NativeFetch      bool                       `json:"-"` // Set by the engine only after dispatching its run-owned retriever.
-	ControlOrigin    string                     `json:"-"` // Host-stamped builtin class; tool-supplied claims are discarded.
-	WardRead         bool                       `json:"-"` // Host-stamped read from this run's ward; not itself authorization.
-	WardReadIdentity *domain.WardSourceIdentity `json:"-"` // Ward identity captured before the dispatched read.
-	Delegation       *DelegationResult          // set only by the engine's delegate tools
-	AfterApproval    func() (string, error)     `json:"-"` // host-only staged mutation; never serialized
-}
-
-// DelegationResult separates the answer from trusted handoff metadata.
-// BodyBytes is the length of the free-text prefix of the rendered result.
-type DelegationResult struct {
-	BodyBytes    int
-	Status       string
-	Outcome      string
-	Receipts     string
-	Advisory     string
-	Summary      string
-	Model        *string
-	FinishReason string
-	ModelSource  string
-	ModelReason  string
-	NextSteps    []domain.DelegationHandoffStep
-	Artifacts    []domain.DelegationHandoffArtifact
-	Completion   *domain.DelegationPayload
-	FinalizePlan func(bool) `json:"-"` // host-only: settle plan after handoff approval
-}
-
-// Tool is one executable unit.
-type Tool interface {
-	Def() Def
-	Exec(ctx context.Context, argsJSON string) Result
-}
-
-// Provider assembles the tools a consumer may offer and executes them
-// by name. Unknown names return a typed error result.
-type Provider interface {
-	Tools() []Tool
-}
+// The tool contract lives in zh/domain (see domain/tool.go). These
+// aliases keep `tools.Tool` &c. valid for the many existing callers;
+// this package is a PROVIDER of the contract — the builtins and the
+// composition helpers — not its home.
+type (
+	// Def is one tool's static description (alias of the domain contract).
+	Def = domain.Def
+	// MCPOrigin is a host-only capability identity stamp (alias).
+	MCPOrigin = domain.MCPOrigin
+	// Result is a tool execution's outcome (alias).
+	Result = domain.Result
+	// DelegationResult is set only by the engine's delegate tools (alias).
+	DelegationResult = domain.DelegationResult
+	// Tool is a model-facing tool (alias).
+	Tool = domain.Tool
+	// Provider supplies tools (alias).
+	Provider = domain.Provider
+)
 
 // BuiltinProvider serves the compiled-in tools.
 type BuiltinProvider struct{}
@@ -126,53 +81,15 @@ func (Echo) Exec(_ context.Context, argsJSON string) Result {
 	return Result{Output: args.Text}
 }
 
-// Execute runs the named tool across a provider; unknown tools return a
-// typed error result the model can see.
+// Execute runs the named tool across a provider; the operation lives in
+// zh/domain beside Provider. This name keeps the many existing callers
+// (tools.Execute) working.
 func Execute(ctx context.Context, p Provider, name, argsJSON string) Result {
-	for _, tool := range p.Tools() {
-		if tool.Def().Name == name {
-			return tool.Exec(ctx, argsJSON)
-		}
-	}
-	return Result{Err: fmt.Errorf("unknown tool %q", name)}
+	return domain.Execute(ctx, p, name, argsJSON)
 }
 
-// Lookup finds a tool def by name (nil when absent).
-func Lookup(p Provider, name string) *Def {
-	for _, tool := range p.Tools() {
-		if d := tool.Def(); d.Name == name {
-			return &d
-		}
-	}
-	return nil
-}
+// Lookup finds a tool def by name (nil when absent); see domain.Lookup.
+func Lookup(p Provider, name string) *Def { return domain.Lookup(p, name) }
 
-// Multi merges providers into one tool surface. Duplicate tool names
-// panic at composition time (a startup error by design — never a
-// mid-run ambiguity); execution keeps the typed unknown-tool error.
-type multiProvider struct{ providers []Provider }
-
-// Multi returns a Provider serving every tool of every provider.
-// Duplicate names panic HERE — at composition time (startup), never
-// mid-run (final-gate finding: the panic must not lurk in Tools()).
-func Multi(providers ...Provider) Provider {
-	m := multiProvider{providers: append([]Provider(nil), providers...)}
-	_ = m.Tools() // eager duplicate-name validation
-	return m
-}
-
-func (m multiProvider) Tools() []Tool {
-	seen := map[string]bool{}
-	var out []Tool
-	for _, p := range m.providers {
-		for _, t := range p.Tools() {
-			name := t.Def().Name
-			if seen[name] {
-				panic("tools: duplicate tool name in Multi: " + name)
-			}
-			seen[name] = true
-			out = append(out, t)
-		}
-	}
-	return out
-}
+// Multi composes providers into one tool surface; see domain.Multi.
+func Multi(providers ...Provider) Provider { return domain.Multi(providers...) }

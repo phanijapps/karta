@@ -202,7 +202,7 @@ func (w *Wrapper) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan d
 		started = w.startedEvent(req.SessionID, execID, ap, am, lim)
 		w.emit(*started)
 		a := *w.Analyzer // per-run copy: the settings' bounds apply to this decision
-		w.settings().ApplyTo(&a)
+		ApplySettings(w.settings(), &a)
 		t0 := time.Now()
 		d, err := a.Analyze(ctx, req.Goal, pkt, ap, am, lim)
 		w.finishAnalysis(execID, d, err)

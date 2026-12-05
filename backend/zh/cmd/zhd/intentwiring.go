@@ -142,7 +142,7 @@ func intentRecipe(live intentpiece.Live, d intentDeps) (*intent.Wrapper, func(),
 			},
 			// Model precedence (after the ward): the Settings card's
 			// intent-analysis.json, the agent spec, config.yaml, the run.
-			Settings:       func() intent.Settings { return intent.ReadSettings(configDir) },
+			Settings:       func() config.IntentSettings { return config.ReadIntentSettings(configDir) },
 			AnalysisModel:  cfg.Intent.Model,
 			ComposePersona: composePersona,
 			// The model's own limits, through the one resolution chain

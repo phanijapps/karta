@@ -61,9 +61,13 @@ var ErrRequestRejected = errors.New("intent: provider rejected the request")
 // JSON object (the provider-mode ladder lands in S4).
 const ModeTextJSON = "text_json"
 
+// OutputReserve mirrors domain.IntentOutputReserve (the reserve the server
+// also reports); the constant lives there because it is part of the
+// analysis-budget surface, not a private knob.
+const OutputReserve = domain.IntentOutputReserve
+
 // OutputReserve is the one safety valve's hold-back: a composed prompt
 // must fit window − reserve or the packet caps shrink.
-const OutputReserve = 4000
 
 // Limits are the decision's model-derived bounds.
 type Limits struct {

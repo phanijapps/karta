@@ -139,24 +139,9 @@ func qualified(provider, model string) string {
 	}
 }
 
-// TestResult is one operator probe's outcome (Settings → Advanced →
-// Intent Analysis → Test analysis): the real packet and decision with
-// its cost — no session, no execution row, no timeline events.
-type TestResult struct {
-	Status        domain.IntentAnalysisStatus // analyzed | failed
-	Reason        string
-	Model         string
-	ContextWindow int
-	WindowSource  domain.IntentWindowSource
-	Attempts      int
-	TokensIn      int64
-	TokensOut     int64
-	DurationMS    int64
-	Trimmed       bool
-	// PacketTokens estimates the composed prompt (rubric + request).
-	PacketTokens int
-	Analysis     *domain.IntentAnalysisPayload
-}
+// TestResult is the settings-card's test-run result; the type lives in
+// zh/domain (the server returns it; the analyzer fills it).
+type TestResult = domain.IntentTestResult
 
 // SampleGoal is the Test probe's default request.
 const SampleGoal = "Research the current state of local-first AI agents and write a comparison report"
@@ -172,7 +157,7 @@ func (w *Wrapper) TestAnalysis(ctx context.Context, goal string) TestResult {
 	ap, am := w.analysisTarget(domain.GoalRequest{Goal: goal}, "", w.analystSpec())
 	lim := w.limits(ap, am)
 	a := *w.Analyzer
-	w.settings().ApplyTo(&a)
+	ApplySettings(w.settings(), &a)
 	t0 := time.Now()
 	d, err := a.Analyze(ctx, goal, pkt, ap, am, lim)
 	took := time.Since(t0)

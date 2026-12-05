@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"zbot/backend/zh/domain"
 
-	"zbot/backend/shards/mcp-bridge/mcpclient"
 	"zbot/backend/zh/registry"
 	apigen "zbot/backend/zh/server/apigen"
 )
@@ -103,8 +103,8 @@ func (s *Server) TestMcp(w http.ResponseWriter, r *http.Request, name apigen.Mcp
 	// place probed tool lists become durable — phase-5 gate finding).
 	if s.indexMCPTools != nil {
 		for _, tr := range res.Results {
-			if tr.Status == mcpclient.StatusOK && !tr.Truncated {
-				tools := make([]mcpclient.Tool, len(tr.Tools))
+			if tr.Status == domain.StatusOK && !tr.Truncated {
+				tools := make([]domain.MCPTool, len(tr.Tools))
 				copy(tools, tr.Tools)
 				s.indexMCPTools(string(name), tools)
 			}
@@ -116,7 +116,7 @@ func (s *Server) TestMcp(w http.ResponseWriter, r *http.Request, name apigen.Mcp
 			Transport: apigen.McpTransportTestTransport(tr.Transport),
 			Status:    apigen.McpTransportTestStatusFailed,
 		}
-		if tr.Status == mcpclient.StatusOK {
+		if tr.Status == domain.StatusOK {
 			item.Status = apigen.McpTransportTestStatusOk
 		}
 		if tr.Failure != nil {

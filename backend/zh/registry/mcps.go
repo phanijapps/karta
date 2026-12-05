@@ -5,23 +5,16 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"zbot/backend/zh/domain"
 
 	"gopkg.in/yaml.v3"
 )
 
-// MCPSpec is an MCP server manifest loaded from config/mcps/*.yaml —
-// a stdio server (Command + Args + Env) and/or a streamable HTTP server
-// (URL). Disabled marks `enabled: false` manifests; the zero value is
-// an enabled server (an absent manifest field means enabled).
-type MCPSpec struct {
-	Command  string            `yaml:"command,omitempty"`
-	Args     []string          `yaml:"args,omitempty"`
-	Env      map[string]string `yaml:"env,omitempty"`
-	URL      string            `yaml:"url,omitempty"`
-	Disabled bool              `yaml:"-"`
-
-	Path string `yaml:"-"`
-}
+// MCPSpec is one MCP server manifest's spec. The type lives in zh/domain
+// (the probe contract names it, and the harness's registry, server and the
+// mcp-bridge shard all speak it); aliased here so the registry's callers
+// keep the name.
+type MCPSpec = domain.MCPSpec
 
 // mcpFileSpec is the on-disk shape: `enabled` is tri-state on disk
 // (absent = enabled) and normalized into MCPSpec.Disabled on load.

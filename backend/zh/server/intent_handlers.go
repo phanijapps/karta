@@ -13,7 +13,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"zbot/backend/shards/engine/intent"
+	"zbot/backend/zh/config"
 	"zbot/backend/zh/domain"
 	"zbot/backend/zh/providers"
 	"zbot/backend/zh/server/apigen"
@@ -22,7 +22,7 @@ import (
 // IntentTester is the wrapper's probe seam: one real analysis with its
 // cost, and the default packet's size estimate (no model call).
 type IntentTester interface {
-	TestAnalysis(ctx context.Context, goal string) intent.TestResult
+	TestAnalysis(ctx context.Context, goal string) domain.IntentTestResult
 	PacketEstimate(ctx context.Context) int
 }
 
@@ -38,13 +38,13 @@ func (s *Server) SetIntentConfigDir(dir string) { s.intentConfigDir = dir }
 
 func (s *Server) intentSettingsPath() string {
 	if s.intentConfigDir != "" {
-		return filepath.Join(s.intentConfigDir, intent.SettingsFileName)
+		return filepath.Join(s.intentConfigDir, config.IntentSettingsFileName)
 	}
-	return filepath.Join(filepath.Dir(s.distillationPath()), intent.SettingsFileName)
+	return filepath.Join(filepath.Dir(s.distillationPath()), config.IntentSettingsFileName)
 }
 
 // writeIntentSettings persists the settings atomically (temp + rename).
-func (s *Server) writeIntentSettings(settings intent.Settings) error {
+func (s *Server) writeIntentSettings(settings config.IntentSettings) error {
 	raw, err := json.MarshalIndent(settings, "", "  ")
 	if err != nil {
 		return err
@@ -63,9 +63,9 @@ func (s *Server) writeIntentSettings(settings intent.Settings) error {
 // intentEffective derives the read-only block for the selected model:
 // the window + its source through the one resolution chain, and
 // whether the valve would fire for a default packet.
-func (s *Server) intentEffective(ctx context.Context, settings intent.Settings) apigen.IntentAnalysisEffective {
+func (s *Server) intentEffective(ctx context.Context, settings config.IntentSettings) apigen.IntentAnalysisEffective {
 	eff := apigen.IntentAnalysisEffective{
-		OutputReserve: intent.OutputReserve,
+		OutputReserve: domain.IntentOutputReserve,
 		Enabled:       s.intentEnabled,
 		Trimming:      false,
 	}
@@ -80,7 +80,7 @@ func (s *Server) intentEffective(ctx context.Context, settings intent.Settings) 
 		estimate := s.intentTester.PacketEstimate(ctx)
 		eff.PacketTokens = estimate
 		if eff.ContextWindow != nil {
-			eff.Trimming = estimate > *eff.ContextWindow-intent.OutputReserve
+			eff.Trimming = estimate > *eff.ContextWindow-domain.IntentOutputReserve
 		}
 	}
 	return eff
@@ -89,7 +89,7 @@ func (s *Server) intentEffective(ctx context.Context, settings intent.Settings) 
 // intentStatus reads the settings file fresh and derives the
 // effective block for the selection.
 func (s *Server) intentStatus(ctx context.Context) apigen.IntentAnalysisStatus {
-	settings := intent.ReadSettings(filepath.Dir(s.intentSettingsPath()))
+	settings := config.ReadIntentSettings(filepath.Dir(s.intentSettingsPath()))
 	view := apigen.IntentAnalysisSettings{}
 	if settings.Provider != "" {
 		view.Provider = &settings.Provider
@@ -147,7 +147,7 @@ func (s *Server) PutIntentAnalysis(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Partial update: read-modify-write so omitted fields persist.
-	settings := intent.ReadSettings(filepath.Dir(s.intentSettingsPath()))
+	settings := config.ReadIntentSettings(filepath.Dir(s.intentSettingsPath()))
 	settings.Provider, settings.Model = *body.Provider, *body.Model
 	if body.ReasoningEffort != nil {
 		settings.ReasoningEffort = *body.ReasoningEffort

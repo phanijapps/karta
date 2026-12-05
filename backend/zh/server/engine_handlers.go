@@ -10,7 +10,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	eino "zbot/backend/shards/engine/eino"
 	"zbot/backend/zh/domain"
 	apigen "zbot/backend/zh/server/apigen"
 	zbotstore "zbot/backend/zh/store"
@@ -366,7 +365,7 @@ func (s *Server) SteerSession(w http.ResponseWriter, r *http.Request, sessionId 
 	if err != nil {
 		// No live run is a CONFLICT with the client's belief, not a bad
 		// request: the client falls back to a normal send.
-		if errors.Is(err, eino.ErrNoLiveRun) {
+		if errors.Is(err, domain.ErrNoLiveRun) {
 			writeError(w, http.StatusConflict, "no_live_run", err.Error())
 			return
 		}

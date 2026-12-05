@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"zbot/backend/shards/tools/core"
 	"zbot/backend/zh/domain"
 	"zbot/backend/zh/providers"
 	"zbot/backend/zh/store"
@@ -19,10 +18,10 @@ func (s *Service) SetPersona(fn func() (string, error)) { s.persona = fn }
 
 // SetExtraTools mounts additional tool planes on every exchange (the
 // ward plane: wards index + structural + file tools).
-func (s *Service) SetExtraTools(fn func() []tools.Tool) { s.extraTools = fn }
+func (s *Service) SetExtraTools(fn func() []domain.Tool) { s.extraTools = fn }
 
 // SetExtraToolsForModel mounts tools with the resolved provider's identity.
-func (s *Service) SetExtraToolsForModel(fn func(string, providers.Provider, string) []tools.Tool) {
+func (s *Service) SetExtraToolsForModel(fn func(string, providers.Provider, string) []domain.Tool) {
 	s.extraToolsForModel = fn
 }
 
@@ -43,10 +42,10 @@ func (s *Service) SetContext(fn func(ctx context.Context, text string) []string)
 
 // staticProvider serves a fixed tool list (mounting extra planes like
 // the ward tools without a registry).
-type staticProvider struct{ list []tools.Tool }
+type staticProvider struct{ list []domain.Tool }
 
 // Tools returns the fixed list.
-func (p staticProvider) Tools() []tools.Tool { return p.list }
+func (p staticProvider) Tools() []domain.Tool { return p.list }
 
 // SetResearchPath wires the research-session execution route: the full
 // engine pipeline (intent analysis, skills, wards, delegation) in the

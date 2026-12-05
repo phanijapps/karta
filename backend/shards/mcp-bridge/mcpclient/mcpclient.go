@@ -12,7 +12,6 @@ package mcpclient
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os/exec"
 	"sort"
@@ -22,60 +21,57 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"zbot/backend/zh/domain"
 	"zbot/backend/zh/registry"
 )
 
-// Failure reasons, stable API surface (contract enum).
-const (
-	ReasonSpawnFailed   = "spawn_failed"
-	ReasonConnectFailed = "connect_failed"
-	ReasonTimeout       = "timeout"
-	ReasonProtocolError = "protocol_error"
-	StatusOK            = "ok"
-	StatusFailed        = "failed"
-	TransportStdio      = "stdio"
-	TransportHTTP       = "http"
-	clientName          = "karta-probe"
-	toolListCap         = 256
-	DefaultDeadline     = 10 * time.Second
+// The probe CONTRACT (reasons, statuses, transports, Tool, Failure,
+// TransportResult, ProbeResult, Prober) lives in zh/domain: the server
+// drives a probe and the harness owns that seam, while this shard is one
+// implementation of it. Aliased here so mcpclient's own callers keep
+// their names.
+type (
+	// Tool is one discovered MCP tool's description (alias of domain.MCPTool).
+	Tool = domain.MCPTool
+	// Failure is a typed probe failure for one transport (alias).
+	Failure = domain.Failure
+	// TransportResult is the probe outcome for one declared transport (alias).
+	TransportResult = domain.TransportResult
+	// ProbeResult carries one result per declared transport (alias).
+	ProbeResult = domain.ProbeResult
+	// Prober verifies MCP server manifests (alias of the domain seam).
+	Prober = domain.Prober
 )
 
-// Tool is one discovered tool's static description.
-type Tool struct {
-	Name        string `json:"name"`
-	Description string `json:"description,omitempty"`
-}
+const (
+	// ReasonSpawnFailed is the probe contract's spawn-failure reason (alias).
+	ReasonSpawnFailed = domain.ReasonSpawnFailed
+	// ReasonConnectFailed is its connect-failure reason (alias).
+	ReasonConnectFailed = domain.ReasonConnectFailed
+	// ReasonTimeout is its deadline-exceeded reason (alias).
+	ReasonTimeout = domain.ReasonTimeout
+	// ReasonProtocolError is its MCP-protocol-violation reason (alias).
+	ReasonProtocolError = domain.ReasonProtocolError
+	// StatusOK marks a successful transport probe (alias).
+	StatusOK = domain.StatusOK
+	// StatusFailed marks a failed one (alias).
+	StatusFailed = domain.StatusFailed
+	// TransportStdio names the stdio transport (alias).
+	TransportStdio = domain.TransportStdio
+	// TransportHTTP names the streamable-http transport (alias).
+	TransportHTTP = domain.TransportHTTP
 
-// Failure is a typed probe failure for one transport.
-type Failure struct {
-	Reason  string `json:"reason"`
-	Message string `json:"message"`
-}
-
-// TransportResult is the probe outcome for one declared transport.
-type TransportResult struct {
-	Transport string   `json:"transport"`
-	Status    string   `json:"status"`
-	Tools     []Tool   `json:"tools,omitempty"`
-	Truncated bool     `json:"truncated,omitempty"`
-	Failure   *Failure `json:"failure,omitempty"`
-}
-
-// ProbeResult carries one result per declared transport (stdio first).
-type ProbeResult struct {
-	Results []TransportResult
-}
+	clientName  = "karta-probe"
+	toolListCap = 256
+	// DefaultDeadline bounds a whole probe (all transports) when the
+	// prober's Deadline is zero.
+	DefaultDeadline = 10 * time.Second
+)
 
 // stragglerGrace is the slack beyond the deadline before a probe that
 // has not returned is abandoned (the go-sdk's connect error path can
 // drain for a few seconds after ctx cancellation).
 const stragglerGrace = 2 * time.Second
-
-// Prober verifies MCP server manifests. Server handlers take this seam;
-// tests inject fakes (zero processes, zero network).
-type Prober interface {
-	Test(ctx context.Context, spec registry.MCPSpec) ProbeResult
-}
 
 // GoSDKProber implements Prober over the official modelcontextprotocol
 // go-sdk. Declared transports are probed concurrently under one shared
@@ -289,8 +285,3 @@ func mapCallFailure(err error) *Failure {
 }
 
 var _ Prober = GoSDKProber{}
-
-// String keeps Failure readable in logs.
-func (f *Failure) String() string {
-	return fmt.Sprintf("%s: %s", f.Reason, f.Message)
-}

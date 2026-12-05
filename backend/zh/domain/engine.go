@@ -2,14 +2,15 @@ package domain
 
 import (
 	"context"
+	"errors"
 	"time"
 )
 
-// AgentEngine abstracts the underlying orchestration framework (CloudWeGo
-// Eino by default; Google ADK Go, a custom ReAct loop, or any future Go
-// framework behind the same seam). Implementations live in
-// internal/engine/<name>/ and are selected by configuration; nothing outside
-// an engine package may import the framework directly (see backend/AGENTS.md).
+// ErrNoLiveRun is returned by AgentEngine.Steer when the session has no
+// run in flight; the harness maps it to a typed API error.
+var ErrNoLiveRun = errors.New("engine: no live run to steer")
+
+// AgentEngine is the seam between the daemon and any agent engine.
 type AgentEngine interface {
 	// Name identifies the engine (e.g. "eino").
 	Name() string

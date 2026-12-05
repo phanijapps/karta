@@ -3,7 +3,6 @@ package eino
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -236,7 +235,9 @@ func (a *Adapter) recordSteeringOutcome(ctx context.Context, in runInput, submis
 }
 
 // ErrNoLiveRun is returned by Steer when the session has no run in flight.
-var ErrNoLiveRun = errors.New("engine: no live run to steer")
+// The sentinel lives in domain, beside the AgentEngine contract that
+// returns it, so the server can recognize it without importing a shard.
+var ErrNoLiveRun = domain.ErrNoLiveRun
 
 // IsLive implements domain.AgentEngine: a run is live exactly when this
 // session has a registered cancel — the same truth Steer and Cancel use.

@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"zbot/backend/zh/domain"
 
-	"zbot/backend/shards/memory/distiller"
 	"zbot/backend/zh/server/apigen"
 )
 
@@ -28,7 +28,7 @@ func (s *Server) GetDistillation(w http.ResponseWriter, r *http.Request) {
 	// the distiller's own package is mirrored here for the settings
 	// surface; provider/model stay empty until the user chooses).
 	if _, ok := settings["prompt"]; !ok {
-		settings["prompt"] = distiller.DefaultPrompt()
+		settings["prompt"] = domain.DefaultDistillationPrompt
 	}
 	writeJSON(w, http.StatusOK, settings)
 }

@@ -100,7 +100,7 @@ func TestDaemonStartUsageErrors(t *testing.T) {
 	root.SetErr(&bytes.Buffer{})
 	root.SetArgs([]string{"--address", "http://127.0.0.1:1", "daemon", "start", "--foreground", "--home", "/h", "--daemon", "/nonexistent/zbotd"})
 	err := root.Execute()
-	if err == nil || !strings.Contains(err.Error(), "go build -o zbotd") {
+	if err == nil || !strings.Contains(err.Error(), "go build -o zhd") {
 		t.Fatalf("a missing --daemon must name the build command: %v", err)
 	}
 }

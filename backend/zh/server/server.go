@@ -17,7 +17,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"zbot/backend/shards/mcp-bridge/mcpclient"
 	"zbot/backend/zh/chat"
 	"zbot/backend/zh/domain"
 	"zbot/backend/zh/eventbus"
@@ -43,7 +42,7 @@ type Server struct {
 	bus     *eventbus.Bus
 	db      *zbotstore.Store
 	reg     *registry.Registry
-	prober  mcpclient.Prober
+	prober  domain.Prober
 	sched   ScheduleSource
 	wards   WardIndex
 	hub     *skillHub
@@ -52,7 +51,7 @@ type Server struct {
 	version        string
 	// indexMCPTools feeds successful probe results to the daemon's
 	// resource index (nil = indexing off, e.g. tests).
-	indexMCPTools func(server string, tools []mcpclient.Tool)
+	indexMCPTools func(server string, tools []domain.MCPTool)
 	// apiToken guards the OpenAI-compatible /v1 channel (empty = the
 	// loopback posture applies unchanged).
 	apiToken string
@@ -128,7 +127,7 @@ func (s *Server) SetEngineExtender(fn SessionExtender) { s.engineExtender = fn }
 
 // SetMCPToolIndexer wires the resource-index feed for probed MCP tools
 // (the daemon owns the indexer).
-func (s *Server) SetMCPToolIndexer(fn func(server string, tools []mcpclient.Tool)) {
+func (s *Server) SetMCPToolIndexer(fn func(server string, tools []domain.MCPTool)) {
 	s.indexMCPTools = fn
 }
 
@@ -152,7 +151,7 @@ type ChatService interface {
 // wardSvc serves the read-only ward vault surface (nil = 503 from those
 // handlers, e.g. tests that do not exercise them). version lands in
 // /healthz (zbotd injects its build version; "dev" in development).
-func New(store *providers.Store, client *providers.Client, catalog *providers.Catalog, chatSvc ChatService, eng domain.AgentEngine, bus *eventbus.Bus, db *zbotstore.Store, reg *registry.Registry, prober mcpclient.Prober, sched ScheduleSource, wardSvc WardIndex, version string) *Server {
+func New(store *providers.Store, client *providers.Client, catalog *providers.Catalog, chatSvc ChatService, eng domain.AgentEngine, bus *eventbus.Bus, db *zbotstore.Store, reg *registry.Registry, prober domain.Prober, sched ScheduleSource, wardSvc WardIndex, version string) *Server {
 	return &Server{store: store, client: client, catalog: catalog, chat: chatSvc, engine: eng, bus: bus, db: db, reg: reg, prober: prober, sched: sched, wards: wardSvc, version: version}
 }
 
