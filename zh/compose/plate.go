@@ -19,9 +19,7 @@ type Plate struct {
 	mu      sync.Mutex
 	root    *Scope // outlives every piece; for wiring and tests
 	nextUID uint64 // provider ids, never reused
-
-	// onNotify is a test seam, replaced by piece refresh in 1.4.
-	onNotify func()
+	pieces  map[string]*PieceState
 }
 
 // New returns an empty plate.

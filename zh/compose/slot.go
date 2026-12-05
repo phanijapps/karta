@@ -25,7 +25,6 @@ type ProviderID uint64
 // straight into a Needs slice.
 type Binding interface {
 	uidOf() ProviderID
-	name() string
 }
 
 // snapshottable is implemented by Slot[T]: the plate uses it at
@@ -47,7 +46,6 @@ var (
 // slots with NewSlot so consumers can declare them in Needs.
 type Slot[T any] struct {
 	plate *Plate
-	label string
 	mu    sync.Mutex
 	value T
 	uid   ProviderID
@@ -55,9 +53,8 @@ type Slot[T any] struct {
 
 // NewSlot declares a typed socket on the plate. A package-level function
 // rather than a method: Go methods cannot have their own type parameters.
-// The name is for diagnostics.
-func NewSlot[T any](p *Plate, name string) *Slot[T] {
-	return &Slot[T]{plate: p, label: name}
+func NewSlot[T any](p *Plate) *Slot[T] {
+	return &Slot[T]{plate: p}
 }
 
 // Provide binds v to the slot under a fresh provider id, registered on
@@ -128,5 +125,3 @@ func (s *Slot[T]) snapshot() any {
 	}
 	return s.value
 }
-
-func (s *Slot[T]) name() string { return s.label }

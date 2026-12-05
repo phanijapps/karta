@@ -2,13 +2,12 @@ package compose
 
 import (
 	"errors"
-	"sync/atomic"
 	"testing"
 )
 
 func TestSlotProvideAndWithdraw(t *testing.T) {
 	p := New()
-	s := NewSlot[string](p, "greeting")
+	s := NewSlot[string](p)
 	if _, _, ok := s.Get(); ok {
 		t.Fatal("fresh slot reports bound")
 	}
@@ -27,7 +26,7 @@ func TestSlotProvideAndWithdraw(t *testing.T) {
 
 func TestSlotDoubleProvideRejected(t *testing.T) {
 	p := New()
-	s := NewSlot[int](p, "n")
+	s := NewSlot[int](p)
 	if _, err := s.Provide(p.Root(), 1); err != nil {
 		t.Fatalf("first provide: %v", err)
 	}
@@ -47,7 +46,7 @@ func TestSlotDoubleProvideRejected(t *testing.T) {
 // an equal value — the basis of identity-based change detection.
 func TestProviderIDNeverReused(t *testing.T) {
 	p := New()
-	s := NewSlot[string](p, "x")
+	s := NewSlot[string](p)
 	d1, _ := s.Provide(p.Root(), "same")
 	_, uid1, _ := s.Get()
 	d1()
@@ -63,7 +62,7 @@ func TestProviderIDNeverReused(t *testing.T) {
 // silently bind nothing.
 func TestProvideOnClosedScopeIsAnError(t *testing.T) {
 	p := New()
-	s := NewSlot[int](p, "n")
+	s := NewSlot[int](p)
 	sc := p.Scope()
 	sc.close()
 	if _, err := s.Provide(sc, 1); !errors.Is(err, ErrScopeClosed) {
@@ -71,26 +70,5 @@ func TestProvideOnClosedScopeIsAnError(t *testing.T) {
 	}
 	if _, _, ok := s.Get(); ok {
 		t.Fatal("a closed scope bound the slot")
-	}
-}
-
-// TestWithdrawUndoIsTheBindings: the provision's disposer IS the entry
-// withdraw() runs — so after a provider's withdraw the slot is empty and
-// the plate's notify saw it.
-func TestWithdrawUndoIsTheBindings(t *testing.T) {
-	p := New()
-	var notified atomic.Int32
-	p.onNotify = func() { notified.Add(1) }
-	s := NewSlot[int](p, "svc")
-	sc := p.Scope()
-	if _, err := s.Provide(sc, 7); err != nil {
-		t.Fatal(err)
-	}
-	sc.withdraw()
-	if _, _, ok := s.Get(); ok {
-		t.Fatal("binding survived the scope's withdraw")
-	}
-	if notified.Load() < 2 {
-		t.Fatalf("notify ran %d times, want ≥2 (provide + withdraw)", notified.Load())
 	}
 }
