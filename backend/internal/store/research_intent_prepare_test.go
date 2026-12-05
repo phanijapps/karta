@@ -1,4 +1,4 @@
-package main
+package store
 
 import (
 	"context"
@@ -11,53 +11,51 @@ import (
 	"testing"
 	"zbot/backend/internal/domain"
 	"zbot/backend/internal/intent"
-
-	"zbot/backend/internal/store"
 )
 
 func TestPrepareResearchIntentFirstContinuationAndLegacy(t *testing.T) {
 	t.Parallel()
-	db, err := store.Open(filepath.Join(t.TempDir(), "db"))
+	db, err := Open(filepath.Join(t.TempDir(), "db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	research, owner, goal, analysis, err := prepareResearchIntent(db, "new", "first goal")
-	if err != nil || !research || !owner || goal != "first goal" || analysis != nil {
-		t.Fatalf("first: %t %t %q %+v %v", research, owner, goal, analysis, err)
+	p, err := db.PrepareResearchIntent("new", "first goal")
+	if err != nil || !p.Research || !p.Owner || p.Goal != "first goal" || p.Analysis != nil {
+		t.Fatalf("first: %t %t %q %+v %v", p.Research, p.Owner, p.Goal, p.Analysis, err)
 	}
-	research, owner, goal, analysis, err = prepareResearchIntent(db, "new", "follow-up")
-	if err != nil || !research || owner || goal != "first goal" || analysis != nil {
-		t.Fatalf("continuation: %t %t %q %+v %v", research, owner, goal, analysis, err)
+	p, err = db.PrepareResearchIntent("new", "follow-up")
+	if err != nil || !p.Research || p.Owner || p.Goal != "first goal" || p.Analysis != nil {
+		t.Fatalf("continuation: %t %t %q %+v %v", p.Research, p.Owner, p.Goal, p.Analysis, err)
 	}
 	root, err := db.EnsureSession("old", "research")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = db.Append(store.Message{ID: "old-goal", SessionID: "old", ExecutionID: root, Role: "user", Content: "historic purpose"}); err != nil {
+	if _, err = db.Append(Message{ID: "old-goal", SessionID: "old", ExecutionID: root, Role: "user", Content: "historic purpose"}); err != nil {
 		t.Fatal(err)
 	}
-	research, owner, goal, _, err = prepareResearchIntent(db, "old", "different follow-up")
-	if err != nil || !research || owner || goal != "" {
-		t.Fatalf("legacy: %t %t %q %v", research, owner, goal, err)
+	p, err = db.PrepareResearchIntent("old", "different follow-up")
+	if err != nil || !p.Research || p.Owner || p.Goal != "" {
+		t.Fatalf("legacy: %t %t %q %v", p.Research, p.Owner, p.Goal, err)
 	}
 	if _, err = db.EnsureSession("chat", "chat"); err != nil {
 		t.Fatal(err)
 	}
-	research, _, _, _, err = prepareResearchIntent(db, "chat", "hello")
-	if err != nil || research {
-		t.Fatalf("chat: %t %v", research, err)
+	p, err = db.PrepareResearchIntent("chat", "hello")
+	if err != nil || p.Research {
+		t.Fatalf("chat: %t %v", p.Research, err)
 	}
 }
 
 func TestPrepareResearchIntentCleansFailedOversizedFirstClaim(t *testing.T) {
 	t.Parallel()
-	db, err := store.Open(filepath.Join(t.TempDir(), "db"))
+	db, err := Open(filepath.Join(t.TempDir(), "db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if _, _, _, _, err = prepareResearchIntent(db, "new", strings.Repeat("x", 65537)); err == nil {
+	if _, err := db.PrepareResearchIntent("new", strings.Repeat("x", 65537)); err == nil {
 		t.Fatal("oversized first goal accepted")
 	}
 	original, err := db.ResearchIntent("new")
@@ -68,9 +66,9 @@ func TestPrepareResearchIntentCleansFailedOversizedFirstClaim(t *testing.T) {
 	if err != nil || status == "running" {
 		t.Fatalf("ghost execution: %q %v", status, err)
 	}
-	research, owner, goal, _, err := prepareResearchIntent(db, "new", "valid goal")
-	if err != nil || !research || !owner || goal != "valid goal" {
-		t.Fatalf("new first goal: %t %t %q %v", research, owner, goal, err)
+	p, err := db.PrepareResearchIntent("new", "valid goal")
+	if err != nil || !p.Research || !p.Owner || p.Goal != "valid goal" {
+		t.Fatalf("new first goal: %t %t %q %v", p.Research, p.Owner, p.Goal, err)
 	}
 }
 
@@ -82,7 +80,7 @@ func (f *intentFixtureCompleter) Complete(context.Context, string, string, strin
 }
 
 type intentFixtureEngine struct {
-	db       *store.Store
+	db       *Store
 	requests []domain.GoalRequest
 }
 
@@ -93,7 +91,7 @@ func (f *intentFixtureEngine) RunGoal(_ context.Context, req domain.GoalRequest)
 	if err != nil {
 		return nil, err
 	}
-	_, err = f.db.Append(store.Message{ID: fmt.Sprintf("goal-%d", len(f.requests)), SessionID: req.SessionID, ExecutionID: root, Role: "user", Content: req.Goal})
+	_, err = f.db.Append(Message{ID: fmt.Sprintf("goal-%d", len(f.requests)), SessionID: req.SessionID, ExecutionID: root, Role: "user", Content: req.Goal})
 	if err != nil {
 		return nil, err
 	}
@@ -112,17 +110,18 @@ func (f *intentFixtureEngine) Steer(context.Context, string, string) (int, error
 func TestResearchIntentEndToEndAcrossContinuationAndRestart(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "db")
-	db, err := store.Open(path)
+	db, err := Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	completer := &intentFixtureCompleter{}
 	engine := &intentFixtureEngine{db: db}
-	makeWrapper := func(db *store.Store) *intent.Wrapper {
+	makeWrapper := func(db *Store) *intent.Wrapper {
 		return &intent.Wrapper{Engine: engine, Analyzer: &intent.Analyzer{Completer: completer}, Cfg: intent.Config{
 			Enabled: true, BindModel: func(context.Context, string) (string, string, error) { return "fingerprint", "cloud", nil },
 			PrepareResearchIntent: func(sid, goal string) (bool, bool, string, *domain.IntentAnalysisPayload, error) {
-				return prepareResearchIntent(db, sid, goal)
+				out, err := db.PrepareResearchIntent(sid, goal)
+				return out.Research, out.Owner, out.Goal, out.Analysis, err
 			},
 			CommitOriginalAnalysis: func(goal string, ev domain.TimelineEvent) error {
 				if err := db.AppendResearchAnalysis(goal, ev); err != nil {
@@ -149,7 +148,7 @@ func TestResearchIntentEndToEndAcrossContinuationAndRestart(t *testing.T) {
 				if e != nil {
 					t.Error(e)
 				}
-				if e = db.AppendEvent(store.Event{ID: ev.ID, SessionID: ev.SessionID, ExecutionID: ev.ExecutionID, Kind: string(ev.Kind), Payload: string(payload)}); e != nil {
+				if e = db.AppendEvent(Event{ID: ev.ID, SessionID: ev.SessionID, ExecutionID: ev.ExecutionID, Kind: string(ev.Kind), Payload: string(payload)}); e != nil {
 					t.Error(e)
 				}
 			},
@@ -176,7 +175,7 @@ func TestResearchIntentEndToEndAcrossContinuationAndRestart(t *testing.T) {
 	if err = db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	db, err = store.Open(path)
+	db, err = Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}

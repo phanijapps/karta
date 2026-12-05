@@ -179,7 +179,8 @@ func wireIntentMiddleware(d intentDeps) domain.AgentEngine {
 				_ = bus.Publish(context.WithoutCancel(ctx), ev) //nolint:errcheck // fire-and-forget emit (F-15)
 			},
 			PrepareResearchIntent: func(sessionID, goal string) (bool, bool, string, *domain.IntentAnalysisPayload, error) {
-				return prepareResearchIntent(db, sessionID, goal)
+				out, err := db.PrepareResearchIntent(sessionID, goal)
+				return out.Research, out.Owner, out.Goal, out.Analysis, err
 			},
 			AbortResearchStart: func(sessionID, goal string, owner bool) {
 				if owner {
