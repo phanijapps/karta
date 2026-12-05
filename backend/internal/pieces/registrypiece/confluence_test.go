@@ -64,12 +64,17 @@ func (w *confluenceWorld) settle() {
 		default:
 		}
 	})
-	// Drain anything already pending, then require a full quiet window.
+	// Drain anything already pending, then require a full quiet window. The
+	// window is the registry's own debounce plus a small scheduling margin,
+	// derived from the constant rather than guessed — long enough that a
+	// burst has always coalesced and landed, short enough to keep the suite
+	// under its runtime budget (go-rules 4.3).
+	const quietWindow = registry.Debounce + 60*time.Millisecond
 	for {
 		select {
 		case <-quiet:
 			// a reload just landed; restart the quiet window
-		case <-time.After(250 * time.Millisecond):
+		case <-time.After(quietWindow):
 			return
 		}
 	}
