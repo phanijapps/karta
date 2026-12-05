@@ -1,6 +1,7 @@
 go 1.26.0
 
 use (
+	./zh
 	./backend
 	./backend/third_party/go-ladybug
 )
