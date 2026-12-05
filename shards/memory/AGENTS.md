@@ -25,3 +25,20 @@ module-cache release expects a system `lbug.h`).
 Imports: `zbot/zh/{domain,compose,textutil,typeref,eventbus}` (the last
 in tests), the vendored driver, fastembed/onnxruntime. The shard's
 `boundary_test.go` enforces the closure (rule 6.2).
+
+## What is in the shard (and why the LOC is what it is)
+
+10,665 LOC, the donor whole minus nothing structural: the engine, the
+LadybugDB driver, the in-memory fakes (the no-cgo seam; four production
+callers), the recall-floors harness, the distiller worker, the two
+pieces. The proposal assumed a "browse/settings surface" could stay in
+the harness — it cannot: `BrowseRecall/About/History` are methods on
+`System`, memory domain. The shard is the engine.
+
+Five names `deadcode` reports are **entry points the harness calls**,
+not orphans: `alaya.SetExtensionDir` and `alaya.LegacyDirNames` (the
+composition root sets the extension dir at boot and reports a legacy
+directory), `distiller.(*Distiller).Run`, `.SetInterval` and
+`distiller.IdleThreshold` (the root starts the worker). They become
+reachable when the harness's `cmd/zhd` is rebuilt (a later proposal).
+Do not delete them to quiet the tool; do not invent a caller either.
