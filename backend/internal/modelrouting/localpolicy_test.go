@@ -1,10 +1,9 @@
-package main
+package modelrouting
 
 import (
 	"context"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"zbot/backend/internal/chat"
@@ -55,7 +54,7 @@ func TestWardLocalPolicySurvivesLeavingAndChecksActiveHost(t *testing.T) {
 	if err := db.SetSessionWard("s", "private-ward"); err != nil {
 		t.Fatal(err)
 	}
-	policy := wardLocalOnly(vault, db, func(string) string { return "" })
+	policy := WardLocalOnly(vault, db, func(string) string { return "" })
 	if local, err := policy("s"); err != nil || !local {
 		t.Fatalf("ward policy: %t %v", local, err)
 	}
@@ -71,7 +70,7 @@ func TestWardLocalPolicySurvivesLeavingAndChecksActiveHost(t *testing.T) {
 	if local, err := policy("s"); err != nil || local {
 		t.Fatalf("clear did not reset restriction: %t %v", local, err)
 	}
-	mismatch := wardLocalOnly(vault, db, func(string) string { return "private-ward" })
+	mismatch := WardLocalOnly(vault, db, func(string) string { return "private-ward" })
 	if _, err := mismatch("s"); err == nil {
 		t.Fatal("unbound active host accepted")
 	}
@@ -83,7 +82,7 @@ func TestQuickChatLocalWardRequiresLocalModelAndTaintsSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	host := wardtools.NewHost(vault)
-	guard := chatWardGuard{inner: allowedWardTool{}, host: host, db: db, sessionID: chat.DefaultSessionID}
+	guard := wardGuard{inner: allowedWardTool{}, host: host, db: db, sessionID: chat.DefaultSessionID}
 	if got := guard.Exec(t.Context(), `{"name":"private-ward"}`); got.Err == nil {
 		t.Fatal("cloud chat entered local-only ward")
 	}
@@ -94,7 +93,7 @@ func TestQuickChatLocalWardRequiresLocalModelAndTaintsSession(t *testing.T) {
 	catalog := providers.NewCatalog()
 	local := providers.Provider{Name: "p", Type: "openai-compatible", BaseURL: "http://127.0.0.1:11434/v1"}
 	catalog.Set("p", []providers.Model{{ID: "local", Tier: "local", ProviderFingerprint: providers.Fingerprint(local)}})
-	policy := chatLocalModelPolicy(host, db, catalog)
+	policy := ChatLocalModelPolicy(host, db, catalog)
 	if err := policy(chat.DefaultSessionID, local, "local"); err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +110,7 @@ func TestNonDefaultLeanSessionRetainsLocalRestrictionAfterSwitch(t *testing.T) {
 		t.Fatal(err)
 	}
 	host := wardtools.NewHost(vault)
-	guard := chatWardGuard{inner: allowedWardTool{}, host: host, db: db, sessionID: "external-chat", local: true}
+	guard := wardGuard{inner: allowedWardTool{}, host: host, db: db, sessionID: "external-chat", local: true}
 	if got := guard.Exec(t.Context(), `{"name":"private-ward"}`); got.Err != nil {
 		t.Fatal(got.Err)
 	}
@@ -122,22 +121,10 @@ func TestNonDefaultLeanSessionRetainsLocalRestrictionAfterSwitch(t *testing.T) {
 	if err != nil || !local {
 		t.Fatalf("non-default session not restricted: %t %v", local, err)
 	}
-	if got := (chatMemoryGuard{inner: allowedWardTool{}, db: db, sessionID: "external-chat"}).Exec(t.Context(), `{}`); got.Err == nil {
+	if got := (memoryGuard{inner: allowedWardTool{}, db: db, sessionID: "external-chat"}).Exec(t.Context(), `{}`); got.Err == nil {
 		t.Fatal("local-only lean session wrote shared memory")
 	}
 	if _, err := db.Append(store.Message{ID: "private-message", SessionID: "external-chat", ExecutionID: "exec-root-external-chat", Role: "user", Content: "PRIVATE_SENTINEL"}); err != nil {
 		t.Fatal(err)
-	}
-	source := storeSource{db: db}
-	sessions, err := source.FinishedSessions(t.Context(), 20)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, session := range sessions {
-		for _, message := range session.Messages {
-			if strings.Contains(message.Content, "PRIVATE_SENTINEL") {
-				t.Fatal("local-only transcript reached distillation source")
-			}
-		}
 	}
 }

@@ -46,45 +46,6 @@ func wardOrchestratorModel(vault *wards.Vault, db *zbotstore.Store) func(session
 	}
 }
 
-func wardLocalOnly(vault *wards.Vault, db *zbotstore.Store, activeWard func(string) string) func(string) (bool, error) {
-	return func(sessionID string) (bool, error) {
-		if vault == nil || db == nil || sessionID == "" {
-			return false, nil
-		}
-		sess, err := db.Session(sessionID)
-		if err != nil {
-			return false, err
-		}
-		actual := ""
-		if activeWard != nil {
-			actual = activeWard(sessionID)
-		}
-		if actual != "" && (sess == nil || sess.Ward != actual) {
-			return false, fmt.Errorf("active ward does not match session binding")
-		}
-		if sess == nil {
-			return false, nil
-		}
-		tainted, err := db.SessionLocalOnly(sessionID)
-		if err != nil {
-			return false, err
-		}
-		if sess.Ward == "" {
-			return tainted, nil
-		}
-		local, err := wards.ReadLocalOnly(filepath.Join(vault.Root(), sess.Ward))
-		if err != nil {
-			return false, err
-		}
-		if local {
-			if err := db.MarkSessionLocalOnly(sessionID); err != nil {
-				return false, err
-			}
-		}
-		return local || tainted, nil
-	}
-}
-
 // wireResearchPath routes research-SESSION sends through the engine's
 // full pipeline (the session model, add-chat-modes): the wrapped engine
 // (intent analysis → composed prompt → bounded run) executes the send

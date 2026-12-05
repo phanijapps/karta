@@ -123,7 +123,7 @@ func wireIntentMiddleware(d intentDeps) domain.AgentEngine {
 				return modelrouting.IntentModelCatalog(catalog, provStore, cfg.Providers)
 			},
 			ValidateModelProposal: validateModel,
-			LocalOnly:             wardLocalOnly(wardVault, db, eng.ActiveWardName),
+			LocalOnly:             modelrouting.WardLocalOnly(wardVault, db, eng.ActiveWardName),
 			ModelIsLocal:          modelrouting.ModelIsLocal(catalog, provStore),
 			BindModel:             modelrouting.BindRoutingModel(catalog, provStore),
 			ExecutionBudget:       modelrouting.ExecutionDefaults(cfg.Execution),

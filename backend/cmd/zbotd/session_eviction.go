@@ -17,7 +17,7 @@ import (
 )
 
 func configureRecovery(s *server.Server, engine *einoengine.Adapter, db *store.Store, providerStore *providers.Store, catalog *providers.Catalog, vault *wards.Vault, bus *eventbus.Bus, budget func(string, string) (int, error), reg *registry.Registry, slowObservationMS int) *synthesis.Service {
-	localPolicy := wardLocalOnly(vault, db, engine.ActiveWardName)
+	localPolicy := modelrouting.WardLocalOnly(vault, db, engine.ActiveWardName)
 	engine.SetHistoryAdmission(reg.WithSnapshot)
 	engine.SetEvidenceReviewer(independentEvidenceReviewer(catalog, providerStore, reg, budget, localPolicy, evidenceReviewSourceGuard(engine, db)))
 	// Routing policy is engine-agnostic (modelrouting); the adapter's named

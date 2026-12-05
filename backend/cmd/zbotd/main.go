@@ -362,7 +362,7 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 	// Distiller: sessions → alaya (trusted seam, source: distiller).
 	// Settings re-read each pass from the daemon-managed
 	// distillation.json (Settings → Advanced); ticker-only in v1.
-	go distiller.New(alayaSys, storeSource{db: db, localPolicy: wardLocalOnly(wardVault, db, eng.ActiveWardName)}, llmCaller{provStore, providers.NewChatClient()},
+	go distiller.New(alayaSys, storeSource{db: db, localPolicy: modelrouting.WardLocalOnly(wardVault, db, eng.ActiveWardName)}, llmCaller{provStore, providers.NewChatClient()},
 		&distiller.FileSettings{Dir: paths.ConfigDir("")},
 		func(format string, args ...any) { log.Printf("zbotd: "+format, args...) }).
 		Run(ctx)

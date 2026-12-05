@@ -70,18 +70,18 @@ func wireChatToolPlane(chatSvc *chat.Service, vault *wards.Vault, mcpExec *mcpcl
 			ID: id, SessionID: chat.DefaultSessionID, Kind: kind, Text: text, Ward: payload, Timestamp: time.Now().UTC(),
 		})
 	})
-	chatSvc.SetModelPolicy(chatLocalModelPolicy(host, db, catalog))
+	chatSvc.SetModelPolicy(modelrouting.ChatLocalModelPolicy(host, db, catalog))
 	chatSvc.SetExtraToolsForModel(func(sessionID string, provider providers.Provider, model string) []tools.Tool {
 		set := wardtools.ChatToolSet(host)
 		for i, tool := range set {
 			if tool.Def().Name == "ward_use" || tool.Def().Name == "ward_create" {
-				set[i] = chatWardGuard{inner: tool, host: host, db: db, sessionID: sessionID, local: modelrouting.ResolvedLocalModel(catalog)(provider, model), create: tool.Def().Name == "ward_create"}
+				set[i] = modelrouting.NewWardGuard(tool, host, db, sessionID, modelrouting.ResolvedLocalModel(catalog)(provider, model), tool.Def().Name == "ward_create")
 			}
 		}
 		if mcpExec != nil {
 			for _, tool := range mcpExec.Tools() {
 				if domain.SharedMemoryWriteTool(tool.Def().Name) {
-					tool = chatMemoryGuard{inner: tool, db: db, sessionID: sessionID}
+					tool = modelrouting.NewMemoryGuard(tool, db, sessionID)
 				}
 				set = append(set, tool)
 			}

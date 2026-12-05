@@ -20,6 +20,12 @@ func the engine or the intent router calls back.
 - `preference.go`, `budget.go`, `execution.go` — operator preference
   validator, the input-budget rule (window − reserve, never a silent clamp),
   and goal-execution defaults.
+- `localpolicy.go` — the SESSION/WARD half of the same rule: `WardLocalOnly`
+  (a session bound to a local-only ward is tainted so), `ChatLocalModelPolicy`
+  (a local-only session may only run a KNOWN local model), and the ward /
+  memory tool guards (`NewWardGuard`, `NewMemoryGuard`) that enforce it on
+  the chat tool plane. Moved from cmd/zbotd's chat_local_policy.go and
+  researchpath.go with its tests.
 
 **Engine-agnostic by design.** `Admission`, `Fallback` and `InputBudget`
 (`types.go`) are plain func types identical to the engine adapter's named
