@@ -32,7 +32,9 @@ type Piece struct {
 	Slot *Slot
 	// SubProviders are composed, in order, after the builtins. Nil entries
 	// are skipped; a sub-provider that is not configured contributes
-	// nothing (the shard still activates — see the spec).
+	// nothing (the shard still activates — see the spec). The MCP piece
+	// hands its *mcp.Executor here through Out once connected; the
+	// executor implements domain.Provider (Tools()).
 	SubProviders []domain.Provider
 }
 
