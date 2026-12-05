@@ -8,6 +8,11 @@
 # ownership outside engine streams), the residual check is the
 # zbot-reviewer's — the rules doc says so per rule.
 set -euo pipefail
+# Capture the repo root while $0 is still valid from the caller's cwd:
+# the rebuilt shards (shards/<name>) are siblings of backend/, and later
+# blocks must cd to them — a second `dirname "$0"` after the cd below
+# resolves relative to backend/ and fails.
+REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$(dirname "$0")/../backend"
 
 # Optional mode: --budget runs the suite and enforces rule 4.3's
@@ -319,21 +324,36 @@ if [[ "${BOUNDARY_ENFORCE:-0}" == "1" ]] && (( boundary_hits )); then
 fi
 
 # --- Rule 6.2 (NEW TREE): a shard imports zh and itself — ENFORCED. ------
-# The rebuilt shards live at <repo>/shards/<name> (outside backend/), each
-# its own module. Their boundary is not advisory: a shard listed in
-# ENFORCED_SHARDS fails the gate on any closure reach outside zbot/zh and
-# itself. Shards not yet listed are in progress (see openspec/changes).
-cd "$(dirname "$0")/.."
+# The rebuilt shards live at <repo>/shards/<name>, siblings of backend/,
+# each its own module. For every shard in ENFORCED_SHARDS the gate walks
+# the FULL -test closure and fails on any zbot/ path outside zbot/zh and
+# the shard itself. Shards not yet listed stay advisory under rule 6.
+#
+# Two rules about the check itself:
+#   - STANDALONE (GOWORK=off): the module's own go.mod must resolve its
+#     imports. A workspace resolving them for it is a boundary verified by
+#     accident, and the module would not build where it is deployed alone.
+#   - go list failing is a FAILURE, never an empty pass. A broken module
+#     must not sail through because the grep saw no output.
 ENFORCED_SHARDS="${ENFORCED_SHARDS:-tools}"
 for name in $ENFORCED_SHARDS; do
-  dir="shards/$name"
+  dir="$REPO_ROOT/shards/$name"
   [[ -d "$dir" ]] || continue
+  # go build, not go list: only building verifies go.sum. A module with a
+  # missing or stale go.sum resolves under `go list` and fails everywhere else.
+  if ! (cd "$dir" && GOWORK=off go build ./... >/dev/null 2>&1); then
+    fail=1
+    echo "GATE FAIL: rule 6.2: shards/$name does not resolve its own imports standalone (GOWORK=off) — run go mod tidy in the shard" >&2
+    continue
+  fi
   while read -r dep; do
     fail=1
     echo "GATE FAIL: rule 6.2: shards/$name reaches outside zh/ and itself: $dep" >&2
-  done < <(cd "$dir" && go list -deps -test ./... 2>/dev/null | grep '^zbot/' | grep -vE "^zbot/zh(/|\.|$)|^zbot/shard/$name(/|\.|_test|\[|$)" | sort -u)
+  done < <(cd "$dir" && GOWORK=off go list -deps -test ./... 2>/dev/null \
+           | grep '^zbot/' \
+           | grep -vE "^zbot/zh(/|\.|$)|^zbot/shard/$name(/|\.|_test|\[|$)" \
+           | sort -u)
 done
-cd backend
 
 if (( fail )); then
   echo "backend gates: FAILED" >&2
