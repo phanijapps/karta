@@ -16,8 +16,12 @@ import "sync"
 // their files land; this file holds the plate and the lock that orders
 // effects.
 type Plate struct {
-	mu   sync.Mutex
-	root *Scope // outlives every piece; for wiring and tests
+	mu      sync.Mutex
+	root    *Scope // outlives every piece; for wiring and tests
+	nextUID uint64 // provider ids, never reused
+
+	// onNotify is a test seam, replaced by piece refresh in 1.4.
+	onNotify func()
 }
 
 // New returns an empty plate.
