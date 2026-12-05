@@ -8,7 +8,7 @@ package typeref
 import (
 	"strings"
 
-	"zbot/backend/zh/textutil"
+	"zbot/zh/textutil"
 )
 
 // Normalize is the reference form Matches compares: NFC,

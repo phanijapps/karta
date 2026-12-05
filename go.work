@@ -3,6 +3,7 @@ go 1.26.0
 use (
 	./zh
 	./shards/tools
+	./shards/memory
 	./backend
 	./backend/third_party/go-ladybug
 )

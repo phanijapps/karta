@@ -1,7 +1,6 @@
-// // The model-facing tool contract: what a tool IS, independent of who
-// provides it. The harness (chat, the engine seam, the server) and every
-// shard (tools, mcp-bridge, memory) speak it, and nothing here may depend
-// on a shard. Shards PROVIDE this contract; they are not its home.
+// Copied by reference from the donor's domain/tool.go — the memory
+// contract: what shards/memory and zh/eventbus name, and what those names
+// reference. Nothing here is copied ahead of a caller.
 
 package domain
 
@@ -11,7 +10,11 @@ import (
 	"time"
 )
 
-// Def is one tool's static description (offered to models).
+type Tool interface {
+	Def() Def
+	Exec(ctx context.Context, argsJSON string) Result
+}
+
 type Def struct {
 	Name        string
 	Description string
@@ -19,14 +22,10 @@ type Def struct {
 	ParamsJSON string
 }
 
-// MCPOrigin identifies the actual live server process and tool that returned a result.
-// It is host metadata, never sent to a model.
 type MCPOrigin struct {
 	Server, Tool, ExternalName, Generation string
 }
 
-// Result is one tool execution outcome; Err carries a typed failure the
-// model can see (never panic, never secrets).
 type Result struct {
 	Output           string
 	MCPOrigin        *MCPOrigin `json:"-"` // host-only capability identity
@@ -44,20 +43,27 @@ type Result struct {
 	AfterApproval    func() (string, error) `json:"-"` // host-only staged mutation; never serialized
 }
 
-// Tool is one executable unit.
-type Tool interface {
-	Def() Def
-	Exec(ctx context.Context, argsJSON string) Result
+type DelegationResult struct {
+	BodyBytes    int
+	Status       string
+	Outcome      string
+	Receipts     string
+	Advisory     string
+	Summary      string
+	Model        *string
+	FinishReason string
+	ModelSource  string
+	ModelReason  string
+	NextSteps    []DelegationHandoffStep
+	Artifacts    []DelegationHandoffArtifact
+	Completion   *DelegationPayload
+	FinalizePlan func(bool) `json:"-"` // host-only: settle plan after handoff approval
 }
 
-// Provider assembles the tools a consumer may offer and executes them
-// by name. Unknown names return a typed error result.
 type Provider interface {
 	Tools() []Tool
 }
 
-// Execute runs the named tool across a provider; unknown tools return a
-// typed error result the model can see.
 func Execute(ctx context.Context, p Provider, name, argsJSON string) Result {
 	for _, tool := range p.Tools() {
 		if tool.Def().Name == name {
@@ -67,34 +73,12 @@ func Execute(ctx context.Context, p Provider, name, argsJSON string) Result {
 	return Result{Err: fmt.Errorf("unknown tool %q", name)}
 }
 
-// Lookup finds a tool def by name (nil when absent).
 func Lookup(p Provider, name string) *Def {
 	for _, tool := range p.Tools() {
 		if tool.Def().Name == name {
 			d := tool.Def()
 			return &d
 		}
-	}
-	return nil
-}
-
-type multiProvider struct{ providers []Provider }
-
-// Multi returns a Provider serving every tool of every provider. Duplicate
-// names panic HERE — at composition time (startup), never mid-run (the
-// panic must not lurk in Tools()).
-func Multi(providers ...Provider) Provider {
-	m := multiProvider{providers: append([]Provider(nil), providers...)}
-	_ = m.Tools() // eager duplicate-name validation
-	return m
-}
-
-// Children returns the providers a composed Provider merges, or nil for
-// an atomic one — the contract's way to inspect a Multi without knowing
-// its type.
-func Children(p Provider) []Provider {
-	if m, ok := p.(multiProvider); ok {
-		return m.providers
 	}
 	return nil
 }
@@ -113,4 +97,17 @@ func (m multiProvider) Tools() []Tool {
 		}
 	}
 	return out
+}
+
+func Multi(providers ...Provider) Provider {
+	m := multiProvider{providers: append([]Provider(nil), providers...)}
+	_ = m.Tools() // eager duplicate-name validation
+	return m
+}
+
+func Children(p Provider) []Provider {
+	if m, ok := p.(multiProvider); ok {
+		return m.providers
+	}
+	return nil
 }

@@ -1,10 +1,568 @@
-// The memory contract's defaults and seams. The memory shard (04)
-// implements MemoryStore and KnowledgeGraph and reads the embedding
-// model default; the harness's settings name the same default. Neither
-// may depend on the other, so both live here.
+// Copied by reference from the donor's domain/memory.go — the memory
+// contract: what shards/memory and zh/eventbus name, and what those names
+// reference. Nothing here is copied ahead of a caller.
 
 package domain
 
-// DefaultMemoryEmbeddingModel is the embedding model memory uses when
-// none is configured — the fastembed BGE small English model (384-dim).
-const DefaultMemoryEmbeddingModel = "BAAI/bge-small-en-v1.5"
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"time"
+)
+
+const (
+	BasisStated         = "stated"
+	BasisImplied        = "implied"
+	BasisInferred       = "inferred" // a candidate — never written as a fact
+	BasisAgentAssertion = "agent_assertion"
+	BasisUnrecorded     = "unrecorded" // a legacy edge's summary entry
+)
+
+type RelationshipContribution struct {
+	ID            string           `json:"id"`
+	RelID         string           `json:"rel_id"`
+	Provenance    MemoryProvenance `json:"provenance"`
+	RecordIDs     []string         `json:"record_ids"`
+	Basis         string           `json:"basis"`
+	RequestedType string           `json:"requested_type,omitempty"` // a pending relation type written under its accepted parent
+	AssertedFrom  string           `json:"asserted_from"`
+	AssertedTo    string           `json:"asserted_to"`
+	CreatedAt     time.Time        `json:"created_at"`
+	Records       []MemoryRecord   `json:"records,omitempty"` // hydrated on reads only
+}
+
+func (c AlayaHostContext) Provenance() MemoryProvenance {
+	return MemoryProvenance{
+		Source:      c.Source,
+		SessionID:   c.SessionID,
+		ExecutionID: c.ExecutionID,
+		AgentID:     c.AgentID,
+		MessageSeq:  c.MessageSeq,
+	}
+}
+
+type AlayaHostContext struct {
+	Source      MemorySource
+	SessionID   string
+	ExecutionID string
+	AgentID     string
+	MessageSeq  *int64
+	// QueryEmbedding is host-supplied per recall call (never agent input).
+	QueryEmbedding []float64
+}
+
+type MemorySource string
+
+type MemoryProvenance struct {
+	Source      MemorySource `json:"source"`
+	SessionID   string       `json:"session_id,omitempty"`
+	ExecutionID string       `json:"execution_id,omitempty"`
+	AgentID     string       `json:"agent_id,omitempty"`
+	MessageSeq  *int64       `json:"message_seq,omitempty"`
+}
+
+type MemoryContribution struct {
+	// ContentHash is both the identity and the key (source, session,
+	// execution, message seq, subject, kind, normalized content).
+	RecordID    string       `json:"record_id"`
+	Source      MemorySource `json:"source"`
+	SessionID   string       `json:"session_id,omitempty"`
+	ExecutionID string       `json:"execution_id,omitempty"`
+	MessageSeq  *int64       `json:"message_seq,omitempty"`
+	ContentHash string       `json:"content_hash"`
+	CreatedAt   time.Time    `json:"created_at"`
+}
+
+func ConvergeConfidence(c, alpha float64) float64 {
+	if c < 0 {
+		c = 0
+	}
+	if c > 1 {
+		c = 1
+	}
+	next := c + (1-c)*alpha
+	if next > 1 {
+		next = 1
+	}
+	return next
+}
+
+const DefaultConfidenceAlpha = 0.3
+
+type ConnectRequest struct {
+	From       string   `json:"from"`
+	To         string   `json:"to"`
+	Type       string   `json:"type"`
+	Confidence *float64 `json:"confidence,omitempty"`
+}
+
+type EntityUpsert struct {
+	ID           string     `json:"id,omitempty"` // the resolved row's id when the caller already resolved the reference: looked up FIRST
+	Name         string     `json:"name"`
+	Type         EntityType `json:"type,omitempty"`          // the root (the seven)
+	OntologyType EntityType `json:"ontology_type,omitempty"` // the precise registry key ("" = the root)
+	Aliases      []string   `json:"aliases,omitempty"`
+	Confidence   *float64   `json:"confidence,omitempty"`
+}
+
+type EntityType string
+
+func (s MemorySource) Valid() bool {
+	return s == SourceAgent || s == SourceUser || s == SourceDistiller
+}
+
+const (
+	// SourceAgent — MemorySource values — who wrote the record.
+	SourceAgent MemorySource = "agent"
+	// SourceUser — one of the MemorySource values.
+	SourceUser MemorySource = "user"
+	// SourceDistiller — one of the MemorySource values.
+	SourceDistiller MemorySource = "distiller"
+)
+
+type RecallLane string
+
+type EntitySearchRequest struct {
+	Prefix string `json:"prefix,omitempty"`
+	// Type filters by the coarse root.
+	Type EntityType `json:"type,omitempty"`
+	// OntologyType filters by the precise type OR any of its descendants
+	// (the service expands it into Keys; knowledge-ontology D-O4).
+	OntologyType EntityType `json:"ontology_type,omitempty"`
+	Keys         []string   `json:"keys,omitempty"` // the expanded precise-type keys (host-set)
+	Limit        int        `json:"limit,omitempty"`
+}
+
+type ExploreRequest struct {
+	Target string   `json:"target"` // entity name, alias, or id — else subject
+	Depth  int      `json:"depth,omitempty"`
+	Types  []string `json:"types,omitempty"`
+	Limit  int      `json:"limit,omitempty"`
+}
+
+type Dossier struct {
+	Entity       *Entity            `json:"entity,omitempty"`
+	Subject      *string            `json:"subject,omitempty"`
+	Records      Page[MemoryRecord] `json:"records"`
+	Neighborhood Subgraph           `json:"neighborhood"`
+}
+
+type DistillationMarker struct {
+	Attempts   int       `json:"attempts"`
+	DeadLetter bool      `json:"dead"`
+	At         time.Time `json:"at"`
+}
+
+type ObservationOp struct {
+	// Create is set for new records.
+	Create *MemoryRecord
+	// MergeID is set for merges into an existing record.
+	MergeID       string
+	NewConfidence float64
+	LastConfirmed time.Time
+	Updated       time.Time
+	AddEntities   []string
+	Contribution  *MemoryContribution
+}
+
+type MemoryRecord struct {
+	ID              string           `json:"id"`
+	Kind            MemoryKind       `json:"kind"`
+	Subject         string           `json:"subject"`
+	Content         string           `json:"content"`
+	Tags            []string         `json:"tags,omitempty"`
+	Confidence      float64          `json:"confidence"`
+	Status          MemoryStatus     `json:"status"`
+	Supersedes      string           `json:"supersedes,omitempty"`
+	SupersededBy    string           `json:"superseded_by,omitempty"`
+	Entities        []string         `json:"entities,omitempty"`
+	Provenance      MemoryProvenance `json:"provenance"`
+	MentionCount    int64            `json:"mention_count"`
+	LastConfirmedAt *time.Time       `json:"last_confirmed_at,omitempty"`
+	CreatedAt       time.Time        `json:"created_at"`
+	UpdatedAt       time.Time        `json:"updated_at"`
+}
+
+type MemoryKind string
+
+type MemoryStatus string
+
+type Observation struct {
+	Kind       MemoryKind `json:"kind"`
+	Content    string     `json:"content"`
+	Subject    string     `json:"subject,omitempty"` // default "user"
+	Tags       []string   `json:"tags,omitempty"`
+	Confidence *float64   `json:"confidence,omitempty"`
+	Entities   []string   `json:"entities,omitempty"` // names or ids
+}
+
+type RememberResult struct {
+	Disposition RememberDisposition `json:"disposition"`
+	Record      *MemoryRecord       `json:"record,omitempty"`
+}
+
+type RememberDisposition string
+
+type ReviseRequest struct {
+	Supersedes string      `json:"supersedes"`
+	Kind       *MemoryKind `json:"kind,omitempty"`
+	Content    string      `json:"content"`
+	Tags       []string    `json:"tags,omitempty"`
+	Confidence *float64    `json:"confidence,omitempty"`
+}
+
+type RecallRequest struct {
+	Query             string       `json:"query"`
+	Kinds             []MemoryKind `json:"kinds,omitempty"`
+	Tags              []string     `json:"tags,omitempty"`
+	Subject           string       `json:"subject,omitempty"`
+	EntityIDs         []string     `json:"entity_ids,omitempty"`
+	Since             *time.Time   `json:"since,omitempty"`
+	Until             *time.Time   `json:"until,omitempty"`
+	Limit             int          `json:"limit,omitempty"`
+	IncludeSuperseded bool         `json:"include_superseded,omitempty"`
+}
+
+type RecallSettings struct {
+	// Lane weights for RRF (keyword, vector, graph).
+	WeightKeyword float64
+	WeightVector  float64
+	WeightGraph   float64
+	// Utility blend: final = fused x (1 + aR.recency + aC.conf + aM.ln(1+mentions)).
+	BlendRecency    float64
+	BlendConfidence float64
+	BlendMentions   float64
+	// RecencyHalfLifeDays for exponential decay.
+	RecencyHalfLifeDays float64
+	// MMR lambda (0=pure relevance, 1=pure diversity); 0 disables.
+	MMRLambda float64
+	// Rerank enables the cross-encoder stage when a reranker is present.
+	Rerank bool
+	// RerankTop is the candidate count fed to the reranker.
+	RerankTop int
+}
+
+type Entity struct {
+	ID              string     `json:"id"`
+	Type            EntityType `json:"type"`                    // the coarse root (one of the seven) — unchanged, non-breaking
+	OntologyType    EntityType `json:"ontology_type,omitempty"` // the precise registry entry's key (empty = the root)
+	Name            string     `json:"name"`
+	NormalizedName  string     `json:"normalized_name"`
+	Aliases         []string   `json:"aliases,omitempty"`
+	Confidence      float64    `json:"confidence"`
+	MentionCount    int64      `json:"mention_count"`
+	LastMentionedAt *time.Time `json:"last_mentioned_at,omitempty"`
+}
+
+type Relationship struct {
+	ID         string           `json:"id"`
+	From       string           `json:"from"` // entity id
+	To         string           `json:"to"`   // entity id
+	Type       string           `json:"type"` // a registry relation key for new writes; a legacy label is grandfathered on reads
+	Confidence float64          `json:"confidence"`
+	Provenance MemoryProvenance `json:"provenance"`
+	CreatedAt  time.Time        `json:"created_at"`
+	// The derived summary (distill-relations D-R5): corroboration, never
+	// probability. Filled by the store's summary query; zero on a bare
+	// write result.
+	Support          int            `json:"support"`
+	Basis            map[string]int `json:"basis"` // counts by basis; "unrecorded" for a legacy edge with no contribution
+	FirstSupportedAt time.Time      `json:"first_supported_at"`
+	LastSupportedAt  time.Time      `json:"last_supported_at"`
+	TypeStatus       string         `json:"type_status"` // accepted | proposed | retired | unregistered
+	TypeDefinition   string         `json:"type_definition,omitempty"`
+}
+
+type Subgraph struct {
+	Nodes []Entity       `json:"entities,omitempty"`
+	Edges []Relationship `json:"relationships,omitempty"`
+}
+
+type RecallHit struct {
+	Record MemoryRecord `json:"record"`
+	Score  float64      `json:"score"`
+	Lanes  []RecallLane `json:"lanes"`
+}
+
+type HistoryRequest struct {
+	Subject     string       `json:"subject,omitempty"`
+	Kinds       []MemoryKind `json:"kinds,omitempty"`
+	Tags        []string     `json:"tags,omitempty"`
+	Since       *time.Time   `json:"since,omitempty"`
+	Until       *time.Time   `json:"until,omitempty"`
+	IDs         []string     `json:"ids,omitempty"`
+	ActiveOnly  bool         `json:"active_only,omitempty"`
+	NewestFirst bool         `json:"newest_first,omitempty"`
+	Cursor      string       `json:"cursor,omitempty"`
+	Limit       int          `json:"limit,omitempty"`
+}
+
+type VectorHit struct {
+	RecordID string  `json:"record_id"`
+	Score    float64 `json:"score"`
+}
+
+type RecordEmbedding struct {
+	RecordID  string    `json:"record_id"`
+	Embedding []float64 `json:"embedding"`
+}
+
+const (
+	TypeStatusAccepted     = "accepted"
+	TypeStatusProposed     = "proposed"
+	TypeStatusRetired      = "retired"
+	TypeStatusUnregistered = "unregistered"
+)
+
+const (
+	// LaneKeyword — RecallLane values — the retrieval lanes a recall may fuse.
+	LaneKeyword RecallLane = "keyword"
+	// LaneVector — one of the RecallLane values.
+	LaneVector RecallLane = "vector"
+	// LaneGraph — one of the RecallLane values.
+	LaneGraph RecallLane = "graph"
+)
+
+type MemoryStore interface {
+	// Remember writes a bounded, all-or-nothing batch of observations.
+	Remember(ctx context.Context, observations []Observation, host AlayaHostContext) ([]RememberResult, error)
+	// Recall answers a ranked hybrid query with lane attribution.
+	Recall(ctx context.Context, req RecallRequest, host AlayaHostContext) (Page[RecallHit], error)
+	// Revise supersedes one active record (the only retirement path).
+	Revise(ctx context.Context, req ReviseRequest, host AlayaHostContext) (MemoryRecord, error)
+	// History returns the chronological audit view.
+	History(ctx context.Context, req HistoryRequest) (Page[MemoryRecord], error)
+	// GetRecord reads one record by id (seam-level direct read).
+	GetRecord(ctx context.Context, id string) (MemoryRecord, error)
+	// Contributions returns the durable evidence ledger for a record.
+	Contributions(ctx context.Context, recordID string) ([]MemoryContribution, error)
+	// SetRecordEmbeddings is a trusted host embedding write.
+	SetRecordEmbeddings(ctx context.Context, embeddings []RecordEmbedding) error
+}
+
+type KnowledgeGraph interface {
+	// Connect idempotently upserts one typed relationship; endpoints are
+	// names or ids, missing entities are created by name.
+	Connect(ctx context.Context, req ConnectRequest, host AlayaHostContext) (Relationship, error)
+	// FindEntities searches names and aliases by prefix and type.
+	FindEntities(ctx context.Context, req EntitySearchRequest) (Page[Entity], error)
+	// About returns the dossier bridge for one target.
+	About(ctx context.Context, req ExploreRequest) (Dossier, error)
+	// UpsertEntity is the trusted host entity write (never agent-facing).
+	UpsertEntity(ctx context.Context, req EntityUpsert) (Entity, error)
+}
+
+type EntityClaims struct {
+	Canonical []string
+	Aliases   []string
+}
+
+func ContributionIdentity(source MemorySource, sessionID, executionID string, messageSeq *int64, subject string, kind MemoryKind, normalizedContent string) string {
+	h := sha256.Sum256([]byte(fmt.Sprintf("%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s",
+		source, sessionID, executionID, seqString(messageSeq), subject, kind, normalizedContent)))
+	return hex.EncodeToString(h[:16])
+}
+
+type AlayaError struct {
+	Code    AlayaErrorCode `json:"code"`
+	Message string         `json:"message"`
+	Detail  string         `json:"detail,omitempty"`
+}
+
+type AlayaErrorCode string
+
+const (
+	ExploreDefaultDepth = 1
+	ExploreMaxDepth     = 3
+)
+
+const (
+	// MemoryKindFact — MemoryKind values — the record kinds alaya stores.
+	MemoryKindFact MemoryKind = "fact"
+	// MemoryKindPreference — one of the MemoryKind values.
+	MemoryKindPreference MemoryKind = "preference"
+	// MemoryKindCorrection — one of the MemoryKind values.
+	MemoryKindCorrection MemoryKind = "correction"
+	// MemoryKindObservation — one of the MemoryKind values.
+	MemoryKindObservation MemoryKind = "observation"
+	// MemoryKindProcedure — one of the MemoryKind values.
+	MemoryKindProcedure MemoryKind = "procedure"
+)
+
+const (
+	// ErrInvalidInput — AlayaErrorCode values — typed alaya error codes.
+	ErrInvalidInput AlayaErrorCode = "invalid_input"
+	// ErrNotFound — one of the AlayaErrorCode values.
+	ErrNotFound AlayaErrorCode = "not_found"
+	// ErrConflict — one of the AlayaErrorCode values.
+	ErrConflict AlayaErrorCode = "conflict"
+	// ErrUnavailable — one of the AlayaErrorCode values.
+	ErrUnavailable AlayaErrorCode = "unavailable"
+)
+
+const (
+	// MemoryKindResourceSkill indexes a registry skill.
+	MemoryKindResourceSkill MemoryKind = "resource_skill"
+	// MemoryKindResourceAgent indexes a delegatable registry agent.
+	MemoryKindResourceAgent MemoryKind = "resource_agent"
+	// MemoryKindResourceMCPTool indexes a probed MCP tool.
+	MemoryKindResourceMCPTool MemoryKind = "resource_mcp_tool"
+)
+
+func (k MemoryKind) IsResourceKind() bool {
+	return k == MemoryKindResourceSkill || k == MemoryKindResourceAgent || k == MemoryKindResourceMCPTool
+}
+
+func Clamp01(x float64) float64 {
+	if x < 0 {
+		return 0
+	}
+	if x > 1 {
+		return 1
+	}
+	return x
+}
+
+const (
+	// DispositionCreated — RememberDisposition values — what Remember did to the record.
+	DispositionCreated RememberDisposition = "created"
+	// DispositionMerged — one of the RememberDisposition values.
+	DispositionMerged RememberDisposition = "merged"
+	// DispositionIgnoredSuperseded — one of the RememberDisposition values.
+	DispositionIgnoredSuperseded RememberDisposition = "ignored_superseded"
+)
+
+const (
+	// MemoryStatusActive — MemoryStatus values — a record lifecycle state.
+	MemoryStatusActive MemoryStatus = "active"
+	// MemoryStatusSuperseded — one of the MemoryStatus values.
+	MemoryStatusSuperseded MemoryStatus = "superseded"
+)
+
+const (
+	RecallDefaultLimit = 10
+	RecallMaxLimit     = 100
+)
+
+type Page[T any] struct {
+	Items      []T    `json:"items"`
+	NextCursor string `json:"next_cursor,omitempty"`
+}
+
+const (
+	// EntityPerson — EntityType values — knowledge-graph node kinds.
+	EntityPerson EntityType = "person"
+	// EntityProject — exported library symbol.
+	EntityProject EntityType = "project"
+	// EntityTool — exported library symbol.
+	EntityTool EntityType = "tool"
+	// EntityOrganization — exported library symbol.
+	EntityOrganization EntityType = "organization"
+	// EntityPlace — exported library symbol.
+	EntityPlace EntityType = "place"
+	// EntityConcept — exported library symbol.
+	EntityConcept EntityType = "concept"
+	// EntityOther — exported library symbol.
+	EntityOther EntityType = "other"
+)
+
+func DecodeAlayaWrite(data []byte, v any) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		return NewAlayaError(ErrInvalidInput, "unknown or malformed field: %v", err)
+	}
+	return nil
+}
+
+func NewAlayaError(code AlayaErrorCode, format string, args ...any) *AlayaError {
+	return &AlayaError{Code: code, Message: fmt.Sprintf(format, args...)}
+}
+
+// MemoryProvenance is host-stamped on every write; callers can never
+// supply or alter it through any surface.
+
+type multiProvider struct{ providers []Provider }
+
+// Multi returns a Provider serving every tool of every provider. Duplicate
+// names panic HERE — at composition time (startup), never mid-run (the
+// panic must not lurk in Tools()).
+
+func seqString(seq *int64) string {
+	if seq == nil {
+		return ""
+	}
+	return fmt.Sprintf("%d", *seq)
+}
+
+// DecodeAlayaWrite decodes a write payload strictly: unknown fields are
+// invalid_input (contracts "Wire serialization rules" — writes reject,
+// reads tolerate). Every write surface uses this.
+
+func (e *AlayaError) Error() string {
+	if e.Detail != "" {
+		return fmt.Sprintf("alaya %s: %s (%s)", e.Code, e.Message, e.Detail)
+	}
+	return fmt.Sprintf("alaya %s: %s", e.Code, e.Message)
+}
+
+// NewAlayaError builds a typed error.
+
+func (k MemoryKind) Valid() bool {
+	switch k {
+	case MemoryKindFact, MemoryKindPreference, MemoryKindCorrection, MemoryKindObservation, MemoryKindProcedure:
+		return true
+	case MemoryKindResourceSkill, MemoryKindResourceAgent, MemoryKindResourceMCPTool:
+		return true
+	}
+	return false
+}
+
+// Reserved resource-index kinds (internal/resourceindex owns them).
+
+func (s MemoryStatus) Valid() bool { return s == MemoryStatusActive || s == MemoryStatusSuperseded }
+
+// EntityType names an entity's type at either altitude (knowledge-ontology
+// D-O4): `Entity.Type` is the coarse root — one of the seven below, the
+// taxonomy's fixed top level; `Entity.OntologyType` is the precise
+// registry entry's key, a root or a descendant. Both are snake_case keys.
+
+func (e EntityType) Valid() bool {
+	if e == "" || len(e) > TypeNameMax {
+		return false
+	}
+	for _, r := range e {
+		if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '_' {
+			return false
+		}
+	}
+	return true
+}
+
+// IsRoot reports whether e is one of the seven seed roots.
+
+const (
+	MaxProposalsPerSession = 3   // proposed_types per extraction
+	MaxAcceptedTypes       = 128 // across both kinds
+	MaxPendingTypes        = 64  // proposals awaiting promotion, across both kinds
+	MaxTypeDepth           = 3   // edges below a root
+	PromotionVotes         = 3   // distinct sessions before auto-acceptance
+	TypeNameMax            = 48
+	TypeDefinitionMax      = 240
+)
+
+// OntologyType is one registry entry.
+
+func (e EntityType) IsRoot() bool {
+	switch e {
+	case EntityPerson, EntityProject, EntityTool, EntityOrganization, EntityPlace, EntityConcept, EntityOther:
+		return true
+	}
+	return false
+}
+
+// EntityRoots lists the seven roots in their canonical order.

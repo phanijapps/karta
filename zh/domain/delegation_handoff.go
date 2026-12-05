@@ -1,41 +1,20 @@
-// // The delegation handoff vocabulary a delegate tool returns:
-// what the child did, what it produced, and what the orchestrator may read.
+// Copied by reference from the donor's domain/delegation_handoff.go — the memory
+// contract: what shards/memory and zh/eventbus name, and what those names
+// reference. Nothing here is copied ahead of a caller.
 
 package domain
 
-// DelegationResult separates the answer from trusted handoff metadata.
-// BodyBytes is the length of the free-text prefix of the rendered result.
-type DelegationResult struct {
-	BodyBytes    int
-	Status       string
-	Outcome      string
-	Receipts     string
-	Advisory     string
-	Summary      string
-	Model        *string
-	FinishReason string
-	ModelSource  string
-	ModelReason  string
-	NextSteps    []DelegationHandoffStep
-	Artifacts    []DelegationHandoffArtifact
-	Completion   *DelegationPayload
-	FinalizePlan func(bool) `json:"-"` // host-only: settle plan after handoff approval
-}
-
-// DelegationHandoffStep is advice, not executable input or authorization.
 type DelegationHandoffStep struct {
 	Task     string `json:"task"`
 	Required bool   `json:"required"`
 }
 
-// DelegationHandoffArtifact is a host check, not a claim of authorship.
 type DelegationHandoffArtifact struct {
 	Path        string `json:"path"`
 	Description string `json:"description,omitempty"`
 	State       string `json:"state"`
 }
 
-// DelegationHandoff is the approved, compact receipt returned to a parent.
 type DelegationHandoff struct {
 	Status         string                      `json:"status"`
 	Outcome        string                      `json:"outcome"`
@@ -51,11 +30,12 @@ type DelegationHandoff struct {
 	OmittedDetail  bool                        `json:"omitted_detail,omitempty"`
 }
 
-// DelegationHandoffResponse refers to a local, execution-scoped result.
 type DelegationHandoffResponse struct {
 	Summary string `json:"summary"`
 	Ref     string `json:"ref,omitempty"`
 }
+
+// DelegationHandoffStep is advice, not executable input or authorization.
 
 // DelegationPayload details a sub-agent delegation.
 type DelegationPayload struct {
