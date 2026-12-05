@@ -147,9 +147,11 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 
 	bus := eventbus.New()
 
-	// Alaya (memory + knowledge core): opened per the `alaya:` config
-	// section — the composition root wiring (review round 1). Consumers
-	// (distillation, briefing middleware) attach in later changes.
+	// Alaya (memory + knowledge core) is a compose piece, mounted through
+	// the mount list (see mount.go). The process-level facts it needs are
+	// resolved HERE, in the composition root, because a piece must not
+	// mutate state it cannot undo: the LadybugDB extension directory is a
+	// package global, and the data-directory rename is one-time.
 	// The vendored LadybugDB extensions: a configured directory wins over
 	// the exe-dir and working-directory walks (daemon-parity-2 D-N2).
 	alaya.SetExtensionDir(cfg.Alaya.ExtensionDir) // "" keeps the walks
@@ -165,14 +167,29 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 	for _, left := range alaya.LegacyDirs(paths.DataDir) {
 		log.Printf("zbotd: alaya/ is in use; a legacy directory sits next to it under %s, left untouched — %s — check which of the two holds your data before removing either", paths.DataDir, left)
 	}
-	alayaSys, err := alaya.Open(alayaDir, alaya.Options{
-		Bus:          bus,
-		EmbeddingDim: cfg.Alaya.Embedding.Dim,
-	})
-	if err != nil {
-		return fmt.Errorf("alaya: %w", err)
+	rerank := true
+	if cfg.Alaya.Recall.Rerank != nil {
+		rerank = *cfg.Alaya.Recall.Rerank
 	}
-	defer func() { _ = alayaSys.Close() }()
+	if err := mounted.mountMemory(ctx, &memoryRequest{
+		Dir:     alayaDir,
+		Options: alaya.Options{Bus: bus, EmbeddingDim: cfg.Alaya.Embedding.Dim},
+		Recall: domain.RecallSettings{
+			WeightKeyword:       cfg.Alaya.Recall.Weights.Keyword,
+			WeightVector:        cfg.Alaya.Recall.Weights.Vector,
+			WeightGraph:         cfg.Alaya.Recall.Weights.Graph,
+			BlendRecency:        cfg.Alaya.Recall.BlendRecency,
+			BlendConfidence:     cfg.Alaya.Recall.BlendConfidence,
+			BlendMentions:       cfg.Alaya.Recall.BlendMentions,
+			RecencyHalfLifeDays: cfg.Alaya.Recall.HalflifeDays,
+			MMRLambda:           cfg.Alaya.Recall.MMRLambda,
+			Rerank:              rerank,
+			RerankTop:           cfg.Alaya.Recall.RerankTop,
+		},
+	}); err != nil {
+		return err
+	}
+	alayaSys := mounted.getMemory()
 	if seedPath != "" { // the conformance fixture's memory seed, then exit (memory-browse)
 		if err := seedMemory(ctx, alayaSys, alayaDir, seedPath); err != nil {
 			return err
@@ -185,22 +202,9 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 	alayaTools := alayaSys.ToolProvider(domain.AlayaHostContext{Source: domain.SourceAgent, AgentID: "root"})
 	allTools := tools.Multi(tools.BuiltinProvider{}, alayaTools)
 
-	rerank := true
-	if cfg.Alaya.Recall.Rerank != nil {
-		rerank = *cfg.Alaya.Recall.Rerank
-	}
-	alayaSys.ConfigureRecall(domain.RecallSettings{
-		WeightKeyword:       cfg.Alaya.Recall.Weights.Keyword,
-		WeightVector:        cfg.Alaya.Recall.Weights.Vector,
-		WeightGraph:         cfg.Alaya.Recall.Weights.Graph,
-		BlendRecency:        cfg.Alaya.Recall.BlendRecency,
-		BlendConfidence:     cfg.Alaya.Recall.BlendConfidence,
-		BlendMentions:       cfg.Alaya.Recall.BlendMentions,
-		RecencyHalfLifeDays: cfg.Alaya.Recall.HalflifeDays,
-		MMRLambda:           cfg.Alaya.Recall.MMRLambda,
-		Rerank:              rerank,
-		RerankTop:           cfg.Alaya.Recall.RerankTop,
-	})
+	// Recall settings are applied inside the memory piece's On, atomically
+	// with the open: nothing downstream can observe a half-configured system.
+
 	// Embedding producer: attach ONLY when the setup-warmed model cache
 	// is present — a cold cache would download at runtime (local-first
 	// violation); keyword+graph recall covers the gap.

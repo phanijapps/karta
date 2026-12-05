@@ -15,25 +15,43 @@ import (
 	"fmt"
 	"log"
 
+	"zbot/backend/alaya"
 	"zbot/backend/internal/compose"
+	"zbot/backend/internal/domain"
+	"zbot/backend/internal/pieces/memorypiece"
 	"zbot/backend/internal/pieces/registrypiece"
 	"zbot/backend/internal/registry"
 )
+
+// memoryRequest is what mountAll needs to open memory: everything the
+// composition root resolved (directory, recall settings, bus) without the
+// piece knowing how.
+type memoryRequest struct {
+	Dir     string
+	Options alaya.Options
+	Recall  domain.RecallSettings
+}
 
 // mounts is what the daemon runs. The plate outlives every request; it is
 // shut down once, at process exit, by Shutdown.
 type mounts struct {
 	plate    *compose.Plate
 	registry *compose.Slot[*registry.Registry]
+	memory   *compose.Slot[*alaya.System]
 }
 
-// mountAll builds the plate, declares the slots, and mounts every piece.
-// It returns once the registry is live (the daemon cannot serve without
-// config), so a broken config tree fails startup here rather than later.
+// mountAll builds the plate, declares every slot, and mounts the pieces
+// whose dependencies exist at composition time. It returns once they are
+// live, so a broken config tree fails startup here rather than later.
+//
+// Memory is mounted separately by mountMemory because it needs the
+// eventbus, which the composition root creates after the store — the
+// mount list records the order; main.go follows the dependency order.
 func mountAll(ctx context.Context, dirs registry.Dirs, logger *log.Logger) (*mounts, error) {
 	p := compose.New()
 	m := &mounts{plate: p}
 	m.registry = compose.NewSlot[*registry.Registry](p, "registry")
+	m.memory = compose.NewSlot[*alaya.System](p, "memory")
 
 	ps := p.Mount(&registrypiece.Registry{
 		Dirs: dirs,
@@ -50,6 +68,20 @@ func mountAll(ctx context.Context, dirs registry.Dirs, logger *log.Logger) (*mou
 	}
 }
 
+// mountMemory mounts the memory piece once its dependency (the bus) is
+// available, and waits for the database to be open.
+func (m *mounts) mountMemory(ctx context.Context, mem *memoryRequest) error {
+	mp := m.plate.Mount(&memorypiece.Memory{Dir: mem.Dir, Options: mem.Options, Recall: mem.Recall, Slot: m.memory})
+	switch err := mp.Wait(ctx); {
+	case err == nil:
+		return nil
+	case ctx.Err() != nil:
+		return ctx.Err()
+	default:
+		return fmt.Errorf("mount memory: %w", err)
+	}
+}
+
 // registry returns the live config registry through its slot — the only
 // way the rest of the daemon is allowed to reach it.
 func (m *mounts) getRegistry() *registry.Registry {
@@ -62,11 +94,20 @@ func (m *mounts) getRegistry() *registry.Registry {
 	return reg
 }
 
+// memory returns the live memory system through its slot, or nil when the
+// daemon runs without memory.
+func (m *mounts) getMemory() *alaya.System {
+	sys, _, _ := m.memory.Get()
+	return sys
+}
+
 // Shutdown unmounts every piece in reverse mount order and waits for each
 // to finish unloading. Pieces that registered teardown through the plate
 // need nothing else; a piece with an external process closes it in its undo.
 func (m *mounts) Shutdown(ctx context.Context) error {
-	for _, name := range []string{"registry"} {
+	// Reverse mount order: consumers of a slot unmount before its provider
+	// (the plate would drain them anyway; the order keeps it visible).
+	for _, name := range []string{"memory", "registry"} {
 		if err := m.plate.Unmount(ctx, name); err != nil {
 			return fmt.Errorf("unmount %s: %w", name, err)
 		}

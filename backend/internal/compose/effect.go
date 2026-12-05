@@ -199,3 +199,9 @@ func (s *Scope) close() {
 // Alive reports whether the scope still accepts effects. False once close
 // or withdraw has begun: the piece that owns it is unloading.
 func (s *Scope) Alive() bool { return s.live.Load() }
+
+// Root returns the plate's root scope: the one that outlives every piece.
+// For callers that are not a piece (wiring, tests) and need to register a
+// reversible mutation or hold a provisional slot binding. Pieces must use
+// the scope their On receives, never this.
+func (p *Plate) Root() *Scope { return p.root }
