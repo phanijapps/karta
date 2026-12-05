@@ -1,14 +1,17 @@
-// Package tools is the tools shard: the built-in tools, skills and MCP
-// tools composed into one provider and published on the "tools" slot.
+// Package tools is the tools shard: the built-in tools and MCP tools
+// composed into one provider and published on the "tools" slot.
 //
 // It is the first real shard and the proof the plate works: it imports
 // zbot/zh and itself, nothing else. A consumer (the engine, later)
 // obtains the tools through the slot without importing this package.
 //
-// The Piece's lifecycle is the plate's (zh/compose). On composes the
-// sub-providers that are configured and publishes the result; undo
-// withdraws the binding. Nothing here owns an OS resource — the MCP
-// executor (mcp/) owns child processes and its own undo closes them.
+// The Piece's lifecycle is the plate's (zh/compose). It NEEDS a
+// "registry" slot for the MCP manifests and composes reactively: the
+// executor is built in On against the committed manifests, so a
+// registry that is replaced re-forms the whole provider. No registry
+// mounted means no MCP tools — but a consumer that Needs the tools slot
+// must not be starved by that, so the registry piece (a later proposal)
+// publishes a possibly-EMPTY map rather than leaving the slot unbound.
 package tools
 
 import (
@@ -18,52 +21,55 @@ import (
 	"zbot/zh/domain"
 
 	"zbot/shard/tools/core"
+	"zbot/shard/tools/mcp"
 )
 
 // SlotName is the slot the shard publishes its composed provider on.
 const SlotName = "tools"
 
-// Slot is the typed socket a consumer declares in Needs.
-type Slot = compose.Slot[domain.Provider]
+// RegistrySlotName is the slot whose manifests the MCP executor reads.
+const RegistrySlotName = "registry"
 
 // Piece is the tools shard on the plate.
 type Piece struct {
 	// Slot publishes the composed provider on activation.
-	Slot *Slot
-	// SubProviders are composed, in order, after the builtins. Nil entries
-	// are skipped; a sub-provider that is not configured contributes
-	// nothing (the shard still activates — see the spec). The MCP piece
-	// hands its *mcp.Executor here through Out once connected; the
-	// executor implements domain.Provider (Tools()).
-	SubProviders []domain.Provider
+	Slot *compose.Slot[domain.Provider]
+	// Registry carries the live MCP manifests (a registry piece publishes
+	// it; read through the committed view at activation).
+	Registry *compose.Slot[map[string]domain.MCPSpec]
+	// Log receives the MCP executor's log lines.
+	Log func(format string, args ...any)
 }
 
 // Name identifies the piece on the plate.
 func (p *Piece) Name() string { return SlotName }
 
-// Needs is empty: the builtins are a root provider. (The MCP sub-provider
-// needs a registry, but that is ITS need, satisfied by the root before it
-// constructs the executor — see mcp/.)
-func (p *Piece) Needs() []compose.Binding { return nil }
+// Needs lists the registry slot: the composed provider depends on the
+// live manifests, and re-forms when the registry does. A nil slot is a
+// misconfiguration and must not be advertised as a need (the plate would
+// dereference it); On reports it.
+func (p *Piece) Needs() []compose.Binding {
+	if p.Registry == nil {
+		return nil
+	}
+	return []compose.Binding{p.Registry}
+}
 
-// On composes the builtins with the configured sub-providers and
-// publishes the provider on the slot.
+// On composes the builtins with the MCP executor built against the
+// committed manifests and publishes the provider on the slot.
 func (p *Piece) On(ctx context.Context, view compose.View, scope *compose.Scope) (func(), error) {
-	if p.Slot == nil {
-		return nil, errNoSlot
+	if p.Slot == nil || p.Registry == nil || p.Log == nil {
+		return nil, errNotConfigured
 	}
-	providers := []domain.Provider{core.BuiltinProvider{}}
-	for _, sp := range p.SubProviders {
-		if sp != nil {
-			providers = append(providers, sp)
-		}
-	}
-	var provider domain.Provider = core.BuiltinProvider{}
-	if len(providers) > 1 {
-		provider = domain.Multi(providers...)
-	}
+	specs, _, _ := compose.Value(view, p.Registry)
+	exec := mcp.NewExecutor(ctx, specs, p.Log)
+	exec.Refresh(ctx)
+	provider := domain.Multi(core.BuiltinProvider{}, exec)
 	if _, err := p.Slot.Provide(scope, provider); err != nil {
+		exec.Close()
 		return nil, err
 	}
-	return nil, nil // the binding is a scope effect; undo withdraws it
+	// Undo: withdraw is the scope's (a binding effect); then stop every
+	// MCP server child the executor owns.
+	return exec.Close, nil
 }

@@ -60,12 +60,14 @@ type Executor struct {
 	// Specs supplies the desired roster each Refresh (registry names →
 	// enabled stdio specs).
 	Specs func() []ServerSpec
-	// Log is the daemon's logger (fail-soft reporting).
+	// Log is the owner's logger (fail-soft reporting).
 	Log func(format string, args ...any)
 	// BaseCtx backs the tool-plane reconciliation (Tools() has no
-	// caller ctx; the daemon wires context.WithoutCancel(app ctx) —
-	// a server START is bounded by DefaultDeadline inside start).
-	BaseCtx context.Context // ctx-ok: wv2-tools-reconcile (daemon-lifetime reconcile)
+	// caller ctx). The tools piece passes its own lifetime context,
+	// which the plate cancels at unload — that is what stops
+	// reconciliation. (A server START is bounded by DefaultDeadline
+	// inside start, never by this ctx.)
+	BaseCtx context.Context // ctx-ok: the owning piece's lifetime ctx, or Background for a bare executor
 
 	mu      sync.Mutex
 	servers map[string]*managedServer

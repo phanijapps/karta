@@ -2,5 +2,6 @@ package tools
 
 import "errors"
 
-// errNoSlot is returned by On when the piece was mounted without a slot.
-var errNoSlot = errors.New("tools: no slot configured")
+// errNotConfigured is returned by On when Slot, Registry or Log was not
+// supplied — a misconfigured mount, reported, never activated against.
+var errNotConfigured = errors.New("tools: Slot, Registry and Log are required")

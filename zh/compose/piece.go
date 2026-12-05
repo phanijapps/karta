@@ -401,13 +401,6 @@ func (p *Plate) notifySlot(s Binding) {
 	}
 }
 
-// Name returns the piece's plate identity.
-func (ps *PieceState) Name() string { return ps.spec.Name() }
-
-// LivePieces returns the mounted pieces, excluding any being unmounted.
-// The set a product reads to see what is on the plate.
-func (p *Plate) LivePieces() []*PieceState { return p.livePieces() }
-
 // State returns the piece's current lifecycle state.
 func (ps *PieceState) State() State {
 	ps.mu.Lock()

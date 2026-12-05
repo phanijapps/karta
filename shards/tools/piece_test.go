@@ -11,71 +11,55 @@ import (
 	"zbot/shard/tools"
 )
 
-// THE TEST OF THE THESIS: this file is in package tools_test and imports
-// the shard ONLY to mount it. The consumer piece below obtains the tools
-// through the slot and names NO symbol from zbot/shard/tools.
-//
-// (ACCEPTANCE AC4: this file's imports of the shard are the mount; the
-// consumer's code path has zero.)
-
-func waitActive(t *testing.T, ps *compose.PieceState) {
+// mountTools mounts the tools shard against an (optionally empty)
+// registry binding — the only place the shard is imported, and only to
+// mount it.
+func mountTools(t *testing.T, p *compose.Plate, reg *compose.Slot[map[string]domain.MCPSpec], specs map[string]domain.MCPSpec) (*compose.Slot[domain.Provider], *compose.PieceState) {
 	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
-	for ps.State() != compose.Active {
-		if time.Now().After(deadline) {
-			t.Fatalf("state %s, want active (err %v)", ps.State(), ps.Err())
-		}
-		time.Sleep(time.Millisecond)
+	slot := compose.NewSlot[domain.Provider](p)
+	ps := p.Mount(&tools.Piece{Slot: slot, Registry: reg, Log: func(string, ...any) {}})
+	if _, err := reg.Provide(p.Root(), specs); err != nil {
+		t.Fatal(err)
 	}
+	return slot, ps
 }
 
-// consumer is a piece that reads the tools slot. It lives in the test
-// package so it cannot accidentally import the shard.
-type consumer struct {
-	slot   *tools.Slot
-	got    []domain.Tool
-	loaded chan struct{}
+// TestNoMCPConfiguredStillActivates: the spec — an empty registry yields
+// the core tools only.
+func TestNoMCPConfiguredStillActivates(t *testing.T) {
+	p := compose.New()
+	reg := compose.NewSlot[map[string]domain.MCPSpec](p)
+	_, ps := mountTools(t, p, reg, map[string]domain.MCPSpec{})
+	t.Cleanup(func() { _ = p.Unmount(context.Background(), "tools") })
+	waitActive(t, ps)
 }
 
-func (c *consumer) Name() string             { return "consumer" }
-func (c *consumer) Needs() []compose.Binding { return []compose.Binding{c.slot} }
-func (c *consumer) On(_ context.Context, v compose.View, _ *compose.Scope) (func(), error) {
-	p, _, ok := compose.Value(v, c.slot)
-	if !ok {
-		return nil, compose.ErrNotSatisfied
-	}
-	c.got = p.Tools()
-	close(c.loaded)
-	return nil, nil
-}
-
+// TestConsumerGetsToolsThroughTheSlotWithNoShardImport: the thesis.
 func TestConsumerGetsToolsThroughTheSlotWithNoShardImport(t *testing.T) {
 	p := compose.New()
-	slot := compose.NewSlot[domain.Provider](p)
+	reg := compose.NewSlot[map[string]domain.MCPSpec](p)
+	slot, _ := mountTools(t, p, reg, map[string]domain.MCPSpec{})
 	c := &consumer{slot: slot, loaded: make(chan struct{})}
 	p.Mount(c)
-	waitActive(t, p.Mount(&tools.Piece{Slot: slot}))
+	t.Cleanup(func() { _ = p.Unmount(context.Background(), "tools") })
 	select {
 	case <-c.loaded:
 	case <-time.After(3 * time.Second):
 		t.Fatal("consumer never activated: tools never arrived through the slot")
 	}
-	names := map[string]bool{}
-	for _, tl := range c.got {
-		names[tl.Def().Name] = true
-	}
-	if !names["clock.now"] || !names["echo"] {
+	names := toolNames(c.got)
+	if !names["clock.now"] || !names["echo"] || len(c.got) != 2 {
 		t.Fatalf("consumer's tools via slot: %v", names)
 	}
 }
 
-// TestUnmountWithdrawsTheSlot: the binding is a scope effect; unmount
-// removes it and the consumer deactivates.
+// TestUnmountWithdrawsTheSlot: the binding is a scope effect; the
+// consumer returns to Sleeping when the shard leaves.
 func TestUnmountWithdrawsTheSlot(t *testing.T) {
 	p := compose.New()
-	slot := compose.NewSlot[domain.Provider](p)
+	reg := compose.NewSlot[map[string]domain.MCPSpec](p)
+	slot, ps := mountTools(t, p, reg, map[string]domain.MCPSpec{})
 	c := &consumer{slot: slot, loaded: make(chan struct{})}
-	ps := p.Mount(&tools.Piece{Slot: slot})
 	cps := p.Mount(c)
 	waitActive(t, ps)
 	<-c.loaded
@@ -87,9 +71,24 @@ func TestUnmountWithdrawsTheSlot(t *testing.T) {
 	}
 	deadline := time.Now().Add(3 * time.Second)
 	for cps.State() != compose.Sleeping && time.Now().Before(deadline) {
-		time.Sleep(time.Millisecond)
+		time.Sleep(2 * time.Millisecond)
 	}
 	if cps.State() != compose.Sleeping {
 		t.Fatalf("consumer is %s after the tools shard left", cps.State())
+	}
+}
+
+// TestMisconfiguredMountFailsLoudly: no registry slot is a bug to report.
+func TestMisconfiguredMountFailsLoudly(t *testing.T) {
+	p := compose.New()
+	slot := compose.NewSlot[domain.Provider](p)
+	ps := p.Mount(&tools.Piece{Slot: slot, Registry: nil, Log: func(string, ...any) {}})
+	t.Cleanup(func() { _ = p.Unmount(context.Background(), "tools") })
+	deadline := time.Now().Add(3 * time.Second)
+	for ps.State() != compose.Failed && time.Now().Before(deadline) {
+		time.Sleep(2 * time.Millisecond)
+	}
+	if ps.State() != compose.Failed {
+		t.Fatalf("state %s, want failed (misconfiguration reported)", ps.State())
 	}
 }

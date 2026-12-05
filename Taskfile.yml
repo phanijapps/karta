@@ -57,6 +57,21 @@ tasks:
     cmds:
       - scripts/backend-gates.sh
 
+  test:zh:
+    desc: The rebuilt harness — zbot/zh, standalone (GOWORK=off), race on
+    cmds:
+      - cd zh && GOWORK=off go vet ./... && GOWORK=off go test -race -count=1 ./...
+
+  test:shards:
+    desc: The rebuilt shards — each its own module, standalone (GOWORK=off), race on; every dir under shards/ with a go.mod
+    cmds:
+      - |
+        for d in shards/*/; do
+          [ -f "$d/go.mod" ] || continue
+          echo "== $d"
+          (cd "$d" && GOWORK=off go vet ./... && GOWORK=off go test -race -count=1 ./...) || exit 1
+        done
+
   hygiene:
     desc: "Bloat, dead code and tech debt (go-rules rule 7) — a ratchet: numbers may only go down"
     cmds:
@@ -167,6 +182,8 @@ tasks:
       - task: lint:backend
       - task: test
       - task: budget:backend
+      - task: test:zh
+      - task: test:shards
       - task: hygiene
       - task: test:conformance
       - task: test:alaya:ladybug
