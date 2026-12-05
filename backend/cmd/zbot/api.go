@@ -9,8 +9,8 @@ import (
 	"net/http"
 	"strings"
 
-	c "zbot/backend/internal/apiclient"
-	"zbot/backend/internal/apiclient/sse"
+	c "zbot/backend/zh/apiclient"
+	"zbot/backend/zh/apiclient/sse"
 )
 
 // API is what the commands need from the daemon — the generated client's

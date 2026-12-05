@@ -6,12 +6,12 @@ root = "."
 tmp_dir = "tmp/air"
 
 [build]
-cmd = "go build -o tmp/air/zbotd ./cmd/zbotd"
+cmd = "go build -o tmp/air/zbotd ./zh/cmd/zhd"
 bin = "tmp/air/zbotd"
 args_bin = []
 full_bin = "tmp/air/zbotd"
 delay = 500
-exclude_dir = ["tmp", "vendor", "node_modules", "internal/server/apigen", "third_party", "tools"]
+exclude_dir = ["tmp", "vendor", "node_modules", "zh/server/apigen", "third_party", "tools"]
 exclude_regex = ["_test\\.go$", ".*_test\\.go"]
 include_ext = ["go", "yaml", "md"]
 exclude_unchanged = true

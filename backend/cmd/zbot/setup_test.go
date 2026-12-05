@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	c "zbot/backend/internal/apiclient"
+	c "zbot/backend/zh/apiclient"
 )
 
 // `zbot daemon setup` runs `zbotd --setup` as an attached child with the

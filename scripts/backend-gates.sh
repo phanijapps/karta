@@ -90,9 +90,9 @@ note() { echo "GATE FAIL: $*" >&2; fail=1; }
 # and the tools/ one-shot mains (documented in the rule).
 LOC_BUDGET=500
 GRANDFATHER=(
-  "alaya/internal/ladybug/db.go"           # 759 — F-17 ctx-threading will reshape it (+49: the v4 migration call, the v1 index-drop tolerance, float32 in asFloat, the v5 registry step and the newer-schema guard)
-  "alaya/internal/ladybug/memory_store.go" # 706 — same (+40: the vector index ORDER BY/sort, the pending count, the locked observation apply for the distiller batch)
-  "internal/domain/memory.go"               # 546 — purity-guarded contracts+helpers
+  "shards/memory/alaya/internal/ladybug/db.go"           # 759 — F-17 ctx-threading will reshape it (+49: the v4 migration call, the v1 index-drop tolerance, float32 in asFloat, the v5 registry step and the newer-schema guard)
+  "shards/memory/alaya/internal/ladybug/memory_store.go" # 706 — same (+40: the vector index ORDER BY/sort, the pending count, the locked observation apply for the distiller batch)
+  "zh/domain/memory.go"               # 546 — purity-guarded contracts+helpers
 )
 is_grandfathered() {
   local want="${1#./}" g
@@ -105,10 +105,10 @@ while IFS= read -r f; do
     note "rule 1.1: $f is $loc LOC (budget $LOC_BUDGET) — split it or grandfather it with a cohesion verdict"
   fi
 done < <(find . -name '*.go' ! -name '*_test.go' \
-  ! -path './internal/server/apigen/*' \
-  ! -path './internal/apiclient/gen.go' \
+  ! -path './zh/server/apigen/*' \
+  ! -path './zh/apiclient/gen.go' \
   ! -path './third_party/*' \
-  ! -path './alaya/fakedriver.go' \
+  ! -path './shards/memory/alaya/fakedriver.go' \
   ! -path './tools/*' -type f)
 
 # --- Rule 1.2: banned generic file names (name QUALITY is reviewer-owned) ----
@@ -122,23 +122,23 @@ done < <(find . -name '*.go' ! -path './third_party/*' | grep -E '/(util|utils|c
 # marker naming its owning follow-up, or sits in the ladybug directory
 # (F-17 owns the wholesale re-threading). Signature-shape enforcement
 # ("I/O funcs take ctx first") is reviewer-owned (see rule text).
-CTX_ALLOWLIST='(_test\.go|alaya/internal/ladybug/|internal/engine/contracttest/|testdata/)'
+CTX_ALLOWLIST='(_test\.go|shards/memory/alaya/internal/ladybug/|shards/engine/seams/contracttest/|testdata/|zh/compose/|zh/cmd/zhd/)'
 while IFS=$'\t' read -r f l; do
   note "rule 2.2: context.Background/TODO at $f:$l — thread the caller ctx or mark the line 'ctx-ok: <ledger-id>'"
-done < <(grep -rn -E 'context\.(Background|TODO)\(' --include='*.go' internal/ alaya/ distiller/ 2>/dev/null \
+done < <(grep -rn -E 'context\.(Background|TODO)\(' --include='*.go' zh/ shards/ agent-jk/ 2>/dev/null \
   | grep -Ev "$CTX_ALLOWLIST" \
   | grep -v 'ctx-ok:' \
   | awk -F: '{print $1"\t"$2}' || true)
 
 # --- Rule 4.1: test floor (file existence; entrypoint exercise is reviewer+suite) --
-# Rule scope: internal/ + alaya/ + distiller/. Out of scope: cmd mains,
+# Rule scope: zh/ + shards/ + agent-jk/. Out of scope: cmd mains,
 # tools/ one-shots, generated apigen, and the contracttest test-infra
 # package (its suite runs in consumers' tests).
 while IFS= read -r d; do
   note "rule 4.1: package $d has no _test.go"
 done < <(for d in $(go list ./... | grep -v '/cmd/'); do
   case "$d" in
-    *tools/*|*third_party/*|*server/apigen|*engine/contracttest) continue;;
+    *tools/*|*third_party/*|*server/apigen|*engine/seams/contracttest|*engine/contracttest) continue;;
   esac
   ls "${d#zbot/backend/}"/*_test.go >/dev/null 2>&1 || echo "$d"
 done)
@@ -155,17 +155,17 @@ done < <(grep -rn -E 'http\.(Get|Post|Head)\(\s*"?https?://' --include='*_test.g
 # --- Rule 5.1: constitution boundaries ---------------------------------------
 while IFS= read -r f; do
   note "rule 5.1: eino imported outside engine/eino: $f"
-done < <(grep -rln 'cloudwego/eino' --include='*.go' . | grep -v 'internal/engine/eino/' || true)
+done < <(grep -rln 'cloudwego/eino' --include='*.go' . | grep -v 'shards/engine/eino/' || true)
 # Client packages: the backend module (zbot/backend) must not be imported
 # into internal/ from cmd, and no frontend/desktop module path may appear
 # at all (they are separate modules; any such import is a boundary break).
 while IFS= read -r f; do
-  note "rule 5.1: internal/ imports a client package: $f"
-done < <(grep -rln -E '"([^"]*/)?(frontend|desktop)(/[^"]*)?"|zbot/backend/cmd/' --include='*.go' internal/ || true)
+  note "rule 5.1: zh/, shards/ or agent-jk/ imports a client package: $f"
+done < <(grep -rln -E '"([^"]*/)?(frontend|desktop)(/[^"]*)?"|zbot/backend/cmd/' --include='*.go' zh/ shards/ agent-jk/ || true)
 
 # --- Rule 5.5: the edges are gated (client-conformance) ----------------------
 # (a) Preferences are a server-only leaf: the uiprefs import appears only
-#     under internal/server (and the package itself) — cmd/zbotd and the
+#     under zh/server (and the package itself) — zh/cmd/zhd and the
 #     agent's zone included in the ban — and the file names appear nowhere
 #     else in Go: the mechanical proxy for "no agent surface". Path-anchored
 #     on the quoted import, so comments that do not quote the name cannot
@@ -173,15 +173,15 @@ done < <(grep -rln -E '"([^"]*/)?(frontend|desktop)(/[^"]*)?"|zbot/backend/cmd/'
 #     doc comments carry the contract's text and, as a leaf, it cannot open
 #     the file.
 while IFS= read -r f; do
-  note "rule 5.5a: internal/uiprefs imported outside internal/server: $f"
-done < <(grep -rln --include='*.go' '"zbot/backend/internal/uiprefs"' . \
-  | grep -v -E '^\./internal/(server|uiprefs|apiclient)/' || true)
+  note "rule 5.5a: internal/uiprefs imported outside zh/server: $f"
+done < <(grep -rln --include='*.go' '"zbot/backend/zh/uiprefs"' . \
+  | grep -v -E '^\./(zh/server|zh/uiprefs|zh/apiclient)/' || true)
 #     internal/apiconformance may NAME the file: its scenario asserts the
 #     document was not written (a Stat, never an open).
 while IFS=$'\t' read -r f l; do
-  note "rule 5.5a: a preferences file name outside internal/{uiprefs,server,apiclient,apiconformance}: $f:$l"
+  note "rule 5.5a: a preferences file name outside zh/{uiprefs,server,apiclient,apiconformance}: $f:$l"
 done < <(grep -rn --include='*.go' -E '"[^"]*(ui\.yaml|ui\.epoch)' . \
-  | grep -v -E '^\./internal/(server|uiprefs|apiclient|apiconformance)/' | awk -F: '{print $1"\t"$2}' || true)
+  | grep -v -E '^\./(zh/server|zh/uiprefs|zh/apiclient|zh/apiconformance)/' | awk -F: '{print $1"\t"$2}' || true)
 # (b) Clients are contract-only: every cmd/ but zbotd reaches the backend
 #     module only through internal/apiclient (its subtree, any file — the
 #     generated client and its sse decoder) or, in _test.go files only,
@@ -193,14 +193,14 @@ for d in cmd/*/; do
   n="${d#cmd/}"; n="${n%/}"
   if [[ "$n" == "zbotd" ]]; then continue; fi
   while IFS=$'\t' read -r f l; do
-    note "rule 5.5b: cmd/$n imports the backend module outside internal/apiclient (any file) / internal/apiconformance (_test.go) at $f:$l"
+    note "rule 5.5b: cmd/$n imports the backend module outside zh/apiclient (any file) / zh/apiconformance (_test.go) at $f:$l"
   done < <(grep -rn --include='*.go' -E '^\s*((import\s+)?([A-Za-z_][A-Za-z0-9_]*|[._])\s+)?"zbot/backend/' "cmd/$n" \
     | awk -F: -v n="$n" '
         { if (!match($0, /"zbot\/backend\/[^"]*"/)) next
           p = substr($0, RSTART+1, RLENGTH-2)
-          if (p ~ /^zbot\/backend\/internal\/apiclient(\/|$)/) next
+          if (p ~ /^zbot\/backend\/zh/apiclient(\/|$)/) next
           if (p == "zbot/backend/cmd/" n || index(p, "zbot/backend/cmd/" n "/") == 1) next
-          if (p == "zbot/backend/internal/apiconformance" && $1 ~ /_test\.go$/) next
+          if (p == "zbot/backend/zh/apiconformance" && $1 ~ /_test\.go$/) next
           print $1 "\t" $2 }' || true)
 done
 
@@ -231,10 +231,10 @@ if [[ "${CONTRACT_CHANGE:-0}" != "1" ]]; then
 fi
 # (b) generated output must MATCH the contract: regenerate and compare —
 #     any delta means the working generated code is stale.
-gen_hash() { md5sum internal/server/apigen/gen.go internal/apiclient/gen.go ../frontend/src/shared/api/client.ts ../frontend/src/shared/api/schema.d.ts 2>/dev/null | md5sum | cut -d' ' -f1; }
+gen_hash() { md5sum zh/server/apigen/gen.go zh/apiclient/gen.go ../frontend/src/shared/api/client.ts ../frontend/src/shared/api/schema.d.ts 2>/dev/null | md5sum | cut -d' ' -f1; }
 # A missing generated file hashes as nothing (2>/dev/null) and would hide
 # the drift: name it before hashing.
-for gen in internal/server/apigen/gen.go internal/apiclient/gen.go ../frontend/src/shared/api/client.ts ../frontend/src/shared/api/schema.d.ts; do
+for gen in zh/server/apigen/gen.go zh/apiclient/gen.go ../frontend/src/shared/api/client.ts ../frontend/src/shared/api/schema.d.ts; do
   [[ -f "$gen" ]] || note "rule 5.3: generated file $gen missing — run task codegen"
 done
 before=$(gen_hash)
@@ -252,7 +252,7 @@ fi
 # migrate, their tests, the rule texts, the archives and the dated
 # records — and in the comments that POINT at archived change names.
 # Anywhere else, either is a missed rename.
-retired_allow='^(openspec/changes/archive/|openspec/specs/alaya/spec\.md$|openspec/specs/config-plane/spec\.md$|docs/architecture/|docs/development/go-rules\.md$|docs/SESSION-HANDOFF\.md$|scripts/backend-gates\.sh$|backend/zbotd$|backend/AGENTS\.md$|backend/cmd/zbotd/(AGENTS\.md|main\.go)$|backend/internal/domain/memory\.go$|backend/alaya/(AGENTS\.md|recallpipe\.go|open\.go|datadir_test\.go)$|backend/alaya/internal/ladybug/(AGENTS\.md|db\.go|legacy_meta\.go|legacy_meta_test\.go)$|backend/internal/config/config(_test)?\.go$)'
+retired_allow='^(openspec/changes/archive/|openspec/specs/alaya/spec\.md$|openspec/specs/config-plane/spec\.md$|docs/architecture/|docs/development/go-rules\.md$|docs/SESSION-HANDOFF\.md$|scripts/backend-gates\.sh$|backend/zbotd$|backend/AGENTS\.md$|backend/zh/config/config\.go$|backend/zh/config/config_test\.go$|backend/zh/domain/memory\.go$|backend/zh/cmd/zhd/(AGENTS\.md|main\.go)$|backend/internal/domain/memory\.go$|backend/shards/memory/alaya/(AGENTS\.md|recallpipe\.go|open\.go|datadir_test\.go)$|backend/shards/memory/alaya/internal/ladybug/(AGENTS\.md|db\.go|legacy_meta\.go|legacy_meta_test\.go)$|backend/internal/config/config(_test)?\.go$)'
 # `|| true`: an empty hit list makes xargs exit 1 (123), which set -e would read as a gate crash.
 # -co --exclude-standard: tracked AND untracked files (a new file must not
 # slip past before its first `git add`).
@@ -270,6 +270,52 @@ if [[ -n "$mangled_hits" ]]; then
   fail=1
   echo "GATE FAIL: rule 5.7: the mangled change name 'rename-chitta-alaya' (a pointer meant rename-chitta-khosha):" >&2
   echo "$mangled_hits" | sed 's/^/  /' >&2
+fi
+
+# --- Rule 6: unit boundaries (the zh + shards + agent-jk taxonomy). ------
+# The tree has three kinds of unit and one rule each. These are the rules
+# the taxonomy move exists to make mechanical:
+#   6.1  zh/        imports nothing outside zh/ and the standard library
+#                   — EXCEPT zh/cmd/zhd, the composition root, which is the
+#                   one place that names shards
+#   6.2  shards/X/  imports zh/, itself, and the standard library — never
+#                   another shard, never agent-jk/
+#   6.3  agent-jk/  may import zh/ and shards/; nothing imports agent-jk/
+# Each is a `go list -deps` closure check, so a transitive reach through a
+# helper package counts — a convention cannot hide behind an intermediary.
+unit_offenders() { # $1 = unit dir; prints deps outside the allowed prefixes
+  local dir="$1"; shift
+  local allowed=("$@")
+  while read -r dep; do
+    [[ "$dep" == zbot/backend* ]] || continue
+    local ok=1
+    for a in "${allowed[@]}"; do [[ "$dep" == "$a"* ]] && ok=0 && break; done
+    (( ok )) && echo "$dep"
+  done < <(go list -deps "./$dir/..." 2>/dev/null)
+}
+# ADVISORY until the taxonomy slices land (openspec change `zh-shards`):
+# the rules print every violation so the distance is always visible, and
+# fail the gate only once BOUNDARY_ENFORCE=1 — flip it when slices 1b and 4
+# close the list, which is the point at which the convention becomes law.
+boundary_hits=0
+for shard in shards/*/; do
+  shard="${shard%/}"
+  while read -r dep; do
+    echo "GATE NOTE (advisory): rule 6.2: $shard reaches outside zh/ and itself: $dep" >&2
+    boundary_hits=$((boundary_hits+1))
+  done < <(unit_offenders "$shard" "zbot/backend/zh" "zbot/backend/$shard")
+done
+while read -r dep; do
+  echo "GATE NOTE (advisory): rule 6.1: zh/ reaches outside itself: $dep" >&2
+  boundary_hits=$((boundary_hits+1))
+done < <(for pkg in $(go list ./zh/... 2>/dev/null | grep -v '^zbot/backend/zh/cmd/zhd'); do go list -deps "$pkg" 2>/dev/null; done | grep '^zbot/backend/' | grep -v '^zbot/backend/zh/' | sort -u)
+while read -r dep; do
+  echo "GATE NOTE (advisory): rule 6.3: something imports agent-jk/ from outside it: $dep" >&2
+  boundary_hits=$((boundary_hits+1))
+done < <(grep -rln --include='*.go' '"zbot/backend/agent-jk/' zh/ shards/ 2>/dev/null)
+echo "boundary rules: $boundary_hits violation(s) remaining (advisory; BOUNDARY_ENFORCE=1 to fail)" >&2
+if [[ "${BOUNDARY_ENFORCE:-0}" == "1" ]] && (( boundary_hits )); then
+  note "rule 6: $boundary_hits unit-boundary violation(s)"
 fi
 
 if (( fail )); then

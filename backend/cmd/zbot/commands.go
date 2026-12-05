@@ -14,7 +14,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"zbot/backend/internal/apiclient/sse"
+	"zbot/backend/zh/apiclient/sse"
 )
 
 type apiProvider func() API

@@ -31,13 +31,13 @@ tasks:
     desc: Client conformance suite against a real daemon in a throwaway home (cli-foundation; opt-in, needs `task setup:alaya` once)
     dir: backend
     cmds:
-      - "{{.CGO}} ZBOT_CONFORMANCE=1 go test -race -count=1 ./internal/apiconformance/ ./cmd/zbot/ ./cmd/zbot/tui/"
+      - "{{.CGO}} ZBOT_CONFORMANCE=1 go test -race -count=1 ./zh/apiconformance/ ./cmd/zbot/ ./cmd/zbot/tui/"
 
   test:alaya:ladybug:
     desc: Run the alaya suite against the real LadybugDB driver
     dir: backend
     cmds:
-      - "{{.CGO}} ALAYA_DRIVER=ladybug go test -race ./alaya/ ./alaya/internal/ladybug/ -timeout 600s"
+      - "{{.CGO}} ALAYA_DRIVER=ladybug go test -race ./shards/memory/alaya/ ./shards/memory/alaya/internal/ladybug/ -timeout 600s"
 
   lint:
     desc: Vet and gofmt-check the backend
@@ -82,12 +82,12 @@ tasks:
     desc: Golden recall evaluation with floors (nDCG@10, MRR@10) on the deterministic fake embedder — fast, offline, budget-safe; the vector floors are reported, not enforced (see test:alaya:recall:real)
     dir: backend
     cmds:
-      - "{{.CGO}} go test ./alaya/internal/recalleval/ -v -timeout 300s"
+      - "{{.CGO}} go test ./shards/memory/alaya/internal/recalleval/ -v -timeout 300s"
   test:alaya:recall:real:
     desc: The recall harness with the REAL embedding model — fails when the model cache is cold (run `zbot daemon setup` first)
     dir: backend
     cmds:
-      - "{{.CGO}} ALAYA_RECALL_REAL=1 go test ./alaya/internal/recalleval/ -run 'TestGoldenFloors|TestVectorFixturesDiscriminate' -v -count=1 -timeout 600s"
+      - "{{.CGO}} ALAYA_RECALL_REAL=1 go test ./shards/memory/alaya/internal/recalleval/ -run 'TestGoldenFloors|TestVectorFixturesDiscriminate' -v -count=1 -timeout 600s"
 
 
   codegen:
@@ -107,13 +107,13 @@ tasks:
       # oapi-codegen via the backend module's tool directive; output committed.
       - |
         cd backend && go tool oapi-codegen \
-          --config internal/server/apigen/oapi-codegen.yaml \
+          --config zh/server/apigen/oapi-codegen.yaml \
           ../{{.CONTRACT}}
       # Go CLIENT (client-conformance D-C1): the typed Client every cmd/ but
       # zbotd uses; models + client from the same contract; output committed.
       - |
         cd backend && go tool oapi-codegen \
-          --config internal/apiclient/oapi-codegen.yaml \
+          --config zh/apiclient/oapi-codegen.yaml \
           ../{{.CONTRACT}}
 
   dev:

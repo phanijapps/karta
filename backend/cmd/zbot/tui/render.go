@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 
-	c "zbot/backend/internal/apiclient"
-	"zbot/backend/internal/apiclient/sse"
+	c "zbot/backend/zh/apiclient"
+	"zbot/backend/zh/apiclient/sse"
 )
 
 // Frames → thread lines (D-T3/D-T4): one function per stream's frame, the

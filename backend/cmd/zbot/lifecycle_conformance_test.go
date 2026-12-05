@@ -19,8 +19,8 @@ import (
 	"testing"
 	"time"
 
-	c "zbot/backend/internal/apiclient"
-	"zbot/backend/internal/apiconformance"
+	c "zbot/backend/zh/apiclient"
+	"zbot/backend/zh/apiconformance"
 )
 
 // The lifecycle tests (cli-lifecycle D-M6, opt-in): the REAL daemon

@@ -1,0 +1,106 @@
+// Package memorypiece is Alaya (memory + knowledge core) as a compose
+// piece — the second brick on the plate, and the proof that a cgo-backed,
+// file-owning subsystem turns on and off cleanly without touching it.
+//
+// On  = alaya.Open(dir, {Bus, EmbeddingDim}), apply the recall settings,
+//
+//	publish the live *alaya.System on the slot.
+//
+// Off = the scope withdraws the slot binding (consumers drain first),
+//
+//	then the piece's own undo closes the database. A closed LadybugDB
+//	releases its file lock, so a remount — or a different process —
+//	can open the same directory.
+//
+// The alaya package is untouched. Consumers keep receiving the concrete
+// *alaya.System, exactly as before; they just resolve it through the slot
+// instead of a local variable.
+//
+// Imports compose + alaya (+ domain for the settings types) only. Never
+// other pieces, never the composition root.
+//
+// Deliberately NOT done in On: alaya.SetExtensionDir is a package global.
+// A piece must not mutate process-level state it cannot undo, so the
+// composition root sets it before the plate mounts anything.
+package memorypiece
+
+import (
+	"context"
+	"fmt"
+
+	"zbot/backend/shards/memory/alaya"
+	"zbot/backend/zh/compose"
+	"zbot/backend/zh/domain"
+)
+
+// Memory is the piece.
+type Memory struct {
+	// Dir is the resolved data directory (alaya.DataDir — the one
+	// sanctioned resolver; the piece does not re-resolve).
+	Dir string
+	// Options are passed to alaya.Open verbatim (Bus, EmbeddingDim).
+	Options alaya.Options
+	// Recall configures hybrid recall after open. Zero-valued fields are
+	// forwarded as-is: ConfigureRecall documents its own defaults.
+	Recall domain.RecallSettings
+	// Slot publishes the live *alaya.System on activation. Create it with
+	// compose.NewSlot[*alaya.System](plate, "memory").
+	Slot *compose.Slot[*alaya.System]
+	// Log receives Close errors. A failed LadybugDB close means the file
+	// lock may not be released and the next start fails "database locked" —
+	// never swallow that silently. Nil means drop them.
+	Log func(err error)
+
+	// Open is the constructor seam; nil means alaya.Open. Tests inject
+	// alaya.OpenInMemory so the piece's guarantees are proven without
+	// cgo or a LadybugDB download.
+	Open func(dir string, opts alaya.Options) (*alaya.System, error)
+}
+
+// Name identifies the piece on the plate.
+func (p *Memory) Name() string { return "memory" }
+
+// Needs is empty: memory is a root provider. It takes the bus through
+// Options rather than a slot so the piece stays a leaf.
+func (p *Memory) Needs() []compose.Binding { return nil }
+
+// On opens the memory system and publishes it. Any failure closes what
+// was opened, so a failed On leaves nothing behind — most importantly it
+// releases the database file lock.
+func (p *Memory) On(ctx context.Context, _ compose.View, s *compose.Scope) (func(), error) {
+	if p.Slot == nil {
+		return nil, fmt.Errorf("memorypiece: no slot configured")
+	}
+	if !s.Alive() {
+		return nil, compose.ErrScopeClosed
+	}
+
+	open := p.Open
+	if open == nil {
+		open = alaya.Open
+	}
+	sys, err := open(p.Dir, p.Options)
+	if err != nil {
+		return nil, fmt.Errorf("memorypiece: open: %w", err)
+	}
+
+	sys.ConfigureRecall(p.Recall)
+
+	if _, err := p.Slot.Provide(s, sys); err != nil {
+		p.closeLogged(sys)
+		return nil, fmt.Errorf("memorypiece: publish: %w", err)
+	}
+
+	// The slot binding is a scope effect (undone by the scope). The
+	// database is not a plate effect, so closing it is the piece's own
+	// undo. It runs after the scope's withdrawal — consumers have drained.
+	return func() { p.closeLogged(sys) }, nil
+}
+
+// closeLogged closes the system and reports a failure: an unreleased
+// LadybugDB lock is the one Close error an operator must hear about.
+func (p *Memory) closeLogged(sys *alaya.System) {
+	if err := sys.Close(); err != nil && p.Log != nil {
+		p.Log(fmt.Errorf("memorypiece: close (the database lock may not be released): %w", err))
+	}
+}

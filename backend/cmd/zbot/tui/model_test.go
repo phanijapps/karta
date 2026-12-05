@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/charmbracelet/bubbletea"
-	c "zbot/backend/internal/apiclient"
-	"zbot/backend/internal/apiclient/sse"
+	c "zbot/backend/zh/apiclient"
+	"zbot/backend/zh/apiclient/sse"
 )
 
 // fakeAPI drives the model without a daemon (the CLI's fake, narrowed to

@@ -12,9 +12,9 @@ import (
 	"time"
 
 	"github.com/charmbracelet/bubbletea"
-	c "zbot/backend/internal/apiclient"
-	"zbot/backend/internal/apiclient/sse"
-	"zbot/backend/internal/apiconformance"
+	c "zbot/backend/zh/apiclient"
+	"zbot/backend/zh/apiclient/sse"
+	"zbot/backend/zh/apiconformance"
 )
 
 // The opt-in conformance run (tui-observe D-T5): the model against the

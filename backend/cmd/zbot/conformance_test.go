@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	c "zbot/backend/internal/apiclient"
-	"zbot/backend/internal/apiconformance"
+	c "zbot/backend/zh/apiclient"
+	"zbot/backend/zh/apiconformance"
 )
 
 // The CLI passes the client conformance suite twice over (cli-foundation

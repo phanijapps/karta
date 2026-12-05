@@ -1,8 +1,8 @@
 package tui
 
 import (
-	c "zbot/backend/internal/apiclient"
-	"zbot/backend/internal/apiclient/sse"
+	c "zbot/backend/zh/apiclient"
+	"zbot/backend/zh/apiclient/sse"
 )
 
 // The messages the model consumes (tui-observe D-T2): results of tea.Cmds
