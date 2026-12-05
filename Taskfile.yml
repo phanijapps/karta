@@ -57,6 +57,11 @@ tasks:
     cmds:
       - scripts/backend-gates.sh
 
+  hygiene:
+    desc: "Bloat, dead code and tech debt (go-rules rule 7) — a ratchet: numbers may only go down"
+    cmds:
+      - scripts/hygiene-gates.sh
+
   budget:backend:
     desc: Suite runtime budget gate (go-rules.md 4.3, machine-qualified)
     cmds:
@@ -162,6 +167,7 @@ tasks:
       - task: lint:backend
       - task: test
       - task: budget:backend
+      - task: hygiene
       - task: test:conformance
       - task: test:alaya:ladybug
       - task: build

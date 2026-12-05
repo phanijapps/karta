@@ -229,6 +229,35 @@ reviewer-only rules than that is aspiration).
    string, a config key or a doc is not a rename; the allow-list keeps the
    exceptions visible instead of scattering them.
 
+6. Unit boundaries (the zh + shards + agent-jk taxonomy —
+   `docs/architecture/goal-repository-layout.md`). `zh/` imports nothing
+   outside itself; a shard imports `zh/` and itself, never another shard
+   or `agent-jk/`; nothing imports `agent-jk/`. The composition root
+   (`zh/cmd/zhd`) is the one place that names shards. **[gate]**
+   (`scripts/backend-gates.sh` rule 6 walks each unit's `go list -deps`
+   closure, so a reach through an intermediary counts. ADVISORY until the
+   taxonomy slices close the list; the count is printed every run and
+   `BOUNDARY_ENFORCE=1` fails the gate.)
+   *Why:* the 24-package flat namespace had three kinds of package and no
+   rule between them; a piece imported compose from one root and its
+   capability from another. The rule is what makes "shard" mean something
+   a compiler can check.
+
+7. Hygiene is a ratchet. Per unit, these numbers may not grow above the
+   baselines recorded in `scripts/hygiene-gates.sh`: unreachable
+   functions (`deadcode -test`, test doubles allowlisted), files over the
+   LOC budget without a grandfather, `nolint` directives, TODO/FIXME/HACK
+   markers, `Deprecated:` markers, `panic(` outside main/test/generated,
+   and named `any` fields (type-erased seams). **[gate]**
+   (`scripts/hygiene-gates.sh`, run by `task hygiene` inside `task verify`.)
+   A baseline only moves down, and only in the same commit that pays the
+   debt — the diff is the record.
+   *Why:* structure rots from the inside. `unused` sees package-level
+   dead symbols but not exported ones nothing calls (453 in the engine
+   alone); 110 suppressed warnings are 110 debts a reviewer must
+   re-justify. Absolute targets go stale; "never worse than today" does
+   not.
+
 ## Characterization tests as rule enforcement
 
 Where current behavior is buggy but its fix is out of scope (F-15, F-23, F-24,

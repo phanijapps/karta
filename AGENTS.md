@@ -4,7 +4,13 @@ This file is the root constitution for every coding agent working in this
 repository. Scoped constitutions (`backend/AGENTS.md`, `frontend/AGENTS.md`)
 add rules for their subtrees. Product truth lives in
 [`docs/product/product-context.md`](docs/product/product-context.md); the
-founding record in [`docs/architecture/architecture-brief.md`](docs/architecture/architecture-brief.md).
+founding record in [`docs/architecture/architecture-brief.md`](docs/architecture/architecture-brief.md). The ratified repository
+layout — `zh/` (harness), `shards/` (capabilities), `agent-jk/` (product,
+UI embedded), no `backend/` or `internal/` — and the hygiene ratchet that
+guards it live in
+[`docs/architecture/goal-repository-layout.md`](docs/architecture/goal-repository-layout.md);
+[`docs/development/go-rules.md`](docs/development/go-rules.md) rules 6–7
+are their mechanical enforcement.
 
 ## Product Identity
 
