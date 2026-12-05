@@ -43,3 +43,15 @@ work, or split it into its own change if timing shifts.
 
 - [x] 6.1 Run the read-only `zbot-reviewer` subagent over the change scope (compose package, registry adoption, change artifacts, and the five constitution boundaries); fix every P0/P1 finding and record P2 dispositions in the change summary.
 - [x] 6.2 Re-run `task verify` after the fixes and mark complete only when green. **Outcome, recorded honestly:** `task gates:backend` → **OK** (every mechanical gate incl. codegen drift); `task codegen` → exit 0, zero drift; `task lint:backend` → **0 issues** across the whole backend; `task test:backend` → identical to the main tree under `-race` (35 pass / 7 fail in `cmd/zbotd` + the same `internal/synthesis` failure; all 8 are the other branch's pre-existing in-flight work — model budget / locality / synthesis — untouched here, byte-identical PASS/FAIL set). `task budget:backend` → **fails identically on the main tree in this environment**: `couldn't initialize inotify: too many open files` in `cmd/zbotd`'s own tests. Root cause is a pre-existing suite fragility, not this change: the kernel caps inotify at 128/user, the idle baseline on this desktop is ~120, and the suite's many fsnotify tests (registry, server, synthesis, providers) run in parallel. This package contributes **+2 at peak** (sequential tests, no `t.Parallel`, one watcher at a time; three real-watcher tests total, each proven necessary for the hot-reload property it covers). The remaining `task verify` steps (`test:conformance`, `test:alaya:ladybug` → need the LadybugDB download; `check:frontend` → no frontend change) were not reachable because the chain stops at the budget gate; none touches this change's surfaces.
+
+## 7. Memory and engine jackets (after goal-execution-optimization archived)
+
+- [x] 7.1 `pieces/memorypiece`: On = alaya.Open → ConfigureRecall → publish; Off = withdraw binding, undo closes the system. Any failure closes what it opened, so an unmounted piece never holds the LadybugDB lock. Proven against `alaya.OpenInMemory` via an `Open` seam — no cgo.
+- [x] 7.2 `pieces/enginepiece`: On = einoengine.New → Configure → publish; Off = withdraw (no own-undo: the adapter holds no OS resource). A **Configure callback**, not 13 setters in the jacket — the ordered recipe is wiring and stays in the root; the piece owns the lifecycle.
+- [x] 7.3 `main.go` reaches registry, memory and engine only through slots; `alaya` is no longer imported by main.go at all. mountAll/mountMemory/mountEngine follow the dependency order (bus after store); Shutdown unmounts in reverse.
+- [x] 7.4 Verified: `cmd/zbotd` PASS/FAIL set byte-identical before and after each mount (22/4, inotify-capped, all 4 pass alone); gates OK; lint 0; compose+pieces green under -race.
+
+## 8. Review (slices 7)
+
+- [ ] 8.1 Run the read-only `zbot-reviewer` over the memory and engine pieces and the main.go wiring.
+- [ ] 8.2 Re-run `task verify` after the fixes.
