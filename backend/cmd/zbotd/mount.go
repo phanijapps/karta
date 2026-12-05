@@ -22,8 +22,11 @@ import (
 	einoengine "zbot/backend/internal/engine/eino"
 	"zbot/backend/internal/eventbus"
 	"zbot/backend/internal/intent"
+	"zbot/backend/internal/mcpclient"
+	"zbot/backend/internal/pieces/embeddingpiece"
 	"zbot/backend/internal/pieces/enginepiece"
 	"zbot/backend/internal/pieces/intentpiece"
+	"zbot/backend/internal/pieces/mcpbridgepiece"
 	"zbot/backend/internal/pieces/memorypiece"
 	"zbot/backend/internal/pieces/recoverypiece"
 	"zbot/backend/internal/pieces/registrypiece"
@@ -140,7 +143,7 @@ func (m *mounts) getEngine() *einoengine.Adapter {
 func (m *mounts) Shutdown(ctx context.Context) error {
 	// Reverse mount order: consumers of a slot unmount before its provider
 	// (the plate would drain them anyway; the order keeps it visible).
-	for _, name := range []string{"recovery", "intent", "engine", "memory", "registry"} {
+	for _, name := range []string{"recovery", "intent", "embeddings", "mcp", "engine", "memory", "registry"} {
 		if err := m.plate.Unmount(ctx, name); err != nil {
 			return fmt.Errorf("unmount %s: %w", name, err)
 		}
@@ -270,4 +273,43 @@ func (m *mounts) getIntent(out *compose.Slot[*intent.Wrapper]) *intent.Wrapper {
 		panic("mounts: goal_engine slot is unbound")
 	}
 	return w
+}
+
+// mountEmbeddings mounts the embeddings producer (Needs memory) and waits
+// for it to evaluate the machine. "Live" means the status is published —
+// on OR off with a reason; an unprovisioned machine is not a failure.
+func (m *mounts) mountEmbeddings(ctx context.Context, model, home string, logf func(string, ...any)) (*compose.Slot[alaya.EmbeddingStatus], error) {
+	out := compose.NewSlot[alaya.EmbeddingStatus](m.plate, "embeddings")
+	ps := m.plate.Mount(&embeddingpiece.Piece{Slots: embeddingpiece.Slots{Memory: m.memory}, Slot: out, Home: home, Model: model, Log: logf})
+	if err := m.wait(ctx, "embeddings", ps); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// getEmbeddings returns the published producer status.
+func (m *mounts) getEmbeddings(out *compose.Slot[alaya.EmbeddingStatus]) alaya.EmbeddingStatus {
+	st, _, ok := out.Get()
+	if !ok {
+		panic("mounts: embeddings slot is unbound")
+	}
+	return st
+}
+
+// mountMCP mounts the MCP retrieval plane (Needs registry), waits for its
+// servers to be connected, and binds the live executor to the engine's tool
+// plane. The plane's Off terminates its child processes. Returns the
+// executor for the chat plane, the other consumer.
+func (m *mounts) mountMCP(ctx context.Context, eng *einoengine.Adapter, logf func(string, ...any)) *mcpclient.Executor {
+	out := compose.NewSlot[*mcpclient.Executor](m.plate, "mcp")
+	ps := m.plate.Mount(&mcpbridgepiece.Piece{Slots: mcpbridgepiece.Slots{Registry: m.registry}, Slot: out, Log: logf})
+	// Refresh is best-effort per server (an unreachable server is logged,
+	// not fatal), so the piece is live once it has evaluated the manifests.
+	if err := m.wait(ctx, "mcp", ps); err != nil {
+		panic(err) // mountAll-style: the daemon cannot serve a tool plane it could not evaluate
+	}
+	x, _, _ := out.Get()
+	eng.SetMCPTools(x.Tools)
+	eng.SetMCPAdmission(x.WithCapabilities)
+	return x
 }

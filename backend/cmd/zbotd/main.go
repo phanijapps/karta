@@ -175,17 +175,17 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 	// Recall settings are applied inside the memory piece's On, atomically
 	// with the open: nothing downstream can observe a half-configured system.
 
-	// Embedding producer: attach ONLY when the setup-warmed model cache
-	// is present — a cold cache would download at runtime (local-first
-	// violation); keyword+graph recall covers the gap.
-	// The embedding model cache lives under the home (daemon-parity-2
-	// D-N4). The tokenizer cache dir is created by KARTA at boot
-	// (alaya.EnsureTokenizerCache, in wireEmbeddingProducer): the library
-	// used to create it as a package-init side effect and v0.3.0 made that
-	// lazy, so the home layout is no longer a dependency's accident.
-	// The embedding producer (memory-recall-embeddings): the gate, the
-	// drain and the state live in embedding.go.
-	embedStatus := wireEmbeddingProducer(ctx, cfg, home, alayaSys, log.Printf)
+	// The embeddings producer is a compose piece (Needs memory): a chain of
+	// preconditions — warm model cache, provisioned ONNX runtime, embedder
+	// init, a smoke embedding — that never downloads. An unprovisioned
+	// machine yields an ACTIVE piece publishing "off" with a reason code;
+	// the health surface reports it (memoryStatusProvider, a server adapter
+	// that stays here like alayaReader). Off drains the worker.
+	embedOut, err := mounted.mountEmbeddings(ctx, cfg.Alaya.Embedding.Model, home, log.Printf)
+	if err != nil {
+		return err
+	}
+	embedStatus := mounted.getEmbeddings(embedOut)
 
 	// Quick chat's BASE plane is EMPTY (operator direction: no clock,
 	// no echo, no alaya tools on the lean surface) — the ward + MCP
@@ -292,9 +292,8 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 		return err
 	}
 	runEngine := domain.AgentEngine(mounted.getIntent(intentOut))
-	// The retrieval plane (ward-v2): configured stdio MCP servers stay
-	// connected; root engine runs mount their tools live (search!).
-	mcpExec := wireRetrievalPlane(ctx, eng, reg.Snapshot)
+	// The MCP retrieval plane is a compose piece; Off kills its server processes.
+	mcpExec := mounted.mountMCP(ctx, eng, log.Printf)
 
 	// Quick chat's tool plane (operator direction): ward read/write/
 	// shell + the live MCP tools — no clock/echo/alaya tools.

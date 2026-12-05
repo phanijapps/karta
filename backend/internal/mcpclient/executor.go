@@ -107,6 +107,8 @@ func (e *Executor) logf(format string, args ...any) {
 // deconfigured ones, and re-dials configured-but-dead servers (a dead
 // server recovers for the NEXT run — no stale tool object needed).
 // Safe to call repeatedly (daemon boot, registry changes, Tools()).
+// Refresh reconciles the managed servers against Specs: starts new ones,
+// restarts changed ones, and drops removed ones.
 func (e *Executor) Refresh(ctx context.Context) {
 	if e.Specs == nil {
 		return
