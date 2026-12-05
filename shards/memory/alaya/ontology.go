@@ -4,7 +4,7 @@ import (
 	"context"
 	"strconv"
 	"strings"
-	"zbot/zh/typeref"
+	"zbot/shard/memory/typeref"
 
 	"zbot/zh/domain"
 )

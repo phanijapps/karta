@@ -6,7 +6,7 @@ import (
 	"encoding/hex"
 	"strings"
 	"time"
-	"zbot/zh/textutil"
+	"zbot/shard/memory/textutil"
 
 	"zbot/zh/domain"
 )

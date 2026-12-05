@@ -127,9 +127,6 @@ func New(c Alaya, src SessionSource, llm LLMCaller, settings SettingsReader, log
 		interval: 5 * time.Minute, attempts: 3}
 }
 
-// SetInterval overrides the pass interval (tests).
-func (d *Distiller) SetInterval(v time.Duration) { d.interval = v }
-
 // Run loops until ctx is cancelled.
 func (d *Distiller) Run(ctx context.Context) {
 	t := time.NewTicker(d.interval)

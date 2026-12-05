@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"zbot/zh/eventbus"
 	"zbot/shard/memory/alaya"
 	"zbot/zh/compose"
 	"zbot/zh/domain"
+	"zbot/zh/eventbus"
 )
 
 // opening is the constructor seam with observability. It returns a fresh

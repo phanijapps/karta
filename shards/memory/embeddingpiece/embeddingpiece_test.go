@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"zbot/zh/eventbus"
 	"zbot/shard/memory/alaya"
 	"zbot/zh/compose"
+	"zbot/zh/eventbus"
 )
 
 func waitState(t *testing.T, ps *compose.PieceState, want compose.State) {

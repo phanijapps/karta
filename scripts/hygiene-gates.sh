@@ -51,7 +51,7 @@ while IFS= read -r f; do
   if (( loc > 500 )); then
     # the LOC grandfathers live in backend-gates.sh; mirror them here
     case "$f" in
-      ./shards/memory/alaya/internal/ladybug/db.go|./shards/memory/alaya/internal/ladybug/memory_store.go|./zh/domain/memory.go) ;;
+      ./shards/memory/alaya/internal/ladybug/db.go|./shards/memory/alaya/internal/ladybug/memory_store.go|./shards/memory/alaya/fakedriver.go|./zh/domain/memory.go) ;;
       *) over=$((over+1)); ROWS+=("$(printf '   over budget: %s (%d LOC)' "$f" "$loc")") ;;
     esac
   fi

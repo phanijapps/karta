@@ -618,16 +618,27 @@ func ancestorsWithVendored() []string {
 // LadybugDB driver module itself (go list -m), so the walk does not depend
 // on where THIS package sits relative to the driver. Empty when the module
 // is not resolvable (go list unavailable) — the caller falls through.
+//
+// Resolved once per process (sync.Once): it execs `go list -m`, which
+// is slow and environment-sensitive, and the driver's location does not
+// change while the process runs. Empty when the module is not
+// resolvable; the caller falls through to the ancestor walk.
+var driverModuleVendoredOnce sync.Once
+var driverModuleVendoredDir string
+
 func driverModuleVendored() string {
-	out, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/LadybugDB/go-ladybug").Output()
-	if err != nil {
-		return ""
-	}
-	dir := strings.TrimSpace(string(out))
-	if dir == "" {
-		return ""
-	}
-	return filepath.Join(dir, "..", "ladybug-ext")
+	driverModuleVendoredOnce.Do(func() {
+		out, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/LadybugDB/go-ladybug").Output()
+		if err != nil {
+			return
+		}
+		dir := strings.TrimSpace(string(out))
+		if dir == "" {
+			return
+		}
+		driverModuleVendoredDir = filepath.Join(dir, "..", "ladybug-ext")
+	})
+	return driverModuleVendoredDir
 }
 
 // resolveVendoredFrom finds the extension library given the binary's

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"zbot/shard/memory/textutil"
 	"zbot/zh/domain"
-	"zbot/zh/textutil"
 )
 
 // ApplyDistillation commits a session's batch in one transaction: the

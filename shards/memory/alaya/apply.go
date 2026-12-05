@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"zbot/shard/memory/textutil"
 	"zbot/zh/domain"
-	"zbot/zh/textutil"
 )
 
 // The distiller's single transaction at the service layer

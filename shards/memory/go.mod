@@ -10,6 +10,7 @@ require (
 	github.com/sugarme/tokenizer v0.3.0
 	github.com/yalue/onnxruntime_go v1.38.0
 	golang.org/x/mod v0.43.0
+	golang.org/x/text v0.44.0
 	gopkg.in/yaml.v3 v3.0.1
 	zbot/zh v0.0.0-00010101000000-000000000000
 )
@@ -34,7 +35,6 @@ require (
 	golang.org/x/exp v0.0.0-20260112195511-716be5621a96 // indirect
 	golang.org/x/sys v0.43.0 // indirect
 	golang.org/x/term v0.41.0 // indirect
-	golang.org/x/text v0.44.0 // indirect
 )
 
 replace github.com/LadybugDB/go-ladybug => ../../backend/third_party/go-ladybug

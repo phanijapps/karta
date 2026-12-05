@@ -9,8 +9,8 @@ import (
 	"fmt"
 	"sort"
 
+	"zbot/shard/memory/textutil"
 	"zbot/zh/domain"
-	"zbot/zh/textutil"
 )
 
 // relVerdict is the gate's answer for a verb: the accepted relation type

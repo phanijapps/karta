@@ -94,10 +94,16 @@ note() { echo "GATE FAIL: $*" >&2; fail=1; }
 # excludes generated code, vendored code, tests, declared test doubles,
 # and the tools/ one-shot mains (documented in the rule).
 LOC_BUDGET=500
+# Cohesion reviews (go-rules 1.1). The SAME relative paths exist in the
+# donor (backend/) and the new tree (repo root): the memory shard was
+# copied by reference, so its large driver files are the same files. One
+# entry covers both trees — until the donor is deleted, when the
+# "donor" half of each reason is moot.
 GRANDFATHER=(
-  "shards/memory/alaya/internal/ladybug/db.go"           # 759 — F-17 ctx-threading will reshape it (+49: the v4 migration call, the v1 index-drop tolerance, float32 in asFloat, the v5 registry step and the newer-schema guard)
-  "shards/memory/alaya/internal/ladybug/memory_store.go" # 706 — same (+40: the vector index ORDER BY/sort, the pending count, the locked observation apply for the distiller batch)
-  "zh/domain/memory.go"               # 546 — purity-guarded contracts+helpers
+  "shards/memory/alaya/internal/ladybug/db.go"           # LadybugDB driver core: schema, extensions, vendored walk. Donor 888 / new tree 910. F-17 ctx-threading will reshape it.
+  "shards/memory/alaya/internal/ladybug/memory_store.go" # The memory store over the driver. Donor 706 / new 706. Same cohesion verdict.
+  "shards/memory/alaya/fakedriver.go"                   # 651 — the in-memory driver: one fake per driver method, by construction. Test infra that ships as production (4 callers).
+  "zh/domain/memory.go"                                 # The memory contract: 546 donor / 704 new — every type the memory shard names. Purity-guarded.
 )
 is_grandfathered() {
   local want="${1#./}" g
@@ -257,7 +263,7 @@ fi
 # migrate, their tests, the rule texts, the archives and the dated
 # records — and in the comments that POINT at archived change names.
 # Anywhere else, either is a missed rename.
-retired_allow='^(openspec/changes/archive/|openspec/specs/alaya/spec\.md$|openspec/specs/config-plane/spec\.md$|docs/architecture/|docs/development/go-rules\.md$|docs/SESSION-HANDOFF\.md$|scripts/backend-gates\.sh$|backend/zbotd$|backend/AGENTS\.md$|backend/zh/config/config\.go$|backend/zh/config/config_test\.go$|backend/zh/domain/memory\.go$|backend/zh/cmd/zhd/(AGENTS\.md|main\.go)$|backend/internal/domain/memory\.go$|backend/shards/memory/alaya/(AGENTS\.md|recallpipe\.go|open\.go|datadir_test\.go)$|backend/shards/memory/alaya/internal/ladybug/(AGENTS\.md|db\.go|legacy_meta\.go|legacy_meta_test\.go)$|backend/internal/config/config(_test)?\.go$)|shards/memory/alaya/(AGENTS\.md|shards/memory/alaya/internal/ladybug/(AGENTS\.md'
+retired_allow='^(openspec/changes/archive/|openspec/specs/alaya/spec\.md$|openspec/specs/config-plane/spec\.md$|docs/architecture/|docs/development/go-rules\.md$|docs/SESSION-HANDOFF\.md$|scripts/backend-gates\.sh$|backend/zbotd$|backend/AGENTS\.md$|backend/zh/config/config(_test)?\.go$|backend/zh/domain/memory\.go$|backend/zh/cmd/zhd/(AGENTS\.md|main\.go)$|backend/internal/domain/memory\.go$|backend/internal/config/config(_test)?\.go$|backend/shards/memory/alaya/(AGENTS\.md|recallpipe\.go|open\.go|datadir_test\.go)$|backend/shards/memory/alaya/internal/ladybug/(AGENTS\.md|db\.go|legacy_meta(_test)?\.go)$|shards/memory/alaya/(AGENTS\.md|recallpipe\.go|open\.go|datadir_test\.go)$|shards/memory/alaya/internal/ladybug/(AGENTS\.md|db\.go|legacy_meta(_test)?\.go)$|zh/config/config(_test)?\.go$|zh/domain/memory\.go$)'
 # `|| true`: an empty hit list makes xargs exit 1 (123), which set -e would read as a gate crash.
 # -co --exclude-standard: tracked AND untracked files (a new file must not
 # slip past before its first `git add`).
@@ -339,22 +345,25 @@ ENFORCED_SHARDS="${ENFORCED_SHARDS:-tools memory}"
 for name in $ENFORCED_SHARDS; do
   dir="$REPO_ROOT/shards/$name"
   [[ -d "$dir" ]] || continue
-  # go build, not go list: only building verifies go.sum. A module with a
-  # missing or stale go.sum resolves under `go list` and fails everywhere else.
-  # CGO_ENABLED=1: a shard may legitimately use cgo (memory's LadybugDB
-  # driver); the gate must not inherit a disabled-cgo environment.
-  if ! (cd "$dir" && CGO_ENABLED=1 GOWORK=off go build ./... >/dev/null 2>&1); then
+  # go vet, not go build: vet LOADS _test.go, type-checks them, and
+  # verifies go.sum for test deps too. A _test.go importing another
+  # shard passes `go build` and fails here — the hole a build-only
+  # check leaves open. CGO_ENABLED=1: a cgo shard is legitimate.
+  if ! (cd "$dir" && CGO_ENABLED=1 GOWORK=off go vet ./... >/dev/null 2>&1); then
     fail=1
-    echo "GATE FAIL: rule 6.2: shards/$name does not resolve its own imports standalone (GOWORK=off) — run go mod tidy in the shard" >&2
+    echo "GATE FAIL: rule 6.2: shards/$name does not resolve its own imports standalone (GOWORK=off go vet) — run go mod tidy in the shard" >&2
     continue
   fi
+  # Capture the closure's status explicitly: a process substitution
+  # hides a failing go list (pipefail cannot see it) and an empty list
+  # would read as clean.
+  deps=$(cd "$dir" && CGO_ENABLED=1 GOWORK=off go list -deps -test ./... 2>&1) \
+    || { fail=1; echo "GATE FAIL: rule 6.2: shards/$name: go list failed: $deps" >&2; continue; }
   while read -r dep; do
     fail=1
     echo "GATE FAIL: rule 6.2: shards/$name reaches outside zh/ and itself: $dep" >&2
-  done < <(cd "$dir" && CGO_ENABLED=1 GOWORK=off go list -deps -test ./... 2>/dev/null \
-           | grep '^zbot/' \
-           | grep -vE "^zbot/zh(/|\.|$)|^zbot/shard/$name(/|\.|_test|\[|$)" \
-           | sort -u)
+  done < <(printf '%s\n' "$deps" | grep '^zbot/' \
+           | grep -vE "^zbot/zh(/|\.|$)|^zbot/shard/$name(/|\.|_test|\[|$)" | sort -u)
 done
 
 if (( fail )); then

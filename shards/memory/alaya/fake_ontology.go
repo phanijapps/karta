@@ -4,7 +4,7 @@ import (
 	"context"
 	"sort"
 	"time"
-	"zbot/zh/typeref"
+	"zbot/shard/memory/typeref"
 
 	"zbot/shard/memory/alaya/internal/ladybug"
 	"zbot/zh/domain"

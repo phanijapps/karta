@@ -5,11 +5,12 @@
 The second shard, and the first with a real Off: memory (alaya) holds a
 database file and runs an embedding worker. Copying it proves two things
 the tools shard could not — a shard that owns OS resources releases them
-on unmount, and a shard's `Needs` can be satisfied by a slot another
-shard provides (it needs the `"tools"` slot for its memory/knowledge
-tools). It also brings three small kernel packages (`textutil`,
-`typeref`, `noclobber`) into `zh` **because the shard's code imports
-them** — not before.
+on unmount. *(Amended 2026-12-05: the proposal said the memory piece
+needs the "tools" slot; measured, alaya's tool provider implements
+domain.Provider directly and imports no tools code — the memory piece is
+a root provider.)* *(Amended: textutil and typeref are copied into the SHARD, not zh —
+textutil imports golang.org/x/text and zh is stdlib-only by
+constitution; noclobber is not copied at all.)*
 
 ## What Changes
 
@@ -20,10 +21,13 @@ them** — not before.
   `"embeddings"`). Copied from `backend/shards/memory` — only the open/
   close/recall/distill paths the piece exercises; the browse/settings
   surfaces stay in the donor until a harness proposal copies them.
-- `zh/{textutil,typeref,noclobber}` copied in (each < 80 LOC, each
-  imported by alaya's copied code). The distiller's **prompt** and seam
-  types are already in `zh/domain` (02); the distiller worker itself is
-  part of this shard.
+- *(Amended 2026-12-05)* `textutil` and `typeref` are copied into the
+  **shard**, not zh: textutil imports `golang.org/x/text`, and zh is
+  stdlib-only by constitution — admitting "stdlib plus what we need" is
+  how a boundary dies. Only the memory shard names them (measured), so
+  the by-reference rule puts them here. `noclobber` is not copied at all
+  (only config's dependency; config itself is not copied). The distiller
+  worker is part of this shard — a worker the root `Run`s, not a piece.
 - **The LadybugDB driver stays a third-party dependency** of the shard
   (`third_party/go-ladybug` via `go.work`), never of `zh`.
 

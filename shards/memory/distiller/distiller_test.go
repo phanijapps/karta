@@ -10,9 +10,9 @@ import (
 	"sync"
 	"testing"
 
-	"zbot/zh/eventbus"
 	"zbot/shard/memory/alaya"
 	"zbot/zh/domain"
+	"zbot/zh/eventbus"
 )
 
 // fakeAlaya implements the distiller's Alaya subset over a real fake

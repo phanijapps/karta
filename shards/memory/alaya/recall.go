@@ -3,7 +3,7 @@ package alaya
 import (
 	"context"
 	"strings"
-	"zbot/zh/textutil"
+	"zbot/shard/memory/textutil"
 
 	"zbot/zh/domain"
 )

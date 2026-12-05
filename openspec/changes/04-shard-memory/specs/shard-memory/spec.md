@@ -3,7 +3,11 @@
 ## Purpose
 
 Memory as a shard: a resource-owning shard whose Off releases what On
-acquired, and a consumer of another shard's slot.
+acquired. The memory piece is a ROOT provider (Needs nothing); the
+distiller is a worker the composition root runs with `Run(ctx)`, not a
+piece. *(Amended 2026-12-05 — the proposal said the shard "Needs the
+tools slot"; measured, alaya's tool provider implements domain.Provider
+directly and imports no tools code.)*
 
 ## ADDED Requirements
 

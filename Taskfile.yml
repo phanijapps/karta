@@ -71,6 +71,12 @@ tasks:
           echo "== $d"
           (cd "$d" && GOWORK=off go vet ./... && GOWORK=off go test -race -count=1 ./...) || exit 1
         done
+        # The memory shard's real-LadybugDB suite is env-gated (ALAYA_DRIVER=ladybug); run it for real.
+        if [ -d shards/memory/alaya ]; then
+          (cd shards/memory && ALAYA_DRIVER=ladybug CGO_ENABLED=1 GOWORK=off go test -race -count=1 -timeout 600s ./alaya/ ./alaya/internal/ladybug/) || exit 1
+        fi
+        # The memory shard's real-LadybugDB suite is env-gated; run it for real.
+        (cd shards/memory && ALAYA_DRIVER=ladybug CGO_ENABLED=1 GOWORK=off go test -race -count=1 -timeout 600s ./alaya/ ./alaya/internal/ladybug/) || exit 1
 
   hygiene:
     desc: "Bloat, dead code and tech debt (go-rules rule 7) — a ratchet: numbers may only go down"

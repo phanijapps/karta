@@ -9,7 +9,9 @@ slot (it reads the `"tools"` slot for its memory/knowledge tools).
   the memory/knowledge/ontology/recall domain, distillation, the
   in-memory fakes (the no-cgo seam four production callers use), the
   recall-floors harness (`internal/recalleval`).
-- `memorypiece/`, `embeddingspiece/`, `distiller/` — the pieces.
+- `memorypiece/`, `embeddingspiece/` — the pieces. `distiller/` is a
+  WORKER the composition root runs (`Run(ctx)`), not a piece: it holds
+  no slot and has no plate lifecycle; its Off is ctx cancellation.
 
 **Copied by reference** from the donor's `shards/memory` (10,635 LOC).
 Not copied: anything the harness owns that the shard only *reached into*
@@ -35,10 +37,10 @@ pieces. The proposal assumed a "browse/settings surface" could stay in
 the harness — it cannot: `BrowseRecall/About/History` are methods on
 `System`, memory domain. The shard is the engine.
 
-Five names `deadcode` reports are **entry points the harness calls**,
+Four names `deadcode` reports are **entry points the harness calls**,
 not orphans: `alaya.SetExtensionDir` and `alaya.LegacyDirNames` (the
 composition root sets the extension dir at boot and reports a legacy
-directory), `distiller.(*Distiller).Run`, `.SetInterval` and
-`distiller.IdleThreshold` (the root starts the worker). They become
+directory), `distiller.(*Distiller).Run` and `distiller.IdleThreshold` (the root
+starts the worker). They become
 reachable when the harness's `cmd/zhd` is rebuilt (a later proposal).
 Do not delete them to quiet the tool; do not invent a caller either.

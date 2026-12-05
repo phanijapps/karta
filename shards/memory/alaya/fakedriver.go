@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
+	"zbot/shard/memory/textutil"
 	"zbot/zh/domain"
-	"zbot/zh/textutil"
 )
 
 // fakeDriver is an in-memory driver for tests: same semantics contract
