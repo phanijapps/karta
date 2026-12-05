@@ -196,12 +196,16 @@ chat, the research agent, memory, … as separate repos). The jackets are
 shaped for that now so extraction is a `git subtree`/module split, not a
 rewrite:
 
-- A piece depends on exactly two things: `compose` (the stable plate API)
-  and the ONE package it wraps. It never imports another piece. When a
-  piece moves to its own repo, it takes its wrapped package with it and
-  keeps only the `compose` import — which becomes a published Go module
+- A piece depends on `compose` (the stable plate API), the ONE package it
+  wraps, and the types that package's constructor takes (`Deps` mirrors
+  `New`'s parameters — store, eventbus, registry, tools, domain settings).
+  It never *calls* a third package and never imports another piece. When a
+  piece moves to its own repo, it takes its wrapped package and those
+  constructor types with it, and keeps `compose` as a published Go module
   (`zbot/backend/internal/compose` today; a versioned module the day the
-  first piece leaves).
+  first piece leaves). The engine piece is the worked example: `Deps`
+  mirrors `einoengine.New` exactly; the root's recipe, not the piece,
+  calls everything else.
 - The plate API is the stable contract between repos: `Piece` (Name /
   Needs / On), `Slot[T]`/`Binding`, `Scope.Effect`. Adding a capability to
   it is additive; changing an existing signature is a versioned event.

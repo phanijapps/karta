@@ -17,8 +17,16 @@ hot-reload watcher, and publishes the live registry on a typed slot;
 unchanged. Shutdown unmounts in reverse order (the watcher closes there).
 Settings MCP/skill management mutates through the registry's write paths,
 and the MCP connection probe is wired to `mcpclient.GoSDKProber`.
-Further capabilities become pieces under `internal/pieces/` and get one
-line in `mount.go`; see `openspec/changes/add-composition-runtime`. `version` is stamped via `-ldflags "-X main.version=..."`.
+
+Memory (`pieces/memorypiece`) and the engine (`pieces/enginepiece`) are
+pieces on the same plate. `mount.go` also owns the three process-level
+facts a piece must not (because it cannot undo them): `alaya.SetExtensionDir`
+(the LadybugDB extension directory, a package global), `alaya.DataDir` (the
+one-time rename — the ONLY sanctioned resolver) and the `--seed-memory`
+fresh-home check. The engine's ordered setter recipe stays in `main.go`
+(wiring belongs to the root) and runs inside the piece's Configure
+callback. Further capabilities become pieces under `internal/pieces/` and
+get one line in `mount.go`; see `openspec/changes/add-composition-runtime`. `version` is stamped via `-ldflags "-X main.version=..."`.
 
 ## `--setup` (setup.go)
 

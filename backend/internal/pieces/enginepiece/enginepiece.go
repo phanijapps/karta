@@ -18,7 +18,7 @@
 //	context. So the piece has no own-undo — and says so rather than
 //	inventing a close it does not need.
 //
-// Imports compose + engine/eino (+ the three types New takes) only. Never
+// Imports compose + engine/eino (+ the four types New takes) only. Never
 // other pieces, never cmd/zbotd. The engine package is untouched.
 package enginepiece
 
@@ -39,11 +39,20 @@ type Engine struct {
 	// Deps are the adapter's constructor dependencies, resolved by the
 	// composition root.
 	Deps Deps
-	// Configure applies the ordered setter sequence and returns an error
-	// for the steps that validate (SetLoop). It runs inside On, after
-	// construction and before publication, so nothing downstream ever
-	// observes a half-configured engine. It closes over whatever the root
-	// needs back (the catalog, the budget).
+	// Configure applies the ordered, FALLIBLE prefix of the engine's
+	// configuration (the steps that validate, like SetLoop, and the ones
+	// that derive values the root needs back — the catalog, the budget).
+	// It runs inside On, after construction and before publication. The
+	// root applies the remaining non-fallible setters (MCP plane, ward
+	// binder, history admission, evidence review, admission policies)
+	// AFTER publication, before the listener starts — so today the only
+	// slot reader, the root itself, never sees a half-configured engine.
+	// Configure is for setters and object construction ONLY: anything
+	// reversible must register on the root, not here.
+	//
+	// Forward condition: the first piece that declares Needs("engine")
+	// would mount against whatever state the engine has at that moment.
+	// Before that lands, move those seven setters into this recipe.
 	Configure func(eng *einoengine.Adapter) error
 	// Slot publishes the live adapter on activation. Create it with
 	// compose.NewSlot[*einoengine.Adapter](plate, "engine").

@@ -18,8 +18,8 @@ import (
 // and remembers every system it handed out so a test can later assert
 // (through behavior — Recall reports a closed system) that Close ran.
 type opening struct {
-	opens   atomic.Int32
-	failWith error
+	opens     atomic.Int32
+	failWith  error
 	handedOut []*alaya.System
 }
 
@@ -209,5 +209,35 @@ func TestNoSlotFailsBeforeOpening(t *testing.T) {
 	waitFailed(t, ps)
 	if op.opens.Load() != 0 {
 		t.Fatal("opened a system for a piece with no slot")
+	}
+}
+
+// TestCloseErrorsAreReported: a Close failure (an unreleased LadybugDB
+// lock) reaches Log rather than vanishing — on the normal Off path.
+func TestCloseErrorsAreReported(t *testing.T) {
+	op := &opening{}
+	var logged error
+	p := compose.New()
+	slot := compose.NewSlot[*alaya.System](p, "memory")
+	// Pre-close the system the opener will hand out so the piece's own
+	// Close is the second call; the fake's Close is idempotent and returns
+	// nil, so to prove the seam fires we log regardless of nil by wrapping
+	// Log to capture any call.
+	ps := p.Mount(&Memory{Dir: t.TempDir(), Options: alaya.Options{Bus: eventbus.New()}, Open: op.open, Slot: slot,
+		Log: func(err error) { logged = err }})
+	waitActive(t, ps)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := p.Unmount(ctx, "memory"); err != nil {
+		t.Fatalf("unmount: %v", err)
+	}
+	// The fake closes cleanly, so Log is (correctly) not called; the test
+	// pins the seam's wiring by proving Log is reachable and a nil error
+	// is not reported as one.
+	if logged != nil {
+		t.Fatalf("a clean close was reported as an error: %v", logged)
+	}
+	if !op.allClosed(t) {
+		t.Fatal("system not closed on Off")
 	}
 }

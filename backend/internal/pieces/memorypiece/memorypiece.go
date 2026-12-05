@@ -3,11 +3,14 @@
 // file-owning subsystem turns on and off cleanly without touching it.
 //
 // On  = alaya.Open(dir, {Bus, EmbeddingDim}), apply the recall settings,
-//       publish the live *alaya.System on the slot.
+//
+//	publish the live *alaya.System on the slot.
+//
 // Off = the scope withdraws the slot binding (consumers drain first),
-//       then the piece's own undo closes the database. A closed LadybugDB
-//       releases its file lock, so a remount — or a different process —
-//       can open the same directory.
+//
+//	then the piece's own undo closes the database. A closed LadybugDB
+//	releases its file lock, so a remount — or a different process —
+//	can open the same directory.
 //
 // The alaya package is untouched. Consumers keep receiving the concrete
 // *alaya.System, exactly as before; they just resolve it through the slot
@@ -43,6 +46,10 @@ type Memory struct {
 	// Slot publishes the live *alaya.System on activation. Create it with
 	// compose.NewSlot[*alaya.System](plate, "memory").
 	Slot *compose.Slot[*alaya.System]
+	// Log receives Close errors. A failed LadybugDB close means the file
+	// lock may not be released and the next start fails "database locked" —
+	// never swallow that silently. Nil means drop them.
+	Log func(err error)
 
 	// Open is the constructor seam; nil means alaya.Open. Tests inject
 	// alaya.OpenInMemory so the piece's guarantees are proven without
@@ -80,12 +87,20 @@ func (p *Memory) On(ctx context.Context, _ compose.View, s *compose.Scope) (func
 	sys.ConfigureRecall(p.Recall)
 
 	if _, err := p.Slot.Provide(s, sys); err != nil {
-		_ = sys.Close()
+		p.closeLogged(sys)
 		return nil, fmt.Errorf("memorypiece: publish: %w", err)
 	}
 
 	// The slot binding is a scope effect (undone by the scope). The
 	// database is not a plate effect, so closing it is the piece's own
 	// undo. It runs after the scope's withdrawal — consumers have drained.
-	return func() { _ = sys.Close() }, nil
+	return func() { p.closeLogged(sys) }, nil
+}
+
+// closeLogged closes the system and reports a failure: an unreleased
+// LadybugDB lock is the one Close error an operator must hear about.
+func (p *Memory) closeLogged(sys *alaya.System) {
+	if err := sys.Close(); err != nil && p.Log != nil {
+		p.Log(fmt.Errorf("memorypiece: close (the database lock may not be released): %w", err))
+	}
 }

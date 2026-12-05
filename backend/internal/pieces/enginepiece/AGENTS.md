@@ -4,12 +4,23 @@ The agent engine (the Eino adapter) as a compose piece — the third brick
 on the plate, and the first that is a **hub**, not a leaf.
 
 - **On**: `einoengine.New(deps)` → `Configure(eng)` → publish the live
-  `*einoengine.Adapter` on the slot. Configure runs exactly once, before
-  publication, so nothing downstream ever sees a half-configured engine.
+  `*einoengine.Adapter` on the slot. Configure is the **fallible, ordered
+  prefix** (SetLoop; the catalog and budget the root needs back). The root
+  applies seven more non-fallible setters after publication and before the
+  listener starts, so the only slot reader today — the root — never sees a
+  half-configured engine. Configure is for setters and construction only.
 - **Off**: the scope withdraws the binding; consumers drain first. The
-  adapter holds no OS resource to release — its goroutines end with run
-  cancellation, which daemon shutdown already drives — so the piece has
-  **no own-undo, and says so** rather than inventing a close.
+  adapter holds no resource whose release at Off matters for a boot/shutdown
+  mount, so the piece has **no own-undo, and says so**.
+
+**Two forward conditions, recorded so they are not discovered late:**
+1. The first piece that `Needs("engine")` would mount against whatever
+   state the engine has at that moment. Move the seven post-publication
+   setters into Configure before that piece lands.
+2. Before any Reconcile-driven remount of this piece, Off needs an own-undo
+   (`Adapter.Shutdown(ctx)`: cancel `a.cancels` and wait, close host
+   guards), and `Deps` must take the registry by slot rather than capture
+   `reg.Snapshot` as a value.
 
 **Why a Configure callback, not 13 setters in On.** The engine is
 configured through ~13 ordered setters, several depending on values derived

@@ -44,8 +44,10 @@ The tree has two zones (the `add-chitta` change made this explicit — archived 
 ```
 compose                   (the socket plate — stdlib ONLY, like domain; purity_test.go enforces it.
                             Nothing in it knows about Karta. pieces/* and cmd/zbotd import it; never the reverse)
-pieces/<name>             (a capability's compose jacket: imports compose + the ONE package it wraps —
-                            never another piece, never cmd/zbotd. If it needs a third import, it is two pieces)
+pieces/<name>             (a capability's compose jacket: imports compose + the ONE package it wraps, plus
+                            the types that package's constructor takes (store, eventbus, registry, tools,
+                            domain settings) — never another piece, never cmd/zbotd. If it needs to CALL a
+                            third package rather than pass its type, it is two pieces)
 domain                    (pure types & interfaces ONLY — zero internal imports)
   → config, registry, eventbus, uiprefs (a leaf: stdlib + yaml only; imported by
     server alone — go-rules 5.5a)

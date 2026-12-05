@@ -5,7 +5,7 @@ package main
 // this list does not exist (constitution: one front door; a piece that wires
 // itself into five places can never be removed).
 //
-// Adoption is incremental by design. Today the registry is mounted here; the
+// Adoption is incremental by design. Registry, memory and engine are mounted here; the
 // hand-written wiring in main.go for everything else is strangled one piece
 // at a time as each gets its jacket under internal/pieces. See
 // openspec/changes/add-composition-runtime.
