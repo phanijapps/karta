@@ -132,7 +132,7 @@ func intentRecipe(live intentpiece.Live, d intentDeps) (*intent.Wrapper, func(),
 			// Per-ward orchestrator: a bound ward's model override
 			// runs the hosted session — and, when a ward orchestrates,
 			// wins the analysis model (operator decision).
-			OrchestratorModel: wardOrchestratorModel(wardVault, db),
+			OrchestratorModel: modelrouting.WardOrchestratorModel(wardVault, db),
 			// Auto-title untitled research sessions from the first
 			// analysis (never overwrites a user title).
 			TitleSession: func(sessionID, title string) {

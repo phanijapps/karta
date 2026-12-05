@@ -177,3 +177,17 @@ func (g wardGuard) Exec(ctx context.Context, args string) tools.Result {
 	}
 	return g.inner.Exec(ctx, args)
 }
+
+// WardOrchestratorModel resolves a session's orchestrator model from its
+// bound ward's zbot.yaml (empty when the session has no ward or the ward
+// names none) — ward-level model policy, beside the session/ward half.
+func WardOrchestratorModel(vault *wards.Vault, db *store.Store) func(sessionID string) string {
+	return func(sessionID string) string {
+		sess, err := db.Session(sessionID)
+		if err != nil || sess == nil || sess.Ward == "" {
+			return ""
+		}
+		dir := filepath.Join(vault.Root(), sess.Ward)
+		return wards.ReadZbotConfig(dir).OrchestratorModel()
+	}
+}

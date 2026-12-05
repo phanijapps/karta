@@ -186,7 +186,16 @@ func (s *Service) Cancel(sessionID string) bool {
 	return true
 }
 
-// ActiveSessions reports the sessions currently running a synthesis attempt.
+// Closing reports whether Shutdown has begun: the service refuses new
+// recoveries and is draining its workers. It is the observable a lifecycle
+// owner (the recovery piece) uses to prove Off ran, without starting a run.
+func (s *Service) Closing() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.closing
+}
+
+// ActiveSessions lists the sessions with a recovery in flight.
 func (s *Service) ActiveSessions() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()

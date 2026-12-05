@@ -25,8 +25,10 @@ import (
 	"zbot/backend/internal/pieces/enginepiece"
 	"zbot/backend/internal/pieces/intentpiece"
 	"zbot/backend/internal/pieces/memorypiece"
+	"zbot/backend/internal/pieces/recoverypiece"
 	"zbot/backend/internal/pieces/registrypiece"
 	"zbot/backend/internal/registry"
+	"zbot/backend/internal/synthesis"
 )
 
 // memoryRequest is what mountAll needs to open memory: everything the
@@ -138,7 +140,7 @@ func (m *mounts) getEngine() *einoengine.Adapter {
 func (m *mounts) Shutdown(ctx context.Context) error {
 	// Reverse mount order: consumers of a slot unmount before its provider
 	// (the plate would drain them anyway; the order keeps it visible).
-	for _, name := range []string{"intent", "engine", "memory", "registry"} {
+	for _, name := range []string{"recovery", "intent", "engine", "memory", "registry"} {
 		if err := m.plate.Unmount(ctx, name); err != nil {
 			return fmt.Errorf("unmount %s: %w", name, err)
 		}
@@ -201,18 +203,64 @@ func resolveMemoryRequest(cfg config.Config, dataDir string, bus *eventbus.Bus, 
 	}, alayaDir, nil
 }
 
-// mountIntent mounts the intent piece — the first consumer: it Needs the
-// registry, memory and engine slots — and waits for the wrapper to be live.
-func (m *mounts) mountIntent(ctx context.Context, slots intentpiece.Slots, deps intentpiece.Deps, out *compose.Slot[*intent.Wrapper], configure func(intentpiece.Live, intentpiece.Deps) (*intent.Wrapper, func(), error)) error {
-	ps := m.plate.Mount(&intentpiece.Piece{Slots: slots, Deps: deps, Slot: out, Configure: configure})
+// mountIntent mounts the intent middleware — the first consumer: it Needs
+// the registry, memory and engine slots — runs the root's recipe, and waits
+// for the wrapper goal runs use. The out slot is created here: the plate is
+// the front door, so the invocation lives here, not in main.go.
+func (m *mounts) mountIntent(ctx context.Context, deps intentDeps, recipe func(intentpiece.Live, intentDeps) (*intent.Wrapper, func(), error)) (*compose.Slot[*intent.Wrapper], error) {
+	out := compose.NewSlot[*intent.Wrapper](m.plate, "goal_engine")
+	ps := m.plate.Mount(&intentpiece.Piece[intentDeps]{
+		Slots: intentpiece.Slots{Registry: m.registry, Memory: m.memory, Engine: m.engine},
+		Deps:  intentpiece.Deps[intentDeps]{Raw: deps},
+		Slot:  out,
+		Configure: func(live intentpiece.Live, d intentpiece.Deps[intentDeps]) (*intent.Wrapper, func(), error) {
+			return recipe(live, d.Raw)
+		},
+	})
+	if err := m.wait(ctx, "intent", ps); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// mountRecovery mounts research-run recovery — a consumer with a real Off
+// (the synthesis service's Shutdown) — and waits for the service.
+func (m *mounts) mountRecovery(ctx context.Context, deps recoveryDeps, recipe func(recoverypiece.Live, recoveryDeps) (*synthesis.Service, error), log func(error)) (*compose.Slot[*synthesis.Service], error) {
+	out := compose.NewSlot[*synthesis.Service](m.plate, "recovery")
+	ps := m.plate.Mount(&recoverypiece.Piece[recoveryDeps]{
+		Slots: recoverypiece.Slots{Engine: m.engine, Memory: m.memory, Registry: m.registry},
+		Deps:  recoverypiece.Deps[recoveryDeps]{Raw: deps},
+		Slot:  out,
+		Log:   log,
+		Configure: func(live recoverypiece.Live, d recoverypiece.Deps[recoveryDeps]) (*synthesis.Service, error) {
+			return recipe(live, d.Raw)
+		},
+	})
+	if err := m.wait(ctx, "recovery", ps); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// wait blocks until a mounted piece is live, wrapping its recipe's error.
+func (m *mounts) wait(ctx context.Context, name string, ps *compose.PieceState) error {
 	switch err := ps.Wait(ctx); {
 	case err == nil:
 		return nil
 	case ctx.Err() != nil:
 		return ctx.Err()
 	default:
-		return fmt.Errorf("mount intent: %w", err)
+		return fmt.Errorf("mount %s: %w", name, err)
 	}
+}
+
+// getRecovery returns the live synthesis service through its slot.
+func (m *mounts) getRecovery(out *compose.Slot[*synthesis.Service]) *synthesis.Service {
+	svc, _, ok := out.Get()
+	if !ok {
+		panic("mounts: recovery slot is unbound")
+	}
+	return svc
 }
 
 // getIntent returns the live goal engine through its slot.

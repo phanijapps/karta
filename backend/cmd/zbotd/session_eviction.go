@@ -3,36 +3,52 @@ package main
 import (
 	"context"
 	"errors"
-	"log"
-	"time"
 	einoengine "zbot/backend/internal/engine/eino"
 	"zbot/backend/internal/eventbus"
 	"zbot/backend/internal/modelrouting"
+	"zbot/backend/internal/pieces/recoverypiece"
 	"zbot/backend/internal/providers"
 	"zbot/backend/internal/registry"
-	"zbot/backend/internal/server"
 	"zbot/backend/internal/store"
 	"zbot/backend/internal/synthesis"
 	"zbot/backend/internal/wards"
 )
 
-func configureRecovery(s *server.Server, engine *einoengine.Adapter, db *store.Store, providerStore *providers.Store, catalog *providers.Catalog, vault *wards.Vault, bus *eventbus.Bus, budget func(string, string) (int, error), reg *registry.Registry, slowObservationMS int) *synthesis.Service {
-	localPolicy := modelrouting.WardLocalOnly(vault, db, engine.ActiveWardName)
+// recoveryDeps is what the recovery recipe needs that is not a piece.
+// The engine, memory and registry arrive as live values through the plate.
+type recoveryDeps struct {
+	db                *store.Store
+	providerStore     *providers.Store
+	catalog           *providers.Catalog
+	vault             *wards.Vault
+	bus               *eventbus.Bus
+	budget            func(string, string) (int, error)
+	slowObservationMS int
+}
+
+// recoveryRecipe is the recovery piece's Configure: it applies the engine's
+// recovery-facing setters — history admission, the independent evidence
+// reviewer, local-model fallback, restricted admission (the last three are
+// the engine's post-publication setters; applying them here, inside a
+// piece that Needs the engine, is exactly the ordered wiring the engine
+// piece's forward condition asked for) — and builds the synthesis service.
+// Wiring, so it lives in the composition root; recoverypiece owns the
+// lifecycle and the service's Shutdown. The server is wired by the root
+// AFTER mount from the returned engine handle.
+func recoveryRecipe(live recoverypiece.Live, d recoveryDeps) (*synthesis.Service, error) {
+	engine, reg := live.Engine, live.Registry
+	localPolicy := modelrouting.WardLocalOnly(d.vault, d.db, engine.ActiveWardName)
 	engine.SetHistoryAdmission(reg.WithSnapshot)
-	engine.SetEvidenceReviewer(independentEvidenceReviewer(catalog, providerStore, reg, budget, localPolicy, evidenceReviewSourceGuard(engine, db)))
+	engine.SetEvidenceReviewer(independentEvidenceReviewer(d.catalog, d.providerStore, reg, d.budget, localPolicy, evidenceReviewSourceGuard(engine, d.db)))
 	// Routing policy is engine-agnostic (modelrouting); the adapter's named
 	// func types have identical signatures, and this is the one place that
 	// knows both — so the conversion lives here, not in either package.
-	engine.SetLocalModelFallback(einoengine.LocalModelFallback(modelrouting.LocalModelFallback(catalog, providerStore, budget)))
-	engine.SetRestrictedModelAdmission(einoengine.RestrictedModelAdmission(modelrouting.RestrictedModelAdmission(catalog, providerStore)))
-	s.SetWardDropper(engine.DropWard)
-	s.SetSourceIndexDropper(engine.DropSourceIndex)
-	recovery := &synthesis.Service{Store: db, Providers: providerStore, Completer: providers.NewChatClient(), Bus: bus, SlowObservationMS: slowObservationMS,
-		LocalPolicy: localPolicy, ResolvedLocal: modelrouting.ResolvedLocalModel(catalog), InputBudget: budget, AuthorizeReuse: synthesis.ReusePolicy(reg.Snapshot),
-		DispatchModel:  boundSynthesisModel(catalog, providerStore, reg, localPolicy, synthesisSourceGuard(engine, db)),
-		CommitEvidence: synthesisCommitGuard(engine, db)}
-	s.SetSynthesisService(recovery)
-	return recovery
+	engine.SetLocalModelFallback(einoengine.LocalModelFallback(modelrouting.LocalModelFallback(d.catalog, d.providerStore, d.budget)))
+	engine.SetRestrictedModelAdmission(einoengine.RestrictedModelAdmission(modelrouting.RestrictedModelAdmission(d.catalog, d.providerStore)))
+	return &synthesis.Service{Store: d.db, Providers: d.providerStore, Completer: providers.NewChatClient(), Bus: d.bus, SlowObservationMS: d.slowObservationMS,
+		LocalPolicy: localPolicy, ResolvedLocal: modelrouting.ResolvedLocalModel(d.catalog), InputBudget: d.budget, AuthorizeReuse: synthesis.ReusePolicy(reg.Snapshot),
+		DispatchModel:  boundSynthesisModel(d.catalog, d.providerStore, reg, localPolicy, synthesisSourceGuard(engine, d.db)),
+		CommitEvidence: synthesisCommitGuard(engine, d.db)}, nil
 }
 
 // boundSynthesisModel admits an immutable binding and reauthorizes its result.
@@ -99,14 +115,6 @@ func boundSynthesisModel(catalog *providers.Catalog, providerStore *providers.St
 			}
 			return commit()
 		})
-	}
-}
-
-func shutdownRecovery(recovery *synthesis.Service) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second) // ctx-ok: bounded daemon shutdown cleanup
-	defer cancel()
-	if err := recovery.Shutdown(ctx); err != nil {
-		log.Printf("zbotd: synthesis shutdown: %v", err)
 	}
 }
 

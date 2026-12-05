@@ -25,14 +25,12 @@ import (
 	einoengine "zbot/backend/internal/engine/eino"
 
 	"zbot/backend/internal/chat"
-	"zbot/backend/internal/compose"
 	"zbot/backend/internal/config"
 	"zbot/backend/internal/eventbus"
 	"zbot/backend/internal/hooks"
 	"zbot/backend/internal/mcpclient"
 	"zbot/backend/internal/modelrouting"
 	"zbot/backend/internal/pieces/enginepiece"
-	"zbot/backend/internal/pieces/intentpiece"
 	"zbot/backend/internal/providers"
 	"zbot/backend/internal/registry"
 	"zbot/backend/internal/scheduler"
@@ -239,9 +237,8 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 		// (ward_use/ward_create + ward-scoped file tools) with a sticky
 		// per-session active ward.
 		eng.SetWardVault(func() *wards.Vault { return wardVault })
-		// The operator's hold on nesting (delegation.max_depth; default 1:
-		// the root delegates, children never — regardless of agent grants).
-		configureDelegation(eng, cfg.Delegation)
+		eng.SetDepthCap(cfg.Delegation.MaxDepth) // operator's hold on nesting; default 1: root delegates, children never
+		eng.SetParallelLimit(cfg.Delegation.MaxParallelChildren)
 		// The run path (engine_loop: legacy during the transition, adk after
 		// the delegation slice). Unknown values never reach here: Load is strict.
 		if err := eng.SetLoop(cfg.EngineLoop); err != nil {
@@ -283,21 +280,15 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 		Host: domain.AlayaHostContext{Source: domain.SourceDistiller, AgentID: "resource-index"},
 	}
 
-	// The intent middleware is a compose piece and the plate's first real
-	// CONSUMER: it Needs the registry, memory and engine slots, sleeps until
-	// all three are live, and re-forms if any is replaced. The recipe it
-	// runs is wiring and stays here (intentRecipe); intentpiece owns the
-	// lifecycle and publishes the wrapper goal runs use.
-	intentOut := compose.NewSlot[*intent.Wrapper](mounted.plate, "goal_engine")
-	if err := mounted.mountIntent(ctx, intentpiece.Slots{
-		Registry: mounted.registry, Memory: mounted.memory, Engine: mounted.engine,
-	}, intentpiece.Deps{Raw: intentDeps{
+	// The intent middleware is a compose piece — the plate's first consumer
+	// (Needs registry, memory, engine; re-forms if any is replaced). The
+	// recipe is wiring and stays here; intentpiece owns the lifecycle.
+	intentOut, err := mounted.mountIntent(ctx, intentDeps{
 		cfg: cfg, db: db, bus: bus, provStore: provStore, catalog: catalog,
 		wardVault: wardVault, resIndex: resIndex, composePersona: composePersona,
 		configDir: paths.ConfigDir(""), ctx: ctx,
-	}}, intentOut, func(live intentpiece.Live, deps intentpiece.Deps) (*intent.Wrapper, func(), error) {
-		return intentRecipe(live, deps.Raw.(intentDeps))
-	}); err != nil {
+	}, intentRecipe)
+	if err != nil {
 		return err
 	}
 	runEngine := domain.AgentEngine(mounted.getIntent(intentOut))
@@ -337,8 +328,21 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 	// context (the child of main's signal context), exactly as a signal does.
 	daemonSrv.SetShutdown(runCancel)
 	daemonSrv.SetV1Token(cfg.Server.ApiToken)
-	recovery := configureRecovery(daemonSrv, eng, db, provStore, catalog, wardVault, bus, budget, reg, cfg.Execution.SlowObservationMS)
-	defer shutdownRecovery(recovery)
+	// Research-run recovery is a compose piece (a consumer with a real
+	// Off: the synthesis service's Shutdown drains its workers). The recipe
+	// applies the engine's recovery-facing setters and builds the service;
+	// the server is wired to it here, after mount.
+	recoveryOut, err := mounted.mountRecovery(ctx, recoveryDeps{
+		db: db, providerStore: provStore, catalog: catalog, vault: wardVault, bus: bus,
+		budget: budget, slowObservationMS: cfg.Execution.SlowObservationMS,
+	}, recoveryRecipe, func(err error) { log.Printf("zbotd: %v", err) })
+	if err != nil {
+		return err
+	}
+	recovery := mounted.getRecovery(recoveryOut)
+	daemonSrv.SetWardDropper(eng.DropWard)
+	daemonSrv.SetSourceIndexDropper(eng.DropSourceIndex)
+	daemonSrv.SetSynthesisService(recovery)
 	daemonSrv.SetWardEvictor(eng.EvictWard)
 	daemonSrv.SetSkillHub(skillhub.NewHTTPIndexClient(), skillhub.NewGitHubRepoFetcher(), skillStore)
 	// The Intent Analysis card: the wrapped engine is the probe, the
