@@ -96,7 +96,7 @@ type PieceState struct {
 	target    targetDigest // provider ids of the needs, in Needs order
 	targetSet bool         // whether target has ever been computed
 	failedAt  targetDigest // the target at which the last failure happened
-	landedAt  targetDigest // the target when the last transition landed
+	startedAt targetDigest // the target the in-flight transition was claimed for
 	inflight  bool
 	retired   bool // unmounted: no new transition may start
 

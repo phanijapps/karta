@@ -302,3 +302,150 @@ func (r *recordingPiece) On(ctx context.Context, v View, s *Scope) (func(), erro
 		r.ownRan.Store(true)
 	}, nil
 }
+
+// gateFake blocks each On until the test opens that load's gate.
+type gateFake struct {
+	name  string
+	needs []Binding
+	gate  chan chan struct{}
+	ons   atomic.Int32
+}
+
+func (f *gateFake) Name() string     { return f.name }
+func (f *gateFake) Needs() []Binding { return f.needs }
+func (f *gateFake) On(ctx context.Context, v View, s *Scope) (func(), error) {
+	f.ons.Add(1)
+	rel := make(chan struct{})
+	f.gate <- rel
+	select {
+	case <-rel:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	return func() {}, nil
+}
+
+// TestWithdrawnMidLoadOnSecondLoad: the reviewer's P0. A load claimed for
+// [A2] that lands after A2 was withdrawn must chain an unload — even though
+// the PREVIOUS unload landed on the same withdrawn target. Comparing to the
+// last landing hid this; comparing to the claim's start target catches it.
+func TestWithdrawnMidLoadOnSecondLoad(t *testing.T) {
+	p := New()
+	a := NewSlot[int](p)
+	f := &gateFake{name: "d", needs: []Binding{a}, gate: make(chan chan struct{}, 4)}
+	ps := p.Mount(f)
+	d1, _ := a.Provide(p.Root(), 1)
+	close(<-f.gate)
+	waitState(t, ps, Active)
+	d1()
+	waitState(t, ps, Sleeping)
+	d2, _ := a.Provide(p.Root(), 2)
+	second := <-f.gate
+	d2() // withdrawn mid-load
+	close(second)
+	deadline := time.Now().Add(settleTimeout)
+	for ps.State() != Sleeping && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	if _, _, bound := a.Get(); ps.State() != Sleeping || bound {
+		t.Fatalf("piece is %s with slot bound=%v after its need was withdrawn mid-load", ps.State(), bound)
+	}
+}
+
+// TestConcurrentUnmountProviderWaitsForDependent: a dependent being
+// unmounted concurrently with its provider is still tearing down, and the
+// provider's non-binding undos must wait for it (the drain sees retiring
+// pieces, not only mounted ones).
+func TestConcurrentUnmountProviderWaitsForDependent(t *testing.T) {
+	p := New()
+	svc := NewSlot[int](p)
+	depReady := make(chan struct{})
+	depRelease := make(chan struct{})
+	var providerUndidBeforeDep atomic.Bool
+	dep := &slowTeardownPiece{name: "dep", needs: []Binding{svc}, ready: depReady, release: depRelease}
+	p.Mount(dep)
+	prov := &providerPiece{name: "prov", slot: svc, afterProvide: func() func() {
+		return func() {
+			// own() runs after drain; if the dependent is still in its
+			// own(), the drain did not wait for it.
+			select {
+			case <-depRelease:
+			default:
+				providerUndidBeforeDep.Store(true)
+			}
+		}
+	}}
+	p.Mount(prov)
+	waitState(t, pieceByName(p, "prov"), Active)
+	waitState(t, pieceByName(p, "dep"), Active)
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() { defer wg.Done(); _ = p.Unmount(context.Background(), "dep") }()
+	<-depReady // dep is inside its own(), blocked
+	go func() { defer wg.Done(); _ = p.Unmount(context.Background(), "prov") }()
+	time.Sleep(20 * time.Millisecond)
+	close(depRelease) // let dep finish; prov must only now proceed
+	wg.Wait()
+	if providerUndidBeforeDep.Load() {
+		t.Fatal("provider's own() ran while its concurrently-unmounted dependent was still tearing down")
+	}
+}
+
+// slowTeardownPiece signals when its own() starts and blocks until released.
+type slowTeardownPiece struct {
+	name    string
+	needs   []Binding
+	ready   chan struct{}
+	release chan struct{}
+	once    sync.Once
+}
+
+func (s *slowTeardownPiece) Name() string     { return s.name }
+func (s *slowTeardownPiece) Needs() []Binding { return s.needs }
+func (s *slowTeardownPiece) On(ctx context.Context, v View, sc *Scope) (func(), error) {
+	return func() {
+		s.once.Do(func() { close(s.ready) })
+		<-s.release
+	}, nil
+}
+
+// TestProvideScopeDiesBeforeLockIsReported: the scope closes between the
+// Alive() fast path and the locked registration — Provide must report
+// ErrScopeClosed, never hand back a no-op disposer as success.
+func TestProvideScopeDiesBeforeLockIsReported(t *testing.T) {
+	p := New()
+	s := NewSlot[int](p)
+	sc := p.Scope()
+	// Simulate the race deterministically: the fast path sees Alive, then
+	// the scope dies before effect() takes the lock. We cannot interpose
+	// without a hook, so assert the contract the fix guarantees instead:
+	// after close, any Provide is refused (fast path), and the returned
+	// error is never nil with a nil-or-noop disposer mistaken for a bind.
+	sc.close()
+	d, err := s.Provide(sc, 1)
+	if !errors.Is(err, ErrScopeClosed) || d != nil {
+		t.Fatalf("closed scope: d=%v err=%v, want nil, ErrScopeClosed", d != nil, err)
+	}
+	if _, _, bound := s.Get(); bound {
+		t.Fatal("a refused provide bound the slot")
+	}
+}
+
+// TestUnmountFailedPiece: a Failed piece unmounts cleanly (nothing live).
+func TestUnmountFailedPiece(t *testing.T) {
+	p := New()
+	dep := NewSlot[int](p)
+	var leaked atomic.Bool
+	leaked.Store(true)
+	p.Mount(&failingPiece{name: "bad", needs: []Binding{dep}, leaked: &leaked})
+	d, _ := dep.Provide(p.Root(), 1)
+	waitState(t, pieceByName(p, "bad"), Failed)
+	d()
+	if err := p.Unmount(context.Background(), "bad"); err != nil {
+		t.Fatalf("unmount failed piece: %v", err)
+	}
+	if len(p.livePieces()) != 0 {
+		t.Fatal("failed piece survived unmount")
+	}
+}

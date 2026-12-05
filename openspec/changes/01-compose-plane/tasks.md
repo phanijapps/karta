@@ -38,5 +38,26 @@ guarantees are; nothing is copied from it that a shard needs to plug in.
 
 ## 3. Review
 
-- [ ] 3.1 `zbot-reviewer` read-only over `zh/`; fix every P0/P1; record
+- [x] 3.1 `zbot-reviewer` read-only over `zh/`; fix every P0/P1; record
   P2 dispositions here.
+
+  **Review findings (all fixed):**
+  - **P0** — `landed()` compared the target to the previous *landing*, not
+    to the transition's *start*. A load claimed for [A2] that landed after
+    A2 was withdrawn stayed Active (a prior unload had landed on the same
+    withdrawn target, so `moved` was false). Reproduced with a gated test
+    before fixing; fixed by stamping `startedAt` at claim time.
+    `TestWithdrawnMidLoadOnSecondLoad` pins it. The quiescence fuzz never
+    hit this sequence — its oracle now also asserts state/target agreement.
+  - **P1** — `drain` could not see a dependent being unmounted concurrently
+    (already deleted from `p.pieces`). Fixed with a `retiring` list the
+    drain includes. `TestConcurrentUnmountProviderWaitsForDependent` pins it.
+  - **P1** — `Provide` returned a no-op disposer as success when the scope
+    died between `Alive()` and the locked registration. Fixed: an explicit
+    `refused` flag on the entry; `Provide` reports `ErrScopeClosed`.
+  - **P1** (predicted) — deadcode: resolved by the new tests exercising
+    `Wait`/`ErrNotSatisfied`; verified 0.
+  - **P2** — rejected provisions appended nil entries (fixed with the
+    refusal flag); `WaitTornDown` doc vs behavior (doc fixed); purity
+    test missed test-only imports (`-test` added); stale `plate.go`
+    comment (fixed). 

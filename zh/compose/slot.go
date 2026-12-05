@@ -74,6 +74,7 @@ func (s *Slot[T]) Provide(scope *Scope, v T) (Disposer, error) {
 		if s.uid != 0 {
 			s.mu.Unlock()
 			taken = true
+			e.refused = true
 			return nil, nil
 		}
 		// p.mu is already held by effect() for this do: increment in place.
@@ -94,9 +95,15 @@ func (s *Slot[T]) Provide(scope *Scope, v T) (Disposer, error) {
 				s.plate.notifySlot(s)
 			}
 	})
-	_ = entry
-	if taken {
-		return nil, ErrSlotTaken
+	if entry == nil {
+		// effect() refused: the scope died between the Alive() fast path
+		// and the locked registration (report ErrScopeClosed — never a
+		// no-op disposer the caller would read as a successful bind), or
+		// the slot was taken.
+		if taken {
+			return nil, ErrSlotTaken
+		}
+		return nil, ErrScopeClosed
 	}
 	return d, nil
 }

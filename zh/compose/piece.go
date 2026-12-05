@@ -51,13 +51,23 @@ func (p *Plate) Unmount(ctx context.Context, name string) error {
 	ps, ok := p.pieces[name]
 	if ok {
 		delete(p.pieces, name)
+		p.retiring = append(p.retiring, ps)
 	}
 	p.mu.Unlock()
 	if !ok {
 		return nil
 	}
 	ps.retire()
-	return ps.WaitTornDown(ctx)
+	err := ps.WaitTornDown(ctx)
+	p.mu.Lock()
+	for i, x := range p.retiring {
+		if x == ps {
+			p.retiring = append(p.retiring[:i], p.retiring[i+1:]...)
+			break
+		}
+	}
+	p.mu.Unlock()
+	return err
 }
 
 // declares reports whether the piece waits on slot b.
@@ -121,10 +131,18 @@ func (ps *PieceState) refresh() {
 }
 
 // schedule starts the transition the current state and target require.
-// The caller must not hold ps.mu.
+// The caller must not hold ps.mu. A claimed transition records the target
+// it was claimed FOR, so when it lands the plate compares against that —
+// not against the previous landing.
 func (ps *PieceState) schedule() {
 	ps.mu.Lock()
 	start := ps.startLocked()
+	if start != nil {
+		ps.startedAt = ps.target
+	}
+	if start != nil {
+		ps.startedAt = ps.target
+	}
 	ps.mu.Unlock()
 	if start != nil {
 		go start()
@@ -199,8 +217,13 @@ func (ps *PieceState) committedMatches(t targetDigest) bool {
 
 // landed marks the transition finished, wakes waiters, and — under the
 // same lock hold — claims the next transition if the target moved while
-// this one ran (inertia's chaining). Claiming under the hold means
-// inflight is never false between chained transitions.
+// THIS transition ran (inertia's chaining). The comparison is against
+// startedAt — the target this transition was claimed for — never against
+// the previous landing: a load claimed for [A2] that lands after A2 was
+// withdrawn must chain an unload even if an earlier unload had landed on
+// the same (now withdrawn) target. Comparing to the last landing hid
+// exactly that case (reviewer P0). Claiming under the hold means inflight
+// is never false between chained transitions.
 //
 // A retired piece always re-enters dispatch: if its load landed Active,
 // startLocked runs the real unload (so its effects are undone, its ctx
@@ -211,11 +234,13 @@ func (ps *PieceState) landed() {
 	ps.inflight = false
 	close(ps.settled)
 	ps.settled = make(chan struct{})
-	moved := ps.retired || !ps.target.equal(ps.landedAt)
-	ps.landedAt = ps.target
+	moved := ps.retired || !ps.target.equal(ps.startedAt)
 	var start func()
 	if moved {
 		start = ps.startLocked()
+		if start != nil {
+			ps.startedAt = ps.target
+		}
 	}
 	ps.mu.Unlock()
 	if start != nil {
@@ -320,7 +345,7 @@ func (p *Plate) drain(provider *PieceState, provided []Binding) {
 	if len(provided) == 0 {
 		return
 	}
-	for _, ps := range p.livePieces() {
+	for _, ps := range p.drainablePieces() {
 		if ps != provider && ps.declaresAny(provided) {
 			ps.WaitIdle(context.Background()) // ctx-ok: goroutine-worker top (unload); never a request ctx
 		}
@@ -339,6 +364,8 @@ func (ps *PieceState) declaresAny(slots []Binding) bool {
 	return false
 }
 
+// livePieces returns the mounted pieces (not the retiring ones): what
+// notifySlot and the public readers see.
 func (p *Plate) livePieces() []*PieceState {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -346,6 +373,19 @@ func (p *Plate) livePieces() []*PieceState {
 	for _, ps := range p.pieces {
 		out = append(out, ps)
 	}
+	return out
+}
+
+// drainablePieces returns mounted AND retiring pieces: the set a drain
+// must wait on, since a retiring dependent is still tearing down.
+func (p *Plate) drainablePieces() []*PieceState {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	out := make([]*PieceState, 0, len(p.pieces)+len(p.retiring))
+	for _, ps := range p.pieces {
+		out = append(out, ps)
+	}
+	out = append(out, p.retiring...)
 	return out
 }
 
@@ -414,7 +454,9 @@ func (ps *PieceState) WaitIdle(ctx context.Context) error {
 }
 
 // WaitTornDown blocks until the piece is retired and no longer Active,
-// Loading or Unloading — nothing of it is left live — or ctx ends.
+// Loading or Unloading — nothing of it is left live — or ctx ends. For a
+// piece that was never retired it degenerates to WaitIdle (the piece may
+// legitimately be Active); Unmount is the only caller that retires.
 func (ps *PieceState) WaitTornDown(ctx context.Context) error {
 	for {
 		ps.mu.Lock()

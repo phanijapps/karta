@@ -24,9 +24,14 @@ type Disposer func()
 // undoEntry is one inverse on a scope. The once-guard lives HERE, on
 // the entry, so it does not matter whether the disposer or the scope's
 // teardown reaches it first: the undo runs exactly once either way.
+//
+// A do that cannot proceed (the slot is taken) sets refused: the entry is
+// not registered and effect returns nil, so the caller reports the refusal
+// instead of mistaking a no-op disposer for success.
 type undoEntry struct {
-	undo func()
-	once sync.Once
+	undo    func()
+	once    sync.Once
+	refused bool
 }
 
 // run fires the entry's undo exactly once.
@@ -93,7 +98,8 @@ func (s *Scope) Effect(do func() (undo, after func())) Disposer {
 
 // effect is Effect with the accumulator entry exposed, so a caller that
 // must treat one entry specially (a slot provision) can pair with it.
-// The after hook receives the entry.
+// The after hook receives the entry. Returns a nil entry when the scope
+// is dead OR the do set e.refused — the caller distinguishes via Alive().
 func (s *Scope) effect(do func(e *undoEntry) (undo func(), after func(*undoEntry))) (*undoEntry, Disposer) {
 	p := s.plate
 	p.mu.Lock()
@@ -103,6 +109,10 @@ func (s *Scope) effect(do func(e *undoEntry) (undo func(), after func(*undoEntry
 	}
 	e := &undoEntry{}
 	undo, after := do(e)
+	if e.refused {
+		p.mu.Unlock()
+		return nil, func() {}
+	}
 	e.undo = undo
 	s.mu.Lock()
 	s.undo = append(s.undo, e)

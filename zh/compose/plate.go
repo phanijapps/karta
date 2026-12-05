@@ -11,15 +11,18 @@ package compose
 
 import "sync"
 
-// Plate is the socket plate. Create one with New. The piece registry
-// (piece.go) and the provider-id counter (slot.go) join this struct as
-// their files land; this file holds the plate and the lock that orders
-// effects.
+// Plate is the socket plate. Create one with New. This file holds the
+// plate and the lock that orders effects; the lifecycle is piece.go.
 type Plate struct {
 	mu      sync.Mutex
 	root    *Scope // outlives every piece; for wiring and tests
 	nextUID uint64 // provider ids, never reused
 	pieces  map[string]*PieceState
+	// retiring holds pieces removed by Unmount whose teardown is still in
+	// flight. drain must see them: a dependent being unmounted concurrently
+	// with its provider is still reading the provider's other effects.
+	// Pruned when WaitTornDown returns.
+	retiring []*PieceState
 }
 
 // New returns an empty plate.
