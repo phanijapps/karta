@@ -1,5 +1,10 @@
 # backend/ — Go Constitution
 
+> The tree is `zh/` (harness) + `shards/` (capabilities) + `agent-jk/`
+> (product). The ratified layout and its rules:
+> [`docs/architecture/goal-repository-layout.md`](../docs/architecture/goal-repository-layout.md).
+> `backend/` itself is vestigial and goes at the module split (slice 7).
+
 Scope rules for all Go work in `backend/` (daemon `zbotd` + Bubbletea CLI
 `zbot`), on top of the root constitution. Target stack: Go 1.26+,
 `net/http` + `chi` + SSE; `zbot.db` (SQLite) for sessions/Timeline; alaya (LadybugDB: memory + knowledge graph) at `~/.zbot/data/alaya/`; local ONNX embeddings.
