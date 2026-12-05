@@ -69,3 +69,21 @@ work, or split it into its own change if timing shifts.
 - [x] 9.5 `pieces/intentpiece` — **the first piece that Needs other pieces**: sleeps until registry+memory+engine are live, re-forms if any is replaced, reads providers through the committed view, runs the root's 170-line recipe as its Configure. Wired as `mountIntent`; `runEngine` comes from the `goal_engine` slot.
 - [x] 9.6 **The inotify correction.** The "4 desktop-capped failures" were leaked `providers.Store` fsnotify watchers in test helpers (every store opens one). Two `t.Cleanup(store.Close)` lines; the FULL suite passes under `-race`, parallel, 45/45, repeatedly, with no sysctl change.
 - [x] 9.7 cmd/zbotd: 4,205 → ~2,700 LOC. What remains is the composition root proper: the mount list, flags/server/shutdown, and the wiring recipes (`intentRecipe`, recovery/evidence-review construction, tool-plane wiring) — each a candidate for the next piece.
+
+## 10. The last pieces
+
+- [x] 10.1 `pieces/mcpbridgepiece` — the MCP retrieval plane. **Owns child processes.** Until this piece they lived until daemon exit (daemon-lifetime ctx, no Off). `Executor.Close` added; it is the undo. Test: real echo server, real manifest, child observed via `/proc`, **gone after unmount**.
+- [x] 10.2 `pieces/embeddingpiece` — the embeddings producer. A precondition chain that never downloads; On SUCCEEDS with "off + reason" on an unprovisioned machine (a valid product state), publishes the status for /healthz. Off drains the worker.
+- [x] 10.3 `restoreCatalog` → `modelrouting.RestoreCatalog` (the catalog's persistence rule).
+- [x] 10.4 `distillsource` and `alaya_reader` **stay in the root, deliberately**: they are boundary-preserving adapters (distiller is plugin-zone, kernel never imports it; the server's `AlayaReader` interface exists so server never imports alaya). Moving either would break a constitution boundary.
+- [x] 10.5 Verified: gates 0 · lint 0 · full suite **48/48 under -race** · main.go 499 LOC.
+
+## Final state
+
+**Seven pieces on the plate.** Providers: registry, memory, engine. Consumers: intent (needs 3), recovery (needs 3), embeddings (needs memory), mcp (needs registry). Four have a real Off that does work: registry stops a watcher, memory releases a DB lock, recovery drains goroutines, **mcp kills child processes**.
+
+**cmd/zbotd: 4,205 → 2,695 LOC**, and what remains is the composition root proper: `main.go` (flags/server/shutdown), `mount.go` (the front door + the mount invocations), three recipes (wiring, by design — D11), two CLI subcommands (`seed`, `setup`), and two boundary-preserving adapters.
+
+**Logic that became packages with tests:** modelrouting (selection, admission, fallback, budget, local-only policy, catalog persistence), synthesis/reuse_policy, store.PrepareResearchIntent.
+
+**Still red, not this change's:** `task verify` stops at `test:conformance` — the pre-existing LadybugDB cgo extension-loading issue in built binaries (identical on the pre-change commit; the real-driver suite passes).
