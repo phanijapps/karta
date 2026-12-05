@@ -318,6 +318,23 @@ if [[ "${BOUNDARY_ENFORCE:-0}" == "1" ]] && (( boundary_hits )); then
   note "rule 6: $boundary_hits unit-boundary violation(s)"
 fi
 
+# --- Rule 6.2 (NEW TREE): a shard imports zh and itself — ENFORCED. ------
+# The rebuilt shards live at <repo>/shards/<name> (outside backend/), each
+# its own module. Their boundary is not advisory: a shard listed in
+# ENFORCED_SHARDS fails the gate on any closure reach outside zbot/zh and
+# itself. Shards not yet listed are in progress (see openspec/changes).
+cd "$(dirname "$0")/.."
+ENFORCED_SHARDS="${ENFORCED_SHARDS:-tools}"
+for name in $ENFORCED_SHARDS; do
+  dir="shards/$name"
+  [[ -d "$dir" ]] || continue
+  while read -r dep; do
+    fail=1
+    echo "GATE FAIL: rule 6.2: shards/$name reaches outside zh/ and itself: $dep" >&2
+  done < <(cd "$dir" && go list -deps -test ./... 2>/dev/null | grep '^zbot/' | grep -vE "^zbot/zh(/|\.|$)|^zbot/shard/$name(/|\.|_test|\[|$)" | sort -u)
+done
+cd backend
+
 if (( fail )); then
   echo "backend gates: FAILED" >&2
   exit 1
