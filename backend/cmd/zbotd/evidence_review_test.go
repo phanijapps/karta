@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -260,4 +262,14 @@ func TestEvidenceReviewContextHasNoDefaultDeadline(t *testing.T) {
 
 func testReviewGuard(_ context.Context, _ string, _ []store.SynthesisEvidence, _ store.ReviewInstructions, bind func() error) error {
 	return bind()
+}
+
+// testRecoveryEvidence builds a reusable, host-bound fetch projection with a
+// consistent receipt — the shape CheckRecoveryProvenance accepts. Mirrors
+// the synthesis package's own fixture; the e2e test owns its copy because
+// test helpers do not cross package boundaries.
+func testRecoveryEvidence(id, agent, text string) store.SynthesisEvidence {
+	now := time.Now().UTC()
+	hash := sha256.Sum256([]byte(text))
+	return store.SynthesisEvidence{ID: id, Tool: "karta_fetch_url", Text: text, FetchedAt: now, Reusable: true, NativeRef: &store.NativeFetchHistoryReference{MessageID: id, Agent: agent, ViewDigest: hex.EncodeToString(hash[:]), Bytes: int64(len(text)), FetchedAt: now.Format(time.RFC3339Nano), Reusable: true}}
 }

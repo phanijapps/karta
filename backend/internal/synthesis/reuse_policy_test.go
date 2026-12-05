@@ -1,4 +1,4 @@
-package main
+package synthesis
 
 import (
 	"crypto/sha256"
@@ -14,7 +14,7 @@ import (
 
 func TestSynthesisReuseRespectsCurrentHooksAndAgentDenies(t *testing.T) {
 	snap := registry.Snapshot{Agents: map[string]registry.AgentSpec{"worker": {Name: "worker", Tools: []string{"karta_fetch_url"}}}, Hooks: map[string]registry.HookSpec{}}
-	policy := synthesisReusePolicy(func() registry.Snapshot { return snap })
+	policy := ReusePolicy(func() registry.Snapshot { return snap })
 	evidence := []store.SynthesisEvidence{testRecoveryEvidence("id", "worker", "approved")}
 	if err := policy("s", "worker", evidence); err != nil {
 		t.Fatal(err)
@@ -57,7 +57,7 @@ func testRecoveryEvidence(id, agent, text string) store.SynthesisEvidence {
 func TestRecoveryRejectsLegacyFetchWithoutHostReceipt(t *testing.T) {
 	item := testRecoveryEvidence("legacy", "root", "approved")
 	item.NativeRef = nil
-	if err := synthesisReusePolicy(func() registry.Snapshot { return registry.Snapshot{} })("s", "root", []store.SynthesisEvidence{item}); err == nil {
+	if err := ReusePolicy(func() registry.Snapshot { return registry.Snapshot{} })("s", "root", []store.SynthesisEvidence{item}); err == nil {
 		t.Fatal("legacy metadata was accepted as fetch provenance")
 	}
 }
@@ -66,15 +66,15 @@ func TestRecoveryRechecksNamedRootPolicy(t *testing.T) {
 	item := testRecoveryEvidence("source", "root", "approved")
 	item.NativeRef.SourceNamed = true
 	snap := registry.Snapshot{Agents: map[string]registry.AgentSpec{"root": {Name: "root", Tools: []string{"karta_fetch_url"}}}}
-	if err := checkRecoveryProvenance(snap, "root", []store.SynthesisEvidence{item}); err != nil {
+	if err := CheckRecoveryProvenance(snap, "root", []store.SynthesisEvidence{item}); err != nil {
 		t.Fatalf("allowed named root rejected: %v", err)
 	}
 	snap.Agents["root"] = registry.AgentSpec{Name: "root", Tools: []string{}}
-	if err := checkRecoveryProvenance(snap, "root", []store.SynthesisEvidence{item}); err == nil {
+	if err := CheckRecoveryProvenance(snap, "root", []store.SynthesisEvidence{item}); err == nil {
 		t.Fatal("revoked named root accepted")
 	}
 	delete(snap.Agents, "root")
-	if err := checkRecoveryProvenance(snap, "root", []store.SynthesisEvidence{item}); err == nil {
+	if err := CheckRecoveryProvenance(snap, "root", []store.SynthesisEvidence{item}); err == nil {
 		t.Fatal("removed named root accepted")
 	}
 }

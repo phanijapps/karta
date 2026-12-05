@@ -82,7 +82,7 @@ func TestProductionPolicyRecoversBuiltInFetchWithoutRepeatingIt(t *testing.T) {
 	if err != nil || attempt == nil {
 		t.Fatalf("no failed attempt: %+v %v", attempt, err)
 	}
-	service := &synthesis.Service{Store: db, Providers: ps, Completer: providers.NewChatClient(), AuthorizeReuse: synthesisReusePolicy(reg.Snapshot), DispatchModel: boundSynthesisModel(providers.NewCatalog(), ps, reg, nil, synthesisSourceGuard(engine, db)), CommitEvidence: synthesisCommitGuard(engine, db)}
+	service := &synthesis.Service{Store: db, Providers: ps, Completer: providers.NewChatClient(), AuthorizeReuse: synthesis.ReusePolicy(reg.Snapshot), DispatchModel: boundSynthesisModel(providers.NewCatalog(), ps, reg, nil, synthesisSourceGuard(engine, db)), CommitEvidence: synthesisCommitGuard(engine, db)}
 	id, retry, err := service.Start(context.Background(), "production-retry", attempt.ID, "")
 	if err != nil {
 		t.Fatal(err)

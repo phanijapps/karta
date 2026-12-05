@@ -28,7 +28,7 @@ func configureRecovery(s *server.Server, engine *einoengine.Adapter, db *store.S
 	s.SetWardDropper(engine.DropWard)
 	s.SetSourceIndexDropper(engine.DropSourceIndex)
 	recovery := &synthesis.Service{Store: db, Providers: providerStore, Completer: providers.NewChatClient(), Bus: bus, SlowObservationMS: slowObservationMS,
-		LocalPolicy: localPolicy, ResolvedLocal: modelrouting.ResolvedLocalModel(catalog), InputBudget: budget, AuthorizeReuse: synthesisReusePolicy(reg.Snapshot),
+		LocalPolicy: localPolicy, ResolvedLocal: modelrouting.ResolvedLocalModel(catalog), InputBudget: budget, AuthorizeReuse: synthesis.ReusePolicy(reg.Snapshot),
 		DispatchModel:  boundSynthesisModel(catalog, providerStore, reg, localPolicy, synthesisSourceGuard(engine, db)),
 		CommitEvidence: synthesisCommitGuard(engine, db)}
 	s.SetSynthesisService(recovery)
@@ -43,7 +43,7 @@ func boundSynthesisModel(catalog *providers.Catalog, providerStore *providers.St
 		}
 		admit := func(checkStore bool, action func(providers.Provider, string) error) error {
 			return reg.WithSnapshot(func(snap registry.Snapshot) error {
-				if err := checkRecoveryProvenance(snap, agent, evidence); err != nil {
+				if err := synthesis.CheckRecoveryProvenance(snap, agent, evidence); err != nil {
 					return err
 				}
 				requireLocal := local
@@ -71,7 +71,7 @@ func boundSynthesisModel(catalog *providers.Catalog, providerStore *providers.St
 								return errors.New("synthesis: model locality changed")
 							}
 						}
-						if err := checkRecoveryProvenance(snap, agent, evidence); err != nil {
+						if err := synthesis.CheckRecoveryProvenance(snap, agent, evidence); err != nil {
 							return err
 						}
 						if err := ctx.Err(); err != nil {

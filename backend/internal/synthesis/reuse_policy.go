@@ -1,4 +1,4 @@
-package main
+package synthesis
 
 import (
 	"crypto/sha256"
@@ -12,14 +12,17 @@ import (
 	"zbot/backend/internal/store"
 )
 
-// synthesisReusePolicy fails closed if a current hook would inspect a source:
+// ReusePolicy fails closed if a current hook would inspect a source:
 // old projections do not retain enough original input to safely replay it.
-func synthesisReusePolicy(snapshot func() registry.Snapshot) func(string, string, []store.SynthesisEvidence) error {
+//
+// This is the synthesis domain's own authorization rule, moved out of the
+// composition root where it lived untested behind main's package boundary.
+func ReusePolicy(snapshot func() registry.Snapshot) func(string, string, []store.SynthesisEvidence) error {
 	return func(_ string, agent string, evidence []store.SynthesisEvidence) error {
 		if snapshot == nil {
 			return fmt.Errorf("current registry unavailable")
 		}
-		return checkRecoveryProvenance(snapshot(), agent, evidence)
+		return CheckRecoveryProvenance(snapshot(), agent, evidence)
 	}
 }
 
@@ -51,9 +54,11 @@ func checkSynthesisReuse(snap registry.Snapshot, agent string, evidence []store.
 	return nil
 }
 
-// checkRecoveryProvenance requires a host-bound source occurrence in addition
-// to the shared model, agent and hook policy checks.
-func checkRecoveryProvenance(snap registry.Snapshot, _ string, evidence []store.SynthesisEvidence) error {
+// CheckRecoveryProvenance requires a host-bound source occurrence in addition
+// to the shared model, agent and hook policy checks. The evidence reviewer
+// and the session-eviction guards call it directly; the synthesis service
+// calls it through ReusePolicy.
+func CheckRecoveryProvenance(snap registry.Snapshot, _ string, evidence []store.SynthesisEvidence) error {
 	for _, source := range evidence {
 		ref := source.NativeRef
 		if ref == nil {
