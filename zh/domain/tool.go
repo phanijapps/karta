@@ -92,6 +92,13 @@ func Multi(providers ...Provider) Provider {
 // Children returns the providers a composed Provider merges, or nil for
 // an atomic one — the contract's way to inspect a Multi without knowing
 // its type.
+func Children(p Provider) []Provider {
+	if m, ok := p.(multiProvider); ok {
+		return m.providers
+	}
+	return nil
+}
+
 func (m multiProvider) Tools() []Tool {
 	seen := map[string]bool{}
 	var out []Tool
@@ -106,11 +113,4 @@ func (m multiProvider) Tools() []Tool {
 		}
 	}
 	return out
-}
-
-func Children(p Provider) []Provider {
-	if m, ok := p.(multiProvider); ok {
-		return m.providers
-	}
-	return nil
 }

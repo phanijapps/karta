@@ -347,7 +347,10 @@ func (p *Plate) drain(provider *PieceState, provided []Binding) {
 	}
 	for _, ps := range p.drainablePieces() {
 		if ps != provider && ps.declaresAny(provided) {
-			ps.WaitIdle(context.Background()) // ctx-ok: goroutine-worker top (unload); never a request ctx
+			// ctx-ok: goroutine-worker top (unload); never a request ctx.
+			// WaitIdle on a Background ctx cannot fail; the discard is
+			// deliberate and the reason is here, not in a lint exclusion.
+			_ = ps.WaitIdle(context.Background())
 		}
 	}
 }

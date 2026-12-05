@@ -12,7 +12,7 @@ func (e echo) Exec(_ context.Context, _ string) Result { return Result{Output: e
 func (e echo) Tools() []Tool                           { return []Tool{e} }
 
 func TestExecuteFindsTheNamedTool(t *testing.T) {
-	var p Provider = Multi(echo{"a"}, echo{"b"})
+	p := Multi(echo{"a"}, echo{"b"})
 	if got := Execute(context.Background(), p, "b", "{}").Output; got != "b" {
 		t.Fatalf("Execute(b) = %q", got)
 	}
