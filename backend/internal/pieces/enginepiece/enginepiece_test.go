@@ -1,0 +1,177 @@
+package enginepiece
+
+import (
+	"context"
+	"errors"
+	"os"
+	"testing"
+	"time"
+
+	"zbot/backend/internal/compose"
+	"zbot/backend/internal/config"
+	einoengine "zbot/backend/internal/engine/eino"
+	"zbot/backend/internal/eventbus"
+	"zbot/backend/internal/providers"
+	"zbot/backend/internal/registry"
+	"zbot/backend/internal/store"
+	"zbot/backend/internal/tools"
+)
+
+// deps builds real dependencies. Nothing here dials a model: constructing
+// the adapter and applying its setters never makes a network call, so the
+// piece's lifecycle is provable without a provider.
+func deps(t *testing.T) Deps {
+	t.Helper()
+	root := t.TempDir()
+	paths := config.NewPaths(root)
+	if err := os.MkdirAll(paths.ProvidersDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ps, err := providers.NewStore(paths, config.Config{Providers: []config.ProviderConfig{
+		{Name: "fake", Type: "openai-compatible", BaseURL: "http://127.0.0.1:1/v1"},
+	}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(ps.Close)
+	db, err := store.Open(root + "/zbot.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	reg := registry.New()
+	return Deps{ProviderStore: ps, Store: db, Bus: eventbus.New(), Tools: tools.BuiltinProvider{}, Snapshot: reg.Snapshot}
+}
+
+func waitActive(t *testing.T, ps *compose.PieceState) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for ps.State() != compose.Active {
+		if ps.State() == compose.Failed {
+			t.Fatalf("engine piece failed: %v", ps.Err())
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("engine piece stuck in %s", ps.State())
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+}
+
+func waitFailed(t *testing.T, ps *compose.PieceState) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for ps.State() != compose.Failed {
+		if time.Now().After(deadline) {
+			t.Fatalf("piece did not fail: %s", ps.State())
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+}
+
+// TestOnBuildsConfiguresAndPublishes: construction, the configure callback
+// and publication happen in that order, exactly once each.
+func TestOnBuildsConfiguresAndPublishes(t *testing.T) {
+	d := deps(t)
+	var order []string
+	p := compose.New()
+	slot := compose.NewSlot[*einoengine.Adapter](p, "engine")
+	ps := p.Mount(&Engine{Deps: d, Slot: slot, Configure: func(eng *einoengine.Adapter) error {
+		order = append(order, "configure")
+		if err := eng.SetLoop("adk"); err != nil {
+			return err
+		}
+		return nil
+	}})
+	t.Cleanup(func() { _ = p.Unmount(context.Background(), "engine") })
+	waitActive(t, ps)
+
+	eng, _, ok := slot.Get()
+	if !ok || eng == nil {
+		t.Fatal("engine not published on the slot")
+	}
+	if len(order) != 1 || order[0] != "configure" {
+		t.Fatalf("configure ran %v, want exactly once", order)
+	}
+	// The published engine is the configured one and is callable: IsLive is
+	// the one truth about liveness, false for a session that never ran.
+	if eng.IsLive("nobody") {
+		t.Fatal("a freshly published engine reports a live session")
+	}
+}
+
+// TestConfigureFailurePublishesNothing: a Configure error fails the load
+// before anything is published; the error is wrapped.
+func TestConfigureFailurePublishesNothing(t *testing.T) {
+	d := deps(t)
+	boom := errors.New("bad loop")
+	p := compose.New()
+	slot := compose.NewSlot[*einoengine.Adapter](p, "engine")
+	ps := p.Mount(&Engine{Deps: d, Slot: slot, Configure: func(*einoengine.Adapter) error { return boom }})
+	waitFailed(t, ps)
+	if !errors.Is(ps.Err(), boom) {
+		t.Fatalf("err = %v, want the configure error wrapped", ps.Err())
+	}
+	if _, _, ok := slot.Get(); ok {
+		t.Fatal("failed piece left an engine published")
+	}
+}
+
+// TestOffWithdrawsTheSlot: unmounting removes the binding; consumers that
+// still hold the adapter keep a callable object (nothing to close).
+func TestOffWithdrawsTheSlot(t *testing.T) {
+	d := deps(t)
+	p := compose.New()
+	slot := compose.NewSlot[*einoengine.Adapter](p, "engine")
+	ps := p.Mount(&Engine{Deps: d, Slot: slot})
+	waitActive(t, ps)
+	eng, _, _ := slot.Get()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := p.Unmount(ctx, "engine"); err != nil {
+		t.Fatalf("unmount: %v", err)
+	}
+	if _, _, ok := slot.Get(); ok {
+		t.Fatal("slot still bound after unmount")
+	}
+	// The held adapter is still a valid object — Off has nothing to close.
+	if eng.IsLive("any") {
+		t.Fatal("a retired engine reports a live session")
+	}
+}
+
+// TestRemountIsClean: a fresh mount builds a fresh engine.
+func TestRemountIsClean(t *testing.T) {
+	d := deps(t)
+	p := compose.New()
+	slot := compose.NewSlot[*einoengine.Adapter](p, "engine")
+	ps := p.Mount(&Engine{Deps: d, Slot: slot})
+	waitActive(t, ps)
+	first, _, _ := slot.Get()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := p.Unmount(ctx, "engine"); err != nil {
+		t.Fatalf("unmount: %v", err)
+	}
+	ps2 := p.Mount(&Engine{Deps: d, Slot: slot})
+	t.Cleanup(func() { _ = p.Unmount(context.Background(), "engine") })
+	waitActive(t, ps2)
+	second, _, _ := slot.Get()
+	if first == second {
+		t.Fatal("remount reused the old adapter")
+	}
+}
+
+// TestNoSlotFailsBeforeBuilding: misconfiguration is caught before the
+// adapter is constructed.
+func TestNoSlotFailsBeforeBuilding(t *testing.T) {
+	d := deps(t)
+	built := false
+	p := compose.New()
+	ps := p.Mount(&Engine{Deps: d, Configure: func(*einoengine.Adapter) error { built = true; return nil }})
+	waitFailed(t, ps)
+	if built {
+		t.Fatal("configured an engine for a piece with no slot")
+	}
+}

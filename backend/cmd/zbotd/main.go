@@ -29,6 +29,7 @@ import (
 	"zbot/backend/internal/eventbus"
 	"zbot/backend/internal/hooks"
 	"zbot/backend/internal/mcpclient"
+	"zbot/backend/internal/pieces/enginepiece"
 	"zbot/backend/internal/providers"
 	"zbot/backend/internal/registry"
 	"zbot/backend/internal/scheduler"
@@ -221,44 +222,55 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 	// via the wrapper's composed prompt).
 	wireLeanChat(chatSvc, cfg, reg, alayaSys)
 
-	// Engine: eino adapter over the provider plane + store + builtins;
-	// the registry snapshot supplies agent definitions (delegation).
-	eng := einoengine.New(provStore, db, bus, allTools, reg.Snapshot)
-	// Ward hosting (slice 3): root goal runs gain the ward tool plane
-	// (ward_use/ward_create + ward-scoped file tools) with a sticky
-	// per-session active ward.
-	eng.SetWardVault(func() *wards.Vault { return wardVault })
-	// The operator's hold on nesting (delegation.max_depth; default 1:
-	// the root delegates, children never — regardless of agent grants).
-	configureDelegation(eng, cfg.Delegation)
-	// The run path (engine_loop: legacy during the transition, adk after
-	// the delegation slice). Unknown values never reach here: Load is strict.
-	if err := eng.SetLoop(cfg.EngineLoop); err != nil {
-		return fmt.Errorf("engine loop: %w", err)
+	// Engine: a compose piece (the mount list is the one front door). The
+	// recipe below — the ordered setters, the catalog and budget derived
+	// mid-way — is WIRING and stays here, in the composition root; the
+	// piece owns the engine's lifecycle. catalog and budget come back out
+	// of the recipe for the consumers further down.
+	var catalog *providers.Catalog
+	var budget func(provider, model string) (int, error)
+	if err := mounted.mountEngine(ctx, enginepiece.Deps{
+		ProviderStore: provStore, Store: db, Bus: bus, Tools: allTools, Snapshot: reg.Snapshot,
+	}, func(eng *einoengine.Adapter) error {
+		// Ward hosting (slice 3): root goal runs gain the ward tool plane
+		// (ward_use/ward_create + ward-scoped file tools) with a sticky
+		// per-session active ward.
+		eng.SetWardVault(func() *wards.Vault { return wardVault })
+		// The operator's hold on nesting (delegation.max_depth; default 1:
+		// the root delegates, children never — regardless of agent grants).
+		configureDelegation(eng, cfg.Delegation)
+		// The run path (engine_loop: legacy during the transition, adk after
+		// the delegation slice). Unknown values never reach here: Load is strict.
+		if err := eng.SetLoop(cfg.EngineLoop); err != nil {
+			return fmt.Errorf("engine loop: %w", err)
+		}
+		// Exact-evidence policy: retain the approved tool result in the model
+		// request, then use the context guard rather than silently offloading it.
+		// Compaction and skill provisioning stay behind their existing seams.
+		catalog = restoreCatalogAndRouting(db, eng, provStore)
+		budget = modelInputBudget(provStore, catalog)
+		eng.SetRunOptions(einoengine.RunOptions{
+			InputBudget:   budget,
+			ToolResultCap: 0, // exact-evidence policy: legacy cap remains readable
+			// No SummarizeAt from config: the reclaim target is derived from the
+			// resolved budget (70% of it) so one number drives compaction and the
+			// send guard alike.
+			ProgressiveSkills: cfg.Skills.Injection == config.SkillsProgressive,
+		})
+		// In-run compaction: the kernel policy (internal/compaction behind
+		// domain.Compactor — the Compaction Rule) bound per run to the run's
+		// model for the summary; `compaction.summarizer` overrides it with a
+		// cheap model (decision D4). The adapter only bridges it.
+		eng.SetHookRunner(&hooks.Runner{Snapshot: reg.Snapshot})
+		// The policy's own Hooks stays nil: the engine's compaction bridge raises
+		// PreCompact through runHook so the decision is emitted with attribution.
+		configureCompactors(eng, provStore, budget, paths, cfg.Compaction.Summarizer)
+		wireSessionState(eng, db)
+		return nil
+	}); err != nil {
+		return err
 	}
-	// Exact-evidence policy: retain the approved tool result in the model
-	// request, then use the context guard rather than silently offloading it.
-	// Compaction and skill provisioning stay behind their existing seams.
-	catalog := restoreCatalogAndRouting(db, eng, provStore)
-	budget := modelInputBudget(provStore, catalog)
-	eng.SetRunOptions(einoengine.RunOptions{
-		InputBudget:   budget,
-		ToolResultCap: 0, // exact-evidence policy: legacy cap remains readable
-		// No SummarizeAt from config: the reclaim target is derived from the
-		// resolved budget (70% of it) so one number drives compaction and the
-		// send guard alike.
-		ProgressiveSkills: cfg.Skills.Injection == config.SkillsProgressive,
-	})
-	// In-run compaction: the kernel policy (internal/compaction behind
-	// domain.Compactor — the Compaction Rule) bound per run to the run's
-	// model for the summary; `compaction.summarizer` overrides it with a
-	// cheap model (decision D4). The adapter only bridges it.
-	hookRunner := &hooks.Runner{Snapshot: reg.Snapshot}
-	eng.SetHookRunner(hookRunner)
-	// The policy's own Hooks stays nil: the engine's compaction bridge raises
-	// PreCompact through runHook so the decision is emitted with attribution.
-	configureCompactors(eng, provStore, budget, paths, cfg.Compaction.Summarizer)
-	wireSessionState(eng, db)
+	eng := mounted.getEngine()
 
 	// Resource index: registry snapshot + probed MCP tools → alaya
 	// reserved kinds; reconciled on boot (the coalescing worker's

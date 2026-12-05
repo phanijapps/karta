@@ -19,7 +19,9 @@ import (
 	"zbot/backend/internal/compose"
 	"zbot/backend/internal/config"
 	"zbot/backend/internal/domain"
+	einoengine "zbot/backend/internal/engine/eino"
 	"zbot/backend/internal/eventbus"
+	"zbot/backend/internal/pieces/enginepiece"
 	"zbot/backend/internal/pieces/memorypiece"
 	"zbot/backend/internal/pieces/registrypiece"
 	"zbot/backend/internal/registry"
@@ -40,6 +42,7 @@ type mounts struct {
 	plate    *compose.Plate
 	registry *compose.Slot[*registry.Registry]
 	memory   *compose.Slot[*alaya.System]
+	engine   *compose.Slot[*einoengine.Adapter]
 }
 
 // mountAll builds the plate, declares every slot, and mounts the pieces
@@ -54,6 +57,7 @@ func mountAll(ctx context.Context, dirs registry.Dirs, logger *log.Logger) (*mou
 	m := &mounts{plate: p}
 	m.registry = compose.NewSlot[*registry.Registry](p, "registry")
 	m.memory = compose.NewSlot[*alaya.System](p, "memory")
+	m.engine = compose.NewSlot[*einoengine.Adapter](p, "engine")
 
 	ps := p.Mount(&registrypiece.Registry{
 		Dirs: dirs,
@@ -103,13 +107,36 @@ func (m *mounts) getMemory() *alaya.System {
 	return sys
 }
 
+// mountEngine mounts the engine piece once its dependencies exist, running
+// the root's Configure recipe inside On, and waits for it to be live.
+func (m *mounts) mountEngine(ctx context.Context, deps enginepiece.Deps, configure func(*einoengine.Adapter) error) error {
+	ps := m.plate.Mount(&enginepiece.Engine{Deps: deps, Configure: configure, Slot: m.engine})
+	switch err := ps.Wait(ctx); {
+	case err == nil:
+		return nil
+	case ctx.Err() != nil:
+		return ctx.Err()
+	default:
+		return fmt.Errorf("mount engine: %w", err)
+	}
+}
+
+// engine returns the live engine through its slot.
+func (m *mounts) getEngine() *einoengine.Adapter {
+	eng, _, ok := m.engine.Get()
+	if !ok {
+		panic("mounts: engine slot is unbound")
+	}
+	return eng
+}
+
 // Shutdown unmounts every piece in reverse mount order and waits for each
 // to finish unloading. Pieces that registered teardown through the plate
 // need nothing else; a piece with an external process closes it in its undo.
 func (m *mounts) Shutdown(ctx context.Context) error {
 	// Reverse mount order: consumers of a slot unmount before its provider
 	// (the plate would drain them anyway; the order keeps it visible).
-	for _, name := range []string{"memory", "registry"} {
+	for _, name := range []string{"engine", "memory", "registry"} {
 		if err := m.plate.Unmount(ctx, name); err != nil {
 			return fmt.Errorf("unmount %s: %w", name, err)
 		}
