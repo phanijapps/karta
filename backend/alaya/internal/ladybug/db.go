@@ -124,8 +124,22 @@ var vendoredExtensions = map[string]string{
 // VECTOR extensions (keyword lane = Okapi BM25; vector lane = native
 // index). ALGO (graph algorithms) is NOT loaded — it belongs to the
 // graph-accuracy change.
+//
+// Two facts an operator needs when this fails, learned the hard way:
+//
+//   - The ENGINE loads an official extension from ~/.lbdb/extension/
+//     <version>/<os>_<arch>/<name>/ — its own installed cache — and
+//     refuses one that is not there ("is an official extension and has
+//     not been installed"), no matter that the vendored copy was dlopened
+//     and resident. Preloading the vendored file only fixes engine-symbol
+//     resolution; it never satisfies the engine's lookup. `task
+//     setup:alaya` warms that cache (INSTALL) once per machine and home.
+//   - Map iteration order made "which extension failed" vary per run.
+//     The order is now fixed so a failure names the same extension every
+//     time, and the error names the real cause.
 func (d *Driver) loadNativeExtensions() error {
-	for name, file := range vendoredExtensions {
+	for _, name := range []string{"fts", "vector"} {
+		file := vendoredExtensions[name]
 		path := resolveVendored(file)
 		if path == "" {
 			return domain.NewAlayaError(domain.ErrUnavailable, "%v", errVendoredMissing(file))
@@ -134,7 +148,7 @@ func (d *Driver) loadNativeExtensions() error {
 			return err
 		}
 		if err := d.exec(context.Background(), "LOAD EXTENSION "+strings.ToUpper(name), nil); err != nil {
-			return domain.NewAlayaError(domain.ErrUnavailable, "load %s extension: %v", name, err)
+			return domain.NewAlayaError(domain.ErrUnavailable, "load %s extension: %v — the engine loads official extensions from ~/.lbdb/extension/<version>/ (its own cache, warmed once by `task setup:alaya`); the vendored copy at %s is preloaded for symbol resolution only and cannot satisfy that lookup", name, err, path)
 		}
 	}
 	return nil
