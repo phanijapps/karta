@@ -4,6 +4,7 @@ use (
 	./zh
 	./shards/tools
 	./shards/memory
+	./shards/engine
 	./backend
 	./backend/third_party/go-ladybug
 )

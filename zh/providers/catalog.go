@@ -1,0 +1,153 @@
+package providers
+
+import (
+	"sort"
+	"sync"
+	"time"
+)
+
+// Catalog is the daemon's in-memory model catalog: per-provider model
+// lists with their last successful refresh time. Nothing is persisted
+// under ~/.zbot/ and nothing survives a restart — manual-refresh
+// semantics by design. Reads are instant snapshot reads; all warming
+// goes through Set (the refresh endpoint and successful discovery share
+// that one path).
+type Catalog struct {
+	mu      sync.Mutex
+	entries map[string]catalogEntry
+	onSet   func(provider string, models []Model, refreshedAt time.Time) // optional persistence hook
+}
+
+type catalogEntry struct {
+	models      []Model
+	refreshedAt time.Time
+}
+
+// NewCatalog returns an empty catalog.
+func NewCatalog() *Catalog {
+	return &Catalog{entries: map[string]catalogEntry{}}
+}
+
+// OnSet registers a persistence callback fired after every successful Set.
+func (c *Catalog) OnSet(fn func(provider string, models []Model, refreshedAt time.Time)) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.onSet = fn
+}
+
+// LoadEntry restores one provider's entry (called at startup from the store).
+func (c *Catalog) LoadEntry(provider string, models []Model, refreshedAt time.Time) {
+	list := make([]Model, len(models))
+	copy(list, models)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.entries[provider] = catalogEntry{models: list, refreshedAt: refreshedAt}
+}
+
+// Set replaces one provider's catalog entry and stamps the refresh time.
+func (c *Catalog) Set(provider string, models []Model) {
+	list := make([]Model, len(models))
+	copy(list, models)
+	c.mu.Lock()
+	entry := catalogEntry{models: list, refreshedAt: time.Now().UTC()}
+	c.entries[provider] = entry
+	onSet := c.onSet
+	refreshedAt := entry.refreshedAt
+	c.mu.Unlock()
+	// Persist outside the lock (the hook writes to SQLite).
+	if onSet != nil {
+		onSet(provider, list, refreshedAt)
+	}
+}
+
+// Get returns one provider's entry (ok=false when never refreshed).
+func (c *Catalog) Get(provider string) ([]Model, time.Time, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e, ok := c.entries[provider]
+	if !ok {
+		return nil, time.Time{}, false
+	}
+	list := make([]Model, len(e.models))
+	copy(list, e.models)
+	return list, e.refreshedAt, true
+}
+
+// Lookup finds one catalog entry (provider + model id) — the window
+// resolution's read (ok=false when the model is not catalogued).
+func (c *Catalog) Lookup(provider, id string) (Model, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e, ok := c.entries[provider]
+	if !ok {
+		return Model{}, false
+	}
+	for _, m := range e.models {
+		if m.ID == id {
+			return m, true
+		}
+	}
+	return Model{}, false
+}
+
+// CatalogSnapshot is an immutable read of the whole catalog: flat
+// provider+id entries in stable order (provider name, then list order)
+// plus each provider's refresh timestamp.
+type CatalogSnapshot struct {
+	Models      []CatalogModel
+	RefreshedAt map[string]time.Time
+}
+
+// CatalogModel is one flat catalog entry.
+type CatalogModel struct {
+	Provider            string
+	ID                  string
+	ContextWindow       int // 0 = unknown
+	ToolsKnown          bool
+	SupportsTools       bool
+	Tier                string
+	ProviderFingerprint string
+}
+
+// ModelOrID returns the catalogued entry, or a bare Model carrying
+// just the id when the model is not catalogued — the limits
+// resolution's read (the table keys on the id, so an uncatalogued
+// model must still reach it).
+func (c *Catalog) ModelOrID(provider, id string) Model {
+	if m, ok := c.Lookup(provider, id); ok {
+		return m
+	}
+	return Model{ID: id}
+}
+
+// Snapshot reads the whole catalog without dialing anything.
+func (c *Catalog) Snapshot() CatalogSnapshot {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.snapshotLocked()
+}
+
+// WithSnapshot keeps catalog metadata stable through a bounded operation.
+// The callback must not call back into Catalog.
+func (c *Catalog) WithSnapshot(fn func(CatalogSnapshot) error) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return fn(c.snapshotLocked())
+}
+
+func (c *Catalog) snapshotLocked() CatalogSnapshot {
+	snap := CatalogSnapshot{Models: []CatalogModel{}, RefreshedAt: map[string]time.Time{}}
+	names := make([]string, 0, len(c.entries))
+	for name := range c.entries {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		e := c.entries[name]
+		snap.RefreshedAt[name] = e.refreshedAt
+		for _, m := range e.models {
+			snap.Models = append(snap.Models, CatalogModel{Provider: name, ID: m.ID, ContextWindow: m.ContextWindow, ToolsKnown: m.ToolsKnown, SupportsTools: m.SupportsTools, Tier: m.Tier, ProviderFingerprint: m.ProviderFingerprint})
+		}
+	}
+	return snap
+}
