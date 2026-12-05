@@ -25,12 +25,14 @@ import (
 	einoengine "zbot/backend/internal/engine/eino"
 
 	"zbot/backend/internal/chat"
+	"zbot/backend/internal/compose"
 	"zbot/backend/internal/config"
 	"zbot/backend/internal/eventbus"
 	"zbot/backend/internal/hooks"
 	"zbot/backend/internal/mcpclient"
 	"zbot/backend/internal/modelrouting"
 	"zbot/backend/internal/pieces/enginepiece"
+	"zbot/backend/internal/pieces/intentpiece"
 	"zbot/backend/internal/providers"
 	"zbot/backend/internal/registry"
 	"zbot/backend/internal/scheduler"
@@ -281,12 +283,24 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 		Host: domain.AlayaHostContext{Source: domain.SourceDistiller, AgentID: "resource-index"},
 	}
 
-	runEngine := wireIntentMiddleware(intentDeps{
-		cfg: cfg, reg: reg, db: db, bus: bus, eng: eng, provStore: provStore, catalog: catalog,
-		wardVault: wardVault, alaya: alayaSys, resIndex: resIndex, composePersona: composePersona,
+	// The intent middleware is a compose piece and the plate's first real
+	// CONSUMER: it Needs the registry, memory and engine slots, sleeps until
+	// all three are live, and re-forms if any is replaced. The recipe it
+	// runs is wiring and stays here (intentRecipe); intentpiece owns the
+	// lifecycle and publishes the wrapper goal runs use.
+	intentOut := compose.NewSlot[*intent.Wrapper](mounted.plate, "goal_engine")
+	if err := mounted.mountIntent(ctx, intentpiece.Slots{
+		Registry: mounted.registry, Memory: mounted.memory, Engine: mounted.engine,
+	}, intentpiece.Deps{Raw: intentDeps{
+		cfg: cfg, db: db, bus: bus, provStore: provStore, catalog: catalog,
+		wardVault: wardVault, resIndex: resIndex, composePersona: composePersona,
 		configDir: paths.ConfigDir(""), ctx: ctx,
-	})
-
+	}}, intentOut, func(live intentpiece.Live, deps intentpiece.Deps) (*intent.Wrapper, func(), error) {
+		return intentRecipe(live, deps.Raw.(intentDeps))
+	}); err != nil {
+		return err
+	}
+	runEngine := domain.AgentEngine(mounted.getIntent(intentOut))
 	// The retrieval plane (ward-v2): configured stdio MCP servers stay
 	// connected; root engine runs mount their tools live (search!).
 	mcpExec := wireRetrievalPlane(ctx, eng, reg.Snapshot)

@@ -13,7 +13,6 @@ import (
 	"fmt"
 	"log"
 
-	"zbot/backend/alaya"
 	"zbot/backend/internal/compaction"
 	"zbot/backend/internal/config"
 	"zbot/backend/internal/domain"
@@ -21,6 +20,7 @@ import (
 	"zbot/backend/internal/eventbus"
 	"zbot/backend/internal/intent"
 	"zbot/backend/internal/modelrouting"
+	"zbot/backend/internal/pieces/intentpiece"
 	"zbot/backend/internal/providers"
 	"zbot/backend/internal/registry"
 	"zbot/backend/internal/resourceindex"
@@ -29,32 +29,34 @@ import (
 )
 
 // wireIntentMiddleware returns the engine goal runs use.
+// intentDeps is what the intent recipe needs from the composition root
+// that is not itself a piece. The registry, memory and engine arrive as
+// live values read through the plate (intentpiece.Live), not from here.
 type intentDeps struct {
 	cfg            config.Config
-	reg            *registry.Registry
 	db             *zbotstore.Store
 	bus            *eventbus.Bus
-	eng            *einoengine.Adapter
 	provStore      *providers.Store
 	catalog        *providers.Catalog
 	wardVault      *wards.Vault
-	alaya          *alaya.System
 	resIndex       *resourceindex.Indexer
 	composePersona func() (string, error)
 	configDir      string
 	ctx            context.Context
 }
 
-// wireIntentMiddleware returns the engine goal runs use: ALWAYS the
-// wrapper (a disabled kill-switch still emits analysis_bypassed and
-// keeps the ward orchestrator model — analysis is the only thing it
-// turns off).
-func wireIntentMiddleware(d intentDeps) domain.AgentEngine {
-	cfg, reg, db, bus, eng, provStore, catalog, wardVault, composePersona, configDir, ctx :=
-		d.cfg, d.reg, d.db, d.bus, d.eng, d.provStore, d.catalog, d.wardVault, d.composePersona, d.configDir, d.ctx
+// intentRecipe is the intent piece's Configure: it builds the engine goal
+// runs use — ALWAYS the wrapper (a disabled kill-switch still emits
+// analysis_bypassed and keeps the ward orchestrator model; analysis is the
+// only thing it turns off). The registry, memory and engine are the live
+// providers the piece read through its committed view. This is wiring, so
+// it lives here in the composition root; intentpiece owns the lifecycle.
+func intentRecipe(live intentpiece.Live, d intentDeps) (*intent.Wrapper, func(), error) {
+	cfg, reg, db, bus, eng, alayaSys, provStore, catalog, wardVault, composePersona, configDir, ctx :=
+		d.cfg, live.Registry, d.db, d.bus, live.Engine, live.Memory, d.provStore, d.catalog, d.wardVault, d.composePersona, d.configDir, d.ctx
 	validateModel := modelrouting.PreferredModelValidator(catalog, provStore, cfg.Providers)
 	eng.SetModelProposalValidator(validateModel)
-	runEngine := domain.AgentEngine(&intent.Wrapper{
+	wrapper := &intent.Wrapper{
 		Engine: eng,
 		Analyzer: &intent.Analyzer{
 			Completer: llmCaller{provStore, providers.NewChatClient()},
@@ -78,7 +80,7 @@ func wireIntentMiddleware(d intentDeps) domain.AgentEngine {
 		},
 		RecallFn: func(ctx context.Context, goal string) ([]string, []string) {
 			// Memory: fused recall minus resource-index records.
-			page, err := d.alaya.Recall(ctx, domain.RecallRequest{Query: goal, Limit: 8}, domain.AlayaHostContext{Source: domain.SourceAgent, AgentID: "root"})
+			page, err := alayaSys.Recall(ctx, domain.RecallRequest{Query: goal, Limit: 8}, domain.AlayaHostContext{Source: domain.SourceAgent, AgentID: "root"})
 			if err != nil {
 				return nil, nil
 			}
@@ -222,9 +224,11 @@ func wireIntentMiddleware(d intentDeps) domain.AgentEngine {
 				return err == nil && known
 			},
 		},
-	},
-	)
-	return runEngine
+	}
+	// Nothing this recipe starts outlives the wrapper: the resource
+	// indexer's worker is the root's and is stopped at shutdown, so the
+	// recipe has no undo of its own.
+	return wrapper, nil, nil
 }
 
 // CompleteCapped implements compaction.CappedCompleter: a completion with a

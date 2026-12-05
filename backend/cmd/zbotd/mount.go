@@ -21,7 +21,9 @@ import (
 	"zbot/backend/internal/domain"
 	einoengine "zbot/backend/internal/engine/eino"
 	"zbot/backend/internal/eventbus"
+	"zbot/backend/internal/intent"
 	"zbot/backend/internal/pieces/enginepiece"
+	"zbot/backend/internal/pieces/intentpiece"
 	"zbot/backend/internal/pieces/memorypiece"
 	"zbot/backend/internal/pieces/registrypiece"
 	"zbot/backend/internal/registry"
@@ -136,7 +138,7 @@ func (m *mounts) getEngine() *einoengine.Adapter {
 func (m *mounts) Shutdown(ctx context.Context) error {
 	// Reverse mount order: consumers of a slot unmount before its provider
 	// (the plate would drain them anyway; the order keeps it visible).
-	for _, name := range []string{"engine", "memory", "registry"} {
+	for _, name := range []string{"intent", "engine", "memory", "registry"} {
 		if err := m.plate.Unmount(ctx, name); err != nil {
 			return fmt.Errorf("unmount %s: %w", name, err)
 		}
@@ -197,4 +199,27 @@ func resolveMemoryRequest(cfg config.Config, dataDir string, bus *eventbus.Bus, 
 			RerankTop:           cfg.Alaya.Recall.RerankTop,
 		},
 	}, alayaDir, nil
+}
+
+// mountIntent mounts the intent piece — the first consumer: it Needs the
+// registry, memory and engine slots — and waits for the wrapper to be live.
+func (m *mounts) mountIntent(ctx context.Context, slots intentpiece.Slots, deps intentpiece.Deps, out *compose.Slot[*intent.Wrapper], configure func(intentpiece.Live, intentpiece.Deps) (*intent.Wrapper, func(), error)) error {
+	ps := m.plate.Mount(&intentpiece.Piece{Slots: slots, Deps: deps, Slot: out, Configure: configure})
+	switch err := ps.Wait(ctx); {
+	case err == nil:
+		return nil
+	case ctx.Err() != nil:
+		return ctx.Err()
+	default:
+		return fmt.Errorf("mount intent: %w", err)
+	}
+}
+
+// getIntent returns the live goal engine through its slot.
+func (m *mounts) getIntent(out *compose.Slot[*intent.Wrapper]) *intent.Wrapper {
+	w, _, ok := out.Get()
+	if !ok {
+		panic("mounts: goal_engine slot is unbound")
+	}
+	return w
 }
