@@ -52,10 +52,10 @@ func newWorld(t *testing.T) *world {
 		Engine:   compose.NewSlot[*einoengine.Adapter](p, "engine"),
 	}
 	w.out = compose.NewSlot[*intent.Wrapper](p, "goal_engine")
-	w.ps = p.Mount(&Piece{
+	w.ps = p.Mount(&Piece[struct{}]{
 		Slots: w.slots,
 		Slot:  w.out,
-		Configure: func(live Live, _ Deps) (*intent.Wrapper, func(), error) {
+		Configure: func(live Live, _ Deps[struct{}]) (*intent.Wrapper, func(), error) {
 			w.configures.Add(1)
 			if w.failWith != nil {
 				return nil, nil, w.failWith

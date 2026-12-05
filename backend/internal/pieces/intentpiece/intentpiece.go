@@ -41,8 +41,8 @@ type Slots struct {
 
 // Deps is everything the recipe needs that is not a piece. The root fills
 // it; the piece hands it to Configure untouched.
-type Deps struct {
-	Raw any
+type Deps[D any] struct {
+	Raw D
 }
 
 // Live is what the piece reads through its committed view at activation:
@@ -54,25 +54,25 @@ type Live struct {
 }
 
 // Piece is the intent middleware on the plate.
-type Piece struct {
+type Piece[D any] struct {
 	Slots     Slots
-	Deps      Deps
+	Deps      Deps[D]
 	Slot      *compose.Slot[*intent.Wrapper]
-	Configure func(live Live, deps Deps) (wrapper *intent.Wrapper, undo func(), err error)
+	Configure func(live Live, deps Deps[D]) (wrapper *intent.Wrapper, undo func(), err error)
 }
 
 // Name identifies the piece on the plate.
-func (p *Piece) Name() string { return "intent" }
+func (p *Piece[D]) Name() string { return "intent" }
 
 // Needs lists the three slots, in the order On reads them back.
-func (p *Piece) Needs() []compose.Binding {
+func (p *Piece[D]) Needs() []compose.Binding {
 	return []compose.Binding{p.Slots.Registry, p.Slots.Memory, p.Slots.Engine}
 }
 
 // On reads the live providers through the committed view, runs Configure,
 // and publishes the wrapper. A failed Configure or publish runs the undo
 // the recipe returned, so a failed On leaves nothing behind.
-func (p *Piece) On(ctx context.Context, view compose.View, s *compose.Scope) (func(), error) {
+func (p *Piece[D]) On(ctx context.Context, view compose.View, s *compose.Scope) (func(), error) {
 	if p.Slot == nil || p.Configure == nil {
 		return nil, fmt.Errorf("intentpiece: slot and configure are required")
 	}
