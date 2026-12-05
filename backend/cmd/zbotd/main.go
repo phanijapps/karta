@@ -29,6 +29,7 @@ import (
 	"zbot/backend/internal/eventbus"
 	"zbot/backend/internal/hooks"
 	"zbot/backend/internal/mcpclient"
+	"zbot/backend/internal/modelrouting"
 	"zbot/backend/internal/pieces/enginepiece"
 	"zbot/backend/internal/providers"
 	"zbot/backend/internal/registry"
@@ -248,7 +249,7 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 		// request, then use the context guard rather than silently offloading it.
 		// Compaction and skill provisioning stay behind their existing seams.
 		catalog = restoreCatalogAndRouting(db, eng, provStore)
-		budget = modelInputBudget(provStore, catalog)
+		budget = modelrouting.ModelInputBudget(provStore, catalog)
 		eng.SetRunOptions(einoengine.RunOptions{
 			InputBudget:   budget,
 			ToolResultCap: 0, // exact-evidence policy: legacy cap remains readable

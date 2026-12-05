@@ -29,6 +29,7 @@ func TestDistillationHandlers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(store.Close) // the store holds an inotify instance; leak it and later tests starve
 	s := &Server{store: store}
 
 	t.Run("GET empty initially", func(t *testing.T) {

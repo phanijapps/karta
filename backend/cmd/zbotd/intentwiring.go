@@ -20,6 +20,7 @@ import (
 	einoengine "zbot/backend/internal/engine/eino"
 	"zbot/backend/internal/eventbus"
 	"zbot/backend/internal/intent"
+	"zbot/backend/internal/modelrouting"
 	"zbot/backend/internal/providers"
 	"zbot/backend/internal/registry"
 	"zbot/backend/internal/resourceindex"
@@ -51,7 +52,7 @@ type intentDeps struct {
 func wireIntentMiddleware(d intentDeps) domain.AgentEngine {
 	cfg, reg, db, bus, eng, provStore, catalog, wardVault, composePersona, configDir, ctx :=
 		d.cfg, d.reg, d.db, d.bus, d.eng, d.provStore, d.catalog, d.wardVault, d.composePersona, d.configDir, d.ctx
-	validateModel := preferredModelValidator(catalog, provStore, cfg.Providers)
+	validateModel := modelrouting.PreferredModelValidator(catalog, provStore, cfg.Providers)
 	eng.SetModelProposalValidator(validateModel)
 	runEngine := domain.AgentEngine(&intent.Wrapper{
 		Engine: eng,
@@ -117,13 +118,15 @@ func wireIntentMiddleware(d intentDeps) domain.AgentEngine {
 			return memOnly, knowledge
 		},
 		Cfg: intent.Config{
-			Enabled:               cfg.Intent.On(),
-			ModelCatalog:          func() []intent.CatalogEntry { return intentModelCatalog(catalog, provStore, cfg.Providers) },
+			Enabled: cfg.Intent.On(),
+			ModelCatalog: func() []intent.CatalogEntry {
+				return modelrouting.IntentModelCatalog(catalog, provStore, cfg.Providers)
+			},
 			ValidateModelProposal: validateModel,
 			LocalOnly:             wardLocalOnly(wardVault, db, eng.ActiveWardName),
-			ModelIsLocal:          modelIsLocal(catalog, provStore),
-			BindModel:             bindRoutingModel(catalog, provStore),
-			ExecutionBudget:       executionDefaults(cfg.Execution),
+			ModelIsLocal:          modelrouting.ModelIsLocal(catalog, provStore),
+			BindModel:             modelrouting.BindRoutingModel(catalog, provStore),
+			ExecutionBudget:       modelrouting.ExecutionDefaults(cfg.Execution),
 			// Per-ward orchestrator: a bound ward's model override
 			// runs the hosted session — and, when a ward orchestrates,
 			// wins the analysis model (operator decision).

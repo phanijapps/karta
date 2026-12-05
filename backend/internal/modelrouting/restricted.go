@@ -1,16 +1,15 @@
-package main
+package modelrouting
 
 import (
 	"context"
 	"errors"
 
-	einoengine "zbot/backend/internal/engine/eino"
 	"zbot/backend/internal/providers"
 )
 
-// restrictedModelAdmission snapshots policy briefly before inference and again
+// RestrictedModelAdmission snapshots policy briefly before inference and again
 // before accepting its result. Model calls never hold global policy locks.
-func restrictedModelAdmission(catalog *providers.Catalog, store *providers.Store) einoengine.RestrictedModelAdmission {
+func RestrictedModelAdmission(catalog *providers.Catalog, store *providers.Store) Admission {
 	return func(ctx context.Context, expected providers.Provider, model string, allowUnknown bool, invoke func(providers.Provider, string) error) error {
 		if catalog == nil || store == nil {
 			return errors.New("local-only policy: model admission unavailable")

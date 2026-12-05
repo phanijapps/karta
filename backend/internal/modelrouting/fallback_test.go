@@ -1,4 +1,4 @@
-package main
+package modelrouting
 
 import (
 	"context"
@@ -26,7 +26,7 @@ func TestLocalFallbackRequiresCurrentEligibleLocalModel(t *testing.T) {
 	catalog.Set("cloud", []providers.Model{{ID: "c", Tier: "cloud", ToolsKnown: true, SupportsTools: true, ProviderFingerprint: providers.Fingerprint(cloud)}})
 	entry := providers.Model{ID: "l", Tier: "local", ToolsKnown: true, SupportsTools: true, ProviderFingerprint: providers.Fingerprint(local)}
 	catalog.Set("local", []providers.Model{entry})
-	fallback := localModelFallback(catalog, ps, func(string, string) (int, error) { return 10000, nil })
+	fallback := LocalModelFallback(catalog, ps, func(string, string) (int, error) { return 10000, nil })
 	selected, fingerprint := "", ""
 	err = fallback(context.Background(), "cloud/c", "cloud/c", "worker", "", "", true, func(p providers.Provider, model, token string, limit int) error {
 		selected = p.Name + "/" + model

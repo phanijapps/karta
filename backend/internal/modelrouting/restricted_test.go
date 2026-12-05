@@ -1,4 +1,4 @@
-package main
+package modelrouting
 
 import (
 	"os"
@@ -25,7 +25,7 @@ func TestRestrictedModelReadmitsEveryCall(t *testing.T) {
 	catalog := providers.NewCatalog()
 	entry := providers.Model{ID: "m", Tier: "local", ProviderFingerprint: providers.Fingerprint(p)}
 	catalog.Set("p", []providers.Model{entry})
-	admit := restrictedModelAdmission(catalog, ps)
+	admit := RestrictedModelAdmission(catalog, ps)
 	calls := 0
 	invoke := func(providers.Provider, string) error { calls++; return nil }
 	if err := admit(t.Context(), p, "m", false, invoke); err != nil {

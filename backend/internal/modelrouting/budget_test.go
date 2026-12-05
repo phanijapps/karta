@@ -1,4 +1,4 @@
-package main
+package modelrouting
 
 import (
 	"os"
@@ -25,7 +25,12 @@ func newBudget(t *testing.T, catalog *providers.Catalog, entries map[string]prov
 	if err != nil {
 		t.Fatal(err)
 	}
-	return modelInputBudget(store, catalog)
+	// The store opens an fsnotify watcher on the providers directory — one
+	// inotify instance per store, against a kernel cap of 128 per user.
+	// Closing it is not optional: five leaked watchers here starved every
+	// later test in the package of instances ("too many open files").
+	t.Cleanup(store.Close)
+	return ModelInputBudget(store, catalog)
 }
 
 // TestModelInputBudgetRule pins the single rule: window from file → provider

@@ -1,4 +1,4 @@
-package main
+package modelrouting
 
 import (
 	"context"
@@ -27,7 +27,7 @@ func TestModelProposalPolicy(t *testing.T) {
 		models[i].ProviderFingerprint = providers.Fingerprint(provider)
 	}
 	catalog.Set("p", models)
-	validate := modelProposalValidator(catalog, store)
+	validate := ModelProposalValidator(catalog, store)
 	for _, tc := range []struct {
 		selected, model string
 		valid           bool
@@ -41,28 +41,28 @@ func TestModelProposalPolicy(t *testing.T) {
 			t.Fatalf("selected %q, candidate %q: %v", tc.selected, tc.model, err)
 		}
 	}
-	entries := intentModelCatalog(catalog, store, nil)
+	entries := IntentModelCatalog(catalog, store, nil)
 	if len(entries) != 4 || entries[0].ID != "p/cloud" {
 		t.Fatalf("cloud should sort first: %+v", entries)
 	}
-	entries = intentModelCatalog(catalog, store, []config.ProviderConfig{{Name: "p", PreferTier: "local"}})
+	entries = IntentModelCatalog(catalog, store, []config.ProviderConfig{{Name: "p", PreferTier: "local"}})
 	if len(entries) != 4 || entries[0].ID != "p/local" {
 		t.Fatalf("local preference ignored: %+v", entries)
 	}
 	proposal := domain.IntentModelProposal{Agent: "researcher", Model: "p/local"}
-	if err := preferredModelValidator(catalog, store, nil)(context.Background(), "", proposal); err == nil {
+	if err := PreferredModelValidator(catalog, store, nil)(context.Background(), "", proposal); err == nil {
 		t.Fatal("unpinned root ignored cloud preference")
 	}
-	if err := preferredModelValidator(catalog, store, nil)(context.Background(), "p/cloud", proposal); err == nil {
+	if err := PreferredModelValidator(catalog, store, nil)(context.Background(), "p/cloud", proposal); err == nil {
 		t.Fatal("cloud preference not enforced")
 	}
-	if err := preferredModelValidator(catalog, store, nil)(context.Background(), "p/local", proposal); err != nil {
+	if err := PreferredModelValidator(catalog, store, nil)(context.Background(), "p/local", proposal); err != nil {
 		t.Fatalf("local root raised: %v", err)
 	}
-	if err := preferredModelValidator(catalog, store, []config.ProviderConfig{{Name: "p", PreferTier: "local"}})(context.Background(), "p/cloud", proposal); err != nil {
+	if err := PreferredModelValidator(catalog, store, []config.ProviderConfig{{Name: "p", PreferTier: "local"}})(context.Background(), "p/cloud", proposal); err != nil {
 		t.Fatalf("local preference ignored: %v", err)
 	}
-	pins := pinnedModelPolicy(catalog, store)
+	pins := PinnedModelPolicy(catalog, store)
 	for _, tc := range []struct {
 		root, pin string
 		valid     bool
@@ -84,13 +84,13 @@ func TestModelProposalPolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(remote.Close)
-	if modelIsLocal(catalog, remote)("p/local") {
+	if ModelIsLocal(catalog, remote)("p/local") {
 		t.Fatal("stale locality survived endpoint change")
 	}
-	if got := intentModelCatalog(catalog, remote, nil); len(got) != 0 {
+	if got := IntentModelCatalog(catalog, remote, nil); len(got) != 0 {
 		t.Fatalf("stale endpoint models offered to analyst: %+v", got)
 	}
-	if err := modelProposalValidator(catalog, remote)(context.Background(), "p/local", domain.IntentModelProposal{Agent: "worker", Model: "p/local", Reason: "work"}); err == nil {
+	if err := ModelProposalValidator(catalog, remote)(context.Background(), "p/local", domain.IntentModelProposal{Agent: "worker", Model: "p/local", Reason: "work"}); err == nil {
 		t.Fatal("stale assignment accepted")
 	}
 }
@@ -99,16 +99,16 @@ func TestDeclaredProviderLocalityOnlyFillsUnknownModelMetadata(t *testing.T) {
 	provider := providers.Provider{Name: "p", Type: "openai-compatible", BaseURL: "https://example.invalid/v1", Locality: "cloud"}
 	catalog := providers.NewCatalog()
 	catalog.Set("p", []providers.Model{{ID: "known-local", Tier: "local", ProviderFingerprint: providers.Fingerprint(provider)}, {ID: "unknown", ProviderFingerprint: providers.Fingerprint(provider)}})
-	if got := resolvedModelTier(catalog, provider, "known-local"); got != "local" {
+	if got := ResolvedModelTier(catalog, provider, "known-local"); got != "local" {
 		t.Fatalf("discovery lost precedence: %q", got)
 	}
-	if got := resolvedModelTier(catalog, provider, "unknown"); got != "cloud" {
+	if got := ResolvedModelTier(catalog, provider, "unknown"); got != "cloud" {
 		t.Fatalf("declaration not used: %q", got)
 	}
 	changed := provider
 	changed.BaseURL = "http://localhost:1234/v1"
 	changed.Locality = "unknown"
-	if got := resolvedModelTier(catalog, changed, "known-local"); got != "unknown" {
+	if got := ResolvedModelTier(catalog, changed, "known-local"); got != "unknown" {
 		t.Fatalf("stale metadata reused: %q", got)
 	}
 }

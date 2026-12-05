@@ -9,6 +9,7 @@ import (
 
 	"zbot/backend/internal/domain"
 	einoengine "zbot/backend/internal/engine/eino"
+	"zbot/backend/internal/modelrouting"
 	"zbot/backend/internal/providers"
 	"zbot/backend/internal/registry"
 	"zbot/backend/internal/store"
@@ -30,7 +31,7 @@ func independentEvidenceReviewer(catalog *providers.Catalog, store *providers.St
 		}
 		var models []providers.CatalogModel
 		for _, entry := range catalog.Snapshot().Models {
-			if entry.Provider != req.Provider || entry.ID == req.Model || entry.ProviderFingerprint == "" || entry.ProviderFingerprint != providers.Fingerprint(provider) || !safeModelID(entry.ID) {
+			if entry.Provider != req.Provider || entry.ID == req.Model || entry.ProviderFingerprint == "" || entry.ProviderFingerprint != providers.Fingerprint(provider) || !modelrouting.SafeModelID(entry.ID) {
 				continue
 			}
 			tier := entry.Tier

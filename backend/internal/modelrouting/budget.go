@@ -1,4 +1,4 @@
-package main
+package modelrouting
 
 import (
 	"fmt"
@@ -6,7 +6,7 @@ import (
 	"zbot/backend/internal/providers"
 )
 
-// modelInputBudget resolves a model's INPUT budget through the single chain
+// ModelInputBudget resolves a model's INPUT budget through the single chain
 // in providers.Resolve: window from (1) the operator's model_limits.yaml,
 // (2) the provider's own report, (3) the cited built-in table, (4) the
 // 128K default; minus the output reserve — the entry's if it declares one,
@@ -16,7 +16,8 @@ import (
 // A window too small to fit the reserve plus a real request is a
 // configuration error: it fails the run up front, naming the model, the
 // window and the reserve — never a silent clamp to 1 (the "limit 1" bug).
-func modelInputBudget(store *providers.Store, catalog *providers.Catalog) func(string, string) (int, error) {
+// ModelInputBudget: see the comment below and the package doc.
+func ModelInputBudget(store *providers.Store, catalog *providers.Catalog) InputBudget {
 	return func(provider, model string) (int, error) {
 		window, reserve, src := providers.Resolve(catalog.ModelOrID(provider, model), store.Limits())
 		if reserve == 0 {

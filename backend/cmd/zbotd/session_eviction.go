@@ -7,6 +7,7 @@ import (
 	"time"
 	einoengine "zbot/backend/internal/engine/eino"
 	"zbot/backend/internal/eventbus"
+	"zbot/backend/internal/modelrouting"
 	"zbot/backend/internal/providers"
 	"zbot/backend/internal/registry"
 	"zbot/backend/internal/server"
@@ -19,12 +20,15 @@ func configureRecovery(s *server.Server, engine *einoengine.Adapter, db *store.S
 	localPolicy := wardLocalOnly(vault, db, engine.ActiveWardName)
 	engine.SetHistoryAdmission(reg.WithSnapshot)
 	engine.SetEvidenceReviewer(independentEvidenceReviewer(catalog, providerStore, reg, budget, localPolicy, evidenceReviewSourceGuard(engine, db)))
-	engine.SetLocalModelFallback(localModelFallback(catalog, providerStore, budget))
-	engine.SetRestrictedModelAdmission(restrictedModelAdmission(catalog, providerStore))
+	// Routing policy is engine-agnostic (modelrouting); the adapter's named
+	// func types have identical signatures, and this is the one place that
+	// knows both — so the conversion lives here, not in either package.
+	engine.SetLocalModelFallback(einoengine.LocalModelFallback(modelrouting.LocalModelFallback(catalog, providerStore, budget)))
+	engine.SetRestrictedModelAdmission(einoengine.RestrictedModelAdmission(modelrouting.RestrictedModelAdmission(catalog, providerStore)))
 	s.SetWardDropper(engine.DropWard)
 	s.SetSourceIndexDropper(engine.DropSourceIndex)
 	recovery := &synthesis.Service{Store: db, Providers: providerStore, Completer: providers.NewChatClient(), Bus: bus, SlowObservationMS: slowObservationMS,
-		LocalPolicy: localPolicy, ResolvedLocal: resolvedLocalModel(catalog), InputBudget: budget, AuthorizeReuse: synthesisReusePolicy(reg.Snapshot),
+		LocalPolicy: localPolicy, ResolvedLocal: modelrouting.ResolvedLocalModel(catalog), InputBudget: budget, AuthorizeReuse: synthesisReusePolicy(reg.Snapshot),
 		DispatchModel:  boundSynthesisModel(catalog, providerStore, reg, localPolicy, synthesisSourceGuard(engine, db)),
 		CommitEvidence: synthesisCommitGuard(engine, db)}
 	s.SetSynthesisService(recovery)

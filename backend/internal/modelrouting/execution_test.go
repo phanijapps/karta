@@ -1,4 +1,4 @@
-package main
+package modelrouting
 
 import (
 	"testing"
@@ -16,7 +16,7 @@ func TestExecutionDefaultsIgnoreLegacyTimeLimits(t *testing.T) {
 		GoalTimeoutMS: 180_000, ChildTimeoutMS: 20_000, ModelTimeoutMS: 180_000, // the former three-minute and 20-second defaults
 		SlowObservationMS: 5_000, RetrievalTimeoutMS: 10_000, RetrievalAttemptsPerHost: 4, MaxModelCalls: 40,
 	}
-	defaults := executionDefaults(cfg)
+	defaults := ExecutionDefaults(cfg)
 	if defaults.GoalTimeoutMS != 0 || defaults.ChildTimeoutMS != 0 || defaults.ModelTimeoutMS != 0 {
 		t.Fatalf("legacy time limits leaked into run defaults: %+v", defaults)
 	}

@@ -1,0 +1,34 @@
+# modelrouting
+
+The model-selection policy domain: which model may run for a given agent
+and purpose, under what locality constraint, with what input budget — and
+how a run falls back when the chosen model is not admissible.
+
+Moved verbatim out of `cmd/zbotd` (six files, ~530 lines) where it lived
+untested behind `main`'s package boundary. It is POLICY, not wiring: every
+function is pure over `(providers.Catalog, providers.Store)` and returns a
+func the engine or the intent router calls back.
+
+- `catalog_policy.go` — `IntentModelCatalog` (ranked, fingerprint-verified
+  entries for the intent analyst), `ModelProposalValidator` and
+  `PinnedModelPolicy` (fail-closed admission: "a pin cannot raise a local
+  selection to cloud"), `ResolvedModelTier` and friends.
+- `restricted.go` — `RestrictedModelAdmission`: the per-call locality
+  barrier, snapshot before inference and again before accepting the result.
+- `fallback.go` — `LocalModelFallback`: pick and admit an eligible local
+  model when the assigned one is refused.
+- `preference.go`, `budget.go`, `execution.go` — operator preference
+  validator, the input-budget rule (window − reserve, never a silent clamp),
+  and goal-execution defaults.
+
+**Engine-agnostic by design.** `Admission`, `Fallback` and `InputBudget`
+(`types.go`) are plain func types identical to the engine adapter's named
+types; the composition root converts at the call site. Routing policy must
+never know which engine runs it.
+
+Fail-closed is the house rule: an unknown capability or locality is a
+refusal, never a silent default.
+
+Tests live with the logic they test (`*_test.go`, moved from `cmd/zbotd`).
+Every `providers.Store` a test opens is closed in `t.Cleanup` — the store
+holds an inotify instance and the kernel caps them at 128 per user.

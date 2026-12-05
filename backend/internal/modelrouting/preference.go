@@ -1,4 +1,4 @@
-package main
+package modelrouting
 
 import (
 	"context"
@@ -10,11 +10,11 @@ import (
 	"zbot/backend/internal/providers"
 )
 
-// preferredModelValidator enforces the configured tier preference for an
+// PreferredModelValidator enforces the configured tier preference for an
 // unpinned suggestion when no root is selected or the root is known cloud.
 // Local and unknown roots remain restricted; explicit pins bypass it.
-func preferredModelValidator(catalog *providers.Catalog, store *providers.Store, configs []config.ProviderConfig) func(context.Context, string, domain.IntentModelProposal) error {
-	base := modelProposalValidator(catalog, store)
+func PreferredModelValidator(catalog *providers.Catalog, store *providers.Store, configs []config.ProviderConfig) func(context.Context, string, domain.IntentModelProposal) error {
+	base := ModelProposalValidator(catalog, store)
 	preferences := make(map[string]string, len(configs))
 	for _, cfg := range configs {
 		preferences[cfg.Name] = cfg.PreferTier
@@ -29,7 +29,7 @@ func preferredModelValidator(catalog *providers.Catalog, store *providers.Store,
 				return nil
 			}
 			root, err := store.Lookup(rootProvider)
-			if err != nil || resolvedModelTier(catalog, root, rootModel) != "cloud" {
+			if err != nil || ResolvedModelTier(catalog, root, rootModel) != "cloud" {
 				return nil
 			}
 		}
@@ -38,7 +38,7 @@ func preferredModelValidator(catalog *providers.Catalog, store *providers.Store,
 			return nil
 		}
 		provider, err := store.Lookup(providerName)
-		if err != nil || resolvedModelTier(catalog, provider, modelID) != "local" {
+		if err != nil || ResolvedModelTier(catalog, provider, modelID) != "local" {
 			return nil
 		}
 		for _, candidate := range catalog.Snapshot().Models {

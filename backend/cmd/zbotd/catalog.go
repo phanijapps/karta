@@ -9,18 +9,19 @@ import (
 	"time"
 
 	einoengine "zbot/backend/internal/engine/eino"
+	"zbot/backend/internal/modelrouting"
 	"zbot/backend/internal/providers"
 	zbotstore "zbot/backend/internal/store"
 )
 
 func restoreCatalogAndRouting(db *zbotstore.Store, engine *einoengine.Adapter, store *providers.Store) *providers.Catalog {
 	catalog := restoreCatalog(db)
-	engine.SetModelProposalValidator(modelProposalValidator(catalog, store))
-	engine.SetPinnedModelPolicy(pinnedModelPolicy(catalog, store))
-	engine.SetResolvedLocalModel(resolvedLocalModel(catalog))
-	engine.SetResolvedCloudModel(resolvedCloudModel(catalog))
+	engine.SetModelProposalValidator(modelrouting.ModelProposalValidator(catalog, store))
+	engine.SetPinnedModelPolicy(modelrouting.PinnedModelPolicy(catalog, store))
+	engine.SetResolvedLocalModel(modelrouting.ResolvedLocalModel(catalog))
+	engine.SetResolvedCloudModel(modelrouting.ResolvedCloudModel(catalog))
 	engine.SetResolvedModelTier(func(provider providers.Provider, model string) string {
-		tier := resolvedModelTier(catalog, provider, model)
+		tier := modelrouting.ResolvedModelTier(catalog, provider, model)
 		if tier != "local" && tier != "cloud" {
 			return "unknown"
 		}

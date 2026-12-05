@@ -1,4 +1,4 @@
-package main
+package modelrouting
 
 import (
 	"context"
@@ -7,13 +7,12 @@ import (
 	"strings"
 
 	"zbot/backend/internal/domain"
-	einoengine "zbot/backend/internal/engine/eino"
 	"zbot/backend/internal/providers"
 )
 
-// localModelFallback admits a host-validated immutable local binding, then
+// LocalModelFallback admits a host-validated immutable local binding, then
 // rechecks it after inference without holding global locks over the call.
-func localModelFallback(catalog *providers.Catalog, store *providers.Store, budget func(string, string) (int, error)) einoengine.LocalModelFallback {
+func LocalModelFallback(catalog *providers.Catalog, store *providers.Store, budget InputBudget) Fallback {
 	return func(ctx context.Context, root, assigned, agent, selected, expectedFingerprint string, requireTools bool, invoke func(providers.Provider, string, string, int) error) error {
 		if catalog == nil || store == nil || budget == nil {
 			return errors.New("fallback: local model policy unavailable")
@@ -24,7 +23,7 @@ func localModelFallback(catalog *providers.Catalog, store *providers.Store, budg
 			if selected != "" && entry.Provider+"/"+entry.ID != selected {
 				continue
 			}
-			if entry.Provider+"/"+entry.ID == assigned || (requireTools && (!entry.ToolsKnown || !entry.SupportsTools)) || !safeModelID(entry.ID) {
+			if entry.Provider+"/"+entry.ID == assigned || (requireTools && (!entry.ToolsKnown || !entry.SupportsTools)) || !SafeModelID(entry.ID) {
 				continue
 			}
 			p, err := store.Lookup(entry.Provider)
@@ -39,7 +38,7 @@ func localModelFallback(catalog *providers.Catalog, store *providers.Store, budg
 				continue
 			}
 			proposal := domain.IntentModelProposal{Agent: agent, Model: entry.Provider + "/" + entry.ID}
-			if requireTools && modelProposalValidator(catalog, store)(ctx, root, proposal) != nil {
+			if requireTools && ModelProposalValidator(catalog, store)(ctx, root, proposal) != nil {
 				continue
 			}
 			candidates = append(candidates, entry)

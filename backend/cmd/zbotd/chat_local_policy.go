@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"zbot/backend/internal/modelrouting"
 	"zbot/backend/internal/providers"
 	"zbot/backend/internal/store"
 	"zbot/backend/internal/tools"
@@ -32,7 +33,7 @@ func chatLocalModelPolicy(host *wardtools.Host, db *store.Store, catalog *provid
 				local = true
 			}
 		}
-		if local && !resolvedLocalModel(catalog)(provider, model) {
+		if local && !modelrouting.ResolvedLocalModel(catalog)(provider, model) {
 			return fmt.Errorf("local-only session requires a known local model; clear the session before using a cloud model")
 		}
 		return nil
