@@ -20,9 +20,17 @@ test green.
 
 ## 2. Skills and MCP as sub-providers
 
-- [ ] 2.1 `skills/`: the skill-loading tool provider (the part of
-  skillhub a provider needs — not the HTTP/settings surface). Wired into
-  the composed provider.
+- [x] 2.1 `skills/`: **NOT copied — the premise was wrong, and the
+  measurement says so.** There is no skill *loader*. `zh/skillhub` is the
+  skills MARKETPLACE — an HTTP index client, an archive/repo staging
+  store — a server concern this change excludes, consumed only by
+  `main.go` and `skillhub_handlers.go`. Skills reach the model through
+  the ENGINE: prompt injection (`{{.Skills}}` in the intent analyzer; the
+  registry's `Skills` in `contextbudget.go`) and the `karta_skill` tool
+  the engine itself defines (`shards/engine/eino/contextbudget.go:62`).
+  Both belong to 05, where their code and the registry they read live.
+  Copying a "skill provider" here would have been a copy made to match
+  the proposal's wording rather than the donor's shape.
 - [ ] 2.2 `mcp/`: the MCP client + `Executor` as a tool provider
   (stdio servers, `Close` killing children — copied with its
   `/proc`-observing test). **Needs** a `"registry"` slot for manifests;

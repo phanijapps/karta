@@ -32,11 +32,11 @@ tools through the slot without importing the shard.
 
 ### Requirement: Provider composition is the shard's job
 
-The shard SHALL compose its providers (core, skills, MCP when configured)
-into the one it publishes. A disabled or unconfigured sub-provider SHALL
+The shard SHALL compose its providers (core, MCP when configured) into
+the one it publishes. A disabled or unconfigured sub-provider SHALL
 not prevent activation; it contributes no tools.
 
 #### Scenario: No MCP configured still activates
 
 - **WHEN** the shard is mounted with no MCP manifests
-- **THEN** it activates and publishes the core + skills tools only
+- **THEN** it activates and publishes the core tools only

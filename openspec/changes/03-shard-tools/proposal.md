@@ -12,8 +12,9 @@ engine's weight arrives.
 ## What Changes
 
 - New module `zbot/shard/tools` at `shards/tools/`: `core` (the built-in
-  tools and the tool set), `skills` (the skill-loading tool provider),
-  `mcp` (the MCP client + bridge as a provider of tools). Copied from
+  tools and the tool set), `mcp` (the MCP client + bridge as a provider of
+  tools). *(Amended 2026-12-05: `skills` removed — see the correction
+  below.) Copied from
   `backend/shards/tools/core`, `skillhub`'s skill-loading half, and
   `shards/mcp-bridge/mcpclient` — **only the code a tool provider
   needs**; the HTTP/settings surfaces of skillhub stay in the old tree
@@ -28,8 +29,20 @@ engine's weight arrives.
 
 ### New Capabilities
 
-- `shard-tools`: tools as a shard — core builtins, skills, MCP tools —
+- `shard-tools`: tools as a shard — core builtins and MCP tools —
   provided on a slot, importing only `zh`.
+
+## Correction (2026-12-05)
+
+The proposal listed `skills` as a sub-provider on the assumption that
+skills are a tool provider. Measured against the donor: they are not.
+`zh/skillhub` is the skills *marketplace* (HTTP index, archive/repo
+staging) — a server surface this change excludes. Skills reach the model
+through the **engine**: prompt injection (`{{.Skills}}` in the intent
+analyzer, the registry's `Skills` in `contextbudget.go`) and the
+`karta_skill` tool the engine itself defines (`shards/engine/eino/
+contextbudget.go:62`). Both belong to 05. Nothing is copied here for
+skills; the spec's "core + skills" scenario reads "core" until 05 lands.
 
 ## Impact
 
