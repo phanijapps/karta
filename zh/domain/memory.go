@@ -413,10 +413,6 @@ const (
 	MemoryKindResourceMCPTool MemoryKind = "resource_mcp_tool"
 )
 
-func (k MemoryKind) IsResourceKind() bool {
-	return k == MemoryKindResourceSkill || k == MemoryKindResourceAgent || k == MemoryKindResourceMCPTool
-}
-
 func Clamp01(x float64) float64 {
 	if x < 0 {
 		return 0
@@ -483,14 +479,7 @@ func NewAlayaError(code AlayaErrorCode, format string, args ...any) *AlayaError 
 	return &AlayaError{Code: code, Message: fmt.Sprintf(format, args...)}
 }
 
-// MemoryProvenance is host-stamped on every write; callers can never
-// supply or alter it through any surface.
-
 type multiProvider struct{ providers []Provider }
-
-// Multi returns a Provider serving every tool of every provider. Duplicate
-// names panic HERE — at composition time (startup), never mid-run (the
-// panic must not lurk in Tools()).
 
 func seqString(seq *int64) string {
 	if seq == nil {
@@ -499,10 +488,6 @@ func seqString(seq *int64) string {
 	return fmt.Sprintf("%d", *seq)
 }
 
-// DecodeAlayaWrite decodes a write payload strictly: unknown fields are
-// invalid_input (contracts "Wire serialization rules" — writes reject,
-// reads tolerate). Every write surface uses this.
-
 func (e *AlayaError) Error() string {
 	if e.Detail != "" {
 		return fmt.Sprintf("alaya %s: %s (%s)", e.Code, e.Message, e.Detail)
@@ -510,26 +495,92 @@ func (e *AlayaError) Error() string {
 	return fmt.Sprintf("alaya %s: %s", e.Code, e.Message)
 }
 
-// NewAlayaError builds a typed error.
+const (
+	MaxProposalsPerSession = 3   // proposed_types per extraction
+	MaxAcceptedTypes       = 128 // across both kinds
+	MaxPendingTypes        = 64  // proposals awaiting promotion, across both kinds
+	MaxTypeDepth           = 3   // edges below a root
+	PromotionVotes         = 3   // distinct sessions before auto-acceptance
+	TypeNameMax            = 48
+	TypeDefinitionMax      = 240
+)
 
-func (k MemoryKind) Valid() bool {
-	switch k {
-	case MemoryKindFact, MemoryKindPreference, MemoryKindCorrection, MemoryKindObservation, MemoryKindProcedure:
-		return true
-	case MemoryKindResourceSkill, MemoryKindResourceAgent, MemoryKindResourceMCPTool:
+func (e EntityType) IsRoot() bool {
+	switch e {
+	case EntityPerson, EntityProject, EntityTool, EntityOrganization, EntityPlace, EntityConcept, EntityOther:
 		return true
 	}
 	return false
 }
 
-// Reserved resource-index kinds (internal/resourceindex owns them).
+const (
+	KindEntity   OntologyKind = "entity"
+	KindRelation OntologyKind = "relation"
+)
 
-func (s MemoryStatus) Valid() bool { return s == MemoryStatusActive || s == MemoryStatusSuperseded }
+func BasisConfidence(basis string) float64 {
+	switch basis {
+	case BasisStated:
+		return 0.9
+	case BasisImplied:
+		return 0.7
+	default:
+		return 0.6
+	}
+}
 
-// EntityType names an entity's type at either altitude (knowledge-ontology
-// D-O4): `Entity.Type` is the coarse root — one of the seven below, the
-// taxonomy's fixed top level; `Entity.OntologyType` is the precise
-// registry entry's key, a root or a descendant. Both are snake_case keys.
+const (
+	OriginSeed     OntologyOrigin = "seed"     // the seven + ten roots
+	OriginLegacy   OntologyOrigin = "legacy"   // a name stored before the registry existed
+	OriginProposal OntologyOrigin = "proposal" // grown by distillation, promoted by votes
+	OriginUser     OntologyOrigin = "user"     // accepted by the operator before promotion
+)
+
+const (
+	TypeProposed OntologyStatus = "proposed"
+	TypeAccepted OntologyStatus = "accepted"
+	TypeRetired  OntologyStatus = "retired"
+)
+
+const DefaultMemoryEmbeddingModel = "BAAI/bge-small-en-v1.5"
+
+func StrongerBasis(a, b string) string {
+	rank := func(s string) int {
+		switch s {
+		case BasisStated:
+			return 3
+		case BasisImplied:
+			return 2
+		default:
+			return 1
+		}
+	}
+	if rank(a) >= rank(b) {
+		return a
+	}
+	return b
+}
+
+func DefaultRecallSettings() RecallSettings {
+	return RecallSettings{
+		WeightKeyword: 1.0, WeightVector: 1.0, WeightGraph: 0.8,
+		BlendRecency: 0.3, BlendConfidence: 0.15, BlendMentions: 0.1,
+		RecencyHalfLifeDays: 30,
+		MMRLambda:           0.7,
+		Rerank:              true, RerankTop: 50,
+	}
+}
+
+func joinNames(s []string) string {
+	out := ""
+	for i, x := range s {
+		if i > 0 {
+			out += ", "
+		}
+		out += x
+	}
+	return out
+}
 
 func (e EntityType) Valid() bool {
 	if e == "" || len(e) > TypeNameMax {
@@ -545,24 +596,56 @@ func (e EntityType) Valid() bool {
 
 // IsRoot reports whether e is one of the seven seed roots.
 
-const (
-	MaxProposalsPerSession = 3   // proposed_types per extraction
-	MaxAcceptedTypes       = 128 // across both kinds
-	MaxPendingTypes        = 64  // proposals awaiting promotion, across both kinds
-	MaxTypeDepth           = 3   // edges below a root
-	PromotionVotes         = 3   // distinct sessions before auto-acceptance
-	TypeNameMax            = 48
-	TypeDefinitionMax      = 240
-)
+func (k OntologyKind) Valid() bool { return k == KindEntity || k == KindRelation }
 
-// OntologyType is one registry entry.
+// OntologyStatus is a type's lifecycle: proposed (votes only), accepted
+// (usable), retired (no new assignments; historical reads keep it).
 
-func (e EntityType) IsRoot() bool {
-	switch e {
-	case EntityPerson, EntityProject, EntityTool, EntityOrganization, EntityPlace, EntityConcept, EntityOther:
+func (s OntologyStatus) Valid() bool {
+	return s == TypeProposed || s == TypeAccepted || s == TypeRetired
+}
+
+// OntologyOrigin says where a type came from.
+
+func (k MemoryKind) Valid() bool {
+	switch k {
+	case MemoryKindFact, MemoryKindPreference, MemoryKindCorrection, MemoryKindObservation, MemoryKindProcedure:
+		return true
+	case MemoryKindResourceSkill, MemoryKindResourceAgent, MemoryKindResourceMCPTool:
 		return true
 	}
 	return false
 }
 
-// EntityRoots lists the seven roots in their canonical order.
+// Reserved resource-index kinds (internal/resourceindex owns them).
+
+func (k MemoryKind) IsResourceKind() bool {
+	return k == MemoryKindResourceSkill || k == MemoryKindResourceAgent || k == MemoryKindResourceMCPTool
+}
+
+// MemoryStatus is the record lifecycle. active -> superseded via revise is
+// the only transition; nothing deletes.
+
+func (u *UndeclaredTypes) Error() string {
+	msg := "undeclared types: " + joinNames(u.Names)
+	if len(u.Relations) > 0 || len(u.Retired) > 0 {
+		msg += " (relations: " + joinNames(u.Relations) + "; retired: " + joinNames(u.Retired) + ")"
+	}
+	return msg
+}
+
+func (s MemoryStatus) Valid() bool { return s == MemoryStatusActive || s == MemoryStatusSuperseded }
+
+// EntityType names an entity's type at either altitude (knowledge-ontology
+// D-O4): `Entity.Type` is the coarse root — one of the seven below, the
+// taxonomy's fixed top level; `Entity.OntologyType` is the precise
+// registry entry's key, a root or a descendant. Both are snake_case keys.
+
+func ProvenanceFor(source MemorySource, session string) MemoryProvenance {
+	return MemoryProvenance{Source: source, SessionID: session}
+}
+
+// EntityClaims is what a spelling claims in the store: the entities whose
+// canonical name it is, and the entities that carry it as an alias
+// (distill-relations D-R3 — the declaration resolver refuses a spelling
+// that is only another row's alias).
