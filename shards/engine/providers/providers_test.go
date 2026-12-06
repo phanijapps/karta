@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"zbot/zh/config"
+	"zbot/shard/engine/config"
 )
 
 func testSet() *Set {

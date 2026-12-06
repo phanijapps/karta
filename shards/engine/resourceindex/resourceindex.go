@@ -20,7 +20,7 @@ import (
 	"strings"
 
 	"zbot/zh/domain"
-	"zbot/zh/registry"
+	"zbot/shard/engine/registry"
 )
 
 // Reserved record kinds (defined on domain; the indexer owns them).

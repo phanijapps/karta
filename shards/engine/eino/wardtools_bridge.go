@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"zbot/shard/engine/registry"
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
-	"zbot/zh/store"
 )
 
 // wardToolSet builds this run's ward tool plane over the sticky host:
@@ -27,9 +27,14 @@ func wardToolSet(in runInput) []domain.Tool {
 	if in.wardHost == nil {
 		return nil
 	}
-	// The product's host builds its own tool plane (domain.WardTools);
-	// the engine only chooses which kinds a run may be offered.
-	wt := in.wardHost.Tools()
+	// The product's host builds its own tool plane (domain.WardTools).
+	// An inventory build captures it once on its own copy of in (so the
+	// set offered and the set execOffered checks are the same values);
+	// a direct caller that never went through inventory captures here.
+	if !in.wardToolsCaptured {
+		in.wardTools = wardPlane(in.wardHost)
+	}
+	wt := in.wardTools
 	var set []domain.Tool
 	for _, t := range wt.Read {
 		if t != nil {
@@ -252,24 +257,42 @@ func (a *Adapter) SetMCPAdmission(fn func(registry.Snapshot, []domain.MCPOrigin,
 }
 
 // WithWardSourceIdentity binds a saved source to the current session ward for
-// a short admission or commit. An absent host can authorize only unhosted data.
+// a short admission or commit. With no host for the session (no product
+// bound the "wards" slot, or the session never hosted one) only UNHOSTED
+// data can be authorized — the product host's own nil branch, reproduced
+// here because under the seam the host is an interface that is genuinely
+// nil, not a typed nil with nil-safe methods (reviewer P1-1).
 func (a *Adapter) WithWardSourceIdentity(sessionID string, expected domain.WardSourceIdentity, bind func() error) error {
 	a.mu.Lock()
 	host := a.wardHosts[sessionID]
 	a.mu.Unlock()
+	if host == nil {
+		if !expected.IsUnhosted() {
+			return fmt.Errorf("ward source identity changed")
+		}
+		return bind()
+	}
 	return host.WithSourceIdentity(expected, false, bind)
 }
 
-// WithWardSourceCommit stages and commits while the current ward is pinned.
+// WithWardSourceCommit stages and commits while the current ward is pinned;
+// with no host, only unhosted data commits (see WithWardSourceIdentity).
 func (a *Adapter) WithWardSourceCommit(sessionID string, expected domain.WardSourceIdentity, prepare, commit func() error) error {
 	a.mu.Lock()
 	host := a.wardHosts[sessionID]
 	a.mu.Unlock()
+	if host == nil {
+		if !expected.IsUnhosted() {
+			return fmt.Errorf("ward source identity changed")
+		}
+		if err := prepare(); err != nil {
+			return err
+		}
+		return commit()
+	}
 	return host.WithSourceCommit(expected, prepare, commit)
 }
 
-// canonicalWardPath normalizes a ward-relative path through the run's
-// ward host; with no host (no product bound) it leaves the path alone.
 // canonicalWardPath normalizes the lexical spelling shared by handoff
 // resolution and receipts: pure path math with no host state, so the
 // engine owns it. It does not validate containment or touch the disk.

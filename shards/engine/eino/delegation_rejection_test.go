@@ -9,9 +9,9 @@ import (
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 
+	"zbot/shard/engine/providers"
+	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
-	"zbot/zh/providers"
-	"zbot/zh/registry"
 )
 
 // rejectedChildGen answers the ROOT normally but rejects every CHILD model

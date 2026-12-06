@@ -1,32 +1,28 @@
 // The ward seam: what the ENGINE calls on wards, and nothing more.
 //
 // Wards are a product concern — the vault, its layout, its linter, its
-// UI belong to the product (agent-jk). But the engine RUNS wards: it
-// holds a sticky host per session, builds the ward tool plane from it,
+// UI belong to the product (agent-jk/wards). But the engine RUNS wards:
+// it holds a sticky host per session, builds the ward tool plane from it,
 // and reads local-only / orchestrator-model policy off the vault. This
 // file is exactly that surface — every name here is one the engine
 // calls — so a product without wards leaves the slot unbound and the
 // engine's ward tool plane never mounts. That is the "any combination"
 // guarantee made concrete.
 //
-// The implementation lives with the tool code (shards/tools), over a
-// vault the product supplies. The engine never names the vault's type.
+// The product implements it; shards/engine/wardtest is the reference
+// implementation the engine's tests run against. The engine never names
+// the vault's type or layout: it asks by ward NAME, never by path.
 
 package domain
 
 import "context"
 
-// WardView is the engine's read of the active ward.
+// WardView is the engine's read of the active ward. Deliberately one
+// field: the engine only ever needs the name (sticky-ward checks, the
+// parallel scheduler's path prefix). Everything else a product knows
+// about its ward stays behind the host's methods (reviewer P2-9).
 type WardView struct {
-	Name           string
-	Dir            string // the ward's directory under the vault
-	CanonicalTitle string
-	Archetype      string
-	Digest         string
-	Constitution   string // AGENTS.md text; the host renders it into the prompt
-	// OrchestratorModel is the ward's "provider/model" override (the
-	// ward's own model runs hosted orchestration); "" = inherit.
-	OrchestratorModel string
+	Name string
 }
 
 // WardTransition is one ward enter/switch/create, for the timeline.
@@ -38,35 +34,26 @@ type WardTransition struct {
 	Digest    string
 }
 
-// WardPacket is what a ward tool hands the model about a ward it just
-// entered or created: the summary the prompt shows.
-type WardPacket struct {
-	Ward      string
-	Title     string
-	Archetype string
-	Digest    string
-	Created   bool
-}
-
 // WardHost is the engine's per-session handle on wards: sticky, the
 // active ward surviving across runs until Leave.
 type WardHost interface {
 	// Active returns the current ward view, or nil when none is hosted.
 	Active() *WardView
-	// Reenter makes name the active ward (entering or switching).
+	// Reenter makes name the active ward (entering or switching). The
+	// product refuses an unknown name here; only ward_create may create.
 	Reenter(ctx context.Context, name string) (*WardView, error)
 	// Leave drops the active ward, if any.
 	Leave()
-	// RefreshDigest re-reads the active ward's digest; true when it changed.
-	RefreshDigest() bool
 	// SetOnTransition installs the hook the engine uses to emit the
 	// ward_entered / ward_created timeline events.
 	SetOnTransition(fn func(WardTransition))
 	// Tools is the ward tool plane for this host, by kind. The engine
-	// assembles exactly the set a run is allowed.
+	// assembles exactly the set a run is allowed, and captures the plane
+	// ONCE per inventory build: a ward read is recognised by identity
+	// against that captured plane, so Tools() may build fresh values per
+	// call. Two offered tools must never share a name (the inventory is
+	// keyed by it).
 	Tools() WardTools
-	// Root is the vault root, for policy paths.
-	Root() string
 	// ActiveSection renders the "## Active Ward" prompt section for the
 	// hosted ward — the product's presentation of its own layout — or ""
 	// when unhosted. The engine places it; the product writes it.
@@ -74,10 +61,16 @@ type WardHost interface {
 	// Exists reports whether a ward-relative path exists — the handoff
 	// check that a declared deliverable is a real file.
 	Exists(rel string) (bool, error)
-	// LocalOnly reports whether a ward directory under the vault is
-	// local-only — the policy read the engine's local-only rule needs,
-	// reachable from the host so the engine never holds the vault.
-	LocalOnly(dir string) (bool, error)
+	// LocalOnlyWard reports whether ENTERING the named ward would make
+	// the session local-only — the policy read behind the engine's
+	// "select a local-only ward before the run" rule, asked by name so
+	// the engine never computes a vault path.
+	LocalOnlyWard(name string) (bool, error)
+	// LocalOnlyTemplate is LocalOnlyWard for a ward about to be CREATED
+	// from the named archetype. An archetype the product does not know
+	// returns ErrUnknownWardArchetype: the engine then lets the real
+	// ward_create refuse it, instead of guessing.
+	LocalOnlyTemplate(archetype string) (bool, error)
 	// SourceIdentity captures the hosted ward's identity before a read is
 	// dispatched, so the result can be re-authorized against the ward it
 	// came from. Unhosted = the unhosted identity.
@@ -97,6 +90,9 @@ type WardHost interface {
 	WithSourceCommit(expected WardSourceIdentity, prepare, commit func() error) error
 }
 
+// ErrUnknownWardArchetype: the product has no template of that name.
+var ErrUnknownWardArchetype = errStr("ward: unknown archetype")
+
 // WardTools is the ward tool plane, by kind — each a Tool the model
 // may be offered, built over the host. Constructors return nil when
 // the product's ward model does not offer that kind.
@@ -110,15 +106,14 @@ type WardTools struct {
 }
 
 // WardVault is the product's read-only policy surface over its vault:
-// what the engine's local-only and orchestrator-model rules need.
+// what the engine's local-only and orchestrator-model rules need, asked
+// by ward name.
 type WardVault interface {
-	// Root is the vault root directory.
-	Root() string
-	// LocalOnly reports whether a ward directory is local-only.
-	LocalOnly(dir string) (bool, error)
-	// OrchestratorModel returns the ward's pinned orchestrator model
-	// ("" when the ward names none).
-	OrchestratorModel(dir string) string
+	// LocalOnlyWard reports whether the named ward is local-only.
+	LocalOnlyWard(name string) (bool, error)
+	// OrchestratorModel returns the named ward's pinned orchestrator
+	// model ("" when the ward names none).
+	OrchestratorModel(name string) string
 }
 
 // WardProvider is what the engine Needs on the "wards" slot: a factory

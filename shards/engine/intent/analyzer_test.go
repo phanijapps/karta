@@ -9,8 +9,8 @@ import (
 	"sync"
 	"testing"
 
+	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
 )
 
 func TestRouterBypass(t *testing.T) {
@@ -225,12 +225,12 @@ func TestAnalyzer(t *testing.T) {
 // The embedded runtime fallback must stay identical to the seeded
 // user-owned file — drift here means fallback and seed disagree.
 func TestDefaultPromptInSync(t *testing.T) {
-	seed, err := os.ReadFile(filepath.Join(repoRoot(t), "zh", "config", "seedassets", "prompts", "intent-analysis.md"))
+	seed, err := os.ReadFile(filepath.Join(repoRoot(t), "shards", "engine", "config", "seedassets", "prompts", "intent-analysis.md"))
 	if err != nil {
 		t.Fatalf("read seed: %v", err)
 	}
 	if string(seed) != defaultPrompt {
-		t.Fatal("internal/intent/default_prompt.md drifted from config/seedassets/prompts/intent-analysis.md — keep them identical")
+		t.Fatal("internal/intent/default_prompt.md drifted from shards/engine/config/seedassets/prompts/intent-analysis.md — keep them identical")
 	}
 }
 
@@ -243,10 +243,9 @@ func repoRoot(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The drift guard compares two trees (this shard's packaged prompt
-	// and zh's seed asset), so the root is the REPO root — the directory
-	// that owns both go.work and the go.mod of each — not the nearest
-	// go.mod, which inside a shard is the shard's own.
+	// The drift guard compares two files in this shard (the packaged
+	// prompt and config/seedassets), reached from the repo root (go.work) —
+	// not the nearest go.mod, which inside a shard is the shard's own.
 	for {
 		if _, err := os.Stat(filepath.Join(dir, "go.work")); err == nil {
 			return dir

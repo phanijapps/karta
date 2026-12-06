@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"zbot/zh/providers"
+	"zbot/shard/engine/providers"
 )
 
 // RestrictedModelAdmission snapshots policy briefly before inference and again

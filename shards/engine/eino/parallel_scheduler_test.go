@@ -12,8 +12,8 @@ import (
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 
+	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
 )
 
 type parallelFixtureGenerator struct {

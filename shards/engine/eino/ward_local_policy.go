@@ -3,8 +3,8 @@ package eino
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"zbot/zh/domain"
 )
@@ -30,25 +30,21 @@ func (g guardWardPolicy) Exec(ctx context.Context, args string) domain.Result {
 	if json.Unmarshal([]byte(args), &input) != nil {
 		return g.inner.Exec(ctx, args)
 	}
-	root := g.in.wardHost.Root()
-	var dir string
+	// Ask the HOST by name — the vault's layout is the product's (P2-9).
+	var local bool
+	var err error
 	if g.create {
-		arch := strings.TrimSpace(input.Archetype)
-		if arch == "" {
-			arch = "generic"
-		}
-		if arch != "generic" && arch != "research" {
-			return g.inner.Exec(ctx, args)
-		}
-		dir = filepath.Join(root, ".templates", arch)
+		local, err = g.in.wardHost.LocalOnlyTemplate(strings.TrimSpace(input.Archetype))
 	} else {
 		name := strings.TrimSpace(input.Name)
-		if name == "" || name == "." || name == ".." || filepath.Base(name) != name || strings.ContainsAny(name, `/\\`) {
-			return g.inner.Exec(ctx, args)
+		if !domain.ValidWardName(name) {
+			return g.inner.Exec(ctx, args) // let ward_create/ward_use produce the refusal
 		}
-		dir = filepath.Join(root, name)
+		local, err = g.in.wardHost.LocalOnlyWard(name)
 	}
-	local, err := g.in.wardHost.LocalOnly(dir)
+	if errors.Is(err, domain.ErrUnknownWardArchetype) {
+		return g.inner.Exec(ctx, args)
+	}
 	if err != nil {
 		return domain.Result{Err: err}
 	}

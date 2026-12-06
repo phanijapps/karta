@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
 )
 
 // WardInfo is one ward for the Existing Wards slot (the daemon adapts

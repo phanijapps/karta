@@ -220,9 +220,9 @@ const (
 )
 
 // Compactor encapsulates the context-window compaction algorithm. The
-// algorithm lives in internal/compaction/ and operates purely on domain
+// algorithm lives in shards/engine/compaction/ and operates purely on domain
 // types; engines integrate it through a thin middleware adapter and never
-// implement compaction policy themselves (see backend/AGENTS.md).
+// implement compaction policy themselves (see the engine shard's AGENTS.md).
 type Compactor interface {
 	// ShouldCompact reports whether the current context state warrants
 	// compaction (evaluated before each LLM call by engine middleware).
@@ -233,7 +233,7 @@ type Compactor interface {
 }
 
 // HookRunner executes Claude Code-style lifecycle hooks declared in
-// ~/.zbot/hooks/*.yaml (top-level root). The executor lives in internal/hooks/.
+// ~/.zbot/hooks/*.yaml (top-level root). The executor lives in shards/engine/hooks/.
 type HookRunner interface {
 	// Run executes the hooks matching event and returns the combined
 	// decision. Exit-code semantics: 0 -> allow (optionally modifying input
@@ -269,8 +269,3 @@ func SharedMemoryWriteTool(name string) bool {
 		return false
 	}
 }
-
-// DefaultSessionID is the eternal quick-chat conversation's fixed session
-// id — the session a product's chat mode lands in by default. Lives in the
-// domain (not zh/chat) because the engine's local-policy names it.
-const DefaultSessionID = "default"

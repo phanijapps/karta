@@ -12,16 +12,42 @@ type references it. This package was built for the tools shard
 (`shards/tools`, proposal 03): its code names nine symbols — `Tool`,
 `Def`, `Result`, `Provider`, `MCPOrigin`, `DelegationResult`, `Execute`,
 `Lookup`, `Multi`, `Children` — and their transitive closure is seventeen
-declarations, ~300 LOC. The donor's `domain` is 2,531 LOC; the other 88%
-is not copied until the shard that names it arrives (memory in 04, engine
-in 05), each adding only what its code references. `deadcode` over `zh/`
-is 0 and must stay 0: a type nothing references is not copied.
+declarations, ~300 LOC. The donor's `domain` is 2,531 LOC; the rest is
+not copied until the shard that names it arrives (memory in 04, engine in
+05), each adding only what its code references. 05's engine added 42
+declarations — named by the ENGINE's compiler (`go vet`, which loads
+tests), extracted whole by an AST tool, de-duplicated against the package
+by `go/parser` (a regex guard had mistaken a METHOD named `Provenance`
+for the TYPE and re-added 02's `ward_source.go` decls). `deadcode` over
+the workspace is 0 and must stay 0: a type nothing references is not copied.
 
 - `tool.go` — the model-facing tool contract and its composition
-  operations (`Execute`, `Lookup`, `Multi`, `Children`). Shards PROVIDE
-  this contract; they are not its home.
+  operations (`Execute`, `Lookup`, `Multi`, `Children`), plus the stable
+  builtin-class seam (`StableBuiltinClass`, `BuiltinClassOf`) the engine
+  reads instead of naming concrete builtins (05). Shards PROVIDE this
+  contract; they are not its home.
 - `delegation_handoff.go` — the vocabulary a delegate tool returns:
   what the child did, what it produced, what the orchestrator may read.
-- `ward_source.go` — the identity of a ward-scoped read, captured before
-  dispatch so a result can be re-authorized against its ward.
-- `execution_budget.go` — pure budget constants.
+- `ward_source.go` — `WardSourceIdentity` (the identity of a ward-scoped
+  read, captured before dispatch so a result can be re-authorized against
+  its ward; `IsUnhosted` is epoch-insensitive, like the store's classifier),
+  `UnhostedWardSourceIdentity`, the ward-recommendation vocabulary and
+  `ValidWardName`.
+- `ward.go` — THE WARD SEAM: `WardHost` / `WardProvider` / `WardVault` /
+  `WardTools` / `WardView{Name}` / `WardTransition`. Exactly what the engine
+  calls, asked by ward NAME (never by vault path — the layout is the
+  product's). The product implements it; `shards/engine/wardtest` is the
+  reference. Unbound slot = no ward tools, runs still complete (05).
+- `memory.go`, `ontology.go`, `distillation.go` — the memory contract (04).
+- `event.go` — the Timeline envelope: the harness's spine, carrying the
+  full kind vocabulary and every payload field an emitter in the new tree
+  names (05 completed it).
+- `engine.go` — `AgentEngine`, `GoalRequest`, `GoalExecutionBudget`
+  (`Validate`/`Override`), `Message`/`Role`/`Provenance`/`TokenBudget`,
+  `HookEvent`/`HookRunner`/`HookAction`, `Compactor`, `EventCommitter`
+  (05: each named by the engine's compiler oracle).
+- `intent.go`, `intent_validate.go` — `IntentAnalysis` and its plan
+  vocabulary, `ParseIntentAnalysis`, the validators, `Sanitize` (05).
+- `hooks_session.go` — the session/hook/feed contracts (02/04).
+- `bus.go`, `mcp.go`, `execution_budget.go` — the bus contract, MCP
+  origin vocabulary, pure budget constants.

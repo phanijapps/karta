@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
 )
 
 // Karta touches last_used in the ward's .zbot/config.yaml on every ward

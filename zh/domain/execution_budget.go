@@ -1,4 +1,4 @@
-// // Execution budgets that are pure constants.
+// Execution budgets that are pure constants.
 
 package domain
 

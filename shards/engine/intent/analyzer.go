@@ -9,8 +9,8 @@ import (
 	"text/template"
 	"time"
 
+	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
 )
 
 // defaultPrompt is the runtime fallback when the user-owned

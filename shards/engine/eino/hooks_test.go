@@ -17,10 +17,10 @@ import (
 
 	"zbot/shard/engine/compaction"
 	"zbot/shard/engine/hooks"
+	"zbot/shard/engine/providers"
+	"zbot/shard/engine/registry"
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
-	"zbot/zh/providers"
-	"zbot/zh/registry"
-	"zbot/zh/store"
 )
 
 // hookedAdapter builds an ADK-path adapter whose hook roster is the given

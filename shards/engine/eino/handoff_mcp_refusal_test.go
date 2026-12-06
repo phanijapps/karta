@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"zbot/shard/engine/hooks"
+	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
 )
 
 func TestMCPRefusalKeepsCompleteHandoff(t *testing.T) {

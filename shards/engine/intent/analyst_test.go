@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"zbot/zh/config"
+	"zbot/shard/engine/config"
 
-	"zbot/zh/registry"
+	"zbot/shard/engine/registry"
 )
 
 // The rubric is the analyst agent's own: an inline body carrying every

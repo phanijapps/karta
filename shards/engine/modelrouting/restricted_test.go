@@ -4,8 +4,8 @@ import (
 	"os"
 	"testing"
 
-	"zbot/zh/config"
-	"zbot/zh/providers"
+	"zbot/shard/engine/config"
+	"zbot/shard/engine/providers"
 )
 
 func TestRestrictedModelReadmitsEveryCall(t *testing.T) {

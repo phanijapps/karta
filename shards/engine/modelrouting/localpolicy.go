@@ -3,13 +3,13 @@ package modelrouting
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"zbot/zh/domain"
 
-	"zbot/zh/providers"
-	"zbot/zh/store"
+	"zbot/shard/engine/providers"
+	"zbot/shard/engine/store"
 )
 
 // Local-only policy, the session/ward half of model routing: a session
@@ -48,7 +48,7 @@ func WardLocalOnly(vault domain.WardVault, db *store.Store, activeWard func(stri
 		if sess.Ward == "" {
 			return tainted, nil
 		}
-		local, err := wardVaultLocalOnly(vault, filepath.Join(vault.Root(), sess.Ward))
+		local, err := vault.LocalOnlyWard(sess.Ward)
 		if err != nil {
 			return false, err
 		}
@@ -71,7 +71,7 @@ func ChatLocalModelPolicy(host domain.WardHost, db *store.Store, catalog *provid
 			return err
 		}
 		if active := host.Active(); active != nil {
-			wardLocal, err := host.LocalOnly(filepath.Join(host.Root(), active.Name))
+			wardLocal, err := host.LocalOnlyWard(active.Name)
 			if err != nil {
 				return err
 			}
@@ -143,25 +143,22 @@ func (g wardGuard) Exec(ctx context.Context, args string) domain.Result {
 	if json.Unmarshal([]byte(args), &input) != nil {
 		return g.inner.Exec(ctx, args)
 	}
-	root := g.host.Root()
-	var dir string
+	// Ask the HOST by name — the vault's layout (where a ward or a
+	// template lives) is the product's, not the engine's (reviewer P2-9).
+	var restricted bool
+	var err error
 	if g.create {
-		arch := strings.TrimSpace(input.Archetype)
-		if arch == "" {
-			arch = "generic"
-		}
-		if arch != "generic" && arch != "research" {
-			return g.inner.Exec(ctx, args)
-		}
-		dir = filepath.Join(root, ".templates", arch)
+		restricted, err = g.host.LocalOnlyTemplate(strings.TrimSpace(input.Archetype))
 	} else {
 		name := strings.TrimSpace(input.Name)
-		if name == "" || name == "." || name == ".." || filepath.Base(name) != name || strings.ContainsAny(name, `/\\`) {
-			return g.inner.Exec(ctx, args)
+		if !domain.ValidWardName(name) {
+			return g.inner.Exec(ctx, args) // let ward_use produce the refusal
 		}
-		dir = filepath.Join(root, name)
+		restricted, err = g.host.LocalOnlyWard(name)
 	}
-	restricted, err := wardVaultLocalOnly(g.host, dir)
+	if errors.Is(err, domain.ErrUnknownWardArchetype) {
+		return g.inner.Exec(ctx, args) // let ward_create produce the refusal
+	}
 	if err != nil {
 		return domain.Result{Err: err}
 	}
@@ -185,14 +182,6 @@ func WardOrchestratorModel(vault domain.WardVault, db *store.Store) func(session
 		if err != nil || sess == nil || sess.Ward == "" {
 			return ""
 		}
-		dir := filepath.Join(vault.Root(), sess.Ward)
-		return vault.OrchestratorModel(dir)
+		return vault.OrchestratorModel(sess.Ward)
 	}
-}
-
-// wardVaultLocalOnly reads a ward directory's local-only flag through
-// whichever seam is in hand: the host (the per-session surface) or the
-// vault (the policy surface). Neither names the product's vault type.
-func wardVaultLocalOnly(v interface{ LocalOnly(string) (bool, error) }, dir string) (bool, error) {
-	return v.LocalOnly(dir)
 }

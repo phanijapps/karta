@@ -17,12 +17,12 @@ import (
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 
+	"zbot/shard/engine/providers"
+	"zbot/shard/engine/registry"
 	"zbot/shard/engine/seams/contracttest"
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
 	"zbot/zh/eventbus"
-	"zbot/zh/providers"
-	"zbot/zh/registry"
-	"zbot/zh/store"
 )
 
 // fakeProviderStore satisfies the adapter's ProviderStore seam with a

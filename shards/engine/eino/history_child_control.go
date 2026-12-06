@@ -6,7 +6,7 @@ import (
 	"slices"
 	"zbot/zh/domain"
 
-	"zbot/zh/store"
+	"zbot/shard/engine/store"
 )
 
 // recordChildControlRefusal tracks the fixed denial without marking the

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"slices"
 
-	"zbot/zh/store"
+	"zbot/shard/engine/store"
 )
 
 func (p *historyPolicy) requireWardReadCoverage() {

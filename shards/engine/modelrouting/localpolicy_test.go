@@ -7,10 +7,15 @@ import (
 	"testing"
 	"zbot/shard/engine/wardtest"
 
+	"zbot/shard/engine/providers"
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
-	"zbot/zh/providers"
-	"zbot/zh/store"
 )
+
+// defaultSessionID is the eternal quick-chat conversation\'s id (the
+// donor\'s chat.DefaultSessionID); a test-local name because no engine
+// production code names it (reviewer P2-14).
+const defaultSessionID = "default"
 
 type allowedWardTool struct{}
 
@@ -73,11 +78,11 @@ func TestWardLocalPolicySurvivesLeavingAndChecksActiveHost(t *testing.T) {
 
 func TestQuickChatLocalWardRequiresLocalModelAndTaintsSession(t *testing.T) {
 	vault, db := localPolicyFixture(t)
-	if _, err := db.EnsureSession(domain.DefaultSessionID, "chat"); err != nil {
+	if _, err := db.EnsureSession(defaultSessionID, "chat"); err != nil {
 		t.Fatal(err)
 	}
 	host := vault.NewHost()
-	guard := wardGuard{inner: allowedWardTool{}, host: host, db: db, sessionID: domain.DefaultSessionID}
+	guard := wardGuard{inner: allowedWardTool{}, host: host, db: db, sessionID: defaultSessionID}
 	if got := guard.Exec(t.Context(), `{"name":"private-ward"}`); got.Err == nil {
 		t.Fatal("cloud chat entered local-only ward")
 	}
@@ -89,12 +94,12 @@ func TestQuickChatLocalWardRequiresLocalModelAndTaintsSession(t *testing.T) {
 	local := providers.Provider{Name: "p", Type: "openai-compatible", BaseURL: "http://127.0.0.1:11434/v1"}
 	catalog.Set("p", []providers.Model{{ID: "local", Tier: "local", ProviderFingerprint: providers.Fingerprint(local)}})
 	policy := ChatLocalModelPolicy(host, db, catalog)
-	if err := policy(domain.DefaultSessionID, local, "local"); err != nil {
+	if err := policy(defaultSessionID, local, "local"); err != nil {
 		t.Fatal(err)
 	}
 	remote := local
 	remote.BaseURL = "https://remote.example/v1"
-	if err := policy(domain.DefaultSessionID, remote, "local"); err == nil {
+	if err := policy(defaultSessionID, remote, "local"); err == nil {
 		t.Fatal("tainted quick chat sent to changed remote endpoint")
 	}
 }

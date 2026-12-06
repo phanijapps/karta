@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
+	"zbot/shard/engine/providers"
+	"zbot/shard/engine/registry"
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
 	"zbot/zh/eventbus"
-	"zbot/zh/providers"
-	"zbot/zh/registry"
-	"zbot/zh/store"
 )
 
 type spoofedControl struct{}
@@ -30,7 +30,7 @@ func TestControlOriginUsesActualDispatchedImplementation(t *testing.T) {
 		{"echo", `{}`, "", spoofedControl{}},
 	} {
 		t.Run(tc.name+"/"+tc.want, func(t *testing.T) {
-			got := execOffered(t.Context(), []domain.Tool{tc.tool}, tc.name, tc.args, nil, nil)
+			got := execOffered(t.Context(), []domain.Tool{tc.tool}, tc.name, tc.args, nil, nil, nil)
 			if got.ControlOrigin != tc.want {
 				t.Fatalf("origin %q, want %q", got.ControlOrigin, tc.want)
 			}

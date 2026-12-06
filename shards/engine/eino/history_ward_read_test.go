@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"zbot/zh/store"
+	"zbot/shard/engine/store"
 )
 
 func TestUnrecordedPriorReadStopsContinuation(t *testing.T) {

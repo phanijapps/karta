@@ -3,7 +3,7 @@ package providers
 import (
 	"net/url"
 
-	"zbot/zh/config"
+	"zbot/shard/engine/config"
 )
 
 func validLocality(value string) bool {

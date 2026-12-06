@@ -1,4 +1,4 @@
-# internal/noclobber
+# engine/noclobber
 
 A move that never replaces an existing destination — the atomic
 primitive for one-time relocations and seed installs. Linux:

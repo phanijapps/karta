@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
 )
 
 func noopSnap() func() registry.Snapshot {

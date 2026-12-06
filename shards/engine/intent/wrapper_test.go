@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
 )
 
 // fakeEngine records the last GoalRequest and streams one session event.
@@ -585,5 +585,26 @@ func TestWrapperLocalOnlySessionStillBypassesAnalysis(t *testing.T) {
 	defer fc.mu.Unlock()
 	if fc.calls != 0 {
 		t.Fatalf("analyst calls = %d; want 0", fc.calls)
+	}
+}
+
+// TestPromptOmitsWardStepWithoutWardIndex (reviewer P2-11): a product
+// that bound no ward index offers no ward tools, so the prompt must not
+// command a ward step — the model would only earn a not-offered refusal.
+// With an index bound the actionable step is present.
+func TestPromptOmitsWardStepWithoutWardIndex(t *testing.T) {
+	t.Parallel()
+	analysis := domain.IntentAnalysis{
+		PrimaryIntent: "research", Complexity: domain.ComplexityS,
+		WardRecommendation: domain.WardRecommendation{Action: domain.WardCreateNew, WardName: "fresh-ward", Archetype: "generic"},
+	}
+	without := newWrapper(&fakeCompleter{}, wrapSnap(), nil)
+	without.Wards = nil // a product that bound no ward index at all
+	with := newWrapper(&fakeCompleter{}, wrapSnap(), []WardInfo{{Name: "stock-analysis", Scope: "equity research"}})
+	if p := without.composePrompt(context.Background(), "the goal", "persona", analysis, 4000); strings.Contains(p, "Ward step") {
+		t.Fatalf("no ward index → no ward step in the prompt; got:\n%s", p)
+	}
+	if p := with.composePrompt(context.Background(), "the goal", "persona", analysis, 4000); !strings.Contains(p, "ward_create") {
+		t.Fatalf("with a ward index the actionable ward step must be present; got:\n%s", p)
 	}
 }

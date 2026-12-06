@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"zbot/zh/config"
+	"zbot/shard/engine/config"
 )
 
 // newTestStore builds a Store over a temp home with a fake secret store.

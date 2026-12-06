@@ -72,16 +72,16 @@ the donor is deleted.
 
 ```
 contracts/openapi.yaml   # API source of truth
-zh/                      # THE HARNESS — module zbot/zh, stdlib-only by constitution. Knows no product, no shard.
+zh/                      # THE HARNESS — module zbot/zh, stdlib-only by constitution, zero third-party deps. Knows no product, no shard.
   compose/               #   the plate: Slot · Scope · Piece · Mount/Unmount (rule 6.1)
   domain/                #   pure contracts: tool, memory, engine seams (incl. the WardHost seam), the timeline envelope
   eventbus/              #   the bus every step emits to (constitution rule 4)
-  store/                 #   SQLite: sessions, messages, events, approved-source provenance (the Timeline Tree's spine)
-  registry/  providers/  config/  progress/  noclobber/   # the kernel the engine dragged in with 05 — each copied because code named it
-shards/                  # CAPABILITIES — each its own module, imports zh + itself (rule 6.2, ENFORCED)
+  progress/              #   the run progress tracker
+shards/                  # CAPABILITIES — each its own module, imports zh + itself (rule 6.2, ENFORCED). A package that needs a third-party import lives HERE, in the shard that names it — never in zh.
   tools/                 #   builtins + MCP executor + ward file/shell tools (child processes owned, killed at Off)
   memory/                #   alaya + pieces + distiller + textutil/typeref (they need golang.org/x/text — so NOT zh)
   engine/                #   eino adapter, intent, synthesis, hooks, compaction, modelrouting, resourceindex, retrieval, sysprompt + pieces
+                         #   + THE KERNEL it dragged in (05): store (SQLite: sessions, messages, events, approved-source provenance — the Timeline Tree's spine), registry, providers, config, noclobber — fsnotify/keyring/x-sys/yaml/uuid/sqlite, so NOT zh
 backend/                 # THE DONOR — the previous tree. Reference only; copy from it, never into it.
 frontend/                # retires into agent-jk/ui/ when agent-jk is proposed
 docs/product/            # product truth
@@ -89,24 +89,35 @@ docs/architecture/       # founding brief, the layout goal, research
 .agents/skills/  .pi/agents/
 ```
 
-**zh is stdlib-only, and that boundary is what decides where a package lives.**
-`textutil`/`typeref` import `golang.org/x/text`, so 04 moved them into the
-memory shard rather than amend the constitution; `store` uses
-`modernc.org/sqlite` (pure Go, cgo-free) and stays in zh. A package that
-needs a non-stdlib import goes into the shard that needs it.
+**zh is stdlib-only, and that boundary decides where a package lives —
+no exceptions, not even "pure Go, cgo-free" ones.** `textutil`/`typeref`
+import `golang.org/x/text`, so 04 moved them into the memory shard. 05
+first put the engine's kernel (`store`, `registry`, `providers`, `config`,
+`noclobber`) into zh and wrote this paragraph to allow it; the reviewer
+caught it (P1-3), and 04's precedent was applied: they live in the engine
+shard. Every zh package carries a `purity_test.go` (plant-falsified) and
+zh's `go.mod` has no third-party `require`. A boundary that admits
+"stdlib plus what we need" is not one.
 
 **Wards are a seam, not an import.** The product owns the vault
 (`agent-jk/wards`); the engine runs hosted sessions against
 `zh/domain.WardHost` and mounts the "wards" slot through
-`domain.WardProvider`. With no provider bound the slot is off — a goal
-run completes and no ward tools are offered. The reference implementation
-the engine's tests use is `shards/engine/wardtest`.
+`domain.WardProvider`. The seam is asked by ward NAME — the engine never
+computes a vault path (`LocalOnlyWard(name)`, `LocalOnlyTemplate(arch)`,
+`OrchestratorModel(name)`), never names the product's tool types (a ward
+read is identity against the plane captured once per inventory), and
+`WardView` is `{Name}`. With no provider bound the slot is off — a goal
+run completes, no ward tool is offered, the intent prompt omits its ward
+step, and an unhosted source history re-authorizes without a host. The
+reference implementation the engine's tests run against is
+`shards/engine/wardtest`, faithful where it matters (it refuses what the
+product refuses).
 
 **Three kinds of unit, three rules** — the whole point of the layout:
 
 | Unit | May import | Enforced by |
 |---|---|---|
-| `zh/` | stdlib only, within `zh` | an explicit purity guard in zh (intra-zh imports are invisible to `go list`, so the guard names them); gates rule 6.1 |
+| `zh/` | stdlib only, within `zh` | `purity_test.go` in EVERY zh package (incl. an explicit guard for intra-zh imports); zero third-party `require` in `zh/go.mod`; gates rule 6.1 |
 | `shards/<name>` | `zbot/zh`, itself, third-party | `boundary_test.go` per shard (GOWORK=off, full -test closure); gates rule 6.2 — **enforced** for shards in `ENFORCED_SHARDS` |
 | `agent-jk/` (future) | zh + shards; nothing imports it | gates rule 6.3 |
 
@@ -141,7 +152,9 @@ Run the checks relevant to what you touched. Never claim a task is complete base
 - **The new tree — `zh/` and `shards/` (any change there):**
   - `task test:zh` — every zh package, standalone (`GOWORK=off`), `-race`. The
     purity test in each package fails the build on a non-stdlib import,
-    including an intra-`zh` one that the stdlib rule cannot see.
+    including an intra-`zh` one that the stdlib rule cannot see. zh has
+    exactly four packages (`compose domain eventbus progress`); a fifth
+    needs a constitution decision, not a `git mv`.
   - `task test:shards` — every shard module, standalone (`CGO_ENABLED=1
     GOWORK=off`; the engine's Eino JSON library is cgo), `-race`. Each
     shard's `boundary_test.go` walks the full `-test` closure; a module that
@@ -156,9 +169,17 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     walks the `go list -deps -test` closure (a resolving cross-shard import
     fails by name). Both lines are plant-falsified.
   - `task hygiene` — the ratchet (go-rules rule 7): deadcode, over-budget
-    files, nolint, markers, panics, `any` fields, lint — numbers may only go
-    down. A measurement that cannot run (a missing linter, zero modules) FAILS
-    the gate rather than counting zero.
+    files, nolint, markers, panics, `any` fields, lint — EVERY row measures
+    the donor AND the rebuilt tree (`zh/` + `shards/`); numbers may only go
+    down. A measurement that cannot run (a missing linter, zero modules)
+    FAILS the gate rather than counting zero. `deadcode` is measured from
+    the WORKSPACE root (inside one module, callers in other modules are
+    invisible — 72 false hits in zh alone) and its output is FILE paths.
+    **Harness entry points** — exported names the rebuilt composition root
+    (`backend/zh/cmd/zhd`, still on the donor) will call once re-pointed at
+    the shards — are allowlisted BY NAME in `scripts/hygiene-gates.sh` and
+    recorded in the owning shard's AGENTS.md (memory: 4, engine: 10); a
+    name nothing calls and no root will call is deleted, not allowlisted.
 - **The donor (`backend/`) — while it still ships:**
   - `task test:backend` (or `go test -race ./...`) — all unit/integration tests pass using in-memory SQLite and fake LLM/engine stubs (zero live API calls).
   - `task lint:backend` (`golangci-lint run`, configured by `backend/.golangci.yml`) — zero lint errors.

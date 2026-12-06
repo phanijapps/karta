@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
 )
 
 // If candidate persistence fails, the exact write-up can still be durable.

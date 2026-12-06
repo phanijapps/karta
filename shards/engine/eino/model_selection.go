@@ -3,7 +3,7 @@ package eino
 import (
 	"sync"
 
-	"zbot/zh/providers"
+	"zbot/shard/engine/providers"
 )
 
 // modelSelection records the actual model when a child uses a safe fallback.

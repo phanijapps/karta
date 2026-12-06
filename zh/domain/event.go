@@ -1,10 +1,11 @@
 // The timeline: the harness's record of what happened, one append-only
 // event per step, published on domain.EventBus. The envelope and the
-// generic payloads come from the donor's domain/event.go by reference;
-// the engine-only payload fields arrive with the engine shard (05) or
-// the kernel package that first names them. IntentAnalysis entered when
-// the store named it; the rest (hook, compaction, telemetry, goal
-// plan/progress, evidence review, steering) follow the engine.
+// payloads come from the donor's domain/event.go by reference: each
+// payload field entered when an emitter in the new tree first named it
+// (AlayaToolInvoked with the memory shard, the engine's kinds with the
+// engine shard, 05). The envelope is the harness's spine — store
+// persists it, every client reads it — so it carries the whole
+// vocabulary, not a per-shard subset.
 
 package domain
 
@@ -74,11 +75,10 @@ type TimelineEvent struct {
 
 	// Kind-specific payloads; exactly the one matching Kind is set.
 	//
-	// The envelope carries the payloads the harness's own kinds need.
-	// The engine's kinds (hook, compaction, telemetry, goal plan/progress,
-	// evidence review, steering, intent analysis) add their payload
-	// fields here when the engine shard (05) adds their emitters — a
-	// contract grows by reference, one emitter at a time.
+	// The envelope carries every payload the harness's kinds need — the
+	// engine's (hook, compaction, telemetry, goal plan/progress, evidence
+	// review, steering, intent analysis) entered with the engine shard
+	// (05): a contract grows by reference, one emitter at a time.
 	// SessionState carries metadata for the post_*/follow_granted kinds:
 	// post ID, feed, actor and cited post — never a private feed's body.
 	// AlayaToolInvoked carries one alaya tool invocation's observability

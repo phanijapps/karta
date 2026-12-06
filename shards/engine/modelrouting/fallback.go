@@ -6,8 +6,8 @@ import (
 	"sort"
 	"strings"
 
+	"zbot/shard/engine/providers"
 	"zbot/zh/domain"
-	"zbot/zh/providers"
 )
 
 // LocalModelFallback admits a host-validated immutable local binding, then

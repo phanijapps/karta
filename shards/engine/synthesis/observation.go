@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"zbot/zh/domain"
-	"zbot/zh/store"
+	"zbot/shard/engine/store"
 )
 
 // observeSlowModel reports a pending provider call without cancelling it.

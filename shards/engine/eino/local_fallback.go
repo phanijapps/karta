@@ -14,9 +14,9 @@ import (
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 
+	"zbot/shard/engine/providers"
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
-	"zbot/zh/providers"
-	"zbot/zh/store"
 )
 
 // LocalModelFallback admits an immutable eligible local binding for one call.

@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
+	"zbot/shard/engine/registry"
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
-	"zbot/zh/store"
 )
 
 func TestDelegationBlankCompletionNeedsARequestedWrite(t *testing.T) {

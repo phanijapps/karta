@@ -2,8 +2,9 @@
 
 Resolves configured model providers, performs OpenAI-compatible model
 discovery, and — via `Store` — manages the provider lifecycle. Sits beside
-`config` in the dependency graph: imports `internal/config` (loaded
-entries + paths) and stdlib; never imports the server, clients, or engine
+`config` in the dependency graph: imports `shards/engine/config` (loaded
+entries + paths) plus fsnotify, go-keyring and yaml (which is why it lives
+in the engine shard, not stdlib-only zh); never imports the server, clients
 code.
 
 - Sources: `config.yaml` entries (origin `config`, read-only via API,

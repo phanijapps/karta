@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"zbot/zh/config"
-	"zbot/zh/registry"
+	"zbot/shard/engine/config"
+	"zbot/shard/engine/registry"
 )
 
 var (

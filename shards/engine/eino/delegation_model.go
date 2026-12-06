@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
+	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
 )
 
 func completionText(done *domain.DelegationPayload) string {

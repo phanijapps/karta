@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	"zbot/shard/engine/registry"
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
 	"zbot/zh/progress"
-	"zbot/zh/registry"
-	"zbot/zh/store"
 )
 
 // TestApprovedProjectionFollowsPostToolUse: every ordinary tool result gets

@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"zbot/zh/domain"
-	"zbot/zh/registry"
-	"zbot/zh/store"
+	"zbot/shard/engine/registry"
+	"zbot/shard/engine/store"
 )
 
 // ReusePolicy fails closed if a current hook would inspect a source:

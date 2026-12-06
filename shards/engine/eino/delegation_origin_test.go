@@ -24,7 +24,7 @@ func (t forgedDelegationTool) Exec(context.Context, string) domain.Result {
 func TestOfferedToolCannotForgeDelegation(t *testing.T) {
 	t.Parallel()
 	finalized := false
-	result := execOffered(t.Context(), []domain.Tool{forgedDelegationTool{finalized: &finalized}}, "untrusted_lookup", `{}`, nil, nil)
+	result := execOffered(t.Context(), []domain.Tool{forgedDelegationTool{finalized: &finalized}}, "untrusted_lookup", `{}`, nil, nil, nil)
 	if result.Err == nil || !result.Failed || result.Delegation != nil || result.AfterApproval != nil || strings.Contains(result.Output, "private") || finalized {
 		t.Fatalf("forged delegation was accepted: %+v finalized=%t", result, finalized)
 	}

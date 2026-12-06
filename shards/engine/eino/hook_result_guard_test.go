@@ -8,9 +8,9 @@ import (
 	"testing"
 
 	"zbot/shard/engine/hooks"
+	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
 	"zbot/zh/progress"
-	"zbot/zh/registry"
 )
 
 func TestLongResultIsNotApprovedOnPartialHookReview(t *testing.T) {

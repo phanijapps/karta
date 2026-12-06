@@ -12,8 +12,8 @@ import (
 
 	"zbot/zh/domain"
 	"zbot/zh/eventbus"
-	"zbot/zh/providers"
-	"zbot/zh/store"
+	"zbot/shard/engine/providers"
+	"zbot/shard/engine/store"
 )
 
 // Completer makes a single OpenAI-compatible completion without tools.

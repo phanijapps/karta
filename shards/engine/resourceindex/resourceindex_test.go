@@ -8,7 +8,7 @@ import (
 
 	"zbot/shard/engine/memtest"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
+	"zbot/shard/engine/registry"
 )
 
 func newTestIndexer(t *testing.T) *Indexer {

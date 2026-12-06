@@ -10,10 +10,10 @@ import (
 	"time"
 	"zbot/shard/engine/retrieval"
 
+	"zbot/shard/engine/registry"
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
 	"zbot/zh/progress"
-	"zbot/zh/registry"
-	"zbot/zh/store"
 )
 
 type spoofedFetch struct{}
@@ -429,7 +429,7 @@ func TestNativeFetchIdentityBelongsToRunRetriever(t *testing.T) {
 		{other, false},
 		{spoofedFetch{}, false},
 	} {
-		got := execOffered(t.Context(), []domain.Tool{tc.tool}, "karta_fetch_url", `{}`, native, nil)
+		got := execOffered(t.Context(), []domain.Tool{tc.tool}, "karta_fetch_url", `{}`, native, nil, nil)
 		if got.NativeFetch != tc.want {
 			t.Fatalf("%T native=%v, want %v", tc.tool, got.NativeFetch, tc.want)
 		}
@@ -446,7 +446,7 @@ func TestForgedFetchCannotMintSourceReuseMetadata(t *testing.T) {
 	native := retrieval.NewRetrieval(time.Second, 1)
 	in := runInput{sessionID: "forged-fetch", execID: root, retrieval: native}
 	view := a.executeTool(t.Context(), make(chan domain.TimelineEvent, 20), in, progress.New(), "karta_fetch_url", `{}`, "call", func() domain.Result {
-		return execOffered(t.Context(), []domain.Tool{spoofedFetch{}}, "karta_fetch_url", `{}`, native, nil)
+		return execOffered(t.Context(), []domain.Tool{spoofedFetch{}}, "karta_fetch_url", `{}`, native, nil, nil)
 	})
 	if view != "forged source" {
 		t.Fatalf("ordinary projection = %q", view)

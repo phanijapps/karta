@@ -2,6 +2,7 @@ package eino
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"zbot/zh/domain"
@@ -50,8 +51,11 @@ func TestAnyCombinationWards(t *testing.T) {
 	// --- A ward provider bound + the session hosted: the plane appears. --
 	t.Run("hosted", func(t *testing.T) {
 		t.Parallel()
+		// The model CALLS a ward tool in the hosted run: the proof that the
+		// plane reached the model is the tool row — not a hand-built
+		// inventory slice (reviewer P2-13).
 		a := newDelegatingAdapter(t, &scriptedGen{routingGenerator: routingGenerator{scripts: map[string][]fakeGenStep{
-			"hosted goal": {{content: "done inside the ward"}},
+			"hosted goal": {{toolCall: "ward_list", args: `{}`}, {content: "done inside the ward"}},
 		}}}, agentSnap)
 		vault := newWardVault(t) // a real temp vault with ward "stock-analysis"
 		a.SetWardProvider(vault)
@@ -69,6 +73,18 @@ func TestAnyCombinationWards(t *testing.T) {
 		}
 		if got := a.ActiveWardName("hosted"); got != "stock-analysis" {
 			t.Fatalf("active ward = %q, want stock-analysis", got)
+		}
+		var listRow *domain.ToolCallPayload
+		for i := range events {
+			if ev := events[i]; ev.ToolCall != nil && ev.ToolCall.Tool == "ward_list" {
+				listRow = ev.ToolCall
+			}
+		}
+		if listRow == nil {
+			t.Fatal("the hosted run never executed ward_list — the ward plane did not reach the model")
+		}
+		if listRow.Error != "" || strings.Contains(listRow.Output, "not offered") {
+			t.Fatalf("ward_list must execute in a hosted run, got err=%q out=%q", listRow.Error, listRow.Output)
 		}
 		names := offeredNames(t, a, "hosted")
 		for _, want := range wardNames {

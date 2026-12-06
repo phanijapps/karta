@@ -3,7 +3,7 @@ package modelrouting
 import (
 	"testing"
 
-	"zbot/zh/config"
+	"zbot/shard/engine/config"
 	"zbot/zh/domain"
 )
 

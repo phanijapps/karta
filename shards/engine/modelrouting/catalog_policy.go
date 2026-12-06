@@ -26,11 +26,11 @@ import (
 	"time"
 	"unicode"
 
+	"zbot/shard/engine/config"
 	"zbot/shard/engine/intent"
-	"zbot/zh/config"
+	"zbot/shard/engine/providers"
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
-	"zbot/zh/providers"
-	"zbot/zh/store"
 )
 
 // IntentModelCatalog supplies metadata only; it never resolves credentials.

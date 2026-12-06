@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"zbot/zh/providers"
+	"zbot/shard/engine/providers"
 )
 
 // countingWaitingCompleter stays pending like a slow provider and counts how

@@ -140,7 +140,8 @@ func (m *persistenceMW) execute(ctx context.Context, name, argsJSON, callID stri
 			return domain.Result{Output: out, Err: err}
 		default:
 			call := func() domain.Result {
-				return execOffered(ctx, m.inventory(), name, argsJSON, m.in.retrieval, m.in.wardHost)
+				offered, wardReads := m.liveInventory()
+				return execOffered(ctx, offered, name, argsJSON, m.in.retrieval, m.in.wardHost, wardReads)
 			}
 			if m.in.isChild && m.in.parallel != nil && m.in.parallel.limit > 1 {
 				return m.in.parallel.guardWrite(m.in, name, argsJSON, call)
@@ -153,10 +154,20 @@ func (m *persistenceMW) execute(ctx context.Context, name, argsJSON, callID stri
 // inventory is the executable plane at call time: the user's live tools
 // plus the engine's extras (the offload reader).
 func (m *persistenceMW) inventory() []domain.Tool {
+	offered, _ := m.liveInventory()
+	return offered
+}
+
+// liveInventory is inventory() WITH the ward plane the list was built
+// from, so execution recognises a ward read by identity against the same
+// values the model was offered (reviewer P2-10) — one build, one plane,
+// never a write to the shared m.in.
+func (m *persistenceMW) liveInventory() (offered, wardReads []domain.Tool) {
 	if m.useInventoryOverride {
-		return m.inventoryOverride
+		return m.inventoryOverride, wardPlane(m.in.wardHost).Read
 	}
-	return append(m.a.offeredTools(m.ctx, m.events, m.in), m.extras...)
+	offered, wardReads = m.a.liveInventory(m.ctx, m.events, m.in)
+	return append(offered, m.extras...), wardReads
 }
 
 func (m *persistenceMW) offeredName(name string) bool {

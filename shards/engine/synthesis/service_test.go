@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"zbot/zh/config"
+	"zbot/shard/engine/config"
 	"zbot/zh/domain"
-	"zbot/zh/providers"
-	"zbot/zh/store"
+	"zbot/shard/engine/providers"
+	"zbot/shard/engine/store"
 )
 
 type fakeCompleter struct {

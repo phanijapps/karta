@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
+	"zbot/shard/engine/providers"
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
-	"zbot/zh/providers"
-	"zbot/zh/store"
 )
 
 // EvidenceReviewRequest binds the independent review to the root provider.
@@ -204,7 +204,7 @@ func (t goalSynthesisTool) emit(ctx context.Context, review domain.EvidenceRevie
 			}
 			return commit()
 		}
-		if t.in.wardHost != nil && ward != domain.UnhostedWardSourceIdentity() {
+		if t.in.wardHost != nil && !ward.IsUnhosted() {
 			guard = func(prepare, commit func() error) error { return t.in.wardHost.WithSourceCommit(ward, prepare, commit) }
 		}
 		if err := t.adapter.st.CommitEvidenceReview(ctx, record, *t.in.attemptID, sources, instructions, guard); err != nil {

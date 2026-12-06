@@ -29,7 +29,7 @@ func TestWardReadOriginUsesActualRunHost(t *testing.T) {
 		{"forged claim", forgedWardRead{}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := execOffered(t.Context(), []domain.Tool{tc.tool}, "read", `{"path":"file"}`, nil, host)
+			got := execOffered(t.Context(), []domain.Tool{tc.tool}, "read", `{"path":"file"}`, nil, host, host.Tools().Read)
 			if got.WardRead != tc.want {
 				t.Fatalf("ward read origin = %v, want %v", got.WardRead, tc.want)
 			}

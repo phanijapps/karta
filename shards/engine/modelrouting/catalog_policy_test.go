@@ -5,9 +5,9 @@ import (
 	"os"
 	"testing"
 
-	"zbot/zh/config"
+	"zbot/shard/engine/config"
+	"zbot/shard/engine/providers"
 	"zbot/zh/domain"
-	"zbot/zh/providers"
 )
 
 func TestModelProposalPolicy(t *testing.T) {

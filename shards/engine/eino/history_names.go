@@ -1,6 +1,6 @@
 package eino
 
-import "zbot/zh/store"
+import "zbot/shard/engine/store"
 
 // actorToolNames lists the tool rows before seq that an actor itself used,
 // starting from seed. The rows are the ROOT's window: a delegation or

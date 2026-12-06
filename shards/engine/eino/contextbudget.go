@@ -27,7 +27,7 @@ import (
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 
-	"zbot/zh/registry"
+	"zbot/shard/engine/registry"
 )
 
 // RunOptions are the daemon-applied context-budget knobs. The zero value

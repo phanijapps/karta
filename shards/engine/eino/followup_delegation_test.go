@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
 )
 
 // A follow-up that delegates again: the NEW child's first model call

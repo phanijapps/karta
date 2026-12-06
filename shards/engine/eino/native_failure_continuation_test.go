@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
 )
 
 // A child whose native fetch failed (HTTP 403, a fixed non-source result)

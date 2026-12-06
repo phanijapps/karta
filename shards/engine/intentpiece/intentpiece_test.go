@@ -13,8 +13,8 @@ import (
 	"zbot/shard/engine/memtest"
 	"zbot/zh/compose"
 	"zbot/zh/eventbus"
-	"zbot/zh/registry"
-	"zbot/zh/store"
+	"zbot/shard/engine/registry"
+	"zbot/shard/engine/store"
 )
 
 func waitState(t *testing.T, ps *compose.PieceState, want compose.State) {

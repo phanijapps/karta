@@ -6,8 +6,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
 )
 
 func TestLiveWardReadPersistsAndRechecksAcrossContinuation(t *testing.T) {

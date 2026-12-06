@@ -8,8 +8,8 @@ import (
 
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
-	"zbot/zh/store"
 )
 
 const slowSteeringInstruction = "Progress check: Focus on the current goal and remaining acceptance criteria. Reuse completed authorized work, avoid repeating tool calls, and finish with a grounded result that identifies any gaps."

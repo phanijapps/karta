@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
+	"zbot/shard/engine/registry"
 	"zbot/shard/engine/sysprompt"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
 )
 
 // composePrompt assembles persona + ## Context + ## Task Analysis +
@@ -32,16 +32,21 @@ func (w *Wrapper) composePrompt(ctx context.Context, goal, persona string, a dom
 		// The ward recommendation is ACTIONABLE: instruct the root to
 		// call the ward tool as its first structural step. The analysis
 		// stays advisory — the MODEL calls the tool; the middleware
-		// never enters a ward itself.
-		switch a.WardRecommendation.Action {
-		case domain.WardUseExisting:
-			fmt.Fprintf(&b, "\nWard step: call ward_use(name=%q) to host this run in the recommended ward.\n", a.WardRecommendation.WardName)
-		case domain.WardCreateNew:
-			arch := a.WardRecommendation.Archetype
-			if arch == "" {
-				arch = "generic"
+		// never enters a ward itself. With no ward index bound (a
+		// product without wards) the ward tools are not offered, so the
+		// step is omitted — commanding an unoffered tool only earns the
+		// model a not-offered refusal (reviewer P2-11).
+		if w.Wards != nil {
+			switch a.WardRecommendation.Action {
+			case domain.WardUseExisting:
+				fmt.Fprintf(&b, "\nWard step: call ward_use(name=%q) to host this run in the recommended ward.\n", a.WardRecommendation.WardName)
+			case domain.WardCreateNew:
+				arch := a.WardRecommendation.Archetype
+				if arch == "" {
+					arch = "generic"
+				}
+				fmt.Fprintf(&b, "\nWard step: call ward_create(name=%q, archetype=%q) to host this run in a new ward.\n", a.WardRecommendation.WardName, arch)
 			}
-			fmt.Fprintf(&b, "\nWard step: call ward_create(name=%q, archetype=%q) to host this run in a new ward.\n", a.WardRecommendation.WardName, arch)
 		}
 		var skillsSection string
 		if w.ProgressiveSkills {

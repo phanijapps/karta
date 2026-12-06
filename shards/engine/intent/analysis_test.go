@@ -7,8 +7,8 @@ import (
 	"sync"
 	"testing"
 
+	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
 )
 
 // cleanContract is wrapperContract without the phantom skill (one

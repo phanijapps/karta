@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"slices"
 
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
-	"zbot/zh/store"
 )
 
 // Candidate capture is optional until full handoff admission is integrated.

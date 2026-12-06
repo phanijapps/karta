@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
-	"zbot/zh/store"
 )
 
 // A still-pending instruction at the review boundary — accepted but not yet

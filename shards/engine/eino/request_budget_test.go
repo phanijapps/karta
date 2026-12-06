@@ -11,8 +11,8 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	"zbot/shard/engine/compaction"
+	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
 )
 
 type largeSchemaTool struct{ namedTool }

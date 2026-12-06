@@ -17,8 +17,8 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	"zbot/shard/engine/seams"
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
-	"zbot/zh/store"
 )
 
 // hashToken produces a short stable hash for cache keying (never the
@@ -32,19 +32,19 @@ func hashToken(token string) string {
 // execOffered executes one tool call against the step's offered inventory
 // (allowlist + delegate). Unknown or non-offered names are typed errors the
 // model can see — never silent execution outside the inventory.
-func execOffered(ctx context.Context, offered []domain.Tool, name, argsJSON string, native *retrieval.Retrieval, ward domain.WardHost) domain.Result {
+func execOffered(ctx context.Context, offered []domain.Tool, name, argsJSON string, native *retrieval.Retrieval, ward domain.WardHost, wardReads []domain.Tool) domain.Result {
 	for _, t := range offered {
 		if t.Def().Name == name {
 			// A ward read is membership in the host's own read plane —
-			// set membership, not a Go type: the engine may not name the
-			// product's tool structs (rule 6.2).
+			// IDENTITY against the plane the inventory was built from
+			// (in.wardTools, passed in), never by Go type (rule 6.2) and
+			// never by name: a forged tool named "read" must not be
+			// stamped with the ward's identity (ward_read_origin_test).
 			wardRead := false
-			if ward != nil {
-				for _, rt := range ward.Tools().Read {
-					if rt == t {
-						wardRead = true
-						break
-					}
+			for _, rt := range wardReads {
+				if rt == t {
+					wardRead = true
+					break
 				}
 			}
 			var readIdentity *domain.WardSourceIdentity
@@ -89,16 +89,12 @@ func usageOrNull(rm *schema.ResponseMeta, prompt bool) sql.NullInt64 {
 	return sql.NullInt64{Int64: int64(rm.Usage.CompletionTokens), Valid: true}
 }
 
-// emitToolCall records one tool call durably (the row keeps "tool_call"
-// under the call's execution, attributed), publishes it, streams it (a
-// child's call surfaces as a delegation event in the parent's stream),
-// and appends the transcript's tool row.
-// emitToolCall records the transcript's tool row (the AUDIT: the real
-// output, always) and mints the event ID the live frame and the durable
-// timeline row will share. It does NOT publish or write the timeline row:
-// executeTool does both AFTER PostToolUse, with the model-facing text, so a
-// hook-denied result never reaches a subscriber or a replay raw (review
-// P1). localOnly marks a delegation result whose body stays local.
+// emitToolCall records one tool call durably: the AUDIT row (the real
+// output, always) under the call's execution, and — when publish is set —
+// the durable timeline row and the live frame (the model-facing text; a
+// child's call surfaces as a delegation event in the parent's stream).
+// executeTool publishes AFTER PostToolUse so the frame carries the
+// post-hook text; refusals publish at once. Returns the row id.
 func (a *Adapter) emitToolCall(ctx context.Context, events chan domain.TimelineEvent, in runInput, tc schema.ToolCall, content string, localOnly, publish bool) string {
 	row, err := a.st.Append(store.Message{
 		ID: fmt.Sprintf("msg-tool-%d-%d", time.Now().UnixNano(), nextID()), SessionID: in.sessionID,
@@ -154,10 +150,35 @@ func (a *Adapter) offeredTools(ctx context.Context, events chan domain.TimelineE
 	return kept
 }
 
+// liveInventory is the per-call inventory WITH the ward plane it was built
+// from: one build, one plane. The plane is captured on a COPY of in — the
+// middleware's runInput is shared by concurrent tool calls and must never
+// be written to (a -race finding of 05's review fixes).
+func (a *Adapter) liveInventory(ctx context.Context, events chan domain.TimelineEvent, in runInput) (offered, wardReads []domain.Tool) {
+	in.wardTools, in.wardToolsCaptured = wardPlane(in.wardHost), true // on THIS copy; inventory sees the flag and keeps it
+	kept, _, _ := a.inventory(ctx, events, in)
+	return kept, in.wardTools.Read
+}
+
+// wardPlane is the host's tool plane, or empty with no host.
+func wardPlane(host domain.WardHost) domain.WardTools {
+	if host == nil {
+		return domain.WardTools{}
+	}
+	return host.Tools()
+}
+
 // inventory assembles the plane ONCE and splits it: tools kept, and the
 // reserved-prefixed user tools dropped (the ADK driver names the drops on
 // the stream; the legacy loop drops silently).
 func (a *Adapter) inventory(ctx context.Context, events chan domain.TimelineEvent, in runInput) (kept, dropped []domain.Tool, collided []string) {
+	// Capture the ward plane ONCE, on this copy of in: the set offered to
+	// the model and the set execOffered checks membership against must be
+	// the same values, or a product that builds pointer-typed tools per
+	// Tools() call would make every ward read undetected (reviewer P2-10).
+	if !in.wardToolsCaptured {
+		in.wardTools, in.wardToolsCaptured = wardPlane(in.wardHost), true
+	}
 	var offered []domain.Tool // collided (the named return) holds agents whose wire name collides
 	if in.toolAllow != nil && len(in.toolAllow) == 0 {
 		if a.delegationGranted(in) {

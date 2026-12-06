@@ -8,9 +8,9 @@ import (
 
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
+	"zbot/shard/engine/registry"
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
-	"zbot/zh/store"
 )
 
 // historyPolicy remembers only tool names, never result contents. All prior
@@ -300,7 +300,7 @@ func (a *Adapter) admitHistoryBound(ctx context.Context, p *historyPolicy, actor
 			// no host to re-check: admit. A hosted identity with no host
 			// bound now is a typed refusal, never a panic — an empty
 			// "wards" slot is a valid product state.
-			if expected == domain.UnhostedWardSourceIdentity() {
+			if expected.IsUnhosted() {
 				err = admit()
 			} else if p.wardHost == nil {
 				err = fmt.Errorf("ward source history requires a ward host; none is bound")
@@ -353,7 +353,6 @@ func (a *Adapter) admitHistoryBound(ctx context.Context, p *historyPolicy, actor
 			for name := range names {
 				if delegationToolName(name) || name == readDelegationName {
 					if agent.MaxDepth <= actor.depth || a.depthCap <= actor.depth {
-						println("DBG-POLICY actor=", actor.name, "depth=", actor.depth, "exec=", actor.executionID, "tool=", name, "agent.MaxDepth=", agent.MaxDepth, "depthCap=", a.depthCap, "p.agent=", p.agent)
 						return fmt.Errorf("earlier research cannot be reauthorized under the current delegation policy")
 					}
 				} else if agent.Tools != nil && !slices.Contains(agent.Tools, name) {

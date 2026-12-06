@@ -121,11 +121,6 @@ type SessionState interface {
 	DeleteSessionState(ctx context.Context, sessionID string) error
 }
 
-// UnhostedWardSourceIdentity identifies work outside a ward.
-func UnhostedWardSourceIdentity() WardSourceIdentity {
-	return WardSourceIdentity{Token: "unhosted-v1", Policy: "unhosted-v1"}
-}
-
 // Session-state errors. Callers compare with errors.Is.
 var (
 	ErrStateForbidden      = errStr("session state: forbidden")

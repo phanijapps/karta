@@ -3,7 +3,7 @@ package modelrouting
 import (
 	"fmt"
 
-	"zbot/zh/providers"
+	"zbot/shard/engine/providers"
 )
 
 // ModelInputBudget resolves a model's INPUT budget through the single chain

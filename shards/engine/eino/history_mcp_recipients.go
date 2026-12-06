@@ -6,7 +6,7 @@ import (
 	"slices"
 	"zbot/zh/domain"
 
-	"zbot/zh/store"
+	"zbot/shard/engine/store"
 )
 
 // captureChildMCP retains every historical source and conservatively tracks

@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"zbot/shard/engine/providers"
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
 	"zbot/zh/progress"
-	"zbot/zh/providers"
-	"zbot/zh/store"
 )
 
 func reviewFixture(t *testing.T) (*Adapter, runInput, chan domain.TimelineEvent) {

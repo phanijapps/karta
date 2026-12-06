@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
 )
 
 func TestLocalOnlyRejectsCloudAndSkipsCloudAnalysis(t *testing.T) {

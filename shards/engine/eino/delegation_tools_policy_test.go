@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
+	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
 )
 
 func TestDelegationToolAllowlistComposition(t *testing.T) {

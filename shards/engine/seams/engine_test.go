@@ -10,7 +10,7 @@ import (
 	"zbot/shard/engine/seams"
 	"zbot/shard/engine/seams/contracttest"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
+	"zbot/shard/engine/registry"
 )
 
 // fakeEngine is a minimal domain.AgentEngine used to run the conformance

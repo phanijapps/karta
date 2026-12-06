@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"zbot/zh/config"
+	"zbot/shard/engine/config"
+	"zbot/shard/engine/providers"
 	"zbot/zh/domain"
-	"zbot/zh/providers"
 )
 
 // PreferredModelValidator enforces the configured tier preference for an

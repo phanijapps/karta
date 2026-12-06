@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"zbot/shard/engine/compaction"
+	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
 )
 
 func TestCompleteHandoffOverflowStopsWithoutRepeatingChild(t *testing.T) {

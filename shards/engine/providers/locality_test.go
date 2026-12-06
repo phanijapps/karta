@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"testing"
-	"zbot/zh/config"
+	"zbot/shard/engine/config"
 )
 
 func TestProviderLocalityPersistsAndURLChangeClearsIt(t *testing.T) {

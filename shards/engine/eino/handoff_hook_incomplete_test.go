@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"zbot/shard/engine/hooks"
+	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
 )
 
 // A hook that reviewed the child response has not yet reviewed its source

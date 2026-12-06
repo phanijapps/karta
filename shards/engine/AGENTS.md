@@ -3,8 +3,14 @@
 The agent-engine shard: everything that turns a goal into a bounded,
 observable run — the Eino adapter (the ONLY code that imports eino,
 constitution: engine isolation), intent analysis and recovery, synthesis,
-hooks, compaction, model routing, the resource index, and the system
-prompt. Its own Go module (`zbot/shard/engine`), standalone (`GOWORK=off`).
+hooks, compaction, model routing, the resource index, the system prompt —
+AND the kernel it dragged in (`store`, `registry`, `providers`, `config`,
+`noclobber`), which live here rather than in zh because they need
+third-party imports (fsnotify, go-keyring, x/sys, yaml.v3, uuid, modernc
+sqlite) and zh is stdlib-only by constitution (04's precedent, applied by
+05 after a reviewer P1). The product imports them through this shard
+(rule 6.3 permits it). Its own Go module (`zbot/shard/engine`),
+standalone (`CGO_ENABLED=1 GOWORK=off`).
 
 ## Boundary (rule 6.2, enforced)
 
@@ -20,15 +26,38 @@ What that forces, in practice:
   tools it defines) and treats everything else as opaque.
 - **Memory comes in through `domain.MemoryStore`.** Intent/recovery/index
   hold the contract; the memory shard implements it.
-- **Wards come in through `domain.WardHost`.** The product owns the vault;
-  the engine runs hosted sessions against the host's contract
-  (`Active`, `Reenter`, `SourceIdentity`, the `With*` guards, `Tools`,
-  `ActiveSection`). The "wards" slot is OPTIONAL: with no
-  `WardProvider` bound, a goal run completes and no ward tools are
-  offered (`TestAnyCombinationWards`).
+- **Wards come in through `domain.WardHost`, asked by NAME.** The product
+  owns the vault; the engine never computes a vault path
+  (`LocalOnlyWard(name)` / `LocalOnlyTemplate(arch)` /
+  `OrchestratorModel(name)`), never names the product's tool types, and
+  reads only `WardView{Name}`. A ward read is recognised by IDENTITY
+  against the plane captured once per inventory build (`runInput.wardTools`)
+  — never by name, so a forged tool called "read" is not stamped with the
+  ward's identity (`ward_read_origin_test`). The "wards" slot is OPTIONAL:
+  with no `WardProvider` bound, a goal run completes, no ward tool is
+  offered, the intent prompt omits its ward step, the exported guards
+  (`WithWardSourceIdentity`/`Commit`) behave like the product host's nil
+  branch, and an unhosted source history re-authorizes without a host
+  (`TestAnyCombinationWards`, `TestPromptOmitsWardStepWithoutWardIndex`,
+  `TestWardGuardsWithoutHost`, `TestUnhostedHistorySurvivesProviderUnbinding`).
 - **Provenance is the store's.** A native fetch or ward read records its
   source identity (`WardSourceIdentity`) — the UNHOSTED identity when no
-  ward is bound — and `zh/store` validates the shape.
+  ward is bound — and `store` (this shard) validates the shape.
+  `WardSourceIdentity.IsUnhosted()` is epoch-insensitive, like the store's
+  own classifier: the store does not persist Epoch.
+
+**Harness entry points (deadcode allowlist, by name).** These exported
+names have no caller in the new tree YET — the rebuilt composition root
+(`backend/zh/cmd/zhd`, still on the donor) calls them on the donor today
+and will call them here once re-pointed. Same class as the memory shard's
+four (04). A name nothing calls and no root will call is deleted, not
+listed (05 deleted `CompactTrigger` that way):
+`modelrouting.BindRoutingModel`, `modelrouting.ResolvedCloudModel`,
+`modelrouting.RestoreCatalog` (and through it `providers.Catalog.LoadEntry`,
+`Catalog.OnSet`), `modelrouting.NewMemoryGuard`, `modelrouting.NewWardGuard`,
+`modelrouting.WardOrchestratorModel`, `resourceindex.Indexer.KnownMCP`,
+`providers.IsUnknown` (the server). Plus three `.Def` methods that satisfy
+`domain.Tool` by delegation — deadcode cannot see dispatch.
 
 ## Layout
 
@@ -36,8 +65,10 @@ What that forces, in practice:
 |---|---|
 | `eino` | the adapter: ADK + legacy loops, tool seam (PreToolUse → call → row → PostToolUse), approved-projection persistence, delegation + handoff, history policy and re-authorization, ward bridge |
 | `intent`, `synthesis`, `hooks`, `compaction`, `sysprompt` | the engine's own capabilities |
-| `modelrouting` | cloud/local/ward policy over `zh/providers` + `zh/registry` |
+| `modelrouting` | cloud/local/ward policy over `providers` + `registry` |
 | `resourceindex` | mirrors skills/agents/MCP into the memory store for recall |
+| `store` | SQLite: sessions, messages, events, approved-source provenance — the Timeline Tree's spine (the largest kernel package; every approved-projection path names it) |
+| `registry`, `providers`, `config`, `noclobber` | the config registry (fsnotify + yaml), the provider store + keyring, the seed prompts/config schema, no-clobber file writes (x/sys) |
 | `retrieval` | `karta_fetch_url`: bounded GET + per-session `SourceIndex` |
 | `enginepiece`, `intentpiece`, `recoverypiece` | `zh/compose` pieces that mount the above |
 | `seams` | cross-piece contract tests + the `contracttest` suite |
@@ -47,3 +78,5 @@ What that forces, in practice:
 
 `cd shards/engine && CGO_ENABLED=1 GOWORK=off go vet ./... && go test -race -count=1 ./...`
 (cgo: the Eino JSON library). The full `-race` suite is ~3.5 minutes.
+`boundary_test.go` (package `engine_test`) walks the full `-test` closure
+standalone — the same check as the gate, inside `task test:shards`.

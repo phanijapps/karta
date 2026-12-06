@@ -8,9 +8,9 @@ import (
 	"sync"
 	"time"
 
+	"zbot/shard/engine/registry"
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
-	"zbot/zh/store"
 )
 
 // goalPlanController owns one execution's plan and serializes transitions.

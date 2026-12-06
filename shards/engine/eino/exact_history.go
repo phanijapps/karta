@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	"github.com/cloudwego/eino/schema"
-	"zbot/zh/store"
+	"zbot/shard/engine/store"
 )
 
 const exactHistoryMaxBytes = 32 * 1024 * 1024

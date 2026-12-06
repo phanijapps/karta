@@ -7,9 +7,9 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"zbot/shard/engine/providers"
+	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
-	"zbot/zh/providers"
-	"zbot/zh/registry"
 )
 
 type unavailableChildProvider struct {

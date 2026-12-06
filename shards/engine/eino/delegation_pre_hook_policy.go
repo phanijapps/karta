@@ -7,8 +7,8 @@ import (
 	"unicode/utf8"
 
 	"zbot/shard/engine/hooks"
+	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
 )
 
 // trackGenericChildResult retains a negative policy dependency, including

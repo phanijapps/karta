@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
-	"zbot/zh/store"
+	"zbot/shard/engine/store"
 
 	"testing"
 	"zbot/shard/engine/intent"

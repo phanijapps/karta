@@ -5,9 +5,9 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"zbot/shard/engine/registry"
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
-	"zbot/zh/store"
 )
 
 func TestNestedHandoffDeliversApprovedWriteupsAndSources(t *testing.T) {

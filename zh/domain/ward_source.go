@@ -13,6 +13,23 @@ type WardSourceIdentity struct {
 	Epoch               uint64
 }
 
+// IsUnhosted reports an identity minted outside any ward. Epoch is
+// deliberately ignored: a live host stamps its epoch on unhosted
+// identities too (a fetch after a ward was left), and the store's own
+// classifier ignores it — comparing the whole struct would refuse a
+// legitimate unhosted history once that epoch is non-zero (reviewer P1-2).
+func (id WardSourceIdentity) IsUnhosted() bool {
+	return id.Ward == "" && id.Token == unhostedToken && id.Policy == unhostedPolicy
+}
+
+const unhostedToken, unhostedPolicy = "unhosted-v1", "unhosted-v1"
+
+// UnhostedWardSourceIdentity is the identity of a source read with no
+// ward bound.
+func UnhostedWardSourceIdentity() WardSourceIdentity {
+	return WardSourceIdentity{Token: unhostedToken, Policy: unhostedPolicy}
+}
+
 // WardRecommendation is the ward part of the contract. The name must
 // be a reusable domain category (never task-specific), and
 // use_existing must name a ward from the vault index EXACTLY.

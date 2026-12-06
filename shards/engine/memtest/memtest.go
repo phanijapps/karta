@@ -52,15 +52,32 @@ func (s *Store) Remember(_ context.Context, obs []domain.Observation, host domai
 }
 
 // Recall answers keyword matches, active-only unless asked otherwise.
+// Recall mirrors the store's search: active-only unless asked otherwise,
+// filtered by subject / kinds / tags, and an EMPTY query matches nothing
+// (the real store's behaviour — the fake used to return everything, which
+// let the resource indexer's kind filtering go untested; reviewer P2-12).
 func (s *Store) Recall(_ context.Context, req domain.RecallRequest, _ domain.AlayaHostContext) (domain.Page[domain.RecallHit], error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var hits []domain.RecallHit
+	if req.Query == "" {
+		return domain.Page[domain.RecallHit]{Items: hits}, nil
+	}
+	q := strings.ToLower(req.Query)
 	for _, r := range s.recs {
 		if !req.IncludeSuperseded && r.Status != domain.MemoryStatusActive {
 			continue
 		}
-		if req.Query == "" || strings.Contains(strings.ToLower(r.Content), strings.ToLower(req.Query)) {
+		if req.Subject != "" && r.Subject != req.Subject {
+			continue
+		}
+		if len(req.Kinds) > 0 && !slices.Contains(req.Kinds, r.Kind) {
+			continue
+		}
+		if !tagSubset(req.Tags, r.Tags) {
+			continue
+		}
+		if strings.Contains(strings.ToLower(r.Content), q) {
 			hits = append(hits, domain.RecallHit{Record: r, Score: 1, Lanes: []domain.RecallLane{domain.LaneKeyword}})
 			if req.Limit > 0 && len(hits) >= req.Limit {
 				break
@@ -132,6 +149,12 @@ func (s *Store) History(_ context.Context, req domain.HistoryRequest) (domain.Pa
 			continue
 		}
 		if len(req.Tags) > 0 && !tagSubset(req.Tags, r.Tags) {
+			continue
+		}
+		if req.Since != nil && r.CreatedAt.Before(*req.Since) {
+			continue
+		}
+		if req.Until != nil && r.CreatedAt.After(*req.Until) {
 			continue
 		}
 		recs = append(recs, r)

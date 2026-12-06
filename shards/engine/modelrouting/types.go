@@ -3,7 +3,7 @@ package modelrouting
 import (
 	"context"
 
-	"zbot/zh/providers"
+	"zbot/shard/engine/providers"
 )
 
 // Admission is the engine's per-call locality barrier: snapshot policy

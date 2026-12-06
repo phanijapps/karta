@@ -7,9 +7,9 @@ import (
 
 	"github.com/cloudwego/eino/schema"
 	"zbot/shard/engine/hooks"
+	"zbot/shard/engine/registry"
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
-	"zbot/zh/store"
 )
 
 func (p *historyPolicy) addOriginNames(actor historyActor, names map[string]struct{}) {

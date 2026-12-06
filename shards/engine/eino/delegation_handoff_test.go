@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"zbot/shard/engine/registry"
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
-	"zbot/zh/store"
 )
 
 func TestDelegationHandoffTrustAndReplay(t *testing.T) {

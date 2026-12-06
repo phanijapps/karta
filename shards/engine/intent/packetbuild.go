@@ -8,7 +8,7 @@ import (
 	"context"
 	"strings"
 
-	"zbot/zh/registry"
+	"zbot/shard/engine/registry"
 )
 
 // buildPacket assembles the analyzer's context packet: the FULL host

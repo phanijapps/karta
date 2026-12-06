@@ -28,10 +28,10 @@ import (
 	"zbot/zh/domain"
 
 	einoengine "zbot/shard/engine/eino"
+	"zbot/shard/engine/registry"
+	"zbot/shard/engine/store"
 	"zbot/zh/compose"
 	"zbot/zh/eventbus"
-	"zbot/zh/registry"
-	"zbot/zh/store"
 )
 
 // Engine is the piece.

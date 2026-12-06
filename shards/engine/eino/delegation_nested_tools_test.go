@@ -3,8 +3,8 @@ package eino
 import (
 	"testing"
 
+	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
 )
 
 func TestNestedDelegateCannotRegainExcludedMCPTool(t *testing.T) {

@@ -23,9 +23,9 @@ import (
 
 	"github.com/cloudwego/eino/schema"
 
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
 	"zbot/zh/progress"
-	"zbot/zh/store"
 )
 
 const synthesisRecoveryInstruction = "Independent evidence assessment was recorded as sufficient but unverified. Stop exploring and synthesize with citations and uncertainty."

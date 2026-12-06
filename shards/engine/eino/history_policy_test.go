@@ -11,10 +11,10 @@ import (
 
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
+	"zbot/shard/engine/registry"
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
 	"zbot/zh/progress"
-	"zbot/zh/registry"
-	"zbot/zh/store"
 )
 
 type historyHookGen struct {

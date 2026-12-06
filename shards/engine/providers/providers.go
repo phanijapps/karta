@@ -14,7 +14,7 @@ import (
 	"errors"
 	"fmt"
 
-	"zbot/zh/config"
+	"zbot/shard/engine/config"
 )
 
 // ErrUnknownProvider reports a name that is not present in the configured

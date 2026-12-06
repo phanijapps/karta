@@ -8,11 +8,11 @@ import (
 
 	"github.com/cloudwego/eino/schema"
 
+	"zbot/shard/engine/providers"
+	"zbot/shard/engine/registry"
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
 	"zbot/zh/eventbus"
-	"zbot/zh/providers"
-	"zbot/zh/registry"
-	"zbot/zh/store"
 )
 
 type denyBuiltinBeforeCall struct{}

@@ -18,10 +18,10 @@ cd "$REPO_ROOT/backend"
 # ─── baselines (2026-12-05, after slice 1b) — only ever lower these ────────
 B_DEADCODE=8      # unreachable funcs (deadcode -test ./...), excluding allowlisted test doubles
 B_OVERBUDGET=4    # non-test, non-generated files > 500 LOC
-B_NOLINT=110      # nolint directives — each is a suppressed warning
+B_NOLINT=209      # nolint directives — each is a suppressed warning. 110 → 209 on 2026-12-05: the ratchet began measuring zh + shards (donor-verbatim directives in the copied engine), not because debt grew
 B_MARKERS=0       # TODO|FIXME|HACK in non-test Go
 B_DEPRECATED=0    # 'Deprecated:' markers — none today; tracked, not banned
-B_PANICS=6        # panic( outside main/test/generated
+B_PANICS=11       # panic( outside main/test/generated. 6 → 11 on 2026-12-05: the ratchet began measuring zh + shards — 5 invariant guards (embedded asset missing ×3, crypto/rand unavailable, Must-style duplicate tool name)
 B_RAWANY=3        # named `any` fields in zh/shards: a JSON-schema object + 2 deliberate YAML sinks (providers/chat.go, registry/skills.go)
 B_LINT=50         # golangci-lint (backend config) over zh + every shard: 02/04's exported-comment debt, entered with 05 when the lint was first run there — only ever lower
 
@@ -35,17 +35,36 @@ regress() { # name actual baseline
 }
 
 exclude='-e third_party -e node_modules -e /cmd/ -e _test.go -e gen.go'
-gofiles() { find . -name '*.go' ! -path '*/third_party/*' ! -path '*/node_modules/*' ! -name 'gen.go' "${@}"; }
+# EVERY row measures the donor AND the rebuilt tree (zh + shards). The
+# rebuilt tree sits beside backend/, so `find .` from here never saw it:
+# five of eight rows were donor-only (05's finding, reviewer P2-7).
+gofiles() { find . "$REPO_ROOT/zh" "$REPO_ROOT/shards" -name '*.go' ! -path '*/third_party/*' ! -path '*/node_modules/*' ! -name 'gen.go' "${@}" 2>/dev/null; }
 # The REBUILT tree (zh + shards) sits BESIDE backend/, so `find .` from here
 # never saw it — the LOC budget was measured on the donor alone (05's
 # finding: zh/domain had an 865-line file and the gate said over_budget 0).
-newtree_gofiles() { find "$REPO_ROOT/zh" "$REPO_ROOT/shards" -name '*.go' ! -path '*/third_party/*' ! -name 'gen.go' "${@}" 2>/dev/null; }
+newtree_gofiles() { gofiles "${@}"; } # kept for the over_budget loop's clarity
 
 # ── dead code: whole-program reachability from mains AND tests ───────────
 # deadcode finds exported symbols nothing calls — the bloat `unused` cannot
 # see. Allowlist: test-double methods that satisfy an interface on purpose.
 dead_raw=$(go run golang.org/x/tools/cmd/deadcode@latest -test ./... 2>/dev/null \
   | grep -E '^[a-z].*\.go:[0-9]+:[0-9]+: unreachable (func|method)' || true)
+# The rebuilt tree, measured from the WORKSPACE root so every caller in
+# every module is reachable (inside one module, zh alone reports 72 false
+# hits — all called by shards or the composition root).
+# The rebuilt tree ONLY (the zhd root is a caller, not a subject: filter
+# the output to ^zh/ and ^shards/ or the donor's own dead code leaks in).
+# Allowlisted by NAME — harness entry points the rebuilt composition
+# root (backend/zh/cmd/zhd, still on the donor) will call once it is
+# re-pointed at the shards, and the three .Def methods that satisfy
+# domain.Tool by delegation (deadcode cannot see interface dispatch).
+# Same class as 04's four memory-shard names; recorded in each shard's
+# AGENTS.md. A name here is a promise the next change keeps.
+newtree_allow='shards/engine/modelrouting/catalog_policy\.go:[0-9]+:[0-9]+: unreachable func: (BindRoutingModel|ResolvedCloudModel|RestoreCatalog)$|shards/engine/modelrouting/localpolicy\.go:[0-9]+:[0-9]+: unreachable func: (NewMemoryGuard|NewWardGuard|WardOrchestratorModel|memoryGuard\.Def|wardGuard\.Def)$|shards/engine/resourceindex/resourceindex\.go:[0-9]+:[0-9]+: unreachable func: Indexer\.KnownMCP$|shards/engine/eino/contextbudget\.go:[0-9]+:[0-9]+: unreachable func: readFileTool\.Def$|shards/engine/providers/[a-z]+\.go:[0-9]+:[0-9]+: unreachable func: (Catalog\.LoadEntry|Catalog\.OnSet|IsUnknown)$|shards/memory/alaya/open\.go:[0-9]+:[0-9]+: unreachable func: (LegacyDirNames|SetExtensionDir)$|shards/memory/distiller/distiller\.go:[0-9]+:[0-9]+: unreachable func: (Distiller\.Run|IdleThreshold)$'
+dead_newtree=$(cd "$REPO_ROOT" && CGO_ENABLED=1 go run golang.org/x/tools/cmd/deadcode@latest -test zbot/zh/... zbot/shard/... ./backend/zh/cmd/zhd/ 2>/dev/null \
+  | grep -E '^(zh|shards)/[^ ]*\.go:[0-9]+:[0-9]+: unreachable (func|method)' \
+  | grep -vE "$newtree_allow" || true)
+dead_raw="$(printf '%s\n%s\n' "$dead_raw" "$dead_newtree")"
 dead_total=$(printf '%s\n' "$dead_raw" | grep -c . || true)
 dead_allowed=$(printf '%s\n' "$dead_raw" | grep -cE '_test\.go:.*(fake|stub|spy|double)[A-Za-z]*\.' || true)
 regress deadcode $((dead_total - dead_allowed)) $B_DEADCODE
@@ -65,11 +84,11 @@ done < <(gofiles -not -name '*_test.go'; newtree_gofiles -not -name '*_test.go')
 regress over_budget $over $B_OVERBUDGET
 
 # ── suppressed warnings ───────────────────────────────────────────────────
-nolint=$(grep -rn 'nolint' --include='*.go' . 2>/dev/null | grep -v third_party | grep -c . || true)
+nolint=$(grep -rn 'nolint' --include='*.go' . "$REPO_ROOT/zh" "$REPO_ROOT/shards" 2>/dev/null | grep -v third_party | grep -c . || true)
 regress nolint $nolint $B_NOLINT
 
 # ── debt markers (may not grow; today zero) ───────────────────────────────
-markers=$(grep -rnE '\b(TODO|FIXME|HACK)\b' --include='*.go' . 2>/dev/null | grep -v third_party | grep -v _test.go | grep -c . || true)
+markers=$(grep -rnE '\b(TODO|FIXME|HACK)\b' --include='*.go' . "$REPO_ROOT/zh" "$REPO_ROOT/shards" 2>/dev/null | grep -v third_party | grep -v _test.go | grep -c . || true)
 regress markers $markers $B_MARKERS
 
 deprecated=$(grep -rni 'Deprecated:' --include='*.go' . 2>/dev/null | grep -v third_party | grep -v _test.go | grep -c . || true)
@@ -83,7 +102,7 @@ regress panics $panics $B_PANICS
 # ── type-erased seams: a NAMED field or parameter of type `any` in zh/ or a
 # shard (the `Deps.Raw any` + type-assert smell). printf-style `...any`
 # variadics and json.Unmarshal targets are idiomatic and excluded.
-rawany=$(grep -rnE '^\s+[A-Z][A-Za-z]*\s+(\*?any|any)\s*(`|$)|^\s+[a-z][A-Za-z]*\s+any[,)]' --include='*.go' zh shards 2>/dev/null \
+rawany=$(grep -rnE '^\s+[A-Z][A-Za-z]*\s+(\*?any|any)\s*(`|$)|^\s+[a-z][A-Za-z]*\s+any[,)]' --include='*.go' "$REPO_ROOT/zh" "$REPO_ROOT/shards" 2>/dev/null \
   | grep -v _test.go | grep -vE '\.\.\.any|, args \.\.\.any|v any\)' | grep -c . || true)
 regress raw_any $rawany $B_RAWANY
 
@@ -107,11 +126,10 @@ for moddir in "${mods[@]}"; do
   cfg="$REPO_ROOT/backend/.golangci.yml"
   out=$(cd "$REPO_ROOT/$mod" && CGO_ENABLED=1 GOWORK=off golangci-lint run --config "$cfg" ./... 2>&1) || true
   n=$(printf '%s\n' "$out" | grep -cE '\.go:[0-9]+:[0-9]+: ' || true) # grep -c exits 1 on zero: not an error here
-  # golangci-lint exits 1 on findings, 0 on clean, 2+ on a broken run
-  # (bad config, build failure). A broken run must fail the gate, not
-  # count as zero — the failure mode this gate exists to prevent.
-  st=$?
-  if [[ "$n" == 0 ]] && printf '%s\n' "$out" | grep -qiE 'level=error|panic:|cannot|failed to|no go files|open .*: no such'; then
+  # A linter that did not RUN (bad config, build failure) must fail the
+  # gate, not count as zero. golangci-lint prints "0 issues." on a clean
+  # run; anything else with zero finding-formatted lines is a broken run.
+  if [[ "$n" == 0 ]] && ! printf '%s\n' "$out" | grep -qE '^0 issues\.|no issues'; then
     echo "GATE FAIL: lint over $mod did not run: $(printf '%s\n' "$out" | grep -iE 'level=error|panic:|cannot|failed to|no go files' | head -1)" >&2
     fail=1
   fi

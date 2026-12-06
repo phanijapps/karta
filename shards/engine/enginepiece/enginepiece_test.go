@@ -8,13 +8,13 @@ import (
 	"time"
 	"zbot/zh/domain"
 
+	"zbot/shard/engine/config"
 	einoengine "zbot/shard/engine/eino"
+	"zbot/shard/engine/providers"
+	"zbot/shard/engine/registry"
+	"zbot/shard/engine/store"
 	"zbot/zh/compose"
-	"zbot/zh/config"
 	"zbot/zh/eventbus"
-	"zbot/zh/providers"
-	"zbot/zh/registry"
-	"zbot/zh/store"
 )
 
 // deps builds real dependencies. Nothing here dials a model: constructing

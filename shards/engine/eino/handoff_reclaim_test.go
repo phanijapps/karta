@@ -7,8 +7,8 @@ import (
 	"github.com/cloudwego/eino/adk"
 	"github.com/cloudwego/eino/schema"
 	"zbot/shard/engine/compaction"
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
-	"zbot/zh/store"
 )
 
 func TestReclaimDoesNotSummarizeSelectedHandoff(t *testing.T) {

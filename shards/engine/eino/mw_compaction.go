@@ -9,8 +9,8 @@ import (
 	"github.com/cloudwego/eino/schema"
 	"sync"
 
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
-	"zbot/zh/store"
 )
 
 // SetCompactorFactory wires the in-run compaction policy.

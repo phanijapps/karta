@@ -4,8 +4,8 @@ import (
 	"sync/atomic"
 	"zbot/shard/engine/retrieval"
 
+	"zbot/shard/engine/providers"
 	"zbot/zh/domain"
-	"zbot/zh/providers"
 )
 
 // runInput is one run's wiring: session identity, resolved model +
@@ -63,6 +63,8 @@ type runInput struct {
 	// off. Root runs get the ward tools; children get the file tools +
 	// the Active Ward packet on their prompt (read + declared roles).
 	wardHost                  domain.WardHost
+	wardTools                 domain.WardTools // the host's plane, captured ONCE per inventory build (see liveInventory)
+	wardToolsCaptured         bool             // true once wardTools holds this build's plane
 	plan                      *goalPlanController
 	progress                  *goalProgressController
 	reviewOriginalIntentOwner bool

@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"testing"
 
+	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
 )
 
 func TestDelegationRequiredToolOutcomes(t *testing.T) {

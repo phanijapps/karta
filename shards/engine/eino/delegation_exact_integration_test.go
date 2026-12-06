@@ -10,9 +10,9 @@ import (
 	"testing"
 
 	"zbot/shard/engine/hooks"
+	"zbot/shard/engine/registry"
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
-	"zbot/zh/store"
 )
 
 func TestNestedHandoffRechecksParentChain(t *testing.T) {

@@ -13,8 +13,8 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	"zbot/shard/engine/hooks"
+	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
 )
 
 type enableSiblingHook struct {

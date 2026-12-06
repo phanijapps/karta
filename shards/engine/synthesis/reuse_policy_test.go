@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"zbot/zh/domain"
-	"zbot/zh/registry"
-	"zbot/zh/store"
+	"zbot/shard/engine/registry"
+	"zbot/shard/engine/store"
 )
 
 func TestSynthesisReuseRespectsCurrentHooksAndAgentDenies(t *testing.T) {

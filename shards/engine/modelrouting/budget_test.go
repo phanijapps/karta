@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"zbot/zh/config"
-	"zbot/zh/providers"
+	"zbot/shard/engine/config"
+	"zbot/shard/engine/providers"
 )
 
 func newBudget(t *testing.T, catalog *providers.Catalog, entries map[string]providers.LimitEntry) func(string, string) (int, error) {

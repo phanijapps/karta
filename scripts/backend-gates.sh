@@ -342,9 +342,19 @@ fi
 #   - go list failing is a FAILURE, never an empty pass. A broken module
 #     must not sail through because the grep saw no output.
 ENFORCED_SHARDS="${ENFORCED_SHARDS:-tools memory engine}"
+# Fail CLOSED: a listed shard whose directory is missing is a failure, not a
+# skip (a renamed/typo'd shard would otherwise enforce nothing silently),
+# and enforcing zero shards is a failure — the same rule the lint ratchet
+# follows (reviewer P1-6).
+enforced=0
 for name in $ENFORCED_SHARDS; do
   dir="$REPO_ROOT/shards/$name"
-  [[ -d "$dir" ]] || continue
+  if [[ ! -d "$dir" ]]; then
+    fail=1
+    echo "GATE FAIL: rule 6.2: enforced shard shards/$name does not exist (fix ENFORCED_SHARDS or restore the shard)" >&2
+    continue
+  fi
+  enforced=$((enforced+1))
   # go vet, not go build: vet LOADS _test.go, type-checks them, and
   # verifies go.sum for test deps too. A _test.go importing another
   # shard passes `go build` and fails here — the hole a build-only
@@ -366,6 +376,10 @@ for name in $ENFORCED_SHARDS; do
            | grep -vE "^zbot/zh(/|\.|$)|^zbot/shard/$name(/|\.|_test|\[|$)" | sort -u)
 done
 
+if (( enforced == 0 )); then
+  fail=1
+  echo "GATE FAIL: rule 6.2: ENFORCED_SHARDS listed nothing — the boundary gate measured zero shards" >&2
+fi
 if (( fail )); then
   echo "backend gates: FAILED" >&2
   exit 1

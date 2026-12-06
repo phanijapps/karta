@@ -9,7 +9,7 @@ import (
 	"os"
 
 	"path/filepath"
-	"zbot/zh/noclobber"
+	"zbot/shard/engine/noclobber"
 )
 
 // seedFS embeds the example roster (the same go:embed pattern as the

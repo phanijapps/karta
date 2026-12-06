@@ -7,8 +7,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
 )
 
 // A finished research session is meant to be followed up. A child's fetch

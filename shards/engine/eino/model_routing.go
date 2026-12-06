@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	"zbot/shard/engine/providers"
 	"zbot/zh/domain"
-	"zbot/zh/providers"
 )
 
 func (a *Adapter) resolveRunProvider(ctx context.Context, in runInput) (providers.Provider, string, error) {

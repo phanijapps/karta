@@ -6,7 +6,7 @@ import (
 
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
-	"zbot/zh/providers"
+	"zbot/shard/engine/providers"
 )
 
 // RestrictedModelAdmission binds and rechecks a permitted model for one call.

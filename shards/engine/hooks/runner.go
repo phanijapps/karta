@@ -19,7 +19,7 @@ import (
 	"time"
 
 	"zbot/zh/domain"
-	"zbot/zh/registry"
+	"zbot/shard/engine/registry"
 )
 
 // Defaults and bounds.

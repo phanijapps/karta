@@ -9,9 +9,9 @@ import (
 
 	"github.com/cloudwego/eino/schema"
 
-	"zbot/zh/config"
+	"zbot/shard/engine/config"
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
-	"zbot/zh/store"
 )
 
 const readDelegationName = "karta_read_delegation"

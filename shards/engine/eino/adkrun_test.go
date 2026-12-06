@@ -22,10 +22,10 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	"zbot/shard/engine/compaction"
+	"zbot/shard/engine/providers"
+	"zbot/shard/engine/registry"
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
-	"zbot/zh/providers"
-	"zbot/zh/registry"
-	"zbot/zh/store"
 )
 
 // scriptedGen is a routingGenerator that records every call's messages.

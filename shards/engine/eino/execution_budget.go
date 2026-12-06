@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	"zbot/shard/engine/providers"
 	"zbot/zh/domain"
-	"zbot/zh/providers"
 )
 
 // rootRunContext preserves the engine's detached caller lifetime while

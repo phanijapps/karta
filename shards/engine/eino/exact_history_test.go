@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"zbot/shard/engine/store"
 	"zbot/zh/domain"
-	"zbot/zh/store"
 )
 
 func TestExactRootWindowRebuildsHistoryBeforeLossyMarker(t *testing.T) {

@@ -5,8 +5,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"zbot/shard/engine/providers"
 	"zbot/zh/domain"
-	"zbot/zh/providers"
 )
 
 func TestLocalOnlyMemoryWritesCannotReachAnotherSession(t *testing.T) {

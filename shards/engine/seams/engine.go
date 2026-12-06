@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"zbot/zh/domain"
-	"zbot/zh/registry"
+	"zbot/shard/engine/registry"
 )
 
 // AgentDef is a resolved agent definition for one run.

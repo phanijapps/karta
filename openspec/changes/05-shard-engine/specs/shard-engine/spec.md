@@ -18,17 +18,32 @@ reach it only as slots.
 - **WHEN** `go list -deps ./shards/engine/...` is inspected
 - **THEN** every `zbot/` path is under `zbot/zh/` or `zbot/shard/engine/`
 
-### Requirement: Cross-shard needs are slots
+### Requirement: Cross-shard needs are values behind contracts, never imports
 
-The engine piece SHALL declare `Needs` on the `"tools"` and `"memory"`
-slots and read them through the committed view. It SHALL NOT import the
-tools or memory shard.
+The engine piece SHALL take its tool plane as a `domain.Provider` value
+(`Deps.Tools`) and SHALL NOT import the tools or memory shard. It SHALL
+compose whatever provider it is handed, including an empty one.
 
-#### Scenario: The engine activates only when tools and memory are live
+> *Amended 2026-12-05 (reviewer P1-5).* The original text required `Needs`
+> on the `"tools"` and `"memory"` slots. Two corrections, both from the
+> donor's record: (a) the engine takes the provider as a **value by design**
+> — the root resolves the engine's ~13 ordered setters and the engine must
+> be fully built before anything reads it (`enginepiece/AGENTS.md`, "Why a
+> Configure callback"); (b) **memory is not the engine's need at all** — the
+> adapter never consumes a `MemoryStore`; the intent/recovery/index pieces
+> hold that contract, and 04 made the memory piece a root provider whose
+> tool provider implements `domain.Provider` directly. The "any
+> combination" guarantee the slot was meant to buy is met at the adapter
+> and proven by `TestEngineComposesAnEmptyProvider` (eino) — a goal run
+> with an empty provider completes and no tool is offered or called
+> (plant-falsified). Moving the piece to a real `Needs` remains open as a
+> follow-up if the composition root wants engine dormancy.
 
-- **WHEN** the engine piece is mounted before the tools shard
-- **THEN** it stays dormant until tools is provided, then activates and
-  offers the tools it read through the slot
+#### Scenario: The engine composes an empty tool plane
+
+- **WHEN** the engine is built with a `domain.Provider` that offers no tools
+- **THEN** a goal run completes, and a hallucinated tool call is refused as
+  not offered rather than executed
 
 ### Requirement: Wards are a slot the product may leave unbound
 

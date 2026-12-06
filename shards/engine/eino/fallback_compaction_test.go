@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
+	"zbot/shard/engine/providers"
 	"zbot/zh/domain"
-	"zbot/zh/providers"
 )
 
 type countingFallbackCompactor struct{ calls int }

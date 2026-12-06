@@ -25,11 +25,10 @@ func (t wardUseTool) Exec(ctx context.Context, args string) domain.Result {
 	if err := json.Unmarshal([]byte(args), &in); err != nil || in.Name == "" {
 		return domain.Result{Err: fmt.Errorf("ward_use: name required")}
 	}
-	view, err := t.h.Reenter(ctx, in.Name)
-	if err != nil {
+	if _, err := t.h.Reenter(ctx, in.Name); err != nil {
 		return domain.Result{Err: err}
 	}
-	return domain.Result{Output: "ACTIVE WARD: " + view.Name + " (digest " + view.Digest + ")"}
+	return domain.Result{Output: t.h.activeLine()}
 }
 
 // wardFileTool is the reference file plane: "write" materialises the
@@ -91,30 +90,6 @@ func resolveWardPath(dir, rel string) (string, error) {
 	return abs, nil
 }
 
-// readWardFile reads a ward-relative file; absent or unreadable is empty
-// (the product's readFileIfExists posture — an optional file is optional).
-func readWardFile(dir, name string) string {
-	b, err := os.ReadFile(filepath.Join(dir, name))
-	if err != nil {
-		return ""
-	}
-	return string(b)
-}
-
-// zbotConfigStarter is the product's seeded ward config (the text the
-// real Bootstrap writes), so a test that touches last_used finds the key.
-const zbotConfigStarter = `# Ward identity + state. USER-OWNED: Karta touches only last_used
-# (on ward entry); everything else is yours.
-name: ""            # defaults to the ward directory name
-description: ""     # one line: what this ward is for
-last_used: ""       # RFC3339, touched by Karta on ward entry
-agents: []          # ward-scoped agent seeds (future surface)
-skills: []          # ward-scoped skill seeds (future surface)
-provider: ""        # orchestrator override ("zai"); empty = inherit
-model: ""           # orchestrator override ("glm-5.3"); empty = inherit
-local_only: false   # require local models for analysis, workers and compaction
-`
-
 // wardShellTool runs a command INSIDE the active ward, like the product:
 // bash -c with the ward as cwd, a bounded timeout, and Failed set when the
 // command exits non-zero (the engine's evidence policy reads that).
@@ -169,9 +144,18 @@ func (t wardCreateTool) Exec(ctx context.Context, args string) domain.Result {
 	if err := json.Unmarshal([]byte(args), &in); err != nil || in.Name == "" {
 		return domain.Result{Err: fmt.Errorf("ward_create: name required")}
 	}
-	view, err := t.h.Reenter(ctx, in.Name)
-	if err != nil {
+	if _, err := t.h.Create(ctx, in.Name, in.Archetype); err != nil {
 		return domain.Result{Err: err}
 	}
-	return domain.Result{Output: "ACTIVE WARD: " + view.Name + " (digest " + view.Digest + ")"}
+	return domain.Result{Output: t.h.activeLine()}
+}
+
+// activeLine is the model-facing one-liner for the ward just entered.
+func (h *host) activeLine() string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.view == nil {
+		return ""
+	}
+	return "ACTIVE WARD: " + h.view.Name + " (digest " + h.view.Digest + ")"
 }

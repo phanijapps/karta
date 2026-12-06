@@ -3,7 +3,7 @@ package eino
 import (
 	"testing"
 
-	"zbot/zh/store"
+	"zbot/shard/engine/store"
 )
 
 func TestFixedRefusalOnlyRequiresNoOtherToolState(t *testing.T) {

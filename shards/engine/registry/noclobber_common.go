@@ -1,6 +1,6 @@
 package registry
 
-import "zbot/zh/noclobber"
+import "zbot/shard/engine/noclobber"
 
 // renameDirNoClobber moves a directory atomically, refusing an existing
 // target: one shared primitive (internal/noclobber), used by the

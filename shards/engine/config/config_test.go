@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"zbot/zh/registry"
+	"zbot/shard/engine/registry"
 )
 
 func tempHome(t *testing.T) (string, Paths) {

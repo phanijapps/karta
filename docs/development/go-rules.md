@@ -248,11 +248,18 @@ reviewer-only rules than that is aspiration).
    capability from another. The rule is what makes "shard" mean something
    a compiler can check.
 
-7. Hygiene is a ratchet. Per unit, these numbers may not grow above the
-   baselines recorded in `scripts/hygiene-gates.sh`: unreachable
-   functions (`deadcode -test`, test doubles allowlisted — measured from
-   the workspace root, because a caller in another module is invisible
-   from inside one: zh alone reports 72, all reachable), files over the
+7. Hygiene is a ratchet. EVERY row measures the donor AND the rebuilt tree
+   (`zh/` + `shards/`) — the gate ran from `backend/` with `find .` and
+   five of eight rows never saw the rebuilt tree until 05. Per unit,
+   these numbers may not grow above the baselines recorded in
+   `scripts/hygiene-gates.sh`: unreachable
+   functions (`deadcode -test`, measured from the workspace root because
+   a caller in another module is invisible from inside one — zh alone
+   reports 72 false hits; its output is FILE paths. Two allow classes, by
+   NAME: test doubles, and harness entry points — exported names the
+   rebuilt composition root will call once re-pointed at the shards,
+   recorded in the owning shard's AGENTS.md so the next change keeps the
+   promise. A name nothing calls is deleted, never allowlisted), files over the
    LOC budget without a grandfather, `nolint` directives, TODO/FIXME/HACK
    markers, `Deprecated:` markers, `panic(` outside main/test/generated,
    named `any` fields (type-erased seams), and `golangci-lint` findings

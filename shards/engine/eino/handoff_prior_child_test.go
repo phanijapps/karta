@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
-	"zbot/zh/registry"
 )
 
 func TestContinuationRetainsPriorDelegatedSource(t *testing.T) {

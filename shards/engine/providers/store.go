@@ -10,7 +10,7 @@ import (
 
 	"github.com/fsnotify/fsnotify"
 
-	"zbot/zh/config"
+	"zbot/shard/engine/config"
 )
 
 // Store owns the merged provider set: config.yaml entries (read-only

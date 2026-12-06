@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"zbot/zh/config"
-	"zbot/zh/providers"
+	"zbot/shard/engine/config"
+	"zbot/shard/engine/providers"
 )
 
 func TestLocalFallbackRequiresCurrentEligibleLocalModel(t *testing.T) {
