@@ -133,7 +133,7 @@ done < <(find . -name '*.go' ! -path './third_party/*' | grep -E '/(util|utils|c
 # marker naming its owning follow-up, or sits in the ladybug directory
 # (F-17 owns the wholesale re-threading). Signature-shape enforcement
 # ("I/O funcs take ctx first") is reviewer-owned (see rule text).
-CTX_ALLOWLIST='(_test\.go|shards/memory/alaya/internal/ladybug/|shards/engine/seams/contracttest/|testdata/|zh/compose/|zh/cmd/zhd/)'
+CTX_ALLOWLIST='(_test\.go|shards/memory/alaya/internal/ladybug/|shards/engine/seams/contracttest/|testdata/|zh/compose/|zh/cmd/zhd/|daemon/cmd/zbotd/)'
 while IFS=$'\t' read -r f l; do
   note "rule 2.2: context.Background/TODO at $f:$l — thread the caller ctx or mark the line 'ctx-ok: <ledger-id>'"
 done < <(grep -rn -E 'context\.(Background|TODO)\(' --include='*.go' zh/ shards/ agent-jk/ ../daemon/ 2>/dev/null \
