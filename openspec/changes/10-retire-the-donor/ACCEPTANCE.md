@@ -7,7 +7,7 @@
 && live=$(grep -rl "backend/" --include='*.yml' --include='*.yaml' --include='*.sh' --include='*.mod' --include='*.work' --include='*.md' --include='*.toml' --include='*.go' . \
    | grep -v "^./openspec/changes/archive/\|^./openspec/changes/10-\|node_modules\|^./.review/\|^./.archify/\|^./docs/architecture/\|^./docs/SESSION-HANDOFF.md\|^./openspec/changes/README.md\|^./openspec/specs/\|^./scripts/" \
    | xargs -r grep -L "eino-ext/adk/backend\|adk/backend/local" ) \
-&& [ -z "$live" ] && echo "live refs: none" \
+&& [ -z "$live" ] && ! grep -rn '"backend"' --include="*.go" zh shards daemon agent-jk | grep -q . && echo "live refs: none" \
 && for sp in $(grep -l "backend/" openspec/specs/*/spec.md); do grep -rq "^# $(basename $(dirname $sp))" openspec/changes/10-retire-the-donor/specs/ || { echo "no delta for $sp"; exit 1; }; done && echo "every spec naming the donor has a delta" \
 && { grep -q "dev-backend-quality" <(ls openspec/changes/10-retire-the-donor/specs/) || true; } && echo "AC1 MET"
 ```
@@ -19,7 +19,7 @@
 One-shot (from the repo root):
 ```bash
 export CGO_ENABLED=1 GOWORK=off PATH="$HOME/go/bin:$PATH"
-[ ! -d backend ] && [ "$(git ls-files backend | wc -l)" = 0 ] && [ -z "$(grep -rl "backend/" --include='*.yml' --include='*.yaml' --include='*.sh' --include='*.mod' --include='*.work' --include='*.md' --include='*.toml' --include='*.go' . | grep -v "^./openspec/changes/archive/\|^./openspec/changes/10-\|node_modules\|^./.review/\|^./.archify/\|^./docs/architecture/\|^./docs/SESSION-HANDOFF.md\|^./openspec/changes/README.md\|^./openspec/specs/\|^./scripts/" | xargs -r grep -L "eino-ext/adk/backend\|adk/backend/local")" ] && ! for sp in $(grep -l "backend/" openspec/specs/*/spec.md); do grep -rq "^# $(basename $(dirname $sp))" openspec/changes/10-retire-the-donor/specs/ || echo "no delta for $sp"; done | grep -q . && \
+[ ! -d backend ] && [ "$(git ls-files backend | wc -l)" = 0 ] && [ -z "$(grep -rl "backend/" --include='*.yml' --include='*.yaml' --include='*.sh' --include='*.mod' --include='*.work' --include='*.md' --include='*.toml' --include='*.go' . | grep -v "^./openspec/changes/archive/\|^./openspec/changes/10-\|node_modules\|^./.review/\|^./.archify/\|^./docs/architecture/\|^./docs/SESSION-HANDOFF.md\|^./openspec/changes/README.md\|^./openspec/specs/\|^./scripts/" | xargs -r grep -L "eino-ext/adk/backend\|adk/backend/local")" ] && ! grep -rn '"backend"' --include="*.go" zh shards daemon agent-jk | grep -q . && ! for sp in $(grep -l "backend/" openspec/specs/*/spec.md); do grep -rq "^# $(basename $(dirname $sp))" openspec/changes/10-retire-the-donor/specs/ || echo "no delta for $sp"; done | grep -q . && \
 [ -d third_party/go-ladybug ] && [ -d third_party/ladybug-ext ] && grep -q "./third_party/go-ladybug" go.work && ! grep -rq "backend/third_party" --include=go.mod --include=go.work . && \
 ( cd agent-jk/ui && pnpm install --frozen-lockfile >/dev/null 2>&1 && pnpm build >/dev/null 2>&1 ) && \
 ( cd zh && go build ./... && go vet ./... ) && ( cd shards/tools && go build ./... && go vet ./... ) && ( cd shards/memory && go build ./... && go vet ./... && ALAYA_DRIVER=ladybug go test -race -count=1 -timeout 600s ./alaya/ ./alaya/internal/ladybug/ >/dev/null ) && ( cd shards/engine && go build ./... && go vet ./... ) && ( cd daemon && go build ./... && go vet ./... ) && ( cd agent-jk && go build ./... && go vet ./... && go vet -tags embedui ./... ) && \
@@ -34,3 +34,21 @@ export CGO_ENABLED=1 GOWORK=off PATH="$HOME/go/bin:$PATH"
 - **AC1** — the grep's exclusions are the dated records (the archive, the founding docs, the handoff log, the gate scripts' "until 10" notes), eino's own `adk/backend/` package path, and the main specs — which cannot stop naming the donor until this change archives; the second clause proves every such spec has a delta here. Running it found the `dev-backend-quality` REMOVED delta had never been written.
 - **AC2** — the one-shot vetted `agent-jk` with `-tags embedui` before any UI build existed (`pattern all:ui/dist: no matching files`). The line now installs and builds the UI first — the fresh-clone sequence the README documents.
 - **AC3** — the donor-task regex listed `build`; the one tree's `build` task (every module, standalone) is a different task with the same name, and the regex could not tell them apart. `build|` is dropped; the AC's intent (no donor task named, no donor gate script) is carried by the other names and `[ ! -e scripts/backend-gates.sh ]`. The `test:alaya:recall*` tasks stay in the regex: they were donor-era names, and `verify` does not call them (measured: the verify body names 20 tasks, none of them).
+- **AC1, second widening (same day)** — `VendoredExtensionsDir` still returned `../backend/third_party/ladybug-ext`, built from the literals `"backend"` and `"third_party"`: no `backend/` for the grep to find. The CLI lifecycle test caught it (`stat .: no such file`), the grep did not. AC1 now also refuses a `"backend"` string literal in any Go file. The lesson is recorded, not just patched: a path grep is blind to `filepath.Join` segments; the suites are the oracle.
+
+## Environment finding (2026-12-06, during 4.3) — not a repo defect
+
+`task verify`'s `test:shards` fails on this desktop with `couldn't initialize
+inotify: too many open files` in the four engine packages that open an
+fsnotify watcher (modelrouting, providers, registry, synthesis; the other 16
+with tests pass). Measured: the kernel's per-user limit is 128 inotify
+instances and the desktop held 126 of them (chat app 18, browser 15, file
+manager 12, …) — a probe could open 2. The suite's own peak is ≤ 8 (≤ 2
+watchers in each of ≤ 4 packages at full `go test` parallelism), far under a
+default 128 on a machine that is not a desktop. The fix is the machine's:
+`sudo sysctl fs.inotify.max_user_instances=512` (documented as a
+prerequisite in the README). This session cannot sudo; the one-shot's final
+line (`task verify` → `ALL ACS MET`) is therefore expected to stay red HERE
+until the operator raises the limit — every other step was run individually
+and is green (gates, codegen, lint, zh/daemon/agent-jk tests, both binaries,
+CLI 14/14, UI check + tests, hygiene, both conformance runs, build).
