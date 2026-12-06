@@ -230,7 +230,7 @@ func (s *System) Dispatch(ctx context.Context, tool string, args json.RawMessage
 			return fail(err)
 		}
 		// Reserved resource-index kinds never surface to agents — the
-		// index is daemon-internal (internal/resourceindex).
+		// index is daemon-internal (shards/engine/resourceindex).
 		page.Items = dropResourceHits(page.Items)
 		return marshal(page)
 

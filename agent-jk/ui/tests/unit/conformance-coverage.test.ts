@@ -2,7 +2,7 @@
 // tasks 2.5): every manifest id that lists the web client is tagged
 // `@scenario:<id>` in at least one Playwright test title, and every tag
 // names a manifest id. The Go half is
-// backend/internal/apiconformance/scenarios_test.go (every id has a
+// daemon/apiconformance/scenarios_test.go (every id has a
 // scenario). The manifest is the contract's companion:
 // contracts/conformance-scenarios.json.
 import { test } from 'node:test';

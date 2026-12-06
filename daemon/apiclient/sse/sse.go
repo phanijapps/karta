@@ -1,7 +1,7 @@
 // Package sse decodes the daemon's text/event-stream responses — the
-// hand-written companion of the generated client (internal/apiclient),
+// hand-written companion of the generated client (daemon/apiclient),
 // which returns SSE operations as a raw *http.Response. Every writer in
-// internal/server emits `event: <kind>\ndata: <json>\n\n` with no `id:`
+// daemon/server emits `event: <kind>\ndata: <json>\n\n` with no `id:`
 // lines; the events stream sends `: heartbeat` comment blocks every 20 s;
 // the OpenAI-compatible stream sends data-only frames ending in
 // `data: [DONE]`. The decoder handles the SSE line rules those imply and

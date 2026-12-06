@@ -23,7 +23,7 @@ func decodeAll(t *testing.T, in string) ([]Frame, error) {
 }
 
 func TestSessionEventsShape(t *testing.T) {
-	// internal/server/engine_handlers.go and chat_handlers.go: named events,
+	// daemon/server/engine_handlers.go and chat_handlers.go: named events,
 	// JSON data, a heartbeat comment block between them.
 	in := "event: session_started\ndata: {\"id\":\"e1\",\"kind\":\"session_started\"}\n\n" +
 		": heartbeat\n\n" +

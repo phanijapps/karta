@@ -289,7 +289,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 			// send guard alike.
 			ProgressiveSkills: cfg.Skills.Injection == config.SkillsProgressive,
 		})
-		// In-run compaction: the kernel policy (internal/compaction behind
+		// In-run compaction: the kernel policy (shards/engine/compaction behind
 		// domain.Compactor — the Compaction Rule) bound per run to the run's
 		// model for the summary; `compaction.summarizer` overrides it with a
 		// cheap model (decision D4). The adapter only bridges it.

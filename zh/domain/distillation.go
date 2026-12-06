@@ -55,5 +55,3 @@ type DistillationBatch struct {
 	// edge's corroboration unit — distill-relations D-R5).
 	Contributions []RelationshipContribution
 }
-
-// DistillationOutcome is what the commit produced.

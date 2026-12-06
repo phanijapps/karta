@@ -116,7 +116,7 @@ type Adapter struct {
 	// effortOpt is the option the usage wrapper appends for an agent's
 	// reasoning_effort (DefaultEffortOption; tests substitute a recorder).
 	effortOpt EffortOption
-	// hooks raises lifecycle events (internal/hooks by default; nil = no
+	// hooks raises lifecycle events (shards/engine/hooks by default; nil = no
 	// hooks). The seams live in hooks.go.
 	hooks domain.HookRunner
 }

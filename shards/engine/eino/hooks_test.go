@@ -1,6 +1,6 @@
 package eino
 
-// The hook seams with the REAL runner (internal/hooks) over manifests in a
+// The hook seams with the REAL runner (shards/engine/hooks) over manifests in a
 // temp dir (hook-runner specs: hooks, agent-engine, engine-delegation).
 
 import (

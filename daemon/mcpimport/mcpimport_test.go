@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// --- parser and classifier (moved from internal/server; behavior unchanged) --
+// --- parser and classifier (moved out of the donor's server; behavior unchanged) --
 
 // --- parser and classifier (design D1–D2) ---------------------------------
 

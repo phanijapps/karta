@@ -226,7 +226,7 @@
   {:else if load.kind === 'error'}
     <div class="daemon-error" role="alert">
       <p><strong>Daemon unreachable.</strong> {load.message}</p>
-      <p class="muted">Start the daemon (<code>go run ./cmd/zbotd</code> from <code>backend/</code>) and retry. No fixture data is shown.</p>
+      <p class="muted">Start the daemon (<code>task dev:all</code>) and retry. No fixture data is shown.</p>
       <button class="secondary" onclick={() => void reload()}>Retry</button>
     </div>
   {:else if load.list.length === 0}

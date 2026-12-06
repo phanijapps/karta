@@ -122,7 +122,7 @@ const (
 )
 
 // WardsConfig locates the ward vault. The vault is USER DATA and lives
-// outside ~/.zbot by design (see internal/wards and the constitution's
+// outside ~/.zbot by design (see zh/domain (the ward seam) and the constitution's
 // scoped vault exception): empty vault_root means the OS-aware default
 // ~/Documents/wards, resolved by wards.ResolveVaultRoot (which also
 // validates: ~ expansion, absolute paths only). Root is the deprecated
@@ -433,7 +433,7 @@ func validateAlaya(cfg *Config, file string) error {
 // wildcard (0.0.0.0/::) or LAN address is an explicit operator choice —
 // accepted here — that puts an unauthenticated API (authored env values,
 // the MCP command probe) on the network; the request guard adapts (see
-// internal/server/guard.go) and the operator owns that trust decision.
+// daemon/server/guard.go) and the operator owns that trust decision.
 func validateBind(address, file string) error {
 	host, _, err := net.SplitHostPort(address)
 	if err != nil {

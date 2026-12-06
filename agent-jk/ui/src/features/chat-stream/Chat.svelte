@@ -436,7 +436,7 @@
 <div class="chat-region" class:research={isResearch}>
   {#if sessions.sendError === 'daemon'}
     <div class="chat-banner" role="alert">
-      <strong>Daemon unreachable.</strong> Start it with <code>go run ./cmd/zbotd</code> from <code>backend/</code>; your transcript is safe locally.
+      <strong>Daemon unreachable.</strong> Start it with <code>task dev:all</code>; your transcript is safe locally.
     </div>
   {:else if sessions.sendError}
     <div class="chat-banner" role="alert">{sessions.sendError}</div>

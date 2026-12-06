@@ -10,7 +10,7 @@ import (
 
 // A tiny fake daemon: enough of the contract to prove the generated
 // client's plumbing — typed request bodies, decoded responses, a typed
-// error. It imports nothing from internal/server: this package is a leaf
+// error. It imports nothing from daemon/server: this package is a leaf
 // (go-rules 5.5b), and so is its test.
 func fakeDaemon(t *testing.T) *httptest.Server {
 	t.Helper()

@@ -35,7 +35,7 @@ the `Skill` middleware — all behind `domain.AgentEngine`:
 
 - **Goal runs and resume** stream `domain.TimelineEvent`s to the eventbus.
 - **Tools** resolve from the registry: Ward-scoped FS/Shell backends
-  (`internal/tools/`), MCP servers from `~/.zbot/config/mcps/*.yaml`, skills
+  (`shards/tools/`), MCP servers from `~/.zbot/config/mcps/*.yaml`, skills
   from `~/.zbot/config/skills/**`.
 - **Middleware adapters** (each its own file, thin, no policy):
   - `middleware_compaction.go` — bridges `domain.Compactor` into Eino's
@@ -58,7 +58,7 @@ Swapping Eino for another framework (Google ADK Go, custom ReAct loop, …):
 
 ## Checklist Before Finishing
 
-- [ ] No eino imports outside `internal/engine/eino/`
+- [ ] No eino imports outside `shards/engine/eino/`
 - [ ] Adapter contains no compaction policy and no hook policy (delegates to
       `domain.Compactor` / `domain.HookRunner`)
 - [ ] Every step, delegation, tool call, and decision emits a TimelineEvent

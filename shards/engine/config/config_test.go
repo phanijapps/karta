@@ -77,7 +77,7 @@ func TestBootstrapFirstRunCreatesStructureOnly(t *testing.T) {
 	}
 
 	// Tree: config.yaml + six config dirs + data (the ward vault is NOT
-	// part of the home — it lives outside ~/.zbot; see internal/wards).
+	// part of the home — it lives outside ~/.zbot; see zh/domain (the ward seam)).
 	if _, err := os.Stat(paths.ConfigFile); err != nil {
 		t.Fatalf("config.yaml missing: %v", err)
 	}

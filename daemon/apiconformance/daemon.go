@@ -1,7 +1,7 @@
 // Package apiconformance is the client conformance suite: the REAL daemon,
 // built fresh and started in a throwaway home, driven through the
 // generated client (zbot/daemon/apiclient + its sse decoder) by one scenario
-// per manifest id. It is test infrastructure like internal/engine/
+// per manifest id. It is test infrastructure like shards/engine/
 // contracttest — the fixture and the driver are NON-test files so that
 // cmd/zbot's tests can run the same scenarios through the same transport.
 // It runs only with ZBOT_CONFORMANCE=1 (task test:conformance / :product), so the
@@ -82,7 +82,7 @@ func BuildDaemon(ctx context.Context, tb testing.TB) (string, error) {
 
 func buildDaemon(ctx context.Context, tb testing.TB) (string, error) {
 	buildOnce.Do(func() {
-		backend, err := DaemonDir()
+		daemonDir, err := DaemonDir()
 		if err != nil {
 			buildErr = err
 			return
@@ -99,10 +99,10 @@ func buildDaemon(ctx context.Context, tb testing.TB) (string, error) {
 		// (daemon/cmd/zbotd — no vault) and the product (agent-jk — the
 		// vault bound, so the ward scenarios run).
 		cmd := exec.CommandContext(ctx, "go", "build", "-o", binary, "./cmd/zbotd")
-		cmd.Dir = backend
+		cmd.Dir = daemonDir
 		if Target() == "product" {
 			cmd = exec.CommandContext(ctx, "go", "build", "-o", binary, ".")
-			cmd.Dir = filepath.Join(backend, "..", "agent-jk")
+			cmd.Dir = filepath.Join(daemonDir, "..", "agent-jk")
 			// With the UI built (task build:ui ran), drive the product AS
 			// SHIPPED — the UI embedded — so the suite is the structural
 			// proof the SPA's catch-all shadows no contract route. Without
@@ -141,7 +141,7 @@ func StartDaemon(ctx context.Context, tb testing.TB) *Daemon {
 	if err != nil {
 		tb.Fatal(err)
 	}
-	backend, err := DaemonDir()
+	daemonDir, err := DaemonDir()
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -149,7 +149,7 @@ func StartDaemon(ctx context.Context, tb testing.TB) *Daemon {
 	var lastErr error
 	for attempt := 1; attempt <= 3; attempt++ {
 		d := &Daemon{tb: tb}
-		if err := d.start(ctx, bin, backend, lbdb); err != nil {
+		if err := d.start(ctx, bin, daemonDir, lbdb); err != nil {
 			lastErr = err
 			d.kill()
 			continue // kill() removed the attempt's root
@@ -160,7 +160,7 @@ func StartDaemon(ctx context.Context, tb testing.TB) *Daemon {
 	return nil
 }
 
-func (d *Daemon) start(ctx context.Context, bin, backend, lbdb string) error {
+func (d *Daemon) start(ctx context.Context, bin, daemonDir, lbdb string) error {
 	root, err := os.MkdirTemp("", "apiconformance-")
 	if err != nil {
 		return err
@@ -206,13 +206,13 @@ func (d *Daemon) start(ctx context.Context, bin, backend, lbdb string) error {
 		return err
 	}
 	seed := exec.Command(bin, "-home", d.home, "-seed-memory", seedPath)
-	seed.Dir = backend
+	seed.Dir = daemonDir
 	seed.Env = append(os.Environ(), seedEnv...)
 	if out, err := seed.CombinedOutput(); err != nil {
 		return fmt.Errorf("seed the fixture's memory: %w\n%s", err, out)
 	}
 	cmd := exec.Command(bin, "-home", d.home)
-	cmd.Dir = backend
+	cmd.Dir = daemonDir
 	cmd.Env = append(os.Environ(),
 		"HOME="+fakeHome, "ZBOT_HOME="+d.home, "XDG_CACHE_HOME="+cache,
 		// the tokenizer library creates its cache dir at package init from

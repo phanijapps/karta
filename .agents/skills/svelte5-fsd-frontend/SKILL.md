@@ -1,12 +1,12 @@
 ---
 name: svelte5-fsd-frontend
-description: Build or change z-Bot's frontend/ SPA — Svelte 5 runes ($state/$derived/$effect/$props), FSD layer imports (app→features→entities→shared), the generated API client, the runes-based SSE Timeline Tree store, and Wails v3 platform isolation. Use for any frontend/src work.
+description: Build or change Karta's `agent-jk/ui/` SPA — Svelte 5 runes ($state/$derived/$effect/$props), FSD layer imports (app→features→entities→shared), the generated API client, the runes-based SSE Timeline Tree store, and Wails v3 platform isolation. Use for any agent-jk/ui/src work.
 ---
 
-# Svelte 5 + FSD Frontend (frontend/)
+# Svelte 5 + FSD Frontend (agent-jk/ui/)
 
-Authority: `frontend/AGENTS.md`. Pure SPA: Svelte 5 + TypeScript + Vite +
-Tailwind, zero SSR, output to `frontend/dist/`.
+Authority: `agent-jk/ui/AGENTS.md`. Pure SPA: Svelte 5 + TypeScript + Vite +
+Tailwind, zero SSR, output to `agent-jk/ui/dist/` (embedded into the product binary with `-tags embedui`).
 
 ## Svelte 5 Runes Only
 
@@ -37,7 +37,7 @@ shared     → generated API client, SSE store, platform adapter, UI primitives
 
 ## Wails v3 Integration
 
-- `frontend/` must run identically in a browser (`task dev`) and the Wails
+- `agent-jk/ui/` must run identically in a browser (`task dev`) and the Wails
   WebView (`task build:desktop`).
 - ALL `@wailsio/runtime` usage stays behind `src/shared/platform/`; nothing
   else imports Wails APIs.

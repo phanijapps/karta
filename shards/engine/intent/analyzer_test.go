@@ -230,13 +230,13 @@ func TestDefaultPromptInSync(t *testing.T) {
 		t.Fatalf("read seed: %v", err)
 	}
 	if string(seed) != defaultPrompt {
-		t.Fatal("internal/intent/default_prompt.md drifted from shards/engine/config/seedassets/prompts/intent-analysis.md — keep them identical")
+		t.Fatal("shards/engine/intent/default_prompt.md drifted from shards/engine/config/seedassets/prompts/intent-analysis.md — keep them identical")
 	}
 }
 
 // repoRoot walks up from this package's working directory to the directory
 // holding go.mod — depth-independent, so the package can live anywhere in
-// the tree (it moved from internal/intent to shards/engine/intent).
+// the tree (it moved from shards/engine/intent to shards/engine/intent).
 func repoRoot(t *testing.T) string {
 	t.Helper()
 	dir, err := os.Getwd()

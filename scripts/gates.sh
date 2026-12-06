@@ -28,10 +28,10 @@ gofiles() { find $(newtree_dirs) -name '*.go' ! -path '*/third_party/*' ! -path 
 # ─── rule 1.1  LOC budget ──────────────────────────────────────────────────
 LOC_BUDGET=500
 GRANDFATHER=(
-  "shards/memory/alaya/internal/ladybug/db.go"           # LadybugDB driver core: schema, extensions, vendored walk (910). F-17 ctx-threading will reshape it.
+  "shards/memory/alaya/internal/ladybug/db.go"           # LadybugDB driver core: schema, extensions, vendored walk (921). F-17 ctx-threading will reshape it.
   "shards/memory/alaya/internal/ladybug/memory_store.go" # The memory store over the driver (706). Same cohesion verdict.
   "shards/memory/alaya/fakedriver.go"                   # 651 — the in-memory driver: one fake per driver method, by construction. Test infra that ships as production (4 callers).
-  "zh/domain/memory.go"                                # The memory contract (704) — every type the memory shard names. Purity-guarded.
+  "zh/domain/memory.go"                                # The memory contract (793) — every type the memory shard names. Purity-guarded.
 )
 is_grandfathered() { local want="${1#./}" g; for g in "${GRANDFATHER[@]}"; do [[ "$g" == "$want" ]] && return 0; done; return 1; }
 while IFS= read -r f; do

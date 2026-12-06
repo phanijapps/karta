@@ -198,7 +198,7 @@ tasks:
     cmds:
       # Always: validate the contract (fails the task on any error).
       - npx --yes @redocly/cli lint --format summary {{.CONTRACT}}
-      # Frontend TS client: only once frontend/package.json exists.
+      # The UI's TypeScript client (agent-jk/ui).
       - |
         if [ -f agent-jk/ui/package.json ]; then
           cd agent-jk/ui && npx --yes openapi-typescript ../../{{.CONTRACT}} \

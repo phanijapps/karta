@@ -1,7 +1,7 @@
 # config
 
 Control-plane foundation: home resolution, first-run bootstrap, strict
-`config.yaml` loading. Imports stdlib + `yaml.v3` + `internal/noclobber` (the shared no-replace move); sits above `domain`
+`config.yaml` loading. Imports stdlib + `yaml.v3` + `shards/engine/noclobber` (the shared no-replace move); sits above `domain`
 in the dependency graph (nothing here imports registry/eventbus/engine).
 
 - Resolution precedence: `--home` flag > `ZBOT_HOME` env > `~/.zbot`. The
@@ -18,7 +18,7 @@ in the dependency graph (nothing here imports registry/eventbus/engine).
   variable NAME; the daemon reads the value at request time — secret
   values are never stored under `~/.zbot/`). The keyring marker is NOT
   valid in this file (files under `config/providers/` are the managed
-  source; see internal/providers). Invalid entries fail startup naming
+  source; see shards/engine/providers). Invalid entries fail startup naming
   the file and entry.
   Optional `locality` needs `locality_endpoint`, the SHA-256 hex digest of
   type, a NUL byte, and the exact base URL; an absent or stale binding is
@@ -27,7 +27,7 @@ in the dependency graph (nothing here imports registry/eventbus/engine).
   recommended bind (the daemon is unauthenticated); a wildcard (0.0.0.0/::)
   or LAN address is an explicit operator choice that exposes the
   unauthenticated API to the network — the request guard adapts (see
-  internal/server) and the operator owns that trust decision.
+  daemon/server) and the operator owns that trust decision.
 - Key entrypoints: `ResolveHome`, `NewPaths`, `Bootstrap`, `Load`, `Default`.
 ## Layout notes (relocate-skills-hooks)
 

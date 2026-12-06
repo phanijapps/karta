@@ -9,7 +9,7 @@ trio: bubbletea v1, lipgloss v1, bubbles — pulled transitively).
   `zbot/daemon/apiclient` (+ its `sse` decoder) and the charmbracelet modules —
   never another `internal/` package, never package `main` (a subpackage
   cannot; the CLI passes its `*genAPI` through the narrow `API` interface
-  in `api.go`). Tests may import `internal/apiconformance` (`_test.go`
+  in `api.go`). Tests may import `daemon/apiconformance` (`_test.go`
   only: the opt-in run against the throwaway daemon).
 - **The model is pure** (`model.go`): `Update` consumes messages
   (`messages.go`) — SSE frames, API results, keys — and `View` (`view.go`)

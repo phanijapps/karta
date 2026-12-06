@@ -3,7 +3,7 @@
 These rules govern the one tree's Go code (zh/, shards/, daemon/, agent-jk/). Each rule is one sentence, carries its
 rationale, and names its enforcement — a rule without enforcement is dead paper
 and does not belong here. The rules codify the review that produced change
-`openspec/changes/backend-code-quality-refactor/` (findings ledger + GPT↔GLM
+`openspec/changes/archive/` (findings ledgers + GPT↔GLM
 debate); the debate log there is the rationale archive.
 
 Enforcement keys: **[gate]** = script wired into `task verify`; **[lint]** =
@@ -20,8 +20,8 @@ reviewer-only rules than that is aspiration).
    to the grandfather list with a recorded cohesion verdict and a remediation
    task.
    *Scope:* excludes generated code (`daemon/server/apigen/`,
-   `daemon/apiclient/gen.go` — a path, never `-name gen.go`) and setup tools
-   (`shards/memory/tools/`). Four grandfathers, each with its verdict in
+   `daemon/apiclient/gen.go` — by path) and `*/tools/*` (the vendoring
+   tool). Four grandfathers, each with its verdict in
    `scripts/gates.sh` (the LadybugDB driver core and its store, the
    in-memory driver fake that ships as production, the memory contract).
    *Enforced:* `scripts/gates.sh` rule 1.1 (and the hygiene ratchet's
@@ -60,14 +60,15 @@ reviewer-only rules than that is aspiration).
    naming its owning follow-up — currently F-15 chat+adapter emits, F-19
    embedding worker, F-23 detach, the eval-harness root, and the two
    composition-runtime worker-tops (the per-piece load ctx in
-   `internal/compose/piece.go`, which IS the piece's lifetime and is
+   `zh/compose/piece.go`, which IS the piece's lifetime and is
    cancelled at unload; and the drain barrier in `reconcile.go`, which
    must not be cancellable by a request ctx or a provider could tear down
    under a live consumer — composition-runtime D4/D5); the
    `alaya/internal/ladybug/` directory is exempt wholesale pending F-17).
-   In the rebuilt tree the gate covers `daemon/` (0 unmarked sites); the
-   rebuilt `zh/` and `shards/` carry 29 unmarked sites inherited from
-   01–05 and are NOT yet under this gate — a follow-up, not a waiver.
+   Since 10 the gate covers the whole tree — every module under `zh/`,
+   `shards/`, `daemon/`, `agent-jk/` — and the 29 sites 02–05 inherited are
+   either marked with a `ctx-ok:` ledger id or gone; a new unmarked site
+   fails `task gates` by file and line.
    **+[reviewer]** (signature shape — "new I/O function takes ctx first" —
    is not mechanically checkable)
    *Why:* cancellation is a caller right; the F-23 detach bug is what an
@@ -79,8 +80,9 @@ reviewer-only rules than that is aspiration).
 
 ## 3. Concurrency and locking
 
-3.1 `task test:backend` always runs with `-race`; nobody "temporarily" drops
-   it. **[gate]** (the Taskfile task itself is the checked artifact)
+3.1 `task test:zh` / `test:shards` / `test:daemon` / `test:agent-jk` always run
+   with `-race`; nobody "temporarily" drops it. **[gate]** (`task gates`
+   rule 3.1 reads the Taskfile: a test task without `-race` fails)
    *Why:* F-22 (`atomicAdd` that wasn't) shipped invisible until a concurrent
    test ran under the detector.
 
@@ -101,12 +103,16 @@ reviewer-only rules than that is aspiration).
 
 ## 4. Testing floors and runtime budgets
 
-4.1 Every package under `internal/`, `alaya/`, and `distiller/` ships at
-   least one `_test.go`; that it exercises the public entrypoints is the
-   reviewer's + suite's job, not the gate's. Exempt (documented): thin
-   `cmd/` mains (via their `AGENTS.md`), `tools/` one-shots, generated
-   `apigen`, and the `contracttest` test-infrastructure package (its suite
-   runs in consumers' tests).
+4.1 Every package in the tree ships at least one `_test.go`; that it
+   exercises the public entrypoints is the reviewer's + suite's job, not
+   the gate's. Exempt (documented, and exactly the gate's list): thin
+   `*/cmd/*` mains (via their `AGENTS.md`), `*/tools/*` one-shots (the
+   vendoring tool), generated `*/apigen`, the `contracttest`
+   test-infrastructure package (its suite runs in consumers' tests), the
+   reference fakes `shards/engine/memtest` + `wardtest` (non-test files
+   other packages' tests import), the product's root `zbot/agent-jk`
+   (main's class; its subpackages are covered), and `daemon/mcpprobe`
+   (exercised only through the daemon).
    **[gate]** (`go list` test-file existence) **+[reviewer]** (entrypoint
    coverage)
 
@@ -124,9 +130,9 @@ reviewer-only rules than that is aspiration).
    no body.
 ## 5. Review gates
 
-5.1 Boundary checks are automated in `task verify`: no eino import outside
-   `internal/engine/eino/`; no `internal/` import of `cmd/`/`frontend/`/
-   `desktop/`. **[gate]**
+5.1 Boundary checks are automated in `task gates`: no eino import outside
+   `shards/engine/eino/` (rule 6.x); nothing under `zh/` or `shards/`
+   imports `daemon/` or `agent-jk/` (constitution rule 3, rule 6.1/6.2). **[gate]**
    *Why:* these five constitution boundaries were hand-run greps until this
    change; hand-run checks rot.
 
@@ -147,17 +153,19 @@ reviewer-only rules than that is aspiration).
    same change (constitution: docs move with the code). **[reviewer]**
 
 5.5 The edges are gated (client-conformance, cli-foundation): (a) the
-   shell's preferences are a server-only leaf — `internal/uiprefs` is
-   imported only under `internal/server` (`cmd/zbotd` and the agent's zone
-   included in the ban), and the file names `ui.yaml` / `ui.epoch` appear
-   in no Go file outside `internal/{uiprefs,server,apiclient,apiconformance}`
+   shell's preferences are a server-only leaf — `daemon/uiprefs` is
+   imported only under `daemon/server` (`daemon/cmd/zbotd` and the
+   product's root included in the ban), and the file names `ui.yaml` /
+   `ui.epoch` appear in no Go file outside
+   `daemon/{uiprefs,server,apiclient,apiconformance}`
    (the generated client's doc comments carry the contract's text; the
    conformance suite may NAME the file to assert it was not written — a
    `Stat`, never an open); (b) clients are contract-only — every
-   `cmd/<name>` other than `zbotd` imports the backend module only through
-   `internal/apiclient/…` (the generated client and its `sse` decoder, any
-   file) and, in `_test.go` files only, `internal/apiconformance` (the
-   suite the client's tests run); the cmd's own subtree is allowed; the
+   `cmd/<name>` other than `zbotd` — today `agent-jk/cmd/zbot` — imports
+   the daemon only through `daemon/apiclient/…` (the generated client and
+   its `sse` decoder, any file) and, in `_test.go` files only,
+   `daemon/apiconformance` (the suite the client's tests run); the cmd's
+   own subtree is allowed; the
    plugin zone is included (`alaya`, `distiller` own data under `~/.zbot/`
    too). The match is on the import TOKEN, so a trailing comment naming an
    allowed package cannot hide a violation. Three path-anchored greps;
@@ -171,16 +179,17 @@ reviewer-only rules than that is aspiration).
    In the new tree (09) the rule is a GATE ROW for the CLI,
    `agent-jk/cmd/zbot`: its PRODUCTION closure under `zbot/` names the
    generated client (`zbot/daemon/apiclient`) and itself — never a shard,
-   never the server (`scripts/backend-gates.sh` rule 5.5; an empty
+   never the server (`scripts/gates.sh` rule 5.5; an empty
    measurement fails; a planted shard import fails by name). The test
    closure may add `daemon/apiconformance`, the fixture that drives a
    daemon through the same client.
 
-5.6 The client conformance suite (`internal/apiconformance`) is opt-in
-   (`ZBOT_CONFORMANCE=1`, `task test:conformance`, inside `task verify`
-   after the budget gate): it builds the real daemon with cgo and starts
-   it in a throwaway home, so `go test ./...` — the budget gate — must
-   never pay for it (the suite decides in `TestMain`, before any build).
+5.6 The client conformance suite (`daemon/apiconformance`) is opt-in
+   (`ZBOT_CONFORMANCE=1`, `task test:conformance` / `:product`, inside
+   `task verify`): it builds the real daemon and the real product with
+   cgo and starts each in a throwaway home, so a plain `go test ./...`
+   must never pay for it (the suite decides in `TestMain`, before any
+   build).
    Every manifest id has a Go scenario; every id that lists the web client
    is tagged `@scenario:<id>` in a Playwright title
    (`agent-jk/ui/tests/unit/conformance-coverage.test.ts`). **[test]** (both
@@ -194,7 +203,7 @@ reviewer-only rules than that is aspiration).
    the former config keys they migrate, their tests, the rule texts, the
    archives and the dated records, and the comments that point at
    archived change names. **[gate]**
-   (`scripts/backend-gates.sh` rule 5.7 greps tracked AND untracked files
+   (`scripts/gates.sh` rule 5.7 greps tracked AND untracked files
    for either name minus an explicit allow-list — a new mention needs a
    deliberate entry — and also fails on the mangled change name a blanket
    replace leaves behind, `rename-chitta-alaya`, anywhere outside the
@@ -224,30 +233,33 @@ reviewer-only rules than that is aspiration).
    cannot resolve its own imports fails) and a captured `go list -deps
    -test` that names any `zbot/` path outside `zh` and the shard (so a
    cross-shard import that resolves still fails, by name). Both lines are
-   plant-falsified. The advisory count remains for the donor until it
-   retires.)
+   plant-falsified; since 10 every shard is ENFORCED.)
    *Why:* the 24-package flat namespace had three kinds of package and no
    rule between them; a piece imported compose from one root and its
    capability from another. The rule is what makes "shard" mean something
    a compiler can check.
 
-7. Hygiene is a ratchet. EVERY row measures the donor AND the rebuilt tree
-   (`zh/` + `shards/` + `daemon/`) — until 10 the gate ran from the donor's root with `find .` and
-   five of eight rows never saw the rebuilt tree until 05. Per unit,
-   these numbers may not grow above the baselines recorded in
-   `scripts/hygiene-gates.sh`: unreachable
-   functions (`deadcode -test`, measured from the workspace root because
-   a caller in another module is invisible from inside one — zh alone
-   reports 72 false hits; its output is FILE paths. Two allow classes, by
-   NAME: test doubles, and harness entry points — exported names the
-   rebuilt composition root will call once re-pointed at the shards,
-   recorded in the owning shard's AGENTS.md so the next change keeps the
-   promise. A name nothing calls is deleted, never allowlisted), files over the
-   LOC budget without a grandfather, `nolint` directives, TODO/FIXME/HACK
-   markers, `Deprecated:` markers, `panic(` outside main/test/generated,
-   named `any` fields (type-erased seams), and `golangci-lint` findings
-   over `zh/` and every shard (the backend's config; entered with 05 at
-   50 — 02/04's exported-comment debt). **[gate]**
+7. Hygiene is a ratchet. EVERY row measures the whole tree (`zh/`,
+   `shards/`, `daemon/`, `agent-jk/`) and fails closed — a module it
+   cannot find, a tool that did not run, a measurement it cannot take is
+   a FAIL, never a zero (10's review found the deadcode row fail-open and
+   the lint "debt" was golangci's per-linter cap). These numbers may not
+   grow above the baselines recorded in `scripts/hygiene-gates.sh`:
+   unreachable functions (`deadcode -test`, measured from the workspace
+   root because a caller in another module is invisible from inside one —
+   zh alone reports 72 false hits; its output is FILE paths. Allow classes
+   by NAME only: test doubles, and the dispatch-only `.Def` methods that
+   satisfy `domain.Tool` by delegation — today exactly one,
+   `readFileTool.Def`, and the gate fails if that line ever stops
+   appearing. A name nothing calls is deleted, never allowlisted), files
+   over the LOC budget without a grandfather (the list is rule 1.1's in
+   `scripts/gates.sh`, read not copied), `nolint` directives,
+   TODO/FIXME/HACK markers, `Deprecated:` markers, `panic(` outside
+   main/test/generated (every `package main` by its real path, plus the
+   `daemon/boot` recipe), named `any` fields (type-erased seams), and
+   `golangci-lint` findings over every module (the repo-root config;
+   0 since 10 — the 93-finding exported-comment debt in `zh/domain` was
+   paid then). **[gate]**
    (`scripts/hygiene-gates.sh`, run by `task hygiene` inside `task verify`.)
    A baseline only moves down, and only in the same commit that pays the
    debt — the diff is the record. A metric that cannot measure is a

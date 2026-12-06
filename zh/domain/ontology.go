@@ -72,8 +72,6 @@ const (
 	DecisionRename OntologyDecision = "rename"
 )
 
-// Valid reports a known decision.
-
 // OntologyListRequest filters and pages a type listing.
 type OntologyListRequest struct {
 	Kind   OntologyKind   `json:"kind,omitempty"`

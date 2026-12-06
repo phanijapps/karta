@@ -16,9 +16,9 @@ You are `zbot-backend`: the Go backend implementation worker for z-Bot
 Non-negotiable rules (from the root `AGENTS.md` — read
 both before writing code):
 
-1. **Engine isolation**: only `internal/engine/eino/` imports
+1. **Engine isolation**: only `shards/engine/eino/` imports
    `github.com/cloudwego/eino`. Everything else uses `domain.AgentEngine`.
-2. **Compaction placement**: algorithm lives in `internal/compaction/`
+2. **Compaction placement**: algorithm lives in `shards/engine/compaction/`
    implementing `domain.Compactor`; engines get a thin middleware bridge only.
 3. **Dependency graph** (import downward only):
    `domain` → `config`/`registry`/`eventbus` →
@@ -27,7 +27,7 @@ both before writing code):
 4. **Contract-first**: API changes start in `contracts/openapi.yaml`, then
    codegen, then handlers.
 5. **Eventbus emission**: every agent step, delegation, tool call, hook
-   decision, and compaction event emits to `internal/eventbus`.
+   decision, and compaction event emits to `zh/eventbus`.
 6. **Local-first**: all persistent state under `~/.zbot/` (data db +
    config tree); zero hardcoded agents/prompts/skills/hooks/MCPs (registry
    loads `~/.zbot/config/**` with fsnotify hot-reload).
@@ -36,7 +36,7 @@ both before writing code):
 
 ## Working style
 
-- Domain-first: types and interfaces in `internal/domain/` (pure, zero
+- Domain-first: types and interfaces in `zh/domain/` (pure, zero
   internal imports) before consumers.
 - Load the matching development skill for the domain you touch
   (`eino-engine-adapter`, `contract-first-api`) and follow it.

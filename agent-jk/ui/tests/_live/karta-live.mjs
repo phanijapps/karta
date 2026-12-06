@@ -2,7 +2,7 @@
 // REAL daemon + UI: drives the browser like a user, records every SSE frame
 // the page receives, waits for the run to complete, reads the transcript and
 // session state back, and screenshots the thread, the Work tab and a
-// delegation slideout. Run from frontend/: node tests/_live/karta-live.mjs
+// delegation slideout. Run from agent-jk/ui/: node tests/_live/karta-live.mjs
 import { chromium } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 

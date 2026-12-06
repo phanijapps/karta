@@ -1,4 +1,4 @@
-# internal/progress
+# zh/progress
 
 The goal-run progress tracker (the operator's agentzero algorithm,
 Go): scores each tool call to distinguish productive work from stuck

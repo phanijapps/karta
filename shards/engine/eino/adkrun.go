@@ -158,7 +158,7 @@ func (a *Adapter) runOnce(ctx context.Context, s *runSetup, in runInput, base mo
 	defer dispatch.settle(ctx)
 	usage := &usageMW{st: st, effort: in.reasoningEffort, opt: a.effortOpt, name: in.providerName + "/" + in.modelID, limit: limit, outputLimit: in.maxOutputTokens, invoked: in.modelInvoked, telemetry: s.telemetry, steering: dispatch}
 	// The ONE reclaim pass (thin bridge over the kernel policy in
-	// internal/compaction behind domain.Compactor). It is ordered AFTER
+	// shards/engine/compaction behind domain.Compactor). It is ordered AFTER
 	// budgetMW so it sees the refreshed tool inventory and the transient
 	// nudge, and BEFORE usageMW's send guard — the same composed payload the
 	// guard measures. Target in the guard's units, clamped below the limit.

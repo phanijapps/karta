@@ -1,6 +1,6 @@
 // workspace-panels 2.5 evidence: screenshots of the rail, a resized layout
 // and a drawer against the dev server with route mocks (no daemon, no
-// tokens). Run from frontend/: `node tests/_live/workspace-shots.mjs`.
+// tokens). Run from agent-jk/ui/: `node tests/_live/workspace-shots.mjs`.
 // Output: ../openspec/changes/workspace-panels/evidence/*.png
 import { chromium } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';

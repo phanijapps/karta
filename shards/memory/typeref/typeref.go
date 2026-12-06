@@ -1,8 +1,8 @@
 // Package typeref is the ontology registry's ONE rule for resolving a
 // type reference (a name or an alias) against a type — shared by the
 // service's collision check and both storage drivers' resolvers, so the
-// three can never drift. It lives outside internal/domain (stdlib-pure)
-// and outside internal/textutil (one normalization function).
+// three can never drift. It lives outside zh/domain (stdlib-pure)
+// and outside shards/memory/textutil (one normalization function).
 package typeref
 
 import (

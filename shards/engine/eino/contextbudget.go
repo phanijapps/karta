@@ -40,7 +40,7 @@ type RunOptions struct {
 	// SummarizeAt is the in-run compaction budget (tokens, chars/4
 	// estimate): the bridge asks the compactor once the context exceeds
 	// it. 0 disables in-run compaction. Which model summarizes is the
-	// policy's business (internal/compaction; `compaction.summarizer`).
+	// policy's business (shards/engine/compaction; `compaction.summarizer`).
 	SummarizeAt int
 	// InputBudget is the selected model's estimated input ceiling after
 	// output reserve. Nil leaves preflight off for unwired adapters.

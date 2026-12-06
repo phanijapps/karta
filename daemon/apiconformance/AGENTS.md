@@ -22,7 +22,7 @@ transport (`RunAll`).
   client sees a process, not a function; the daemon's config ships as
   `testdata/config.yaml` (placeholders replaced). It runs only with
   `ZBOT_CONFORMANCE=1` (`task test:conformance` / `:product`, inside `task verify`),
-  decided in `TestMain` before any build, so the budget gate never pays.
+  decided in `TestMain` before any build, so a plain `go test ./...` never pays for the build.
   Rule 5.5b (the CLI's contract-only closure) would flag a build-by-path
   through the product: build via the relative `./cmd/zbotd` (`daemon.go`). Non-test code takes `ctx` from the caller (rule 2.2).
 - The fixture recipe (`daemon.go`, measured — design D-L2): build with

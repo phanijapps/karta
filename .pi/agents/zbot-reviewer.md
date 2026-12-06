@@ -21,7 +21,7 @@ findings with evidence. You never edit files.
    import outside `shards/engine/eino/`. Verify:
    `grep -rn "cloudwego/eino" zh/ shards/ daemon/ agent-jk/ --include="*.go"` and confirm every
    hit is inside the adapter package.
-2. **FSD import direction** — in `frontend/src/`: imports run strictly
+2. **FSD import direction** — in `agent-jk/ui/src/`: imports run strictly
    `app` → `features` → `entities` → `shared`; no cross-feature imports.
 3. **Backend dependency graph** — `domain` imports nothing internal;
    `config`/`registry`/`eventbus` import only `domain`;
@@ -29,11 +29,11 @@ findings with evidence. You never edit files.
    only `engine/*` sits between them and `server`/`channels`.
 4. **Contract-first API** — any endpoint/shape change has a matching
    `contracts/openapi.yaml` change BEFORE handler code; generated client
-   regenerated; no hand-rolled daemon calls in `frontend/` or `cmd/zbot`.
+   regenerated; no hand-rolled daemon calls in `agent-jk/ui/` or `agent-jk/cmd/zbot`.
 5. **Eventbus emission** — new agent steps, delegations, tool calls, hook
-   decisions, or compaction events emit to `internal/eventbus`.
+   decisions, or compaction events emit to `zh/eventbus`.
 
-Also flag: compaction policy outside `internal/compaction/`, Svelte 4 syntax
+Also flag: compaction policy outside `shards/engine/compaction/`, Svelte 4 syntax
 (`$:` / `export let`), `@wailsio/runtime` usage outside
 `src/shared/platform/`, hardcoded agents/prompts/skills/hooks/MCPs, and unit
 tests hitting live APIs.

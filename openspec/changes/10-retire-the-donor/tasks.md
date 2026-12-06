@@ -49,3 +49,23 @@ the oracles are the module builds, `task verify`, the conformance suites.
   machine's inotify limit — the environment finding in ACCEPTANCE.md was
   the only thing between the branch and green; a gofmt slip in my own
   last edit was caught by the one-shot's `lint` step and fixed.
+
+## 5. Review and hardening
+
+- [x] 5.1 Read-only `zbot-reviewer` over the change scope; every P0/P1
+  fixed, each finding re-verified by running first (2026-12-06):
+  **P0** hygiene's deadcode row was fail-open (proven: the tool unable
+  to run → `deadcode 0 ok`); now fails when it cannot run AND asserts
+  its allowlisted floor line. **P1s:** `setup:alaya` produced neither the
+  driver nor the engine (nothing in the repo did — the fresh-clone claim
+  was false; the chain is now made and pinned, and `lbug-setup` was
+  keying its copy on the wrong version number — vendored nothing);
+  hygiene's panics exemption crossed `/`, over_budget listed the tree
+  twice, nothing failed on a missing module (all plants now bite);
+  `.gitignore`, daemon/agent-jk AGENTS, go-rules, rosters, skills and
+  `openspec/config.yaml` still named the donor (`internal/…`,
+  `frontend/`, `backend-gates`); seven main specs named what no longer
+  exists (deltas added); root `AGENTS.md` misstated the tree in six
+  places; two zh/domain comments misstated their code; AC1's grep was
+  blind to extension-less files and split literals (widened).
+- [ ] 5.2 Re-run `task verify` green after the fixes.

@@ -2,7 +2,7 @@
 
 THE PRODUCT — module `zbot/agent-jk`, rule 6.3: it composes zh + the
 shards + the daemon; **nothing below it imports it** (enforced both ways
-in `scripts/backend-gates.sh`, plant-falsified). Karta.
+in `scripts/gates.sh`, plant-falsified). Karta.
 
 ## What it is
 
@@ -18,7 +18,8 @@ vault** — and binds it:
   IS the seam's `domain.WardHost`: `Active()` is the engine's name-only
   view; the rich read is its own. The source guards here are the security
   boundary the engine's re-authorization depends on.
-- `ui/` — the web UI (Svelte 5; was `frontend/`). The product binary
+- `ui/` — the web UI (Svelte 5; moved in 09 from the repo's old top-level
+  UI dir). The product binary
   embeds its build (`ui_embed.go`, `-tags embedui`) and serves it from `/`
   AFTER every contract route — an unknown `/api/*` stays the API's 404,
   never the app shell (`daemon/server.MountUI`). `task check:frontend`,

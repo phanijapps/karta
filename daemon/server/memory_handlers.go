@@ -31,7 +31,7 @@ type RelationshipDetail struct {
 }
 
 // AlayaReader is the registry of reads the Memory view needs — the agent's
-// own reads, minus the daemon-internal kinds. Wired in zh/cmd/zhd.
+// own reads, minus the daemon-internal kinds. Wired by daemon/boot.
 type AlayaReader interface {
 	Recall(ctx context.Context, req domain.RecallRequest) (domain.Page[domain.RecallHit], error)
 	History(ctx context.Context, id string) ([]domain.MemoryRecord, bool, bool, error) // chain, truncated, found

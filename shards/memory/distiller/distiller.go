@@ -118,7 +118,7 @@ type Distiller struct {
 	attempts int
 }
 
-// New builds the worker (wired in zh/cmd/zhd; Run starts the loop).
+// New builds the worker (wired by daemon/boot; Run starts the loop).
 func New(c Alaya, src SessionSource, llm LLMCaller, settings SettingsReader, log func(string, ...any)) *Distiller {
 	if log == nil {
 		log = func(string, ...any) {}

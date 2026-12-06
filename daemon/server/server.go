@@ -1,5 +1,5 @@
 // Package server exposes the zbotd HTTP daemon: the contract surface in
-// contracts/openapi.yaml, mounted from generated glue (internal/server/
+// contracts/openapi.yaml, mounted from generated glue (daemon/server/
 // apigen). It imports config + providers and knows nothing about clients,
 // the engine, or UI code.
 //

@@ -19,7 +19,7 @@ const KeyringMarker = "keyring"
 var errFileExists = errors.New("providers: target file already exists")
 
 // envNamePattern mirrors the contract's api_key_env schema (shared rule
-// with internal/config so managed files validate identically).
+// with shards/engine/config so managed files validate identically).
 var envNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
 
 // validEnvName enforces the shared credential-reference rule.

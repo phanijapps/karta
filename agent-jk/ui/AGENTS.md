@@ -1,4 +1,5 @@
-> 09: this is the product's UI, moved from the top-level `frontend/`. The
+> 09: this is the product's UI, moved whole from the repo's old top-level
+> UI dir. The
 > daemon serves it (`daemon/server.MountUI`) when built with
 > `-tags embedui` — `task build:agent-jk` builds it first. The generated
 > schema (`src/shared/api/schema.d.ts`) regenerates here via `task
@@ -6,7 +7,7 @@
 
 # agent-jk/ui — Svelte 5 Constitution
 
-Scope rules for all work in `agent-jk/ui/` (was `frontend/`; the SPA, served by the product binary and in browsers;
+Scope rules for all work in `agent-jk/ui/` (the SPA, served by the product binary and in browsers;
 embedded in the Wails v3 shell), on top of the root constitution. Target
 stack: Svelte 5 + TypeScript + Vite + Tailwind, zero SSR.
 
@@ -107,7 +108,7 @@ daemon, no per-feature API clients.
   goal → the run to completion), records every SSE frame the page sees,
   reads the transcript and session state back, and writes a report +
   screenshots to /tmp. `GOAL="…" node tests/_live/karta-live.mjs` from
-  frontend/ — the operator's measurement runs (engine-adk-spine 2.5) use
+  the UI's measurement runs (engine-adk-spine 2.5) use
   it; it costs real tokens on the configured default model.
   `tests/_live/karta-shots.mjs` screenshots an existing research session
   (thread + Work tab, slideout, Context tab, Settings → Agents) — the

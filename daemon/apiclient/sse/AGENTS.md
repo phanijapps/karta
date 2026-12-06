@@ -1,14 +1,14 @@
 # sse
 
 The `text/event-stream` decoder for the daemon's SSE operations — the
-hand-written companion of the generated client (`internal/apiclient`),
+hand-written companion of the generated client (`daemon/apiclient`),
 which returns every stream as a raw `*http.Response`. Every client that
 reads a stream (`cmd/zbot`'s `sessions watch`, the conformance suite's
 `Driver.Stream`) decodes it here, so "how a frame is parsed" is decided
 once.
 
-- Boundaries: stdlib only; it imports nothing from the backend module.
-  It lives under `internal/apiclient/` so rule 5.5b's allow-list covers
+- Boundaries: stdlib only; it imports nothing from the daemon module.
+  It lives under `daemon/apiclient/` so rule 5.5b's allow-list covers
   it (the generated client's subtree, any file); rule 1.1 excludes only
   the generated `gen.go`, so this package is budgeted.
 - Entrypoints: `New(r).Next()` (one complete frame or `io.EOF`;

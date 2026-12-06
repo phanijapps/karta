@@ -4,8 +4,8 @@ package boot
 // client conformance suite (memory-browse): a JSON file of sessions with
 // observations, entities and relationships, written through the REAL
 // distillation path (ApplyDistillation) so the fixture's memory looks
-// exactly like a distilled one. Composition-side only (zh/cmd/zhd may
-// import alaya); refuses a home that already has an alaya database.
+// exactly like a distilled one. Composition-side only (the daemon may
+// import the memory shard); refuses a home that already has an alaya database.
 
 import (
 	"context"

@@ -1,7 +1,7 @@
 // Package textutil holds the alaya text normalization — THE one
 // implementation shared by the service layer, the LadybugDB driver, and
 // the fake driver (review round 2: no local copies, no divergence).
-// It lives outside internal/domain so the domain package stays stdlib-
+// It lives outside zh/domain so the domain package stays stdlib-
 // pure (constitution rule).
 package textutil
 

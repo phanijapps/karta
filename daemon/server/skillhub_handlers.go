@@ -67,7 +67,7 @@ func (s *Server) SearchSkillMarketplace(w http.ResponseWriter, r *http.Request, 
 // PreviewSkillSource resolves a repo to an immutable commit and returns
 // per-skill previews plus the install capability.
 // Skill-install outcome statuses (contract vocabulary; mirrors the MCP
-// import statuses in internal/mcpimport).
+// import statuses in daemon/mcpimport).
 const (
 	statusCreated = "created"
 	statusSkipped = "skipped"

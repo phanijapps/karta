@@ -19,18 +19,14 @@ type Actor struct {
 // HookEventName enumerates lifecycle hook trigger points.
 type HookEventName string
 
+// HookEventName values — the lifecycle points where hooks run.
 const (
-	// HookPreToolUse — HookEventName values — the lifecycle points where hooks run.
 	HookPreToolUse HookEventName = "PreToolUse"
 	// HookPostToolUse — after a tool call, with its outcome.
-	HookPostToolUse HookEventName = "PostToolUse"
-	// HookPreCompact — one of the HookEventName values.
-	HookPreCompact HookEventName = "PreCompact"
-	// HookSessionStart — one of the HookEventName values.
+	HookPostToolUse  HookEventName = "PostToolUse"
+	HookPreCompact   HookEventName = "PreCompact"
 	HookSessionStart HookEventName = "SessionStart"
-	// HookSessionEnd — one of the HookEventName values.
-	HookSessionEnd HookEventName = "SessionEnd"
-	// HookSubagentStop — one of the HookEventName values.
+	HookSessionEnd   HookEventName = "SessionEnd"
 	HookSubagentStop HookEventName = "SubagentStop"
 )
 

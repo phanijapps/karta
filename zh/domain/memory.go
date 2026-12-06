@@ -137,12 +137,10 @@ func (s MemorySource) Valid() bool {
 	return s == SourceAgent || s == SourceUser || s == SourceDistiller
 }
 
+// MemorySource values — who wrote the record.
 const (
-	// SourceAgent — MemorySource values — who wrote the record.
-	SourceAgent MemorySource = "agent"
-	// SourceUser — one of the MemorySource values.
-	SourceUser MemorySource = "user"
-	// SourceDistiller — one of the MemorySource values.
+	SourceAgent     MemorySource = "agent"
+	SourceUser      MemorySource = "user"
 	SourceDistiller MemorySource = "distiller"
 )
 
@@ -376,13 +374,11 @@ const (
 	TypeStatusUnregistered = "unregistered"
 )
 
+// RecallLane values — the retrieval lanes a recall may fuse.
 const (
-	// LaneKeyword — RecallLane values — the retrieval lanes a recall may fuse.
 	LaneKeyword RecallLane = "keyword"
-	// LaneVector — one of the RecallLane values.
-	LaneVector RecallLane = "vector"
-	// LaneGraph — one of the RecallLane values.
-	LaneGraph RecallLane = "graph"
+	LaneVector  RecallLane = "vector"
+	LaneGraph   RecallLane = "graph"
 )
 
 // MemoryStore is the record-side memory seam: write, recall, revise, the
@@ -454,28 +450,21 @@ const (
 	ExploreMaxDepth     = 3
 )
 
+// MemoryKind values — the record kinds alaya stores.
 const (
-	// MemoryKindFact — MemoryKind values — the record kinds alaya stores.
-	MemoryKindFact MemoryKind = "fact"
-	// MemoryKindPreference — one of the MemoryKind values.
-	MemoryKindPreference MemoryKind = "preference"
-	// MemoryKindCorrection — one of the MemoryKind values.
-	MemoryKindCorrection MemoryKind = "correction"
-	// MemoryKindObservation — one of the MemoryKind values.
+	MemoryKindFact        MemoryKind = "fact"
+	MemoryKindPreference  MemoryKind = "preference"
+	MemoryKindCorrection  MemoryKind = "correction"
 	MemoryKindObservation MemoryKind = "observation"
-	// MemoryKindProcedure — one of the MemoryKind values.
-	MemoryKindProcedure MemoryKind = "procedure"
+	MemoryKindProcedure   MemoryKind = "procedure"
 )
 
+// AlayaErrorCode values — typed alaya error codes.
 const (
-	// ErrInvalidInput — AlayaErrorCode values — typed alaya error codes.
 	ErrInvalidInput AlayaErrorCode = "invalid_input"
-	// ErrNotFound — one of the AlayaErrorCode values.
-	ErrNotFound AlayaErrorCode = "not_found"
-	// ErrConflict — one of the AlayaErrorCode values.
-	ErrConflict AlayaErrorCode = "conflict"
-	// ErrUnavailable — one of the AlayaErrorCode values.
-	ErrUnavailable AlayaErrorCode = "unavailable"
+	ErrNotFound     AlayaErrorCode = "not_found"
+	ErrConflict     AlayaErrorCode = "conflict"
+	ErrUnavailable  AlayaErrorCode = "unavailable"
 )
 
 const (
@@ -498,19 +487,16 @@ func Clamp01(x float64) float64 {
 	return x
 }
 
+// RememberDisposition values — what Remember did to the record.
 const (
-	// DispositionCreated — RememberDisposition values — what Remember did to the record.
-	DispositionCreated RememberDisposition = "created"
-	// DispositionMerged — one of the RememberDisposition values.
-	DispositionMerged RememberDisposition = "merged"
-	// DispositionIgnoredSuperseded — one of the RememberDisposition values.
+	DispositionCreated           RememberDisposition = "created"
+	DispositionMerged            RememberDisposition = "merged"
 	DispositionIgnoredSuperseded RememberDisposition = "ignored_superseded"
 )
 
+// MemoryStatus values — a record lifecycle state.
 const (
-	// MemoryStatusActive — MemoryStatus values — a record lifecycle state.
-	MemoryStatusActive MemoryStatus = "active"
-	// MemoryStatusSuperseded — one of the MemoryStatus values.
+	MemoryStatusActive     MemoryStatus = "active"
 	MemoryStatusSuperseded MemoryStatus = "superseded"
 )
 
@@ -528,21 +514,15 @@ type Page[T any] struct {
 }
 
 // EntityType values — the seven seed roots of the taxonomy.
+// EntityType values — knowledge-graph node kinds.
 const (
-	// EntityPerson — EntityType values — knowledge-graph node kinds.
-	EntityPerson EntityType = "person"
-	// EntityProject — exported library symbol.
-	EntityProject EntityType = "project"
-	// EntityTool — exported library symbol.
-	EntityTool EntityType = "tool"
-	// EntityOrganization — exported library symbol.
+	EntityPerson       EntityType = "person"
+	EntityProject      EntityType = "project"
+	EntityTool         EntityType = "tool"
 	EntityOrganization EntityType = "organization"
-	// EntityPlace — exported library symbol.
-	EntityPlace EntityType = "place"
-	// EntityConcept — exported library symbol.
-	EntityConcept EntityType = "concept"
-	// EntityOther — exported library symbol.
-	EntityOther EntityType = "other"
+	EntityPlace        EntityType = "place"
+	EntityConcept      EntityType = "concept"
+	EntityOther        EntityType = "other"
 )
 
 // DecodeAlayaWrite decodes a write payload strictly: an unknown or
@@ -681,8 +661,9 @@ func joinNames(s []string) string {
 	return out
 }
 
-// Valid reports whether e is a well-formed snake_case type key of
-// allowed length (empty is not valid).
+// Valid reports whether e is non-empty, at most TypeNameMax bytes, and
+// uses only lowercase letters, digits and underscore — not a stricter
+// grammar (`9a`, `_a` and `a__b` pass; empty and uppercase do not).
 func (e EntityType) Valid() bool {
 	if e == "" || len(e) > TypeNameMax {
 		return false

@@ -7,7 +7,7 @@
 //
 //	readable for anyone still holding it — the registry's own contract.
 //
-// The piece wraps the existing internal/registry package unchanged. It
+// The piece wraps the existing shards/engine/registry package unchanged. It
 // exists so the daemon's mount list can treat the registry like every
 // other capability, and so the plate's guarantees (a failed On leaves
 // nothing behind; Off undoes On exactly) apply to the config plane too.

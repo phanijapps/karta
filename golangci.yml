@@ -59,7 +59,7 @@ linters:
       # optional timestamp parses, cache warm/default-model writes,
       # home-dir fallback.
       - linters: [errcheck]
-        source: 'secrets\.Set|\.Reload\(\)|MarkDistilled|time\.Parse|storeSessionList|SetDefaultModel|UserHomeDir'
+        source: 'secrets\.Set|\.Reload\(\)|MarkDistilled|time\.Parse|SetDefaultModel|UserHomeDir'
 
 # Never cap what we count (10): golangci's defaults (50 per linter, 3 of
 # a kind) are what made "the lint debt" read as 50 — the real debt was 93

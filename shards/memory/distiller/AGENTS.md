@@ -50,8 +50,8 @@ basis, type status, reported lines).
 ## Boundaries
 
 - Plugin-zone composition component: imports kernel seams
-  (`internal/domain`, `internal/store` via the cmd adapter,
-  `internal/providers` via the cmd adapter) AND the alaya public
+  (`zh/domain`, `shards/engine/store` via the cmd adapter,
+  `shards/engine/providers` via the cmd adapter) AND the alaya public
   surface; nothing imports it but `cmd/zbotd`.
 - alaya never imports the store; the store never imports alaya; the
   loop closes here.

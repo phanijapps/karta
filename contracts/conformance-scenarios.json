@@ -1,5 +1,5 @@
 {
-  "$comment": "The client conformance manifest (cli-foundation D-L4). Every cross-client behavior has an id, the endpoints it exercises, and the clients that exercise it. The Go suite (backend/internal/apiconformance) must have a scenario per id; every id that lists 'web' must be tagged '@scenario:<id>' in a Playwright test title (frontend/tests/unit/conformance-coverage.test.ts). A 'gap' is something the web client derives today that a second client would have to copy, with the proposed contract fix — recorded, never copied. JSON, not YAML: both sides parse it with their standard library.",
+  "$comment": "The client conformance manifest (cli-foundation D-L4). Every cross-client behavior has an id, the endpoints it exercises, and the clients that exercise it. The Go suite (daemon/apiconformance) must have a scenario per id; every id that lists 'web' must be tagged '@scenario:<id>' in a Playwright test title (agent-jk/ui/tests/unit/conformance-coverage.test.ts). A 'gap' is something the web client derives today that a second client would have to copy, with the proposed contract fix — recorded, never copied. JSON, not YAML: both sides parse it with their standard library.",
   "scenarios": [
     {
       "id": "health",
@@ -247,7 +247,7 @@
     },
     {
       "id": "chat.default-model",
-      "derived": "The web client hand-rolls GET /api/chat/default-model (frontend/src/shared/api/client.ts:1213) — the endpoint is not in the contract, so a contract-only client (the TUI) cannot learn the picker's last-used model; the TUI uses the catalog's first model.",
+      "derived": "The web client hand-rolls GET /api/chat/default-model (agent-jk/ui/src/shared/api/client.ts:1213) — the endpoint is not in the contract, so a contract-only client (the TUI) cannot learn the picker's last-used model; the TUI uses the catalog's first model.",
       "fix": "Add the endpoint to contracts/openapi.yaml (CONTRACT_CHANGE=1) and route the web client through the generated client."
     }
   ]

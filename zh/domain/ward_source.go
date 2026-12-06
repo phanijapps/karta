@@ -4,9 +4,9 @@ import (
 	"regexp"
 )
 
-// Copied by reference from the donor's domain/ward_source.go — the memory
-// contract: what shards/memory and zh/eventbus name, and what those names
-// reference. Nothing here is copied ahead of a caller.
+// The ward-source seam: how a session names the ward it was hosted in,
+// and how that name is told apart across epochs. Copied by reference when
+// the harness was rebuilt (05); nothing here was copied ahead of a caller.
 
 // WardSourceIdentity identifies the ward a source read ran inside: the
 // ward's name plus the token/policy a live host pins to its directory.

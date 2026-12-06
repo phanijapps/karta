@@ -14,7 +14,7 @@ the contract, regenerate (go-rules 5.3 hashes this file).
 
 - Boundaries: a leaf — stdlib + `github.com/oapi-codegen/runtime` only;
   it imports nothing from the daemon or any shard. Every other `cmd/` reaches the
-  backend module ONLY through this package (go-rules 5.5b — the
+  daemon module ONLY through this package (go-rules 5.5b — the
   "clients are contract-only" rule in the root AGENTS.md).
 - Entrypoints: `NewClient(server, opts…)` (raw `*http.Response` per call —
   SSE operations are read from the body by the caller, as the frontend's

@@ -18,15 +18,17 @@ product questions, `docs/product/product-context.md`. The founding record is
 ## Target structure (from the brief)
 
 ```
-contracts/openapi.yaml    # API source of truth
-zh/domain               # pure contracts (stdlib only)
-shards/engine/{config,registry}; zh/eventbus
-zh/ shards/ daemon/ agent-jk/internal/{compaction,hooks,memory,tools,wards}
-zh/ shards/ daemon/ agent-jk/internal/engine/eino     # ONLY eino importer
-zh/ shards/ daemon/ agent-jk/internal/server          # chi + SSE handlers
-zh/ shards/ daemon/ agent-jk/cmd/{zbotd,zbot}
-frontend/src/{app,features,entities,shared}   # FSD layers
-desktop/                  # thin Wails v3 shell
+contracts/openapi.yaml    # API source of truth (one HTTP/SSE contract)
+zh/                      # the harness — compose, domain (pure contracts), eventbus, progress. stdlib-only
+shards/tools/            # builtins + MCP executor
+shards/memory/           # alaya (LadybugDB memory + graph), distiller, textutil/typeref
+shards/engine/           # eino adapter (the ONLY eino importer), compaction, hooks, intent, synthesis,
+                         # modelrouting, retrieval + the kernel: store, registry, providers, config, noclobber
+daemon/                  # the composer: server (chi + SSE handlers), chat, scheduler, skillhub, uiprefs,
+                         # apiclient (generated), apiconformance, boot (the recipe both binaries run), cmd/zbotd
+agent-jk/                # the product: wards, wardtools, ui/ (Svelte 5 SPA, embedded), cmd/zbot (the CLI)
+third_party/             # gitignored: the vendored LadybugDB driver + engine (task setup:alaya)
+desktop/                 # thin Wails v3 shell — not landed
 .agents/skills/, .pi/agents/   # dev-agent assets
 ```
 
@@ -36,8 +38,9 @@ desktop/                  # thin Wails v3 shell
   touches, which layer each new file belongs in, and which constitution rules
   and development skills apply (engine isolation, contract-first, compaction,
   hooks, Svelte 5/FSD).
-- Note what does not exist yet (this repo is being scaffolded) versus what
-  exists, so the caller knows what must be created versus modified.
+- Note what does not exist yet (the desktop shell) versus what exists, so
+  the caller knows what must be created versus modified. The tree has been
+  complete since change 10 (one tree, no donor).
 - Return a compressed map: relevant paths, rules that bind them, risks. Do not
   propose implementations.
 

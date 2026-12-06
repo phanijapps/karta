@@ -274,7 +274,7 @@ func (f *fakeSummarizer) Summarize(_ context.Context, transcript string, ref com
 }
 
 // TestADKInRunCompactionEmitsCompaction: the thin bridge asks the kernel
-// policy (internal/compaction behind domain.Compactor) before each model
+// policy (shards/engine/compaction behind domain.Compactor) before each model
 // call; once over budget the oldest messages become one summary bound to
 // the run's model, the recent tail (tool calls and results) stays
 // verbatim, and the pass is a durable compaction_triggered event.

@@ -1,6 +1,6 @@
 // The hook seams (hook-runner): where the engine raises lifecycle hooks and
 // how every decision reaches the Timeline. The POLICY is the runner's
-// (internal/hooks, the exit-code contract); this file only calls it at the
+// (shards/engine/hooks, the exit-code contract); this file only calls it at the
 // right moments and emits — constitution rule 4: no silent decisions.
 //
 //   PreToolUse / PostToolUse  — the tool wrapper (mw_persistence.go), every
@@ -8,7 +8,7 @@
 //   SessionStart / SessionEnd — prepareRun and finishRun, root runs only
 //                               (advisory: a block reads as warn)
 //   SubagentStop              — the delegation fold-back (delegation.go)
-//   PreCompact                — the compaction policy (internal/compaction)
+//   PreCompact                — the compaction policy (shards/engine/compaction)
 
 package eino
 

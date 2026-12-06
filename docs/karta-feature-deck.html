@@ -139,7 +139,7 @@ OS keyring              <span class="c">provider credential VALUES only — neve
       <h3>Rules the whole system obeys</h3>
       <ul>
         <li><b>Contract-first</b>: the OpenAPI file is the single source of truth; Go server types and the TS client are generated from it (<code>task codegen</code>, zero drift).</li>
-        <li><b>Channel-agnostic core</b>: no package under <code>backend/internal/</code> knows the UI, the CLI or the TUI.</li>
+        <li><b>Channel-agnostic core</b>: no package under <code>zh/</code> or <code>shards/</code> knows the UI, the CLI or the TUI.</li>
         <li><b>Eventbus</b>: every agent step, delegation, tool call, hook decision and compaction emits a timeline event that persists and streams to every client.</li>
         <li><b>Loopback only</b>: the daemon binds <code>127.0.0.1</code>; an exposed bind without a token refuses mutations.</li>
       </ul>
@@ -782,7 +782,7 @@ alaya:
 <!-- 26 -->
 <section class="slide">
   <h2>Engine seam & compaction</h2>
-  <p class="sub">The orchestration framework (default CloudWeGo Eino ADK + DeepAgents) is isolated behind <code>domain.AgentEngine</code>; the only package allowed to import Eino is <code>backend/internal/engine/eino/</code> (a gate enforces it).</p>
+  <p class="sub">The orchestration framework (default CloudWeGo Eino ADK + DeepAgents) is isolated behind <code>domain.AgentEngine</code>; the only package allowed to import Eino is <code>shards/engine/eino/</code> (a gate enforces it).</p>
   <div class="cols">
     <div>
       <ul>
@@ -793,7 +793,7 @@ alaya:
     </div>
     <div>
       <h3>Custom compaction</h3>
-      <p>An engine-agnostic algorithm (<code>internal/compaction</code>) plugged in as middleware: it keeps <b>whole exchanges</b> within the model's window, emits <code>compaction_triggered</code> (visible), and honours <code>PreCompact</code> hooks (exit 2 blocks the compaction).</p>
+      <p>An engine-agnostic algorithm (<code>shards/engine/compaction</code>) plugged in as middleware: it keeps <b>whole exchanges</b> within the model's window, emits <code>compaction_triggered</code> (visible), and honours <code>PreCompact</code> hooks (exit 2 blocks the compaction).</p>
       <div class="when"><b>When</b> — automatically when the budgeted context would overflow; never mid-exchange; never silently.</div>
     </div>
   </div>
@@ -835,7 +835,7 @@ alaya:
         <li><span class="tag bad">unverified</span> The macOS ONNX runtime entry path; linux-arm64 is not provisioned by the setup.</li>
         <li><span class="tag bad">follow-up</span> The embedding worker also embeds resource-index records (no kind predicate); kind-scoped recalls draw vector candidates from a kind-agnostic top-100.</li>
         <li><span class="tag bad">known</span> The tokenizer library logs its cache dir to stderr and creates <code>~/.cache/tokenizer</code> on import (pinned under the home for launched daemons).</li>
-        <li><span class="tag warn">operator's</span> The tracked <code>backend/zbotd</code> binary is four wire kinds old — rebuild once or drop it.</li>
+        <li><span class="tag warn">operator's</span> A stale daemon binary keeps old wire kinds — rebuild (<code>task build:daemon</code>) or drop it.</li>
       </ul>
     </div>
   </div>

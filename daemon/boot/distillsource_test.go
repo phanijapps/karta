@@ -10,7 +10,7 @@ import (
 // TestLocalOnlyTranscriptNeverReachesDistillation: the distiller's store
 // source drops local-only sessions, so a private transcript is never
 // distilled into shared memory. (Split from the local-policy test when
-// that policy moved into internal/modelrouting; storeSource stays here.)
+// that policy moved into shards/engine/modelrouting; storeSource stays here.)
 func TestLocalOnlyTranscriptNeverReachesDistillation(t *testing.T) {
 	db, err := store.Open(t.TempDir() + "/db")
 	if err != nil {

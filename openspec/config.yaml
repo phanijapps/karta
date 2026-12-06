@@ -11,10 +11,10 @@ context: |
   AGENTS.md files under zh/, shards/, daemon/, agent-jk/ — read them before planning. Product truth:
   docs/product/product-context.md. Founding record:
   docs/architecture/architecture-brief.md.
-  Load-bearing constraints: only internal/engine/eino/ imports eino;
-  compaction lives in internal/compaction (domain.Compactor); contract-first
+  Load-bearing constraints: only shards/engine/eino/ imports eino;
+  compaction lives in shards/engine/compaction (zh/domain.Compactor); contract-first
   API via contracts/openapi.yaml; channel-agnostic core; every agent step /
-  tool call / hook decision / compaction event emits to internal/eventbus;
+  tool call / hook decision / compaction event emits to zh/eventbus;
   all persistent state under ~/.zbot/ (local-first, zero hardcoded agents or
   tools). Dev skills in .agents/skills/; sub-agent roster in .pi/agents/ or .codex/agents/.
 

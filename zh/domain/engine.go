@@ -29,7 +29,9 @@ type AgentEngine interface {
 	IsLive(sessionID string) bool
 	// Steer queues a user message for the session's active run; it is
 	// injected as a user turn before the next model call. Returns the
-	// queue depth. Safe when no run is active (the next run picks it up).
+	// queue depth. With no run in flight it returns ErrNoLiveRun — it never
+	// queues silently for a future run; the harness maps that to a typed
+	// API error.
 	Steer(ctx context.Context, sessionID string, text string) (int, error)
 }
 
@@ -161,7 +163,7 @@ type ContextState struct {
 const IntentOutputReserve = 4000
 
 const (
-	// RoleSystem — Roles a compaction message can take.
+	// RoleSystem — a system-authored message role.
 	RoleSystem Role = "system"
 	// RoleUser — user-authored message role.
 	RoleUser Role = "user"

@@ -59,7 +59,7 @@ the rebrand does not authorize an API or data migration.
    `desktop/`, `cmd/zbot`) consume the daemon over the contract; core packages
    never know them.
 4. **Eventbus emission.** Every agent step, delegation, tool call, hook
-   decision, and compaction event emits to `internal/eventbus` so it persists
+   decision, and compaction event emits to `zh/eventbus` so it persists
    to the Timeline Tree and streams to all clients via SSE. Silent work is a
    bug.
 
@@ -96,6 +96,9 @@ agent-jk/                 # THE PRODUCT — module zbot/agent-jk (rule 6.3): the
                          #   below it imports it (gate 6.3, both ways). Karta — one binary with its UI, plus its CLI.
 docs/product/            # product truth
 docs/architecture/       # founding brief, the layout goal, research
+third_party/            # gitignored: the vendored LadybugDB driver + engine + extensions (made by `task setup:alaya`, pinned)
+golangci.yml             # the one lint config, every module lints with it
+scripts/gates.sh         # the engineering gates (rule 6.x here); scripts/hygiene-gates.sh the ratchet (rule 7)
 .agents/skills/  .pi/agents/
 ```
 
@@ -180,14 +183,13 @@ Run the checks relevant to what you touched. Never claim a task is complete base
   - `task test:conformance` — THE ORACLE: builds `daemon/cmd/zbotd` FRESH,
     starts it in a throwaway home, drives every scenario in
     `contracts/conformance-scenarios.json` through the generated client +
-    SSE. The definition of "same behavior" (the donor passes the same
-    scenarios). Ward scenarios skip with a recorded reason on a wards-less
+    SSE. The definition of "same behavior" — and `task test:conformance:product`
+    runs the same scenarios against the product. Ward scenarios skip with a recorded reason on a wards-less
     daemon; a mounted-but-unvaulted ward route is a FAILURE, never a skip.
-    (The donor's own suite: `task test:conformance:donor`, until it retires.)
-  - `task lint:zh` / `task lint:shards` / `task lint:daemon` — `golangci-lint` with the repo's
-    config, standalone. The engine shard lints clean; zh carries 02/04's
-    exported-comment debt, which the hygiene ratchet (`lint`, baseline 50)
-    holds from growing — lower the baseline as it is paid down.
+  - `task lint` — gofmt over the tree, then `golangci-lint` with the repo's
+    config over every module (`lint:zh` / `lint:shards` / `lint:daemon` /
+    `lint:agent-jk`): zero findings since 10 (the 93-finding exported-comment
+    debt in `zh/domain` was paid then; the ratchet's `lint` baseline is 0).
   - `task gates` — rule 6.3 is enforced for the product (nothing
     below reaches `zbot/agent-jk`; its closure names only zh, shards, the
     daemon and itself — both plant-falsified) and rule 6.4 for the daemon
@@ -216,7 +218,7 @@ A task is **not** done until every applicable box is true:
 
 1. **Spec & Constitution Aligned:** Implementation matches the active `openspec/changes/` spec. If any architectural rule changed, the corresponding `AGENTS.md` was updated in the same change.
 2. **Contract Synced:** Any API/SSE change started in `contracts/openapi.yaml`, regenerated via `task codegen`, and has matching handler + client usage.
-3. **Observable:** New agent steps, tool calls, delegations, hook decisions, or compaction runs emit structured events to `internal/eventbus` and have test coverage proving emission.
+3. **Observable:** New agent steps, tool calls, delegations, hook decisions, or compaction runs emit structured events to `zh/eventbus` and have test coverage proving emission.
 4. **Package Docs Updated:** Every new Go package under zh/, shards/, daemon/ or agent-jk/ has a short, plain-English `AGENTS.md` explaining its responsibility, boundaries, and key entrypoints.
 5. **Verified Locally:** All relevant Verification commands ran and passed **after** the final edit—no skipped tests, no `TODO` stubs left in critical paths, no live network calls in unit tests.
 6. **Clean Diff:** No unrelated refactors, debug logs, or leftover generated junk. Ready for the next agent to read cold.

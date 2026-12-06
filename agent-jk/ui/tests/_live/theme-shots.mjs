@@ -1,6 +1,6 @@
 // workspace-themes evidence: every theme in light and dark, on the shell
 // with a research session open, against the dev server with route mocks
-// (no daemon, no tokens). Run from frontend/: `node tests/_live/theme-shots.mjs`.
+// (no daemon, no tokens). Run from agent-jk/ui/: `node tests/_live/theme-shots.mjs`.
 // Output: ../openspec/changes/workspace-themes/evidence/<theme>-<scheme>.png
 import { chromium } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';

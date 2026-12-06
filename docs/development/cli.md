@@ -249,7 +249,7 @@ commands end to end.
 task test:conformance        # ZBOT_CONFORMANCE=1 go test ./internal/apiconformance/ ./cmd/zbot/
 ```
 
-It is opt-in (the budget gate never pays for the build) and part of
+It is opt-in (a plain `go test ./...` never pays for the build) and part of
 `task verify`. Prerequisite: `task setup:alaya` once — the daemon's
 embedded core loads its official `fts` extension from `~/.lbdb/`, which
 the fixture copies into its fake HOME. Nothing under your `~/.zbot` or
@@ -259,7 +259,7 @@ the fixture copies into its fake HOME. Nothing under your `~/.zbot` or
 
 Every manifest id that lists `web` must be tagged `@scenario:<id>` in at
 least one Playwright test title, and every tag must name a manifest id —
-`frontend/tests/unit/conformance-coverage.test.ts` fails otherwise
+`agent-jk/ui/tests/unit/conformance-coverage.test.ts` fails otherwise
 (`pnpm test:unit`). Adding a scenario: add the id to the manifest, a
 `Scenario` in `daemon/apiconformance/scenarios.go`, and the tag
 on the Playwright title that covers it.

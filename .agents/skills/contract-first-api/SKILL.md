@@ -14,7 +14,7 @@ violations.
 1. **Contract** — update `contracts/openapi.yaml`: paths, schemas, and SSE
    event definitions for Timeline Tree streaming.
 2. **Codegen** — run `task codegen` to regenerate server stubs and the
-   frontend client into `frontend/src/shared/api/`.
+   TypeScript client into `agent-jk/ui/src/shared/api/`.
 3. **Handlers** — implement/adjust handlers in `daemon/server/`
    (`net/http` + `chi` + SSE) to satisfy the contract.
 4. **Clients** — frontend and CLI consume only the generated client; no
@@ -35,4 +35,4 @@ violations.
 - [ ] `contracts/openapi.yaml` updated first
 - [ ] `task codegen` run; generated client committed
 - [ ] Handlers match the contract exactly (paths, shapes, status codes, SSE events)
-- [ ] No hand-rolled fetch/API code in `frontend/` or `cmd/zbot`
+- [ ] No hand-rolled fetch/API code in `agent-jk/ui/` or `agent-jk/cmd/zbot`

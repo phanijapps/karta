@@ -11,7 +11,7 @@ alaya never reads or writes it).
 ## Responsibilities
 
 - Implements `domain.MemoryStore` + `domain.KnowledgeGraph` (kernel seams
-  in `internal/domain/memory.go`).
+  in `zh/domain/memory.go`).
 - Exposes the eight agent tools (`memory_remember`, `memory_recall`,
   `memory_revise`, `memory_history`, `knowledge_connect`,
   `knowledge_find_entities`, `knowledge_about`, `knowledge_schema`) through one
@@ -27,10 +27,10 @@ alaya never reads or writes it).
 
 ## Boundaries
 
-- Only `internal/ladybug/` imports `github.com/LadybugDB/go-ladybug`
+- Only `alaya/internal/ladybug/` imports `github.com/LadybugDB/go-ladybug`
   (cgo, vendored at `third_party/go-ladybug` via go.work + replace).
-- Imports only kernel packages downward (`internal/domain`,
-  `internal/config`, `internal/eventbus`, `internal/tools`); no kernel
+- Imports only kernel packages downward (`zh/domain`,
+  `shards/engine/config`, `zh/eventbus`, `shards/tools`); no kernel
   package imports alaya — the composition root (`cmd/zbotd`) wires it.
 - Tool inputs never carry `id`/`provenance`/`status`/timestamps/
   `mention_count`/`last_confirmed_at`/`embedding` — host-assigned, agent
@@ -138,7 +138,7 @@ gates recall-affecting changes with nDCG@10/MRR@10 floors.
   retired/legacy name the operator has reviewed (the legacy definition
   promises it) — after revalidating the result: every ancestor accepted
   (`ancestor_not_accepted`), no key/name/alias collision with an accepted
-  type of the same kind under THE resolver's rule (`internal/typeref`;
+  type of the same kind under THE resolver's rule (`shards/memory/typeref`;
   `name_collision`) — typed refusals (409s);
   retire to an accepted non-seed type without live children. The accepted-cap block is persisted as a proposal row with
   `session_id = accepted_limit` — sticky, so a later vote cannot

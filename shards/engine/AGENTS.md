@@ -50,12 +50,14 @@ What that forces, in practice:
 promise: the ten names recorded then (`BindRoutingModel`,
 `ResolvedCloudModel`, `RestoreCatalog` + `LoadEntry`/`OnSet`,
 `NewMemoryGuard`, `NewWardGuard`, `WardOrchestratorModel`, `KnownMCP`,
-`IsUnknown`) are reachable from `daemon/cmd/zbotd` — except **one**:
-`modelrouting.NewWardGuard`, the chat plane's ward-tool guard, which only
-a product with a vault wires (agent-jk, 08). Plus the two `.Def` methods
-that satisfy `domain.Tool` by delegation (`readFileTool.Def`,
-`wardGuard.Def`) — deadcode cannot see dispatch. Those three are the
-allowlist; a name nothing calls and no root will call is deleted, never
+`IsUnknown`) are reachable from `daemon/cmd/zbotd`; 08 made
+`modelrouting.NewWardGuard` (the chat plane's ward-tool guard) reachable
+through the product's chat ward plane. Measured from the workspace root
+since 10, the tree's unreachable names are exactly **one**: the `.Def`
+method that satisfies `domain.Tool` by delegation (`readFileTool.Def`) —
+deadcode cannot see dispatch — and that is the whole allowlist
+(`scripts/hygiene-gates.sh`, which also fails if the line ever stops
+appearing). A name nothing calls and no root will call is deleted, never
 listed (05 deleted `CompactTrigger` that way).
 
 ## Layout

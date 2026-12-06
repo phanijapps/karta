@@ -35,3 +35,31 @@ The repository SHALL provide `task test:frontend` for deterministic shell intera
 #### Scenario: Generated client stays contract-derived
 - **WHEN** `task codegen` runs twice with the frontend scaffold present and the local contract unchanged
 - **THEN** it generates the frontend schema only from `contracts/openapi.yaml` and the second run produces no generated-file changes
+
+### Requirement: Task runner entrypoints
+
+The repository SHALL provide a `Taskfile.yml` with `build`, `test`, `lint`, `fmt`, and `codegen` tasks mapping to the underlying Go toolchain and contract pipeline.
+
+#### Scenario: Task commands run the toolchain
+
+- **WHEN** `task build`, `task test`, `task lint`, or `task fmt` runs from the repository root
+- **THEN** it executes the corresponding Go toolchain command over every module of the one tree (zh, each shard, daemon, agent-jk) and reports its result
+
+#### Scenario: Unknown task fails loudly
+
+- **WHEN** a task name not defined in the Taskfile is invoked
+- **THEN** the task runner reports the available tasks instead of silently succeeding
+
+### Requirement: Codegen derives from the contract
+
+The `codegen` task SHALL validate `contracts/openapi.yaml` and regenerate client bindings from it; it SHALL be idempotent and SHALL succeed on a fresh clone before any `pnpm install` (the TypeScript client is generated with `npx --yes openapi-typescript` into `agent-jk/ui/src/shared/api/`).
+
+#### Scenario: Codegen is idempotent
+
+- **WHEN** `task codegen` runs twice in a row with no contract change
+- **THEN** the second run produces no diff in generated output
+
+#### Scenario: Frontend absent
+
+- **WHEN** `task codegen` runs before `agent-jk/ui/node_modules` exists
+- **THEN** the task succeeds: contract validation, the Go server types, the Go client and the TypeScript client are all regenerated

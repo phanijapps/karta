@@ -4,8 +4,8 @@
 // (the entity/relationship graph of the user's world), persisted in ONE
 // LadybugDB database at <data-dir>/alaya/ (driver: internal/ladybug).
 //
-// Boundaries: imports only kernel packages downward (internal/domain,
-// internal/config, internal/eventbus); no kernel package imports alaya
+// Boundaries: imports only kernel packages downward (zh/domain,
+// shards/engine/config, zh/eventbus); no kernel package imports alaya
 // back — the composition root (cmd) wires it. Conversations never write
 // alaya directly: session content arrives only as distilled artifacts
 // from the distillation job through the trusted seam (design D10).

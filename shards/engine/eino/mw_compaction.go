@@ -1,6 +1,6 @@
 // Message converters shared by the ADK middlewares and the reclaim pass
 // (mw_reclaim.go): model-facing schema messages to the domain messages the
-// kernel policy (internal/compaction behind domain.Compactor) reads. The
+// kernel policy (shards/engine/compaction behind domain.Compactor) reads. The
 // pass itself lives in mw_reclaim.go.
 
 package eino

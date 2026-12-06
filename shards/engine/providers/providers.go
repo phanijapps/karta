@@ -2,7 +2,7 @@
 // and the managed config/providers/ directory), performs OpenAI-compatible
 // model discovery against them, and — via Store — manages the provider
 // lifecycle (create/edit/delete with OS-keyring credentials). It sits
-// beside internal/config in the dependency graph and never imports the
+// beside shards/engine/config in the dependency graph and never imports the
 // HTTP server or any client code.
 //
 // Credentials are referenced by environment-variable name or the OS

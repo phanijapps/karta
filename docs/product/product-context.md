@@ -39,7 +39,7 @@ work out, all state inspectable and local.
   CloudWeGo Eino ADK + DeepAgents) is isolated behind the `domain.AgentEngine`
   seam. Engines are swapped by configuration, never by rewriting the daemon.
 - **Custom compaction** — an engine-agnostic context-window compaction algorithm
-  (`internal/compaction`) plugged into the engine as middleware; every
+  (`shards/engine/compaction`) plugged into the engine as middleware; every
   compaction is visible as an event.
 - **Timeline Tree** — the persistent, streaming record of every agent step,
   delegation, tool call, hook decision, and compaction event; the backbone of

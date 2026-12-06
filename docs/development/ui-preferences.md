@@ -58,9 +58,9 @@ appearance:
   counter fails the reservation (the shell then runs on defaults and saves
   nothing) until it is restored or removed — removing it is recovered from
   the document's last accepted write.
-- **Tests**: `frontend/tests/helpers.ts` stubs every preference PUT inside
+- **Tests**: `agent-jk/ui/tests/helpers.ts` stubs every preference PUT inside
   the page for all specs (a keepalive fetch after `pagehide` cannot be
-  intercepted at the network level); `frontend/tests/ui-preferences.spec.ts`
+  intercepted at the network level); `agent-jk/ui/tests/ui-preferences.spec.ts`
   exercises the real network path against a stateful mock.
 
 ## Write order (why there is no timestamp)
@@ -82,13 +82,13 @@ layout/appearance keys is read on the next start regardless of them.
 ## Who reads the file
 
 One process owns `~/.zbot/`: the daemon. `ui.yaml` is read by
-`internal/uiprefs` alone, behind `GET/PUT /api/ui/preferences` — every
+`daemon/uiprefs` alone, behind `GET/PUT /api/ui/preferences` — every
 client (the web shell, the desktop shell, the CLI to come, any future
 adapter or peer) goes through that endpoint pair and the generated
 clients; nothing else opens the file. The agent never reads or writes it:
 the agent's I/O boundary is its tool surface, and no tool touches
 preferences (`openspec/specs/api-contract`, "No agent surface"; gated by
-`scripts/backend-gates.sh` rule 5.5a — the import and the file names
+`scripts/gates.sh` rule 5.5a — the import and the file names
 appear nowhere outside `internal/{uiprefs,server}`). Two facts worth
 knowing when hand-editing: a PUT never reads the counter (it is judged
 against the last accepted write only), and a theme slug that is
