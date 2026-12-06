@@ -11,9 +11,15 @@ importing this package.
 - `mcp/` — the MCP sub-provider: stdio servers kept connected, child
   processes owned and killed at Off. Needs a `"registry"` slot for the
   manifests. Copied from the donor's `mcpclient` (provider path only).
-- `piece.go` — the Piece: composes builtins + sub-providers via
+- `piece.go` — the Piece: composes builtins + the MCP sub-provider via
   `domain.Multi`, publishes on `"tools"`. The binding is a scope effect;
-  undo is nil.
+  the undo is the executor's `Close` (every MCP child stopped — the
+  constitution's "killed at Off"). Two optional seams for composers (07):
+  `ExecutorSlot` publishes the live executor beside the plane (admission,
+  the chat plane's MCP-only set), and `Specs func()` is a LIVE roster
+  source read on every refresh — a map captured at mount froze the
+  roster; the registry's subscribe hook calls `Refresh`, so Settings
+  changes start/stop/restart servers.
 
 **Not here, on purpose:** `Retrieval`/`SourceIndex` (the engine's fetch
 machinery — 05 copies them where their callers are); `wardtools` (a
