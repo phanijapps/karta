@@ -64,7 +64,7 @@ would be a second 491-file import rewrite for a cosmetic gain.
 | Binary | Made of | Proves |
 |---|---|---|
 | `zbotd` (`zhd`) | zh + shards + the daemon's `main.go` | **built since 07** (`daemon/cmd/zbotd`): the daemon serves the contract headless — sessions, runs, the Timeline — no UI; it binds no `WardVault` and the ward routes are not mounted (the vault is `agent-jk`'s). `task test:conformance` drives this real binary through the generated client — the definition of "same behavior" |
-| `agent-jk` | zh + every shard + wards + embedded UI | the full product, one binary, UI inside |
+| `agent-jk` | zh + every shard + the daemon + wards + embedded UI | **built since 08** (`agent-jk/main.go` — a ~10-line main over `daemon/boot` with the vault bound; the UI embeds in 09): with the vault bound every conformance scenario runs |
 | *(later)* any product | zh + any subset of shards | **any combination** — a ~40-line `main.go` |
 
 `agent-jk/main.go`, the whole thing:

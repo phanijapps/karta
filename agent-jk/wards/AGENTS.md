@@ -1,4 +1,10 @@
-# internal/wards
+> 08: this is the product's vault, and it IS the seam's `domain.WardVault`
+> (`seam.go`). The seven ward types it defined are now ALIASES of
+> `zh/domain`'s — 06 copied them from here; there is one definition. The
+> per-session host and tools live in `agent-jk/wardtools`; the provider
+> that binds vault + host is in agent-jk's main (`wards_provider.go`).
+
+# agent-jk/wards
 
 The ward vault: user-owned directories of documented knowledge living
 OUTSIDE `~/.zbot` (default `~/Documents/wards`, overridable via
@@ -42,13 +48,13 @@ identity fields.
 
 ## Boundaries
 
-- Imports stdlib only (no `internal/` deps today) — sits in the
+- Imports stdlib only (no `agent-jk/` deps today) — sits in the
   `compaction/hooks/memory/tools/wards` tier of the dependency graph;
   NEVER imports `engine/*`, `server`, or client code.
 - The vault is USER DATA: after bootstrap this package reads it except
   for an explicit, user-confirmed ward deletion through the daemon API.
   Ward creation and other mutation belong to ward tools or the user.
-- Like `internal/registry`, the package owns plain filesystem scans;
+- Like `agent-jk/registry`, the package owns plain filesystem scans;
   I/O entry points still take `ctx` first (go-rules 2.2) and check
   cancellation between entries — individual os calls are not
   cancellable, boundaries are. No eventbus emission — read-only listing,

@@ -1,20 +1,24 @@
-# daemon/cmd/zbotd
+# daemon/boot
 
-THE COMPOSITION ROOT (07) — the new tree's only `package main`, the one
+THE COMPOSITION RECIPE (07 wrote it as cmd/zbotd; 08 made it a library) — the new tree's only `package main`, the one
 place that names every shard and the daemon (go-rules 6). Copied whole
-from the donor's `backend/zh/cmd/zhd`: a recipe, not a contract. Module
-`zbot/daemon`; built by `task build:daemon`; proven by `task
-test:conformance` (the suite builds it FRESH and drives it through the
-generated client).
+from the donor's `backend/zh/cmd/zhd`: a recipe, not a contract. Two
+binaries call it — `daemon/cmd/zbotd` (no wards: `boot.Main(Config{Name:
+"zbotd"})`) and `agent-jk` (the vault bound: `Wards: openWards`) — each a
+handful of lines. `Config.Wards` is a FACTORY the recipe calls once the
+home is resolved and the config is loaded (the vault root is a config
+key); nil = every ward seam unbound. Proven by `task test:conformance`
+(daemon) and `task test:conformance:product` (agent-jk): the suite builds
+each FRESH and drives it through the generated client.
 
-**Two things this root does NOT wire, by decision (openspec
-07-composition-root):**
-- **Wards.** The vault is the product's (`agent-jk`, 08). Every seam takes
-  a nil `domain.WardVault`: the engine's wards slot stays unbound, the
-  intent wrapper's ward index is nil (not an empty func), the server
-  mounts no ward routes (404). The chat plane has no ward host. A
-  wards-less headless daemon is a complete product for a user without
-  wards — and it is what 06's gate exists for.
+**Wards (08):** bound iff `Config.Wards` is set. With a provider the
+recipe wires every ward seam — the engine's `SetWardProvider`, the
+server's vault (the ward routes mount), the intent wrapper's ward index,
+the chat plane's sticky host + guarded ward tools (`NewWardGuard`) +
+ward events on the Timeline + the active-ward section, restart recovery
+(`wardsBound`), session eviction's vault, and the staged-deletion
+recovery at startup. Without one (`zbotd`): exactly 07's daemon — the
+routes are not mounted (404), nothing else changes.
 - **The donor's separate MCP piece.** 03's tools piece mounts MCP
   (`mountTools`); the engine's MCP admission adapts the executor's
   `WithCapabilities(snap.MCPs, …)`; the chat plane's extra tools are the
@@ -28,7 +32,7 @@ root-local `mcpSpecsPiece` bridging the registry into the
 `map[string]MCPSpec` the tools piece may read without importing the
 engine shard (rule 6.2).
 
-# cmd/zbotd
+# daemon/boot
 
 The Karta daemon entrypoint. Wiring only — all behavior lives in
 the shards + daemon. Resolves the home (`--home` flag > `ZBOT_HOME` > `~/.zbot`),

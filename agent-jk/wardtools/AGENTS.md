@@ -1,4 +1,12 @@
-# internal/wardtools
+> 08: the host IS the seam's `domain.WardHost` (`seam.go`): `Active()`
+> returns the name-only view the engine reads; the rich read (dir, conf,
+> constitution, digest) is the host's own `state()`, which the tools,
+> `Packet` and the prompt section use. `Transition` is
+> `domain.WardTransition`. `Tools()` is the plane by kind. The engine's
+> `wardtest` reference host was modelled on this one; the source guards
+> here are the security boundary the engine's re-authorization depends on.
+
+# agent-jk/wardtools
 
 Ward hosting for root goal runs (slice 3, the mini-bot model): the
 ward_use / ward_create tools, the per-session hosting state they

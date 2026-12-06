@@ -84,11 +84,14 @@ shards/                  # CAPABILITIES — each its own module, imports zh + it
                          #   + THE KERNEL it dragged in (05): store (SQLite: sessions, messages, events, approved-source provenance — the Timeline Tree's spine), registry, providers, config, noclobber — fsnotify/keyring/x-sys/yaml/uuid/sqlite, so NOT zh
 daemon/                  # THE DAEMON — module zbot/daemon (rule 6.4): the contract's HTTP/SSE handlers (chi + oapi-codegen),
                          #   the harness services they name (chat, scheduler, skillhub, mcpimport, uiprefs), the MCP probe,
-                         #   cmd/zbotd — THE COMPOSITION ROOT: the new tree's only main, the one place that names every
-                         #   shard and the daemon (go-rules 6); builds with `task build:daemon`. Wards-less by decision
-                         #   until agent-jk (08) binds the vault. apiclient (the generated client) + apiconformance
+                         #   boot/ — THE COMPOSITION RECIPE as a library (08): boot.Run(ctx, Config{Home, Wards, UI});
+                         #   cmd/zbotd is a ~10-line main with no vault (07's headless daemon). apiclient + apiconformance
                          #   (drives the REAL binary; `task test:conformance`) live beside it. Nothing imports daemon but
                          #   a product's main. Ward routes mount only when a domain.WardVault is bound.
+agent-jk/                 # THE PRODUCT — module zbot/agent-jk (rule 6.3): the ward vault (wards/) + the ward host/tools
+                         #   (wardtools/) — the seam's (05/06) first real implementation — and a ~10-line main that calls
+                         #   the recipe with the vault bound. Nothing below it imports it (gate 6.3, both ways). Karta.
+                         #   The CLI and the embedded UI are 09.
 backend/                 # THE DONOR — the previous tree. Reference only; copy from it, never into it.
 frontend/                # retires into agent-jk/ui/ when agent-jk is proposed
 docs/product/            # product truth
@@ -127,7 +130,7 @@ product refuses).
 | `zh/` | stdlib only, within `zh` | `purity_test.go` in EVERY zh package (incl. an explicit guard for intra-zh imports); zero third-party `require` in `zh/go.mod`; gates rule 6.1 |
 | `shards/<name>` | `zbot/zh`, itself, third-party | `boundary_test.go` per shard (GOWORK=off, full -test closure); gates rule 6.2 — **enforced** for shards in `ENFORCED_SHARDS` |
 | `daemon/` | zh + shards + third-party; nothing imports it but a product's main | gates rule 6.4 (nothing below reaches `zbot/daemon`; the daemon's closure has no `zbot/backend` or agent-jk) |
-| `agent-jk/` (future) | zh + shards + daemon; nothing imports it | gates rule 6.3 |
+| `agent-jk/` | zh + shards + daemon; nothing imports it | gates rule 6.3 — **enforced** both ways: no package in zh/shards/daemon reaches `zbot/agent-jk`; the product's closure names only zh, shards, daemon and itself |
 
 **How code enters the new tree — copied by reference, never by weight.**
 A declaration is copied from the donor only when a unit's code names it
@@ -171,7 +174,9 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     `-race`: the donor's 33 server test files against the copied code, with
     the reference ward host; the root's own tests. `task lint:daemon` lints
     it (0).
-  - `task build:daemon` — builds `daemon/bin/zbotd`, the new tree's binary.
+  - `task build:daemon` — builds `daemon/bin/zbotd`, the headless daemon (no vault).
+  - `task build:agent-jk` — builds `agent-jk/bin/agent-jk`, THE PRODUCT (the vault bound).
+  - `task test:conformance:product` — the suite against the PRODUCT binary: the vault scenarios run and pass; `wards.unwired` skips (the inverse of the daemon's run).
   - `task test:conformance` — THE ORACLE: builds `daemon/cmd/zbotd` FRESH,
     starts it in a throwaway home, drives every scenario in
     `contracts/conformance-scenarios.json` through the generated client +
@@ -183,9 +188,10 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     config, standalone. The engine shard lints clean; zh carries 02/04's
     exported-comment debt, which the hygiene ratchet (`lint`, baseline 50)
     holds from growing — lower the baseline as it is paid down.
-  - `task gates:backend` — rule 6.4 is enforced for the daemon (nothing
-    below reaches `zbot/daemon`; the daemon's closure names only zh, shards
-    and itself — both plant-falsified). Rule 6.2 is **enforced** for every shard in
+  - `task gates:backend` — rule 6.3 is enforced for the product (nothing
+    below reaches `zbot/agent-jk`; its closure names only zh, shards, the
+    daemon and itself — both plant-falsified) and rule 6.4 for the daemon
+    (nothing below reaches `zbot/daemon`). Rule 6.2 is **enforced** for every shard in
     `ENFORCED_SHARDS` (default: `tools memory engine`): the gate runs `go vet`
     standalone (a shard that cannot resolve its own imports fails) and
     walks the `go list -deps -test` closure (a resolving cross-shard import

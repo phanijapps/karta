@@ -248,7 +248,11 @@ reviewer-only rules than that is aspiration).
    daemon (`daemon/`) is a composer — it imports `zh/` and `shards/` and
    third-party libraries, and nothing below it may reach `zbot/daemon`;
    it is neither zh (chi/oapi-codegen are third-party) nor a shard (it
-   names the kernel and the engine concretely). For the REBUILT tree
+   names the kernel and the engine concretely). **6.3** (08): the product
+   (`agent-jk/`) composes zh, shards and the daemon; nothing below it may
+   reach `zbot/agent-jk` (go list closure AND the raw import literal),
+   and its own closure names only those four — enforced, plant-falsified
+   both ways. For the REBUILT tree
    the rule is **enforced, not advisory**, per shard in `ENFORCED_SHARDS`
    (`tools memory engine`): two lines — `GOWORK=off go vet` (a shard that
    cannot resolve its own imports fails) and a captured `go list -deps
