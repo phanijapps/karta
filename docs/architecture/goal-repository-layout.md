@@ -8,13 +8,24 @@ slice plan in `research-zh-shards.md` is the path.
 
 ```
 karta/
-├── zh/              ← module zbot/zh          — the harness
-├── shards/          ← module zbot/shard/{engine,memory,tools,mcp-bridge}
-├── agent-jk/        ← module zbot/agent-jk    — a product; the UI is embedded here
-├── contracts/       ← the harness's OpenAPI contract (zh's API)
+├── zh/              ← module zbot/zh          — the harness (stdlib-only: compose, domain, eventbus, progress)
+├── shards/          ← module zbot/shard/{engine,memory,tools} — capabilities
+├── daemon/          ← module zbot/daemon      — the daemon: the contract's HTTP/SSE surface + the
+│                                                        services it names + the headless main (rule 6.4)
+├── agent-jk/        ← module zbot/agent-jk    — a product; composes the daemon with the embedded UI
+├── contracts/       ← the daemon's OpenAPI contract
 ├── docs/  openspec/  scripts/
 └── Taskfile.yml     ← task verify runs everything, end to end
 ```
+
+Three kinds of unit, three rules. **Where a package lives is decided by
+what it imports**: zh is stdlib-only by constitution (no exceptions — not
+even a "pure Go" sqlite; 04 exiled `textutil` for one `x/text` import, 05
+the engine's kernel for fsnotify/keyring/x-sys/yaml/uuid/sqlite); a shard
+imports zh and itself; the daemon and products are composers above both.
+There is no `mcp-bridge` shard — MCP is a tools concern (03 put its
+provider path in `shards/tools/mcp`; the probe lives with the daemon, its
+only caller).
 
 No `backend/`. No `internal/`. No top-level `frontend/` — it retires into
 `agent-jk/ui/`. The top level names exactly the things that exist.
@@ -26,11 +37,14 @@ No `backend/`. No `internal/`. No top-level `frontend/` — it retires into
 | **zh imports nothing outside zh** | the harness knows no product and no shard | gates rule 6.1 |
 | **a shard imports zh and itself** | never another shard, never agent-jk; cross-shard needs are slots and `Wire` topics | rule 6.2 |
 | **nothing imports agent-jk** | a product composes; it is never composed | rule 6.3 |
-| **one `go.mod` per unit** | zh, each shard, agent-jk — `go.work` ties them for dev | slice 7 |
+| **the daemon imports zh + shards; nothing imports the daemon but a product's main** | the daemon is a composer without a product: no UI, no wards of its own | rule 6.4 |
+| **one `go.mod` per unit** | zh, each shard, daemon, agent-jk — `go.work` ties them for dev | slice 7 |
 
-Rules 6.1–6.3 are **advisory until the slices close them** (`BOUNDARY_ENFORCE=1`
-fails the gate). The violation count is printed on every run so the
-distance is always visible: 37 as of slice 1b.
+Rule 6.1 is enforced by zh's per-package purity tests and its empty
+third-party `require`; rule 6.2 is **enforced** for every shard in
+`ENFORCED_SHARDS` (the gate runs `go vet` standalone and walks the full
+`-test` closure; both lines plant-falsified); rule 6.4 by the gate's
+daemon checks. Rule 6.3 is advisory until `agent-jk` exists.
 
 ## Why `backend/` goes — and when
 
@@ -49,7 +63,7 @@ would be a second 491-file import rewrite for a cosmetic gain.
 
 | Binary | Made of | Proves |
 |---|---|---|
-| `zhd` | zh alone | the harness runs headless: sessions, runs, memory-less, tool-less |
+| `zbotd` (`zhd`) | zh + shards + the daemon's `main.go` | the daemon serves the contract headless — sessions, runs, the Timeline — no UI; a product without wards binds no `WardVault` and the ward routes are not mounted |
 | `agent-jk` | zh + every shard + wards + embedded UI | the full product, one binary, UI inside |
 | *(later)* any product | zh + any subset of shards | **any combination** — a ~40-line `main.go` |
 
@@ -62,7 +76,7 @@ import (
     _ "zbot/shard/engine"     // hard-linked: the hot loop
     _ "zbot/shard/memory"
     _ "zbot/shard/tools"
-    _ "zbot/shard/mcp-bridge"
+    "zbot/daemon/server"      // the contract's handlers — composed here, with the UI
 )
 
 //go:embed all:ui/dist
@@ -100,13 +114,14 @@ Every count is a **ratchet**: the verifier fails if a number grows above
 its recorded baseline, and the baseline only moves down. That is the
 whole mechanism — no absolute targets, just "never worse."
 
-## Decisions still open
+## Decisions closed (06)
 
-- Ward **API endpoints**: stay in zh's contract (implementation injected)
-  or move to agent-jk (zh's contract shrinks to harness-only). The
-  evidence leans move: 12 of the server's 69 generated methods are wards,
-  and a product without wards should not advertise `/api/wards`. This is
-  the slice-7 contract split.
-- `intent` is a shard or part of zh: it wraps the engine and is consumed
-  by the server. Lean: part of zh (goal-run routing), with the engine as
-  a slot dependency.
+- **Ward API endpoints** stay in the contract and are mounted by the
+  daemon only when a `domain.WardVault` is bound (nil → the routes are
+  absent, 404). The contract is never split; a product without wards
+  does not advertise `/api/wards`. (`TestWardRoutesGatedByVault`.)
+- **`intent` is in the engine shard** (05), not zh: it wraps the engine
+  and zh is stdlib-only — the "part of zh" lean was never possible.
+- **The HTTP surface is `daemon/`**, not `zh/server`: chi and
+  oapi-codegen are third-party. It is a composer, not a shard (06).
+- **`mcp-bridge` does not exist**; MCP is in `shards/tools` (03).

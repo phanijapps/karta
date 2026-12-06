@@ -235,7 +235,11 @@ reviewer-only rules than that is aspiration).
    or `agent-jk/`; nothing imports `agent-jk/`. The composition root
    (`zh/cmd/zhd`) is the one place that names shards. **[gate]**
    (`scripts/backend-gates.sh` rule 6 walks each unit's `go list -deps`
-   closure, so a reach through an intermediary counts. For the REBUILT tree
+   closure, so a reach through an intermediary counts. **6.4** (06): the
+   daemon (`daemon/`) is a composer — it imports `zh/` and `shards/` and
+   third-party libraries, and nothing below it may reach `zbot/daemon`;
+   it is neither zh (chi/oapi-codegen are third-party) nor a shard (it
+   names the kernel and the engine concretely). For the REBUILT tree
    the rule is **enforced, not advisory**, per shard in `ENFORCED_SHARDS`
    (`tools memory engine`): two lines — `GOWORK=off go vet` (a shard that
    cannot resolve its own imports fails) and a captured `go list -deps

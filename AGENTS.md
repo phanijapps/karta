@@ -82,6 +82,10 @@ shards/                  # CAPABILITIES — each its own module, imports zh + it
   memory/                #   alaya + pieces + distiller + textutil/typeref (they need golang.org/x/text — so NOT zh)
   engine/                #   eino adapter, intent, synthesis, hooks, compaction, modelrouting, resourceindex, retrieval, sysprompt + pieces
                          #   + THE KERNEL it dragged in (05): store (SQLite: sessions, messages, events, approved-source provenance — the Timeline Tree's spine), registry, providers, config, noclobber — fsnotify/keyring/x-sys/yaml/uuid/sqlite, so NOT zh
+daemon/                  # THE DAEMON — module zbot/daemon (rule 6.4): the contract's HTTP/SSE handlers (chi + oapi-codegen),
+                         #   the harness services they name (chat, scheduler, skillhub, mcpimport, uiprefs), the MCP probe, the
+                         #   headless main. A COMPOSER: imports zh + shards; nothing imports it but a product's main. Ward
+                         #   routes mount only when a domain.WardVault is bound. zh does not grow for it.
 backend/                 # THE DONOR — the previous tree. Reference only; copy from it, never into it.
 frontend/                # retires into agent-jk/ui/ when agent-jk is proposed
 docs/product/            # product truth
@@ -113,13 +117,14 @@ reference implementation the engine's tests run against is
 `shards/engine/wardtest`, faithful where it matters (it refuses what the
 product refuses).
 
-**Three kinds of unit, three rules** — the whole point of the layout:
+**Four kinds of unit, four rules** — the whole point of the layout.
 
 | Unit | May import | Enforced by |
 |---|---|---|
 | `zh/` | stdlib only, within `zh` | `purity_test.go` in EVERY zh package (incl. an explicit guard for intra-zh imports); zero third-party `require` in `zh/go.mod`; gates rule 6.1 |
 | `shards/<name>` | `zbot/zh`, itself, third-party | `boundary_test.go` per shard (GOWORK=off, full -test closure); gates rule 6.2 — **enforced** for shards in `ENFORCED_SHARDS` |
-| `agent-jk/` (future) | zh + shards; nothing imports it | gates rule 6.3 |
+| `daemon/` | zh + shards + third-party; nothing imports it but a product's main | gates rule 6.4 (nothing below reaches `zbot/daemon`; the daemon's closure has no `zbot/backend` or agent-jk) |
+| `agent-jk/` (future) | zh + shards + daemon; nothing imports it | gates rule 6.3 |
 
 **How code enters the new tree — copied by reference, never by weight.**
 A declaration is copied from the donor only when a unit's code names it
