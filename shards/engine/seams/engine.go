@@ -9,8 +9,8 @@ import (
 	"fmt"
 	"strings"
 
-	"zbot/zh/domain"
 	"zbot/shard/engine/registry"
+	"zbot/zh/domain"
 )
 
 // AgentDef is a resolved agent definition for one run.

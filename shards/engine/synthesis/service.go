@@ -10,10 +10,10 @@ import (
 	"sync"
 	"unicode/utf8"
 
-	"zbot/zh/domain"
-	"zbot/zh/eventbus"
 	"zbot/shard/engine/providers"
 	"zbot/shard/engine/store"
+	"zbot/zh/domain"
+	"zbot/zh/eventbus"
 )
 
 // Completer makes a single OpenAI-compatible completion without tools.

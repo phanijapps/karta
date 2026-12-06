@@ -1,5 +1,7 @@
 # Tasks
 
+> All delivered (03). Reconciled 2026-12-05 before archiving: the boxes were never ticked; the work landed — `shards/tools` is module `zbot/shard/tools`, `piece.go` the Piece publishing the composite on "tools".
+
 Copy by reference from the donor (`backend/shards/tools/core`,
 `backend/zh/skillhub` skill-loading half, `backend/shards/mcp-bridge/
 mcpclient`): a function enters only if the provider being built calls
@@ -9,11 +11,11 @@ test green.
 
 ## 1. The module and the core provider
 
-- [ ] 1.1 `shards/tools/go.mod` (module `zbot/shard/tools`), `core/`
+- [x] 1.1 `shards/tools/go.mod` (module `zbot/shard/tools`), `core/`
   with `AGENTS.md`, the built-in tools, and a `boundary_test.go` that
   asserts the dependency closure contains only `zbot/zh/…` and
   `zbot/shard/tools/…`. Add to `go.work`.
-- [ ] 1.2 `piece.go`: the `Piece` (Name "tools", Needs nothing, On builds
+- [x] 1.2 `piece.go`: the `Piece` (Name "tools", Needs nothing, On builds
   the provider, publishes on the `"tools"` slot, undo = withdraw). Tests:
   mounts, publishes, a consumer piece reads `.Tools()` through
   `view.Value` with no import of the shard; unmount runs once.

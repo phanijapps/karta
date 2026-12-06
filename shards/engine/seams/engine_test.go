@@ -7,10 +7,10 @@ import (
 	"sync"
 	"testing"
 
+	"zbot/shard/engine/registry"
 	"zbot/shard/engine/seams"
 	"zbot/shard/engine/seams/contracttest"
 	"zbot/zh/domain"
-	"zbot/shard/engine/registry"
 )
 
 // fakeEngine is a minimal domain.AgentEngine used to run the conformance

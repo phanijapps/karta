@@ -1,17 +1,19 @@
 # Tasks
 
+> All delivered (04). Reconciled 2026-12-05 before archiving — the boxes were never ticked, and 1.1 deviated by a RECORDED constitution decision: textutil/typeref went into the memory shard (they need golang.org/x/text; zh is stdlib-only) and noclobber into the engine shard (05). embeddings/, distiller/, alaya/ delivered as written.
+
 Copy by reference from `backend/shards/memory`. Per commit: shard
 `go build && go test -race` green; `zh` purity + hygiene green.
 
 ## 1. What the shard drags into zh
 
-- [ ] 1.1 `zh/{textutil,typeref,noclobber}` — copied whole (tiny, each
+- [x] 1.1 `zh/{textutil,typeref,noclobber}` — copied whole (tiny, each
   imported by alaya's code), with their tests. `zh` purity and
   `deadcode` still 0.
 
 ## 2. The memory piece
 
-- [ ] 2.1 `shards/memory/go.mod`, `alaya/` copied (open/close/recall/
+- [x] 2.1 `shards/memory/go.mod`, `alaya/` copied (open/close/recall/
   configure/distill paths + the LadybugDB driver binding, as a
   third-party dep of the shard), `AGENTS.md`, `boundary_test.go`.
 ^- [x] 2.2 `piece.go`: the Piece — a ROOT provider (Needs nothing; alaya's
@@ -21,11 +23,11 @@ Copy by reference from `backend/shards/memory`. Per commit: shard
   opens and publishes; a failed publish closes what it opened (observed
   via `Closing()`); remount is clean; re-forms when memory is replaced.
 
-- [ ] 3.1 `embeddings/`: the precondition chain (model → warm cache →
+- [x] 3.1 `embeddings/`: the precondition chain (model → warm cache →
   ONNX → embedder → smoke), publishing `EmbeddingStatus`; Off drains the
   worker. Tests: unprovisioned machine is active+off; re-evaluates when
   memory is replaced.
-- [ ] 3.2 `distiller/`: the worker (copied with its prompt from
+- [x] 3.2 `distiller/`: the worker (copied with its prompt from
   `zh/domain`), as a third piece that Needs memory. Tests: local-only
   sessions never reach distillation.
 

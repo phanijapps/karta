@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"zbot/zh/domain"
 	"zbot/shard/engine/registry"
+	"zbot/zh/domain"
 )
 
 // manifest writes nothing to disk: the runner only needs the command and

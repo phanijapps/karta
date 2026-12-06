@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"zbot/shard/engine/config"
-	"zbot/zh/domain"
 	"zbot/shard/engine/registry"
+	"zbot/zh/domain"
 )
 
 func snapWith(prompts map[string]string) registry.Snapshot {

@@ -31,9 +31,9 @@ import (
 	"zbot/zh/domain"
 
 	einoengine "zbot/shard/engine/eino"
+	"zbot/shard/engine/registry"
 	"zbot/shard/engine/synthesis"
 	"zbot/zh/compose"
-	"zbot/shard/engine/registry"
 )
 
 // Slots are the typed sockets this piece consumes, declared by the root.

@@ -11,10 +11,10 @@ import (
 	einoengine "zbot/shard/engine/eino"
 	"zbot/shard/engine/intent"
 	"zbot/shard/engine/memtest"
-	"zbot/zh/compose"
-	"zbot/zh/eventbus"
 	"zbot/shard/engine/registry"
 	"zbot/shard/engine/store"
+	"zbot/zh/compose"
+	"zbot/zh/eventbus"
 )
 
 func waitState(t *testing.T, ps *compose.PieceState, want compose.State) {

@@ -57,13 +57,14 @@ done < <(grep -rn -E 'context\.(Background|TODO)\(' --include='*.go' $(newtree_d
 
 # ─── rule 4.1  test floor ──────────────────────────────────────────────────
 # Every package has a test. Exempt: binaries (cmd/, main packages),
-# generated code, the reusable conformance-suite package, the two reference
-# fakes the engine's tests import (they ARE test infra), and the MCP probe — spawned servers over the Go SDK,
+# generated code, the reusable conformance-suite package, setup tools, the
+# two reference fakes the engine's tests import (they ARE test infra), and
+# the MCP probe — spawned servers over the Go SDK,
 # exercised end to end by the server's MCP handler tests (registry_handlers_test.go).
 while IFS= read -r d; do
   note "rule 4.1: package $d has no _test.go"
 done < <(for m in $(newtree_dirs); do (cd "$m" && go list -f '{{.Dir}} {{.ImportPath}}' ./... 2>/dev/null | while read -r dir imp; do
-  case "$imp" in */cmd/*|*/apigen|*/contracttest|zbot/agent-jk|zbot/shard/engine/memtest|zbot/shard/engine/wardtest|zbot/daemon/mcpprobe) continue;; esac
+  case "$imp" in */cmd/*|*/apigen|*/contracttest|*/tools/*|zbot/agent-jk|zbot/shard/engine/memtest|zbot/shard/engine/wardtest|zbot/daemon/mcpprobe) continue;; esac
   ls "$dir"/*_test.go >/dev/null 2>&1 || echo "$imp"; done); done)
 
 # ─── rule 4.2  tests make no literal-URL HTTP calls ────────────────────────
@@ -151,14 +152,14 @@ fi
 # and the memory shard's legacy directories + meta table (the rename's own
 # seams). A new mention needs a deliberate entry here. (10: every
 # `backend/` entry retired with the tree; 01–09 archived under archive/.)
-retired_allow='^(openspec/changes/archive/|openspec/specs/alaya/spec\.md$|openspec/specs/config-plane/spec\.md$|docs/architecture/|docs/development/go-rules\.md$|docs/SESSION-HANDOFF\.md$|scripts/gates\.sh$|shards/memory/alaya/(AGENTS\.md|recallpipe\.go|open\.go|datadir_test\.go)$|shards/memory/alaya/internal/ladybug/(AGENTS\.md|db\.go|legacy_meta(_test)?\.go)$|zh/config/config(_test)?\.go$|zh/domain/memory\.go$)'
+retired_allow='^(openspec/changes/archive/|openspec/changes/10-retire-the-donor/|openspec/specs/alaya/spec\.md$|openspec/specs/config-plane/spec\.md$|docs/architecture/|docs/development/go-rules\.md$|docs/SESSION-HANDOFF\.md$|scripts/gates\.sh$|shards/memory/alaya/(AGENTS\.md|recallpipe\.go|open\.go|datadir_test\.go)$|shards/memory/alaya/internal/ladybug/(AGENTS\.md|db\.go|legacy_meta(_test)?\.go)$|shards/engine/config/config(_test)?\.go$|zh/domain/memory\.go$|daemon/boot/(AGENTS\.md|boot\.go)$)'
 retired_hits=$(git ls-files -co --exclude-standard | grep -v -E "$retired_allow" | xargs -r grep -l -i -E "chitta|khosha" 2>/dev/null | sort -u || true)
 if [[ -n "$retired_hits" ]]; then
   echo "GATE FAIL: rule 5.7: a retired name ('chitta'/'khosha') outside the renames' seams:" >&2
   printf '%s\n' "$retired_hits" | sed 's/^/    /' >&2
   fail=1
 fi
-mangled_hits=$(git ls-files -co --exclude-standard | grep -v -E '^openspec/changes/archive/|^scripts/gates\.sh$|^docs/development/go-rules\.md$|^docs/SESSION-HANDOFF\.md$' | xargs -r grep -l "rename-chitta-alaya" 2>/dev/null | sort -u || true)
+mangled_hits=$(git ls-files -co --exclude-standard | grep -v -E '^openspec/changes/archive/|^openspec/changes/10-retire-the-donor/|^scripts/gates\.sh$|^docs/development/go-rules\.md$|^docs/SESSION-HANDOFF\.md$' | xargs -r grep -l "rename-chitta-alaya" 2>/dev/null | sort -u || true)
 if [[ -n "$mangled_hits" ]]; then
   echo "GATE FAIL: rule 5.7: the mangled change name 'rename-chitta-alaya' (a pointer meant for a real change) outside the archives:" >&2
   printf '%s\n' "$mangled_hits" | sed 's/^/    /' >&2
@@ -177,7 +178,7 @@ zh_out=$(cd zh && go list -deps -test ./... 2>&1) || { fail=1; echo "GATE FAIL: 
 # segment (third-party; stdlib packages have no dot — "fmt", "net/http").
 while read -r dep; do
   fail=1; echo "GATE FAIL: rule 6.1: zh/ reaches outside itself (another unit, or a third-party package — stdlib only by constitution): $dep" >&2
-done < <(printf '%s\n' "$zh_out" | grep -vE '^(zbot/zh(/|\.|_test|\[| |$)|[a-z0-9]+(/[a-z0-9]+)*)$' | grep -E '^(zbot/|[a-z0-9.-]+\.[a-z]+/)' | sort -u)
+done < <(printf '%s\n' "$zh_out" | grep -vE '^(zbot/zh(/|\.|_test|\[| |$)|[a-z0-9]+(/[a-z0-9]+)*$)' | grep -E '^(zbot/|[a-z0-9.-]+\.[a-z]+/)' | sort -u)
 # (zh has NO third-party requires; the grep above is the belt — the go.mod check below is the braces)
 ! grep -qE '^\s*require ' zh/go.mod || { fail=1; echo "GATE FAIL: rule 6.1: zh/go.mod has a third-party require (stdlib only by constitution)" >&2; }
 

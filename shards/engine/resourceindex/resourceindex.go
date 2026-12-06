@@ -19,8 +19,8 @@ import (
 	"fmt"
 	"strings"
 
-	"zbot/zh/domain"
 	"zbot/shard/engine/registry"
+	"zbot/zh/domain"
 )
 
 // Reserved record kinds (defined on domain; the indexer owns them).

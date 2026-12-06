@@ -16,8 +16,8 @@ import (
 	"strings"
 
 	"zbot/shard/engine/config"
-	"zbot/zh/domain"
 	"zbot/shard/engine/registry"
+	"zbot/zh/domain"
 )
 
 // SectionError is a typed composed-prompt failure: a section that must

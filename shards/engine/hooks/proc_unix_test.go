@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"zbot/zh/domain"
 	"zbot/shard/engine/registry"
+	"zbot/zh/domain"
 )
 
 // TestTimeoutKillsTheWholeProcessGroup (gate F3): a compound command's
