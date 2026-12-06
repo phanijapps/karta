@@ -58,7 +58,7 @@ type Config struct {
 	// Wards, when set, builds the product's ward provider once the home is
 	// resolved and the config loaded (the vault root is a config key) —
 	// nil = no ward seams bound (07's daemon).
-	Wards func(home string, cfg config.Config) (domain.WardProvider, error)
+	Wards func(ctx context.Context, home string, cfg config.Config) (domain.WardProvider, error)
 	UI    fs.FS
 }
 
@@ -220,7 +220,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	var wardProvider domain.WardProvider
 	var wardVault domain.WardVault
 	if prod.Wards != nil {
-		if wardProvider, err = prod.Wards(home, cfg); err != nil {
+		if wardProvider, err = prod.Wards(ctx, home, cfg); err != nil {
 			return err
 		}
 		if wardProvider != nil {

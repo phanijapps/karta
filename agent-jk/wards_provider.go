@@ -14,20 +14,21 @@ import (
 // home is resolved and the config loaded: resolve the vault root (rule 1:
 // user-owned knowledge OUTSIDE ~/.zbot, default ~/Documents/wards), seed
 // its archetype templates write-once, run the additive v2 migration, open
-// it. The staged-deletion recovery needs the session store and runs in
-// the recipe.
-func openWards(home string, cfg config.Config) (domain.WardProvider, error) {
+// it — under the recipe's context, so a cancelled boot cancels here too.
+// The staged-deletion recovery needs the session store and runs in the
+// recipe.
+func openWards(ctx context.Context, home string, cfg config.Config) (domain.WardProvider, error) {
 	root, err := wards.ResolveVaultRoot(cfg.Wards.VaultRoot, home)
 	if err != nil {
 		return nil, err // names config.yaml: wards.vault_root and the reason
 	}
-	if err := wards.Bootstrap(context.Background(), root); err != nil { // ctx-ok: the recipe's ctx is not yet threaded here; bootstrap is bounded file writes
+	if err := wards.Bootstrap(ctx, root); err != nil {
 		return nil, fmt.Errorf("ward vault bootstrap: %w", err)
 	}
-	if err := wards.MigrateV2(context.Background(), root); err != nil { // ctx-ok: as above
+	if err := wards.MigrateV2(ctx, root); err != nil {
 		return nil, fmt.Errorf("ward vault v2 migration: %w", err)
 	}
-	vault, err := wards.Open(context.Background(), root) // ctx-ok: as above
+	vault, err := wards.Open(ctx, root)
 	if err != nil {
 		return nil, fmt.Errorf("ward vault open: %w", err)
 	}
