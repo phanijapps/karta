@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/bubbletea"
-	"zbot/backend/zh/apiclient/sse"
+	"zbot/daemon/apiclient/sse"
 )
 
 // The only I/O in the TUI (D-T2): tea.Cmds that call the API seam and the

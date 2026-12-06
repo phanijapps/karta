@@ -10,8 +10,8 @@ package tui
 import (
 	"context"
 
-	c "zbot/backend/zh/apiclient"
-	"zbot/backend/zh/apiclient/sse"
+	c "zbot/daemon/apiclient"
+	"zbot/daemon/apiclient/sse"
 )
 
 // API is what the TUI needs from the daemon — the CLI's seam, narrowed.

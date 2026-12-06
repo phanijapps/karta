@@ -457,6 +457,28 @@ else
   done < <(printf '%s\n' "$product_deps" | grep '^zbot/' \
            | grep -vE '^zbot/(zh|shard|daemon|agent-jk)(/|\.|_test|\[|$)' | sort -u)
 fi
+
+# ── 5.5  the CLI is contract-only (09): agent-jk/cmd/zbot's PRODUCTION
+#        closure names the generated client and itself — never a shard,
+#        never the server. (Its tests may use the conformance fixture.)
+cli_dir="$REPO_ROOT/agent-jk/cmd/zbot"
+if [[ ! -d "$cli_dir" ]]; then
+  fail=1
+  echo "GATE FAIL: rule 5.5: agent-jk/cmd/zbot does not exist — the CLI is missing" >&2
+else
+  cli_deps=$(cd "$cli_dir" && CGO_ENABLED=1 GOWORK=off go list -deps ./... 2>&1) \
+    || { fail=1; echo "GATE FAIL: rule 5.5: CLI: go list failed: $cli_deps" >&2; cli_deps=""; }
+  cli_out=$(printf '%s\n' "$cli_deps" | grep '^zbot/' || true)
+  if [[ -z "$cli_out" ]]; then
+    fail=1
+    echo "GATE FAIL: rule 5.5: CLI closure measured nothing under zbot/ — a client at least imports the generated client" >&2
+  fi
+  while read -r dep; do
+    fail=1
+    echo "GATE FAIL: rule 5.5: the CLI reaches beyond the generated client — a client is contract-only: $dep" >&2
+  done < <(printf '%s\n' "$cli_out" \
+           | grep -vE '^zbot/daemon/apiclient(/|$)|^zbot/agent-jk/cmd/zbot(/|$)' | sort -u)
+fi
 if (( fail )); then
   echo "backend gates: FAILED" >&2
   exit 1

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	c "zbot/backend/zh/apiclient"
-	"zbot/backend/zh/apiclient/sse"
+	c "zbot/daemon/apiclient"
+	"zbot/daemon/apiclient/sse"
 )
 
 // fakeAPI drives the commands without a daemon (the commands depend on

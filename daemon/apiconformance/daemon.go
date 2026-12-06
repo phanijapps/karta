@@ -72,6 +72,15 @@ func DaemonDir() (string, error) {
 }
 
 // buildDaemon is BuildDaemon's body (unexported for the package's own use).
+// BuildDaemon builds the daemon binary once for the caller (the CLI's
+// conformance-driven tests, which live in the product module — 09; the
+// donor's CLI used the same entry). A tracked artifact is never used: it
+// may be stale.
+func BuildDaemon(ctx context.Context, tb testing.TB) (string, error) {
+	tb.Helper()
+	return buildDaemon(ctx, tb)
+}
+
 func buildDaemon(ctx context.Context, tb testing.TB) (string, error) {
 	buildOnce.Do(func() {
 		backend, err := DaemonDir()
@@ -394,4 +403,32 @@ func seedFakeHome(fakeHome, lbdb string) error {
 // elsewhere assert through these paths instead of writing the literals.
 func UiPrefsFiles(home string) (doc, epoch string) {
 	return filepath.Join(home, "config", "ui.yaml"), filepath.Join(home, "config", "ui.epoch")
+}
+
+// SeedFakeHome copies the operator's ~/.lbdb into fakeHome — the embedded
+// core loads its official fts extension from there, so a daemon started
+// under HOME=fakeHome needs it. It skips the test (with the setup message)
+// when the directory is absent; the copy is a copy, never the original.
+func SeedFakeHome(ctx context.Context, tb testing.TB, fakeHome string) {
+	tb.Helper()
+	lbdb := LbdbDir()
+	if st, err := os.Stat(filepath.Join(lbdb, "extension")); err != nil || !st.IsDir() {
+		tb.Skip(ErrNoLbdb.Error())
+	}
+	if err := seedFakeHome(fakeHome, lbdb); err != nil {
+		tb.Fatal(err)
+	}
+}
+
+// VendoredExtensionsDir is where the LadybugDB extensions live in the
+// repo — backend/third_party/ladybug-ext, the donor's gitignored tree,
+// which the vendored driver replace still points at. Tests that move the
+// binary away from its build home (the CLI's lifecycle scenarios) copy
+// them from here.
+func VendoredExtensionsDir() (string, error) {
+	d, err := DaemonDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(d, "..", "backend", "third_party", "ladybug-ext"), nil
 }

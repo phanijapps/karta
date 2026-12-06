@@ -25,6 +25,16 @@ tasks:
     cmds:
       - cd daemon && CGO_ENABLED=1 GOWORK=off go build -o bin/zbotd ./cmd/zbotd
 
+  build:cli:
+    desc: Karta's terminal client — agent-jk/cmd/zbot (the binary keeps its name, zbot) — contract-only, standalone (GOWORK=off)
+    cmds:
+      - cd agent-jk && CGO_ENABLED=1 GOWORK=off go build -o bin/zbot ./cmd/zbot
+
+  test:cli:
+    desc: The CLI's tests, standalone — including its conformance-driven ones against the PRODUCT binary (they read wards)
+    cmds:
+      - cd agent-jk && CGO_ENABLED=1 GOWORK=off go test -count=1 ./cmd/... && cd agent-jk && CGO_ENABLED=1 GOWORK=off ZBOT_CONFORMANCE=1 ZBOT_CONFORMANCE_TARGET=product go test -count=1 ./cmd/zbot/
+
   build:ui:
     desc: The product's web UI — agent-jk/ui (Svelte 5), the static build that the product binary embeds
     dir: agent-jk/ui
@@ -268,6 +278,9 @@ tasks:
       - task: lint:daemon
       - task: lint:agent-jk
       - task: build:agent-jk
+      - task: build:cli
+      - task: test:cli
+      - task: check:frontend
       - task: hygiene
       - task: test:conformance
       - task: test:conformance:product

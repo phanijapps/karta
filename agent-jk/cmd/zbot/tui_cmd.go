@@ -3,7 +3,7 @@ package main
 import (
 	"github.com/spf13/cobra"
 
-	"zbot/backend/cmd/zbot/tui"
+	"zbot/agent-jk/cmd/zbot/tui"
 )
 
 // newTUICmd wires `zbot tui [--session <id>]`: the terminal view over the

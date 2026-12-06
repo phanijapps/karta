@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	c "zbot/backend/zh/apiclient"
+	c "zbot/daemon/apiclient"
 )
 
 func TestNormalizeHome(t *testing.T) {

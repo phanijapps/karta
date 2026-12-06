@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/bubbletea"
-	c "zbot/backend/zh/apiclient"
+	c "zbot/daemon/apiclient"
 )
 
 type focus int

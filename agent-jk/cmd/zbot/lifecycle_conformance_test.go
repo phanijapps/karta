@@ -19,8 +19,8 @@ import (
 	"testing"
 	"time"
 
-	c "zbot/backend/zh/apiclient"
-	"zbot/backend/zh/apiconformance"
+	c "zbot/daemon/apiclient"
+	"zbot/daemon/apiconformance"
 )
 
 // The lifecycle tests (cli-lifecycle D-M6, opt-in): the REAL daemon
@@ -50,7 +50,7 @@ func newLifecycleEnv(t *testing.T, fresh bool) *lifecycleEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	backend, _ := apiconformance.BackendDir()
+	backend, _ := apiconformance.DaemonDir()
 	link := filepath.Join(filepath.Dir(bin), "third_party")
 	if _, err := os.Lstat(link); err != nil {
 		if err := os.Symlink(filepath.Join(backend, "third_party"), link); err != nil {
@@ -325,7 +325,10 @@ func TestLifecycleHomeAloneReachesEveryFile(t *testing.T) {
 // and cwd fail without the key.
 func TestLifecycleExtensionDirConfigured(t *testing.T) {
 	e := newLifecycleEnv(t, false)
-	backend, _ := apiconformance.BackendDir()
+	extSrc, err := apiconformance.VendoredExtensionsDir()
+	if err != nil {
+		t.Fatal(err)
+	}
 	// the binary copied to a dir with no third_party beside it
 	binDir := filepath.Join(e.root, "bin")
 	if err := os.MkdirAll(binDir, 0o755); err != nil {
@@ -344,7 +347,7 @@ func TestLifecycleExtensionDirConfigured(t *testing.T) {
 	if err := os.MkdirAll(ext, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.CopyFS(ext, os.DirFS(filepath.Join(backend, "third_party", "ladybug-ext"))); err != nil {
+	if err := os.CopyFS(ext, os.DirFS(extSrc)); err != nil {
 		t.Fatal(err)
 	}
 	e.bin = bin
