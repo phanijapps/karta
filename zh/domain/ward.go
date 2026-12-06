@@ -105,15 +105,28 @@ type WardTools struct {
 	Shell  Tool
 }
 
-// WardVault is the product's read-only policy surface over its vault:
-// what the engine's local-only and orchestrator-model rules need, asked
-// by ward name.
+// WardVault is the product's surface over its vault — read-only except
+// for the one write the constitution sanctions (ward deletion, rule 1).
+// The engine's local-only / orchestrator-model rules ask it by ward name;
+// the daemon's ward handlers read the roster, a ward's detail and lint
+// findings through it (06), and its deletion coordinator is the ONLY
+// caller permitted to use Root() for a write. The engine never computes
+// a vault path.
 type WardVault interface {
 	// LocalOnlyWard reports whether the named ward is local-only.
 	LocalOnlyWard(name string) (bool, error)
 	// OrchestratorModel returns the named ward's pinned orchestrator
 	// model ("" when the ward names none).
 	OrchestratorModel(name string) string
+	// Index is the roster of wards in the vault, for GET /api/wards.
+	Index(ctx context.Context) ([]WardInfo, error)
+	// Detail is one ward's info, lint findings and layout, for
+	// GET /api/wards/{name}. An unknown name returns ErrUnknownWard.
+	Detail(ctx context.Context, name string) (WardDetail, error)
+	// Root is the vault root — for the daemon's ward-DELETION coordinator
+	// (constitution rule 1: the one vault write the daemon performs) and
+	// the roster's VaultRoot field. Nothing else may build a path from it.
+	Root() string
 }
 
 // WardProvider is what the engine Needs on the "wards" slot: a factory

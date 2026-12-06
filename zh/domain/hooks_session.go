@@ -214,3 +214,12 @@ const (
 	// IntentStatusFailed marks a non-fatal analysis failure.
 	IntentStatusFailed IntentAnalysisStatus = "failed"
 )
+
+// NormalizeSessionType maps a stored type string to its canonical
+// value (unknown → chat, the safe lean default).
+func NormalizeSessionType(typ string) SessionType {
+	if typ == string(SessionTypeResearch) {
+		return SessionTypeResearch
+	}
+	return SessionTypeChat
+}
