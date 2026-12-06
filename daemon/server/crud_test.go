@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"zbot/shard/engine/wardtest"
 
 	"zbot/daemon/chat"
 	"zbot/shard/engine/providers"
@@ -814,7 +815,12 @@ func TestLeaveWardHandler(t *testing.T) {
 	if err := db2.SetSessionWard(sid, "stock-analysis"); err != nil {
 		t.Fatal(err)
 	}
-	srv := New(nil, nil, nil, &stubChatService{}, nil, nil, db2, nil, nil, nil, nil, "test")
+	// leave-ward is a ward route: mounted only when a vault is bound (06).
+	vault, err := wardtest.New(filepath.Join(t.TempDir(), "vault"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := New(nil, nil, nil, &stubChatService{}, nil, nil, db2, nil, nil, nil, vault, "test")
 	var dropped string
 	srv.SetWardDropper(func(id string) { dropped = id })
 	ts := startTestServer(srv.Routes())

@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"github.com/go-chi/chi/v5"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -227,28 +228,84 @@ func TestWardsDetailViolationsAnd404(t *testing.T) {
 	}
 }
 
-// Unwired vault (nil seam) answers 503, not a panic — both endpoints.
-func TestWardsUnwiredIsServiceUnavailable(t *testing.T) {
+// TestWardRoutesGatedByVault (06, Decision 3 — replaces the donor's
+// "unwired answers 503 wards_unavailable"): the ward routes are MOUNTED
+// only when a WardVault is bound. Without one they are absent from the
+// routing tree — chi.Walk finds no ward pattern, and a request is a plain
+// 404, never a stub, never a 503 — so a product without wards does not
+// advertise them. With the reference provider bound, GET /api/wards
+// answers the roster. The contract still lists all four operations; only
+// the mounting is conditional.
+func TestWardRoutesGatedByVault(t *testing.T) {
 	t.Parallel()
-	srv := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, "test")
-	daemon := httptest.NewServer(srv.Routes())
-	defer daemon.Close()
-	for _, path := range []string{"/api/wards", "/api/wards/someone"} {
-		res, err := http.Get(daemon.URL + path)
+	wardPatterns := []string{"/api/wards", "/api/wards/{name}", "/api/wards/{name}/warden", "/api/sessions/{sessionId}/leave-ward"}
+	present := func(h http.Handler) map[string]bool {
+		found := map[string]bool{}
+		_ = chi.Walk(h.(chi.Routes), func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
+			for _, p := range wardPatterns {
+				if route == p {
+					found[method+" "+route] = true
+				}
+			}
+			return nil
+		})
+		return found
+	}
+
+	t.Run("no vault: not advertised", func(t *testing.T) {
+		srv := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, "test")
+		if got := present(srv.tree()); len(got) != 0 {
+			t.Fatalf("ward routes mounted without a vault: %v", got)
+		}
+		daemon := httptest.NewServer(srv.Routes())
+		t.Cleanup(daemon.Close)
+		for _, path := range []string{"/api/wards", "/api/wards/someone", "/api/sessions/x/leave-ward"} {
+			res, err := http.Get(daemon.URL + path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			res.Body.Close()
+			if res.StatusCode != http.StatusNotFound {
+				t.Fatalf("%s without a vault: want 404 (absent), got %d", path, res.StatusCode)
+			}
+		}
+		// The non-ward routes are all still there: a session route with no
+		// store wired answers 503 (mounted, handler ran) — never 404.
+		res, err := http.Get(daemon.URL + "/api/sessions")
 		if err != nil {
 			t.Fatal(err)
 		}
-		var body struct {
-			Code string `json:"code"`
+		res.Body.Close()
+		if res.StatusCode == http.StatusNotFound {
+			t.Fatal("the non-ward routes must stay mounted without a vault")
 		}
-		if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+	})
+
+	t.Run("vault bound: mounted", func(t *testing.T) {
+		root := filepath.Join(t.TempDir(), "wards")
+		vault, err := wardtest.New(root)
+		if err != nil {
 			t.Fatal(err)
 		}
-		res.Body.Close()
-		if res.StatusCode != http.StatusServiceUnavailable || body.Code != "wards_unavailable" {
-			t.Fatalf("%s: want 503 wards_unavailable, got %d %+v", path, res.StatusCode, body)
+		writeVaultFiles(t, filepath.Join(root, "stock-analysis"), map[string]string{"stock-analysis.md": "# Stock\n"})
+		srv := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, vault, "test")
+		got := present(srv.tree())
+		h := srv.Routes()
+		for _, want := range []string{"GET /api/wards", "GET /api/wards/{name}", "DELETE /api/wards/{name}", "POST /api/wards/{name}/warden", "POST /api/sessions/{sessionId}/leave-ward"} {
+			if !got[want] {
+				t.Fatalf("ward route %q not mounted with a vault; found %v", want, got)
+			}
 		}
-	}
+		daemon := httptest.NewServer(h)
+		t.Cleanup(daemon.Close)
+		code, body := getJSON(t, daemon.URL+"/api/wards")
+		if code != http.StatusOK {
+			t.Fatalf("GET /api/wards with a vault: %d %+v", code, body)
+		}
+		if root2, _ := body["vault_root"].(string); root2 != root {
+			t.Fatalf("vault_root = %q, want %q", root2, root)
+		}
+	})
 }
 
 // TestEnsureWardenHandler (final-review P1-3): the warden endpoint —

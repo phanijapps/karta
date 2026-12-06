@@ -155,10 +155,29 @@ func New(store *providers.Store, client *providers.Client, catalog *providers.Ca
 	return &Server{store: store, client: client, catalog: catalog, chat: chatSvc, engine: eng, bus: bus, db: db, reg: reg, prober: prober, sched: sched, wards: wardSvc, version: version}
 }
 
-// Routes mounts every contract operation (paths stay in lockstep with
-// contracts/openapi.yaml via the generated glue) and returns the handler.
-// Mutating methods pass the cross-origin guard first.
+// wardRoutes are the contract's ward operations. They are mounted only
+// when a WardVault is bound (06, Decision 3): a product without wards must
+// not advertise them — absent from the routing tree (404), never a stub.
+// Paths stay in lockstep with contracts/openapi.yaml via the generated
+// glue; this set is asserted against it by TestWardRoutesGatedByVault.
+var wardRoutes = map[string]bool{
+	"GET /api/wards":                            true,
+	"DELETE /api/wards/{name}":                  true,
+	"GET /api/wards/{name}":                     true,
+	"POST /api/wards/{name}/warden":             true,
+	"POST /api/sessions/{sessionId}/leave-ward": true,
+}
+
+// Routes is the routing tree under the guards (browse no-store, the
+// cross-origin mutation guard). Mutating methods pass the guard first.
 func (s *Server) Routes() http.Handler {
+	return guardBrowse(guardMutations(s.tree()))
+}
+
+// tree mounts the contract operations and returns the bare chi router:
+// with a vault bound, all of them; without, every one but the ward
+// routes. Bare so the routing tree itself can be inspected (the gate test).
+func (s *Server) tree() chi.Router {
 	r := chi.NewRouter()
 	// Small non-contract endpoint: the chat's default model (last-used).
 	r.Get("/api/chat/default-model", s.GetDefaultModel)
@@ -167,9 +186,42 @@ func (s *Server) Routes() http.Handler {
 	// loopback-only refusal); every generated binding failure is a typed 400 (D-MB11).
 	// guardBrowse is OUTSIDE guardMutations: a browse request the Host guard
 	// rejects still carries no-store.
-	return guardBrowse(guardMutations(apigen.HandlerWithOptions(s, apigen.ChiServerOptions{
+	full := apigen.HandlerWithOptions(s, apigen.ChiServerOptions{
 		BaseRouter: r, ErrorHandlerFunc: typedBindingError,
-	})))
+	})
+	return s.mountWithoutUnboundWards(full).(chi.Router)
+}
+
+// mountWithoutUnboundWards re-registers every route of the generated
+// router except the ward ones when no vault is bound — chi has no
+// unmount, and the generated glue mounts all operations at once, so the
+// tree is rebuilt route by route. With a vault bound it returns the
+// router as generated.
+func (s *Server) mountWithoutUnboundWards(full http.Handler) http.Handler {
+	if s.wards != nil {
+		return full
+	}
+	routes, ok := full.(chi.Routes)
+	if !ok {
+		// The generated glue returns a *chi.Mux; if that ever changes the
+		// filter cannot run — fail CLOSED (nothing is mounted rather than
+		// the ward routes leaking), and the suite catches it at once.
+		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			http.Error(w, "router unavailable", http.StatusServiceUnavailable)
+		})
+	}
+	filtered := chi.NewRouter()
+	_ = chi.Walk(routes, func(method, route string, h http.Handler, middlewares ...func(http.Handler) http.Handler) error {
+		if wardRoutes[method+" "+route] {
+			return nil
+		}
+		for i := len(middlewares) - 1; i >= 0; i-- {
+			h = middlewares[i](h)
+		}
+		filtered.Method(method, route, h)
+		return nil
+	})
+	return filtered
 }
 
 // writeJSON emits one typed response body.
