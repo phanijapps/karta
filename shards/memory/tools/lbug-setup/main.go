@@ -57,7 +57,9 @@ func main() {
 
 	// 1. Discovery under a scratch HOME: the engine installs into the one
 	//    directory it believes in, and LOAD proves each one is loadable.
-	_ = os.Setenv("HOME", scratchHome)
+	if err := os.Setenv("HOME", scratchHome); err != nil {
+		fatal(err)
+	}
 	engineVersion, files, err := installAndCollect(scratchHome)
 	if err != nil {
 		fatal(err)
@@ -80,7 +82,9 @@ func main() {
 	}
 
 	// 2. Warm the real cache — the runtime engine loads from here.
-	_ = os.Setenv("HOME", realHome)
+	if err := os.Setenv("HOME", realHome); err != nil {
+		fatal(err)
+	}
 	_, realFiles, err := installAndCollect(realHome)
 	if err != nil {
 		fatal(err)
