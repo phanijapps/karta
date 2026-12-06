@@ -95,6 +95,11 @@ agent-jk/                 # THE PRODUCT — module zbot/agent-jk (rule 6.3): the
                          #   with -tags embedui — 09); cmd/zbot/ (the terminal client, contract-only — gate 5.5);
                          #   and a ~12-line main that calls the recipe with the vault bound and the UI. Nothing
                          #   below it imports it (gate 6.3, both ways). Karta — one binary with its UI, plus its CLI.
+desktop/                 # THE WINDOW — module zbot/desktop (rule 6.5): a Wails v3.1.0 webview (`karta`) that launches the
+                         #   product binary beside it, shows "Starting Karta" until GET /healthz answers through the generated
+                         #   client, then the UI the product serves, and takes the product down with the window. A CLIENT:
+                         #   its closure is exactly itself + zbot/daemon/apiclient; nothing imports it. sidecar/ (the
+                         #   process manager, plain Go, tested headless) is the substance; main.go (behind !nogui) is thin.
 docs/product/            # product truth
 docs/architecture/       # founding brief, the layout goal, research
 third_party/            # gitignored: the vendored LadybugDB driver + engine + extensions (made by `task setup:alaya`, pinned)
@@ -175,9 +180,9 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     shard's `boundary_test.go` walks the full `-test` closure; a module that
     cannot resolve its own imports is a failure, never an empty pass.
   - `task test:daemon` — the daemon, standalone (`CGO_ENABLED=1 GOWORK=off`),
-    `-race`: the donor's 33 server test files against the copied code, with
-    the reference ward host; the root's own tests. `task lint:daemon` lints
-    it (0).
+    `-race`: the daemon's own tests (server, chat, scheduler, skill hub, the
+    probe, ward deletion) with the reference ward host; the root's own
+    tests. `task lint:daemon` lints it (0).
   - `task build:daemon` — builds `daemon/bin/zbotd`, the headless daemon (no vault).
   - `task build:agent-jk` — builds `agent-jk/bin/agent-jk`, THE PRODUCT (the vault bound, the UI embedded via `-tags embedui` after `build:ui`). `task build:cli` → `agent-jk/bin/zbot`.
   - `task test:conformance:product` — the suite against the PRODUCT binary: the vault scenarios run and pass; `wards.unwired` skips (the inverse of the daemon's run).
@@ -187,30 +192,45 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     SSE. The definition of "same behavior" — and `task test:conformance:product`
     runs the same scenarios against the product. Ward scenarios skip with a recorded reason on a wards-less
     daemon; a mounted-but-unvaulted ward route is a FAILURE, never a skip.
+  - `task build:desktop` — builds `desktop/bin/karta` (Wails v3.1.0,
+    `-tags gtk3` on Linux — the GTK3/WebKitGTK-4.1 stack; `DESKTOP_TAGS`)
+    with the product binary beside it; `desktop/bin/karta -h` works
+    headless (flags parse before any window).
+  - `task test:desktop` — the window's process manager, headless: the
+    sidecar's tests against a fake product (`-tags nogui`, `-race`), then
+    the REAL product started through it in a throwaway home
+    (`KARTA_DESKTOP_CONFORMANCE=1`): `/healthz` → address, `GET /` serves
+    the embedded shell, `Stop` → the port is closed. The window itself is
+    the operator's check: `task build:desktop && ./desktop/bin/karta`.
   - `task lint` — gofmt over the tree, then `golangci-lint` with the repo's
     config over every module (`lint:zh` / `lint:shards` / `lint:daemon` /
-    `lint:agent-jk`): zero findings since 10 (the 93-finding exported-comment
+    `lint:agent-jk` / `lint:desktop` — the last with the production tag, so
+    the GUI file is checked): zero findings since 10 (the 93-finding exported-comment
     debt in `zh/domain` was paid then; the ratchet's `lint` baseline is 0).
   - `task gates` — rule 6.3 is enforced for the product (nothing
     below reaches `zbot/agent-jk`; its closure names only zh, shards, the
-    daemon and itself — both plant-falsified) and rule 6.4 for the daemon
-    (nothing below reaches `zbot/daemon`). Rule 6.2 is **enforced** for every shard in
+    daemon and itself — both plant-falsified), rule 6.4 for the daemon
+    (nothing below reaches `zbot/daemon`) and rule 6.5 for the window (its
+    closure is exactly itself + `zbot/daemon/apiclient`; nothing reaches
+    `zbot/desktop` — both plant-falsified). Rule 6.2 is **enforced** for every shard in
     `ENFORCED_SHARDS` (default: `tools memory engine`): the gate runs `go vet`
     standalone (a shard that cannot resolve its own imports fails) and
     walks the `go list -deps -test` closure (a resolving cross-shard import
     fails by name). Both lines are plant-falsified.
   - `task hygiene` — the ratchet (go-rules rule 7): deadcode, over-budget
     files, nolint, markers, panics, `any` fields, lint — EVERY row measures
-    the donor AND the rebuilt tree (`zh/` + `shards/`); numbers may only go
-    down. A measurement that cannot run (a missing linter, zero modules)
-    FAILS the gate rather than counting zero. `deadcode` is measured from
-    the WORKSPACE root (inside one module, callers in other modules are
-    invisible — 72 false hits in zh alone) and its output is FILE paths.
-    **Harness entry points** — exported names the rebuilt composition root
-    (`agent-jk/main.go` and `daemon/cmd/zbotd`) call
-    the shards — are allowlisted BY NAME in `scripts/hygiene-gates.sh` and
-    recorded in the owning shard's AGENTS.md (memory: 4, engine: 10); a
-    name nothing calls and no root will call is deleted, not allowlisted.
+    the whole tree (`zh/`, `shards/`, `daemon/`, `agent-jk/`, `desktop/`);
+    numbers may only go down. A measurement that cannot run (a missing
+    module, a missing linter, a tool that did not run) FAILS the gate
+    rather than counting zero. `deadcode` is measured from the WORKSPACE
+    root for the tree (inside one module, callers in other modules are
+    invisible — 72 false hits in zh alone) and from its own module for the
+    window; its output is FILE paths, and the row asserts its allowlisted
+    floor line still appears. **Harness entry points** — the dispatch-only
+    `.Def` methods deadcode cannot see — are allowlisted BY NAME in
+    `scripts/hygiene-gates.sh` (one today, `readFileTool.Def`, recorded in
+    `shards/engine/AGENTS.md`); a name nothing calls and no root will call
+    is deleted, not allowlisted.
 - **The engineering rules these enforce live in [`docs/development/go-rules.md`](docs/development/go-rules.md) — every rule states its rationale and enforcement; a rule without enforcement does not belong there.
 
 ## Definition of Done

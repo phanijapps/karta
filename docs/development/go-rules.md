@@ -228,7 +228,12 @@ reviewer-only rules than that is aspiration).
    (`agent-jk/`) composes zh, shards and the daemon; nothing below it may
    reach `zbot/agent-jk` (go list closure AND the raw import literal),
    and its own closure names only those four — enforced, plant-falsified
-   both ways. For the REBUILT tree
+   both ways. **6.5** (11): the window
+   (`desktop/`) is a client, never a composer — it launches the product
+   binary and talks to the daemon only through the generated client: its
+   closure names exactly itself and `zbot/daemon/apiclient`, and nothing
+   reaches `zbot/desktop`; measured under the production tag (its `main.go`
+   is `!nogui` and imports Wails), enforced both ways, plant-falsified. For the REBUILT tree
    the rule is **enforced, not advisory**, per shard in `ENFORCED_SHARDS`
    (`tools memory engine`): two lines — `GOWORK=off go vet` (a shard that
    cannot resolve its own imports fails) and a captured `go list -deps

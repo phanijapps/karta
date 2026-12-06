@@ -40,6 +40,13 @@ task build:agent-jk   # builds the UI and embeds it → agent-jk/bin/agent-jk
 ./agent-jk/bin/agent-jk -home ~/.zbot
 ```
 
+Or as a window — the same product, launched for you:
+
+```sh
+task build:desktop     # karta (Wails v3.1.0, -tags gtk3 on Linux) beside the product
+./desktop/bin/karta    # "Starting Karta" until the product answers, then the UI; closing the window stops the product
+```
+
 Open http://127.0.0.1:8787/. The product binds the ward vault
 (`wards.vault_root` in `config.yaml`, else `~/Documents/wards`) and serves
 its UI from the daemon. Two more binaries come from the same recipe:

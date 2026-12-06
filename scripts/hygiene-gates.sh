@@ -2,8 +2,8 @@
 # scripts/hygiene-gates.sh — rule 7: bloat, dead code and tech debt.
 #
 # A structure rots from the inside. This gate measures the ONE tree — the
-# six modules (zh, shards/tools, shards/memory, shards/engine, daemon,
-# agent-jk) — and fails if any number GROWS above its recorded baseline.
+# seven modules (zh, shards/tools, shards/memory, shards/engine, daemon,
+# agent-jk, desktop) — and fails if any number GROWS above its recorded baseline.
 # There are no absolute targets: a baseline only moves down, so the tree
 # can never get worse than the day the gate landed. To lower one, fix the
 # debt, then edit the number here in the same commit — the diff is the
@@ -24,7 +24,8 @@ REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO_ROOT"
 
 # ─── the modules — asserted before anything is measured ───────────────────
-MODULES=(zh shards/tools shards/memory shards/engine daemon agent-jk)
+DESKTOP_TAGS="${DESKTOP_TAGS:-gtk3}" # mirrors Taskfile.yml: the window's Linux backend tag; its GUI file is linted only under it
+MODULES=(zh shards/tools shards/memory shards/engine daemon agent-jk desktop)
 for m in "${MODULES[@]}"; do
   if [[ ! -d "$REPO_ROOT/$m" || ! -f "$REPO_ROOT/$m/go.mod" ]]; then
     echo "GATE FAIL: module $m is missing or has no go.mod — every row measures it; refusing to measure fewer" >&2
@@ -82,16 +83,30 @@ gofiles() { find "${MODULES[@]}" -name '*.go' ! -path '*/third_party/*' ! -path 
 # allowlisted line MUST appear in the output.
 newtree_allow='shards/engine/eino/contextbudget\.go:[0-9]+:[0-9]+: unreachable (func|method): readFileTool\.Def$'
 deadcode_err="$(mktemp)"
-if ! deadcode_out="$(CGO_ENABLED=1 GOWORK= go run golang.org/x/tools/cmd/deadcode@latest -test zbot/zh/... zbot/shard/... zbot/daemon/... zbot/agent-jk/... 2>"$deadcode_err")"; then
-  note_fail "deadcode did not run — the dead-code row cannot measure: $(head -c 400 "$deadcode_err")"
-  deadcode_out=''
+# Run 1: the tree with tests as roots (zh, shards, daemon, the product) —
+# the positive control lives here: the allowlisted floor line MUST appear.
+if ! tree_out="$(CGO_ENABLED=1 GOWORK= go run golang.org/x/tools/cmd/deadcode@latest -test zbot/zh/... zbot/shard/... zbot/daemon/... zbot/agent-jk/... 2>"$deadcode_err")"; then
+  note_fail "deadcode did not run over the tree — the dead-code row cannot measure: $(head -c 400 "$deadcode_err")"
+  tree_out=''
 fi
-dead_all="$(printf '%s\n' "$deadcode_out" | grep -E '^(\./)?([^ ]*/)?(zh|shards|daemon|agent-jk)/[^ ]*\.go:[0-9]+:[0-9]+: unreachable (func|method)' || true)"
-if ! printf '%s\n' "$dead_all" | grep -qE "$newtree_allow"; then
+# Run 2: the window from its own module (GOWORK=off — it is not a workspace
+# member; see go.work), its main as the only root, under its production tag
+# and WITHOUT -test: reachability is a whole-program fact, and -test would
+# drag in a Wails test-only dependency that does not type-check here.
+# Empty output with exit 0 is a real zero (nothing unreachable); only a
+# non-zero exit is a failed measurement — the positive control lives in run 1.
+if ! desktop_out="$(cd "$REPO_ROOT/desktop" && CGO_ENABLED=1 GOWORK=off go run golang.org/x/tools/cmd/deadcode@latest -tags "$DESKTOP_TAGS" ./... 2>"$deadcode_err")"; then
+  note_fail "deadcode did not run over the window (are the webkit headers for -tags $DESKTOP_TAGS installed?): $(head -c 400 "$deadcode_err")"
+  desktop_out=''
+fi
+deadcode_out="$(printf '%s\n%s\n' "$tree_out" "$desktop_out")"
+dead_all="$(printf '%s\n' "$deadcode_out" | grep -E '^(\./)?([^ ]*/)?(zh|shards|daemon|agent-jk|desktop)/[^ ]*\.go:[0-9]+:[0-9]+: unreachable (func|method)' || true)"
+if ! printf '%s\n' "$tree_out" | grep -qE "$newtree_allow"; then
   note_fail "deadcode ran but did not report the allowlisted floor (readFileTool.Def) — the tool's output changed or it measured nothing"
 fi
 dead_newtree="$(printf '%s\n' "$dead_all" | grep -vE "$newtree_allow" || true)"
 dead_total=$(printf '%s\n' "$dead_newtree" | grep -c . || true)
+rm -f "$deadcode_err"
 regress deadcode "$dead_total" $B_DEADCODE
 rm -f "$deadcode_err"
 
@@ -139,7 +154,7 @@ regress deprecated "$deprecated" $B_DEPRECATED
 # the day the last panic is paid from aborting the whole gate with no
 # output (grep exits 1 on zero matches; set -e would take that silently).
 panics=$(gofiles -not -name '*_test.go' \
-  | sed 's#^\./##' | grep -vE '(^|/)cmd/|^daemon/boot/|^agent-jk/[^/]+\.go$' \
+  | sed 's#^\./##' | grep -vE '(^|/)cmd/|^daemon/boot/|^agent-jk/[^/]+\.go$|^desktop/[^/]+\.go$' \
   | xargs -r grep -Hc 'panic(' 2>/dev/null | awk -F: '{s+=$NF} END{print s+0}' || true)
 regress panics "$panics" $B_PANICS
 
@@ -161,7 +176,8 @@ command -v golangci-lint >/dev/null 2>&1 || note_fail "golangci-lint not on PATH
 lint_ran=0
 for moddir in "${MODULES[@]}"; do
   command -v golangci-lint >/dev/null 2>&1 || break
-  out=$(cd "$REPO_ROOT/$moddir" && CGO_ENABLED=1 GOWORK=off golangci-lint run --config "$REPO_ROOT/golangci.yml" ./... 2>&1) || true
+  tags=(); [[ "$moddir" == desktop ]] && tags=(--build-tags "$DESKTOP_TAGS") # the GUI file exists only under the production tag
+  out=$(cd "$REPO_ROOT/$moddir" && CGO_ENABLED=1 GOWORK=off golangci-lint run --config "$REPO_ROOT/golangci.yml" "${tags[@]}" ./... 2>&1) || true
   n=$(printf '%s\n' "$out" | grep -cE '\.go:[0-9]+:[0-9]+: ' || true) # grep -c exits 1 on zero: not an error here
   # A linter that did not RUN (bad config, build failure) must fail the
   # gate, not count as zero. golangci-lint prints "0 issues." on a clean

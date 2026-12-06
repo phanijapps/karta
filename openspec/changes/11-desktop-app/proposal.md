@@ -109,3 +109,20 @@ installers, multi-instance handling, a splash screen beyond the inline
   on the development machine), or the gtk4 pair with the tag dropped. Without
   them `task build:desktop` fails at cgo, saying which `pkg-config` names it
   could not find.
+
+## Amendments (2026-12-06, during implementation)
+
+- **Not a workspace member.** The proposal implied `desktop/` would join `go.work`
+  like the other modules. Measured: with it in the workspace, MVS selects
+  `charmbracelet/x/ansi v0.11.4 → clipperhouse/displaywidth v0.7.0` for every
+  module, that pair does not type-check on this toolchain, and the cross-module
+  `deadcode` run over zh/shards/daemon/agent-jk failed. The window builds
+  standalone (`GOWORK=off`) like every binary; the gates and the hygiene
+  ratchet measure it from its own directory; `go.work` and the dev-workspace
+  spec record the exception.
+- **`-address` does not configure the product.** The first real run showed the
+  product listening on its configured `127.0.0.1:8787` while the shell polled
+  a port passed on the command line — the flag names where the shell waits,
+  which must match `server.address` in `<home>/config.yaml` (the CLI's
+  `--address` has the same meaning). The readiness error now reads the
+  product's own "listening on …" line and names the mismatch and both fixes.

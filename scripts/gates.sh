@@ -22,7 +22,7 @@ note() { echo "GATE FAIL: $*" >&2; fail=1; }
 # ─── newtree helpers ───────────────────────────────────────────────────────
 # A unit is a module: zh, each shard (a dir under shards/ with go.mod),
 # daemon, agent-jk. gofiles lists the Go files of the whole rebuilt tree.
-newtree_dirs() { echo zh; for d in shards/*/; do [ -f "$d/go.mod" ] && echo "${d%/}"; done; echo daemon; echo agent-jk; }
+newtree_dirs() { echo zh; for d in shards/*/; do [ -f "$d/go.mod" ] && echo "${d%/}"; done; echo daemon; echo agent-jk; echo desktop; }
 gofiles() { find $(newtree_dirs) -name '*.go' ! -path '*/third_party/*' ! -path '*/node_modules/*' ! -name 'gen.go' "${@}"; }
 
 # ─── rule 1.1  LOC budget ──────────────────────────────────────────────────
@@ -47,7 +47,7 @@ while IFS= read -r f; do
 done < <(gofiles | grep -E '/(util|utils|common|helpers|misc)[./]' || true)
 
 # ─── rule 2.2  context discipline ──────────────────────────────────────────
-CTX_ALLOWLIST='(_test\.go|shards/memory/alaya/internal/ladybug/|shards/engine/seams/contracttest/|testdata/|zh/compose/|daemon/boot/)'
+CTX_ALLOWLIST='(_test\.go|shards/memory/alaya/internal/ladybug/|shards/engine/seams/contracttest/|testdata/|zh/compose/|daemon/boot/|desktop/main\.go)' # desktop/main.go: the window's root ctx — the one place a ctx begins, cancelled when the app exits (11)
 while IFS=$'\t' read -r f l; do
   note "rule 2.2: context.Background/TODO at $f:$l — thread the caller ctx or mark the line 'ctx-ok: <ledger-id>'"
 done < <(grep -rn -E 'context\.(Background|TODO)\(' --include='*.go' $(newtree_dirs) 2>/dev/null \
@@ -64,7 +64,7 @@ done < <(grep -rn -E 'context\.(Background|TODO)\(' --include='*.go' $(newtree_d
 while IFS= read -r d; do
   note "rule 4.1: package $d has no _test.go"
 done < <(for m in $(newtree_dirs); do (cd "$m" && go list -f '{{.Dir}} {{.ImportPath}}' ./... 2>/dev/null | while read -r dir imp; do
-  case "$imp" in */cmd/*|*/apigen|*/contracttest|*/tools/*|zbot/agent-jk|zbot/shard/engine/memtest|zbot/shard/engine/wardtest|zbot/daemon/mcpprobe) continue;; esac
+  case "$imp" in */cmd/*|*/apigen|*/contracttest|*/tools/*|zbot/agent-jk|zbot/desktop|zbot/shard/engine/memtest|zbot/shard/engine/wardtest|zbot/daemon/mcpprobe) continue;; esac
   ls "$dir"/*_test.go >/dev/null 2>&1 || echo "$imp"; done); done)
 
 # ─── rule 4.2  tests make no literal-URL HTTP calls ────────────────────────
@@ -238,6 +238,30 @@ else
     || { fail=1; echo "GATE FAIL: rule 6.3: agent-jk: go list failed: $product_deps" >&2; product_deps=""; }
   while read -r dep; do fail=1; echo "GATE FAIL: rule 6.3: the product reaches outside zh, shards, the daemon and itself: $dep" >&2; done \
     < <(printf '%s\n' "$product_deps" | grep '^zbot/' | grep -vE '^zbot/(zh|shard|daemon|agent-jk)(/|\.|_test|\[|$)' | sort -u)
+fi
+
+# ─── rule 6.5  desktop is a client, never a composer ──────────────────────
+# (11) The window launches the product binary and talks to the daemon over
+# the contract; it composes nothing. Its closure under zbot/ is exactly
+# itself + the generated client; nothing imports it. Measured with the
+# production build tag (main.go is !nogui and imports Wails — the tag
+# must be the one the Taskfile builds with, or the GUI file is not read).
+desktop_dir="$REPO_ROOT/desktop"
+DESKTOP_TAGS="${DESKTOP_TAGS:-gtk3}" # mirrors Taskfile.yml's DESKTOP_TAGS
+if [[ ! -d "$desktop_dir" || ! -f "$desktop_dir/go.mod" ]]; then
+  fail=1; echo "GATE FAIL: rule 6.5: desktop/ does not exist — the window unit is missing" >&2
+else
+  below_out=$(cd "$REPO_ROOT" && GOWORK= go list -deps -test zbot/zh/... zbot/shard/... zbot/daemon/... zbot/agent-jk/... 2>&1); below_st=$?
+  (( below_st == 0 )) || { fail=1; echo "GATE FAIL: rule 6.5: go list over zh + shards + daemon + agent-jk failed: $(printf '%s\n' "$below_out" | tail -2 | tr '\n' ' ')" >&2; }
+  below=$(printf '%s\n' "$below_out" | grep '^zbot/desktop' | sort -u || true)
+  raw=$(grep -rln --include='*.go' '"zbot/desktop' "$REPO_ROOT/zh" "$REPO_ROOT/shards" "$REPO_ROOT/daemon" "$REPO_ROOT/agent-jk" 2>/dev/null | sort -u || true)
+  [[ -z "$below$raw" ]] || { fail=1; echo "GATE FAIL: rule 6.5: something imports the window (a client is never composed): $below $raw" >&2; }
+  desktop_deps=$(cd "$desktop_dir" && CGO_ENABLED=1 go list -deps -test -tags "$DESKTOP_TAGS" ./... 2>&1) \
+    || { fail=1; echo "GATE FAIL: rule 6.5: desktop: go list failed (are the webkit headers for -tags $DESKTOP_TAGS installed?): $(printf '%s\n' "$desktop_deps" | tail -2 | tr '\n' ' ')" >&2; desktop_deps=""; }
+  zbot_deps=$(printf '%s\n' "$desktop_deps" | grep '^zbot/' | sort -u || true)
+  [[ -n "$zbot_deps" ]] || { fail=1; echo "GATE FAIL: rule 6.5: desktop's closure names nothing under zbot/ — the generated client is missing from the measurement" >&2; }
+  while read -r dep; do fail=1; echo "GATE FAIL: rule 6.5: the window reaches beyond itself and the generated client: $dep" >&2; done \
+    < <(printf '%s\n' "$zbot_deps" | grep -vE '^zbot/(desktop|daemon/apiclient)(/|_test|$)')
 fi
 
 if (( fail )); then
