@@ -133,7 +133,7 @@ done < <(find . -name '*.go' ! -path './third_party/*' | grep -E '/(util|utils|c
 # marker naming its owning follow-up, or sits in the ladybug directory
 # (F-17 owns the wholesale re-threading). Signature-shape enforcement
 # ("I/O funcs take ctx first") is reviewer-owned (see rule text).
-CTX_ALLOWLIST='(_test\.go|shards/memory/alaya/internal/ladybug/|shards/engine/seams/contracttest/|testdata/|zh/compose/|zh/cmd/zhd/|daemon/cmd/zbotd/)'
+CTX_ALLOWLIST='(_test\.go|shards/memory/alaya/internal/ladybug/|shards/engine/seams/contracttest/|testdata/|zh/compose/|zh/cmd/zhd/|daemon/cmd/zbotd/|daemon/boot/)'
 while IFS=$'\t' read -r f l; do
   note "rule 2.2: context.Background/TODO at $f:$l — thread the caller ctx or mark the line 'ctx-ok: <ledger-id>'"
 done < <(grep -rn -E 'context\.(Background|TODO)\(' --include='*.go' zh/ shards/ agent-jk/ ../daemon/ 2>/dev/null \
@@ -427,6 +427,35 @@ else
     echo "GATE FAIL: rule 6.4: the daemon reaches outside zh, shards and itself: $dep" >&2
   done < <(printf '%s\n' "$daemon_deps" | grep '^zbot/' \
            | grep -vE '^zbot/(zh|shard|daemon)(/|\.|_test|\[|$)' | sort -u)
+fi
+
+# ── 6.3  the product (08): nothing below it imports it; its own closure
+#        names only zh, shards, the daemon and itself — never the donor.
+agentjk_dir="$REPO_ROOT/agent-jk"
+if [[ ! -d "$agentjk_dir" ]]; then
+  fail=1
+  echo "GATE FAIL: rule 6.3: agent-jk/ does not exist — the product unit is missing" >&2
+else
+  below_out=$(cd "$REPO_ROOT" && CGO_ENABLED=1 go list -deps -test zbot/zh/... zbot/shard/... zbot/daemon/... 2>&1)
+  below_st=$?
+  if (( below_st != 0 )); then
+    fail=1
+    echo "GATE FAIL: rule 6.3: go list over zh + shards + daemon failed — cannot verify nothing reaches the product: $(printf '%s\n' "$below_out" | tail -2 | tr '\n' ' ')" >&2
+  fi
+  below=$(printf '%s\n' "$below_out" | grep '^zbot/agent-jk' | sort -u || true)
+  raw=$(grep -rln --include='*.go' '"zbot/agent-jk' "$REPO_ROOT/zh" "$REPO_ROOT/shards" "$REPO_ROOT/daemon" 2>/dev/null | sort -u || true)
+  if [[ -n "$below$raw" ]]; then
+    fail=1
+    echo "GATE FAIL: rule 6.3: something below the product imports it (a product composes; it is never composed):" >&2
+    printf '%s\n%s\n' "$below" "$raw" | sed "s|$REPO_ROOT/||; s/^/    /" >&2
+  fi
+  product_deps=$(cd "$agentjk_dir" && CGO_ENABLED=1 GOWORK=off go list -deps -test ./... 2>&1) \
+    || { fail=1; echo "GATE FAIL: rule 6.3: agent-jk: go list failed: $product_deps" >&2; product_deps=""; }
+  while read -r dep; do
+    fail=1
+    echo "GATE FAIL: rule 6.3: the product reaches outside zh, shards, the daemon and itself: $dep" >&2
+  done < <(printf '%s\n' "$product_deps" | grep '^zbot/' \
+           | grep -vE '^zbot/(zh|shard|daemon|agent-jk)(/|\.|_test|\[|$)' | sort -u)
 fi
 if (( fail )); then
   echo "backend gates: FAILED" >&2

@@ -6,6 +6,7 @@ use (
 	./shards/memory
 	./shards/engine
 	./daemon
+	./agent-jk
 	./backend
 	./backend/third_party/go-ladybug
 )

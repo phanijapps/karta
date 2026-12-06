@@ -47,3 +47,4 @@ backend/*.test
 .archify/**/*.finalize.json
 .archify/**/*.finalize-summary.json
 daemon/bin/
+agent-jk/bin/

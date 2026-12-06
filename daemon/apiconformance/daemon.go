@@ -50,6 +50,15 @@ var (
 // optIn reports whether the suite was requested.
 func optIn() bool { return os.Getenv("ZBOT_CONFORMANCE") == "1" }
 
+// Target is which binary the suite drives: "daemon" (default — zbotd, no
+// vault) or "product" (agent-jk, the vault bound). Set ZBOT_CONFORMANCE_TARGET.
+func Target() string {
+	if t := os.Getenv("ZBOT_CONFORMANCE_TARGET"); t == "product" {
+		return "product"
+	}
+	return "daemon"
+}
+
 // DaemonDir is the daemon module's directory (daemon/), resolved from this
 // source file (not the working directory): the daemon is built there and
 // started there. The vendored LadybugDB driver is reached through the
@@ -76,15 +85,21 @@ func buildDaemon(ctx context.Context, tb testing.TB) (string, error) {
 			return
 		}
 		binary = filepath.Join(dir, "zbotd")
-		// The REAL new binary, built fresh from the daemon module — never a
-		// tracked artifact (it may be stale). GOWORK=off: the module's own
-		// replaces must resolve, which is what shipping means.
+		// The REAL new binary, built fresh — never a tracked artifact (it may
+		// be stale). GOWORK=off: the module's own replaces must resolve,
+		// which is what shipping means. Two targets (08): the daemon
+		// (daemon/cmd/zbotd — no vault) and the product (agent-jk — the
+		// vault bound, so the ward scenarios run).
 		cmd := exec.CommandContext(ctx, "go", "build", "-o", binary, "./cmd/zbotd")
 		cmd.Dir = backend
+		if Target() == "product" {
+			cmd = exec.CommandContext(ctx, "go", "build", "-o", binary, ".")
+			cmd.Dir = filepath.Join(backend, "..", "agent-jk")
+		}
 		cmd.Env = append(os.Environ(), "CGO_ENABLED=1", "GOWORK=off")
 		out, err := cmd.CombinedOutput()
 		if err != nil {
-			buildErr = fmt.Errorf("apiconformance: go build ./cmd/zbotd: %w\n%s", err, out)
+			buildErr = fmt.Errorf("apiconformance: go build (%s): %w\n%s", Target(), err, out)
 		}
 	})
 	if buildErr != nil {

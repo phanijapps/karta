@@ -18,7 +18,7 @@ cd "$REPO_ROOT/backend"
 # ─── baselines (2026-12-05, after slice 1b) — only ever lower these ────────
 B_DEADCODE=8      # unreachable funcs (deadcode -test ./...), excluding allowlisted test doubles
 B_OVERBUDGET=4    # non-test, non-generated files > 500 LOC
-B_NOLINT=217      # nolint directives — each is a suppressed warning. 110 → 209 on 2026-12-05: the ratchet began measuring zh + shards (donor-verbatim directives in the copied engine); 209 → 213 on 2026-12-05: the ratchet began measuring daemon/ (4 donor-verbatim); 213 → 217 on 2026-12-05: daemon/cmd/zbotd (the root, 4 donor-verbatim — attempted-durable-first emits, best-effort abandons). Not because debt grew
+B_NOLINT=220      # nolint directives — each is a suppressed warning. 110 → 209 on 2026-12-05: the ratchet began measuring zh + shards (donor-verbatim directives in the copied engine); 209 → 213 on 2026-12-05: the ratchet began measuring daemon/ (4 donor-verbatim); 213 → 217 on 2026-12-05: the root (4 donor-verbatim — attempted-durable-first emits, best-effort abandons); 217 → 219 on 2026-12-05: the chat ward plane's event emit (2 donor-verbatim, back with 08); 219 → 220 on 2026-12-05: agent-jk/wardtools' best-effort process-group kill (donor-verbatim). Not because debt grew
 B_MARKERS=0       # TODO|FIXME|HACK in non-test Go
 B_DEPRECATED=0    # 'Deprecated:' markers — none today; tracked, not banned
 B_PANICS=12       # panic( outside main/test/generated. 6 → 11 on 2026-12-05: the ratchet began measuring zh + shards — 5 invariant guards (embedded asset missing ×3, crypto/rand unavailable, Must-style duplicate tool name); 11 → 12 on 2026-12-05: apiconformance's runtime.Caller-impossible guard (donor-verbatim)
@@ -38,7 +38,7 @@ exclude='-e third_party -e node_modules -e /cmd/ -e _test.go -e gen.go'
 # EVERY row measures the donor AND the rebuilt tree (zh + shards). The
 # rebuilt tree sits beside backend/, so `find .` from here never saw it:
 # five of eight rows were donor-only (05's finding, reviewer P2-7).
-gofiles() { find . "$REPO_ROOT/zh" "$REPO_ROOT/shards" "$REPO_ROOT/daemon" -name '*.go' ! -path '*/third_party/*' ! -path '*/node_modules/*' ! -name 'gen.go' "${@}" 2>/dev/null; }
+gofiles() { find . "$REPO_ROOT/zh" "$REPO_ROOT/shards" "$REPO_ROOT/daemon" "$REPO_ROOT/agent-jk" -name '*.go' ! -path '*/third_party/*' ! -path '*/node_modules/*' ! -name 'gen.go' "${@}" 2>/dev/null; }
 # The REBUILT tree (zh + shards) sits BESIDE backend/, so `find .` from here
 # never saw it — the LOC budget was measured on the donor alone (05's
 # finding: zh/domain had an 865-line file and the gate said over_budget 0).
@@ -57,15 +57,14 @@ dead_raw=$(go run golang.org/x/tools/cmd/deadcode@latest -test ./... 2>/dev/null
 # hits — all called by shards or the composition root).
 # The rebuilt tree ONLY (the zhd root is a caller, not a subject: filter
 # the output to ^zh/ and ^shards/ or the donor's own dead code leaks in).
-# Allowlisted by NAME (07 kept the promise: the 14 harness entry points
-# 04/05 recorded are reachable from daemon/cmd/zbotd and are gone). What
-# remains: two .Def methods that satisfy domain.Tool by delegation
-# (deadcode cannot see interface dispatch) and NewWardGuard — the chat
-# plane's ward-tool guard, which only a product with a vault wires
-# (agent-jk, 08). A name here is a promise the next change keeps.
-newtree_allow='shards/engine/eino/contextbudget\.go:[0-9]+:[0-9]+: unreachable func: readFileTool\.Def$|shards/engine/modelrouting/localpolicy\.go:[0-9]+:[0-9]+: unreachable func: (wardGuard\.Def|NewWardGuard)$' 
-dead_newtree=$(cd "$REPO_ROOT" && CGO_ENABLED=1 go run golang.org/x/tools/cmd/deadcode@latest -test zbot/zh/... zbot/shard/... zbot/daemon/... ./backend/zh/cmd/zhd/ 2>/dev/null \
-  | grep -E '^(zh|shards|daemon)/[^ ]*\.go:[0-9]+:[0-9]+: unreachable (func|method)' \
+# Allowlisted by NAME — the FLOOR (08): one .Def method that satisfies
+# domain.Tool by delegation, which deadcode cannot see. 07 made the 14
+# harness entry points 04/05 recorded reachable; 08 made NewWardGuard
+# reachable (the product's chat ward plane) and deleted the three ward
+# names nothing offers (ChatToolSet, WardsTool — dead in the donor too).
+# A name here is a promise the next change keeps.
+newtree_allow='shards/engine/eino/contextbudget\.go:[0-9]+:[0-9]+: unreachable func: readFileTool\.Def$' dead_newtree=$(cd "$REPO_ROOT" && CGO_ENABLED=1 go run golang.org/x/tools/cmd/deadcode@latest -test zbot/zh/... zbot/shard/... zbot/daemon/... zbot/agent-jk/... ./backend/zh/cmd/zhd/ 2>/dev/null \
+  | grep -E '^(zh|shards|daemon|agent-jk)/[^ ]*\.go:[0-9]+:[0-9]+: unreachable (func|method)' \
   | grep -vE "$newtree_allow" || true)
 dead_raw="$(printf '%s\n%s\n' "$dead_raw" "$dead_newtree")"
 dead_total=$(printf '%s\n' "$dead_raw" | grep -c . || true)
@@ -87,25 +86,27 @@ done < <(gofiles -not -name '*_test.go'; newtree_gofiles -not -name '*_test.go')
 regress over_budget $over $B_OVERBUDGET
 
 # ── suppressed warnings ───────────────────────────────────────────────────
-nolint=$(grep -rn 'nolint' --include='*.go' . "$REPO_ROOT/zh" "$REPO_ROOT/shards" "$REPO_ROOT/daemon" 2>/dev/null | grep -v third_party | grep -c . || true)
+nolint=$(grep -rn 'nolint' --include='*.go' . "$REPO_ROOT/zh" "$REPO_ROOT/shards" "$REPO_ROOT/daemon" "$REPO_ROOT/agent-jk" 2>/dev/null | grep -v third_party | grep -c . || true)
 regress nolint $nolint $B_NOLINT
 
 # ── debt markers (may not grow; today zero) ───────────────────────────────
-markers=$(grep -rnE '\b(TODO|FIXME|HACK)\b' --include='*.go' . "$REPO_ROOT/zh" "$REPO_ROOT/shards" "$REPO_ROOT/daemon" 2>/dev/null | grep -v third_party | grep -v _test.go | grep -c . || true)
+markers=$(grep -rnE '\b(TODO|FIXME|HACK)\b' --include='*.go' . "$REPO_ROOT/zh" "$REPO_ROOT/shards" "$REPO_ROOT/daemon" "$REPO_ROOT/agent-jk" 2>/dev/null | grep -v third_party | grep -v _test.go | grep -c . || true)
 regress markers $markers $B_MARKERS
 
 deprecated=$(grep -rni 'Deprecated:' --include='*.go' . 2>/dev/null | grep -v third_party | grep -v _test.go | grep -c . || true)
 regress deprecated $deprecated $B_DEPRECATED
 
 # ── panics outside main/test/generated ─────────────────────────────────────
-panics=$(gofiles -not -name '*_test.go' -not -path './zh/cmd/*' -not -path './cmd/*' -not -path '*/cmd/*' \
+# daemon/boot is the composition recipe — main's body (08): its fail-fast
+# panics on unbound slots are startup invariants, main's own class.
+panics=$(gofiles -not -name '*_test.go' -not -path './zh/cmd/*' -not -path './cmd/*' -not -path '*/cmd/*' -not -path '*/daemon/boot/*' \
   | xargs grep -c 'panic(' 2>/dev/null | awk -F: '{s+=$2} END{print s+0}')
 regress panics $panics $B_PANICS
 
 # ── type-erased seams: a NAMED field or parameter of type `any` in zh/ or a
 # shard (the `Deps.Raw any` + type-assert smell). printf-style `...any`
 # variadics and json.Unmarshal targets are idiomatic and excluded.
-rawany=$(grep -rnE '^\s+[A-Z][A-Za-z]*\s+(\*?any|any)\s*(`|$)|^\s+[a-z][A-Za-z]*\s+any[,)]' --include='*.go' "$REPO_ROOT/zh" "$REPO_ROOT/shards" "$REPO_ROOT/daemon" 2>/dev/null \
+rawany=$(grep -rnE '^\s+[A-Z][A-Za-z]*\s+(\*?any|any)\s*(`|$)|^\s+[a-z][A-Za-z]*\s+any[,)]' --include='*.go' "$REPO_ROOT/zh" "$REPO_ROOT/shards" "$REPO_ROOT/daemon" "$REPO_ROOT/agent-jk" 2>/dev/null \
   | grep -v _test.go | grep -vE '\.\.\.any|, args \.\.\.any|v any\)' | grep -c . || true)
 regress raw_any $rawany $B_RAWANY
 
@@ -120,7 +121,7 @@ if ! command -v golangci-lint >/dev/null 2>&1; then
   fail=1
 fi
 # glob against the repo root (the cwd is backend/): every module with a go.mod
-mods=("$REPO_ROOT"/zh "$REPO_ROOT"/shards/*/ "$REPO_ROOT"/daemon)
+mods=("$REPO_ROOT"/zh "$REPO_ROOT"/shards/*/ "$REPO_ROOT"/daemon "$REPO_ROOT"/agent-jk)
 lint_ran=0
 for moddir in "${mods[@]}"; do
   command -v golangci-lint >/dev/null 2>&1 || break

@@ -95,3 +95,6 @@ const (
 
 // IsRequired is the layout default: a node is required unless it says otherwise.
 func (n Node) IsRequired() bool { return n.Required == nil || *n.Required }
+
+// IsRepeat reports whether a layout node may match more than once.
+func (n Node) IsRepeat() bool { return n.Repeat != nil && *n.Repeat }
