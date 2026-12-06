@@ -46,18 +46,17 @@ What that forces, in practice:
   `WardSourceIdentity.IsUnhosted()` is epoch-insensitive, like the store's
   own classifier: the store does not persist Epoch.
 
-**Harness entry points (deadcode allowlist, by name).** These exported
-names have no caller in the new tree YET — the rebuilt composition root
-(`backend/zh/cmd/zhd`, still on the donor) calls them on the donor today
-and will call them here once re-pointed. Same class as the memory shard's
-four (04). A name nothing calls and no root will call is deleted, not
-listed (05 deleted `CompactTrigger` that way):
-`modelrouting.BindRoutingModel`, `modelrouting.ResolvedCloudModel`,
-`modelrouting.RestoreCatalog` (and through it `providers.Catalog.LoadEntry`,
-`Catalog.OnSet`), `modelrouting.NewMemoryGuard`, `modelrouting.NewWardGuard`,
-`modelrouting.WardOrchestratorModel`, `resourceindex.Indexer.KnownMCP`,
-`providers.IsUnknown` (the server). Plus three `.Def` methods that satisfy
-`domain.Tool` by delegation — deadcode cannot see dispatch.
+**Harness entry points (deadcode allowlist, by name).** 07 kept 05's
+promise: the ten names recorded then (`BindRoutingModel`,
+`ResolvedCloudModel`, `RestoreCatalog` + `LoadEntry`/`OnSet`,
+`NewMemoryGuard`, `NewWardGuard`, `WardOrchestratorModel`, `KnownMCP`,
+`IsUnknown`) are reachable from `daemon/cmd/zbotd` — except **one**:
+`modelrouting.NewWardGuard`, the chat plane's ward-tool guard, which only
+a product with a vault wires (agent-jk, 08). Plus the two `.Def` methods
+that satisfy `domain.Tool` by delegation (`readFileTool.Def`,
+`wardGuard.Def`) — deadcode cannot see dispatch. Those three are the
+allowlist; a name nothing calls and no root will call is deleted, never
+listed (05 deleted `CompactTrigger` that way).
 
 ## Layout
 

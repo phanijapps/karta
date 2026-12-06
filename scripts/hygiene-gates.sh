@@ -18,10 +18,10 @@ cd "$REPO_ROOT/backend"
 # ─── baselines (2026-12-05, after slice 1b) — only ever lower these ────────
 B_DEADCODE=8      # unreachable funcs (deadcode -test ./...), excluding allowlisted test doubles
 B_OVERBUDGET=4    # non-test, non-generated files > 500 LOC
-B_NOLINT=213      # nolint directives — each is a suppressed warning. 110 → 209 on 2026-12-05: the ratchet began measuring zh + shards (donor-verbatim directives in the copied engine); 209 → 213 on 2026-12-05: the ratchet began measuring daemon/ (4 donor-verbatim). Not because debt grew
+B_NOLINT=217      # nolint directives — each is a suppressed warning. 110 → 209 on 2026-12-05: the ratchet began measuring zh + shards (donor-verbatim directives in the copied engine); 209 → 213 on 2026-12-05: the ratchet began measuring daemon/ (4 donor-verbatim); 213 → 217 on 2026-12-05: daemon/cmd/zbotd (the root, 4 donor-verbatim — attempted-durable-first emits, best-effort abandons). Not because debt grew
 B_MARKERS=0       # TODO|FIXME|HACK in non-test Go
 B_DEPRECATED=0    # 'Deprecated:' markers — none today; tracked, not banned
-B_PANICS=11       # panic( outside main/test/generated. 6 → 11 on 2026-12-05: the ratchet began measuring zh + shards — 5 invariant guards (embedded asset missing ×3, crypto/rand unavailable, Must-style duplicate tool name)
+B_PANICS=12       # panic( outside main/test/generated. 6 → 11 on 2026-12-05: the ratchet began measuring zh + shards — 5 invariant guards (embedded asset missing ×3, crypto/rand unavailable, Must-style duplicate tool name); 11 → 12 on 2026-12-05: apiconformance's runtime.Caller-impossible guard (donor-verbatim)
 B_RAWANY=3        # named `any` fields in zh/shards: a JSON-schema object + 2 deliberate YAML sinks (providers/chat.go, registry/skills.go)
 B_LINT=50         # golangci-lint (backend config) over zh + every shard: 02/04's exported-comment debt, entered with 05 when the lint was first run there — only ever lower
 
@@ -56,13 +56,13 @@ dead_raw=$(go run golang.org/x/tools/cmd/deadcode@latest -test ./... 2>/dev/null
 # hits — all called by shards or the composition root).
 # The rebuilt tree ONLY (the zhd root is a caller, not a subject: filter
 # the output to ^zh/ and ^shards/ or the donor's own dead code leaks in).
-# Allowlisted by NAME — harness entry points the rebuilt composition
-# root (backend/zh/cmd/zhd, still on the donor) will call once it is
-# re-pointed at the shards, and the three .Def methods that satisfy
-# domain.Tool by delegation (deadcode cannot see interface dispatch).
-# Same class as 04's four memory-shard names; recorded in each shard's
-# AGENTS.md. A name here is a promise the next change keeps.
-newtree_allow='shards/engine/modelrouting/catalog_policy\.go:[0-9]+:[0-9]+: unreachable func: (BindRoutingModel|ResolvedCloudModel|RestoreCatalog)$|shards/engine/modelrouting/localpolicy\.go:[0-9]+:[0-9]+: unreachable func: (NewMemoryGuard|NewWardGuard|WardOrchestratorModel|memoryGuard\.Def|wardGuard\.Def)$|shards/engine/resourceindex/resourceindex\.go:[0-9]+:[0-9]+: unreachable func: Indexer\.KnownMCP$|shards/engine/eino/contextbudget\.go:[0-9]+:[0-9]+: unreachable func: readFileTool\.Def$|shards/engine/providers/[a-z]+\.go:[0-9]+:[0-9]+: unreachable func: (Catalog\.LoadEntry|Catalog\.OnSet|IsUnknown)$|shards/memory/alaya/open\.go:[0-9]+:[0-9]+: unreachable func: (LegacyDirNames|SetExtensionDir)$|shards/memory/distiller/distiller\.go:[0-9]+:[0-9]+: unreachable func: (Distiller\.Run|IdleThreshold)$'
+# Allowlisted by NAME (07 kept the promise: the 14 harness entry points
+# 04/05 recorded are reachable from daemon/cmd/zbotd and are gone). What
+# remains: two .Def methods that satisfy domain.Tool by delegation
+# (deadcode cannot see interface dispatch) and NewWardGuard — the chat
+# plane's ward-tool guard, which only a product with a vault wires
+# (agent-jk, 08). A name here is a promise the next change keeps.
+newtree_allow='shards/engine/eino/contextbudget\.go:[0-9]+:[0-9]+: unreachable func: readFileTool\.Def$|shards/engine/modelrouting/localpolicy\.go:[0-9]+:[0-9]+: unreachable func: (wardGuard\.Def|NewWardGuard)$' 
 dead_newtree=$(cd "$REPO_ROOT" && CGO_ENABLED=1 go run golang.org/x/tools/cmd/deadcode@latest -test zbot/zh/... zbot/shard/... zbot/daemon/... ./backend/zh/cmd/zhd/ 2>/dev/null \
   | grep -E '^(zh|shards)/[^ ]*\.go:[0-9]+:[0-9]+: unreachable (func|method)' \
   | grep -vE "$newtree_allow" || true)
