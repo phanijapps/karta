@@ -91,3 +91,5 @@ the oracles are the module builds, `task verify`, the conformance suites.
   rosters; go-rules 1.1 claimed a `*/tools/*` exclusion the gate does not
   have (the clause is gone — tools are measured); six specs' Purpose
   "TBD" filled in.
+- [x] 5.4 `task verify` green after the second round's fixes: the one-shot
+  printed `ALL ACS MET` (exit 0, 15 min 41 s) on `a262459`.
