@@ -46,6 +46,11 @@ type Memory struct {
 	// Slot publishes the live *alaya.System on activation. Create it with
 	// compose.NewSlot[*alaya.System](plate).
 	Slot *compose.Slot[*alaya.System]
+	// StoreSlot, when set, also publishes the system as the memory
+	// CONTRACT (domain.MemoryStore) — for composers wiring pieces that
+	// take the contract (the engine shard's intent/recovery pieces, 05)
+	// without a downcast. Same object as Slot.
+	StoreSlot *compose.Slot[domain.MemoryStore]
 	// Log receives Close errors. A failed LadybugDB close means the file
 	// lock may not be released and the next start fails "database locked" —
 	// never swallow that silently. Nil means drop them.
@@ -89,6 +94,12 @@ func (p *Memory) On(ctx context.Context, _ compose.View, s *compose.Scope) (func
 	if _, err := p.Slot.Provide(s, sys); err != nil {
 		p.closeLogged(sys)
 		return nil, fmt.Errorf("memorypiece: publish: %w", err)
+	}
+	if p.StoreSlot != nil {
+		if _, err := p.StoreSlot.Provide(s, domain.MemoryStore(sys)); err != nil {
+			p.closeLogged(sys)
+			return nil, fmt.Errorf("memorypiece: publish contract: %w", err)
+		}
 	}
 
 	// The slot binding is a scope effect (undone by the scope). The

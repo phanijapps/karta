@@ -39,6 +39,11 @@ type Piece struct {
 	Registry *compose.Slot[map[string]domain.MCPSpec]
 	// Log receives the MCP executor's log lines.
 	Log func(format string, args ...any)
+	// ExecutorSlot, when set, also publishes the live MCP executor — for
+	// composers that need its capabilities (the engine's MCP admission,
+	// the chat plane's MCP-only tool set). The piece still owns its
+	// lifecycle; the "tools" slot stays the engine-facing plane.
+	ExecutorSlot *compose.Slot[*mcp.Executor]
 }
 
 // Name identifies the piece on the plate.
@@ -68,6 +73,12 @@ func (p *Piece) On(ctx context.Context, view compose.View, scope *compose.Scope)
 	if _, err := p.Slot.Provide(scope, provider); err != nil {
 		exec.Close()
 		return nil, err
+	}
+	if p.ExecutorSlot != nil {
+		if _, err := p.ExecutorSlot.Provide(scope, exec); err != nil {
+			exec.Close()
+			return nil, err
+		}
 	}
 	// Undo: withdraw is the scope's (a binding effect); then stop every
 	// MCP server child the executor owns.

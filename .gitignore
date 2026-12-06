@@ -46,3 +46,4 @@ backend/*.test
 .archify/**/*.delivery.json
 .archify/**/*.finalize.json
 .archify/**/*.finalize-summary.json
+daemon/bin/

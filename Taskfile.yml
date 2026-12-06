@@ -20,6 +20,11 @@ tasks:
     cmds:
       - "{{.CGO}} go build {{.GO_PACKAGES}}"
 
+  build:daemon:
+    desc: The new tree's daemon binary — daemon/cmd/zbotd, standalone (GOWORK=off so every replace resolves), cgo (the memory driver)
+    cmds:
+      - cd daemon && CGO_ENABLED=1 GOWORK=off go build -o bin/zbotd ./cmd/zbotd
+
   test:
     desc: Run all backend tests (race detector on)
     aliases: [test:backend]
