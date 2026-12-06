@@ -1,4 +1,4 @@
-package main
+package boot
 
 // `zbotd --home <fresh> --seed-memory <file>` — the fixture seed for the
 // client conformance suite (memory-browse): a JSON file of sessions with

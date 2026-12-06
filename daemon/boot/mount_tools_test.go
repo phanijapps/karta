@@ -1,4 +1,4 @@
-package main
+package boot
 
 import (
 	"context"
@@ -34,7 +34,7 @@ func TestMountToolsWiresTheEngineAndShutdownKillsTheChildren(t *testing.T) {
 	// The echo server binary (a real MCP stdio server; argv[1] = tool count).
 	bin := filepath.Join(t.TempDir(), "echo-server")
 	build := exec.CommandContext(ctx, "go", "build", "-o", bin, "./testdata/echoServer")
-	build.Dir = filepath.Join("..", "..", "..", "shards", "tools", "mcp")
+	build.Dir = filepath.Join("..", "..", "shards", "tools", "mcp")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build echo server: %v\n%s", err, out)
 	}

@@ -1,4 +1,4 @@
-package main
+package boot
 
 // `zbotd --setup` — the daemon's one-time setup step
 // (memory-recall-embeddings D-MR3): fetch the ONNX Runtime library and

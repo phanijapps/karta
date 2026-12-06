@@ -1,4 +1,4 @@
-package main
+package boot
 
 // The intent middleware's composition (intent-analyst-agent S1): the
 // wrapped engine every root goal run goes through — router → the

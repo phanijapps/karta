@@ -1,4 +1,4 @@
-package main
+package boot
 
 // The model catalog's persistence wiring: restore persisted entries on
 // boot (no provider requests), then persist every future refresh so

@@ -1,4 +1,4 @@
-package main
+package boot
 
 // mount.go is the mount list: the daemon's one front door. Every capability
 // that is a compose piece is mounted here, and nowhere else. A piece not in

@@ -1,4 +1,4 @@
-package main
+package boot
 
 // The distiller's session-source adapter (extracted from main.go — LOC
 // budget). Reads newest sessions first from the kernel store.
