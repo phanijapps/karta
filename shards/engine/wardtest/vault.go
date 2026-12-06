@@ -60,7 +60,7 @@ func (p *Provider) Detail(_ context.Context, name string) (domain.WardDetail, er
 	if _, err := os.Stat(p.wardDir(name)); err != nil {
 		return domain.WardDetail{}, domain.ErrUnknownWard
 	}
-	infos, err := p.Index(context.Background())
+	infos, err := p.Index(context.Background()) // ctx-ok: wardtest — the fake's Index does no cancellable I/O
 	if err != nil {
 		return domain.WardDetail{}, err
 	}

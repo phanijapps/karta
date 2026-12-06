@@ -1,24 +1,63 @@
 version: '3'
 
-# z-Bot unified tasks. Prerequisites: Go 1.26+, Task (taskfile.dev), Node
-# (for contract tooling via npx), golangci-lint. Plain `go` commands also
-# work — these tasks are thin wrappers over the Go toolchain.
+# Karta's tasks — ONE tree since 10 (the donor is gone): zh/ (the harness),
+# shards/ (capabilities), daemon/ (the HTTP surface + the composition
+# recipe), agent-jk/ (the product: wards, UI, CLI, main). Prerequisites:
+# Go 1.26+, Task (taskfile.dev), Node (contract tooling + the UI build),
+# golangci-lint — and `task setup:alaya` ONCE per machine (the vendored
+# LadybugDB driver under third_party/ is gitignored). Plain `go` commands
+# also work; these are thin wrappers.
 
 vars:
-  GO_PACKAGES: './...'
   CONTRACT: contracts/openapi.yaml
-  # The alaya memory capability embeds LadybugDB via cgo (vendored at
-  # backend/third_party/go-ladybug — run its download_lbug.sh once after
-  # cloning; see backend/alaya/AGENTS.md). All backend build/test/lint
-  # tasks therefore run with CGO_ENABLED=1.
+  # The memory capability embeds LadybugDB via cgo (vendored at
+  # third_party/go-ladybug by `task setup:alaya` — see
+  # shards/memory/AGENTS.md). Every cgo module's tasks run with CGO_ENABLED=1.
   CGO: 'CGO_ENABLED=1'
 
 tasks:
   build:
-    desc: Build all backend packages
-    dir: backend
+    desc: Build every module of the one tree — zh, each shard, the daemon, the product (standalone, GOWORK=off)
     cmds:
-      - "{{.CGO}} go build {{.GO_PACKAGES}}"
+      - cd zh && GOWORK=off go build ./...
+      - |
+        for d in shards/*/; do [ -f "$d/go.mod" ] || continue; (cd "$d" && CGO_ENABLED=1 GOWORK=off go build ./...) || exit 1; done
+      - cd daemon && CGO_ENABLED=1 GOWORK=off go build ./...
+      - cd agent-jk && CGO_ENABLED=1 GOWORK=off go build ./...
+
+  test:
+    desc: Every module's unit tests — zh, each shard, the daemon, the product, the CLI (standalone, GOWORK=off), race on
+    cmds:
+      - task: test:zh
+      - task: test:shards
+      - task: test:daemon
+      - task: test:agent-jk
+      - task: test:cli
+
+  lint:
+    desc: gofmt check over the whole tree (the per-module golangci runs are lint:zh / lint:shards / lint:daemon / lint:agent-jk)
+    cmds:
+      - test -z "$(gofmt -l zh shards daemon agent-jk)" || { gofmt -l zh shards daemon agent-jk; echo 'gofmt needed - run task fmt'; exit 1; }
+
+  gates:
+    desc: Mechanical go-rules.md gates over the one tree (LOC budget, names, ctx, test floor, docs, contract drift, retired names, unit boundaries 6.1–6.4 all enforced)
+    cmds:
+      - scripts/gates.sh
+
+  fmt:
+    desc: Format the whole tree
+    cmds:
+      - gofmt -w zh shards daemon agent-jk
+
+  test:alaya:recall:
+    desc: Golden recall evaluation with floors (nDCG@10, MRR@10) on the deterministic fake embedder — fast, offline, budget-safe; the vector floors are reported, not enforced (see test:alaya:recall:real)
+    cmds:
+      - cd shards/memory && CGO_ENABLED=1 GOWORK=off go test ./alaya/internal/recalleval/ -v -timeout 300s
+
+  test:alaya:recall:real:
+    desc: The recall harness with the REAL embedding model — fails when the model cache is cold (run `task setup:alaya` first)
+    cmds:
+      - cd shards/memory && CGO_ENABLED=1 GOWORK=off ALAYA_RECALL_REAL=1 go test ./alaya/internal/recalleval/ -run 'TestGoldenFloors|TestVectorFixturesDiscriminate' -v -count=1 -timeout 600s
 
   build:daemon:
     desc: The new tree's daemon binary — daemon/cmd/zbotd, standalone (GOWORK=off so every replace resolves), cgo (the memory driver)
@@ -33,8 +72,8 @@ tasks:
   test:cli:
     desc: The CLI's tests, standalone — including its conformance-driven ones against the PRODUCT binary (they read wards)
     cmds:
-      - cd agent-jk && CGO_ENABLED=1 GOWORK=off go test -count=1 ./cmd/...
-      - cd agent-jk && CGO_ENABLED=1 GOWORK=off ZBOT_CONFORMANCE=1 ZBOT_CONFORMANCE_TARGET=product go test -count=1 ./cmd/zbot/
+      - cd agent-jk && CGO_ENABLED=1 GOWORK=off go test -race -count=1 ./cmd/...
+      - cd agent-jk && CGO_ENABLED=1 GOWORK=off ZBOT_CONFORMANCE=1 ZBOT_CONFORMANCE_TARGET=product go test -race -count=1 ./cmd/zbot/
 
   build:ui:
     desc: The product's web UI — agent-jk/ui (Svelte 5), the static build that the product binary embeds
@@ -48,13 +87,6 @@ tasks:
       - task: build:ui
       - cd agent-jk && CGO_ENABLED=1 GOWORK=off go build -tags embedui -o bin/agent-jk .
 
-  test:
-    desc: Run all backend tests (race detector on)
-    aliases: [test:backend]
-    dir: backend
-    cmds:
-      - "{{.CGO}} go test -race {{.GO_PACKAGES}}"
-
   test:conformance:
     desc: Client conformance suite against a REAL daemon in a throwaway home — the NEW binary (daemon/cmd/zbotd, built fresh by the suite), driven through the generated client. The definition of "same behavior". Opt-in (ZBOT_CONFORMANCE=1); needs `task setup:alaya` once.
     cmds:
@@ -64,36 +96,6 @@ tasks:
     desc: The client conformance suite against the PRODUCT binary (agent-jk, the vault bound — the ward scenarios run; wards.unwired skips). In verify beside the daemon's.
     cmds:
       - cd daemon && {{.CGO}} GOWORK=off ZBOT_CONFORMANCE_TARGET=product ZBOT_CONFORMANCE=1 go test -race -count=1 ./apiconformance/
-
-  test:conformance:donor:
-    desc: The donor's own conformance suite (its binary, its client) — kept until the donor retires; its CLI moved to the product in 09 (task test:cli). `verify` runs the NEW ones.
-    dir: backend
-    cmds:
-      - "{{.CGO}} ZBOT_CONFORMANCE=1 go test -race -count=1 ./zh/apiconformance/"
-
-  test:alaya:ladybug:
-    desc: Run the alaya suite against the real LadybugDB driver
-    dir: backend
-    cmds:
-      - "{{.CGO}} ALAYA_DRIVER=ladybug go test -race ./shards/memory/alaya/ ./shards/memory/alaya/internal/ladybug/ -timeout 600s"
-
-  lint:
-    desc: Vet and gofmt-check the backend
-    dir: backend
-    cmds:
-      - "{{.CGO}} go vet {{.GO_PACKAGES}}"
-      - test -z "$(gofmt -l .)" || { gofmt -l .; echo 'gofmt needed - run task fmt'; exit 1; }
-
-  lint:backend:
-    desc: golangci-lint over the backend (constitution Verification)
-    dir: backend
-    cmds:
-      - "{{.CGO}} golangci-lint run ./..."
-
-  gates:backend:
-    desc: Mechanical go-rules.md gates (LOC budget, names, ctx, boundaries, docs, contract drift)
-    cmds:
-      - scripts/backend-gates.sh
 
   test:zh:
     desc: The rebuilt harness — zbot/zh, standalone (GOWORK=off), race on
@@ -115,18 +117,18 @@ tasks:
         fi
 
   lint:zh:
-    desc: golangci-lint over zbot/zh with the backend's config, standalone (GOWORK=off)
+    desc: golangci-lint over zbot/zh with the repo's config, standalone (GOWORK=off)
     cmds:
-      - cd zh && CGO_ENABLED=1 GOWORK=off golangci-lint run --config ../backend/.golangci.yml ./...
+      - cd zh && CGO_ENABLED=1 GOWORK=off golangci-lint run --config ../golangci.yml ./...
 
   lint:shards:
-    desc: golangci-lint over every shard (each its own module) with the backend's config, standalone (GOWORK=off)
+    desc: golangci-lint over every shard (each its own module) with the repo's config, standalone (GOWORK=off)
     cmds:
       - |
         for d in shards/*/; do
           [ -f "$d/go.mod" ] || continue
           echo "== $d"
-          (cd "$d" && CGO_ENABLED=1 GOWORK=off golangci-lint run --config ../../backend/.golangci.yml ./...) || exit 1
+          (cd "$d" && CGO_ENABLED=1 GOWORK=off golangci-lint run --config ../../golangci.yml ./...) || exit 1
         done
 
   test:daemon:
@@ -135,9 +137,9 @@ tasks:
       - cd daemon && CGO_ENABLED=1 GOWORK=off go vet ./... && CGO_ENABLED=1 GOWORK=off go test -race -count=1 ./...
 
   lint:daemon:
-    desc: golangci-lint over the daemon (module zbot/daemon) with the backend's config, standalone (GOWORK=off)
+    desc: golangci-lint over the daemon (module zbot/daemon) with the repo's config, standalone (GOWORK=off)
     cmds:
-      - cd daemon && CGO_ENABLED=1 GOWORK=off golangci-lint run --config ../backend/.golangci.yml ./...
+      - cd daemon && CGO_ENABLED=1 GOWORK=off golangci-lint run --config ../golangci.yml ./...
 
   test:agent-jk:
     desc: THE PRODUCT's unit tests — agent-jk (the vault; the ward host/tools — the source guards, containment, the tool plane against a real vault), standalone (GOWORK=off), race on
@@ -145,49 +147,23 @@ tasks:
       - cd agent-jk && CGO_ENABLED=1 GOWORK=off go vet ./... && CGO_ENABLED=1 GOWORK=off go test -race -count=1 ./...
 
   lint:agent-jk:
-    desc: golangci-lint over the product (module zbot/agent-jk) with the backend's config, standalone (GOWORK=off)
+    desc: golangci-lint over the product (module zbot/agent-jk) with the repo's config, standalone (GOWORK=off)
     cmds:
-      - cd agent-jk && CGO_ENABLED=1 GOWORK=off golangci-lint run --config ../backend/.golangci.yml ./...
+      - cd agent-jk && CGO_ENABLED=1 GOWORK=off golangci-lint run --config ../golangci.yml ./...
 
   hygiene:
     desc: "Bloat, dead code and tech debt (go-rules rule 7) — a ratchet: numbers may only go down"
     cmds:
       - scripts/hygiene-gates.sh
 
-  budget:backend:
-    desc: Suite runtime budget gate (go-rules.md 4.3, machine-qualified)
-    cmds:
-      - scripts/backend-gates.sh --budget
-
-  fmt:
-    desc: Format the backend
-    dir: backend
-    cmds:
-      - gofmt -w .
-
   setup:alaya:
-    desc: Vendor LadybugDB extensions + fetch the embedding model once (per machine and home; the daemon never downloads at runtime)
-    dir: backend
+    desc: Vendor LadybugDB extensions + fetch the embedding model once (per machine and home; the daemon never downloads at runtime) — the ONLY prerequisite for a fresh clone (every go.mod replaces the vendored driver under third_party/).
     cmds:
-      - "{{.CGO}} go run ./tools/lbug-setup"
+      - cd shards/memory && {{.CGO}} GOWORK=off go run ./tools/lbug-setup ../../third_party/ladybug-ext
       - |
         # The embedding model, once, under the daemon's home — the same code
-        # path as `zbot daemon setup` (memory-recall-embeddings D-MR3). The
-        # CLI is the product's since 09 (agent-jk/cmd/zbot); the vendoring
-        # tool above stays with the donor until it retires (10).
-        cd ../agent-jk && {{.CGO}} GOWORK=off go run ./cmd/zbot daemon setup
-
-  test:alaya:recall:
-    desc: Golden recall evaluation with floors (nDCG@10, MRR@10) on the deterministic fake embedder — fast, offline, budget-safe; the vector floors are reported, not enforced (see test:alaya:recall:real)
-    dir: backend
-    cmds:
-      - "{{.CGO}} go test ./shards/memory/alaya/internal/recalleval/ -v -timeout 300s"
-  test:alaya:recall:real:
-    desc: The recall harness with the REAL embedding model — fails when the model cache is cold (run `zbot daemon setup` first)
-    dir: backend
-    cmds:
-      - "{{.CGO}} ALAYA_RECALL_REAL=1 go test ./shards/memory/alaya/internal/recalleval/ -run 'TestGoldenFloors|TestVectorFixturesDiscriminate' -v -count=1 -timeout 600s"
-
+        # path as `zbot daemon setup` (memory-recall-embeddings D-MR3).
+        cd agent-jk && {{.CGO}} GOWORK=off go run ./cmd/zbot daemon setup
 
   codegen:
     desc: Validate the API contract and regenerate clients (always runs validation)
@@ -202,28 +178,21 @@ tasks:
         else
           echo "agent-jk/ui not scaffolded yet - skipping client generation"
         fi
-      # Go SERVER types — the daemon's (06): oapi-codegen via the daemon
-      # module's own tool directive (GOWORK=off so the module's PIN applies,
-      # not the workspace's version); output committed. The donor's server
-      # apigen is frozen with the donor; its CLIENT (zh/apiclient) is still
-      # regenerated below because the donor still ships — the one write into
-      # the donor, generated code only.
+      # Go SERVER types — the daemon's: oapi-codegen via the daemon module's
+      # own tool directive (GOWORK=off so the module's PIN applies, not the
+      # workspace's version); output committed.
       - |
         cd daemon && GOWORK=off go tool oapi-codegen \
           --config server/apigen/oapi-codegen.yaml \
           ../{{.CONTRACT}}
-      # Go CLIENT (client-conformance D-C1): the typed Client. Generated TWICE
-      # from the same contract while the donor ships: into daemon/apiclient
-      # (the new tree's — apiconformance drives the new binary through it, 07)
-      # and into the donor's backend/zh/apiclient (its conformance suite consumes it; its CLI moved to the product in 09).
-      # Both pinned to the same generator; both committed; the drift gate hashes both.
+      # Go CLIENT (client-conformance D-C1): the typed Client, into
+      # daemon/apiclient — apiconformance drives both binaries through it,
+      # and the product's CLI (agent-jk/cmd/zbot) is its consumer. Pinned
+      # to the same generator as the server types; committed; the drift gate
+      # hashes it.
       - |
         cd daemon && GOWORK=off go tool oapi-codegen \
           --config apiclient/oapi-codegen.yaml \
-          ../{{.CONTRACT}}
-      - |
-        cd backend && go tool oapi-codegen \
-          --config zh/apiclient/oapi-codegen.yaml \
           ../{{.CONTRACT}}
 
   dev:
@@ -232,22 +201,14 @@ tasks:
     cmds:
       - pnpm dev
 
-  dev:backend:
-    desc: Live-reload zbotd (air) — edit Go, daemon restarts on :8787
-    dir: backend
-    env:
-      CGO_ENABLED: "1"
-    cmds:
-      - air -c .air.toml
-
   dev:all:
-    desc: Dev stack — Vite HMR on :9245 + live-reloading zbotd on :8787 (Ctrl-C stops both)
+    desc: Dev stack — Vite HMR on :9245 (proxying /api to the daemon) + the product binary on :8787 (Ctrl-C stops both)
     cmds:
       - |
         cleanup() { kill 0 2>/dev/null || true; }
         trap cleanup EXIT INT TERM
         (cd agent-jk/ui && pnpm dev) &
-        (cd backend && CGO_ENABLED=1 air -c .air.toml) &
+        (cd daemon && GOWORK= ../agent-jk/bin/agent-jk -home "${ZBOT_HOME:-$HOME/.zbot}") &
         wait
 
   check:frontend:
@@ -264,30 +225,25 @@ tasks:
       - pnpm test
 
   verify:
-    desc: End-to-end check - codegen, gates, lint, tests (incl. real LadybugDB driver), build (constitution Verification)
+    desc: End-to-end check of the ONE tree — gates, codegen (+ drift), gofmt, lint, every module's tests (incl. the real LadybugDB driver), both conformance runs, the CLI, the UI, every binary, hygiene (constitution Verification)
     cmds:
-      - task: gates:backend
+      - task: gates
       - task: codegen
       - task: lint
-      - task: lint:backend
-      - task: test
-      - task: budget:backend
-      - task: test:zh
-      - task: test:shards
-      - task: test:daemon
-      - task: test:agent-jk
       - task: lint:zh
       - task: lint:shards
       - task: lint:daemon
       - task: lint:agent-jk
+      - task: test:zh
+      - task: test:shards
+      - task: test:daemon
+      - task: test:agent-jk
       - task: build:agent-jk
       - task: build:cli
       - task: test:cli
       - task: check:frontend
+      - task: test:frontend
       - task: hygiene
       - task: test:conformance
       - task: test:conformance:product
-      - task: test:alaya:ladybug
       - task: build
-      - task: check:frontend
-      - task: test:frontend

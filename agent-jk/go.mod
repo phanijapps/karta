@@ -118,4 +118,4 @@ replace zbot/shard/memory => ../shards/memory
 
 replace zbot/shard/tools => ../shards/tools
 
-replace github.com/LadybugDB/go-ladybug => ../backend/third_party/go-ladybug
+replace github.com/LadybugDB/go-ladybug => ../third_party/go-ladybug

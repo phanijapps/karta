@@ -37,4 +37,4 @@ require (
 	golang.org/x/term v0.41.0 // indirect
 )
 
-replace github.com/LadybugDB/go-ladybug => ../../backend/third_party/go-ladybug
+replace github.com/LadybugDB/go-ladybug => ../../third_party/go-ladybug

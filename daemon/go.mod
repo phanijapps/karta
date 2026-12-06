@@ -113,7 +113,7 @@ replace zbot/shard/engine => ../shards/engine
 
 replace zbot/shard/memory => ../shards/memory
 
-replace github.com/LadybugDB/go-ladybug => ../backend/third_party/go-ladybug
+replace github.com/LadybugDB/go-ladybug => ../third_party/go-ladybug
 
 replace zbot/shard/tools => ../shards/tools
 
