@@ -33,7 +33,12 @@ tasks:
       - "{{.CGO}} go test -race {{.GO_PACKAGES}}"
 
   test:conformance:
-    desc: Client conformance suite against a real daemon in a throwaway home (cli-foundation; opt-in, needs `task setup:alaya` once)
+    desc: Client conformance suite against a REAL daemon in a throwaway home — the NEW binary (daemon/cmd/zbotd, built fresh by the suite), driven through the generated client. The definition of "same behavior". Opt-in (ZBOT_CONFORMANCE=1); needs `task setup:alaya` once.
+    cmds:
+      - cd daemon && {{.CGO}} GOWORK=off ZBOT_CONFORMANCE=1 go test -race -count=1 ./apiconformance/
+
+  test:conformance:donor:
+    desc: The donor's own conformance suite (its binary, its client, its CLI) — kept until the donor retires; `verify` runs the NEW one.
     dir: backend
     cmds:
       - "{{.CGO}} ZBOT_CONFORMANCE=1 go test -race -count=1 ./zh/apiconformance/ ./cmd/zbot/ ./cmd/zbot/tui/"
@@ -167,8 +172,15 @@ tasks:
         cd daemon && GOWORK=off go tool oapi-codegen \
           --config server/apigen/oapi-codegen.yaml \
           ../{{.CONTRACT}}
-      # Go CLIENT (client-conformance D-C1): the typed Client every cmd/ but
-      # zbotd uses; models + client from the same contract; output committed.
+      # Go CLIENT (client-conformance D-C1): the typed Client. Generated TWICE
+      # from the same contract while the donor ships: into daemon/apiclient
+      # (the new tree's — apiconformance drives the new binary through it, 07)
+      # and into the donor's backend/zh/apiclient (its CLI still consumes it).
+      # Both pinned to the same generator; both committed; the drift gate hashes both.
+      - |
+        cd daemon && GOWORK=off go tool oapi-codegen \
+          --config apiclient/oapi-codegen.yaml \
+          ../{{.CONTRACT}}
       - |
         cd backend && go tool oapi-codegen \
           --config zh/apiclient/oapi-codegen.yaml \

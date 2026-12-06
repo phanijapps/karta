@@ -23,6 +23,18 @@
       ]
     },
     {
+      "id": "wards.unwired",
+      "title": "A daemon with no ward vault does not mount the ward routes (GET /api/wards 404) and still serves healthz and the storage layout",
+      "endpoints": [
+        "GET /healthz",
+        "GET /api/wards"
+      ],
+      "clients": [
+        "cli",
+        "web"
+      ]
+    },
+    {
       "id": "wards.list",
       "title": "GET /api/wards lists the vault's wards",
       "endpoints": [
