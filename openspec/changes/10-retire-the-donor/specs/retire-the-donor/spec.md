@@ -5,8 +5,9 @@
 ### Requirement: One tree
 
 `backend/` SHALL NOT exist. No file outside `openspec/changes/archive/`
-and the dated records (the change summaries, the handoff log, the gate
-scripts' dated notes) SHALL name `backend/` as a live path, and no Go
+and the dated records (the change summaries, the handoff log, the
+founding docs, the gate scripts' dated notes) SHALL name `backend/` as
+a live path, and no Go
 file SHALL carry a `"backend"` string literal (a path segment waiting to
 be joined). The vendored LadybugDB driver, its engine library and its
 extensions SHALL live under `third_party/` (gitignored) and SHALL be

@@ -13,7 +13,7 @@ the oracles are the module builds, `task verify`, the conformance suites.
 - [x] 1.2 The vendoring tool → `shards/memory/tools/lbug-setup` (it
   imports the driver — it must live in a module that requires it);
   output → `../../third_party/ladybug-ext`. `task setup:alaya` runs it
-  from there, then the product's CLI `daemon setup`.
+  from there, then the daemon recipe's own `--setup` from source (the model).
 - [x] 1.3 `golangci.yml` → the repo root; every lint task and the
   hygiene ratchet re-pointed.
 
@@ -72,3 +72,22 @@ the oracles are the module builds, `task verify`, the conformance suites.
   one-shot printed `ALL ACS MET` (exit 0, 16 min) on `d92636c` — AC1 in
   its widened form, the rewritten hygiene gate, both conformance runs
   against the manifest's re-pointed prose, the UI build with its new copy.
+- [x] 5.3 A SECOND read-only reviewer pass over the fix commits (six P1,
+  eighteen P2); every P1 fixed and each P2 that was a fail-mode fixed:
+  AC1 could not see `/frontend/` or `/internal/…` behind a slash (the
+  negated class excluded `/`) nor a donor task NAME (`gates:backend`) —
+  two docs and the feature deck slipped; its spec-coverage clause was
+  per-FILE (cli passed while two of its requirements named
+  `task gates:backend`) and is now per-REQUIREMENT; the hygiene panics row
+  would have aborted the whole gate with no output the day the last
+  panic was paid (grep exits 1 on zero matches under `set -e` — proven),
+  and under-counted a one-file batch (bare count under `awk -F:`);
+  `lbug-setup` refused an upgraded machine (a stale `~/.lbdb` version
+  directory) — now it globs only the directory the engine named (plants:
+  stale dir passes, tampered bytes refuse); the closed-set module check
+  was blind outside the four roots (now repo-wide; `desktop/go.mod`
+  planted); nine orphaned zh/domain doc lines and a misplaced field
+  comment; the retired donor dependency graph still stated as law in two
+  rosters; go-rules 1.1 claimed a `*/tools/*` exclusion the gate does not
+  have (the clause is gone — tools are measured); six specs' Purpose
+  "TBD" filled in.

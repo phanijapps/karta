@@ -20,10 +20,13 @@ both before writing code):
    `github.com/cloudwego/eino`. Everything else uses `domain.AgentEngine`.
 2. **Compaction placement**: algorithm lives in `shards/engine/compaction/`
    implementing `domain.Compactor`; engines get a thin middleware bridge only.
-3. **Dependency graph** (import downward only):
-   `domain` → `config`/`registry`/`eventbus` →
-   `compaction`/`hooks`/`memory`/`tools`/`wards` → `engine/*` →
-   `server`/`channels`.
+3. **Dependency graph** — the root `AGENTS.md` Repository Map, enforced by
+   `scripts/gates.sh` rules 6.1–6.4 (import downward only):
+   `zh` (compose, domain, eventbus, progress; stdlib-only) → each shard
+   (imports zh + itself, never another shard) → `daemon` (zh + shards) →
+   `agent-jk` (the product; nothing imports it). Within the engine shard
+   the kernel (store, registry, providers, config, noclobber) sits below
+   its adapter and policies.
 4. **Contract-first**: API changes start in `contracts/openapi.yaml`, then
    codegen, then handlers.
 5. **Eventbus emission**: every agent step, delegation, tool call, hook

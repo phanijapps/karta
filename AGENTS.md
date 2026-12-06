@@ -7,7 +7,8 @@ rules for their subtrees. Product truth lives in
 [`docs/product/product-context.md`](docs/product/product-context.md); the
 founding record in [`docs/architecture/architecture-brief.md`](docs/architecture/architecture-brief.md). The ratified repository
 layout — `zh/` (harness), `shards/` (capabilities), `agent-jk/` (product,
-UI embedded), no donor tree, no `internal/` — and the hygiene ratchet that
+UI embedded), no donor tree, no top-level `internal/` (a package tree's
+own Go `internal/` is fine) — and the hygiene ratchet that
 guards it live in
 [`docs/architecture/goal-repository-layout.md`](docs/architecture/goal-repository-layout.md);
 [`docs/development/go-rules.md`](docs/development/go-rules.md) rules 6–7
@@ -132,7 +133,7 @@ product refuses).
 |---|---|---|
 | `zh/` | stdlib only, within `zh` | `purity_test.go` in EVERY zh package (incl. an explicit guard for intra-zh imports); zero third-party `require` in `zh/go.mod`; gates rule 6.1 |
 | `shards/<name>` | `zbot/zh`, itself, third-party | `boundary_test.go` per shard (GOWORK=off, full -test closure); gates rule 6.2 — **enforced** for shards in `ENFORCED_SHARDS` |
-| `daemon/` | zh + shards + third-party; nothing imports it but a product's main | gates rule 6.4 (nothing below reaches `zbot/daemon`; the daemon's closure names only zh, shards and itself) |
+| `daemon/` | zh + shards + third-party (server + apigen, chat, scheduler, skillhub, mcpimport, mcpprobe, uiprefs, warddelete, apiclient, apiconformance, boot, cmd/zbotd); nothing imports it but a product's main | gates rule 6.4 (nothing below reaches `zbot/daemon`; the daemon's closure names only zh, shards and itself) |
 | `agent-jk/` | zh + shards + daemon; nothing imports it | gates rule 6.3 — **enforced** both ways: no package in zh/shards/daemon reaches `zbot/agent-jk`; the product's closure names only zh, shards, daemon and itself |
 
 **How code enters the new tree — copied by reference, never by weight.**

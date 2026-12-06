@@ -1,6 +1,6 @@
-// Copied by reference from the donor's domain/distillation.go — the memory
-// contract: what shards/memory and zh/eventbus name, and what those names
-// reference. Nothing here is copied ahead of a caller.
+// what one distillation pass takes and commits — the shape the engine shard's distiller and delegation
+// produce. Copied by reference when the harness was rebuilt; nothing here
+// was copied ahead of a caller.
 
 package domain
 

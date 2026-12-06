@@ -49,19 +49,22 @@ the only places that name shards and the daemon (go-rules 6). Every other
 #### Scenario: Exactly one main
 
 - **WHEN** every `.go` file under `zh/`, `shards/`, `daemon/` and
-  `agent-jk/` is searched for `^package main$`
-- **THEN** the hits are exactly `daemon/cmd/zbotd/main.go`,
-  `shards/memory/tools/lbug-setup/main.go`, `agent-jk/main.go` and
-  `agent-jk/cmd/zbot/main.go` — one root per binary, one tool, one
-  client — and nothing under `zh/`
+  `agent-jk/` is searched for `^package main$` and the hits are grouped
+  by directory
+- **THEN** the directories are exactly `daemon/cmd/zbotd`,
+  `shards/memory/tools/lbug-setup`, `shards/tools/mcp/testdata/echoServer`
+  (a test fixture), the root of `agent-jk`, and `agent-jk/cmd/zbot` —
+  one root per binary, one tool, one fixture, one client — and nothing
+  under `zh/`
 
 ### Requirement: Same behavior, measured
 
 The client conformance suite (`daemon/apiconformance`) SHALL build
 `./cmd/zbotd` FRESH, start it in a throwaway home, and drive every
 scenario through the generated client + SSE. The same scenarios SHALL also pass against the product
-(`task test:conformance:product`, which builds `agent-jk` with its UI
-embedded) — that is the definition of "same behavior" (cli-foundation
+(`task test:conformance:product`, which builds `agent-jk` — with its UI
+embedded when `task build:agent-jk` has produced `ui/dist`, as inside
+`task verify`) — that is the definition of "same behavior" (cli-foundation
 D-L2/D-L3); the donor's suite was retired with the donor (10).
 
 #### Scenario: All scenarios against the new binary

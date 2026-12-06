@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change 09-clients. Update Purpose after archive.
+The product's two clients and how the daemon serves them: the Svelte 5 SPA under `agent-jk/ui/` (embedded, served by the daemon after the API), the CLI under `agent-jk/cmd/zbot/` (contract-only), and the conformance manifest both are held to.
 
 ## Requirements
 

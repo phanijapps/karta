@@ -13,7 +13,7 @@ slot (it reads the `"tools"` slot for its memory/knowledge tools).
   WORKER the composition root runs (`Run(ctx)`), not a piece: it holds
   no slot and has no plate lifecycle; its Off is ctx cancellation.
 
-**Copied by reference** from the donor's `shards/memory` (10,635 LOC).
+**Copied by reference** from the donor's `shards/memory` (10,635 LOC at copy time; 11,009 on 2026-12-06 after 10's comment pass).
 Not copied: anything the harness owns that the shard only *reached into*
 — `config.Load` is replaced by `ZBOT_HOME` / `KARTA_EMBED_MODEL` and the
 domain default; `tools/core` is not imported (the tool contract lives in
@@ -26,13 +26,14 @@ commit adds the cgo `pkg-config: openssl` line) with the engine library its
 `download_lbug.sh` fetches into `lib/`. `task setup:alaya` makes both,
 pinned (gitignored, once per machine).
 
-Imports: `zbot/zh/{domain,compose,textutil,typeref,eventbus}` (the last
-in tests), the vendored driver, fastembed/onnxruntime. The shard's
+Imports: `zbot/zh/{domain,compose,eventbus}` (the last in tests), its own
+`textutil` and `typeref` (they need golang.org/x/text, so they are the
+shard's, not zh's), the vendored driver, fastembed/onnxruntime. The shard's
 `boundary_test.go` enforces the closure (rule 6.2).
 
 ## What is in the shard (and why the LOC is what it is)
 
-10,665 LOC, the donor whole minus nothing structural: the engine, the
+11,009 LOC, the donor whole minus nothing structural: the engine, the
 LadybugDB driver, the in-memory fakes (the no-cgo seam; four production
 callers), the recall-floors harness, the distiller worker, the two
 pieces. The proposal assumed a "browse/settings surface" could stay in

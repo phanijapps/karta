@@ -32,8 +32,10 @@ chat app open can leave fewer than that of the kernel's default 128
 `/etc/sysctl.d/` if your desktop needs it daily). Then, once:
 
 ```sh
-task setup:alaya      # vendors the LadybugDB driver (cgo + bundled headers)
-                      # into third_party/ (gitignored)
+task setup:alaya      # once per machine, needs the network: the LadybugDB driver
+                      # (pinned checkout) + its engine library + the fts/vector
+                      # extensions into gitignored third_party/ (and ~/.lbdb),
+                      # then the embedding model under ~/.zbot
 task build:agent-jk   # builds the UI and embeds it → agent-jk/bin/agent-jk
 ./agent-jk/bin/agent-jk -home ~/.zbot
 ```

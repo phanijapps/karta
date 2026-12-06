@@ -36,7 +36,7 @@ done
 while IFS= read -d '' -r gm; do
   mod="${gm#"$REPO_ROOT"/}"; mod="${mod%/go.mod}"
   case " ${MODULES[*]} " in *" $mod "*) ;; *) echo "GATE FAIL: module $mod exists but is not in this script's MODULES list" >&2; exit 1 ;; esac
-done < <(find "$REPO_ROOT/zh" "$REPO_ROOT/shards" "$REPO_ROOT/daemon" "$REPO_ROOT/agent-jk" -name go.mod -not -path '*/third_party/*' -not -path '*/node_modules/*' -print0)
+done < <(find "$REPO_ROOT" -maxdepth 3 -name go.mod -not -path '*/third_party/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -print0)
 
 # ─── baselines — only ever lower these, with a dated reason ───────────────
 B_DEADCODE=0      # unreachable funcs in the one tree (deadcode -test from the workspace, the named allowlist subtracted). 8 → 0 on 2026-12-06: the donor's count left with the donor (10)
@@ -59,9 +59,10 @@ regress() { # name actual baseline
 }
 
 # Every Go file of the tree: the six modules, never the vendored driver or
-# node_modules, never generated code. find's errors are NOT swallowed — a
-# root that cannot be read is a failure (set -o pipefail; the loop below
-# counts what came back).
+# node_modules, never generated code. A missing root cannot reach this
+# function — the MODULES assertion above exits first; a find error inside a
+# process substitution would not be seen, which is why the assertion is
+# not optional.
 gofiles() { find "${MODULES[@]}" -name '*.go' ! -path '*/third_party/*' ! -path '*/node_modules/*' ! -name 'gen.go' "${@}"; }
 
 # ── dead code: whole-program reachability from mains AND tests ───────────
@@ -112,29 +113,34 @@ done < <(gofiles -not -name '*_test.go')
 regress over_budget "$over" $B_OVERBUDGET
 
 # ── suppressed warnings ───────────────────────────────────────────────────
-nolint=$(grep -rn 'nolint' --include='*.go' "${MODULES[@]}" | grep -v third_party | grep -c . || true)
+nolint=$(grep -rn 'nolint' --include='*.go' --exclude-dir=third_party "${MODULES[@]}" | grep -c . || true)
 regress nolint "$nolint" $B_NOLINT
 
 # ── debt markers (may not grow; today zero) ───────────────────────────────
-markers=$(grep -rnE '\b(TODO|FIXME|HACK)\b' --include='*.go' "${MODULES[@]}" | grep -v third_party | grep -v _test.go | grep -c . || true)
+markers=$(grep -rnE '\b(TODO|FIXME|HACK)\b' --include='*.go' --exclude-dir=third_party "${MODULES[@]}" | grep -v _test.go | grep -c . || true)
 regress markers "$markers" $B_MARKERS
 
-deprecated=$(grep -rni 'Deprecated:' --include='*.go' "${MODULES[@]}" | grep -v third_party | grep -v _test.go | grep -c . || true)
+deprecated=$(grep -rni 'Deprecated:' --include='*.go' --exclude-dir=third_party "${MODULES[@]}" | grep -v _test.go | grep -c . || true)
 regress deprecated "$deprecated" $B_DEPRECATED
 
 # ── panics outside main/test/generated ─────────────────────────────────────
-# Exempt, by their real names: every package main — */cmd/* (zbotd, zbot,
-# the setup tool), agent-jk's root files (the product's main lives at its
-# module root, agent-jk/*.go — NOT its subpackages), and daemon/boot (the
-# composition recipe both mains run: its fail-fast panics are startup
-# invariants, main's own class). Every exemption is a REGEX on the relative
-# path: find's -path lets `*` cross `/` (so `*/agent-jk/*.go` also dropped
-# wards/, cmd/…), and a pattern like `*/daemon/boot/*` needs the slash
-# BEFORE `daemon`, which relative roots do not have. (Both bit this row
-# before 10's review; the plants below prove the regexes.)
+# Exempt, by their real names: every */cmd/* main (zbotd, the CLI), agent-jk's
+# root files (the product's main lives at its module root, agent-jk/*.go —
+# NOT its subpackages), and daemon/boot (the composition recipe both mains
+# run: its fail-fast panics are startup invariants, main's own class). The
+# setup tool under */tools/* is a main too but holds no panic and is
+# measured. Every exemption is a REGEX on the relative path: find's -path
+# lets `*` cross `/` (so `*/agent-jk/*.go` also dropped wards/, cmd/…), and
+# a pattern like `*/daemon/boot/*` needs the slash BEFORE `daemon`, which
+# relative roots do not have — both bit this row before 10's review, and
+# the plants run then (a subpackage panic counted, a root panic exempt)
+# proved the regexes. grep -Hc keeps the file prefix even for a one-file
+# batch (a bare count would read as 0 under awk -F:), and `|| true` keeps
+# the day the last panic is paid from aborting the whole gate with no
+# output (grep exits 1 on zero matches; set -e would take that silently).
 panics=$(gofiles -not -name '*_test.go' \
   | sed 's#^\./##' | grep -vE '(^|/)cmd/|^daemon/boot/|^agent-jk/[^/]+\.go$' \
-  | xargs -r grep -c 'panic(' 2>/dev/null | awk -F: '{s+=$2} END{print s+0}')
+  | xargs -r grep -Hc 'panic(' 2>/dev/null | awk -F: '{s+=$NF} END{print s+0}' || true)
 regress panics "$panics" $B_PANICS
 
 # ── type-erased seams: a NAMED field or parameter of type `any` anywhere in
@@ -161,7 +167,7 @@ for moddir in "${MODULES[@]}"; do
   # gate, not count as zero. golangci-lint prints "0 issues." on a clean
   # run; anything else with zero finding-formatted lines is a broken run.
   if [[ "$n" == 0 ]] && ! printf '%s\n' "$out" | grep -qE '^0 issues\.|no issues'; then
-    note_fail "lint over $mod did not run: $(printf '%s\n' "$out" | grep -iE 'level=error|panic:|cannot|failed to|no go files' | head -1)"
+    note_fail "lint over $moddir did not run: $(printf '%s\n' "$out" | grep -iE 'level=error|panic:|cannot|failed to|no go files' | head -1)"
   fi
   lint_total=$((lint_total + n))
   lint_ran=$((lint_ran + 1))

@@ -17,3 +17,37 @@ A conformance manifest beside the contract SHALL list every cross-client behavio
 #### Scenario: The suite never touches the operator's home
 - **WHEN** the suite runs on a developer's machine
 - **THEN** nothing under the operator's `~/.zbot` or Documents is written, and the daemon's default vault root is not created when it did not exist
+
+### Requirement: The CLI is contract-only
+`zbot` SHALL reach the daemon only through the generated client and the daemon's HTTP/SSE contract, never by opening the daemon's state under its home (the one exception: the daemon log `daemon start` itself redirects, read only to report a failed start), and SHALL take the daemon's address from `--address`, else `ZBOT_ADDRESS`, else the daemon's documented default bind. Commands that ask the daemon print the contract's answers — no derivation.
+
+#### Scenario: Address resolution
+- **WHEN** `zbot health` is run with `--address http://127.0.0.1:9000`, or with `ZBOT_ADDRESS` set and no flag, or with neither
+- **THEN** the daemon at that address is asked, in that precedence, and the answer is printed as the contract reports it (the fallback is a constant in `zbot`, never read from the contract or the daemon's configuration)
+
+#### Scenario: A bypass cannot land
+- **WHEN** a change makes `cmd/zbot` import a package of the daemon other than the generated client (its subtree) or the conformance suite (tests only)
+- **THEN** `task gates` fails under rule 5.5b
+
+### Requirement: The TUI observes and steers
+`zbot tui` SHALL be an interactive terminal program over the same contract as the other clients: a session list, the selected session's live thread, and a composer. It SHALL be operable with the keyboard alone and SHALL quit cleanly.
+
+#### Scenario: List and select
+- **WHEN** `zbot tui` starts against a daemon
+- **THEN** it lists the sessions grouped as the web sidebar groups them, and selecting one opens its thread
+
+#### Scenario: The thread replays, then goes live
+- **WHEN** a session with history is selected
+- **THEN** its recorded events render first, the replay boundary is marked once, and live events render as they arrive — a frame that arrives twice around the boundary renders once
+
+#### Scenario: The composer streams the answer
+- **WHEN** the user types a message and presses Enter in the composer
+- **THEN** the message is sent through the streaming endpoint, the assistant's answer streams into the thread, and a typed failure renders inline
+
+#### Scenario: Keyboard only
+- **WHEN** the program is used without a mouse
+- **THEN** every action is reachable by key, the focused pane is visible, and `q` quits cleanly
+
+#### Scenario: The contract-only rule holds
+- **WHEN** a change makes the TUI import a package of the daemon other than the generated client (its subtree)
+- **THEN** `task gates` fails under rule 5.5b

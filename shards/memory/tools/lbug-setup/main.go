@@ -60,7 +60,7 @@ func main() {
 	if err := os.Setenv("HOME", scratchHome); err != nil {
 		fatal(err)
 	}
-	engineVersion, files, err := installAndCollect(scratchHome)
+	engineVersion, dirVersion, files, err := installAndCollect(scratchHome, "")
 	if err != nil {
 		fatal(err)
 	}
@@ -85,7 +85,7 @@ func main() {
 	if err := os.Setenv("HOME", realHome); err != nil {
 		fatal(err)
 	}
-	_, realFiles, err := installAndCollect(realHome)
+	_, _, realFiles, err := installAndCollect(realHome, dirVersion)
 	if err != nil {
 		fatal(err)
 	}
@@ -109,59 +109,72 @@ func main() {
 }
 
 // installAndCollect opens a scratch database under the current $HOME,
-// INSTALLs and LOADs every extension, and returns the engine's version and
-// the extension files it installed under that home — which must all sit in
-// ONE version directory (the engine's).
-func installAndCollect(home string) (string, []string, error) {
+// INSTALLs and LOADs every extension, and returns the engine's version, the
+// directory version it installed under, and the extension files. An empty
+// dirVersion means "discover it here" (the scratch home); otherwise only
+// that directory is read.
+func installAndCollect(home, dirVersion string) (string, string, []string, error) {
 	scratch, err := os.MkdirTemp("", "lbug-setup-*")
 	if err != nil {
-		return "", nil, err
+		return "", "", nil, err
 	}
 	defer func() { _ = os.RemoveAll(scratch) }()
 	db, err := lbug.OpenDatabase(filepath.Join(scratch, "db"), lbug.DefaultSystemConfig())
 	if err != nil {
-		return "", nil, fmt.Errorf("open scratch database: %w", err)
+		return "", "", nil, fmt.Errorf("open scratch database: %w", err)
 	}
 	defer db.Close()
 	conn, err := lbug.OpenConnection(db)
 	if err != nil {
-		return "", nil, fmt.Errorf("connect: %w", err)
+		return "", "", nil, fmt.Errorf("connect: %w", err)
 	}
 	defer conn.Close()
 	version, err := engineVersion(conn)
 	if err != nil {
-		return "", nil, err
+		return "", "", nil, err
 	}
 	for _, ext := range extensions {
 		if res, err := conn.Query("INSTALL " + ext); err != nil {
-			return "", nil, fmt.Errorf("engine %s: install %s: %w", version, ext, err)
+			return "", "", nil, fmt.Errorf("engine %s: install %s: %w", version, ext, err)
 		} else {
 			res.Close()
 		}
 		if res, err := conn.Query("LOAD " + ext); err != nil {
-			return "", nil, fmt.Errorf("engine %s: load %s: %w", version, ext, err)
+			return "", "", nil, fmt.Errorf("engine %s: load %s: %w", version, ext, err)
 		} else {
 			res.Close()
 		}
 	}
-	matches, _ := filepath.Glob(filepath.Join(cacheRoot(home), "*", "*", "*", "lib*.lbug_extension"))
-	byDir := map[string]bool{}
-	for _, m := range matches {
-		byDir[filepath.Base(filepath.Dir(filepath.Dir(filepath.Dir(m))))] = true // <dir-version>
-	}
-	switch len(byDir) {
-	case 0:
-		var have []string
-		if ents, err := os.ReadDir(cacheRoot(home)); err == nil {
-			for _, e := range ents {
-				have = append(have, e.Name())
-			}
+	// Under the scratch home the engine's directory version is DISCOVERED
+	// (exactly one directory can exist there). Under the real home it is
+	// TAKEN from that discovery: a leftover directory from an older engine
+	// must neither be vendored nor refuse an upgraded machine.
+	if dirVersion == "" {
+		matches, _ := filepath.Glob(filepath.Join(cacheRoot(home), "*", "*", "*", "lib*.lbug_extension"))
+		byDir := map[string]bool{}
+		for _, m := range matches {
+			byDir[filepath.Base(filepath.Dir(filepath.Dir(filepath.Dir(m))))] = true // <dir-version>
 		}
-		return "", nil, fmt.Errorf("engine %s installed no extensions under %s (cache holds: %v) — INSTALL did not download; check the extension repository is reachable", version, cacheRoot(home), have)
-	case 1:
-		return version, matches, nil
+		switch len(byDir) {
+		case 0:
+			var have []string
+			if ents, err := os.ReadDir(cacheRoot(home)); err == nil {
+				for _, e := range ents {
+					have = append(have, e.Name())
+				}
+			}
+			return "", "", nil, fmt.Errorf("engine %s installed no extensions under %s (cache holds: %v) — INSTALL did not download; check the extension repository is reachable", version, cacheRoot(home), have)
+		case 1:
+			dirVersion = keys(byDir)[0]
+		default:
+			return "", "", nil, fmt.Errorf("engine %s left extensions in more than one version directory under %s (%v) — refusing to guess", version, cacheRoot(home), keys(byDir))
+		}
 	}
-	return "", nil, fmt.Errorf("engine %s left extensions in more than one version directory under %s (%v) — refusing to guess", version, cacheRoot(home), keys(byDir))
+	matches, _ := filepath.Glob(filepath.Join(cacheRoot(home), dirVersion, "*", "*", "lib*.lbug_extension"))
+	if len(matches) < len(extensions) {
+		return "", "", nil, fmt.Errorf("engine %s: the real cache %s/%s holds %d of %d extensions after INSTALL — delete that directory and run `task setup:alaya` again", version, cacheRoot(home), dirVersion, len(matches), len(extensions))
+	}
+	return version, dirVersion, matches, nil
 }
 
 // engineVersion returns the engine's own version via CALL db_version().
@@ -211,7 +224,7 @@ func sameBytes(a, b string) error {
 		return err
 	}
 	if ha != hb {
-		return fmt.Errorf("vendored %s (%s) and the engine cache's %s (%s) differ — refusing: the runtime would dlopen one binary while the engine loads another", a, ha, b, hb)
+		return fmt.Errorf("vendored %s (%s) and the engine cache's %s (%s) differ — refusing: the runtime would dlopen one binary while the engine loads another. Delete %s and run `task setup:alaya` again", a, ha, b, hb, filepath.Dir(b))
 	}
 	return nil
 }

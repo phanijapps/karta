@@ -78,15 +78,15 @@ type MemoryProvenance struct {
 // MemoryContribution is one write's attribution: the record, the writer,
 // the content hash — so later writes can be credited per source.
 type MemoryContribution struct {
-	// ContentHash is both the identity and the key (source, session,
-	// execution, message seq, subject, kind, normalized content).
 	RecordID    string       `json:"record_id"`
 	Source      MemorySource `json:"source"`
 	SessionID   string       `json:"session_id,omitempty"`
 	ExecutionID string       `json:"execution_id,omitempty"`
 	MessageSeq  *int64       `json:"message_seq,omitempty"`
-	ContentHash string       `json:"content_hash"`
-	CreatedAt   time.Time    `json:"created_at"`
+	// ContentHash is both the identity and the key (source, session,
+	// execution, message seq, subject, kind, normalized content).
+	ContentHash string    `json:"content_hash"`
+	CreatedAt   time.Time `json:"created_at"`
 }
 
 // ConvergeConfidence moves a confidence toward 1 by alpha per confirmation,
@@ -513,8 +513,8 @@ type Page[T any] struct {
 	NextCursor string `json:"next_cursor,omitempty"`
 }
 
-// EntityType values — the seven seed roots of the taxonomy.
-// EntityType values — knowledge-graph node kinds.
+// EntityType values — the seven seed roots of the taxonomy (knowledge-graph
+// node kinds).
 const (
 	EntityPerson       EntityType = "person"
 	EntityProject      EntityType = "project"

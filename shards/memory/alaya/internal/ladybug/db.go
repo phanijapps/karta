@@ -129,7 +129,8 @@ var vendoredExtensions = map[string]string{
 // Two facts an operator needs when this fails, learned the hard way:
 //
 //   - The ENGINE loads an official extension from ~/.lbdb/extension/
-//     <version>/<os>_<arch>/<name>/ — its own installed cache — and
+//     <dir-version>/<os>_<arch>/<name>/ — the ENGINE's directory version, not
+//     CALL db_version() (0.22.0 for engine 0.22.3); lbug-setup discovers it — its own installed cache — and
 //     refuses one that is not there ("is an official extension and has
 //     not been installed"), no matter that the vendored copy was dlopened
 //     and resident. Preloading the vendored file only fixes engine-symbol

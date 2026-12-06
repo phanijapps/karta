@@ -246,7 +246,7 @@ stopped afterwards; `cmd/zbot`'s tests run the same manifest and then the
 commands end to end.
 
 ```
-task test:conformance        # ZBOT_CONFORMANCE=1 go test ./internal/apiconformance/ ./cmd/zbot/
+task test:conformance        # ZBOT_CONFORMANCE=1 go test ./apiconformance/ (daemon/) + ./cmd/zbot/ (agent-jk/)
 ```
 
 It is opt-in (a plain `go test ./...` never pays for the build) and part of

@@ -29,19 +29,13 @@ type OntologyType struct {
 	UpdatedAt  time.Time      `json:"updated_at"`
 }
 
-// TypeProposal is one session's vote: the evidence behind a type.
-
 // OntologyOrigin says where a type came from (proposed by distillation,
 // declared by the user, …).
 type OntologyOrigin string
 
-// The four origins.
-
 // OntologyStatus is a type's lifecycle: proposed (votes only), accepted
 // (usable), retired (no new assignments; historical reads keep it).
 type OntologyStatus string
-
-// The three statuses.
 
 // TypeProposal is one session's vote for a type: what it would mean and
 // whether the vote was valid.
@@ -56,14 +50,8 @@ type TypeProposal struct {
 	CreatedAt  time.Time        `json:"created_at"`
 }
 
-// OntologyDecision is an operator's action on a type.
-
 // OntologyDecision is the user's verdict on a pending type.
 type OntologyDecision string
-
-// The three decisions (rename is slice 3's to expose).
-
-// OntologyListRequest is the knowledge_schema tool's input.
 
 // The three verdicts.
 const (
@@ -80,12 +68,8 @@ type OntologyListRequest struct {
 	Cursor string         `json:"cursor,omitempty"`
 }
 
-// OntologyTypePage is a listing page.
-
 // OntologyKind separates entity types from relation types.
 type OntologyKind string
-
-// The two kinds.
 
 // OntologyTypePage is one page of types plus the cursor for the next.
 type OntologyTypePage struct {

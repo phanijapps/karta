@@ -19,9 +19,9 @@ reviewer-only rules than that is aspiration).
    splits — a file over budget is either split along a natural seam or added
    to the grandfather list with a recorded cohesion verdict and a remediation
    task.
-   *Scope:* excludes generated code (`daemon/server/apigen/`,
-   `daemon/apiclient/gen.go` — by path) and `*/tools/*` (the vendoring
-   tool). Four grandfathers, each with its verdict in
+   *Scope:* excludes generated code only (`daemon/server/apigen/`,
+   `daemon/apiclient/gen.go` — by path). Setup tools under `*/tools/*` ARE
+   measured (they are code too); rule 4.1 is what exempts them. Four grandfathers, each with its verdict in
    `scripts/gates.sh` (the LadybugDB driver core and its store, the
    in-memory driver fake that ships as production, the memory contract).
    *Enforced:* `scripts/gates.sh` rule 1.1 (and the hygiene ratchet's
@@ -80,8 +80,8 @@ reviewer-only rules than that is aspiration).
 
 ## 3. Concurrency and locking
 
-3.1 `task test:zh` / `test:shards` / `test:daemon` / `test:agent-jk` always run
-   with `-race`; nobody "temporarily" drops it. **[gate]** (`task gates`
+3.1 `task test:zh` / `test:shards` / `test:daemon` / `test:agent-jk` / `test:cli`
+   always run with `-race`; nobody "temporarily" drops it. **[gate]** (`task gates`
    rule 3.1 reads the Taskfile: a test task without `-race` fails)
    *Why:* F-22 (`atomicAdd` that wasn't) shipped invisible until a concurrent
    test ran under the detector.
@@ -154,8 +154,9 @@ reviewer-only rules than that is aspiration).
 
 5.5 The edges are gated (client-conformance, cli-foundation): (a) the
    shell's preferences are a server-only leaf — `daemon/uiprefs` is
-   imported only under `daemon/server` (`daemon/cmd/zbotd` and the
-   product's root included in the ban), and the file names `ui.yaml` /
+   imported only under `daemon/{server,uiprefs,apiclient}` — today only
+   `daemon/server` does (`daemon/cmd/zbotd` and the product's root are in
+   the ban), and the file names `ui.yaml` /
    `ui.epoch` appear in no Go file outside
    `daemon/{uiprefs,server,apiclient,apiconformance}`
    (the generated client's doc comments carry the contract's text; the

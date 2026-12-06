@@ -17,7 +17,6 @@ agent-jk/ui/playwright-report/
 agent-jk/ui/.vite/
 
 # Desktop build outputs
-desktop/build/
 
 # Local env & secrets
 .env

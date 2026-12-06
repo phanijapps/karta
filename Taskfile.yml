@@ -168,7 +168,9 @@ tasks:
         #    go.mod replaces point at (module identity v0.17.0; this commit
         #    carries the cgo pkg-config openssl line). Pinned 2026-12-06 (10)
         #    at the commit the suites were measured on. Gitignored.
-        if [ ! -d third_party/go-ladybug/.git ]; then
+        # The checkout is complete only when its script is there; a half-made
+        # clone (a failed fetch) is redone, not skipped.
+        if [ ! -f third_party/go-ladybug/download_lbug.sh ]; then
           rm -rf third_party/go-ladybug && mkdir -p third_party/go-ladybug
           git -C third_party/go-ladybug init -q
           git -C third_party/go-ladybug remote add origin https://github.com/LadybugDB/go-ladybug
@@ -180,7 +182,9 @@ tasks:
         #    release the extensions were vendored from, as a shared library (the
         #    form the suites were measured on); "latest" would let a new
         #    engine drift from the driver and the vendored extensions.
-        if [ -z "$(ls third_party/go-ladybug/lib 2>/dev/null)" ]; then
+        # Complete = the engine library itself, not merely any file in lib/.
+        if ! ls third_party/go-ladybug/lib/liblbug.* >/dev/null 2>&1; then
+          rm -rf third_party/go-ladybug/lib
           (cd third_party/go-ladybug && LBUG_VERSION=0.22.3 LBUG_LIB_KIND=shared sh download_lbug.sh)
         fi
       # 3. The extensions the runtime loads (fts, vector) — the tool runs the

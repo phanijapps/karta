@@ -809,8 +809,8 @@ alaya:
     <tr><td><code>task test:alaya:ladybug</code></td><td>The real LadybugDB driver: vector ranking, the migration (v4 shape → v5), the rollback, the copy proof on a clone of the operator's graph</td></tr>
     <tr><td><code>task test:alaya:recall:real</code></td><td>The real embedding model: nDCG@10 0.938 on paraphrase fixtures (opt-in, fails closed on a cold cache)</td></tr>
     <tr><td>Client conformance suite</td><td>The same 18 scenarios against the CLI, the TUI and the web (Playwright tags) — a test, not a hope</td></tr>
-    <tr><td><code>task lint:backend</code> · <code>task gates:backend</code></td><td>0 lint issues; mechanical gates: 500-LOC budget, banned names, context markers, test floor, AGENTS.md coverage, the constitution boundaries</td></tr>
-    <tr><td><code>task budget:backend</code></td><td>The suite's runtime budget (28.7–29.3 s of 32 s warm) — tests never wait on real product timers</td></tr>
+    <tr><td><code>task lint</code> · <code>task gates</code></td><td>0 lint issues over every module; mechanical gates: 500-LOC budget, banned names, context markers, test floor, AGENTS.md coverage, the constitution boundaries</td></tr>
+    <tr><td><code>task hygiene</code></td><td>The ratchet: dead code, files over budget, suppressed warnings, markers, panics — numbers that only go down, and fail closed when they cannot measure</td></tr>
     <tr><td><code>task verify</code></td><td>All of the above end-to-end, with the dev stack stopped — green on the final tree</td></tr>
   </table>
   <p class="small">Process: OpenSpec (propose → adversarial review → apply → Definition-of-Done review → confirmation rounds → verify → archive). The last slice took six review rounds (7 → 8 → 5 → 1 → 0 → 0 P1s); every finding folded with a test that fails without the fix.</p>

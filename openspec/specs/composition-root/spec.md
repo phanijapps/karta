@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change 07-composition-root. Update Purpose after archive.
+The composition roots — `daemon/cmd/zbotd` and the product over the one `daemon/boot` recipe — the only places that name shards and the daemon; their closure, their deadcode floor and the conformance runs that define "same behavior".
 
 ## Requirements
 

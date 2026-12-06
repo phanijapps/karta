@@ -31,7 +31,7 @@ There is no `mcp-bridge` shard — MCP is a tools concern (03 put its
 provider path in `shards/tools/mcp`; the probe lives with the daemon, its
 only caller).
 
-No `backend/`. No `internal/`. No top-level `frontend/` — it retired into
+No `backend/`. No top-level `internal/`. No top-level `frontend/` — it retired into
 `agent-jk/ui/` (09). The top level names exactly the things that exist.
 
 ## The four rules (the point of the layout)

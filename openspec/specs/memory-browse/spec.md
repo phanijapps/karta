@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change memory-browse. Update Purpose after archive.
+Browsing the memory — the dossier/explore views over the knowledge graph and the records behind them, exposed through the daemon's contract.
 
 ## Requirements
 

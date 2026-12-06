@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change 08-agent-jk. Update Purpose after archive.
+The product — Karta: the ward vault (documented knowledge the user owns), the ward tools the chat plane uses, the embedded web UI and the terminal client, over the daemon recipe. Nothing imports it.
 
 ## Requirements
 

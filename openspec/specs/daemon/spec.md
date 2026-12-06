@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change 06-daemon. Update Purpose after archive.
+The daemon as a composer above zh and the shards: the contract's HTTP/SSE surface, the services its handlers name, the MCP probe, ward deletion, the generated client and the conformance suite.
 
 ## Requirements
 

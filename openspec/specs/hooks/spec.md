@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change hook-runner. Update Purpose after archive.
+The hook runner: lifecycle hooks as processes with an exit-code contract, their events on the timeline, and where hook policy may live.
 
 ## Requirements
 

@@ -23,10 +23,10 @@ findings with evidence. You never edit files.
    hit is inside the adapter package.
 2. **FSD import direction** — in `agent-jk/ui/src/`: imports run strictly
    `app` → `features` → `entities` → `shared`; no cross-feature imports.
-3. **Backend dependency graph** — `domain` imports nothing internal;
-   `config`/`registry`/`eventbus` import only `domain`;
-   `compaction`/`hooks`/`memory`/`tools`/`wards` never import `engine/*`;
-   only `engine/*` sits between them and `server`/`channels`.
+3. **Dependency graph** (root `AGENTS.md` Repository Map; `scripts/gates.sh`
+   6.1–6.4) — zh imports nothing of the tree and no third-party module; a
+   shard imports zh + itself, never another shard; the daemon imports zh +
+   shards, never the product; nothing imports `agent-jk/`.
 4. **Contract-first API** — any endpoint/shape change has a matching
    `contracts/openapi.yaml` change BEFORE handler code; generated client
    regenerated; no hand-rolled daemon calls in `agent-jk/ui/` or `agent-jk/cmd/zbot`.
