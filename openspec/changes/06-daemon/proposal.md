@@ -15,8 +15,18 @@ each forced by evidence from 03–05.
   handlers (chi + oapi-codegen, copied from `backend/zh/server`, 12.7k
   LOC), the generated `apigen` (regenerated in place by `task codegen`),
   the harness services its handlers name — `chat` (833), `skillhub`
-  (1.1k), `mcpimport` (540), `scheduler` (289), `uiprefs` (274) — the MCP
-  probe (287), and the headless `main.go`. ~18k LOC.
+  (1.1k), `mcpimport` (540), `scheduler` (289), `uiprefs` (274) — and the
+  MCP probe (287). ~18k LOC.
+
+  > *Amended 2026-12-05 (during 1.1):* this first said "and the headless
+  > `main.go`" while ALSO deferring "the composition root" to the next
+  > change — a contradiction. The headless main IS the composition root
+  > (`backend/zh/cmd/zhd`: ~10 files, the 13 ordered engine setters, the
+  > memory distiller wiring, the point where every shard converges and
+  > where the 14 allowlisted harness entry points become live). It moves
+  > to 07 with `apiconformance`, which needs the real binary. 06 delivers
+  > the daemon as a LIBRARY — server, services, probe, deletion
+  > coordinator — proven by its own suite and mountable by any root.
 
 ### Decision 1 — the daemon is a third kind of unit, above zh and shards
 
