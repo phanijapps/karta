@@ -68,4 +68,7 @@ the oracles are the module builds, `task verify`, the conformance suites.
   exists (deltas added); root `AGENTS.md` misstated the tree in six
   places; two zh/domain comments misstated their code; AC1's grep was
   blind to extension-less files and split literals (widened).
-- [ ] 5.2 Re-run `task verify` green after the fixes.
+- [x] 5.2 Re-run `task verify` green after the fixes. **2026-12-06:** the
+  one-shot printed `ALL ACS MET` (exit 0, 16 min) on `d92636c` — AC1 in
+  its widened form, the rewritten hygiene gate, both conformance runs
+  against the manifest's re-pointed prose, the UI build with its new copy.
