@@ -121,6 +121,16 @@ tasks:
     cmds:
       - cd daemon && CGO_ENABLED=1 GOWORK=off golangci-lint run --config ../backend/.golangci.yml ./...
 
+  test:agent-jk:
+    desc: THE PRODUCT's unit tests — agent-jk (the vault; the ward host/tools — the source guards, containment, the tool plane against a real vault), standalone (GOWORK=off), race on
+    cmds:
+      - cd agent-jk && CGO_ENABLED=1 GOWORK=off go vet ./... && CGO_ENABLED=1 GOWORK=off go test -race -count=1 ./...
+
+  lint:agent-jk:
+    desc: golangci-lint over the product (module zbot/agent-jk) with the backend's config, standalone (GOWORK=off)
+    cmds:
+      - cd agent-jk && CGO_ENABLED=1 GOWORK=off golangci-lint run --config ../backend/.golangci.yml ./...
+
   hygiene:
     desc: "Bloat, dead code and tech debt (go-rules rule 7) — a ratchet: numbers may only go down"
     cmds:
@@ -245,9 +255,12 @@ tasks:
       - task: test:zh
       - task: test:shards
       - task: test:daemon
+      - task: test:agent-jk
       - task: lint:zh
       - task: lint:shards
       - task: lint:daemon
+      - task: lint:agent-jk
+      - task: build:agent-jk
       - task: hygiene
       - task: test:conformance
       - task: test:conformance:product

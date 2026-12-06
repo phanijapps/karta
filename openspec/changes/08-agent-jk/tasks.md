@@ -30,7 +30,9 @@ conformance runs are the oracles.
   its `WardInfo/WardDetail/Node/Finding` in favour of `zh/domain`'s;
   adapt `Index`/`Detail` to the domain types; add `LocalOnlyWard(name)`,
   `OrchestratorModel(name)` over the existing dir-based reads; `Root()`
-  already. `var _ domain.WardProvider = (*Vault)(nil)`. Tests copied;
+  already. `var _ domain.WardVault = (*Vault)(nil)` (the PROVIDER is a small type in the
+  main package — `Vault.NewHost` would import the host package, which imports
+  the vault; *amended 2026-12-05*). Tests copied;
   the resolver's reject-inside-~/.zbot test among them.
 
 ## 3. The host and tools
@@ -42,7 +44,7 @@ conformance runs are the oracles.
   `LocalOnlyTemplate`. `var _ domain.WardHost = (*Host)(nil)`. Tests
   copied; the engine's ward tests (`wardtest`-bound) are the behaviour
   oracle for the host — add one test binding the PRODUCT host into the
-  engine where `wardtest` stood.
+  engine where `wardtest` stood — delivered as `seam_test.go`: the plane from `host.Tools()` executed against a real vault (the test that caught the nil-vault P0), and the guarded plane the chat recipe composes.
 
 ## 4. The product main, the suite, the promise
 

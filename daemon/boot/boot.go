@@ -1,7 +1,8 @@
-// Command zbotd is the local-first Karta daemon: it resolves the control
-// plane, strictly loads config.yaml, and serves the contract surface on
-// the configured loopback address. Wiring only — behavior lives in
-// internal/*.
+// Package boot is Karta's composition recipe: resolve the home, strictly
+// load config.yaml, compose every shard and the daemon over the plate,
+// and serve the contract on the configured loopback address — with or
+// without the product's ward vault. Wiring only; behavior lives in the
+// shards + daemon. Two mains call it (zbotd, agent-jk).
 package boot
 
 import (
@@ -46,7 +47,8 @@ import (
 	tools "zbot/shard/tools/core"
 )
 
-// version is stamped via -ldflags "-X main.version=..." in releases.
+// version is stamped via -ldflags "-X zbot/daemon/boot.version=..." in
+// releases (no Taskfile task does yet).
 var version = "dev"
 
 // Config is what a product gives the recipe: where its home is, whether
@@ -147,7 +149,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 		shutCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
 		if err := mounted.Shutdown(shutCtx); err != nil {
-			log.Printf("zbotd: shutdown: %v", err)
+			log.Printf("%s: shutdown: %v", prod.Name, err)
 		}
 	}()
 	reg := mounted.getRegistry()
@@ -184,7 +186,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 		if err := seedMemory(ctx, alayaSys, alayaDir, seedPath); err != nil {
 			return err
 		}
-		log.Printf("zbotd: --seed-memory: seeded %s from %s", alayaDir, seedPath)
+		log.Printf("%s: --seed-memory: seeded %s from %s", prod.Name, alayaDir, seedPath)
 		return nil
 	}
 	// Agent tool plane: builtin tools + the seven alaya tools
@@ -225,6 +227,12 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 		}
 		if wardProvider != nil {
 			wardVault = wardProvider.Vault()
+			if wardVault != nil {
+				// The one line an operator needs: WHICH vault this daemon
+				// opened (rule 1: outside the home; bootstrap/migrate touch
+				// it write-once) — never silent.
+				log.Printf("%s: ward vault %s", prod.Name, wardVault.Root())
+			}
 		}
 		if wardVault != nil {
 			// Resume a ward deletion a previous daemon staged before a crash
@@ -358,7 +366,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	recoveryOut, err := mounted.mountRecovery(ctx, recoveryDeps{
 		db: db, providerStore: provStore, catalog: catalog, vault: wardVault, bus: bus,
 		budget: budget, slowObservationMS: cfg.Execution.SlowObservationMS,
-	}, recoveryRecipe, func(err error) { log.Printf("zbotd: %v", err) })
+	}, recoveryRecipe, func(err error) { log.Printf("%s: %v", prod.Name, err) })
 	if err != nil {
 		return err
 	}
@@ -386,7 +394,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 		indexCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 		defer cancel()
 		if err := resIndex.IndexTools(indexCtx, server, infos); err != nil {
-			log.Printf("zbotd: mcp tool index failed for %s: %v", server, err)
+			log.Printf("%s: mcp tool index failed for %s: %v", prod.Name, server, err)
 		}
 	})
 
@@ -405,7 +413,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// distillation.json (Settings → Advanced); ticker-only in v1.
 	go distiller.New(alayaSys, storeSource{db: db, localPolicy: modelrouting.WardLocalOnly(wardVault, db, eng.ActiveWardName)}, llmCaller{provStore, providers.NewChatClient()},
 		&distiller.FileSettings{Dir: paths.ConfigDir("")},
-		func(format string, args ...any) { log.Printf("zbotd: "+format, args...) }).
+		func(format string, args ...any) { log.Printf("%s: "+format, append([]any{prod.Name}, args...)...) }).
 		Run(ctx)
 
 	// Registry hot-reload is live from mount (the piece owns the watcher).
@@ -420,7 +428,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	go func() {
 		for range indexDirty {
 			if err := resIndex.Sync(ctx, reg.Snapshot()); err != nil {
-				log.Printf("zbotd: resource index sync failed: %v", err)
+				log.Printf("%s: resource index sync failed: %v", prod.Name, err)
 			}
 		}
 	}()

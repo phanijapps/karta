@@ -26,6 +26,7 @@ func decodeArgs(argsJSON string, out any) error {
 // compile-time: the tools satisfy the engine tool interface.
 var (
 	_ domain.Tool = UseTool{}
+	_ domain.Tool = WardsTool{}
 	_ domain.Tool = CreateTool{}
 )
 

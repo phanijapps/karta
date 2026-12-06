@@ -99,10 +99,14 @@ var ErrUnknownWardArchetype = errStr("ward: unknown archetype")
 type WardTools struct {
 	Use    Tool
 	Create Tool
-	List   Tool
-	Read   []Tool
-	Write  Tool
-	Shell  Tool
+	// Index is the read-only ward ROSTER tool the chat model uses to
+	// decide use-existing vs create-new (08: the product's chat plane
+	// named it; the goal-run plane does not offer it).
+	Index Tool
+	List  Tool
+	Read  []Tool
+	Write Tool
+	Shell Tool
 }
 
 // WardVault is the product's surface over its vault — read-only except

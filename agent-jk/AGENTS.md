@@ -36,6 +36,10 @@ The ward vault root: `wards.vault_root` in config.yaml (absolute), else
 
 ## Verification
 
+`task test:agent-jk` (vet + `-race` over the vault, the host/tools — the
+source guards, containment, the tool plane against a REAL vault: the test
+that caught a nil-vault panic on `ward_use` no HTTP scenario could see)
+and `task lint:agent-jk`; both in `verify`, with `build:agent-jk`.
 `task test:conformance:product` — the suite builds this binary FRESH and
 drives every scenario: the vault scenarios run and pass here and skip on
 zbotd; `wards.unwired` is the inverse. `task hygiene` measures this

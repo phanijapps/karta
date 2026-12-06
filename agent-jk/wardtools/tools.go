@@ -245,3 +245,28 @@ func contains(list []string, s string) bool {
 	}
 	return false
 }
+
+// WardsTool is the read-only ward INDEX tool: lists the vault's wards
+// (name, archetype, lint status) so the chat research protocol can decide
+// use-existing vs create-new before calling the structural tools. The
+// goal-run plane does not offer it; the chat plane does (08 — restored
+// after a review found its deletion had dropped the chat's roster).
+type WardsTool struct{ Vault *wards.Vault }
+
+// Def names the roster tool ("wards").
+func (t WardsTool) Def() domain.Def {
+	return domain.Def{Name: "wards", Description: "List the vault's wards: name, archetype, lint status.", ParamsJSON: `{"type":"object","properties":{}}`}
+}
+
+// Exec lists the vault's wards, one line each.
+func (t WardsTool) Exec(ctx context.Context, _ string) domain.Result {
+	infos, err := t.Vault.Index(ctx)
+	if err != nil {
+		return domain.Result{Err: err}
+	}
+	var b strings.Builder
+	for _, info := range infos {
+		fmt.Fprintf(&b, "- %s (%s, %s)\n", info.Name, info.Archetype, info.LintStatus())
+	}
+	return domain.Result{Output: b.String()}
+}

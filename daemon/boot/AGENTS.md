@@ -1,7 +1,8 @@
 # daemon/boot
 
-THE COMPOSITION RECIPE (07 wrote it as cmd/zbotd; 08 made it a library) — the new tree's only `package main`, the one
-place that names every shard and the daemon (go-rules 6). Copied whole
+THE COMPOSITION RECIPE (07 wrote it as cmd/zbotd; 08 made it a library) —
+package `boot`, the one place that names every shard and the daemon
+(go-rules 6). The mains are `daemon/cmd/zbotd` and `agent-jk`. Copied whole
 from the donor's `backend/zh/cmd/zhd`: a recipe, not a contract. Two
 binaries call it — `daemon/cmd/zbotd` (no wards: `boot.Main(Config{Name:
 "zbotd"})`) and `agent-jk` (the vault bound: `Wards: openWards`) — each a
@@ -32,10 +33,9 @@ root-local `mcpSpecsPiece` bridging the registry into the
 `map[string]MCPSpec` the tools piece may read without importing the
 engine shard (rule 6.2).
 
-# daemon/boot
+## What `Run` does
 
-The Karta daemon entrypoint. Wiring only — all behavior lives in
-the shards + daemon. Resolves the home (`--home` flag > `ZBOT_HOME` > `~/.zbot`),
+Wiring only — all behavior lives in the shards + daemon. `Run` resolves the home (`--home` flag > `ZBOT_HOME` > `~/.zbot`),
 bootstraps the control plane, strictly loads `config.yaml`, and serves
 the contract on `cfg.Server.Address` (loopback is the default and
 recommended bind — the daemon is unauthenticated; a wildcard/LAN bind
@@ -44,23 +44,23 @@ daemon/server/guard.go) with graceful SIGINT/SIGTERM shutdown. Provider
 changes: managed files under `config/providers/` (create/edit/delete,
 watched) apply immediately; `config.yaml` provider entries apply on
 restart. Control-plane registry is a compose piece mounted through `mount.go` (the
-mount list — the daemon's one front door): `pieces/registrypiece` loads
+mount list — the daemon's one front door): `shards/engine/registrypiece` loads
 config/{prompts,skills,hooks,mcps} and ~/.zbot/agents, starts the
 hot-reload watcher, and publishes the live registry on a typed slot;
-`main.go` reads it through that slot and every downstream consumer is
+`boot.go` reads it through that slot and every downstream consumer is
 unchanged. Shutdown unmounts in reverse order (the watcher closes there).
 Settings MCP/skill management mutates through the registry's write paths,
-and the MCP connection probe is wired to `mcpclient.GoSDKProber`.
+and the MCP connection probe is wired to `mcpprobe.GoSDKProber`.
 
-Memory (`pieces/memorypiece`) and the engine (`pieces/enginepiece`) are
+Memory (`shards/memory/memorypiece`) and the engine (`shards/engine/enginepiece`) are
 pieces on the same plate. `mount.go` also owns the three process-level
 facts a piece must not (because it cannot undo them): `alaya.SetExtensionDir`
 (the LadybugDB extension directory, a package global), `alaya.DataDir` (the
 one-time rename — the ONLY sanctioned resolver) and the `--seed-memory`
-fresh-home check. The engine's ordered setter recipe stays in `main.go`
+fresh-home check. The engine's ordered setter recipe stays in `boot.go`
 (wiring belongs to the root) and runs inside the piece's Configure
 callback. Further capabilities become pieces under their shard and
-get one line in `mount.go`; see `openspec/changes/add-composition-runtime`. `version` is stamped via `-ldflags "-X main.version=..."`.
+get one line in `mount.go`; see `openspec/changes/add-composition-runtime`. `version` is stamped via `-ldflags "-X zbot/daemon/boot.version=..."` (no Taskfile task does yet).
 
 ## `--setup` (setup.go)
 
@@ -115,9 +115,11 @@ windows) around the wrapper. The wrapper is ALWAYS installed: the
 config.yaml kill-switch only disables analysis (`analysis_bypassed`
 still fires; the ward orchestrator model still applies).
 
-## Intentionally thin (test-floor exemption)
+## Tests
 
-This main is wiring only and carries tests for its own helpers (07 copied the donor's five) (go-rules.md
-4.1): every behavior it composes lives in and is tested under
-the shards + daemon. If logic ever grows here (argument parsing beyond flags,
-startup heuristics), move it to an internal package and test it there.
+Wiring only, but tested where it has logic of its own: the donor's five
+helper tests (07) and the MCP-wiring test (07's review: the engine offers
+the executor's tools; Shutdown offs the tools piece — against a real
+stdio MCP server). Every behavior it composes lives in and is tested
+under the shards + daemon. If logic ever grows here (argument parsing
+beyond flags, startup heuristics), move it to a package and test it there.

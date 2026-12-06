@@ -37,7 +37,7 @@ type intentDeps struct {
 	bus            *eventbus.Bus
 	provStore      *providers.Store
 	catalog        *providers.Catalog
-	wardVault      domain.WardVault // nil in this daemon: no ward index, no ward step in the prompt
+	wardVault      domain.WardVault // nil without a provider: no ward index, no ward step in the prompt
 	resIndex       *resourceindex.Indexer
 	composePersona func() (string, error)
 	configDir      string

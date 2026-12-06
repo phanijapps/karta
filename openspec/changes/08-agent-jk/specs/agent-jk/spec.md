@@ -8,17 +8,21 @@ binds them to the daemon — the seam's first real implementation.
 ### Requirement: The product is the seam's implementation
 
 `agent-jk/` (module `zbot/agent-jk`) SHALL provide the vault
-(`*wards.Vault` satisfying `domain.WardVault` and `domain.WardProvider`)
-and the per-session host (`*wardtools.Host` satisfying
-`domain.WardHost`), asserted at compile time. It SHALL use the ward API's
+(`*wards.Vault` satisfying `domain.WardVault`), the per-session host
+(`*wardtools.Host` satisfying `domain.WardHost`), and the provider that
+binds them (`domain.WardProvider` — a small type in the main package:
+`Vault.NewHost` would import the host package, which imports the vault),
+each asserted at compile time. It SHALL use the ward API's
 types from `zh/domain` (`WardInfo`, `WardDetail`, `Node`, `Finding`) — not
 copies. Nothing below the product may import it (rule 6.3).
 
 #### Scenario: Compile-time satisfaction
 
-- **WHEN** `agent-jk/wards` and `agent-jk/wardtools` are built
-- **THEN** `var _ domain.WardHost = (*wardtools.Host)(nil)` and
-  `var _ domain.WardProvider = (*wards.Vault)(nil)` hold
+- **WHEN** `agent-jk/wards`, `agent-jk/wardtools` and the main package
+  are built
+- **THEN** `var _ domain.WardVault = (*Vault)(nil)` (wards),
+  `var _ domain.WardHost = (*Host)(nil)` (wardtools) and
+  `var _ domain.WardProvider = wardProvider{}` (main) hold
 
 #### Scenario: Nothing imports the product
 
@@ -29,7 +33,9 @@ copies. Nothing below the product may import it (rule 6.3).
 ### Requirement: The recipe is one library; products are thin mains
 
 The composition recipe SHALL live in `daemon/boot` as
-`boot.Run(ctx, Config{Home, Wards, UI})`. `daemon/cmd/zbotd` SHALL call it
+`boot.Run(ctx, Config{Home, Wards, UI})`, where `Wards` is a FACTORY the
+recipe calls with its context, the resolved home and the loaded config
+(the vault root is a config key) — nil = no ward seams bound. `daemon/cmd/zbotd` SHALL call it
 with no ward provider; `agent-jk`'s `main` SHALL call it with the vault.
 Every ward seam the harness has — the engine's `"wards"` slot, the
 server's vault (and so the ward routes), the chat plane's ward host and
@@ -68,15 +74,16 @@ daemon's own suite (no vault) SHALL stay as 07 left it — the inverse.
 With the chat ward plane wired by the product,
 `modelrouting.NewWardGuard` SHALL be reachable. The workspace-measured
 `deadcode` over zh, every shard, the daemon and the product SHALL report
-exactly the two `.Def` dispatch names, and the allowlist SHALL list
-exactly those.
+exactly the dispatch-only names deadcode cannot see through, and the
+allowlist SHALL list exactly those — measured, not predicted: one
+(`readFileTool.Def`; `wardGuard.Def` became reachable too).
 
-#### Scenario: Two names, both dispatch
+#### Scenario: The floor, measured
 
 - **WHEN** `deadcode -test` runs from the workspace root over every
   module and the donor's root
-- **THEN** the rebuilt tree's unreachable names are `readFileTool.Def`
-  and `wardGuard.Def`, and `newtree_allow` matches
+- **THEN** the rebuilt tree's unreachable names are exactly
+  `readFileTool.Def`, and `newtree_allow` matches
 
 ### Requirement: The vault honours the storage rule
 

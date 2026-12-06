@@ -6,7 +6,8 @@ package boot
 // rides the ## Context section, not tools). The donor also offered the
 // WARD plane here (a sticky host, ward tools, ward events, the active-
 // ward section); wards are a product concern and this daemon binds no
-// vault, so there is no host to wire (08 adds it).
+// vault, so there is no host to wire; a product that binds one (08)
+// gets the full ward plane here.
 
 import (
 	"context"
@@ -72,14 +73,19 @@ func wireChatToolPlane(chatSvc *chat.Service, wards domain.WardProvider, mcpExec
 		var set []domain.Tool
 		if host != nil {
 			wt := host.Tools()
-			for _, tool := range []domain.Tool{wt.Use, wt.Create, wt.List, wt.Write, wt.Shell} {
+			// The roster tool (read-only) first — the chat research protocol
+			// lists before it decides use-existing vs create-new; then the
+			// structural tools under the local-only guard, then the file
+			// and shell plane. A kind the product does not offer is nil
+			// (the seam allows it) and is skipped.
+			for _, tool := range []domain.Tool{wt.Index, wt.Use, wt.Create, wt.List, wt.Write, wt.Shell} {
 				if tool == nil {
 					continue
 				}
-				switch name := tool.Def().Name; name {
-				case wt.Use.Def().Name:
+				switch tool.Def().Name {
+				case "ward_use":
 					set = append(set, modelrouting.NewWardGuard(tool, host, db, sessionID, modelrouting.ResolvedLocalModel(catalog)(provider, model), false))
-				case wt.Create.Def().Name:
+				case "ward_create":
 					set = append(set, modelrouting.NewWardGuard(tool, host, db, sessionID, modelrouting.ResolvedLocalModel(catalog)(provider, model), true))
 				default:
 					set = append(set, tool)

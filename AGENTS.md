@@ -221,7 +221,7 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     only then, not before (reviewer finding: this bullet previously named a
     `task build:desktop` that does not exist).
 - **Full repo (before opening a PR or closing an OpenSpec change):**
-  - `task verify` — gates, codegen (+ contract-drift regenerate-and-compare), lint, the donor's tests (incl. real-LadybugDB suite), runtime budget, **`test:zh` + `test:shards` + `test:daemon` + `test:conformance` + `hygiene` for the new tree**, and build end-to-end. A contract change runs with `CONTRACT_CHANGE=1` declared and the diff recorded in its change.
+  - `task verify` — gates, codegen (+ contract-drift regenerate-and-compare), lint, the donor's tests (incl. real-LadybugDB suite), runtime budget, **`test:zh` + `test:shards` + `test:daemon` + `test:agent-jk` + `test:conformance` + `test:conformance:product` + `lint:*` + `build:daemon`/`build:agent-jk` + `hygiene` for the new tree**, and build end-to-end. A contract change runs with `CONTRACT_CHANGE=1` declared and the diff recorded in its change.
 
 - **Documents Updated:**
   - Documents in `docs/` need to be updated as implemenation changes. (product, architecture or guidelines)

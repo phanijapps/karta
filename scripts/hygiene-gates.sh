@@ -60,8 +60,10 @@ dead_raw=$(go run golang.org/x/tools/cmd/deadcode@latest -test ./... 2>/dev/null
 # Allowlisted by NAME — the FLOOR (08): one .Def method that satisfies
 # domain.Tool by delegation, which deadcode cannot see. 07 made the 14
 # harness entry points 04/05 recorded reachable; 08 made NewWardGuard
-# reachable (the product's chat ward plane) and deleted the three ward
-# names nothing offers (ChatToolSet, WardsTool — dead in the donor too).
+# reachable (the product's chat ward plane) and deleted ChatToolSet (the
+# donor's chat-plane builder, superseded by the seam's Tools() plane).
+# WardsTool — the chat's read-only roster — is RESTORED through the seam
+# (domain.WardTools.Index); an earlier claim that it was dead was wrong.
 # A name here is a promise the next change keeps.
 newtree_allow='shards/engine/eino/contextbudget\.go:[0-9]+:[0-9]+: unreachable func: readFileTool\.Def$' dead_newtree=$(cd "$REPO_ROOT" && CGO_ENABLED=1 go run golang.org/x/tools/cmd/deadcode@latest -test zbot/zh/... zbot/shard/... zbot/daemon/... zbot/agent-jk/... ./backend/zh/cmd/zhd/ 2>/dev/null \
   | grep -E '^(zh|shards|daemon|agent-jk)/[^ ]*\.go:[0-9]+:[0-9]+: unreachable (func|method)' \
@@ -97,8 +99,10 @@ deprecated=$(grep -rni 'Deprecated:' --include='*.go' . 2>/dev/null | grep -v th
 regress deprecated $deprecated $B_DEPRECATED
 
 # ── panics outside main/test/generated ─────────────────────────────────────
-# daemon/boot is the composition recipe — main's body (08): its fail-fast
-# panics on unbound slots are startup invariants, main's own class.
+# daemon/boot is the composition recipe — main's body (08): its six
+# fail-fast panics (mount.go: unbound-slot getters after a mount, the
+# tool plane that could not be evaluated) are startup invariants, main's
+# own class — the same six 07 excluded under */cmd/*.
 panics=$(gofiles -not -name '*_test.go' -not -path './zh/cmd/*' -not -path './cmd/*' -not -path '*/cmd/*' -not -path '*/daemon/boot/*' \
   | xargs grep -c 'panic(' 2>/dev/null | awk -F: '{s+=$2} END{print s+0}')
 regress panics $panics $B_PANICS

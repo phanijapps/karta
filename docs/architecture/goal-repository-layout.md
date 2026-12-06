@@ -44,7 +44,7 @@ Rule 6.1 is enforced by zh's per-package purity tests and its empty
 third-party `require`; rule 6.2 is **enforced** for every shard in
 `ENFORCED_SHARDS` (the gate runs `go vet` standalone and walks the full
 `-test` closure; both lines plant-falsified); rule 6.4 by the gate's
-daemon checks. Rule 6.3 is advisory until `agent-jk` exists.
+daemon checks; rule 6.3 (08) for the product — nothing below it reaches it.
 
 ## Why `backend/` goes — and when
 
@@ -70,25 +70,20 @@ would be a second 491-file import rewrite for a cosmetic gain.
 `agent-jk/main.go`, the whole thing:
 
 ```go
+// agent-jk/main.go — the whole thing (08, as delivered):
 package main
 
-import (
-    _ "zbot/shard/engine"     // hard-linked: the hot loop
-    _ "zbot/shard/memory"
-    _ "zbot/shard/tools"
-    "zbot/daemon/server"      // the contract's handlers — composed here, with the UI
-)
-
-//go:embed all:ui/dist
-var ui embed.FS
+import "zbot/daemon/boot"
 
 func main() {
-    plate := compose.Boot(cfg.Pieces)   // fail-fast on unmet Needs
-    wards := jkwards.Mount(plate)       // provides the "wards" slot + /api/wards
-    zhserver.New(…).MountUI(ui).MountRoutes(wards.Routes()).Listen()
+	boot.Main(boot.Config{Name: "agent-jk", Wards: openWards}) // the vault bound (wards_provider.go)
 }
 ```
 
+The recipe it calls (`daemon/boot`) composes every shard and the daemon
+over the plate — `compose.Boot` was 01's name for what `mountAll` does —
+and binds the ward seams iff a provider is given; the embedded UI (09)
+joins as `Config.UI`.
 Shards self-register (`init()` → `compose.Register`) for the in-process
 path and are discovered from `~/.zbot/shards/` for the spawned-process
 path (hard binding: add a binary, restart `zh`). The plate treats both

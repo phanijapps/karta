@@ -20,8 +20,9 @@ var _ domain.WardHost = (*Host)(nil)
 func (h *Host) Tools() domain.WardTools {
 	f := FileTools{Host: h}
 	return domain.WardTools{
-		Use:    UseTool{Host: h},
-		Create: CreateTool{Host: h},
+		Use:    UseTool{Host: h, Vault: h.vault},
+		Create: CreateTool{Host: h, Vault: h.vault},
+		Index:  WardsTool{Vault: h.vault},
 		List:   ListTool{F: f},
 		Read:   []domain.Tool{ReadTool{F: f}},
 		Write:  WriteTool{F: f},
@@ -55,5 +56,10 @@ func (h *Host) LocalOnlyTemplate(archetype string) (bool, error) {
 	return h.vault.LocalOnlyTemplate(archetype)
 }
 
-// Vault is the product's own vault behind this host (not on the seam).
-func (h *Host) Vault() *wards.Vault { return h.vault }
+// Vault is the product's own vault behind this host (not on the seam);
+// read under the host's lock, as the donor did.
+func (h *Host) Vault() *wards.Vault {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.vault
+}

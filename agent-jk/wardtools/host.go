@@ -55,6 +55,9 @@ type Host struct {
 
 // SetOnEnter wires the post-enter observer (see Host.onEnter). Called
 // once at wiring time, before any tool can fire.
+// SetOnEnter installs the session-row binding observer. Product-only:
+// the engine binds through SetOnTransition (05) — nothing in the new
+// tree calls this but the host's own tests.
 func (h *Host) SetOnEnter(fn func(ward string)) { h.onEnter = fn }
 
 // SetOnTransition wires the typed transition observer (Timeline events).
@@ -160,7 +163,9 @@ func (h *Host) Reenter(ctx context.Context, name string) (*domain.WardView, erro
 	if _, err := h.enter(ctx, name); err != nil {
 		return nil, err
 	}
-	return h.Active(), nil
+	// The name just entered — not h.Active(), which a concurrent
+	// Leave/switch could change between the two calls (reviewer P2).
+	return &domain.WardView{Name: name}, nil
 }
 
 // Leave clears the active ward (the session keeps its transcript; the

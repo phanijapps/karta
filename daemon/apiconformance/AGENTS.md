@@ -1,6 +1,8 @@
 > 07: drives the NEW binary. `DaemonDir()` is `daemon/`; the suite builds
 > `./cmd/zbotd` fresh (`GOWORK=off` — the module's replaces must resolve)
-> and starts it there. Scenarios declare capabilities: `NeedsVault` /
+> and starts it there. 08: `ZBOT_CONFORMANCE_TARGET=product` builds `agent-jk`
+> (the vault bound) instead — `task test:conformance:product`; the two
+> runs are inverses on the three ward scenarios. Scenarios declare capabilities: `NeedsVault` /
 > `NeedsNoVault`; `RunAll` probes `GET /api/wards` once and knows THREE
 > states — 404 wards-less, 200 vaulted, anything else a BROKEN gate (a
 > failure, never a skip). `wards.unwired` proves the wards-less daemon.
@@ -13,7 +15,7 @@ started in a throwaway home, driven through the generated client
 (`daemon/apiclient` + its `sse` decoder) by one scenario per id in
 `contracts/conformance-scenarios.json`. Test infrastructure, like
 `shards/engine/seams/contracttest` — but its fixture and driver are NON-test
-files, so the CLI's tests (the donor's, until 08) run the same scenarios through the same
+files, so the donor's CLI tests (until the CLI moves to the product, 09) run the same scenarios through the same
 transport (`RunAll`).
 
 - Boundaries: it NEVER imports `daemon/server` or the config package — a
