@@ -34,10 +34,27 @@ the workspace is 0 and must stay 0: a type nothing references is not copied.
   `UnhostedWardSourceIdentity`, the ward-recommendation vocabulary and
   `ValidWardName`.
 - `ward.go` — THE WARD SEAM: `WardHost` / `WardProvider` / `WardVault` /
-  `WardTools` / `WardView{Name}` / `WardTransition`. Exactly what the engine
-  calls, asked by ward NAME (never by vault path — the layout is the
-  product's). The product implements it; `shards/engine/wardtest` is the
-  reference. Unbound slot = no ward tools, runs still complete (05).
+  `WardTools` / `WardView{Name}` / `WardTransition`. What the engine calls
+  (05), asked by ward NAME; `WardVault.Index/Detail/Root` were added by
+  the daemon's handlers (06) — `Root()` for the two-phase deletion
+  coordinator (rule 1's one sanctioned vault write) and the roster's
+  `vault_root`, nothing else builds a path from it. The product implements
+  it; `shards/engine/wardtest` is the reference. Unbound slot = no ward
+  tools, runs still complete (05); no vault = no ward routes (06).
+- `ward_api.go` — the ward API's shapes as the daemon's handlers serialize
+  them (06, copied from the product's `wards` package by reference):
+  `WardInfo` (+`LintStatus`), `WardDetail`, `Node` (+`IsRequired`),
+  `Finding`, `ErrUnknownWard`. The kind/format/finding **constants are
+  carried whole** as the contract's enum (`KindFile/KindDirectory`,
+  `FormatMarkdown/FormatRaw`, the four `FindingKind`s) even though the new
+  tree names only some today — consts are invisible to deadcode and the
+  API's JSON values are the contract's; recorded here so nothing is
+  speculative-silent.
+- `mcp_probe.go` — the MCP probe contract (`Prober`, `ProbeResult`,
+  `TransportResult`, `Failure`, `MCPTool`, the status/reason constants):
+  "test this MCP server config", implemented by `daemon/mcpprobe` (06).
+- `hooks_session.go` also holds `NormalizeSessionType` (06, from the
+  daemon's chat).
 - `memory.go`, `ontology.go`, `distillation.go` — the memory contract (04).
 - `event.go` — the Timeline envelope: the harness's spine, carrying the
   full kind vocabulary and every payload field an emitter in the new tree

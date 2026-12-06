@@ -17,9 +17,9 @@ import (
 )
 
 // Index is the roster: every ward directory under the root except the
-// archetype templates and hidden entries. The reference host does not
-// lint, so FindingCount is 0; archetype and description come from the
-// ward's conf and hashed config as the product reads them.
+// archetype templates and hidden entries. FindingCount comes from the
+// reference lint (two rules — see lint); archetype and description come
+// from the ward's conf and hashed config as the product reads them.
 func (p *Provider) Index(context.Context) ([]domain.WardInfo, error) {
 	ents, err := os.ReadDir(p.root)
 	if err != nil {

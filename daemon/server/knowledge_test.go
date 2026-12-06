@@ -188,9 +188,12 @@ func decide(t *testing.T, url, body string) (int, map[string]any) {
 //
 // The donor drove this through the GENERATED CLIENT to prove the client
 // decodes the contract's Error envelope; the client belongs to the product
-// now (06), so this asserts the envelope over raw HTTP. The client-side
-// half is apiconformance's job (it drives a real daemon through the
-// generated client) once the composition root exists.
+// now (06), so this asserts the envelope over raw HTTP. What is deferred:
+// apiconformance (which drives a real daemon through the generated client,
+// from 07) covers the Error DECODE for this operation on two 409s
+// (`protected_root`, `stale_revision`); the 403 `token_required` path and
+// the `ancestor_not_accepted`/`name_collision` 409s are not scenarios
+// there yet — add them to its `knowledge.types` scenario with 07.
 func TestKnowledgeTypesDecisionOnAnExposedBindWithoutAToken(t *testing.T) {
 	SetExposedBind(true)
 	t.Cleanup(func() { SetExposedBind(false) })

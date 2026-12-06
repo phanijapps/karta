@@ -1,4 +1,4 @@
-// Package mcpclient probes configured MCP servers for Settings
+// Package mcpprobe probes configured MCP servers for Settings
 // verification: per declared transport it performs a real MCP client
 // handshake (initialize → tools/list → shutdown) under one shared
 // deadline and returns the discovered tools or a typed failure. It is

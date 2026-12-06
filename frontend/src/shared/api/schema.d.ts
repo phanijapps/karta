@@ -3718,17 +3718,15 @@ export interface operations {
                     "application/json": components["schemas"]["WardList"];
                 };
             };
-            /** @description Vault I/O failure (indexed mid-scan, permissions). */
-            500: {
+            /** @description No ward vault is bound in this daemon, so the ward routes are not mounted — a product without wards does not advertise them. The body is the router's plain 404, not an Error envelope. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
+                content?: never;
             };
-            /** @description The ward vault is not wired (daemon wiring failure). */
-            503: {
+            /** @description Vault I/O failure (indexed mid-scan, permissions). */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3762,15 +3760,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
             /** @description Vault I/O failure (indexed mid-scan, permissions). */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description The ward vault is not wired (daemon wiring failure). */
-            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3862,15 +3851,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
             /** @description The ward vault is busy. */
             409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description The ward vault is not wired (daemon wiring failure). */
-            503: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -153,10 +153,13 @@ tasks:
           echo "frontend/ not scaffolded yet - skipping client generation"
         fi
       # Go SERVER types — the daemon's (06): oapi-codegen via the daemon
-      # module's own tool directive; output committed. The donor's copy under
-      # backend/ is frozen with the donor.
+      # module's own tool directive (GOWORK=off so the module's PIN applies,
+      # not the workspace's version); output committed. The donor's server
+      # apigen is frozen with the donor; its CLIENT (zh/apiclient) is still
+      # regenerated below because the donor still ships — the one write into
+      # the donor, generated code only.
       - |
-        cd daemon && go tool oapi-codegen \
+        cd daemon && GOWORK=off go tool oapi-codegen \
           --config server/apigen/oapi-codegen.yaml \
           ../{{.CONTRACT}}
       # Go CLIENT (client-conformance D-C1): the typed Client every cmd/ but

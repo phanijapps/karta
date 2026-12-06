@@ -56,16 +56,49 @@ its only caller.
 - **THEN** the probe is copied into `daemon/` and `shards/` contains no
   `mcp-bridge` directory
 
-### Requirement: zh is untouched by the daemon
+### Requirement: zh grows only in domain, only by what the daemon names
 
 The daemon SHALL reach the kernel and the engine through their concrete
-packages in the shards; `zh/domain` SHALL NOT grow for the daemon.
+packages in the shards. `zh/` SHALL change in `zh/domain/` alone, and only
+by declarations the daemon's copied code names (the ward API's shapes and
+the vault methods the handlers call; the MCP probe contract). zh SHALL
+stay four packages, stdlib-only, every package purity-tested.
 
 #### Scenario: zh before and after
 
 - **WHEN** the daemon is built
-- **THEN** `zh/` has the same four packages, the same `go.mod`, and the
-  same `zh/domain` declarations as before this change
+- **THEN** `git diff --name-only main -- zh/` lists only `zh/domain/*`;
+  `zh/go.mod` has no third-party `require`; `go test -run TestPurity
+  ./...` passes in zh
+
+## MODIFIED Requirements
+
+### Requirement: Wards are listable read-only
+
+`GET /api/wards` SHALL list vault wards (name, archetype, lint status,
+canonical title when present); `GET /api/wards/{name}` SHALL return the
+parsed layout tree — **both only when the daemon has a ward vault bound**.
+A daemon with no vault bound SHALL NOT mount the ward routes at all (the
+routing tree has no `/api/wards` pattern; a request is a plain 404), so a
+product without wards does not advertise them. The contract documents this
+as 404 on the ward operations (06, CONTRACT_CHANGE=1 — the former 503
+"not wired" is removed).
+
+#### Scenario: List the vault
+
+- **WHEN** the vault holds two wards, one linting clean and one with violations
+- **THEN** both list with their archetype and lint status
+
+#### Scenario: Read one ward's layout
+
+- **WHEN** a ward with a conf is read
+- **THEN** the response carries its parsed tree (node ids, kinds, matches)
+
+#### Scenario: No vault bound
+
+- **WHEN** the daemon is built with no ward vault
+- **THEN** `GET /api/wards` is 404 and the routing tree contains no
+  `/api/wards` pattern
 
 ## REMOVED Requirements
 

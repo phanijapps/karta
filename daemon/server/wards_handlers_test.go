@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sort"
+	"strings"
 	"testing"
 	"zbot/shard/engine/store"
 	"zbot/shard/engine/wardtest"
@@ -234,7 +236,7 @@ func TestWardsDetailViolationsAnd404(t *testing.T) {
 // routing tree — chi.Walk finds no ward pattern, and a request is a plain
 // 404, never a stub, never a 503 — so a product without wards does not
 // advertise them. With the reference provider bound, GET /api/wards
-// answers the roster. The contract still lists all four operations; only
+// answers the roster. The contract still lists all five operations; only
 // the mounting is conditional.
 func TestWardRoutesGatedByVault(t *testing.T) {
 	t.Parallel()
@@ -278,6 +280,52 @@ func TestWardRoutesGatedByVault(t *testing.T) {
 		res.Body.Close()
 		if res.StatusCode == http.StatusNotFound {
 			t.Fatal("the non-ward routes must stay mounted without a vault")
+		}
+	})
+
+	t.Run("tree equivalence: exactly the five, nothing else lost", func(t *testing.T) {
+		// The gate's core invariant (reviewer P2): the unbound tree is the
+		// bound tree minus EXACTLY the five ward routes — no inline
+		// middleware, base-router route or future Mount silently dropped,
+		// and no sixth ward operation mounted without a vault. Both trees
+		// are built from the same server; only the vault differs.
+		all := func(h http.Handler) map[string]bool {
+			out := map[string]bool{}
+			_ = chi.Walk(h.(chi.Routes), func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
+				out[method+" "+route] = true
+				return nil
+			})
+			return out
+		}
+		unbound := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, "test")
+		vault, err := wardtest.New(filepath.Join(t.TempDir(), "wards"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		bound := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, vault, "test")
+		fullTree := all(bound.tree())
+		gatedTree := all(unbound.tree())
+		var lost []string
+		for k := range fullTree {
+			if !gatedTree[k] {
+				lost = append(lost, k)
+			}
+		}
+		sort.Strings(lost)
+		want := []string{"DELETE /api/wards/{name}", "GET /api/wards", "GET /api/wards/{name}", "POST /api/sessions/{sessionId}/leave-ward", "POST /api/wards/{name}/warden"}
+		if strings.Join(lost, "|") != strings.Join(want, "|") {
+			t.Fatalf("the unbound tree must lose EXACTLY the five ward routes; lost: %v", lost)
+		}
+		for k := range gatedTree {
+			route := strings.TrimPrefix(strings.SplitN(k, " ", 2)[1], "")
+			if strings.HasPrefix(route, "/api/wards") || strings.HasSuffix(route, "/leave-ward") {
+				t.Fatalf("a ward pattern survived the gate: %s", k)
+			}
+		}
+		for k := range gatedTree {
+			if !fullTree[k] {
+				t.Fatalf("the unbound tree has a route the bound one lacks: %s", k)
+			}
 		}
 	})
 

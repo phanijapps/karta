@@ -146,11 +146,15 @@ type ChatService interface {
 	TrySessionLease(sessionID string) (release func(), ok bool)
 }
 
-// New builds a server over the provider store, model catalog, and the
-// control-plane registry (MCP + skill management) with its MCP prober;
-// wardSvc serves the read-only ward vault surface (nil = 503 from those
-// handlers, e.g. tests that do not exercise them). version lands in
-// /healthz (zbotd injects its build version; "dev" in development).
+// New builds a server over: the provider store and its HTTP client, the
+// model catalog, the chat service, the engine (domain.AgentEngine), the
+// event bus, the session store, the control-plane registry (MCP + skill
+// management) with its MCP prober, the schedule source, and the ward
+// vault. A nil wardSvc is a product without wards: the five ward routes
+// are then NOT MOUNTED (404 — see Routes); every other dependency is
+// read through its handlers' own nil checks (503 when a test leaves it
+// out). version lands in /healthz (the root injects its build version;
+// "dev" in development).
 func New(store *providers.Store, client *providers.Client, catalog *providers.Catalog, chatSvc ChatService, eng domain.AgentEngine, bus *eventbus.Bus, db *zbotstore.Store, reg *registry.Registry, prober domain.Prober, sched ScheduleSource, wardSvc domain.WardVault, version string) *Server {
 	return &Server{store: store, client: client, catalog: catalog, chat: chatSvc, engine: eng, bus: bus, db: db, reg: reg, prober: prober, sched: sched, wards: wardSvc, version: version}
 }
@@ -170,6 +174,8 @@ var wardRoutes = map[string]bool{
 
 // Routes is the routing tree under the guards (browse no-store, the
 // cross-origin mutation guard). Mutating methods pass the guard first.
+// With no vault bound the ward routes are absent (404); the handlers'
+// own nil-vault 503 branches are defence in depth, unreachable here.
 func (s *Server) Routes() http.Handler {
 	return guardBrowse(guardMutations(s.tree()))
 }
@@ -189,7 +195,7 @@ func (s *Server) tree() chi.Router {
 	full := apigen.HandlerWithOptions(s, apigen.ChiServerOptions{
 		BaseRouter: r, ErrorHandlerFunc: typedBindingError,
 	})
-	return s.mountWithoutUnboundWards(full).(chi.Router)
+	return s.mountWithoutUnboundWards(full)
 }
 
 // mountWithoutUnboundWards re-registers every route of the generated
@@ -197,18 +203,16 @@ func (s *Server) tree() chi.Router {
 // unmount, and the generated glue mounts all operations at once, so the
 // tree is rebuilt route by route. With a vault bound it returns the
 // router as generated.
-func (s *Server) mountWithoutUnboundWards(full http.Handler) http.Handler {
+func (s *Server) mountWithoutUnboundWards(full http.Handler) chi.Router {
 	if s.wards != nil {
-		return full
+		return full.(chi.Router) // the generated glue's type; see failClosed
 	}
 	routes, ok := full.(chi.Routes)
 	if !ok {
 		// The generated glue returns a *chi.Mux; if that ever changes the
 		// filter cannot run — fail CLOSED (nothing is mounted rather than
 		// the ward routes leaking), and the suite catches it at once.
-		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			http.Error(w, "router unavailable", http.StatusServiceUnavailable)
-		})
+		return failClosedRouter()
 	}
 	filtered := chi.NewRouter()
 	err := chi.Walk(routes, func(method, route string, h http.Handler, middlewares ...func(http.Handler) http.Handler) error {
@@ -224,11 +228,19 @@ func (s *Server) mountWithoutUnboundWards(full http.Handler) http.Handler {
 	if err != nil {
 		// The walk never returns an error unless the tree is malformed —
 		// fail closed rather than mount a partial API.
-		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			http.Error(w, "router unavailable", http.StatusServiceUnavailable)
-		})
+		return failClosedRouter()
 	}
 	return filtered
+}
+
+// failClosedRouter is a chi router that mounts nothing and answers 503 to
+// every path: the shape the guards expect, with no route to leak.
+func failClosedRouter() chi.Router {
+	r := chi.NewRouter()
+	r.NotFound(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "router unavailable", http.StatusServiceUnavailable)
+	})
+	return r
 }
 
 // writeJSON emits one typed response body.

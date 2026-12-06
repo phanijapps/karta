@@ -68,9 +68,22 @@ Both, without splitting the contract: the routes stay in
 them **only when a `domain.WardVault` is bound**. Nil vault → the chi tree
 has no `/api/wards` route → 404; bound → mounted. That is the
 any-combination guarantee applied to the API. The ward seam grows by
-exactly what the ward handlers call — the API's ward deletion
-(constitution rule 1) becomes a `WardVault` method the PRODUCT implements;
-the daemon never touches the vault's files.
+exactly what the ward handlers call (`Index`, `Detail`, `Root`).
+
+> *Amended 2026-12-05 (reviewer P1) — the deletion design as DELIVERED,
+> not as first written.* Decision 3 first said the API's ward deletion
+> "becomes a `WardVault` method the product implements; the daemon never
+> touches the vault's files." That is neither what the constitution says
+> nor what was built: rule 1 gives the daemon ONE vault write — explicit
+> user-confirmed ward deletion — as a two-phase commit that must hold the
+> session store AND the vault directory together (`warddelete.Coordinator`:
+> stage the directory, `BeginWardDeletion`, commit). That coordinator is
+> the daemon's, so `WardVault.Root()` is exposed for exactly two named
+> callers — the coordinator and the roster's `vault_root` field — and
+> nothing else may build a path from it (the engine never does). The
+> handlers' own nil-vault 503 branches stay as defence in depth but are
+> unreachable through the router; the contract's three ward 503s are
+> updated to 404 in this change (see Impact).
 
 ### The zhd row, corrected
 
@@ -91,10 +104,19 @@ change, with the composition root). `agent-jk`. Deleting the donor.
 
 - New: `daemon/` (`zbot/daemon`), its `go.work` entry, AGENTS.md per
   package, a rule-6.4 gate row.
-- **`zh/` does not change at all** — no interfaces carved, four packages,
-  stdlib-only. `shards/` do not change.
-- `contracts/openapi.yaml` unchanged; `task codegen` writes
-  `daemon/server/apigen/gen.go`.
+- **`zh/` changes in `zh/domain/` alone, by what the daemon names** —
+  `ward_api.go`, `mcp_probe.go`, `WardVault.Index/Detail/Root`,
+  `NormalizeSessionType`'s home; no interfaces carved for the kernel; four
+  packages, stdlib-only. `shards/` changes only in `wardtest` (the
+  reference host grows `Index`/`Detail`/a two-rule lint).
+- `contracts/openapi.yaml` changes in exactly three places
+  (CONTRACT_CHANGE=1): the ward operations' `503 "not wired"` becomes
+  `404 "no vault bound, route not mounted"` — the gate made the 503
+  unreachable, and a contract documenting an unreachable status is drift.
+  All three generated clients regenerate (the donor's Go client and the
+  frontend's TS schema change mechanically, 45 + 30 lines; the daemon's
+  server glue has no response structs and does not change). `task codegen`
+  writes `daemon/server/apigen/gen.go`.
 - Docs: `docs/architecture/goal-repository-layout.md` (server → daemon;
   `mcp-bridge` retired; zhd row; intent is in the engine shard), root
   `AGENTS.md` (Repository Map, the three-kinds table gains a row),

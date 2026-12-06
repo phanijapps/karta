@@ -15710,8 +15710,6 @@ type ListWardsResponse struct {
 	JSON200 *WardList
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *Error
-	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *Error
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -15722,11 +15720,6 @@ func (r ListWardsResponse) GetJSON200() *WardList {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r ListWardsResponse) GetJSON500() *Error {
 	return r.JSON500
-}
-
-// GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r ListWardsResponse) GetJSON503() *Error {
-	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -15838,8 +15831,6 @@ type GetWardResponse struct {
 	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *Error
-	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *Error
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -15860,11 +15851,6 @@ func (r GetWardResponse) GetJSON404() *NotFound {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r GetWardResponse) GetJSON500() *Error {
 	return r.JSON500
-}
-
-// GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r GetWardResponse) GetJSON503() *Error {
-	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -15909,8 +15895,6 @@ type EnsureWardenResponse struct {
 	JSON404 *NotFound
 	// JSON409 the response for an HTTP 409 `application/json` response
 	JSON409 *Error
-	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *Error
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -15936,11 +15920,6 @@ func (r EnsureWardenResponse) GetJSON404() *NotFound {
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
 func (r EnsureWardenResponse) GetJSON409() *Error {
 	return r.JSON409
-}
-
-// GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r EnsureWardenResponse) GetJSON503() *Error {
-	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -20813,19 +20792,15 @@ func ParseListWardsResponse(rsp *http.Response) (*ListWardsResponse, error) {
 		}
 		response.JSON200 = &dest
 
+	case rsp.StatusCode == 404:
+		break // No content-type
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON503 = &dest
 
 	}
 
@@ -20931,13 +20906,6 @@ func ParseGetWardResponse(rsp *http.Response) (*GetWardResponse, error) {
 		}
 		response.JSON500 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON503 = &dest
-
 	}
 
 	return response, nil
@@ -20991,13 +20959,6 @@ func ParseEnsureWardenResponse(rsp *http.Response) (*EnsureWardenResponse, error
 			return nil, err
 		}
 		response.JSON409 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON503 = &dest
 
 	}
 

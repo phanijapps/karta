@@ -136,10 +136,13 @@ done < <(find . -name '*.go' ! -path './third_party/*' | grep -E '/(util|utils|c
 CTX_ALLOWLIST='(_test\.go|shards/memory/alaya/internal/ladybug/|shards/engine/seams/contracttest/|testdata/|zh/compose/|zh/cmd/zhd/)'
 while IFS=$'\t' read -r f l; do
   note "rule 2.2: context.Background/TODO at $f:$l — thread the caller ctx or mark the line 'ctx-ok: <ledger-id>'"
-done < <(grep -rn -E 'context\.(Background|TODO)\(' --include='*.go' zh/ shards/ agent-jk/ 2>/dev/null \
+done < <(grep -rn -E 'context\.(Background|TODO)\(' --include='*.go' zh/ shards/ agent-jk/ ../daemon/ 2>/dev/null \
   | grep -Ev "$CTX_ALLOWLIST" \
   | grep -v 'ctx-ok:' \
   | awk -F: '{print $1"\t"$2}' || true)
+# Scope note: the rebuilt zh/ and shards/ (29 unmarked sites from 01-05) are
+# NOT yet under 2.2 — threading those contexts is a follow-up, recorded in
+# go-rules 2.2. The daemon is (its sites carry ctx-ok from the donor).
 
 # --- Rule 4.1: test floor (file existence; entrypoint exercise is reviewer+suite) --
 # Rule scope: zh/ + shards/ + agent-jk/. Out of scope: cmd mains,
@@ -242,10 +245,15 @@ if [[ "${CONTRACT_CHANGE:-0}" != "1" ]]; then
 fi
 # (b) generated output must MATCH the contract: regenerate and compare —
 #     any delta means the working generated code is stale.
-gen_hash() { md5sum zh/server/apigen/gen.go zh/apiclient/gen.go ../frontend/src/shared/api/client.ts ../frontend/src/shared/api/schema.d.ts 2>/dev/null | md5sum | cut -d' ' -f1; }
+# The SERVER types are generated into daemon/ since 06 (task codegen); the
+# donor's zh/server/apigen is frozen with the donor and no longer
+# regenerated, so hashing it would check nothing. The daemon's is the
+# live one and MUST be in the hash (reviewer P1: a stale daemon gen.go
+# left before == after and passed).
+gen_hash() { md5sum ../daemon/server/apigen/gen.go zh/apiclient/gen.go ../frontend/src/shared/api/client.ts ../frontend/src/shared/api/schema.d.ts 2>/dev/null | md5sum | cut -d' ' -f1; }
 # A missing generated file hashes as nothing (2>/dev/null) and would hide
 # the drift: name it before hashing.
-for gen in zh/server/apigen/gen.go zh/apiclient/gen.go ../frontend/src/shared/api/client.ts ../frontend/src/shared/api/schema.d.ts; do
+for gen in ../daemon/server/apigen/gen.go zh/apiclient/gen.go ../frontend/src/shared/api/client.ts ../frontend/src/shared/api/schema.d.ts; do
   [[ -f "$gen" ]] || note "rule 5.3: generated file $gen missing — run task codegen"
 done
 before=$(gen_hash)
@@ -392,7 +400,21 @@ if [[ ! -d "$daemon_dir" ]]; then
   fail=1
   echo "GATE FAIL: rule 6.4: daemon/ does not exist — the daemon unit is missing" >&2
 else
-  below=$(cd "$REPO_ROOT" && CGO_ENABLED=1 go list -deps -test zbot/zh/... zbot/shard/... 2>/dev/null | grep '^zbot/daemon' | sort -u || true)
+  below_out=$(cd "$REPO_ROOT" && CGO_ENABLED=1 go list -deps -test zbot/zh/... zbot/shard/... 2>&1)
+  below_st=$?
+  if (( below_st != 0 )); then
+    fail=1
+    echo "GATE FAIL: rule 6.4: go list over zh + shards failed — cannot verify nothing reaches the daemon: $(printf '%s\n' "$below_out" | tail -2 | tr '\n' ' ')" >&2
+  fi
+  below=$(printf '%s\n' "$below_out" | grep '^zbot/daemon' | sort -u || true)
+  # and the raw-text check: an import literal naming the daemon anywhere
+  # outside daemon/ (a package that fails to resolve still shows here)
+  raw=$(grep -rln --include='*.go' '"zbot/daemon' "$REPO_ROOT/zh" "$REPO_ROOT/shards" 2>/dev/null | sort -u || true)
+  if [[ -n "$raw" ]]; then
+    fail=1
+    echo "GATE FAIL: rule 6.4: a file below the daemon imports it by name:" >&2
+    printf '%s\n' "$raw" | sed "s|$REPO_ROOT/||; s/^/    /" >&2
+  fi
   if [[ -n "$below" ]]; then
     fail=1
     echo "GATE FAIL: rule 6.4: a package below the daemon imports it:" >&2

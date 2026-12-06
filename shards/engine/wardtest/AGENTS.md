@@ -24,3 +24,16 @@ plain everywhere else:
 
 Non-test `.go` by Go's rule: the `eino`, `modelrouting`, and `seams`
 tests import it.
+
+## The roster, the detail, and the reference lint (06)
+
+The daemon's ward handlers read the vault through `Index`/`Detail` and
+the tests bind this host. Its **lint is two of the product's four rules**
+— `missing_required` and `unexpected_entry` — because those are the ones
+the daemon's handler fixtures exercise; `format_mismatch` and
+`invalid_conf` are the product's and are not reproduced. Known, accepted
+divergences from the product (none exercised by a daemon test):
+`canonicalTitle` falls back to the first file node and descends nested
+(the product is canonical-id-only); roster order is `os.ReadDir` order
+(the product sorts); an unparsable conf yields no findings where the
+product reports `invalid_conf`.

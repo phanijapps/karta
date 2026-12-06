@@ -21,7 +21,11 @@ reviewer-only rules than that is aspiration).
    cohesion verdict and a remediation task.
    *Scope:* excludes generated code (the `internal/server/apigen/`
    directory and the FILE `internal/apiclient/gen.go` — a path, never
-   `-name gen.go`; the client's hand-written `sse/` package is budgeted),
+   `-name gen.go`; the client's hand-written `sse/` package is budgeted;
+   in the rebuilt tree, `daemon/server/apigen/`). The rebuilt tree
+   (`zh/`, `shards/`, `daemon/`) is held to the same 500 by the hygiene
+   ratchet's `over_budget` row (rule 7), which carries its own grandfather
+   list — not by this gate's walk.
    vendored code
    (`third_party/`), test files, declared test doubles (currently
    `alaya/fakedriver.go`), and the `tools/` one-shot mains.
@@ -68,7 +72,10 @@ reviewer-only rules than that is aspiration).
    cancelled at unload; and the drain barrier in `reconcile.go`, which
    must not be cancellable by a request ctx or a provider could tear down
    under a live consumer — composition-runtime D4/D5); the
-   `alaya/internal/ladybug/` directory is exempt wholesale pending F-17)
+   `alaya/internal/ladybug/` directory is exempt wholesale pending F-17).
+   In the rebuilt tree the gate covers `daemon/` (0 unmarked sites); the
+   rebuilt `zh/` and `shards/` carry 29 unmarked sites inherited from
+   01–05 and are NOT yet under this gate — a follow-up, not a waiver.
    **+[reviewer]** (signature shape — "new I/O function takes ctx first" —
    is not mechanically checkable)
    *Why:* cancellation is a caller right; the F-23 detach bug is what an
@@ -233,7 +240,9 @@ reviewer-only rules than that is aspiration).
    `docs/architecture/goal-repository-layout.md`). `zh/` imports nothing
    outside itself; a shard imports `zh/` and itself, never another shard
    or `agent-jk/`; nothing imports `agent-jk/`. The composition root
-   (`zh/cmd/zhd`) is the one place that names shards. **[gate]**
+   (the composition root — `backend/zh/cmd/zhd` on the donor today, the
+   daemon's headless `main.go` from 07) is the one place that names shards
+   and the daemon. **[gate]**
    (`scripts/backend-gates.sh` rule 6 walks each unit's `go list -deps`
    closure, so a reach through an intermediary counts. **6.4** (06): the
    daemon (`daemon/`) is a composer — it imports `zh/` and `shards/` and
@@ -253,7 +262,7 @@ reviewer-only rules than that is aspiration).
    a compiler can check.
 
 7. Hygiene is a ratchet. EVERY row measures the donor AND the rebuilt tree
-   (`zh/` + `shards/`) — the gate ran from `backend/` with `find .` and
+   (`zh/` + `shards/` + `daemon/`) — the gate ran from `backend/` with `find .` and
    five of eight rows never saw the rebuilt tree until 05. Per unit,
    these numbers may not grow above the baselines recorded in
    `scripts/hygiene-gates.sh`: unreachable

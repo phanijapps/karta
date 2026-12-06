@@ -16,10 +16,11 @@ Order is forced by the next shard's real imports, not by taste:
 | 03 | shard-tools | `shards/tools` | needs only `domain` — the first end-to-end mount |
 | 04 | shard-memory | `shards/memory` | first shard with a real Off; consumes tools' slot |
 | 05 | shard-engine | `shards/engine` + the kernel it names | the shard that imported four others; wards become a slot |
-| 06 | daemon | `daemon/` — a third kind of unit above zh and shards (rule 6.4) | the HTTP surface, the harness services it names, the MCP probe, the headless main; a COMPOSER (imports zh + shards), not a shard — chi/oapi-codegen are third-party and zh is stdlib-only; ward routes mounted only when a `WardVault` is bound; `mcp-bridge` retired (MCP is in tools) — **approved** |
+| 06 | daemon | `daemon/` — a third kind of unit above zh and shards (rule 6.4) | the HTTP surface, the harness services it names, the MCP probe, the ward-deletion coordinator — as a library; the headless main (the composition root) is 07; a COMPOSER (imports zh + shards), not a shard — chi/oapi-codegen are third-party and zh is stdlib-only; ward routes mounted only when a `WardVault` is bound; `mcp-bridge` retired (MCP is in tools) — **approved** |
 
-Not yet proposed (deliberately): `agent-jk`, the composition root
-(`zhd` re-pointed at the shards), and the UI — each after what they
+Not yet proposed (deliberately): **07** — the composition root
+(`zhd` re-pointed at the shards; the daemon's headless main) + `apiconformance`,
+then `agent-jk` and the UI — each after what they
 compose exists. (The HTTP surface was `zh/server` in the goal doc; 06
 corrects that to `daemon/`, a composer above zh and shards — see its
 proposal. `mcp-bridge` is retired: 03 put MCP in `shards/tools`.)

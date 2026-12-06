@@ -1,6 +1,6 @@
 # Tasks
 
-Done in `factory/06-daemon`: 0.1 e870c67 · 1.x aab512b · 2.x 0a3c51c · 3.1 82d2724 · 5.x c44df70 · 6.1 c44df70. Task 1.3's `github.com/a/b.git` was a fake URL in test data, not an import.
+Done in `factory/06-daemon`: 0.1 e870c67 · 1.x aab512b · 2.x 0a3c51c · 3.1 82d2724 · 4.1 aab512b · 5.x c44df70 · 6.1 c44df70; the review round (contract 503→404, drift gate, docs) in the fix commit. Task 1.3's `github.com/a/b.git` was a fake URL in test data, not an import.
 
 Copy by reference. Per commit: `go build && go test -race` green in the
 daemon and in every shard and zh. The server's own suite (33 test files,
@@ -35,10 +35,11 @@ binary) arrives with the composition root, not here.
   `daemon/<name>/`, each with an `AGENTS.md`. Resolve `skillhub`'s
   `github.com/a/b.git` import BEFORE copying (placeholder or real —
   record which).
-- [x] 1.4 Wards: the `agent-jk/wards` imports become `domain.WardVault` /
-  `WardProvider`, grown by exactly what the ward handlers call (the API's
-  ward deletion — constitution rule 1 — becomes a `WardVault` method the
-  product implements). The daemon's tests bind the reference provider
+- [x] 1.4 Wards: the `agent-jk/wards` imports become `domain.WardVault`,
+  grown by exactly what the ward handlers call: `Index`, `Detail`, `Root`
+  (the last for the daemon's two-phase deletion coordinator — rule 1's one
+  sanctioned vault write — and the roster's vault_root). The daemon's
+  tests bind the reference provider
   from `zbot/shard/engine/wardtest` (a composer may import a shard).
 
 ## 2. The ward gate
