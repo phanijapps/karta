@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"path"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -86,8 +87,15 @@ func spaFallback(sub fs.FS) http.HandlerFunc {
 			return
 		}
 		w.Header().Set("Cache-Control", "no-cache")
-		path := strings.TrimPrefix(r.URL.Path, "/")
-		if path != "" && path != "index.html" {
+		// Clean the path the way the file server would (fs.ValidPath
+		// rejects ".." and "//") — MountUI takes any fs.FS, and a
+		// disk-backed one must not be traversable through the fallback;
+		// embed.FS would refuse on its own, a disk FS would not.
+		path := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
+		if path == "." {
+			path = ""
+		}
+		if path != "" && path != "index.html" && fs.ValidPath(path) {
 			if f, err := sub.Open(path); err == nil {
 				_ = f.Close()
 				withSPATypes(http.FileServerFS(sub)).ServeHTTP(w, r)

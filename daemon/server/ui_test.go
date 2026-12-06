@@ -4,6 +4,8 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -61,6 +63,24 @@ func TestMountUIServesTheSPAAfterTheContract(t *testing.T) {
 	if res := get(t, h, "/sessions/anything"); res.StatusCode != 200 || !strings.HasPrefix(res.Header.Get("Content-Type"), "text/html") {
 		t.Fatalf("a client-side route must serve the app shell: %d %s", res.StatusCode, res.Header.Get("Content-Type"))
 	}
+	// A traversal attempt is cleaned to the root and served the shell —
+	// never a file outside the SPA (the fallback cleans like the file
+	// server; MountUI may take a disk-backed FS). Sent RAW: Go's client
+	// would normalize the path before it left, which is not what a
+	// hostile client does.
+	for _, raw := range []string{"/../../../../etc/passwd", "/a/../../index.html", "/assets/../../secret"} {
+		req := httptest.NewRequest(http.MethodGet, raw, nil)
+		req.Host = "127.0.0.1" // the request guard's loopback rule
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		// Either the app shell (the fallback cleaned the path to the
+		// root) or a 404 (the /assets/* route cleaned it and found
+		// nothing) — never a 200 with a file's content type.
+		shell := rec.Code == 200 && strings.HasPrefix(rec.Header().Get("Content-Type"), "text/html")
+		if !shell && rec.Code != 404 {
+			t.Fatalf("raw %q: want the app shell or 404, got %d %q", raw, rec.Code, rec.Header().Get("Content-Type"))
+		}
+	}
 	if res := get(t, h, "/api/nope"); res.StatusCode != 404 || strings.HasPrefix(res.Header.Get("Content-Type"), "text/html") {
 		t.Fatalf("an unknown API path must stay the API's 404, never the shell: %d %s", res.StatusCode, res.Header.Get("Content-Type"))
 	}
@@ -77,5 +97,48 @@ func TestNoUIMeansHeadless(t *testing.T) {
 	srv := &Server{version: "test"}
 	if res := get(t, srv.Routes(), "/"); res.StatusCode != 404 {
 		t.Fatalf("without a UI the root is 404: %d", res.StatusCode)
+	}
+}
+
+// naiveDiskFS is the kind of fs.FS a product might hand MountUI: it
+// joins the name onto a root with NO validation — exactly what the
+// fallback's clean must defend against (the stdlib FS types validate on
+// their own, so a MapFS test could never see the difference).
+type naiveDiskFS struct{ root string }
+
+func (d naiveDiskFS) Open(name string) (fs.File, error) { return os.Open(filepath.Join(d.root, name)) }
+
+// TestMountUITraversalAgainstANaiveFS: a raw ".." path must never serve a
+// file outside the SPA root, even when the FS itself would allow it.
+//
+// Why this holds (and why it cannot be falsified by removing the
+// fallback's clean alone): the fallback only PROBES existence with its
+// own Open and serves through http.FileServerFS, which cleans the path —
+// so the structural barrier is the file server; the fallback's clean and
+// ValidPath check are a second line (a future change that served the
+// probed file directly would need them). The test pins the property.
+func TestMountUITraversalAgainstANaiveFS(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "dist"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "dist", "index.html"), []byte("<!doctype html><title>K</title>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "secret.txt"), []byte("OUTSIDE"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	srv := &Server{version: "test"}
+	srv.MountUI(naiveDiskFS{filepath.Join(root, "dist")})
+	h := srv.Routes()
+	for _, raw := range []string{"/../secret.txt", "/x/../../secret.txt", "/%2e%2e/secret.txt"} {
+		req := httptest.NewRequest(http.MethodGet, raw, nil)
+		req.Host = "127.0.0.1"
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if strings.Contains(rec.Body.String(), "OUTSIDE") {
+			t.Fatalf("raw %q read a file outside the SPA root", raw)
+		}
 	}
 }
