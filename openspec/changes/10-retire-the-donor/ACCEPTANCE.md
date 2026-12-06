@@ -52,3 +52,6 @@ line (`task verify` → `ALL ACS MET`) is therefore expected to stay red HERE
 until the operator raises the limit — every other step was run individually
 and is green (gates, codegen, lint, zh/daemon/agent-jk tests, both binaries,
 CLI 14/14, UI check + tests, hygiene, both conformance runs, build).
+
+**Resolved (2026-12-06):** the operator applied the sysctl (512); the full
+one-shot then printed `ALL ACS MET` (exit 0, 15 min) on commit `9179f3f`.

@@ -41,12 +41,11 @@ the oracles are the module builds, `task verify`, the conformance suites.
 - [x] 4.2 Docs and tooling: root `AGENTS.md`, the goal doc, go-rules
   (donor-only rules retired, 6.x all enforced), README, `.agents/skills`,
   `.pi/agents`, `.codex`, `openspec/config.yaml`, `docs/*`.
-- [ ] 4.3 Each AC verified to FAIL first, then pass; one-shot prints
+- [x] 4.3 Each AC verified to FAIL first, then pass; one-shot prints
   `ALL ACS MET`. **2026-12-06:** AC1–AC5 each FAIL on `main`@`5cd36d2`
-  and PASS on this branch (per-AC scripts, split from the one-shot).
-  Three amendments from running them (ACCEPTANCE.md). The final line
-  (`task verify`) is red on THIS desktop only: 126 of the kernel's 128
-  inotify instances are held by desktop apps; the four watcher-opening
-  engine packages fail at `inotify_init` (environment finding in
-  ACCEPTANCE.md). Every other verify step ran individually and is green.
-  Awaiting the operator: `sudo sysctl fs.inotify.max_user_instances=512`.
+  and PASS on this branch (per-AC scripts, split from the one-shot);
+  three amendments from running them (ACCEPTANCE.md). The full one-shot
+  printed `ALL ACS MET` (exit 0, 15 min) after the operator raised the
+  machine's inotify limit — the environment finding in ACCEPTANCE.md was
+  the only thing between the branch and green; a gofmt slip in my own
+  last edit was caught by the one-shot's `lint` step and fixed.
