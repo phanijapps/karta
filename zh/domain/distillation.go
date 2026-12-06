@@ -4,6 +4,8 @@
 
 package domain
 
+// UndeclaredTypes lists the entity-type and relation labels a correction is
+// asked to accept, retire or leave (distill-types / distill-relations).
 type UndeclaredTypes struct {
 	Names    []string `json:"names"` // entity type labels to correct
 	Accepted []string `json:"accepted"`
@@ -15,6 +17,8 @@ type UndeclaredTypes struct {
 	AcceptedRelations []string `json:"accepted_relations,omitempty"`
 }
 
+// DistillationOutcome is what one distillation pass committed: entities,
+// relationships, votes and the type ids it promoted.
 type DistillationOutcome struct {
 	Entities      []Entity
 	Results       []RememberResult
@@ -29,6 +33,8 @@ type DistillationOutcome struct {
 	Affected []string
 }
 
+// DistillationBatch is one session's worth of distillation input: the
+// proposal votes so far and the types they would create.
 type DistillationBatch struct {
 	Session string // the session id (the marker's key)
 	// Votes is the proposal evidence of this session (valid or refused).

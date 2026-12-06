@@ -35,9 +35,13 @@ tasks:
       - task: test:cli
 
   lint:
-    desc: gofmt check over the whole tree (the per-module golangci runs are lint:zh / lint:shards / lint:daemon / lint:agent-jk)
+    desc: gofmt over the whole tree, then golangci-lint over every module (zero findings since 10 — lint:zh / lint:shards / lint:daemon / lint:agent-jk)
     cmds:
       - test -z "$(gofmt -l zh shards daemon agent-jk)" || { gofmt -l zh shards daemon agent-jk; echo 'gofmt needed - run task fmt'; exit 1; }
+      - task: lint:zh
+      - task: lint:shards
+      - task: lint:daemon
+      - task: lint:agent-jk
 
   gates:
     desc: Mechanical go-rules.md gates over the one tree (LOC budget, names, ctx, test floor, docs, contract drift, retired names, unit boundaries 6.1–6.4 all enforced)
@@ -230,10 +234,6 @@ tasks:
       - task: gates
       - task: codegen
       - task: lint
-      - task: lint:zh
-      - task: lint:shards
-      - task: lint:daemon
-      - task: lint:agent-jk
       - task: test:zh
       - task: test:shards
       - task: test:daemon

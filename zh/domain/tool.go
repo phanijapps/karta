@@ -10,11 +10,14 @@ import (
 	"time"
 )
 
+// Tool is the one tool contract: a definition the model sees and an exec the
+// harness runs. Shards implement it; zh never does.
 type Tool interface {
 	Def() Def
 	Exec(ctx context.Context, argsJSON string) Result
 }
 
+// Def is what a tool advertises: its name, description and JSON schema.
 type Def struct {
 	Name        string
 	Description string
@@ -22,10 +25,13 @@ type Def struct {
 	ParamsJSON string
 }
 
+// MCPOrigin identifies the MCP server a tool came from, by name and
+// generation, so a roster refresh can tell stale from live.
 type MCPOrigin struct {
 	Server, Tool, ExternalName, Generation string
 }
 
+// Result is a tool's output for the model.
 type Result struct {
 	Output           string
 	MCPOrigin        *MCPOrigin `json:"-"` // host-only capability identity
@@ -43,6 +49,8 @@ type Result struct {
 	AfterApproval    func() (string, error) `json:"-"` // host-only staged mutation; never serialized
 }
 
+// DelegationResult is the structured outcome of a sub-agent run, from its
+// receipts to its handoff report.
 type DelegationResult struct {
 	BodyBytes    int
 	Status       string
@@ -60,10 +68,13 @@ type DelegationResult struct {
 	FinalizePlan func(bool) `json:"-"` // host-only: settle plan after handoff approval
 }
 
+// Provider is anything that offers tools.
 type Provider interface {
 	Tools() []Tool
 }
 
+// Execute runs the named tool from p with raw JSON args; an unknown name
+// is an error result, never a panic.
 func Execute(ctx context.Context, p Provider, name, argsJSON string) Result {
 	for _, tool := range p.Tools() {
 		if tool.Def().Name == name {
@@ -73,6 +84,7 @@ func Execute(ctx context.Context, p Provider, name, argsJSON string) Result {
 	return Result{Err: fmt.Errorf("unknown tool %q", name)}
 }
 
+// Lookup returns the named tool's definition, or nil.
 func Lookup(p Provider, name string) *Def {
 	for _, tool := range p.Tools() {
 		if tool.Def().Name == name {
@@ -99,12 +111,15 @@ func (m multiProvider) Tools() []Tool {
 	return out
 }
 
+// Multi merges providers into one roster; a duplicate tool name panics at
+// construction, not at dispatch.
 func Multi(providers ...Provider) Provider {
 	m := multiProvider{providers: append([]Provider(nil), providers...)}
 	_ = m.Tools() // eager duplicate-name validation
 	return m
 }
 
+// Children returns a Multi's members, or nil when p is not one.
 func Children(p Provider) []Provider {
 	if m, ok := p.(multiProvider); ok {
 		return m.providers

@@ -14,6 +14,7 @@ import (
 	"time"
 )
 
+// Basis values say how an edge was established, from stated to inferred.
 const (
 	BasisStated         = "stated"
 	BasisImplied        = "implied"
@@ -22,6 +23,7 @@ const (
 	BasisUnrecorded     = "unrecorded" // a legacy edge's summary entry
 )
 
+// RelationshipContribution is the provenance record of one asserted edge.
 type RelationshipContribution struct {
 	ID            string           `json:"id"`
 	RelID         string           `json:"rel_id"`
@@ -35,6 +37,8 @@ type RelationshipContribution struct {
 	Records       []MemoryRecord   `json:"records,omitempty"` // hydrated on reads only
 }
 
+// Provenance folds the host context into the provenance stamped on what
+// this call writes.
 func (c AlayaHostContext) Provenance() MemoryProvenance {
 	return MemoryProvenance{
 		Source:      c.Source,
@@ -45,6 +49,9 @@ func (c AlayaHostContext) Provenance() MemoryProvenance {
 	}
 }
 
+// AlayaHostContext is who is calling the memory host and from where — the
+// source, the session/execution, the agent — plus the caller's query
+// embedding for recall.
 type AlayaHostContext struct {
 	Source      MemorySource
 	SessionID   string
@@ -55,8 +62,11 @@ type AlayaHostContext struct {
 	QueryEmbedding []float64
 }
 
+// MemorySource names who wrote a record (agent, user or distiller).
 type MemorySource string
 
+// MemoryProvenance is stamped on every record and edge: its source and the
+// session, execution, agent and message it came from.
 type MemoryProvenance struct {
 	Source      MemorySource `json:"source"`
 	SessionID   string       `json:"session_id,omitempty"`
@@ -65,6 +75,8 @@ type MemoryProvenance struct {
 	MessageSeq  *int64       `json:"message_seq,omitempty"`
 }
 
+// MemoryContribution is one write's attribution: the record, the writer,
+// the content hash — so later writes can be credited per source.
 type MemoryContribution struct {
 	// ContentHash is both the identity and the key (source, session,
 	// execution, message seq, subject, kind, normalized content).
@@ -77,6 +89,8 @@ type MemoryContribution struct {
 	CreatedAt   time.Time    `json:"created_at"`
 }
 
+// ConvergeConfidence moves a confidence toward 1 by alpha per confirmation,
+// clamped to [0, 1].
 func ConvergeConfidence(c, alpha float64) float64 {
 	if c < 0 {
 		c = 0
@@ -91,8 +105,10 @@ func ConvergeConfidence(c, alpha float64) float64 {
 	return next
 }
 
+// DefaultConfidenceAlpha is the default per-confirmation confidence step.
 const DefaultConfidenceAlpha = 0.3
 
+// ConnectRequest asks to connect two entities with a relation.
 type ConnectRequest struct {
 	From       string   `json:"from"`
 	To         string   `json:"to"`
@@ -100,6 +116,7 @@ type ConnectRequest struct {
 	Confidence *float64 `json:"confidence,omitempty"`
 }
 
+// EntityUpsert creates or updates an entity by name, id or alias.
 type EntityUpsert struct {
 	ID           string     `json:"id,omitempty"` // the resolved row's id when the caller already resolved the reference: looked up FIRST
 	Name         string     `json:"name"`
@@ -109,8 +126,13 @@ type EntityUpsert struct {
 	Confidence   *float64   `json:"confidence,omitempty"`
 }
 
+// EntityType names an entity's type at either altitude (knowledge-ontology
+// D-O4): `Entity.Type` is the coarse root — one of the seven below, the
+// taxonomy's fixed top level; `Entity.OntologyType` is the precise
+// registry entry's key, a root or a descendant. Both are snake_case keys.
 type EntityType string
 
+// Valid reports whether s is one of the defined sources.
 func (s MemorySource) Valid() bool {
 	return s == SourceAgent || s == SourceUser || s == SourceDistiller
 }
@@ -124,8 +146,10 @@ const (
 	SourceDistiller MemorySource = "distiller"
 )
 
+// RecallLane names a recall path (the lane a request asks the store to take).
 type RecallLane string
 
+// EntitySearchRequest looks entities up by prefix and/or type.
 type EntitySearchRequest struct {
 	Prefix string `json:"prefix,omitempty"`
 	// Type filters by the coarse root.
@@ -137,6 +161,7 @@ type EntitySearchRequest struct {
 	Limit        int        `json:"limit,omitempty"`
 }
 
+// ExploreRequest asks for an entity's neighborhood to a depth.
 type ExploreRequest struct {
 	Target string   `json:"target"` // entity name, alias, or id — else subject
 	Depth  int      `json:"depth,omitempty"`
@@ -144,6 +169,7 @@ type ExploreRequest struct {
 	Limit  int      `json:"limit,omitempty"`
 }
 
+// Dossier is the explore answer: the entity, its records and its neighborhood.
 type Dossier struct {
 	Entity       *Entity            `json:"entity,omitempty"`
 	Subject      *string            `json:"subject,omitempty"`
@@ -151,12 +177,16 @@ type Dossier struct {
 	Neighborhood Subgraph           `json:"neighborhood"`
 }
 
+// DistillationMarker is a session's distillation bookkeeping (attempts,
+// dead-letter, time) — the "done" marker and the retry state in one row.
 type DistillationMarker struct {
 	Attempts   int       `json:"attempts"`
 	DeadLetter bool      `json:"dead"`
 	At         time.Time `json:"at"`
 }
 
+// ObservationOp is one change an observation makes to a record: create it,
+// merge into it, raise its confidence, attach entities, or credit a source.
 type ObservationOp struct {
 	// Create is set for new records.
 	Create *MemoryRecord
@@ -169,6 +199,8 @@ type ObservationOp struct {
 	Contribution  *MemoryContribution
 }
 
+// MemoryRecord is one memory: a typed subject/content pair with confidence,
+// status and provenance.
 type MemoryRecord struct {
 	ID              string           `json:"id"`
 	Kind            MemoryKind       `json:"kind"`
@@ -187,10 +219,15 @@ type MemoryRecord struct {
 	UpdatedAt       time.Time        `json:"updated_at"`
 }
 
+// MemoryKind is a record's kind (fact, preference, …).
 type MemoryKind string
 
+// MemoryStatus is the record lifecycle: active -> superseded via Revise is
+// the only transition; nothing deletes.
 type MemoryStatus string
 
+// Observation is one thing to remember: kind, content, optional subject
+// (default "user"), tags, confidence and the entity names it mentions.
 type Observation struct {
 	Kind       MemoryKind `json:"kind"`
 	Content    string     `json:"content"`
@@ -200,13 +237,19 @@ type Observation struct {
 	Entities   []string   `json:"entities,omitempty"` // names or ids
 }
 
+// RememberResult says what Remember did with one observation and the
+// record it touched.
 type RememberResult struct {
 	Disposition RememberDisposition `json:"disposition"`
 	Record      *MemoryRecord       `json:"record,omitempty"`
 }
 
+// RememberDisposition is what a write did: created a record, merged into
+// one, or ignored the observation as superseded.
 type RememberDisposition string
 
+// ReviseRequest supersedes one active record with new content — the only
+// retirement path; nothing is deleted.
 type ReviseRequest struct {
 	Supersedes string      `json:"supersedes"`
 	Kind       *MemoryKind `json:"kind,omitempty"`
@@ -215,6 +258,8 @@ type ReviseRequest struct {
 	Confidence *float64    `json:"confidence,omitempty"`
 }
 
+// RecallRequest is a hybrid recall query: the text plus optional
+// kind/tag/subject/entity/time filters and a page size.
 type RecallRequest struct {
 	Query             string       `json:"query"`
 	Kinds             []MemoryKind `json:"kinds,omitempty"`
@@ -227,6 +272,8 @@ type RecallRequest struct {
 	IncludeSuperseded bool         `json:"include_superseded,omitempty"`
 }
 
+// RecallSettings tunes recall: the lane weights of the fused ranking, the
+// utility blend, recency decay, MMR diversity and the rerank stage.
 type RecallSettings struct {
 	// Lane weights for RRF (keyword, vector, graph).
 	WeightKeyword float64
@@ -246,6 +293,8 @@ type RecallSettings struct {
 	RerankTop int
 }
 
+// Entity is a knowledge-graph node: a typed, normalized name with aliases
+// and mention stats.
 type Entity struct {
 	ID              string     `json:"id"`
 	Type            EntityType `json:"type"`                    // the coarse root (one of the seven) — unchanged, non-breaking
@@ -258,6 +307,8 @@ type Entity struct {
 	LastMentionedAt *time.Time `json:"last_mentioned_at,omitempty"`
 }
 
+// Relationship is a typed, directed edge between two entities, with its
+// provenance and the derived support summary.
 type Relationship struct {
 	ID         string           `json:"id"`
 	From       string           `json:"from"` // entity id
@@ -277,17 +328,21 @@ type Relationship struct {
 	TypeDefinition   string         `json:"type_definition,omitempty"`
 }
 
+// Subgraph is a slice of the graph: nodes and the edges among them.
 type Subgraph struct {
 	Nodes []Entity       `json:"entities,omitempty"`
 	Edges []Relationship `json:"relationships,omitempty"`
 }
 
+// RecallHit is one recalled record with its fused score and the lanes
+// that found it.
 type RecallHit struct {
 	Record MemoryRecord `json:"record"`
 	Score  float64      `json:"score"`
 	Lanes  []RecallLane `json:"lanes"`
 }
 
+// HistoryRequest filters and pages the chronological audit view of records.
 type HistoryRequest struct {
 	Subject     string       `json:"subject,omitempty"`
 	Kinds       []MemoryKind `json:"kinds,omitempty"`
@@ -301,16 +356,19 @@ type HistoryRequest struct {
 	Limit       int          `json:"limit,omitempty"`
 }
 
+// VectorHit is a vector-lane candidate: a record id and its similarity.
 type VectorHit struct {
 	RecordID string  `json:"record_id"`
 	Score    float64 `json:"score"`
 }
 
+// RecordEmbedding pairs a record with its embedding vector.
 type RecordEmbedding struct {
 	RecordID  string    `json:"record_id"`
 	Embedding []float64 `json:"embedding"`
 }
 
+// TypeStatus values — what the registry says about a relationship's type.
 const (
 	TypeStatusAccepted     = "accepted"
 	TypeStatusProposed     = "proposed"
@@ -327,6 +385,9 @@ const (
 	LaneGraph RecallLane = "graph"
 )
 
+// MemoryStore is the record-side memory seam: write, recall, revise, the
+// audit view and the trusted embedding write. The memory shard
+// implements it.
 type MemoryStore interface {
 	// Remember writes a bounded, all-or-nothing batch of observations.
 	Remember(ctx context.Context, observations []Observation, host AlayaHostContext) ([]RememberResult, error)
@@ -344,6 +405,8 @@ type MemoryStore interface {
 	SetRecordEmbeddings(ctx context.Context, embeddings []RecordEmbedding) error
 }
 
+// KnowledgeGraph is the entity/relationship seam: connect, find, explore
+// and the trusted entity write.
 type KnowledgeGraph interface {
 	// Connect idempotently upserts one typed relationship; endpoints are
 	// names or ids, missing entities are created by name.
@@ -356,25 +419,36 @@ type KnowledgeGraph interface {
 	UpsertEntity(ctx context.Context, req EntityUpsert) (Entity, error)
 }
 
+// EntityClaims is what a spelling claims in the store: the entities whose
+// canonical name it is, and the entities that carry it as an alias
+// (distill-relations D-R3 — the declaration resolver refuses a spelling
+// that is only another row's alias).
 type EntityClaims struct {
 	Canonical []string
 	Aliases   []string
 }
 
+// ContributionIdentity is the stable key of one write — source, session,
+// execution, message, subject, kind, content — so the same write
+// contributes once.
 func ContributionIdentity(source MemorySource, sessionID, executionID string, messageSeq *int64, subject string, kind MemoryKind, normalizedContent string) string {
 	h := sha256.Sum256([]byte(fmt.Sprintf("%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s",
 		source, sessionID, executionID, seqString(messageSeq), subject, kind, normalizedContent)))
 	return hex.EncodeToString(h[:16])
 }
 
+// AlayaError is a typed memory error: a code the caller can branch on, a
+// message and optional detail.
 type AlayaError struct {
 	Code    AlayaErrorCode `json:"code"`
 	Message string         `json:"message"`
 	Detail  string         `json:"detail,omitempty"`
 }
 
+// AlayaErrorCode is the typed code an AlayaError carries.
 type AlayaErrorCode string
 
+// Explore's default and maximum depth.
 const (
 	ExploreDefaultDepth = 1
 	ExploreMaxDepth     = 3
@@ -413,6 +487,7 @@ const (
 	MemoryKindResourceMCPTool MemoryKind = "resource_mcp_tool"
 )
 
+// Clamp01 clamps x into [0, 1].
 func Clamp01(x float64) float64 {
 	if x < 0 {
 		return 0
@@ -439,16 +514,20 @@ const (
 	MemoryStatusSuperseded MemoryStatus = "superseded"
 )
 
+// Recall's default and maximum page size.
 const (
 	RecallDefaultLimit = 10
 	RecallMaxLimit     = 100
 )
 
+// Page is one page of a cursor-paged result: the items plus the cursor for
+// the next page (empty = this was the last).
 type Page[T any] struct {
 	Items      []T    `json:"items"`
 	NextCursor string `json:"next_cursor,omitempty"`
 }
 
+// EntityType values — the seven seed roots of the taxonomy.
 const (
 	// EntityPerson — EntityType values — knowledge-graph node kinds.
 	EntityPerson EntityType = "person"
@@ -466,6 +545,8 @@ const (
 	EntityOther EntityType = "other"
 )
 
+// DecodeAlayaWrite decodes a write payload strictly: an unknown or
+// malformed field is an invalid_input error.
 func DecodeAlayaWrite(data []byte, v any) error {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
@@ -475,6 +556,7 @@ func DecodeAlayaWrite(data []byte, v any) error {
 	return nil
 }
 
+// NewAlayaError builds a typed memory error with a formatted message.
 func NewAlayaError(code AlayaErrorCode, format string, args ...any) *AlayaError {
 	return &AlayaError{Code: code, Message: fmt.Sprintf(format, args...)}
 }
@@ -495,6 +577,9 @@ func (e *AlayaError) Error() string {
 	return fmt.Sprintf("alaya %s: %s", e.Code, e.Message)
 }
 
+// The ontology's bounds: proposals per session, accepted and pending type caps,
+// type-tree depth, distinct sessions before auto-acceptance, name and
+// definition length limits.
 const (
 	MaxProposalsPerSession = 3   // proposed_types per extraction
 	MaxAcceptedTypes       = 128 // across both kinds
@@ -505,6 +590,7 @@ const (
 	TypeDefinitionMax      = 240
 )
 
+// IsRoot reports whether e is one of the seven seed roots.
 func (e EntityType) IsRoot() bool {
 	switch e {
 	case EntityPerson, EntityProject, EntityTool, EntityOrganization, EntityPlace, EntityConcept, EntityOther:
@@ -513,11 +599,14 @@ func (e EntityType) IsRoot() bool {
 	return false
 }
 
+// The two ontology kinds.
 const (
 	KindEntity   OntologyKind = "entity"
 	KindRelation OntologyKind = "relation"
 )
 
+// BasisConfidence is the initial confidence a basis earns: stated 0.9,
+// implied 0.7, anything else 0.6.
 func BasisConfidence(basis string) float64 {
 	switch basis {
 	case BasisStated:
@@ -529,6 +618,8 @@ func BasisConfidence(basis string) float64 {
 	}
 }
 
+// OntologyOrigin values: the seed roots, pre-registry names, distillation
+// proposals and operator-accepted types.
 const (
 	OriginSeed     OntologyOrigin = "seed"     // the seven + ten roots
 	OriginLegacy   OntologyOrigin = "legacy"   // a name stored before the registry existed
@@ -536,14 +627,20 @@ const (
 	OriginUser     OntologyOrigin = "user"     // accepted by the operator before promotion
 )
 
+// OntologyStatus values: proposed (votes only), accepted (usable), retired
+// (no new assignments; historical reads keep it).
 const (
 	TypeProposed OntologyStatus = "proposed"
 	TypeAccepted OntologyStatus = "accepted"
 	TypeRetired  OntologyStatus = "retired"
 )
 
+// DefaultMemoryEmbeddingModel is the embedding model the memory shard uses
+// unless config names one.
 const DefaultMemoryEmbeddingModel = "BAAI/bge-small-en-v1.5"
 
+// StrongerBasis returns the better-evidenced of two bases
+// (stated > implied > other).
 func StrongerBasis(a, b string) string {
 	rank := func(s string) int {
 		switch s {
@@ -561,6 +658,8 @@ func StrongerBasis(a, b string) string {
 	return b
 }
 
+// DefaultRecallSettings is the calibrated recall configuration used when
+// none is set.
 func DefaultRecallSettings() RecallSettings {
 	return RecallSettings{
 		WeightKeyword: 1.0, WeightVector: 1.0, WeightGraph: 0.8,
@@ -582,6 +681,8 @@ func joinNames(s []string) string {
 	return out
 }
 
+// Valid reports whether e is a well-formed snake_case type key of
+// allowed length (empty is not valid).
 func (e EntityType) Valid() bool {
 	if e == "" || len(e) > TypeNameMax {
 		return false
@@ -594,19 +695,15 @@ func (e EntityType) Valid() bool {
 	return true
 }
 
-// IsRoot reports whether e is one of the seven seed roots.
-
+// Valid reports whether k is entity or relation.
 func (k OntologyKind) Valid() bool { return k == KindEntity || k == KindRelation }
 
-// OntologyStatus is a type's lifecycle: proposed (votes only), accepted
-// (usable), retired (no new assignments; historical reads keep it).
-
+// Valid reports whether s is one of the three statuses.
 func (s OntologyStatus) Valid() bool {
 	return s == TypeProposed || s == TypeAccepted || s == TypeRetired
 }
 
-// OntologyOrigin says where a type came from.
-
+// Valid reports whether k is one of the defined record kinds.
 func (k MemoryKind) Valid() bool {
 	switch k {
 	case MemoryKindFact, MemoryKindPreference, MemoryKindCorrection, MemoryKindObservation, MemoryKindProcedure:
@@ -617,14 +714,11 @@ func (k MemoryKind) Valid() bool {
 	return false
 }
 
-// Reserved resource-index kinds (internal/resourceindex owns them).
-
+// IsResourceKind reports whether k is one of the resource-index kinds
+// (skills, agents, MCP tools) that the engine shard's resourceindex owns.
 func (k MemoryKind) IsResourceKind() bool {
 	return k == MemoryKindResourceSkill || k == MemoryKindResourceAgent || k == MemoryKindResourceMCPTool
 }
-
-// MemoryStatus is the record lifecycle. active -> superseded via revise is
-// the only transition; nothing deletes.
 
 func (u *UndeclaredTypes) Error() string {
 	msg := "undeclared types: " + joinNames(u.Names)
@@ -634,22 +728,17 @@ func (u *UndeclaredTypes) Error() string {
 	return msg
 }
 
+// Valid reports whether s is active or superseded.
 func (s MemoryStatus) Valid() bool { return s == MemoryStatusActive || s == MemoryStatusSuperseded }
 
-// EntityType names an entity's type at either altitude (knowledge-ontology
-// D-O4): `Entity.Type` is the coarse root — one of the seven below, the
-// taxonomy's fixed top level; `Entity.OntologyType` is the precise
-// registry entry's key, a root or a descendant. Both are snake_case keys.
-
+// ProvenanceFor is the shorthand provenance for a source and a session.
 func ProvenanceFor(source MemorySource, session string) MemoryProvenance {
 	return MemoryProvenance{Source: source, SessionID: session}
 }
 
-// EntityClaims is what a spelling claims in the store: the entities whose
-// canonical name it is, and the entities that carry it as an alias
-// (distill-relations D-R3 — the declaration resolver refuses a spelling
-// that is only another row's alias).
-
+// DefaultDistillationPrompt is the extraction prompt the distiller sends when
+// config supplies none: the JSON shape it expects, the kinds, the tag
+// grammar and the ontology rules, in so many words.
 const DefaultDistillationPrompt = `You are a memory extraction system. Analyze the session transcript and extract durable observations, entities, and relationships for FUTURE sessions.
 
 IMPORTANT: Respond with ONLY a valid JSON object. No explanation, no markdown, no text before or after the JSON.

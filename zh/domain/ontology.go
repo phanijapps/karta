@@ -8,6 +8,8 @@ import (
 	"time"
 )
 
+// OntologyType is one entry of the user-editable ontology: an entity or
+// relation type with its definition, lineage and decision record.
 type OntologyType struct {
 	ID         string         `json:"id"` // "kind:key" — the storage identity and the route id
 	Kind       OntologyKind   `json:"kind"`
@@ -29,14 +31,20 @@ type OntologyType struct {
 
 // TypeProposal is one session's vote: the evidence behind a type.
 
+// OntologyOrigin says where a type came from (proposed by distillation,
+// declared by the user, …).
 type OntologyOrigin string
 
 // The four origins.
 
+// OntologyStatus is a type's lifecycle: proposed (votes only), accepted
+// (usable), retired (no new assignments; historical reads keep it).
 type OntologyStatus string
 
 // The three statuses.
 
+// TypeProposal is one session's vote for a type: what it would mean and
+// whether the vote was valid.
 type TypeProposal struct {
 	TypeID     string           `json:"type_id"` // the type's kind-qualified id ("entity:editor")
 	SessionID  string           `json:"session_id"`
@@ -50,12 +58,14 @@ type TypeProposal struct {
 
 // OntologyDecision is an operator's action on a type.
 
+// OntologyDecision is the user's verdict on a pending type.
 type OntologyDecision string
 
 // The three decisions (rename is slice 3's to expose).
 
 // OntologyListRequest is the knowledge_schema tool's input.
 
+// The three verdicts.
 const (
 	DecisionAccept OntologyDecision = "accept"
 	DecisionRetire OntologyDecision = "retire"
@@ -64,6 +74,7 @@ const (
 
 // Valid reports a known decision.
 
+// OntologyListRequest filters and pages a type listing.
 type OntologyListRequest struct {
 	Kind   OntologyKind   `json:"kind,omitempty"`
 	Status OntologyStatus `json:"status,omitempty"`
@@ -73,10 +84,12 @@ type OntologyListRequest struct {
 
 // OntologyTypePage is a listing page.
 
+// OntologyKind separates entity types from relation types.
 type OntologyKind string
 
 // The two kinds.
 
+// OntologyTypePage is one page of types plus the cursor for the next.
 type OntologyTypePage struct {
 	Items      []OntologyType `json:"items"`
 	NextCursor string         `json:"next_cursor"`

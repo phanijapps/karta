@@ -4,17 +4,21 @@
 
 package domain
 
+// DelegationHandoffStep is one next step a delegation proposes to the parent.
 type DelegationHandoffStep struct {
 	Task     string `json:"task"`
 	Required bool   `json:"required"`
 }
 
+// DelegationHandoffArtifact names a file the delegation produced and its state.
 type DelegationHandoffArtifact struct {
 	Path        string `json:"path"`
 	Description string `json:"description,omitempty"`
 	State       string `json:"state"`
 }
 
+// DelegationHandoff is the structured report a delegation hands back at the
+// end of its run: what it did, with which model, and what is left.
 type DelegationHandoff struct {
 	Status         string                      `json:"status"`
 	Outcome        string                      `json:"outcome"`
@@ -30,6 +34,8 @@ type DelegationHandoff struct {
 	OmittedDetail  bool                        `json:"omitted_detail,omitempty"`
 }
 
+// DelegationHandoffResponse is the delegation's summary plus a reference to
+// where the full answer lives.
 type DelegationHandoffResponse struct {
 	Summary string `json:"summary"`
 	Ref     string `json:"ref,omitempty"`

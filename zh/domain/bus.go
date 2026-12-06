@@ -11,6 +11,8 @@ import (
 // implementation lives in internal/eventbus/; consumers (engines, hooks,
 // the SSE server, future persistence) depend only on this seam.
 
+// EventBus is the fan-out every agent step publishes to (constitution rule 4);
+// zh/eventbus is the one implementation.
 type EventBus interface {
 	// Publish delivers event to the subscribers of event.SessionID's topic.
 	// It never blocks on slow subscribers and succeeds on topics with no
@@ -23,6 +25,7 @@ type EventBus interface {
 
 // Subscription is one consumer's handle on a session topic.
 
+// Subscription is one consumer's bounded view of a session topic.
 type Subscription interface {
 	// Events is the delivery channel; it closes when the subscription ends.
 	Events() <-chan TimelineEvent

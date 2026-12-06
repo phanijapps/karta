@@ -60,3 +60,12 @@ linters:
       # home-dir fallback.
       - linters: [errcheck]
         source: 'secrets\.Set|\.Reload\(\)|MarkDistilled|time\.Parse|storeSessionList|SetDefaultModel|UserHomeDir'
+
+# Never cap what we count (10): golangci's defaults (50 per linter, 3 of
+# a kind) are what made "the lint debt" read as 50 — the real debt was 93
+# exported-comment findings, all in zh/domain, all hidden behind the cap
+# until the first 50 were fixed. Unlimited here; the hygiene ratchet's lint
+# row (B_LINT) is the only number, and it only goes down.
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

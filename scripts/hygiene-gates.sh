@@ -23,7 +23,10 @@ B_MARKERS=0       # TODO|FIXME|HACK in non-test Go
 B_DEPRECATED=0    # 'Deprecated:' markers — none today; tracked, not banned
 B_PANICS=6        # panic( outside main/test/generated. 12 → 6 on 2026-12-05: the donor's six (startup invariants of its main, its suite) left with the donor (10); the six that remain are the memory shard's and zh's invariant guards
 B_RAWANY=3        # named `any` fields in zh/shards: a JSON-schema object + 2 deliberate YAML sinks (providers/chat.go, registry/skills.go)
-B_LINT=50         # golangci-lint (backend config) over zh + every shard: 02/04's exported-comment debt, entered with 05 when the lint was first run there — only ever lower
+B_LINT=0          # golangci-lint findings over zh + every shard + daemon + agent-jk. 50 → 0 on 2026-12-06 (10):
+                   # the 50 was never the debt — it was golangci's default per-linter CAP; the real debt (93
+                   # exported-comment findings, all zh/domain) is paid, and golangci.yml now sets
+                   # max-issues-per-linter/max-same-issues to 0 so a count can never be a cap again.
 
 report_only=0; [[ "${1:-}" == "--report" ]] && report_only=1
 fail=0
@@ -111,9 +114,10 @@ rawany=$(grep -rnE '^\s+[A-Z][A-Za-z]*\s+(\*?any|any)\s*(`|$)|^\s+[a-z][A-Za-z]*
   | grep -v _test.go | grep -vE '\.\.\.any|, args \.\.\.any|v any\)' | grep -c . || true)
 regress raw_any $rawany $B_RAWANY
 
-# golangci-lint over the rebuilt tree (zh + shards, each its own module,
-# the backend's config): a count of findings, ratcheted. The Taskfile's
-# lint:zh / lint:shards are the strict local form; this is the gate.
+# golangci-lint over the one tree (every module, the repo-root config):
+# a count of findings, ratcheted — 0 since 10. The Taskfile's lint:* tasks
+# are the strict per-module form (zero, exit 1 on any); this is the gate
+# that also catches a module nobody linted.
 lint_total=0
 # A missing linter must FAIL the gate, never count as zero findings (the
 # fail-open class this repo has already been bitten by twice).
