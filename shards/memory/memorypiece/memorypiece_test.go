@@ -241,3 +241,40 @@ func TestCloseErrorsAreReported(t *testing.T) {
 		t.Fatal("system not closed on Off")
 	}
 }
+
+// TestStoreSlotPublishesTheContractAndWithdrawsOnOff (07): the optional
+// StoreSlot publishes the SAME system as the memory CONTRACT
+// (domain.MemoryStore) for composers wiring pieces that take the contract
+// (the engine shard's intent/recovery pieces) — no downcast — and the
+// Off withdraws both bindings.
+func TestStoreSlotPublishesTheContractAndWithdrawsOnOff(t *testing.T) {
+	op := &opening{}
+	p := compose.New()
+	slot := compose.NewSlot[*alaya.System](p)
+	store := compose.NewSlot[domain.MemoryStore](p)
+	piece := newPiece(t, op, slot)
+	piece.StoreSlot = store
+	ps := p.Mount(piece)
+	waitActive(t, ps)
+
+	sys, _, ok := slot.Get()
+	if !ok || sys == nil {
+		t.Fatal("memory not published on the concrete slot")
+	}
+	asContract, _, ok := store.Get()
+	if !ok || asContract == nil {
+		t.Fatal("memory not published on the contract slot")
+	}
+	if asContract != domain.MemoryStore(sys) {
+		t.Fatal("the contract slot holds a different object than the concrete one")
+	}
+	if err := p.Unmount(context.Background(), "memory"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, still := store.Get(); still {
+		t.Fatal("the contract binding survived Off")
+	}
+	if !op.allClosed(t) {
+		t.Fatal("the system was not closed on Off")
+	}
+}

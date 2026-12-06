@@ -299,3 +299,21 @@ func (a *Adapter) WithWardSourceCommit(sessionID string, expected domain.WardSou
 func canonicalWardPath(path string) string {
 	return filepath.ToSlash(filepath.Clean(strings.TrimSpace(path)))
 }
+
+// MCPToolNames is the live MCP tool roster as the engine offers it — the
+// names SetMCPTools yields right now. Read-only, for composers and their
+// tests to prove the MCP plane is wired (07: the root dropped the setter
+// once and goal runs silently offered no MCP tools; the conformance
+// manifest has no MCP scenario to catch it).
+func (a *Adapter) MCPToolNames() []string {
+	if a.mcpTools == nil {
+		return nil
+	}
+	var out []string
+	for _, t := range a.mcpTools() {
+		if t != nil {
+			out = append(out, t.Def().Name)
+		}
+	}
+	return out
+}

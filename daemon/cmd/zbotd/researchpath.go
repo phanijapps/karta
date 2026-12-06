@@ -21,13 +21,13 @@ import (
 // — the sidebar re-groups; restarts re-enter from the binding) and the
 // research path (research sessions run the engine pipeline in their
 // own transcript — the chat IS the research surface).
-func wireSessionModel(chatSvc *chat.Service, eng *einoengine.Adapter, runEngine domain.AgentEngine, db *zbotstore.Store) {
+func wireSessionModel(chatSvc *chat.Service, eng *einoengine.Adapter, runEngine domain.AgentEngine, db *zbotstore.Store, wardsBound bool) {
 	eng.SetWardBinder(func(sessionID, ward string) {
 		if err := db.SetSessionWard(sessionID, ward); err != nil {
 			log.Printf("zbotd: session %s ward binding %q failed: %v", sessionID, ward, err)
 		}
 	})
-	wireResearchPath(chatSvc, eng, runEngine, db)
+	wireResearchPath(chatSvc, eng, runEngine, db, wardsBound)
 }
 
 // modelrouting.WardOrchestratorModel is the wrapper's per-ward orchestrator lookup:
@@ -39,7 +39,13 @@ func wireSessionModel(chatSvc *chat.Service, eng *einoengine.Adapter, runEngine 
 // in the SAME session's transcript; the outcome is every row the run
 // appended. The exchange completes as a unit — the engine pipeline is
 // not a token stream.
-func wireResearchPath(chatSvc *chat.Service, eng *einoengine.Adapter, runEngine domain.AgentEngine, db *zbotstore.Store) {
+//
+// wardsBound: whether this daemon has a ward vault. Without one, the
+// restart-recovery block below is SKIPPED — EnsureWard cannot succeed and
+// its "self-heal" would erase a ward binding that a vaulted daemon (the
+// donor today, agent-jk/08 tomorrow) wrote into the SAME ~/.zbot (07,
+// reviewer P1: a wards-less daemon must not mutate rows it cannot understand).
+func wireResearchPath(chatSvc *chat.Service, eng *einoengine.Adapter, runEngine domain.AgentEngine, db *zbotstore.Store, wardsBound bool) {
 	chatSvc.SetResearchPath(func(ctx context.Context, sessionID, text, providerName, model string) chat.SendOutcome {
 		failBeforeStart := func(err error) chat.SendOutcome {
 			_ = db.AbandonExecution("exec-root-"+sessionID, "interrupted: the run could not start: "+err.Error()) //nolint:errcheck // best effort
@@ -53,7 +59,7 @@ func wireResearchPath(chatSvc *chat.Service, eng *einoengine.Adapter, runEngine 
 		// re-enters it on the fresh host BEFORE the run (the binding is
 		// durable; the in-memory host is not). A ward that no longer
 		// exists self-heals to unbound.
-		if sess, serr := db.Session(sessionID); serr == nil && sess != nil && sess.Ward != "" {
+		if sess, serr := db.Session(sessionID); wardsBound && serr == nil && sess != nil && sess.Ward != "" {
 			if werr := eng.EnsureWard(ctx, sessionID, sess.Ward); werr != nil {
 				log.Printf("zbotd: session %s ward %q unavailable (%v) — unbinding", sessionID, sess.Ward, werr)
 				if uerr := db.SetSessionWard(sessionID, ""); uerr != nil {

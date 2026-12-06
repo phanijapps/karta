@@ -13,11 +13,22 @@ import (
 //
 // Only stdio servers with a command are managed (http transports and
 // disabled servers stay off v1).
+// NewExecutor is NewExecutorFromSource over a FIXED roster (tests, and
+// composers whose registry never changes under them).
 func NewExecutor(baseCtx context.Context, specs map[string]domain.MCPSpec, log func(string, ...any)) *Executor {
+	return NewExecutorFromSource(baseCtx, func() map[string]domain.MCPSpec { return specs }, log)
+}
+
+// NewExecutorFromSource builds an executor over a LIVE roster: source is
+// read on every Specs() call, so Refresh reconciles against the registry
+// as it is NOW — a server added through Settings starts, a removed one
+// stops, an edited command restarts. The root passes reg.Snapshot().MCPs
+// (07, reviewer P0: a map captured at mount froze the roster).
+func NewExecutorFromSource(baseCtx context.Context, source func() map[string]domain.MCPSpec, log func(string, ...any)) *Executor {
 	e := &Executor{
 		Specs: func() []ServerSpec {
 			var out []ServerSpec
-			for name, spec := range specs {
+			for name, spec := range source() {
 				if spec.Disabled || spec.Command == "" {
 					continue
 				}

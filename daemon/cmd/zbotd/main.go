@@ -286,7 +286,7 @@ func run(ctx context.Context, homeFlag, seedPath string) error {
 	// The session model (add-chat-modes): research sessions run the
 	// engine pipeline in their own transcript, and ward enters update
 	// the session-row binding.
-	wireSessionModel(chatSvc, eng, runEngine, db)
+	wireSessionModel(chatSvc, eng, runEngine, db, wardVault != nil)
 
 	// An operator-selected non-loopback bind adapts the request guard
 	// (Host enforcement is a loopback-posture defense; see guard.go).

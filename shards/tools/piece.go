@@ -39,6 +39,11 @@ type Piece struct {
 	Registry *compose.Slot[map[string]domain.MCPSpec]
 	// Log receives the MCP executor's log lines.
 	Log func(format string, args ...any)
+	// Specs, when set, is a LIVE roster source (read on every refresh —
+	// the registry as it is now); the Registry slot stays the dependency
+	// edge that orders the mount. When nil, the slot's map is a fixed
+	// roster.
+	Specs func() map[string]domain.MCPSpec
 	// ExecutorSlot, when set, also publishes the live MCP executor — for
 	// composers that need its capabilities (the engine's MCP admission,
 	// the chat plane's MCP-only tool set). The piece still owns its
@@ -67,7 +72,12 @@ func (p *Piece) On(ctx context.Context, view compose.View, scope *compose.Scope)
 		return nil, errNotConfigured
 	}
 	specs, _, _ := compose.Value(view, p.Registry)
-	exec := mcp.NewExecutor(ctx, specs, p.Log)
+	var exec *mcp.Executor
+	if p.Specs != nil {
+		exec = mcp.NewExecutorFromSource(ctx, p.Specs, p.Log)
+	} else {
+		exec = mcp.NewExecutor(ctx, specs, p.Log)
+	}
 	exec.Refresh(ctx)
 	provider := domain.Multi(core.BuiltinProvider{}, exec)
 	if _, err := p.Slot.Provide(scope, provider); err != nil {

@@ -128,3 +128,23 @@ func TestNonDefaultLeanSessionRetainsLocalRestrictionAfterSwitch(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestPoliciesTolerateNoWardSeam (07, reviewer P0/P1): a wards-less daemon
+// binds no WardHost and no WardVault; the chat policy and the orchestrator
+// model must answer without touching the nil seam — the chat one
+// panicked the quick chat on every send before the guard.
+func TestPoliciesTolerateNoWardSeam(t *testing.T) {
+	t.Parallel()
+	_, db := localPolicyFixture(t)
+	catalog := providers.NewCatalog()
+	policy := ChatLocalModelPolicy(nil, db, catalog)
+	if err := policy(defaultSessionID, providers.Provider{Name: "p"}, "m"); err != nil {
+		t.Fatalf("chat policy with no ward host: %v", err)
+	}
+	if got := WardOrchestratorModel(nil, db)(defaultSessionID); got != "" {
+		t.Fatalf("orchestrator model with no vault: %q, want \"\"", got)
+	}
+	if _, err := WardLocalOnly(nil, db, func(string) string { return "" })(defaultSessionID); err != nil {
+		t.Fatalf("local-only with no vault: %v", err)
+	}
+}

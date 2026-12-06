@@ -70,16 +70,21 @@ func ChatLocalModelPolicy(host domain.WardHost, db *store.Store, catalog *provid
 		if err != nil {
 			return err
 		}
-		if active := host.Active(); active != nil {
-			wardLocal, err := host.LocalOnlyWard(active.Name)
-			if err != nil {
-				return err
-			}
-			if wardLocal {
-				if err := db.MarkSessionLocalOnly(sessionID); err != nil {
+		// No ward host bound (a wards-less product): nothing to check — the
+		// session-taint half below still applies. 07, reviewer P0: an
+		// unguarded call here panicked the quick chat on every send.
+		if host != nil {
+			if active := host.Active(); active != nil {
+				wardLocal, err := host.LocalOnlyWard(active.Name)
+				if err != nil {
 					return err
 				}
-				local = true
+				if wardLocal {
+					if err := db.MarkSessionLocalOnly(sessionID); err != nil {
+						return err
+					}
+					local = true
+				}
 			}
 		}
 		if local && !ResolvedLocalModel(catalog)(provider, model) {
@@ -178,6 +183,9 @@ func (g wardGuard) Exec(ctx context.Context, args string) domain.Result {
 // names none) — ward-level model policy, beside the session/ward half.
 func WardOrchestratorModel(vault domain.WardVault, db *store.Store) func(sessionID string) string {
 	return func(sessionID string) string {
+		if vault == nil || db == nil {
+			return "" // no vault bound: no ward pins a model (a shared home may still carry ward-bound rows)
+		}
 		sess, err := db.Session(sessionID)
 		if err != nil || sess == nil || sess.Ward == "" {
 			return ""

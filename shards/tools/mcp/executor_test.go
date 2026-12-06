@@ -113,3 +113,25 @@ func TestEmptyManifestsYieldNoTools(t *testing.T) {
 func TestExecutorSatisfiesProvider(t *testing.T) {
 	var _ domain.Provider = mcp.NewExecutor(context.Background(), nil, func(string, ...any) {})
 }
+
+// TestExecutorFromSourceIsLive (07, reviewer P0): a roster source is read
+// on every refresh, so a server changed through Settings is reconciled —
+// the map-at-mount form froze the roster (added servers never started,
+// removed ones kept running).
+func TestExecutorFromSourceIsLive(t *testing.T) {
+	t.Parallel()
+	bin := echoPath
+	roster := map[string]domain.MCPSpec{"echo": {Command: bin, Args: []string{"2"}}}
+	exec := mcp.NewExecutorFromSource(context.Background(), func() map[string]domain.MCPSpec { return roster }, func(string, ...any) {})
+	defer exec.Close()
+	exec.Refresh(context.Background())
+	if got := len(exec.Tools()); got != 2 {
+		t.Fatalf("initial roster: want 2 tools, got %d", got)
+	}
+	// Settings changed the server's arguments (here: its tool count).
+	roster["echo"] = domain.MCPSpec{Command: bin, Args: []string{"3"}}
+	exec.Refresh(context.Background())
+	if got := len(exec.Tools()); got != 3 {
+		t.Fatalf("after the source changed and Refresh ran: want 3 tools, got %d — the roster is frozen", got)
+	}
+}

@@ -58,9 +58,9 @@ type mounts struct {
 
 // mcpSpecsPiece bridges the registry (a shard's *registry.Registry) to the
 // tools piece's contract: the tools shard may not import the engine
-// shard's registry (rule 6.2), so it reads the MCP manifests as a plain
-// map. Read once at mount — the donor's MCP piece did the same; a server
-// added later needs the executor's explicit Refresh.
+// shard's registry (rule 6.2), so its dependency edge is a plain map. It
+// is read once here and serves ONLY to order the mount; the LIVE roster
+// reaches the executor through the piece's Specs source (see mountTools).
 type mcpSpecsPiece struct {
 	Registry *compose.Slot[*registry.Registry]
 	Slot     *compose.Slot[map[string]domain.MCPSpec]
@@ -177,7 +177,11 @@ func (m *mounts) getEngine() *einoengine.Adapter {
 func (m *mounts) Shutdown(ctx context.Context) error {
 	// Reverse mount order: consumers of a slot unmount before its provider
 	// (the plate would drain them anyway; the order keeps it visible).
-	for _, name := range []string{"recovery", "intent", "embeddings", "mcp", "engine", "memory", "registry"} {
+	// Reverse mount order, every piece BY ITS NAME: the tools piece's Off
+	// is what kills the MCP server children (constitution: "killed at
+	// Off") — naming a piece that does not exist is a silent no-op
+	// (07, reviewer P1: "mcp" was the donor's name; 03's piece is "tools").
+	for _, name := range []string{"recovery", "intent", "embeddings", toolspiece.SlotName, "mcp-specs", "engine", "memory", "registry"} {
 		if err := m.plate.Unmount(ctx, name); err != nil {
 			return fmt.Errorf("unmount %s: %w", name, err)
 		}
@@ -336,8 +340,14 @@ func (m *mounts) getEmbeddings(out *compose.Slot[alaya.EmbeddingStatus]) alaya.E
 // for the chat plane (MCP tools only). The piece's Off stops every MCP
 // server child.
 func (m *mounts) mountTools(ctx context.Context, eng *einoengine.Adapter, logf func(string, ...any)) *mcp.Executor {
+	reg, _, _ := m.registry.Get() // live: mounted and waited in mountAll
 	ps := m.plate.Mount(&toolspiece.Piece{
 		Slot: m.tools, Registry: m.mcpSpecs, ExecutorSlot: m.mcp, Log: logf,
+		// The roster is read on every refresh, so a server added or
+		// removed through Settings reaches the executor (the registry's
+		// subscribe hook calls Refresh). A map captured at mount would
+		// freeze it.
+		Specs: func() map[string]domain.MCPSpec { return reg.Snapshot().MCPs },
 	})
 	// Refresh is best-effort per server (an unreachable server is logged,
 	// not fatal), so the piece is live once it has evaluated the manifests.
@@ -345,6 +355,11 @@ func (m *mounts) mountTools(ctx context.Context, eng *einoengine.Adapter, logf f
 		panic(err) // mountAll-style: the daemon cannot serve a tool plane it could not evaluate
 	}
 	x, _, _ := m.mcp.Get()
+	// The engine's tool plane is builtins + alaya (Deps.Tools); MCP tools
+	// are the executor's live set, mounted on every run — root and
+	// delegated children alike (07, reviewer P0: dropping this offered no
+	// MCP tools on goal runs; the conformance manifest has no MCP scenario).
+	eng.SetMCPTools(x.Tools)
 	eng.SetMCPAdmission(func(snap registry.Snapshot, origins []domain.MCPOrigin, bind func() error) error {
 		return x.WithCapabilities(snap.MCPs, origins, bind)
 	})
