@@ -14,8 +14,8 @@ The terminal client `zbot`: a contract-only view of the daemon — observe sessi
 - **THEN** the daemon at that address is asked, in that precedence, and the answer is printed as the contract reports it (the fallback is a constant in `zbot`, never read from the contract or the daemon's configuration)
 
 #### Scenario: A bypass cannot land
-- **WHEN** a change makes `cmd/zbot` import a package of the backend module other than the generated client (its subtree) or the conformance suite (tests only)
-- **THEN** `task gates:backend` fails under rule 5.5b
+- **WHEN** a change makes `cmd/zbot` import a package of the daemon other than the generated client (its subtree) or the conformance suite (tests only)
+- **THEN** `task gates` fails under rule 5.5b
 
 ### Requirement: Observe commands
 `zbot health`, `zbot sessions list`, `zbot sessions show <id>`, `zbot wards list` and `zbot prefs get` SHALL print the contract's answers for those endpoints; `zbot sessions show` SHALL print the session state and the transcript's last page. `zbot sessions watch <id>` SHALL print one line per streamed event in arrival order — the replayed events first, then the live ones — until the stream ends or the user interrupts.
@@ -45,7 +45,7 @@ The terminal client `zbot`: a contract-only view of the daemon — observe sessi
 A conformance manifest beside the contract SHALL list every cross-client behavior with an id and the clients that exercise it. The Go conformance suite SHALL run every scenario through the generated client against a real daemon in a throwaway home when `ZBOT_CONFORMANCE=1` is set, and `task verify` SHALL run it. Known parity gaps SHALL be listed in the manifest with the proposed contract fix.
 
 #### Scenario: Every scenario passes through the Go client
-- **WHEN** `ZBOT_CONFORMANCE=1 go test ./internal/apiconformance/` runs
+- **WHEN** `ZBOT_CONFORMANCE=1 go test ./apiconformance/` runs in `daemon/` (`task test:conformance`)
 - **THEN** a fresh daemon is built and started in a temporary home with a temporary ward vault, a temporary cache and a free loopback port, every scenario passes against it, and the daemon is stopped afterwards
 - **AND** when the run is not requested the suite skips before building anything
 
@@ -123,8 +123,8 @@ Every manifest id SHALL have a Go scenario; every id that lists the web client S
 - **THEN** every action is reachable by key, the focused pane is visible, and `q` quits cleanly
 
 #### Scenario: The contract-only rule holds
-- **WHEN** a change makes the TUI import a package of the backend module other than the generated client (its subtree)
-- **THEN** `task gates:backend` fails under rule 5.5b
+- **WHEN** a change makes the TUI import a package of the daemon other than the generated client (its subtree)
+- **THEN** `task gates` fails under rule 5.5b
 
 ### Requirement: Daemon setup runs the daemon binary
 

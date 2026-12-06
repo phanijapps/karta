@@ -25,7 +25,8 @@ kernel and the engine concretely).
 
 - **WHEN** `go list -deps -test ./...` is run in `daemon/`
 - **THEN** every `zbot/` path is under `zbot/zh`, `zbot/shard/` or
-  `zbot/daemon`; nothing under `zbot/backend/` or `zbot/agent-jk/` appears
+  `zbot/daemon`; nothing under `zbot/agent-jk/` appears (no `zbot/backend`
+  module exists since 10)
 
 ### Requirement: Ward routes are mounted only when a vault is bound
 

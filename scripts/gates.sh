@@ -152,14 +152,14 @@ fi
 # and the memory shard's legacy directories + meta table (the rename's own
 # seams). A new mention needs a deliberate entry here. (10: every
 # `backend/` entry retired with the tree; 01–09 archived under archive/.)
-retired_allow='^(openspec/changes/archive/|openspec/changes/10-retire-the-donor/|openspec/specs/alaya/spec\.md$|openspec/specs/config-plane/spec\.md$|docs/architecture/|docs/development/go-rules\.md$|docs/SESSION-HANDOFF\.md$|scripts/gates\.sh$|shards/memory/alaya/(AGENTS\.md|recallpipe\.go|open\.go|datadir_test\.go)$|shards/memory/alaya/internal/ladybug/(AGENTS\.md|db\.go|legacy_meta(_test)?\.go)$|shards/engine/config/config(_test)?\.go$|zh/domain/memory\.go$|daemon/boot/(AGENTS\.md|boot\.go)$)'
+retired_allow='^(openspec/changes/archive/|openspec/specs/alaya/spec\.md$|openspec/specs/config-plane/spec\.md$|docs/architecture/|docs/development/go-rules\.md$|docs/SESSION-HANDOFF\.md$|scripts/gates\.sh$|shards/memory/alaya/(AGENTS\.md|recallpipe\.go|open\.go|datadir_test\.go)$|shards/memory/alaya/internal/ladybug/(AGENTS\.md|db\.go|legacy_meta(_test)?\.go)$|shards/engine/config/config(_test)?\.go$|zh/domain/memory\.go$|daemon/boot/(AGENTS\.md|boot\.go)$)'
 retired_hits=$(git ls-files -co --exclude-standard | grep -v -E "$retired_allow" | xargs -r grep -l -i -E "chitta|khosha" 2>/dev/null | sort -u || true)
 if [[ -n "$retired_hits" ]]; then
   echo "GATE FAIL: rule 5.7: a retired name ('chitta'/'khosha') outside the renames' seams:" >&2
   printf '%s\n' "$retired_hits" | sed 's/^/    /' >&2
   fail=1
 fi
-mangled_hits=$(git ls-files -co --exclude-standard | grep -v -E '^openspec/changes/archive/|^openspec/changes/10-retire-the-donor/|^scripts/gates\.sh$|^docs/development/go-rules\.md$|^docs/SESSION-HANDOFF\.md$' | xargs -r grep -l "rename-chitta-alaya" 2>/dev/null | sort -u || true)
+mangled_hits=$(git ls-files -co --exclude-standard | grep -v -E '^openspec/changes/archive/|^^scripts/gates\.sh$|^docs/development/go-rules\.md$|^docs/SESSION-HANDOFF\.md$' | xargs -r grep -l "rename-chitta-alaya" 2>/dev/null | sort -u || true)
 if [[ -n "$mangled_hits" ]]; then
   echo "GATE FAIL: rule 5.7: the mangled change name 'rename-chitta-alaya' (a pointer meant for a real change) outside the archives:" >&2
   printf '%s\n' "$mangled_hits" | sed 's/^/    /' >&2

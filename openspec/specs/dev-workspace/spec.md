@@ -6,20 +6,6 @@ The buildable Go workspace and unified task runner that every z-Bot change devel
 
 ## Requirements
 
-### Requirement: Buildable Go workspace
-
-The repository SHALL provide a `go.work` workspace (Go 1.26+ toolchain) linking the `backend/` module, and `go build ./...` SHALL succeed from `backend/` on a clean checkout with no engine-framework dependencies present.
-
-#### Scenario: Clean checkout builds
-
-- **WHEN** a clean checkout is opened and `go build ./...` runs from `backend/`
-- **THEN** the build succeeds with only stdlib dependencies resolved
-
-#### Scenario: Backend module is workspace member
-
-- **WHEN** the workspace is inspected
-- **THEN** `go.work` lists `backend/` as a `use` directive and no nonexistent module directories
-
 ### Requirement: Task runner entrypoints
 
 The repository SHALL provide a `Taskfile.yml` with `build`, `test`, `lint`, `fmt`, and `codegen` tasks mapping to the underlying Go toolchain and contract pipeline.
@@ -27,7 +13,7 @@ The repository SHALL provide a `Taskfile.yml` with `build`, `test`, `lint`, `fmt
 #### Scenario: Task commands run the toolchain
 
 - **WHEN** `task build`, `task test`, `task lint`, or `task fmt` runs from the repository root
-- **THEN** it executes the corresponding Go toolchain command over the backend module and reports its result
+- **THEN** it executes the corresponding Go toolchain command over every module of the one tree (zh, each shard, daemon, agent-jk) and reports its result
 
 #### Scenario: Unknown task fails loudly
 
@@ -36,7 +22,7 @@ The repository SHALL provide a `Taskfile.yml` with `build`, `test`, `lint`, `fmt
 
 ### Requirement: Codegen derives from the contract
 
-The `codegen` task SHALL validate `contracts/openapi.yaml` and regenerate client bindings from it; it SHALL be idempotent and SHALL succeed when `frontend/` does not yet exist (generating only what current targets support).
+The `codegen` task SHALL validate `contracts/openapi.yaml` and regenerate client bindings from it; it SHALL be idempotent and SHALL succeed on a fresh clone before any `pnpm install` (the TypeScript client is generated with `npx --yes openapi-typescript` into `agent-jk/ui/src/shared/api/`).
 
 #### Scenario: Codegen is idempotent
 
@@ -45,14 +31,14 @@ The `codegen` task SHALL validate `contracts/openapi.yaml` and regenerate client
 
 #### Scenario: Frontend absent
 
-- **WHEN** `task codegen` runs while `frontend/` contains only its AGENTS.md
-- **THEN** the task succeeds performing contract validation and any backend-side generation, skipping frontend generation
+- **WHEN** `task codegen` runs before `agent-jk/ui/node_modules` exists
+- **THEN** the task succeeds: contract validation, the Go server types, the Go client and the TypeScript client are all regenerated
 
 ### Requirement: Frontend development and static build
 
 The repository SHALL provide documented frontend install and development
 commands, `task dev`, and `task check:frontend`, all under `agent-jk/ui/`
-(the product's UI since 09; `frontend/` is gone). Development SHALL use
+(the product's UI). Development SHALL use
 port 9245 unless `WAILS_VITE_PORT` overrides it, and fail if that port is
 occupied. Frontend checks SHALL include type/component validation and a
 production SPA build into `agent-jk/ui/dist` without requiring the daemon;
@@ -80,8 +66,22 @@ The repository SHALL provide `task test:frontend` for deterministic shell intera
 
 #### Scenario: Full repository verification
 - **WHEN** `task verify` runs after installing documented prerequisites
-- **THEN** it executes existing backend/contract checks plus frontend validation, production build, and interaction tests and fails if any fails
+- **THEN** it executes the gates, codegen + drift check, lint, every module's tests (zh, shards, daemon, agent-jk), both conformance runs, the CLI tests, UI validation, production build, and interaction tests and fails if any fails
 
 #### Scenario: Generated client stays contract-derived
 - **WHEN** `task codegen` runs twice with the frontend scaffold present and the local contract unchanged
 - **THEN** it generates the frontend schema only from `contracts/openapi.yaml` and the second run produces no generated-file changes
+
+### Requirement: One-tree buildable workspace
+
+The repository SHALL provide a `go.work` workspace (Go 1.26+ toolchain) linking the `zh/`, `shards/*`, `daemon/` and `agent-jk/` modules (and the vendored `third_party/go-ladybug` once `task setup:alaya` has run), and `go build ./...` SHALL succeed from every module directory with no donor module present
+
+#### Scenario: Clean checkout builds
+
+- **WHEN** a clean checkout is opened, `task setup:alaya` has vendored the driver, and `go build ./...` runs from `zh/`, each `shards/*`, `daemon/` and `agent-jk/`
+- **THEN** every build succeeds; `zh/` resolves only stdlib
+
+#### Scenario: Every module is a workspace member, and no donor is
+
+- **WHEN** the workspace is inspected
+- **THEN** `go.work` lists each of them as a `use` directive, no nonexistent module directories, and no `backend/`

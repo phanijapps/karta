@@ -35,49 +35,10 @@ The repository root SHALL provide an `AGENTS.md` that states the four global rul
 - **WHEN** the constitution is consulted about agent steps, delegations, tool calls, hook decisions, or compaction events
 - **THEN** it requires each to emit an event to the internal eventbus
 
-### Requirement: Backend constitution file
-
-The repository SHALL provide `backend/AGENTS.md` stating, in addition to the root rules: only `internal/engine/eino/` may import `github.com/cloudwego/eino`; compaction logic lives in `internal/compaction/` implementing the domain Compactor interface; and unit tests are table-driven with in-memory SQLite and fake LLM/engine stubs, never live APIs.
-
-#### Scenario: Agent works inside backend/
-
-- **WHEN** a coding agent's task touches files under `backend/`
-- **THEN** `backend/AGENTS.md` is loaded and its scope rules apply in addition to the root constitution
-
-#### Scenario: Engine import outside the adapter package
-
-- **WHEN** a proposed backend change imports `github.com/cloudwego/eino` from any package other than `internal/engine/eino/`
-- **THEN** the backend constitution identifies it as a violation of the engine isolation rule
-
-#### Scenario: Compaction logic inside an engine adapter
-
-- **WHEN** a proposed backend change hardcodes compaction logic inside an engine adapter instead of `internal/compaction/`
-- **THEN** the backend constitution identifies it as a violation of the compaction placement rule
-
-#### Scenario: Unit test hits a live API
-
-- **WHEN** a proposed backend unit test calls a live LLM or engine API
-- **THEN** the backend constitution's testing rule identifies it as a violation
-
-### Requirement: Backend dependency graph rule
-
-The backend constitution SHALL state the downward dependency graph that backend packages MUST follow: `domain` → `config`/`registry`/`eventbus` → `compaction`/`hooks`/`memory`/`tools`/`wards` → `engine/*` → `server` & `channels`.
-
-#### Scenario: Placing a new backend package
-
-- **WHEN** a new backend package is designed
-- **THEN** the constitution's dependency graph determines which packages it may import
-
-#### Scenario: Dependency direction violated
-
-- **WHEN** a proposed change makes an earlier-layer package import a later-layer package (for example `domain` importing `engine`)
-- **THEN** the backend constitution identifies it as a violation
-
 ### Requirement: Frontend constitution file
 
-The repository SHALL provide `agent-jk/ui/AGENTS.md` (the product's UI —
-`frontend/` retired into the product in 09; there is no top-level
-`frontend/`) stating: Svelte 5 runes only (no legacy `$:` or `export let`
+The repository SHALL provide `agent-jk/ui/AGENTS.md` (the product's UI;
+there is no top-level UI directory) stating: Svelte 5 runes only (no legacy `$:` or `export let`
 syntax); FSD import direction `app` → `features` → `entities` → `shared`
 with no cross-feature imports; and API access only through the generated
 client.

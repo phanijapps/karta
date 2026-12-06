@@ -69,7 +69,7 @@ The `zbot-reviewer` agent SHALL be read-only and SHALL check diffs against the c
 
 #### Scenario: Boundary-violating diff is reviewed
 
-- **WHEN** `zbot-reviewer` reviews a diff that adds an eino import outside `internal/engine/eino/`
+- **WHEN** `zbot-reviewer` reviews a diff that adds an eino import outside `shards/engine/eino/`
 - **THEN** the review reports it as a constitution violation
 
 #### Scenario: Reviewer cannot modify the repository
