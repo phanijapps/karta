@@ -49,14 +49,18 @@ routes are absent (404), nothing else changes. This is the
 any-combination guarantee proven at the binary level, and it is honest
 about scope: a wards-less headless daemon is a complete, runnable
 product for a user who has no wards. The ward-deletion coordinator stays
-wired (dormant: its route is not mounted).
+wired (dormant: its route is not mounted). *Amended 2026-12-05 (reviewer
+P2):* the donor ran `warddelete.Coordinator.Recover` at startup to resume
+a deletion staged before a crash; that needs the vault root, which this
+daemon does not have — a staged deletion left by a vaulted daemon sharing
+the home stays staged until 08 binds the vault and runs `Recover`.
 
 ### Decision — the allowlist promise is kept, measurably
 
 05 recorded 10 engine names and 04 recorded 4 memory names as "harness
 entry points the rebuilt root will call". This root calls them. AC3
 requires the workspace-measured `deadcode` over the rebuilt tree to drop
-to the **3 `.Def` dispatch names** (deadcode cannot see `domain.Tool`
+to the **3 names deadcode cannot see through** (`NewWardGuard`, which only a product with a vault wires, and the two `.Def` dispatch names) (deadcode cannot see `domain.Tool`
 interface dispatch), and the allowlist in `scripts/hygiene-gates.sh` to
 shrink to exactly those. A promise the next change keeps — now kept.
 

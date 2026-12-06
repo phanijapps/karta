@@ -75,7 +75,7 @@ func scenarioWardsUnwired(ctx context.Context, d *Driver) error {
 	// not only by a missing route).
 	fakeHome := filepath.Dir(home)
 	if _, err := os.Stat(filepath.Join(fakeHome, "Documents", "wards")); !os.IsNotExist(err) {
-		return fmt.Errorf("a wards-less daemon must not create a vault directory (Documents/wards exists or is unreadable: %v)", err)
+		return fmt.Errorf("a wards-less daemon must not create a vault directory (Documents/wards exists or is unreadable: %w)", err)
 	}
 	// Storage rule 1: credential VALUES never in files. Scan the home.
 	if leak := firstCredentialLikeLine(home); leak != "" {

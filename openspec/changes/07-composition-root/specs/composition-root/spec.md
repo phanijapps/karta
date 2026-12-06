@@ -53,7 +53,7 @@ three `.Def` methods that satisfy `domain.Tool` by delegation — and
 - **WHEN** `deadcode -test` is run from the workspace root over
   `zbot/zh/... zbot/shard/... zbot/daemon/... ./backend/zh/cmd/zhd/`
 - **THEN** the rebuilt tree's unreachable names are exactly
-  `readFileTool.Def`, `memoryGuard.Def`, `wardGuard.Def`, and the
+  `NewWardGuard`, `readFileTool.Def`, `wardGuard.Def`, and the
   allowlist matches
 
 ### Requirement: A daemon without wards boots and serves

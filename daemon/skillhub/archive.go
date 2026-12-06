@@ -9,7 +9,6 @@ package skillhub
 import (
 	"archive/zip"
 	"bytes"
-	"context"
 	"crypto/sha256"
 	"fmt"
 	"io"
@@ -398,9 +397,4 @@ func sortStrings(ss []string) {
 			ss[j], ss[j-1] = ss[j-1], ss[j]
 		}
 	}
-}
-
-// ContextDeadline aliases the fetch deadline for callers.
-func ContextDeadline(ctx context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(ctx, FetchDeadline)
 }

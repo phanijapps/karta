@@ -1,12 +1,12 @@
 package main
 
-// The quick-chat tool plane (operator direction, ward-v2 addendum):
-// the lean exchange offers the WARD plane — ward_use/ward_create/
-// read/write/ward_list/shell — plus the live MCP
-// retrieval tools. The builtins (clock, echo) and the alaya tools
-// are OFF this surface: memory still rides the ## Context section,
-// not tools. One sticky host serves the default session; entering a
-// ward composes the ## Active Ward section after the persona.
+// The quick-chat tool plane (operator direction, 07): the lean exchange
+// offers the live MCP tools with shared-memory writes guarded — the
+// builtins (clock, echo) and the alaya tools are OFF this surface (memory
+// rides the ## Context section, not tools). The donor also offered the
+// WARD plane here (a sticky host, ward tools, ward events, the active-
+// ward section); wards are a product concern and this daemon binds no
+// vault, so there is no host to wire (08 adds it).
 
 import (
 	"zbot/shard/tools/mcp"

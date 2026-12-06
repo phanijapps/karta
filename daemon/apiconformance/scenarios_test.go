@@ -115,6 +115,9 @@ func TestManifestCoverage(t *testing.T) {
 	}
 	have := map[string]bool{}
 	for _, s := range Scenarios {
+		if s.DaemonOnly {
+			continue // a daemon-configuration scenario has no client half in the manifest
+		}
 		if s.ID == "" {
 			t.Fatalf("a scenario has no id")
 		}

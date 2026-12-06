@@ -7,7 +7,7 @@ package main
 //
 // Adoption is incremental by design. Registry, memory and engine are mounted here; the
 // hand-written wiring in main.go for everything else is strangled one piece
-// at a time as each gets its jacket under internal/pieces. See
+// at a time as each gets its jacket under their shard. See
 // openspec/changes/add-composition-runtime.
 
 import (

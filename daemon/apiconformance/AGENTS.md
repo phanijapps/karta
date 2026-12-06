@@ -13,7 +13,7 @@ started in a throwaway home, driven through the generated client
 (`daemon/apiclient` + its `sse` decoder) by one scenario per id in
 `contracts/conformance-scenarios.json`. Test infrastructure, like
 `shards/engine/seams/contracttest` — but its fixture and driver are NON-test
-files, so `cmd/zbot`'s tests run the same scenarios through the same
+files, so the CLI's tests (the donor's, until 08) run the same scenarios through the same
 transport (`RunAll`).
 
 - Boundaries: it NEVER imports `daemon/server` or the config package — a
@@ -29,7 +29,7 @@ transport (`RunAll`).
   `server.address` + `wards.vault_root`; a fake `HOME` seeded with a copy
   of the operator's `~/.lbdb` (the embedded core's official `fts`
   extension — `task setup:alaya`; skipped with a message when absent),
-  `ZBOT_HOME` and `XDG_CACHE_HOME` temp; cwd = `backend/` (the vendored
+  `ZBOT_HOME` and `XDG_CACHE_HOME` temp; cwd = `daemon/` (07) (the vendored
   preload walks relative to it); `/healthz` ≈0.7 s; stop = cancel streams
   → SIGTERM → wait → SIGKILL (exit 1 accepted only with a stream open).
 - Entrypoints: `StartDaemon(ctx, tb)` / `Daemon.Stop(ctx)`, the exported
@@ -40,7 +40,7 @@ transport (`RunAll`).
   elsewhere never hold the literals — rule 5.5a′),
   `NewDriver(d)` (`Client` typed, `Raw` for streams, `Stream` with the
   status/content-type check before decoding), `Scenarios` + `RunAll`,
-  `BackendDir()`. `scenarios_test.go` holds the fixture test, the
+  `DaemonDir()`. `scenarios_test.go` holds the fixture test, the
   scenario run and the manifest coverage test (the Go half of two-sided
   coverage; the frontend's half is
   `frontend/tests/unit/conformance-coverage.test.ts`).

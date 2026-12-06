@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"strings"
 	"sync"
 	"time"
 
@@ -271,19 +270,4 @@ func (s *Scheduler) emit(name, text string) {
 func matches(schedule cron.Schedule, t time.Time) bool {
 	next := schedule.Next(t.Add(-time.Second))
 	return next.Equal(t)
-}
-
-// Describe renders a short human cadence hint for the UI.
-func Describe(expr string) string {
-	switch strings.TrimSpace(expr) {
-	case "@hourly":
-		return "Every hour"
-	case "@daily", "0 0 * * *":
-		return "Every day at midnight"
-	case "@weekly":
-		return "Every week"
-	case "@monthly":
-		return "Every month"
-	}
-	return expr
 }

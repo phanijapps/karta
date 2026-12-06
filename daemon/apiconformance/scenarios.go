@@ -27,6 +27,11 @@ type Scenario struct {
 	// NeedsNoVault: the inverse — the scenario proves the wards-less
 	// configuration itself; skipped on a daemon that has a vault.
 	NeedsNoVault bool
+	// DaemonOnly: a scenario about the DAEMON's configuration, not a
+	// client behaviour — it has no entry in contracts/conformance-
+	// scenarios.json (which is per-client coverage: cli, web) and
+	// TestManifestCoverage excludes it. wards.unwired is the first.
+	DaemonOnly bool
 }
 
 // Scenarios holds one entry per id in contracts/conformance-scenarios.json
@@ -40,7 +45,7 @@ var Scenarios = []Scenario{
 	{ID: "knowledge.entities", Run: scenarioKnowledgeEntities},
 	{ID: "knowledge.relationship", Run: scenarioKnowledgeRelationship},
 	{ID: "wards.list", Run: scenarioWardsList, NeedsVault: true},
-	{ID: "wards.unwired", Run: scenarioWardsUnwired, NeedsNoVault: true},
+	{ID: "wards.unwired", Run: scenarioWardsUnwired, NeedsNoVault: true, DaemonOnly: true},
 	{ID: "sessions.list", Run: scenarioSessionsList},
 	{ID: "sessions.create", Run: scenarioSessionsCreate},
 	{ID: "sessions.get", Run: scenarioSessionsGet},

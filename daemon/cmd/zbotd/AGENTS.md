@@ -113,7 +113,7 @@ still fires; the ward orchestrator model still applies).
 
 ## Intentionally thin (test-floor exemption)
 
-This main is wiring only and carries no tests BY DESIGN (go-rules.md
+This main is wiring only and carries tests for its own helpers (07 copied the donor's five) (go-rules.md
 4.1): every behavior it composes lives in and is tested under
 the shards + daemon. If logic ever grows here (argument parsing beyond flags,
 startup heuristics), move it to an internal package and test it there.

@@ -23,7 +23,7 @@ export CGO_ENABLED=1 GOWORK=off PATH="$HOME/go/bin:$PATH"
 ( cd daemon && out="$(go list -deps -test ./... 2>&1)" && [ -n "$out" ] && ! printf '%s\n%s\n' "$out" | grep '^zbot/' | grep -vE '^zbot/(zh|shard|daemon)(/|\.|_test|\[|$)' ) && \
 mains="$(for m in zh shards/tools shards/memory shards/engine daemon; do (cd "$m" && out="$(CGO_ENABLED=1 GOWORK=off go list -f '{{.Name}}: {{.ImportPath}}' ./... 2>&1)" && printf '%s\n' "$out" || echo "LIST-FAILED: $m"); done)" && ! printf '%s\n' "$mains" | grep -q '^LIST-FAILED' && [ "$(printf '%s\n' "$mains" | grep '^main:')" = "main: zbot/daemon/cmd/zbotd" ] && \
 ( cd daemon && ZBOT_CONFORMANCE=1 go test -race -count=1 ./apiconformance/ >/dev/null ) && \
-[ "$(GOWORK= go run golang.org/x/tools/cmd/deadcode@latest -test zbot/zh/... zbot/shard/... zbot/daemon/... ./backend/zh/cmd/zhd/ 2>/dev/null | grep -E '^(zh|shards)/[^ ]*\.go:[0-9]+:[0-9]+: unreachable (func|method)' | sed 's|.*unreachable func: ||' | sort | tr '\n' ' ')" = "NewWardGuard readFileTool.Def wardGuard.Def " ] && \
+[ "$(GOWORK= go run golang.org/x/tools/cmd/deadcode@latest -test zbot/zh/... zbot/shard/... zbot/daemon/... ./backend/zh/cmd/zhd/ 2>/dev/null | grep -E '^(zh|shards|daemon)/[^ ]*\.go:[0-9]+:[0-9]+: unreachable (func|method)' | sed 's|.*unreachable func: ||' | sort | tr '\n' ' ')" = "NewWardGuard readFileTool.Def wardGuard.Def " ] && \
 ! grep -qE 'BindRoutingModel|RestoreCatalog|SetExtensionDir|Distiller\.Run|KnownMCP|NewMemoryGuard' scripts/hygiene-gates.sh && \
 ( cd daemon && ZBOT_CONFORMANCE=1 go test -count=1 -v -run 'TestScenarios/wards\.unwired' ./apiconformance/ 2>&1 | grep -qE -- '--- PASS: TestScenarios/wards\.unwired' ) && \
 ( task codegen >/dev/null 2>&1 && git diff --quiet -- daemon/apiclient backend/zh/apiclient ) && \

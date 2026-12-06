@@ -50,9 +50,10 @@ newtree_gofiles() { gofiles "${@}"; } # kept for the over_budget loop's clarity
 dead_raw=$(go run golang.org/x/tools/cmd/deadcode@latest -test ./... 2>/dev/null \
   | grep -E '^[a-z].*\.go:[0-9]+:[0-9]+: unreachable (func|method)' || true)
 # The rebuilt tree, measured from the WORKSPACE root so every caller in
-# every module is reachable (the daemon is a ROOT: what it calls in zh/shards
-# is reachable; its own names are outside the ^zh/^shards filter — daemon
-# deadcode becomes meaningful with 07's main) (inside one module, zh alone reports 72 false
+# every module is reachable. Since 07 the daemon has a main, so its own
+# names are measured too (^zh|^shards|^daemon); 07 deleted the four that
+# were dead (two test helpers only the donor's CLI tests used, two dead in
+# the donor as well) (inside one module, zh alone reports 72 false
 # hits — all called by shards or the composition root).
 # The rebuilt tree ONLY (the zhd root is a caller, not a subject: filter
 # the output to ^zh/ and ^shards/ or the donor's own dead code leaks in).
@@ -64,7 +65,7 @@ dead_raw=$(go run golang.org/x/tools/cmd/deadcode@latest -test ./... 2>/dev/null
 # (agent-jk, 08). A name here is a promise the next change keeps.
 newtree_allow='shards/engine/eino/contextbudget\.go:[0-9]+:[0-9]+: unreachable func: readFileTool\.Def$|shards/engine/modelrouting/localpolicy\.go:[0-9]+:[0-9]+: unreachable func: (wardGuard\.Def|NewWardGuard)$' 
 dead_newtree=$(cd "$REPO_ROOT" && CGO_ENABLED=1 go run golang.org/x/tools/cmd/deadcode@latest -test zbot/zh/... zbot/shard/... zbot/daemon/... ./backend/zh/cmd/zhd/ 2>/dev/null \
-  | grep -E '^(zh|shards)/[^ ]*\.go:[0-9]+:[0-9]+: unreachable (func|method)' \
+  | grep -E '^(zh|shards|daemon)/[^ ]*\.go:[0-9]+:[0-9]+: unreachable (func|method)' \
   | grep -vE "$newtree_allow" || true)
 dead_raw="$(printf '%s\n%s\n' "$dead_raw" "$dead_newtree")"
 dead_total=$(printf '%s\n' "$dead_raw" | grep -c . || true)
