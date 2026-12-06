@@ -1,89 +1,163 @@
-// Command lbug-setup warms the LadybugDB extension cache (INSTALL) and
-// copies the engine extension libraries into third_party/ladybug-ext so
-// the daemon never downloads at runtime (local-first). Run via
-// `task setup:alaya`.
+// Command lbug-setup vendors the LadybugDB extension libraries (fts, vector)
+// into third_party/ladybug-ext and warms the engine's own extension cache
+// (~/.lbdb/extension), so the daemon never downloads at runtime
+// (local-first). Run via `task setup:alaya`, after the driver and its
+// engine library are in place (the task does those first).
 //
-// It VERIFIES what it vendored. The engine loads official extensions from
-// ~/.lbdb/extension/<ENGINE-VERSION>/<os>_<arch>/<name>/ and refuses any
-// other version ("not installed"). A stale cache from an older library —
-// the engine moved 0.22.0 → 0.22.3 and the cache did not follow — used to
-// be vendored silently, producing a daemon that could not open memory. The
-// tool now reads the engine's version (CALL db_version()) and vendors only
-// the extensions from the matching directory, failing loudly otherwise.
+// How the engine finds extensions (learned the hard way, twice):
+//
+//   - At runtime the engine LOADs an official extension only from its own
+//     cache, ~/.lbdb/extension/<dir-version>/<os>_<arch>/<name>/, and refuses
+//     one that is not there; the vendored copy is dlopened by the memory
+//     shard for symbol resolution only. So the vendored files must be the
+//     very bytes the engine installed.
+//   - <dir-version> is the ENGINE's notion, not `CALL db_version()`: engine
+//     0.22.3 installs under 0.22.0/. Keying the copy on db_version vendored
+//     nothing (10's fresh-clone test caught it).
+//
+// So this tool does not guess the directory. It asks the engine: it runs
+// INSTALL + LOAD once under a scratch $HOME (the engine resolves ~/.lbdb
+// from $HOME at open time), where the only directory that can exist is the
+// engine's own, and copies from there. It then warms the real cache and
+// verifies the real cache's files are byte-identical to what it vendored —
+// a mismatch fails, because the runtime would dlopen one binary while the
+// engine loads another.
 package main
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	lbug "github.com/LadybugDB/go-ladybug"
 )
+
+// extensions are the official extensions the memory shard loads, in the
+// order its driver loads them (fts: Okapi BM25 keyword lane; vector: the
+// native vector index).
+var extensions = []string{"fts", "vector"}
 
 func main() {
 	outDir := "third_party/ladybug-ext"
 	if len(os.Args) > 1 {
 		outDir = os.Args[1]
 	}
-	scratch, err := os.MkdirTemp("", "lbug-setup-*")
+	realHome, err := os.UserHomeDir()
+	if err != nil {
+		fatal(fmt.Errorf("home directory: %w", err))
+	}
+	scratchHome, err := os.MkdirTemp("", "lbug-setup-home-*")
 	if err != nil {
 		fatal(err)
+	}
+	defer func() { _ = os.RemoveAll(scratchHome) }()
+
+	// 1. Discovery under a scratch HOME: the engine installs into the one
+	//    directory it believes in, and LOAD proves each one is loadable.
+	_ = os.Setenv("HOME", scratchHome)
+	engineVersion, files, err := installAndCollect(scratchHome)
+	if err != nil {
+		fatal(err)
+	}
+	if len(files) != len(extensions) {
+		fatal(fmt.Errorf("engine %s installed %d extension files under the scratch home (%s), expected %d: %v",
+			engineVersion, len(files), scratchHome, len(extensions), files))
+	}
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		fatal(err)
+	}
+	vendored := map[string]string{}
+	for _, src := range files {
+		dst := filepath.Join(outDir, filepath.Base(src))
+		if err := copyFile(src, dst); err != nil {
+			fatal(err)
+		}
+		vendored[filepath.Base(src)] = dst
+		fmt.Printf("vendored %s (engine %s)\n", dst, engineVersion)
+	}
+
+	// 2. Warm the real cache — the runtime engine loads from here.
+	_ = os.Setenv("HOME", realHome)
+	_, realFiles, err := installAndCollect(realHome)
+	if err != nil {
+		fatal(err)
+	}
+	// 3. Verify: every vendored file has a byte-identical twin in the real
+	//    cache. Same version, different bytes, would be two binaries in one
+	//    process.
+	real := map[string]string{}
+	for _, f := range realFiles {
+		real[filepath.Base(f)] = f
+	}
+	for name, v := range vendored {
+		r, ok := real[name]
+		if !ok {
+			fatal(fmt.Errorf("the real cache %s has no %s after INSTALL — the runtime could not load it", cacheRoot(realHome), name))
+		}
+		if err := sameBytes(v, r); err != nil {
+			fatal(err)
+		}
+	}
+	fmt.Printf("ok: %s warmed, %s vendored (%d files)\n", cacheRoot(realHome), outDir, len(vendored))
+}
+
+// installAndCollect opens a scratch database under the current $HOME,
+// INSTALLs and LOADs every extension, and returns the engine's version and
+// the extension files it installed under that home — which must all sit in
+// ONE version directory (the engine's).
+func installAndCollect(home string) (string, []string, error) {
+	scratch, err := os.MkdirTemp("", "lbug-setup-*")
+	if err != nil {
+		return "", nil, err
 	}
 	defer func() { _ = os.RemoveAll(scratch) }()
 	db, err := lbug.OpenDatabase(filepath.Join(scratch, "db"), lbug.DefaultSystemConfig())
 	if err != nil {
-		fatal(err)
+		return "", nil, fmt.Errorf("open scratch database: %w", err)
 	}
+	defer db.Close()
 	conn, err := lbug.OpenConnection(db)
 	if err != nil {
-		fatal(err)
+		return "", nil, fmt.Errorf("connect: %w", err)
 	}
-	// The engine's own version decides which extension directory it will
-	// load from. Read it rather than assume it matches the vendored library.
+	defer conn.Close()
 	version, err := engineVersion(conn)
 	if err != nil {
-		fatal(err)
+		return "", nil, err
 	}
-	for _, ext := range []string{"fts", "vector"} {
+	for _, ext := range extensions {
 		if res, err := conn.Query("INSTALL " + ext); err != nil {
-			fatal(fmt.Errorf("install %s: %w", ext, err))
+			return "", nil, fmt.Errorf("engine %s: install %s: %w", version, ext, err)
+		} else {
+			res.Close()
+		}
+		if res, err := conn.Query("LOAD " + ext); err != nil {
+			return "", nil, fmt.Errorf("engine %s: load %s: %w", version, ext, err)
 		} else {
 			res.Close()
 		}
 	}
-	conn.Close()
-	db.Close()
-
-	home, _ := os.UserHomeDir()
-	// ONLY the directory matching the engine's version. An older cache
-	// beside it is reported and ignored, never vendored.
-	extRoot := filepath.Join(home, ".lbdb", "extension")
-	matches, _ := filepath.Glob(filepath.Join(extRoot, version, "*", "*", "lib*.lbug_extension"))
-	if len(matches) == 0 {
+	matches, _ := filepath.Glob(filepath.Join(cacheRoot(home), "*", "*", "*", "lib*.lbug_extension"))
+	byDir := map[string]bool{}
+	for _, m := range matches {
+		byDir[filepath.Base(filepath.Dir(filepath.Dir(filepath.Dir(m))))] = true // <dir-version>
+	}
+	switch len(byDir) {
+	case 0:
 		var have []string
-		if ents, err := os.ReadDir(extRoot); err == nil {
+		if ents, err := os.ReadDir(cacheRoot(home)); err == nil {
 			for _, e := range ents {
 				have = append(have, e.Name())
 			}
 		}
-		fatal(fmt.Errorf("engine %s installed no extensions under %s/%s (cache holds: %v) — INSTALL did not download; check the extension repository is reachable, or remove the stale cache and rerun", version, extRoot, version, have))
+		return "", nil, fmt.Errorf("engine %s installed no extensions under %s (cache holds: %v) — INSTALL did not download; check the extension repository is reachable", version, cacheRoot(home), have)
+	case 1:
+		return version, matches, nil
 	}
-	for _, m := range matches {
-		base := filepath.Base(m)
-		dst := filepath.Join(outDir, base)
-		if err := copyFile(m, dst); err != nil {
-			fatal(err)
-		}
-		fmt.Printf("vendored %s (%s)\n", dst, version)
-	}
-	if ents, err := os.ReadDir(extRoot); err == nil {
-		for _, e := range ents {
-			if e.Name() != version {
-				fmt.Printf("note: stale extension cache %s/%s is not used by engine %s\n", extRoot, e.Name(), version)
-			}
-		}
-	}
+	return "", nil, fmt.Errorf("engine %s left extensions in more than one version directory under %s (%v) — refusing to guess", version, cacheRoot(home), keys(byDir))
 }
 
 // engineVersion returns the engine's own version via CALL db_version().
@@ -113,6 +187,44 @@ func engineVersion(conn *lbug.Connection) (string, error) {
 	return "", fmt.Errorf("read engine version: non-string result %v", vals)
 }
 
+func cacheRoot(home string) string { return filepath.Join(home, ".lbdb", "extension") }
+
+func keys(m map[string]bool) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
+}
+
+func sameBytes(a, b string) error {
+	ha, err := fileHash(a)
+	if err != nil {
+		return err
+	}
+	hb, err := fileHash(b)
+	if err != nil {
+		return err
+	}
+	if ha != hb {
+		return fmt.Errorf("vendored %s (%s) and the engine cache's %s (%s) differ — refusing: the runtime would dlopen one binary while the engine loads another", a, ha, b, hb)
+	}
+	return nil
+}
+
+func fileHash(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = f.Close() }()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x", h.Sum(nil))[:12], nil
+}
+
 func copyFile(src, dst string) error {
 	in, err := os.Open(src)
 	if err != nil {
@@ -129,6 +241,6 @@ func copyFile(src, dst string) error {
 }
 
 func fatal(err error) {
-	fmt.Fprintln(os.Stderr, "lbug-setup:", err)
+	fmt.Fprintln(os.Stderr, "lbug-setup:", strings.TrimSpace(err.Error()))
 	os.Exit(1)
 }

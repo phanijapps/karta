@@ -161,13 +161,37 @@ tasks:
       - scripts/hygiene-gates.sh
 
   setup:alaya:
-    desc: Vendor LadybugDB extensions + fetch the embedding model once (per machine and home; the daemon never downloads at runtime) — the ONLY prerequisite for a fresh clone (every go.mod replaces the vendored driver under third_party/).
+    desc: Vendor the LadybugDB driver + engine + extensions and fetch the embedding model — once per machine and home; the daemon never downloads at runtime. Needs the network (one GitHub fetch, one release download, the model). The ONLY prerequisite for a fresh clone
     cmds:
+      - |
+        # 1. The driver: a shallow checkout of the upstream commit the three
+        #    go.mod replaces point at (module identity v0.17.0; this commit
+        #    carries the cgo pkg-config openssl line). Pinned 2026-12-06 (10)
+        #    at the commit the suites were measured on. Gitignored.
+        if [ ! -d third_party/go-ladybug/.git ]; then
+          rm -rf third_party/go-ladybug && mkdir -p third_party/go-ladybug
+          git -C third_party/go-ladybug init -q
+          git -C third_party/go-ladybug remote add origin https://github.com/LadybugDB/go-ladybug
+          git -C third_party/go-ladybug fetch -q --depth 1 origin 42bbf464c74c59088f59691dbd9f204015be3463
+          git -C third_party/go-ladybug checkout -q FETCH_HEAD
+        fi
+      - |
+        # 2. The engine library the driver's cgo links (lib/). Pinned to the
+        #    release the extensions were vendored from, as a shared library (the
+        #    form the suites were measured on); "latest" would let a new
+        #    engine drift from the driver and the vendored extensions.
+        if [ -z "$(ls third_party/go-ladybug/lib 2>/dev/null)" ]; then
+          (cd third_party/go-ladybug && LBUG_VERSION=0.22.3 LBUG_LIB_KIND=shared sh download_lbug.sh)
+        fi
+      # 3. The extensions the runtime loads (fts, vector) — the tool runs the
+      #    engine, INSTALLs both and copies the version-matching libraries.
       - cd shards/memory && {{.CGO}} GOWORK=off go run ./tools/lbug-setup ../../third_party/ladybug-ext
       - |
-        # The embedding model, once, under the daemon's home — the same code
-        # path as `zbot daemon setup` (memory-recall-embeddings D-MR3).
-        cd agent-jk && {{.CGO}} GOWORK=off go run ./cmd/zbot daemon setup
+        # 4. The embedding model, once, under the daemon's home (ZBOT_HOME or
+        #    ~/.zbot) — the daemon recipe's own --setup path, run from source:
+        #    `zbot daemon setup` spawns a BUILT daemon with --setup, and a
+        #    fresh clone has no binary yet (memory-recall-embeddings D-MR3).
+        cd agent-jk && {{.CGO}} GOWORK=off go run . --setup
 
   codegen:
     desc: Validate the API contract and regenerate clients (always runs validation)

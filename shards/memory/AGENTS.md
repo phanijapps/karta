@@ -20,8 +20,11 @@ domain default; `tools/core` is not imported (the tool contract lives in
 `zh/domain`).
 
 **LadybugDB is third-party to the shard**, never to `zh`: the module
-carries `replace github.com/LadybugDB/go-ladybug => ../../third_party/go-ladybug` (the vendored copy with bundled headers — the
-module-cache release expects a system `lbug.h`).
+carries `replace github.com/LadybugDB/go-ladybug => ../../third_party/go-ladybug` — a shallow
+checkout of upstream commit `42bbf46` (the module identity is v0.17.0; the
+commit adds the cgo `pkg-config: openssl` line) with the engine library its
+`download_lbug.sh` fetches into `lib/`. `task setup:alaya` makes both,
+pinned (gitignored, once per machine).
 
 Imports: `zbot/zh/{domain,compose,textutil,typeref,eventbus}` (the last
 in tests), the vendored driver, fastembed/onnxruntime. The shard's
