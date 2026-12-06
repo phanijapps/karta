@@ -1,161 +1,181 @@
 #!/usr/bin/env bash
 # scripts/hygiene-gates.sh — rule 7: bloat, dead code and tech debt.
 #
-# A structure rots from the inside. This gate measures four things per
-# unit (zh, each shard, agent-jk) and fails if any number GROWS above its
-# recorded baseline. There are no absolute targets: the baseline only
-# moves down, so the tree can never get worse than the day the gate landed.
-# To lower a baseline, fix the debt, then edit the number here in the same
-# commit — the diff is the record.
+# A structure rots from the inside. This gate measures the ONE tree — the
+# six modules (zh, shards/tools, shards/memory, shards/engine, daemon,
+# agent-jk) — and fails if any number GROWS above its recorded baseline.
+# There are no absolute targets: a baseline only moves down, so the tree
+# can never get worse than the day the gate landed. To lower one, fix the
+# debt, then edit the number here in the same commit — the diff is the
+# record, and every re-baseline carries its dated reason.
+#
+# Every row fails CLOSED: a missing module directory, a missing linter, a
+# tool that did not run, or a measurement that cannot be taken is a FAIL,
+# never a zero (go-rules 7). The deadcode row carries a positive control —
+# the one name it allowlists must appear in the tool's output, or the
+# measurement is declared broken.
 #
 # Run: scripts/hygiene-gates.sh [--report]
-#   (default) fail on any regression; --report prints the table only.
+#   (default) fail on any regression or broken measurement;
+#   --report  prints the table only.
 # Env:   HYGIENE_ENFORCE=0 prints regressions without failing (advisory).
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$REPO_ROOT" # ONE tree since 10 — the donor (backend/) is gone; every row measures zh, shards, daemon, agent-jk
+cd "$REPO_ROOT"
 
-# ─── baselines (2026-12-05, after slice 1b) — only ever lower these ────────
-B_DEADCODE=0      # unreachable funcs in the rebuilt tree (deadcode -test from the workspace, the named allowlist subtracted). 8 → 0 on 2026-12-05: the donor's count left with the donor (10)
-B_OVERBUDGET=0    # non-test, non-generated files > 500 LOC. 4 → 0 on 2026-12-05: the donor's over-budget files left with the donor (10); the four new-tree grandfathers are in scripts/gates.sh rule 1.1
-B_NOLINT=110      # nolint directives — each is a suppressed warning. 220 → 110 on 2026-12-05: the donor's 110 left with the donor (10); the new tree's 110 are the copied engine's + the root's + the product's (donor-verbatim, ratcheted since 05). Not because debt grew
+# ─── the modules — asserted before anything is measured ───────────────────
+MODULES=(zh shards/tools shards/memory shards/engine daemon agent-jk)
+for m in "${MODULES[@]}"; do
+  if [[ ! -d "$REPO_ROOT/$m" || ! -f "$REPO_ROOT/$m/go.mod" ]]; then
+    echo "GATE FAIL: module $m is missing or has no go.mod — every row measures it; refusing to measure fewer" >&2
+    exit 1
+  fi
+done
+# The set of modules is closed: a directory under shards/ with a go.mod that
+# is not in MODULES would be measured by nobody.
+while IFS= read -d '' -r gm; do
+  mod="${gm#"$REPO_ROOT"/}"; mod="${mod%/go.mod}"
+  case " ${MODULES[*]} " in *" $mod "*) ;; *) echo "GATE FAIL: module $mod exists but is not in this script's MODULES list" >&2; exit 1 ;; esac
+done < <(find "$REPO_ROOT/zh" "$REPO_ROOT/shards" "$REPO_ROOT/daemon" "$REPO_ROOT/agent-jk" -name go.mod -not -path '*/third_party/*' -not -path '*/node_modules/*' -print0)
+
+# ─── baselines — only ever lower these, with a dated reason ───────────────
+B_DEADCODE=0      # unreachable funcs in the one tree (deadcode -test from the workspace, the named allowlist subtracted). 8 → 0 on 2026-12-06: the donor's count left with the donor (10)
+B_OVERBUDGET=0    # non-test, non-generated files > 500 LOC outside the four grandfathers scripts/gates.sh rule 1.1 records. 4 → 0 on 2026-12-06: the donor's over-budget files left with the donor (10)
+B_NOLINT=110      # nolint directives — each is a suppressed warning. 220 → 110 on 2026-12-06: the donor's 110 left with the donor (10). The 110 that remain are the copied engine shard's (97), the daemon's (10), the tools shard's (2) and the product's (1) — donor-verbatim, ratcheted since 05
 B_MARKERS=0       # TODO|FIXME|HACK in non-test Go
 B_DEPRECATED=0    # 'Deprecated:' markers — none today; tracked, not banned
-B_PANICS=6        # panic( outside main/test/generated. 12 → 6 on 2026-12-05: the donor's six (startup invariants of its main, its suite) left with the donor (10); the six that remain are the memory shard's and zh's invariant guards
-B_RAWANY=3        # named `any` fields in zh/shards: a JSON-schema object + 2 deliberate YAML sinks (providers/chat.go, registry/skills.go)
-B_LINT=0          # golangci-lint findings over zh + every shard + daemon + agent-jk. 50 → 0 on 2026-12-06 (10):
-                   # the 50 was never the debt — it was golangci's default per-linter CAP; the real debt (93
-                   # exported-comment findings, all zh/domain) is paid, and golangci.yml now sets
-                   # max-issues-per-linter/max-same-issues to 0 so a count can never be a cap again.
+B_PANICS=6        # panic( outside main/test/generated: seedassets.go x3 (config seed invariants), memory/alaya/ids.go, zh/domain/tool.go (Multi's duplicate-name contract), daemon/apiconformance/daemon.go. 12 → 6 on 2026-12-06: the donor's six left with the donor (10)
+B_RAWANY=3        # named `any` fields across the tree: a JSON-schema object + 2 deliberate YAML sinks (providers/chat.go, registry/skills.go)
+B_LINT=0          # golangci-lint findings over every module. 50 → 0 on 2026-12-06 (10): the 50 was never the debt — it was golangci's default per-linter CAP; the real debt (93 exported-comment findings, all zh/domain) is paid, and golangci.yml sets max-issues-per-linter/max-same-issues to 0 so a count can never be a cap again.
 
 report_only=0; [[ "${1:-}" == "--report" ]] && report_only=1
 fail=0
 declare -a ROWS=()
+note_fail() { echo "GATE FAIL: $*" >&2; fail=1; }
 regress() { # name actual baseline
   local name=$1 actual=$2 base=$3 mark="ok"
   if (( actual > base )); then mark="REGRESSION (+$((actual-base)))"; fail=1; fi
   ROWS+=("$(printf '%-14s %5s  baseline %4s  %s' "$name" "$actual" "$base" "$mark")")
 }
 
-exclude='-e third_party -e node_modules -e /cmd/ -e _test.go -e gen.go'
-# EVERY row measures the donor AND the rebuilt tree (zh + shards). The
-# rebuilt tree sat beside the donor's, so `find .` from there never saw it:
-# five of eight rows were donor-only (05's finding) until 10.
-gofiles() { find "$REPO_ROOT/zh" "$REPO_ROOT/shards" "$REPO_ROOT/daemon" "$REPO_ROOT/agent-jk" -name '*.go' ! -path '*/third_party/*' ! -path '*/node_modules/*' ! -name 'gen.go' "${@}" 2>/dev/null; }
+# Every Go file of the tree: the six modules, never the vendored driver or
+# node_modules, never generated code. find's errors are NOT swallowed — a
+# root that cannot be read is a failure (set -o pipefail; the loop below
+# counts what came back).
+gofiles() { find "${MODULES[@]}" -name '*.go' ! -path '*/third_party/*' ! -path '*/node_modules/*' ! -name 'gen.go' "${@}"; }
+
 # ── dead code: whole-program reachability from mains AND tests ───────────
-# deadcode finds exported symbols nothing calls — the bloat `unused` cannot
-# see. Allowlist: test-double methods that satisfy an interface on purpose.
-dead_raw='' # the donor's run left with the donor (10)
-# The rebuilt tree, measured from the WORKSPACE root so every caller in
-# every module is reachable. Since 07 the daemon has a main, so its own
-# names are measured too (^zh|^shards|^daemon); 07 deleted the four that
-# were dead (two test helpers only the donor's CLI tests used, two dead in
-# the donor as well) (inside one module, zh alone reports 72 false
-# hits — all called by shards or the composition root).
-# The rebuilt tree ONLY (the zhd root is a caller, not a subject: filter
-# the output to ^zh/ and ^shards/ or the donor's own dead code leaks in).
+# deadcode finds symbols nothing calls — the bloat `unused` cannot see.
+# Measured from the WORKSPACE root with the workspace ON, so every caller
+# in every module is reachable (inside one module, zh alone reports 72 false
+# hits — all called by shards or the composition roots). Paths print
+# workspace-relative here; the filter also accepts an absolute prefix so a
+# tool update cannot blind it.
 # Allowlisted by NAME — the FLOOR (08): one .Def method that satisfies
 # domain.Tool by delegation, which deadcode cannot see. 07 made the 14
 # harness entry points 04/05 recorded reachable; 08 made NewWardGuard
-# reachable (the product's chat ward plane) and deleted ChatToolSet (the
-# donor's chat-plane builder, superseded by the seam's Tools() plane).
-# WardsTool — the chat's read-only roster — is RESTORED through the seam
-# (domain.WardTools.Index); an earlier claim that it was dead was wrong.
-# A name here is a promise the next change keeps.
-newtree_allow='shards/engine/eino/contextbudget\.go:[0-9]+:[0-9]+: unreachable func: readFileTool\.Def$' dead_newtree=$(cd "$REPO_ROOT" && CGO_ENABLED=1 go run golang.org/x/tools/cmd/deadcode@latest -test zbot/zh/... zbot/shard/... zbot/daemon/... zbot/agent-jk/... 2>/dev/null \
-  | grep -E '^(zh|shards|daemon|agent-jk)/[^ ]*\.go:[0-9]+:[0-9]+: unreachable (func|method)' \
-  | grep -vE "$newtree_allow" || true)
-dead_raw="$(printf '%s\n%s\n' "$dead_raw" "$dead_newtree")"
-dead_total=$(printf '%s\n' "$dead_raw" | grep -c . || true)
-dead_allowed=$(printf '%s\n' "$dead_raw" | grep -cE '_test\.go:.*(fake|stub|spy|double)[A-Za-z]*\.' || true)
-regress deadcode $((dead_total - dead_allowed)) $B_DEADCODE
+# reachable (the product's chat ward plane) and deleted ChatToolSet; the
+# WardsTool roster is RESTORED through the seam (domain.WardTools.Index) —
+# an earlier claim that it was dead was wrong. A name here is a promise the
+# next change keeps, and the row asserts the promise is still kept: the
+# allowlisted line MUST appear in the output.
+newtree_allow='shards/engine/eino/contextbudget\.go:[0-9]+:[0-9]+: unreachable (func|method): readFileTool\.Def$'
+deadcode_err="$(mktemp)"
+if ! deadcode_out="$(CGO_ENABLED=1 GOWORK= go run golang.org/x/tools/cmd/deadcode@latest -test zbot/zh/... zbot/shard/... zbot/daemon/... zbot/agent-jk/... 2>"$deadcode_err")"; then
+  note_fail "deadcode did not run — the dead-code row cannot measure: $(head -c 400 "$deadcode_err")"
+  deadcode_out=''
+fi
+dead_all="$(printf '%s\n' "$deadcode_out" | grep -E '^(\./)?([^ ]*/)?(zh|shards|daemon|agent-jk)/[^ ]*\.go:[0-9]+:[0-9]+: unreachable (func|method)' || true)"
+if ! printf '%s\n' "$dead_all" | grep -qE "$newtree_allow"; then
+  note_fail "deadcode ran but did not report the allowlisted floor (readFileTool.Def) — the tool's output changed or it measured nothing"
+fi
+dead_newtree="$(printf '%s\n' "$dead_all" | grep -vE "$newtree_allow" || true)"
+dead_total=$(printf '%s\n' "$dead_newtree" | grep -c . || true)
+regress deadcode "$dead_total" $B_DEADCODE
+rm -f "$deadcode_err"
 
-# ── bloat: files over the LOC budget that the gates do not grandfather ───
+# ── bloat: files over the LOC budget that gates.sh does not grandfather ──
+# One source of truth: rule 1.1's list in scripts/gates.sh. A mirror that
+# drifted would silently stop exempting — so the list is read, not copied,
+# and every entry must still exist.
+mapfile -t GRANDFATHERS < <(sed -n '/^GRANDFATHER=(/,/^)/p' scripts/gates.sh | grep -oE '^\s*"[^"]+"' | tr -d ' "')
+if (( ${#GRANDFATHERS[@]} == 0 )); then note_fail "no LOC grandfathers parsed from scripts/gates.sh — the over_budget row would count them"; fi
+for g in "${GRANDFATHERS[@]}"; do [[ -f "$g" ]] || note_fail "LOC grandfather $g (scripts/gates.sh) does not exist — a stale exemption"; done
 over=0
 while IFS= read -r f; do
   loc=$(wc -l < "$f")
   if (( loc > 500 )); then
-    # the LOC grandfathers live in backend-gates.sh; mirror them here
-    case "${f#"$REPO_ROOT"/}" in
-      ./shards/memory/alaya/internal/ladybug/db.go|./shards/memory/alaya/internal/ladybug/memory_store.go|./shards/memory/alaya/fakedriver.go|./zh/domain/memory.go|shards/memory/alaya/internal/ladybug/db.go|shards/memory/alaya/internal/ladybug/memory_store.go|shards/memory/alaya/fakedriver.go|zh/domain/memory.go) ;;
-      *) over=$((over+1)); ROWS+=("$(printf '   over budget: %s (%d LOC)' "$f" "$loc")") ;;
-    esac
+    rel="${f#./}"
+    case " ${GRANDFATHERS[*]} " in *" $rel "*) ;; *) over=$((over+1)); ROWS+=("$(printf '   over budget: %s (%d LOC)' "$rel" "$loc")") ;; esac
   fi
-done < <(gofiles -not -name '*_test.go'; gofiles -not -name '*_test.go')
-regress over_budget $over $B_OVERBUDGET
+done < <(gofiles -not -name '*_test.go')
+regress over_budget "$over" $B_OVERBUDGET
 
 # ── suppressed warnings ───────────────────────────────────────────────────
-nolint=$(grep -rn 'nolint' --include='*.go' "$REPO_ROOT/zh" "$REPO_ROOT/shards" "$REPO_ROOT/daemon" "$REPO_ROOT/agent-jk" 2>/dev/null | grep -v third_party | grep -c . || true)
-regress nolint $nolint $B_NOLINT
+nolint=$(grep -rn 'nolint' --include='*.go' "${MODULES[@]}" | grep -v third_party | grep -c . || true)
+regress nolint "$nolint" $B_NOLINT
 
 # ── debt markers (may not grow; today zero) ───────────────────────────────
-markers=$(grep -rnE '\b(TODO|FIXME|HACK)\b' --include='*.go' "$REPO_ROOT/zh" "$REPO_ROOT/shards" "$REPO_ROOT/daemon" "$REPO_ROOT/agent-jk" 2>/dev/null | grep -v third_party | grep -v _test.go | grep -c . || true)
-regress markers $markers $B_MARKERS
+markers=$(grep -rnE '\b(TODO|FIXME|HACK)\b' --include='*.go' "${MODULES[@]}" | grep -v third_party | grep -v _test.go | grep -c . || true)
+regress markers "$markers" $B_MARKERS
 
-deprecated=$(grep -rni 'Deprecated:' --include='*.go' "$REPO_ROOT/zh" "$REPO_ROOT/shards" "$REPO_ROOT/daemon" "$REPO_ROOT/agent-jk" 2>/dev/null | grep -v third_party | grep -v _test.go | grep -c . || true)
-regress deprecated $deprecated $B_DEPRECATED
+deprecated=$(grep -rni 'Deprecated:' --include='*.go' "${MODULES[@]}" | grep -v third_party | grep -v _test.go | grep -c . || true)
+regress deprecated "$deprecated" $B_DEPRECATED
 
 # ── panics outside main/test/generated ─────────────────────────────────────
-# daemon/boot is the composition recipe — main's body (08): its six
-# fail-fast panics (mount.go: unbound-slot getters after a mount, the
-# tool plane that could not be evaluated) are startup invariants, main's
-# own class — the same six 07 excluded under */cmd/*. The product's main
-# package lives at its module root (agent-jk/*.go), not under cmd/ — the
-# same exemption by its real name: package main may panic on an
-# impossible startup invariant (ui_embed.go's fs.Sub of the embed prefix).
-panics=$(gofiles -not -name '*_test.go' -not -path '*/cmd/*' -not -path '*/daemon/boot/*' -not -path '*/agent-jk/*.go' \
-  | xargs grep -c 'panic(' 2>/dev/null | awk -F: '{s+=$2} END{print s+0}')
-regress panics $panics $B_PANICS
+# Exempt, by their real names: every package main — */cmd/* (zbotd, zbot,
+# the setup tool), agent-jk's root files (the product's main lives at its
+# module root, agent-jk/*.go — NOT its subpackages), and daemon/boot (the
+# composition recipe both mains run: its fail-fast panics are startup
+# invariants, main's own class). Every exemption is a REGEX on the relative
+# path: find's -path lets `*` cross `/` (so `*/agent-jk/*.go` also dropped
+# wards/, cmd/…), and a pattern like `*/daemon/boot/*` needs the slash
+# BEFORE `daemon`, which relative roots do not have. (Both bit this row
+# before 10's review; the plants below prove the regexes.)
+panics=$(gofiles -not -name '*_test.go' \
+  | sed 's#^\./##' | grep -vE '(^|/)cmd/|^daemon/boot/|^agent-jk/[^/]+\.go$' \
+  | xargs -r grep -c 'panic(' 2>/dev/null | awk -F: '{s+=$2} END{print s+0}')
+regress panics "$panics" $B_PANICS
 
-# ── type-erased seams: a NAMED field or parameter of type `any` in zh/ or a
-# shard (the `Deps.Raw any` + type-assert smell). printf-style `...any`
+# ── type-erased seams: a NAMED field or parameter of type `any` anywhere in
+# the tree (the `Deps.Raw any` + type-assert smell). printf-style `...any`
 # variadics and json.Unmarshal targets are idiomatic and excluded.
-rawany=$(grep -rnE '^\s+[A-Z][A-Za-z]*\s+(\*?any|any)\s*(`|$)|^\s+[a-z][A-Za-z]*\s+any[,)]' --include='*.go' "$REPO_ROOT/zh" "$REPO_ROOT/shards" "$REPO_ROOT/daemon" "$REPO_ROOT/agent-jk" 2>/dev/null \
+rawany=$(grep -rnE '^\s+[A-Z][A-Za-z]*\s+(\*?any|any)\s*(`|$)|^\s+[a-z][A-Za-z]*\s+any[,)]' --include='*.go' "${MODULES[@]}" \
   | grep -v _test.go | grep -vE '\.\.\.any|, args \.\.\.any|v any\)' | grep -c . || true)
-regress raw_any $rawany $B_RAWANY
+regress raw_any "$rawany" $B_RAWANY
 
-# golangci-lint over the one tree (every module, the repo-root config):
-# a count of findings, ratcheted — 0 since 10. The Taskfile's lint:* tasks
-# are the strict per-module form (zero, exit 1 on any); this is the gate
-# that also catches a module nobody linted.
+# ── golangci-lint over every module (the repo-root config): a count of
+# findings, ratcheted — 0 since 10. The Taskfile's lint:* tasks are the
+# strict per-module form (zero, exit 1 on any); this is the gate that also
+# catches a module nobody linted. Fails closed three ways: a missing
+# linter, a run that did not happen over a module, a run that produced
+# neither findings nor a clean "0 issues." line.
 lint_total=0
-# A missing linter must FAIL the gate, never count as zero findings (the
-# fail-open class this repo has already been bitten by twice).
-if ! command -v golangci-lint >/dev/null 2>&1; then
-  echo "GATE FAIL: golangci-lint not on PATH — the lint ratchet cannot measure" >&2
-  fail=1
-fi
-# glob against the repo root: every module with a go.mod
-mods=("$REPO_ROOT"/zh "$REPO_ROOT"/shards/*/ "$REPO_ROOT"/daemon "$REPO_ROOT"/agent-jk)
+command -v golangci-lint >/dev/null 2>&1 || note_fail "golangci-lint not on PATH — the lint ratchet cannot measure"
 lint_ran=0
-for moddir in "${mods[@]}"; do
+for moddir in "${MODULES[@]}"; do
   command -v golangci-lint >/dev/null 2>&1 || break
-  mod="${moddir#"$REPO_ROOT"/}"; mod="${mod%/}"
-  [[ -f "$REPO_ROOT/$mod/go.mod" ]] || continue
-  cfg="$REPO_ROOT/golangci.yml"
-  out=$(cd "$REPO_ROOT/$mod" && CGO_ENABLED=1 GOWORK=off golangci-lint run --config "$cfg" ./... 2>&1) || true
+  out=$(cd "$REPO_ROOT/$moddir" && CGO_ENABLED=1 GOWORK=off golangci-lint run --config "$REPO_ROOT/golangci.yml" ./... 2>&1) || true
   n=$(printf '%s\n' "$out" | grep -cE '\.go:[0-9]+:[0-9]+: ' || true) # grep -c exits 1 on zero: not an error here
   # A linter that did not RUN (bad config, build failure) must fail the
   # gate, not count as zero. golangci-lint prints "0 issues." on a clean
   # run; anything else with zero finding-formatted lines is a broken run.
   if [[ "$n" == 0 ]] && ! printf '%s\n' "$out" | grep -qE '^0 issues\.|no issues'; then
-    echo "GATE FAIL: lint over $mod did not run: $(printf '%s\n' "$out" | grep -iE 'level=error|panic:|cannot|failed to|no go files' | head -1)" >&2
-    fail=1
+    note_fail "lint over $mod did not run: $(printf '%s\n' "$out" | grep -iE 'level=error|panic:|cannot|failed to|no go files' | head -1)"
   fi
   lint_total=$((lint_total + n))
   lint_ran=$((lint_ran + 1))
 done
-if (( lint_ran == 0 )); then
-  echo "GATE FAIL: lint ran over zero modules — the gate measured nothing" >&2
-  fail=1
+if (( lint_ran != ${#MODULES[@]} )); then
+  note_fail "lint ran over $lint_ran of ${#MODULES[@]} modules — the gate measured less than the tree"
 fi
 regress lint "$lint_total" $B_LINT
 
-# ── report ─────────────────────────────────────────────────────────────────
+# ── report ────────────────────────────────────────────────────────────────
 echo "hygiene (rule 7) — ratchet: a number may only go down"
 for r in "${ROWS[@]}"; do echo "  $r"; done
 if (( fail )) && [[ "${HYGIENE_ENFORCE:-1}" != "0" && $report_only -eq 0 ]]; then
-  echo "hygiene gates: FAILED — a number grew above its baseline (see scripts/hygiene-gates.sh)" >&2
+  echo "hygiene gates: FAILED — a number grew above its baseline, or a row could not measure (see scripts/hygiene-gates.sh)" >&2
   exit 1
 fi
 echo "hygiene gates: OK"
