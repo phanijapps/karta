@@ -16,10 +16,13 @@ Order is forced by the next shard's real imports, not by taste:
 | 03 | shard-tools | `shards/tools` | needs only `domain` — the first end-to-end mount |
 | 04 | shard-memory | `shards/memory` | first shard with a real Off; consumes tools' slot |
 | 05 | shard-engine | `shards/engine` + the kernel it names | the shard that imported four others; wards become a slot |
+| 06 | shard-server | `shards/server` + the kernel *contracts* the handlers name in `zh/domain` | the HTTP surface — a SHARD, because chi/oapi-codegen are third-party and zh is stdlib-only; ward routes gated by the `"wards"` slot; `mcp-bridge` retired (MCP is in tools) — **proposed, awaiting approval** |
 
-Not yet proposed (deliberately): the harness's HTTP surface and contract
-(`zh/server`), `agent-jk`, and the UI — each after the shards they
-compose exist.
+Not yet proposed (deliberately): `agent-jk`, the composition root
+(`zhd` re-pointed at the shards), and the UI — each after what they
+compose exists. (The HTTP surface was `zh/server` in the goal doc; 06
+corrects that to a shard — see its proposal. `mcp-bridge` is retired:
+03 put MCP in `shards/tools`.)
 
 Each proposal: `proposal.md`, one spec delta, `tasks.md` (one green
 commit per task), `ACCEPTANCE.md` (**exactly five** ACs, each a command
