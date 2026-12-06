@@ -23,7 +23,13 @@ is [`AGENTS.md`](AGENTS.md); the ratified layout is
 ## Run it
 
 Prerequisites: Go 1.26+, [Task](https://taskfile.dev/installation/),
-golangci-lint v2, Node.js 22.12+ and pnpm 9.15.9 for the UI. Then, once:
+golangci-lint v2, Node.js 22.12+ and pnpm 9.15.9 for the UI — and, on
+Linux, a few free inotify instances: the engine shard's hot-reload tests
+open a handful of watchers, and a desktop that keeps chrome, an IDE and a
+chat app open can leave fewer than that of the kernel's default 128
+(`couldn't initialize inotify: too many open files`). The standard fix is
+`sudo sysctl fs.inotify.max_user_instances=512` (make it persistent in
+`/etc/sysctl.d/` if your desktop needs it daily). Then, once:
 
 ```sh
 task setup:alaya      # vendors the LadybugDB driver (cgo + bundled headers)

@@ -440,5 +440,5 @@ func VendoredExtensionsDir() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(d, "..", "backend", "third_party", "ladybug-ext"), nil
+	return filepath.Join(d, "..", "third_party", "ladybug-ext"), nil
 }

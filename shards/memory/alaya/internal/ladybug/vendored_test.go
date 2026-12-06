@@ -12,7 +12,7 @@ import (
 // skips the exe entries instead of degrading into the cwd's first entry.
 func TestResolveVendoredOrder(t *testing.T) {
 	root := t.TempDir()
-	exe := filepath.Join(root, "backend")
+	exe := filepath.Join(root, "daemon") // any exe dir; the walk is relative to it
 	other := filepath.Join(root, "other") // the override names the directory that holds the file itself
 	for _, d := range []string{filepath.Join(exe, "third_party", "ladybug-ext"), filepath.Join(root, "bin", "..", "third_party", "ladybug-ext"), other} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
