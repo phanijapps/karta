@@ -11,6 +11,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -45,6 +46,7 @@ type Server struct {
 	prober  domain.Prober
 	sched   ScheduleSource
 	wards   domain.WardVault
+	ui      fs.FS // the product's embedded SPA (09); nil = the headless daemon
 	hub     *skillHub
 	// engineExtender grants iterations to live runs (Continue).
 	engineExtender SessionExtender
@@ -195,7 +197,14 @@ func (s *Server) tree() chi.Router {
 	full := apigen.HandlerWithOptions(s, apigen.ChiServerOptions{
 		BaseRouter: r, ErrorHandlerFunc: typedBindingError,
 	})
-	return s.mountWithoutUnboundWards(full)
+	tree := s.mountWithoutUnboundWards(full)
+	// The UI (09) is mounted AFTER the contract and the ward gate: every
+	// API route is already in the tree, so the SPA's catch-all can only
+	// take what the contract does not own.
+	if s.ui != nil {
+		s.mountUI(tree)
+	}
+	return tree
 }
 
 // mountWithoutUnboundWards re-registers every route of the generated

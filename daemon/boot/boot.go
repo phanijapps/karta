@@ -348,6 +348,9 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	sched := scheduler.New(reg, runEngine, bus, func() string { return fmt.Sprintf("evt-sched-%d", time.Now().UnixNano()) }, nil, filepath.Join(paths.DataDir, "scheduler-state.json"))
 	sched.SetRunAdmission(chatSvc.TrySessionLease)
 	daemonSrv := server.New(provStore, providers.NewClient(), catalog, chatSvc, runEngine, bus, db, reg, mcpprobe.GoSDKProber{}, sched, wardVault, version)
+	if prod.UI != nil {
+		daemonSrv.MountUI(prod.UI) // the product's web UI (09), after every contract route
+	}
 	// health's memory.embeddings (memory-recall-embeddings D-E1).
 	daemonSrv.SetMemoryStatus(memoryStatusProvider(alayaSys, embedStatus))
 	daemonSrv.SetOntologyService(alayaSys)          // the knowledge types surface (knowledge-ontology D-O10)
