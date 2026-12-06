@@ -22,9 +22,10 @@ Order is forced by the next shard's real imports, not by taste:
 | 09 | clients | `agent-jk/ui/` (the Svelte SPA, moved from `frontend/`) + `agent-jk/cmd/zbot/` (the CLI, moved) + `daemon/server.MountUI` | the product's two faces: the UI embedded in the product binary behind a build tag (`embedui`) and served AFTER the API routes (an unknown `/api/*` stays the API's JSON 404, never the app shell); the CLI stays contract-only (the generated client and nothing else). The donor served no UI — this is new behaviour. The last unit: after it the donor's retirement is the next measurable step — **merged** |
 | 10 | retire-the-donor | `third_party/` + `golangci.yml` at the root; `shards/memory/tools/lbug-setup`; `scripts/gates.sh`; `backend/` deleted; 01–09 archived | THE DAY: the donor (891 files nothing imports — except the vendored LadybugDB driver parked under it, which moves to `third_party/` with the vendoring tool into the memory shard). The gates and hygiene measure the new tree alone; `task verify` covers the whole repository; every change archived; five specs MODIFIED, `dev-backend-quality` REMOVED with the tree it governed — **proposed, awaiting approval** |
 
-Not yet proposed (deliberately): `desktop/` (the Wails shell) if wanted
-at all — a webview over the embedded UI. After 10 the repository is one
-tree.
+| 11 | desktop-app | `desktop/` (module `zbot/desktop`: `sidecar/` + the Wails v3.1.0 `main.go`); gates rule 6.5 | THE WINDOW: a native window that launches the product binary beside it, shows the UI the product serves once `/healthz` answers, and takes the product down with the window. A client, never a second composer |
+
+After 10 the repository is one tree; 11 lands the last reserved directory
+of the ratified layout.
 
 Each proposal: `proposal.md`, one spec delta, `tasks.md` (one green
 commit per task), `ACCEPTANCE.md` (**exactly five** ACs, each a command
