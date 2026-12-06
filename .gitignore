@@ -10,11 +10,11 @@ AGENTS.local.md
 .task/
 
 # Frontend
-frontend/node_modules/
-frontend/dist/
-frontend/test-results/
-frontend/playwright-report/
-frontend/.vite/
+agent-jk/ui/node_modules/
+agent-jk/ui/dist/
+agent-jk/ui/test-results/
+agent-jk/ui/playwright-report/
+agent-jk/ui/.vite/
 
 # Desktop build outputs
 desktop/build/

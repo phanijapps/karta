@@ -25,10 +25,17 @@ tasks:
     cmds:
       - cd daemon && CGO_ENABLED=1 GOWORK=off go build -o bin/zbotd ./cmd/zbotd
 
-  build:agent-jk:
-    desc: THE PRODUCT binary — agent-jk (the daemon WITH the ward vault bound), standalone (GOWORK=off), cgo
+  build:ui:
+    desc: The product's web UI — agent-jk/ui (Svelte 5), the static build that the product binary embeds
+    dir: agent-jk/ui
     cmds:
-      - cd agent-jk && CGO_ENABLED=1 GOWORK=off go build -o bin/agent-jk .
+      - pnpm build
+
+  build:agent-jk:
+    desc: THE PRODUCT binary — agent-jk with the ward vault bound AND its UI embedded (built first; -tags embedui), standalone (GOWORK=off), cgo
+    cmds:
+      - task: build:ui
+      - cd agent-jk && CGO_ENABLED=1 GOWORK=off go build -tags embedui -o bin/agent-jk .
 
   test:
     desc: Run all backend tests (race detector on)
@@ -176,11 +183,11 @@ tasks:
       - npx --yes @redocly/cli lint --format summary {{.CONTRACT}}
       # Frontend TS client: only once frontend/package.json exists.
       - |
-        if [ -f frontend/package.json ]; then
-          cd frontend && npx --yes openapi-typescript ../{{.CONTRACT}} \
+        if [ -f agent-jk/ui/package.json ]; then
+          cd agent-jk/ui && npx --yes openapi-typescript ../../{{.CONTRACT}} \
             --output src/shared/api/schema.d.ts
         else
-          echo "frontend/ not scaffolded yet - skipping client generation"
+          echo "agent-jk/ui not scaffolded yet - skipping client generation"
         fi
       # Go SERVER types — the daemon's (06): oapi-codegen via the daemon
       # module's own tool directive (GOWORK=off so the module's PIN applies,
@@ -231,8 +238,8 @@ tasks:
         wait
 
   check:frontend:
-    desc: Check Svelte and TypeScript and build the static SPA
-    dir: frontend
+    desc: Check Svelte and TypeScript and build the static SPA (agent-jk/ui — the product's UI since 09)
+    dir: agent-jk/ui
     cmds:
       - pnpm check
       - pnpm build
