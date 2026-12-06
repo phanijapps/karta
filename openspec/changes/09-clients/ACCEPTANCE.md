@@ -1,0 +1,39 @@
+# Acceptance Criteria — 09-clients
+
+- [ ] **AC1 — The UI lives in the product and nowhere else.** `frontend/` does not exist; `agent-jk/ui/package.json` does; `task check:frontend` (svelte-check 0 errors + `vite build`, at the new path) → ok; `task build:ui` → ok.
+- [ ] **AC2 — The product serves its UI when built with it, after the API; without it, headless.** `task build:agent-jk` (UI built, embedded via `-tags embedui`) started in a throwaway home (real `$HOME` for the LadybugDB extensions; `wards.vault_root` → a temp dir): `GET /` → 200 `text/html`; an asset named by `index.html` under `/assets/` → 200; `GET /sessions/anything` → 200 `text/html` (SPA fallback); `GET /api/sessions` → 200 JSON; `GET /api/nope` → 404 JSON (the API's 404, never the shell). The same module built WITHOUT the tag → `GET /` 404.
+- [ ] **AC3 — The CLI is the product's client and contract-only.** `task build:cli` → `agent-jk/bin/zbot`; `go test ./cmd/zbot/...` in agent-jk → ok; its `go list -deps -test ./...` closure (output captured, asserted non-empty) names only `zbot/daemon/apiclient` (incl. `sse`) and itself under `zbot/`.
+- [ ] **AC4 — The contract is unchanged; the UI is not in it.** `git diff --quiet main -- contracts/` → no diff; `MountUI` is defined in `daemon/server` and absent from `daemon/server/apigen/`.
+- [ ] **AC5 — Rules hold; every gate runs.** Rule 6.3 holds for the whole product incl. the CLI (`task gates:backend` clean except 5.7's pre-existing hit); the CLI's contract-only closure is a gate row (plant: an import of `zbot/shard/engine/config` in the CLI → "GATE FAIL: rule 5.5"); `verify` lists `check:frontend`, `build:ui`, `build:cli`, `build:agent-jk`.
+
+One-shot (from the repo root; each check in its own subshell; the two boot probes use the real `$HOME` so the memory driver's extensions resolve, and a temp vault root so nothing under the operator's Documents is touched):
+```bash
+export CGO_ENABLED=1 GOWORK=off PATH="$HOME/go/bin:$PATH"
+[ ! -d frontend ] && [ -f agent-jk/ui/package.json ] && \
+( task check:frontend >/dev/null 2>&1 ) && ( task build:ui >/dev/null 2>&1 ) && \
+( cd agent-jk && go test -count=1 ./cmd/zbot/... >/dev/null 2>&1 ) && \
+( cd agent-jk/cmd/zbot && out="$(go list -deps -test ./... 2>&1)" && [ -n "$out" ] && ! printf '%s\n' "$out" | grep '^zbot/' | grep -vE '^zbot/daemon/apiclient(/|$)|^zbot/agent-jk/cmd/zbot(/|\.|_test|\[|$)' ) && \
+! grep -rq "MountUI" daemon/server/apigen/ && grep -q "func (s \*Server) MountUI" daemon/server/*.go && \
+git diff --quiet main -- contracts/ && \
+( task build:cli >/dev/null 2>&1 && [ -x agent-jk/bin/zbot ] ) && \
+( task build:agent-jk >/dev/null 2>&1 && [ -x agent-jk/bin/agent-jk ] ) && \
+( H="$(mktemp -d)"; V="$(mktemp -d)/wards"; printf 'wards:\n  vault_root: %s\n' "$V" > "$H/config.yaml"; \
+  "$PWD/agent-jk/bin/agent-jk" -home "$H" >/tmp/ui-prod.log 2>&1 & pid=$!; \
+  for i in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:8787/healthz && break; sleep 0.5; done; \
+  st=0; \
+  curl -s -o /tmp/ui-index.html -w '%{http_code} %{content_type}\n' http://127.0.0.1:8787/ | grep -qE '^200 text/html' || { echo "GET / failed"; st=1; }; \
+  asset="$(grep -oE '/assets/[^"]+\.js' /tmp/ui-index.html | head -1)"; [ -n "$asset" ] && curl -s -o /dev/null -w '%{http_code}\n' "http://127.0.0.1:8787$asset" | grep -q '^200$' || { echo "asset $asset failed"; st=1; }; \
+  curl -s -o /dev/null -w '%{http_code} %{content_type}\n' http://127.0.0.1:8787/sessions/anything | grep -qE '^200 text/html' || { echo "SPA fallback failed"; st=1; }; \
+  curl -s -o /dev/null -w '%{http_code} %{content_type}\n' http://127.0.0.1:8787/api/sessions | grep -qE '^200 application/json' || { echo "API precedence (sessions) failed"; st=1; }; \
+  curl -s -o /dev/null -w '%{http_code} %{content_type}\n' http://127.0.0.1:8787/api/nope | grep -qE '^404 application/json' || { echo "API 404 is not JSON"; st=1; }; \
+  kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; rm -rf "$H" "$(dirname "$V")"; exit $st ) && \
+( cd agent-jk && go build -o /tmp/agent-jk-noui . ) && \
+( H="$(mktemp -d)"; V="$(mktemp -d)/wards"; printf 'wards:\n  vault_root: %s\n' "$V" > "$H/config.yaml"; \
+  /tmp/agent-jk-noui -home "$H" >/tmp/ui-noui.log 2>&1 & pid=$!; \
+  for i in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:8787/healthz && break; sleep 0.5; done; \
+  st=0; curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8787/ | grep -q '^404$' || { echo "untagged build served a UI"; st=1; }; \
+  kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; rm -rf "$H" "$(dirname "$V")" /tmp/agent-jk-noui; exit $st ) && \
+! ( task gates:backend 2>&1 | grep "GATE FAIL" | grep -v "rule 5.7" | grep -q . ) && \
+grep -q 'check:frontend' Taskfile.yml && grep -q 'build:ui' Taskfile.yml && grep -q 'build:cli' Taskfile.yml && \
+echo "ALL ACS MET"
+```

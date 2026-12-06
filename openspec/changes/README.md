@@ -18,13 +18,15 @@ Order is forced by the next shard's real imports, not by taste:
 | 05 | shard-engine | `shards/engine` + the kernel it names | the shard that imported four others; wards become a slot |
 | 06 | daemon | `daemon/` — a third kind of unit above zh and shards (rule 6.4) | the HTTP surface, the harness services it names, the MCP probe, the ward-deletion coordinator — as a library; the headless main (the composition root) is 07; a COMPOSER (imports zh + shards), not a shard — chi/oapi-codegen are third-party and zh is stdlib-only; ward routes mounted only when a `WardVault` is bound; `mcp-bridge` retired (MCP is in tools) — **merged** |
 | 07 | composition-root | `daemon/cmd/zbotd` + `daemon/apiclient` + `daemon/apiconformance`; `shards/engine/registrypiece` | the daemon's headless main (the donor's `zh/cmd/zhd` whole): THE composer; the generated client beside the daemon; the conformance suite drives the REAL new binary — the definition of "same behavior"; the 14 allowlisted entry points become reachable (allowlist → 3). Wards-less by decision (the vault is `agent-jk`'s) — **merged** |
-| 08 | agent-jk | `agent-jk/{main,wards,wardtools}` + `daemon/boot` (the recipe as a library) | THE PRODUCT: the vault and the ward host/tools adapted to the seam (05/06) — its first real implementation; the recipe moves under `daemon/boot` so `zbotd` (wards-less) and `agent-jk` (with wards) are two thin mains over ONE recipe; with the vault bound every conformance scenario runs; the allowlist reaches its floor (ONE dispatch-only name — measured). The clients (CLI + UI) are 09 — **approved, in progress on `factory/08-agent-jk`** |
+| 08 | agent-jk | `agent-jk/{main,wards,wardtools}` + `daemon/boot` (the recipe as a library) | THE PRODUCT: the vault and the ward host/tools adapted to the seam (05/06) — its first real implementation; the recipe moves under `daemon/boot` so `zbotd` (wards-less) and `agent-jk` (with wards) are two thin mains over ONE recipe; with the vault bound every conformance scenario runs; the allowlist reaches its floor (ONE dispatch-only name — measured). The clients (CLI + UI) are 09 — **merged** |
+| 09 | clients | `agent-jk/ui/` (the Svelte SPA, moved from `frontend/`) + `agent-jk/cmd/zbot/` (the CLI, moved) + `daemon/server.MountUI` | the product's two faces: the UI embedded in the product binary behind a build tag (`embedui`) and served AFTER the API routes (an unknown `/api/*` stays the API's JSON 404, never the app shell); the CLI stays contract-only (the generated client and nothing else). The donor served no UI — this is new behaviour. The last unit: after it the donor's retirement is the next measurable step — **proposed, awaiting approval** |
 
-Not yet proposed (deliberately): **09 the clients** — the terminal client
-(`backend/cmd/zbot` → `agent-jk/cli`) and the Svelte SPA (`frontend/` →
-`agent-jk/ui/`, embedded in the product binary). After it, the donor is
-deleted when the product binary has passed the conformance suite for a
-release cycle. — each after what they
+Not yet proposed (deliberately): **10 retire the donor** — delete
+`backend/` (its copies, its shipping binaries) and the top-level
+`frontend/`'s last references, when the product binary and the CLI have
+passed the conformance suite for a release cycle; then archive every
+change. `desktop/` (the Wails shell) if wanted at all — a webview over
+the embedded UI. — each after what they
 compose exists. (The HTTP surface was `zh/server` in the goal doc; 06
 corrects that to `daemon/`, a composer above zh and shards — see its
 proposal. `mcp-bridge` is retired: 03 put MCP in `shards/tools`.)
