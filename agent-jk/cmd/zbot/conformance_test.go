@@ -25,7 +25,7 @@ func optIn() bool { return os.Getenv("ZBOT_CONFORMANCE") == "1" }
 func requireOptIn(t *testing.T) {
 	t.Helper()
 	if !optIn() {
-		t.Skip("set ZBOT_CONFORMANCE=1 to run against a real daemon (task test:conformance)")
+		t.Skip("set ZBOT_CONFORMANCE=1 to run against a real daemon (task test:cli)")
 	}
 }
 

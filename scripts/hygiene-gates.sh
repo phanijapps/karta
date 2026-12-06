@@ -102,8 +102,11 @@ regress deprecated $deprecated $B_DEPRECATED
 # daemon/boot is the composition recipe — main's body (08): its six
 # fail-fast panics (mount.go: unbound-slot getters after a mount, the
 # tool plane that could not be evaluated) are startup invariants, main's
-# own class — the same six 07 excluded under */cmd/*.
-panics=$(gofiles -not -name '*_test.go' -not -path './zh/cmd/*' -not -path './cmd/*' -not -path '*/cmd/*' -not -path '*/daemon/boot/*' \
+# own class — the same six 07 excluded under */cmd/*. The product's main
+# package lives at its module root (agent-jk/*.go), not under cmd/ — the
+# same exemption by its real name: package main may panic on an
+# impossible startup invariant (ui_embed.go's fs.Sub of the embed prefix).
+panics=$(gofiles -not -name '*_test.go' -not -path './zh/cmd/*' -not -path './cmd/*' -not -path '*/cmd/*' -not -path '*/daemon/boot/*' -not -path '*/agent-jk/*.go' \
   | xargs grep -c 'panic(' 2>/dev/null | awk -F: '{s+=$2} END{print s+0}')
 regress panics $panics $B_PANICS
 

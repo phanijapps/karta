@@ -3,8 +3,8 @@ module zbot/agent-jk
 go 1.26.0
 
 require (
-	github.com/charmbracelet/bubbletea v1.3.11
-	github.com/charmbracelet/lipgloss v1.1.1
+	github.com/charmbracelet/bubbletea v1.3.10
+	github.com/charmbracelet/lipgloss v1.1.0
 	github.com/spf13/cobra v1.10.2
 	gopkg.in/yaml.v3 v3.0.1
 	zbot/daemon v0.0.0
@@ -119,5 +119,3 @@ replace zbot/shard/memory => ../shards/memory
 replace zbot/shard/tools => ../shards/tools
 
 replace github.com/LadybugDB/go-ladybug => ../backend/third_party/go-ladybug
-
-replace zbot/backend => ../backend

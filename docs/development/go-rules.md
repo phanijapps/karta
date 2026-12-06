@@ -223,7 +223,7 @@ reviewer-only rules than that is aspiration).
    never pay for it (the suite decides in `TestMain`, before any build).
    Every manifest id has a Go scenario; every id that lists the web client
    is tagged `@scenario:<id>` in a Playwright title
-   (`frontend/tests/unit/conformance-coverage.test.ts`). **[test]** (both
+   (`agent-jk/ui/tests/unit/conformance-coverage.test.ts`). **[test]** (both
    sides fail on an uncovered id)
    *Why:* "same behavior" across clients is a property of every adapter
    passing the same scenarios, not of them reading the same spec.

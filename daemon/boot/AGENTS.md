@@ -8,7 +8,8 @@ binaries call it — `daemon/cmd/zbotd` (no wards: `boot.Main(Config{Name:
 "zbotd"})`) and `agent-jk` (the vault bound: `Wards: openWards`) — each a
 handful of lines. `Config.Wards` is a FACTORY the recipe calls once the
 home is resolved and the config is loaded (the vault root is a config
-key); nil = every ward seam unbound. Proven by `task test:conformance`
+key); nil = every ward seam unbound. `Config.UI` (09) is the product's
+embedded SPA — `daemonSrv.MountUI` when set, nil = headless (zbotd). Proven by `task test:conformance`
 (daemon) and `task test:conformance:product` (agent-jk): the suite builds
 each FRESH and drives it through the generated client.
 

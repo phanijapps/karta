@@ -22,11 +22,12 @@ Order is forced by the next shard's real imports, not by taste:
 | 09 | clients | `agent-jk/ui/` (the Svelte SPA, moved from `frontend/`) + `agent-jk/cmd/zbot/` (the CLI, moved) + `daemon/server.MountUI` | the product's two faces: the UI embedded in the product binary behind a build tag (`embedui`) and served AFTER the API routes (an unknown `/api/*` stays the API's JSON 404, never the app shell); the CLI stays contract-only (the generated client and nothing else). The donor served no UI — this is new behaviour. The last unit: after it the donor's retirement is the next measurable step — **approved, in progress on `factory/09-clients`** |
 
 Not yet proposed (deliberately): **10 retire the donor** — delete
-`backend/` (its copies, its shipping binaries) and the top-level
-`frontend/`'s last references, when the product binary and the CLI have
-passed the conformance suite for a release cycle; then archive every
-change. `desktop/` (the Wails shell) if wanted at all — a webview over
-the embedded UI. — each after what they
+`backend/` (its copies, its shipping binaries) when the product binary and
+the CLI have passed the conformance suite for a release cycle; its inputs
+from 09: four `go.mod`s replace `go-ladybug` into `backend/third_party/`
+and `setup:alaya`'s vendoring tool lives there — move both first. Then
+archive every change. `desktop/` (the Wails shell) if wanted at all — a
+webview over the embedded UI. — each after what they
 compose exists. (The HTTP surface was `zh/server` in the goal doc; 06
 corrects that to `daemon/`, a composer above zh and shards — see its
 proposal. `mcp-bridge` is retired: 03 put MCP in `shards/tools`.)

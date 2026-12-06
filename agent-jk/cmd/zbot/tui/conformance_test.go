@@ -101,7 +101,7 @@ func stream(ctx context.Context, res *http.Response, cancel context.CancelFunc) 
 
 func TestModelAgainstTheThrowawayDaemon(t *testing.T) {
 	if os.Getenv("ZBOT_CONFORMANCE") != "1" { // the suite's opt-in (cmd/zbot's conformance tests use the same variable)
-		t.Skip("set ZBOT_CONFORMANCE=1 to run against a real daemon (task test:conformance)")
+		t.Skip("set ZBOT_CONFORMANCE=1 to run against a real daemon (task test:cli)")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()

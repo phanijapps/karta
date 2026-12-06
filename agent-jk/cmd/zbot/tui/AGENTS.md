@@ -6,7 +6,7 @@ composer that sends through the streaming endpoint. Bubbletea (the stable
 trio: bubbletea v1, lipgloss v1, bubbles — pulled transitively).
 
 - **Boundaries** (rule 5.5b, gated): this package imports ONLY
-  `internal/apiclient` (+ its `sse` decoder) and the charmbracelet modules —
+  `zbot/daemon/apiclient` (+ its `sse` decoder) and the charmbracelet modules —
   never another `internal/` package, never package `main` (a subpackage
   cannot; the CLI passes its `*genAPI` through the narrow `API` interface
   in `api.go`). Tests may import `internal/apiconformance` (`_test.go`

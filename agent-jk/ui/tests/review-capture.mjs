@@ -4,7 +4,7 @@ import { chromium } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
-const output = fileURLToPath(new URL('../../docs/architecture/review-captures/', import.meta.url));
+const output = fileURLToPath(new URL('../../../docs/architecture/review-captures/', import.meta.url));
 await mkdir(output, { recursive: true });
 
 const roster = {

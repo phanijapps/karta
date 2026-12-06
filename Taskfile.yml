@@ -66,10 +66,10 @@ tasks:
       - cd daemon && {{.CGO}} GOWORK=off ZBOT_CONFORMANCE_TARGET=product ZBOT_CONFORMANCE=1 go test -race -count=1 ./apiconformance/
 
   test:conformance:donor:
-    desc: The donor's own conformance suite (its binary, its client, its CLI) — kept until the donor retires; `verify` runs the NEW one.
+    desc: The donor's own conformance suite (its binary, its client) — kept until the donor retires; its CLI moved to the product in 09 (task test:cli). `verify` runs the NEW ones.
     dir: backend
     cmds:
-      - "{{.CGO}} ZBOT_CONFORMANCE=1 go test -race -count=1 ./zh/apiconformance/ ./cmd/zbot/ ./cmd/zbot/tui/"
+      - "{{.CGO}} ZBOT_CONFORMANCE=1 go test -race -count=1 ./zh/apiconformance/"
 
   test:alaya:ladybug:
     desc: Run the alaya suite against the real LadybugDB driver
@@ -172,8 +172,10 @@ tasks:
       - "{{.CGO}} go run ./tools/lbug-setup"
       - |
         # The embedding model, once, under the daemon's home — the same code
-        # path as `zbot daemon setup` (memory-recall-embeddings D-MR3).
-        {{.CGO}} go run ./cmd/zbot daemon setup
+        # path as `zbot daemon setup` (memory-recall-embeddings D-MR3). The
+        # CLI is the product's since 09 (agent-jk/cmd/zbot); the vendoring
+        # tool above stays with the donor until it retires (10).
+        cd ../agent-jk && {{.CGO}} GOWORK=off go run ./cmd/zbot daemon setup
 
   test:alaya:recall:
     desc: Golden recall evaluation with floors (nDCG@10, MRR@10) on the deterministic fake embedder — fast, offline, budget-safe; the vector floors are reported, not enforced (see test:alaya:recall:real)
@@ -213,7 +215,7 @@ tasks:
       # Go CLIENT (client-conformance D-C1): the typed Client. Generated TWICE
       # from the same contract while the donor ships: into daemon/apiclient
       # (the new tree's — apiconformance drives the new binary through it, 07)
-      # and into the donor's backend/zh/apiclient (its CLI still consumes it).
+      # and into the donor's backend/zh/apiclient (its conformance suite consumes it; its CLI moved to the product in 09).
       # Both pinned to the same generator; both committed; the drift gate hashes both.
       - |
         cd daemon && GOWORK=off go tool oapi-codegen \
@@ -226,7 +228,7 @@ tasks:
 
   dev:
     desc: Start the frontend-only workspace preview
-    dir: frontend
+    dir: agent-jk/ui
     cmds:
       - pnpm dev
 
@@ -244,7 +246,7 @@ tasks:
       - |
         cleanup() { kill 0 2>/dev/null || true; }
         trap cleanup EXIT INT TERM
-        (cd frontend && pnpm dev) &
+        (cd agent-jk/ui && pnpm dev) &
         (cd backend && CGO_ENABLED=1 air -c .air.toml) &
         wait
 
@@ -257,7 +259,7 @@ tasks:
 
   test:frontend:
     desc: Run offline Chromium shell interaction tests
-    dir: frontend
+    dir: agent-jk/ui
     cmds:
       - pnpm test
 

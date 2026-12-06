@@ -7,7 +7,7 @@ A local-first agent workspace. The current frontend is an Open WebUI-style works
 Install Node.js 22.12+ and pnpm 9.15.9, then:
 
 ```sh
-cd frontend
+cd agent-jk/ui
 pnpm install --frozen-lockfile
 pnpm dev
 ```
@@ -19,7 +19,7 @@ Open http://127.0.0.1:9245. No daemon, credentials, or external service is neede
 Additional prerequisites: Go 1.26+, [Task](https://taskfile.dev/installation/), and golangci-lint v2 compatible with your Go toolchain.
 
 ```sh
-cd frontend && pnpm exec playwright install chromium && cd ..
+cd agent-jk/ui && pnpm exec playwright install chromium && cd ..
 task verify
 ```
 

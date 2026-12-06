@@ -50,10 +50,17 @@ func newLifecycleEnv(t *testing.T, fresh bool) *lifecycleEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	backend, _ := apiconformance.DaemonDir()
+	// The vendored LadybugDB tree (the donor's gitignored backend/third_party —
+	// 10's input) beside the binary: how the exe-dir lookup gets exercised.
+	vendored, err := apiconformance.VendoredExtensionsDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	backend := filepath.Dir(vendored)
+	t.Setenv("GOWORK", "off") // the extension lookup is `go list -m` from the cwd — never the workspace's
 	link := filepath.Join(filepath.Dir(bin), "third_party")
 	if _, err := os.Lstat(link); err != nil {
-		if err := os.Symlink(filepath.Join(backend, "third_party"), link); err != nil {
+		if err := os.Symlink(backend, link); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -57,6 +57,24 @@ lists it as a future thin shell. With the UI embedded in the daemon, a
 desktop shell is a webview pointed at it — a later, small change if
 wanted at all.
 
+### Decision — the clients MOVE out of the donor (recorded, 2026-12-05, reviewer P1)
+
+The constitution calls the donor "reference only; copy from it, never
+into it." A `git mv` out is a write — and this change made two: the
+donor's CLI (`backend/cmd/zbot`) and its `frontend/` task targets are gone
+from it. The alternative — copying and leaving a dead duplicate for 10 to
+delete — would keep the letter of the rule and break its point (two CLIs
+drifting for one change). The move was deliberate; its consequences were
+re-pointed in the same change: `setup:alaya`'s `daemon setup` step runs
+the product's CLI; `test:conformance:donor` runs only the donor's
+apiconformance; `dev`, `dev:all`, `check:frontend` point at
+`agent-jk/ui/`. The donor's `tools/lbug-setup` (which vendors the
+LadybugDB extensions under `backend/third_party/`) is still the one-time
+machine setup and still the donor's — **10's input**: four `go.mod`s
+replace `go-ladybug` into `backend/third_party/`, and the CLI's lifecycle
+tests copy the extensions from there (`apiconformance.VendoredExtensionsDir`).
+10 must move the vendored driver and extensions before deleting `backend/`.
+
 ### NOT in this change
 
 `desktop/`. Deleting the donor — but after this, the ONLY thing the

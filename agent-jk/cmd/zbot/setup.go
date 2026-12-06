@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 
 	"github.com/spf13/cobra"
 )
@@ -72,15 +73,27 @@ func setupOptsFrom(cmd *cobra.Command) (startOpts, error) {
 	return startOpts{home: home, bin: bin, foreground: true}, nil
 }
 
-// resolveDaemonBin finds the daemon binary: --daemon PATH, else zbotd on
-// PATH.
+// resolveDaemonBin finds the daemon binary: --daemon PATH; else the
+// product binary beside this one (task build:agent-jk and task build:cli
+// both write agent-jk/bin/ — the product is the default because it has
+// wards and the UI); else agent-jk, then zbotd, on PATH.
 func resolveDaemonBin(bin string) (string, error) {
 	if bin == "" {
-		p, err := exec.LookPath("zbotd")
-		if err != nil {
-			return "", fmt.Errorf("zbotd not found on PATH: %w (pass --daemon PATH — %s)", err, buildHint)
+		if self, err := os.Executable(); err == nil {
+			for _, name := range []string{"agent-jk", "zbotd"} {
+				if p := filepath.Join(filepath.Dir(self), name); p != self {
+					if _, err := os.Stat(p); err == nil {
+						return p, nil
+					}
+				}
+			}
 		}
-		return p, nil
+		for _, name := range []string{"agent-jk", "zbotd"} {
+			if p, err := exec.LookPath(name); err == nil {
+				return p, nil
+			}
+		}
+		return "", fmt.Errorf("agent-jk/zbotd not found beside the CLI or on PATH: %w (pass --daemon PATH — %s)", exec.ErrNotFound, buildHint)
 	}
 	if _, err := os.Stat(bin); err != nil {
 		return "", fmt.Errorf("--daemon %s: %w — %s", bin, err, buildHint)

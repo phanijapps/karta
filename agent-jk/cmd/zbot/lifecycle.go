@@ -39,7 +39,7 @@ var errDetachedNeedsHome = errors.New("detached mode needs --home (the daemon lo
 var idleHintDelay = 2 * time.Second
 
 const (
-	buildHint    = "build it with: cd backend && go build -o zhd ./zh/cmd/zhd"
+	buildHint    = "build it with: task build:agent-jk (the product, with its UI) or task build:daemon (headless)"
 	logName      = "zbotd.log"
 	stopGrace    = 15 * time.Second // then SIGKILL
 	pollEvery    = 100 * time.Millisecond

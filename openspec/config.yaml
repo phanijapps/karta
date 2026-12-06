@@ -8,7 +8,7 @@ context: |
   + alaya (LadybugDB: memory + knowledge graph, cgo) with local ONNX embeddings;
   CloudWeGo Eino behind the domain.AgentEngine seam.
   Authoritative rules live in AGENTS.md (root), backend/AGENTS.md,
-  frontend/AGENTS.md — read them before planning. Product truth:
+  agent-jk/ui/AGENTS.md — read them before planning. Product truth:
   docs/product/product-context.md. Founding record:
   docs/architecture/architecture-brief.md.
   Load-bearing constraints: only internal/engine/eino/ imports eino;

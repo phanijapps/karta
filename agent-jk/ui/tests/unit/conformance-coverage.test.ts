@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const manifestPath = join(here, '..', '..', '..', 'contracts', 'conformance-scenarios.json');
+const manifestPath = join(here, '..', '..', '..', '..', 'contracts', 'conformance-scenarios.json');
 
 type Manifest = { scenarios: { id: string; clients: string[] }[]; gaps: { id: string }[] };
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as Manifest;

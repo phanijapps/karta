@@ -1,6 +1,6 @@
 // Command zbot is Karta's terminal client: a contract-only view of the
 // zbotd daemon. It reaches the daemon through the generated client
-// (internal/apiclient) and its SSE decoder only — never a file under the
+// (zbot/daemon/apiclient) and its SSE decoder only — never a file under the
 // daemon's home — and formats what the contract answers (no derivation).
 // The lifecycle commands (daemon start|status) are in lifecycle.go.
 package main

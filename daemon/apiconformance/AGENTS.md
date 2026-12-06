@@ -21,7 +21,7 @@ transport (`RunAll`).
 - Boundaries: it NEVER imports `daemon/server` or the config package — a
   client sees a process, not a function; the daemon's config ships as
   `testdata/config.yaml` (placeholders replaced). It runs only with
-  `ZBOT_CONFORMANCE=1` (`task test:conformance`, inside `task verify`),
+  `ZBOT_CONFORMANCE=1` (`task test:conformance` / `:product`, inside `task verify`),
   decided in `TestMain` before any build, so the budget gate never pays.
   Rule 5.1 scans for the literal `zbot/backend/cmd/`: build
   via the relative `./cmd/zbotd` (`daemon.go`), never that string in a
@@ -44,8 +44,8 @@ transport (`RunAll`).
   status/content-type check before decoding), `Scenarios` + `RunAll`,
   `DaemonDir()`. `scenarios_test.go` holds the fixture test, the
   scenario run and the manifest coverage test (the Go half of two-sided
-  coverage; the frontend's half is
-  `frontend/tests/unit/conformance-coverage.test.ts`).
+  coverage; the UI's half is
+  `agent-jk/ui/tests/unit/conformance-coverage.test.ts`).
 
 09: `BuildDaemon` and `SeedFakeHome` are back by reference — 07 had
 deleted them as "only the donor's CLI tests use them"; the CLI moved into

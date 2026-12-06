@@ -142,3 +142,57 @@ func TestMountUITraversalAgainstANaiveFS(t *testing.T) {
 		}
 	}
 }
+
+// TestMountUIEdges (09, reviewer P2s): HEAD is answered like GET (the
+// first smoke test anyone runs); /assets/ is never a directory listing
+// and a miss under /assets/ is never pinned immutable; the OpenAI-
+// compatible channel (/v1) stays the API's like /api; and the content
+// type the wrapper sets is exactly the one Go's mime table misses.
+func TestMountUIEdges(t *testing.T) {
+	t.Parallel()
+	srv := &Server{version: "test"}
+	srv.MountUI(uiFS())
+	daemon := httptest.NewServer(srv.Routes())
+	t.Cleanup(daemon.Close)
+
+	head, err := http.Head(daemon.URL + "/")
+	if err != nil || head.StatusCode != 200 || !strings.HasPrefix(head.Header.Get("Content-Type"), "text/html") {
+		t.Fatalf("HEAD /: %d %s %v", head.StatusCode, head.Header.Get("Content-Type"), err)
+	}
+	_ = head.Body.Close()
+
+	for _, p := range []string{"/assets/", "/assets/missing.js"} {
+		res, err := http.Get(daemon.URL + p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != 404 || strings.Contains(res.Header.Get("Cache-Control"), "immutable") {
+			t.Fatalf("%s: want a plain 404 with no immutable header, got %d %q", p, res.StatusCode, res.Header.Get("Cache-Control"))
+		}
+	}
+	res, err := http.Get(daemon.URL + "/v1/nope")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 404 || strings.HasPrefix(res.Header.Get("Content-Type"), "text/html") {
+		t.Fatalf("/v1/nope: want the API's 404, never the shell: %d %s", res.StatusCode, res.Header.Get("Content-Type"))
+	}
+	// withSPATypes, directly: the header is set BEFORE the next handler
+	// writes — on a host whose mime table lacks the type, that is the
+	// whole point.
+	var seen string
+	w := withSPATypes(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen = w.Header().Get("Content-Type")
+	}))
+	w.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/manifest.webmanifest", nil))
+	if seen != "application/manifest+json" {
+		t.Fatalf("withSPATypes must set the manifest type before next: %q", seen)
+	}
+	seen = ""
+	w.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/index.html", nil))
+	if seen != "" {
+		t.Fatalf("withSPATypes must not touch other types: %q", seen)
+	}
+}

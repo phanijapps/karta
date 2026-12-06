@@ -1,10 +1,10 @@
 // Package apiconformance is the client conformance suite: the REAL daemon,
 // built fresh and started in a throwaway home, driven through the
-// generated client (internal/apiclient + its sse decoder) by one scenario
+// generated client (zbot/daemon/apiclient + its sse decoder) by one scenario
 // per manifest id. It is test infrastructure like internal/engine/
 // contracttest — the fixture and the driver are NON-test files so that
 // cmd/zbot's tests can run the same scenarios through the same transport.
-// It runs only with ZBOT_CONFORMANCE=1 (task test:conformance), so the
+// It runs only with ZBOT_CONFORMANCE=1 (task test:conformance / :product), so the
 // budget gate never pays for a build.
 package apiconformance
 
@@ -103,6 +103,17 @@ func buildDaemon(ctx context.Context, tb testing.TB) (string, error) {
 		if Target() == "product" {
 			cmd = exec.CommandContext(ctx, "go", "build", "-o", binary, ".")
 			cmd.Dir = filepath.Join(backend, "..", "agent-jk")
+			// With the UI built (task build:ui ran), drive the product AS
+			// SHIPPED — the UI embedded — so the suite is the structural
+			// proof the SPA's catch-all shadows no contract route. Without
+			// a dist, untagged (the headless product): both are honest
+			// configurations; which one ran is in the suite's log line.
+			if _, err := os.Stat(filepath.Join(cmd.Dir, "ui", "dist", "index.html")); err == nil {
+				cmd.Args = append(cmd.Args[:4], append([]string{"-tags", "embedui"}, cmd.Args[4:]...)...)
+				tb.Logf("apiconformance: product target built WITH its UI (-tags embedui)")
+			} else {
+				tb.Logf("apiconformance: product target built WITHOUT a UI (no ui/dist — run task build:ui for the shipped shape)")
+			}
 		}
 		cmd.Env = append(os.Environ(), "CGO_ENABLED=1", "GOWORK=off")
 		out, err := cmd.CombinedOutput()

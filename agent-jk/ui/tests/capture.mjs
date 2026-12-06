@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
-const output = fileURLToPath(new URL('../../docs/architecture/frontend-shell-captures/', import.meta.url));
+const output = fileURLToPath(new URL('../../../docs/architecture/frontend-shell-captures/', import.meta.url));
 await mkdir(output, { recursive: true });
 const server = spawn('pnpm', ['preview', '--port', '9247', '--strictPort'], { stdio: 'ignore', detached: true });
 let browser;

@@ -1,7 +1,7 @@
 # Karta — Repository Constitution
 
 This file is the root constitution for every coding agent working in this
-repository. Scoped constitutions (`backend/AGENTS.md`, `frontend/AGENTS.md`)
+repository. Scoped constitutions (`backend/AGENTS.md`, `agent-jk/ui/AGENTS.md`)
 add rules for their subtrees. Product truth lives in
 [`docs/product/product-context.md`](docs/product/product-context.md); the
 founding record in [`docs/architecture/architecture-brief.md`](docs/architecture/architecture-brief.md). The ratified repository
@@ -54,7 +54,7 @@ the rebrand does not authorize an API or data migration.
    first, then regenerate clients (`task codegen`), then implement handlers.
    No handler-first changes, no hand-rolled client bindings.
 3. **Channel-agnostic core.** No package under `backend/internal/` may import
-   UI, CLI, Wails, or messaging-plugin code. Clients (`frontend/`,
+   UI, CLI, Wails, or messaging-plugin code. Clients (`agent-jk/ui/`,
    `desktop/`, `cmd/zbot`) consume the daemon over the contract; core packages
    never know them.
 4. **Eventbus emission.** Every agent step, delegation, tool call, hook
@@ -95,7 +95,6 @@ agent-jk/                 # THE PRODUCT — module zbot/agent-jk (rule 6.3): the
                          #   and a ~12-line main that calls the recipe with the vault bound and the UI. Nothing
                          #   below it imports it (gate 6.3, both ways). Karta — one binary with its UI, plus its CLI.
 backend/                 # THE DONOR — the previous tree. Reference only; copy from it, never into it.
-frontend/                # retires into agent-jk/ui/ when agent-jk is proposed
 docs/product/            # product truth
 docs/architecture/       # founding brief, the layout goal, research
 .agents/skills/  .pi/agents/
@@ -215,12 +214,12 @@ Run the checks relevant to what you touched. Never claim a task is complete base
   - `task lint:backend` (`golangci-lint run`, configured by `backend/.golangci.yml`) — zero lint errors.
   - `task budget:backend` — suite runtime budget (machine-qualified, see go-rules 4.3).
   - The backend engineering rules these enforce live in [`docs/development/go-rules.md`](docs/development/go-rules.md) — every rule states its rationale and enforcement; a rule without enforcement does not belong there.
-- **Frontend (`frontend/`):**
-  - `task check:frontend` (`pnpm check` / `svelte-check` + `pnpm build`, in `agent-jk/ui/` — the product's UI since 09) — zero TypeScript, Svelte 5 rune, or static build errors. `task build:ui` is the embed's input.
+- **The product's UI (`agent-jk/ui/`):**
+  - `task check:frontend` (`pnpm check` / `svelte-check` + `pnpm build`) — zero TypeScript, Svelte 5 rune, or static build errors. `task build:ui` is the embed's input; `task build:agent-jk` runs it and embeds the result (`-tags embedui`).
   - `task test:cli` — the terminal client's tests, its conformance-driven ones against the PRODUCT binary (they read wards).
 - **Desktop (`desktop/`, if shell or build config changed):**
   - The Wails v3 shell has not landed yet; when it does, its build task
-    (compiling with embedded `frontend/dist`) joins this list — added here
+    (compiling with the embedded UI) joins this list — added here
     only then, not before (reviewer finding: this bullet previously named a
     `task build:desktop` that does not exist).
 - **Full repo (before opening a PR or closing an OpenSpec change):**

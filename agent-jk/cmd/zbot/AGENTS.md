@@ -14,8 +14,8 @@ the daemon's home, no read of the contract or the daemon's config for the
 address (the fallback is the daemon's documented default bind, a constant
 here).
 
-- **Boundaries** (rule 5.5b, gated): imports of the backend module are
-  limited to the `internal/apiclient` subtree (any file) and, in `_test.go`
+- **Boundaries** (rule 5.5b, gated): imports under `zbot/` are
+  limited to `zbot/daemon/apiclient` (any file) and, in `_test.go`
   only, `daemon/apiconformance` (the suite its tests run). External:
   cobra. The Bubbletea TUI is a later slice.
 - **Lifecycle** (`lifecycle.go`, `proc_unix.go` / `proc_windows.go`):
@@ -60,7 +60,7 @@ here).
   exit; each opt-in test skips itself): `root_test.go`,
   `commands_test.go`, `lifecycle_test.go` (the env/args matrix, the
   log-path rule, the busy refusal, usage errors), and — opt-in
-  (`ZBOT_CONFORMANCE=1`, `task test:conformance`) — `conformance_test.go`
+  (`ZBOT_CONFORMANCE=1`, `task test:cli`) — `conformance_test.go`
   (the manifest through the suite's driver, the commands end to end) and
   `lifecycle_conformance_test.go` (the real daemon through the real
   command: foreground graceful stop with the reaped status, detached +

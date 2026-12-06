@@ -6,7 +6,7 @@ import { chromium } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { THEMES } from '../../src/shared/styles/themes.ts';
 
-const OUT = new URL('../../../openspec/changes/workspace-themes/evidence/', import.meta.url).pathname;
+const OUT = new URL('../../../../openspec/changes/workspace-themes/evidence/', import.meta.url).pathname;
 await mkdir(OUT, { recursive: true });
 const NOW = '2026-11-28T09:00:00Z';
 const base = 'http://127.0.0.1:9245';

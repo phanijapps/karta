@@ -1,5 +1,15 @@
 # daemon/server
 
+- `ui.go` — `MountUI(dist fs.FS)`: the product's embedded SPA (09), the
+  daemon's ONE non-contract surface, mounted AFTER every contract route
+  and the ward gate. Hashed `/assets/*` cached immutable on a hit only
+  (never a listing or a 404); index.html, the service worker and the
+  fallback never cached; a real file is served as itself (plus the
+  content types Go's mime table misses — the web manifest); every other
+  non-`/api`, non-`/v1` path falls back to index.html (client-side
+  routing). GET and HEAD. Nil = headless. Tests: `ui_test.go` (routing,
+  precedence, HEAD, cache headers, traversal against a naive disk FS).
+
 The zbotd HTTP daemon surface (module `zbot/daemon`, 06). Two things this
 package embodies beyond the donor's:
 
