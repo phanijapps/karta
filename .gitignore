@@ -45,3 +45,4 @@ third_party/   # the dir; the bare name also covers a worktree symlink
 .archify/**/*.finalize-summary.json
 daemon/bin/
 agent-jk/bin/
+desktop/bin/
