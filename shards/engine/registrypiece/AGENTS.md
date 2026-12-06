@@ -1,6 +1,6 @@
 # registrypiece
 
-The config registry (`internal/registry`) as a compose piece — the first
+The config registry (`shards/engine/registry`; 07 copied this piece here because the kernel's registry lives in the engine shard since 05) as a compose piece — the first
 real adoption of the socket plate and the proof that an existing subsystem
 becomes turn-on/turn-off-able with a jacket, not a rewrite.
 

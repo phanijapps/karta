@@ -83,9 +83,12 @@ shards/                  # CAPABILITIES — each its own module, imports zh + it
   engine/                #   eino adapter, intent, synthesis, hooks, compaction, modelrouting, resourceindex, retrieval, sysprompt + pieces
                          #   + THE KERNEL it dragged in (05): store (SQLite: sessions, messages, events, approved-source provenance — the Timeline Tree's spine), registry, providers, config, noclobber — fsnotify/keyring/x-sys/yaml/uuid/sqlite, so NOT zh
 daemon/                  # THE DAEMON — module zbot/daemon (rule 6.4): the contract's HTTP/SSE handlers (chi + oapi-codegen),
-                         #   the harness services they name (chat, scheduler, skillhub, mcpimport, uiprefs), the MCP probe, the
-                         #   headless main. A COMPOSER: imports zh + shards; nothing imports it but a product's main. Ward
-                         #   routes mount only when a domain.WardVault is bound. zh does not grow for it.
+                         #   the harness services they name (chat, scheduler, skillhub, mcpimport, uiprefs), the MCP probe,
+                         #   cmd/zbotd — THE COMPOSITION ROOT: the new tree's only main, the one place that names every
+                         #   shard and the daemon (go-rules 6); builds with `task build:daemon`. Wards-less by decision
+                         #   until agent-jk (08) binds the vault. apiclient (the generated client) + apiconformance
+                         #   (drives the REAL binary; `task test:conformance`) live beside it. Nothing imports daemon but
+                         #   a product's main. Ward routes mount only when a domain.WardVault is bound.
 backend/                 # THE DONOR — the previous tree. Reference only; copy from it, never into it.
 frontend/                # retires into agent-jk/ui/ when agent-jk is proposed
 docs/product/            # product truth
@@ -166,7 +169,16 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     cannot resolve its own imports is a failure, never an empty pass.
   - `task test:daemon` — the daemon, standalone (`CGO_ENABLED=1 GOWORK=off`),
     `-race`: the donor's 33 server test files against the copied code, with
-    the reference ward host. `task lint:daemon` lints it (0).
+    the reference ward host; the root's own tests. `task lint:daemon` lints
+    it (0).
+  - `task build:daemon` — builds `daemon/bin/zbotd`, the new tree's binary.
+  - `task test:conformance` — THE ORACLE: builds `daemon/cmd/zbotd` FRESH,
+    starts it in a throwaway home, drives every scenario in
+    `contracts/conformance-scenarios.json` through the generated client +
+    SSE. The definition of "same behavior" (the donor passes the same
+    scenarios). Ward scenarios skip with a recorded reason on a wards-less
+    daemon; a mounted-but-unvaulted ward route is a FAILURE, never a skip.
+    (The donor's own suite: `task test:conformance:donor`, until it retires.)
   - `task lint:zh` / `task lint:shards` / `task lint:daemon` — `golangci-lint` with the backend's
     config, standalone. The engine shard lints clean; zh carries 02/04's
     exported-comment debt, which the hygiene ratchet (`lint`, baseline 50)
@@ -203,7 +215,7 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     only then, not before (reviewer finding: this bullet previously named a
     `task build:desktop` that does not exist).
 - **Full repo (before opening a PR or closing an OpenSpec change):**
-  - `task verify` — gates, codegen (+ contract-drift regenerate-and-compare), lint, the donor's tests (incl. real-LadybugDB suite), runtime budget, **`test:zh` + `test:shards` + `hygiene` for the new tree**, and build end-to-end. A contract change runs with `CONTRACT_CHANGE=1` declared and the diff recorded in its change.
+  - `task verify` — gates, codegen (+ contract-drift regenerate-and-compare), lint, the donor's tests (incl. real-LadybugDB suite), runtime budget, **`test:zh` + `test:shards` + `test:daemon` + `test:conformance` + `hygiene` for the new tree**, and build end-to-end. A contract change runs with `CONTRACT_CHANGE=1` declared and the diff recorded in its change.
 
 - **Documents Updated:**
   - Documents in `docs/` need to be updated as implemenation changes. (product, architecture or guidelines)

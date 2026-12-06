@@ -1,12 +1,42 @@
+# daemon/cmd/zbotd
+
+THE COMPOSITION ROOT (07) — the new tree's only `package main`, the one
+place that names every shard and the daemon (go-rules 6). Copied whole
+from the donor's `backend/zh/cmd/zhd`: a recipe, not a contract. Module
+`zbot/daemon`; built by `task build:daemon`; proven by `task
+test:conformance` (the suite builds it FRESH and drives it through the
+generated client).
+
+**Two things this root does NOT wire, by decision (openspec
+07-composition-root):**
+- **Wards.** The vault is the product's (`agent-jk`, 08). Every seam takes
+  a nil `domain.WardVault`: the engine's wards slot stays unbound, the
+  intent wrapper's ward index is nil (not an empty func), the server
+  mounts no ward routes (404). The chat plane has no ward host. A
+  wards-less headless daemon is a complete product for a user without
+  wards — and it is what 06's gate exists for.
+- **The donor's separate MCP piece.** 03's tools piece mounts MCP
+  (`mountTools`); the engine's MCP admission adapts the executor's
+  `WithCapabilities(snap.MCPs, …)`; the chat plane's extra tools are the
+  executor's MCP tools (no builtins — operator direction), shared-memory
+  writes guarded.
+
+**Seams 03/04 left for the composer, closed here:** the tools piece's
+`ExecutorSlot` and the memory piece's `StoreSlot` (optional secondary
+slots — same object, the contract type — lifecycle unchanged), and a
+root-local `mcpSpecsPiece` bridging the registry into the
+`map[string]MCPSpec` the tools piece may read without importing the
+engine shard (rule 6.2).
+
 # cmd/zbotd
 
 The Karta daemon entrypoint. Wiring only — all behavior lives in
-`internal/*`. Resolves the home (`--home` flag > `ZBOT_HOME` > `~/.zbot`),
+the shards + daemon. Resolves the home (`--home` flag > `ZBOT_HOME` > `~/.zbot`),
 bootstraps the control plane, strictly loads `config.yaml`, and serves
 the contract on `cfg.Server.Address` (loopback is the default and
 recommended bind — the daemon is unauthenticated; a wildcard/LAN bind
 is an explicit operator choice that adapts the request guard, see
-internal/server/guard.go) with graceful SIGINT/SIGTERM shutdown. Provider
+daemon/server/guard.go) with graceful SIGINT/SIGTERM shutdown. Provider
 changes: managed files under `config/providers/` (create/edit/delete,
 watched) apply immediately; `config.yaml` provider entries apply on
 restart. Control-plane registry is a compose piece mounted through `mount.go` (the
@@ -25,7 +55,7 @@ facts a piece must not (because it cannot undo them): `alaya.SetExtensionDir`
 one-time rename — the ONLY sanctioned resolver) and the `--seed-memory`
 fresh-home check. The engine's ordered setter recipe stays in `main.go`
 (wiring belongs to the root) and runs inside the piece's Configure
-callback. Further capabilities become pieces under `internal/pieces/` and
+callback. Further capabilities become pieces under their shard and
 get one line in `mount.go`; see `openspec/changes/add-composition-runtime`. `version` is stamped via `-ldflags "-X main.version=..."`.
 
 ## `--setup` (setup.go)
@@ -85,5 +115,5 @@ still fires; the ward orchestrator model still applies).
 
 This main is wiring only and carries no tests BY DESIGN (go-rules.md
 4.1): every behavior it composes lives in and is tested under
-`internal/*`. If logic ever grows here (argument parsing beyond flags,
+the shards + daemon. If logic ever grows here (argument parsing beyond flags,
 startup heuristics), move it to an internal package and test it there.

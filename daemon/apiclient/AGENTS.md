@@ -1,3 +1,8 @@
+> 07: this is the new tree's copy of the generated client (beside the
+> daemon that serves the same contract); `task codegen` regenerates it
+> AND the donor's `backend/zh/apiclient` while the donor ships — both
+> pinned to the same generator, both hashed by the drift gate.
+
 # apiclient
 
 The generated Go **client** of the daemon's contract — the typed `Client`
@@ -8,9 +13,9 @@ client: true`); `gen.go` is committed and **never hand-edited** — change
 the contract, regenerate (go-rules 5.3 hashes this file).
 
 - Boundaries: a leaf — stdlib + `github.com/oapi-codegen/runtime` only;
-  it imports nothing from `internal/`. Every other `cmd/` reaches the
+  it imports nothing from the daemon or any shard. Every other `cmd/` reaches the
   backend module ONLY through this package (go-rules 5.5b — the
-  "clients are contract-only" rule in `backend/AGENTS.md`).
+  "clients are contract-only" rule in the root AGENTS.md).
 - Entrypoints: `NewClient(server, opts…)` (raw `*http.Response` per call —
   SSE operations are read from the body by the caller, as the frontend's
   `shared/sse/` does) and `NewClientWithResponses(server, opts…)` (typed
@@ -22,4 +27,4 @@ the contract, regenerate (go-rules 5.3 hashes this file).
   returns the reserved `epoch` top-level and never a `seq`.
 - `gen_test.go` is the package's one hand-written Go file: a fake daemon
   over `httptest` proving the plumbing (a decoded 200, a typed 409) —
-  rule 4.1's test floor, without importing `internal/server`.
+  rule 4.1's test floor, without importing `daemon/server`.
