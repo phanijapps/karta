@@ -69,14 +69,27 @@ tasks:
         for d in shards/*/; do
           [ -f "$d/go.mod" ] || continue
           echo "== $d"
-          (cd "$d" && GOWORK=off go vet ./... && GOWORK=off go test -race -count=1 ./...) || exit 1
+          (cd "$d" && CGO_ENABLED=1 GOWORK=off go vet ./... && CGO_ENABLED=1 GOWORK=off go test -race -count=1 ./...) || exit 1
         done
         # The memory shard's real-LadybugDB suite is env-gated (ALAYA_DRIVER=ladybug); run it for real.
         if [ -d shards/memory/alaya ]; then
           (cd shards/memory && ALAYA_DRIVER=ladybug CGO_ENABLED=1 GOWORK=off go test -race -count=1 -timeout 600s ./alaya/ ./alaya/internal/ladybug/) || exit 1
         fi
-        # The memory shard's real-LadybugDB suite is env-gated; run it for real.
-        (cd shards/memory && ALAYA_DRIVER=ladybug CGO_ENABLED=1 GOWORK=off go test -race -count=1 -timeout 600s ./alaya/ ./alaya/internal/ladybug/) || exit 1
+
+  lint:zh:
+    desc: golangci-lint over zbot/zh with the backend's config, standalone (GOWORK=off)
+    cmds:
+      - cd zh && CGO_ENABLED=1 GOWORK=off golangci-lint run --config ../backend/.golangci.yml ./...
+
+  lint:shards:
+    desc: golangci-lint over every shard (each its own module) with the backend's config, standalone (GOWORK=off)
+    cmds:
+      - |
+        for d in shards/*/; do
+          [ -f "$d/go.mod" ] || continue
+          echo "== $d"
+          (cd "$d" && CGO_ENABLED=1 GOWORK=off golangci-lint run --config ../../backend/.golangci.yml ./...) || exit 1
+        done
 
   hygiene:
     desc: "Bloat, dead code and tech debt (go-rules rule 7) — a ratchet: numbers may only go down"
@@ -190,6 +203,8 @@ tasks:
       - task: budget:backend
       - task: test:zh
       - task: test:shards
+      - task: lint:zh
+      - task: lint:shards
       - task: hygiene
       - task: test:conformance
       - task: test:alaya:ladybug

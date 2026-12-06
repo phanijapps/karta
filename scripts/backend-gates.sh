@@ -341,7 +341,7 @@ fi
 #     accident, and the module would not build where it is deployed alone.
 #   - go list failing is a FAILURE, never an empty pass. A broken module
 #     must not sail through because the grep saw no output.
-ENFORCED_SHARDS="${ENFORCED_SHARDS:-tools memory}"
+ENFORCED_SHARDS="${ENFORCED_SHARDS:-tools memory engine}"
 for name in $ENFORCED_SHARDS; do
   dir="$REPO_ROOT/shards/$name"
   [[ -d "$dir" ]] || continue

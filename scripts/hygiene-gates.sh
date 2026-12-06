@@ -12,7 +12,8 @@
 #   (default) fail on any regression; --report prints the table only.
 # Env:   HYGIENE_ENFORCE=0 prints regressions without failing (advisory).
 set -euo pipefail
-cd "$(dirname "$0")/../backend"
+REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)" # captured BEFORE the cd below (03's lesson: a re-derived $0 after a cd is wrong)
+cd "$REPO_ROOT/backend"
 
 # ─── baselines (2026-12-05, after slice 1b) — only ever lower these ────────
 B_DEADCODE=8      # unreachable funcs (deadcode -test ./...), excluding allowlisted test doubles
@@ -22,6 +23,7 @@ B_MARKERS=0       # TODO|FIXME|HACK in non-test Go
 B_DEPRECATED=0    # 'Deprecated:' markers — none today; tracked, not banned
 B_PANICS=6        # panic( outside main/test/generated
 B_RAWANY=3        # named `any` fields in zh/shards: a JSON-schema object + 2 deliberate YAML sinks (providers/chat.go, registry/skills.go)
+B_LINT=50         # golangci-lint (backend config) over zh + every shard: 02/04's exported-comment debt, entered with 05 when the lint was first run there — only ever lower
 
 report_only=0; [[ "${1:-}" == "--report" ]] && report_only=1
 fail=0
@@ -34,6 +36,10 @@ regress() { # name actual baseline
 
 exclude='-e third_party -e node_modules -e /cmd/ -e _test.go -e gen.go'
 gofiles() { find . -name '*.go' ! -path '*/third_party/*' ! -path '*/node_modules/*' ! -name 'gen.go' "${@}"; }
+# The REBUILT tree (zh + shards) sits BESIDE backend/, so `find .` from here
+# never saw it — the LOC budget was measured on the donor alone (05's
+# finding: zh/domain had an 865-line file and the gate said over_budget 0).
+newtree_gofiles() { find "$REPO_ROOT/zh" "$REPO_ROOT/shards" -name '*.go' ! -path '*/third_party/*' ! -name 'gen.go' "${@}" 2>/dev/null; }
 
 # ── dead code: whole-program reachability from mains AND tests ───────────
 # deadcode finds exported symbols nothing calls — the bloat `unused` cannot
@@ -50,12 +56,12 @@ while IFS= read -r f; do
   loc=$(wc -l < "$f")
   if (( loc > 500 )); then
     # the LOC grandfathers live in backend-gates.sh; mirror them here
-    case "$f" in
-      ./shards/memory/alaya/internal/ladybug/db.go|./shards/memory/alaya/internal/ladybug/memory_store.go|./shards/memory/alaya/fakedriver.go|./zh/domain/memory.go) ;;
+    case "${f#"$REPO_ROOT"/}" in
+      ./shards/memory/alaya/internal/ladybug/db.go|./shards/memory/alaya/internal/ladybug/memory_store.go|./shards/memory/alaya/fakedriver.go|./zh/domain/memory.go|shards/memory/alaya/internal/ladybug/db.go|shards/memory/alaya/internal/ladybug/memory_store.go|shards/memory/alaya/fakedriver.go|zh/domain/memory.go) ;;
       *) over=$((over+1)); ROWS+=("$(printf '   over budget: %s (%d LOC)' "$f" "$loc")") ;;
     esac
   fi
-done < <(gofiles -not -name '*_test.go')
+done < <(gofiles -not -name '*_test.go'; newtree_gofiles -not -name '*_test.go')
 regress over_budget $over $B_OVERBUDGET
 
 # ── suppressed warnings ───────────────────────────────────────────────────
@@ -80,6 +86,43 @@ regress panics $panics $B_PANICS
 rawany=$(grep -rnE '^\s+[A-Z][A-Za-z]*\s+(\*?any|any)\s*(`|$)|^\s+[a-z][A-Za-z]*\s+any[,)]' --include='*.go' zh shards 2>/dev/null \
   | grep -v _test.go | grep -vE '\.\.\.any|, args \.\.\.any|v any\)' | grep -c . || true)
 regress raw_any $rawany $B_RAWANY
+
+# golangci-lint over the rebuilt tree (zh + shards, each its own module,
+# the backend's config): a count of findings, ratcheted. The Taskfile's
+# lint:zh / lint:shards are the strict local form; this is the gate.
+lint_total=0
+# A missing linter must FAIL the gate, never count as zero findings (the
+# fail-open class this repo has already been bitten by twice).
+if ! command -v golangci-lint >/dev/null 2>&1; then
+  echo "GATE FAIL: golangci-lint not on PATH — the lint ratchet cannot measure" >&2
+  fail=1
+fi
+# glob against the repo root (the cwd is backend/): every module with a go.mod
+mods=("$REPO_ROOT"/zh "$REPO_ROOT"/shards/*/)
+lint_ran=0
+for moddir in "${mods[@]}"; do
+  command -v golangci-lint >/dev/null 2>&1 || break
+  mod="${moddir#"$REPO_ROOT"/}"; mod="${mod%/}"
+  [[ -f "$REPO_ROOT/$mod/go.mod" ]] || continue
+  cfg="$REPO_ROOT/backend/.golangci.yml"
+  out=$(cd "$REPO_ROOT/$mod" && CGO_ENABLED=1 GOWORK=off golangci-lint run --config "$cfg" ./... 2>&1) || true
+  n=$(printf '%s\n' "$out" | grep -cE '\.go:[0-9]+:[0-9]+: ' || true) # grep -c exits 1 on zero: not an error here
+  # golangci-lint exits 1 on findings, 0 on clean, 2+ on a broken run
+  # (bad config, build failure). A broken run must fail the gate, not
+  # count as zero — the failure mode this gate exists to prevent.
+  st=$?
+  if [[ "$n" == 0 ]] && printf '%s\n' "$out" | grep -qiE 'level=error|panic:|cannot|failed to|no go files|open .*: no such'; then
+    echo "GATE FAIL: lint over $mod did not run: $(printf '%s\n' "$out" | grep -iE 'level=error|panic:|cannot|failed to|no go files' | head -1)" >&2
+    fail=1
+  fi
+  lint_total=$((lint_total + n))
+  lint_ran=$((lint_ran + 1))
+done
+if (( lint_ran == 0 )); then
+  echo "GATE FAIL: lint ran over zero modules — the gate measured nothing" >&2
+  fail=1
+fi
+regress lint "$lint_total" $B_LINT
 
 # ── report ─────────────────────────────────────────────────────────────────
 echo "hygiene (rule 7) — ratchet: a number may only go down"

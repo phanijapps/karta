@@ -111,3 +111,35 @@ func Children(p Provider) []Provider {
 	}
 	return nil
 }
+
+// StableBuiltinClass is implemented by a tool whose capability is an
+// immutable daemon builtin. It returns the versioned class name the
+// engine stamps on results ("builtin.echo.v1", "builtin.clock.v1") so a
+// later policy check can trust the origin — a tool merely NAMED like a
+// builtin cannot claim it, because it does not implement this with the
+// right class. The engine reads the class through this interface and
+// never names the builtin's Go type (rule 6.2: the engine may not import
+// the tools shard).
+type StableBuiltinClass interface {
+	BuiltinClass() string
+}
+
+// BuiltinClassOf returns a tool's stable builtin class, or "" when the
+// tool is not a daemon builtin.
+func BuiltinClassOf(t Tool) string {
+	if b, ok := t.(StableBuiltinClass); ok {
+		return b.BuiltinClass()
+	}
+	return ""
+}
+
+// HasStableBuiltin reports whether a provider supplies the builtin class,
+// directly or through an immutable composition containing it.
+func HasStableBuiltin(p Provider, class string) bool {
+	for _, t := range p.Tools() {
+		if BuiltinClassOf(t) == class {
+			return true
+		}
+	}
+	return false
+}

@@ -18,12 +18,11 @@ import (
 // aligned (contracts/openapi.yaml).
 type TimelineEventKind string
 
+// The Timeline event-kind vocabulary — every kind the harness emits.
 const (
-	EventAgentStep        TimelineEventKind = "agent_step"
-	EventAlayaToolInvoked TimelineEventKind = "alaya_tool_invoked"
-	// EventAnalysisCompleted: the intent analysis landed. The store names it
-	// (it persists the analysis with the research intent) — entered with 05.
-	EventAnalysisCompleted   TimelineEventKind = "analysis_completed"
+	EventAgentStep           TimelineEventKind = "agent_step"
+	EventAlayaToolInvoked    TimelineEventKind = "alaya_tool_invoked"
+	EventAnalysisCompleted   TimelineEventKind = "analysis_completed" // the intent analysis landed; the store names it (entered with 05)
 	EventSession             TimelineEventKind = "session"
 	EventDelegation          TimelineEventKind = "delegation"
 	EventDelegationQueued    TimelineEventKind = "delegation_queued"

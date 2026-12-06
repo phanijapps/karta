@@ -235,9 +235,14 @@ reviewer-only rules than that is aspiration).
    or `agent-jk/`; nothing imports `agent-jk/`. The composition root
    (`zh/cmd/zhd`) is the one place that names shards. **[gate]**
    (`scripts/backend-gates.sh` rule 6 walks each unit's `go list -deps`
-   closure, so a reach through an intermediary counts. ADVISORY until the
-   taxonomy slices close the list; the count is printed every run and
-   `BOUNDARY_ENFORCE=1` fails the gate.)
+   closure, so a reach through an intermediary counts. For the REBUILT tree
+   the rule is **enforced, not advisory**, per shard in `ENFORCED_SHARDS`
+   (`tools memory engine`): two lines — `GOWORK=off go vet` (a shard that
+   cannot resolve its own imports fails) and a captured `go list -deps
+   -test` that names any `zbot/` path outside `zh` and the shard (so a
+   cross-shard import that resolves still fails, by name). Both lines are
+   plant-falsified. The advisory count remains for the donor until it
+   retires.)
    *Why:* the 24-package flat namespace had three kinds of package and no
    rule between them; a piece imported compose from one root and its
    capability from another. The rule is what makes "shard" mean something
@@ -245,13 +250,20 @@ reviewer-only rules than that is aspiration).
 
 7. Hygiene is a ratchet. Per unit, these numbers may not grow above the
    baselines recorded in `scripts/hygiene-gates.sh`: unreachable
-   functions (`deadcode -test`, test doubles allowlisted), files over the
+   functions (`deadcode -test`, test doubles allowlisted — measured from
+   the workspace root, because a caller in another module is invisible
+   from inside one: zh alone reports 72, all reachable), files over the
    LOC budget without a grandfather, `nolint` directives, TODO/FIXME/HACK
    markers, `Deprecated:` markers, `panic(` outside main/test/generated,
-   and named `any` fields (type-erased seams). **[gate]**
+   named `any` fields (type-erased seams), and `golangci-lint` findings
+   over `zh/` and every shard (the backend's config; entered with 05 at
+   50 — 02/04's exported-comment debt). **[gate]**
    (`scripts/hygiene-gates.sh`, run by `task hygiene` inside `task verify`.)
    A baseline only moves down, and only in the same commit that pays the
-   debt — the diff is the record.
+   debt — the diff is the record. A metric that cannot measure is a
+   failure, never a zero: a missing linter or a loop over zero modules
+   fails the gate (both plant-falsified with 05 — the third fail-open
+   gate this repo has had, after 03's `$0` and 04's allowlist regex).
    *Why:* structure rots from the inside. `unused` sees package-level
    dead symbols but not exported ones nothing calls (453 in the engine
    alone); 110 suppressed warnings are 110 debts a reviewer must

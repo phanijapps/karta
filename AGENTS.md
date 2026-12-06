@@ -72,13 +72,16 @@ the donor is deleted.
 
 ```
 contracts/openapi.yaml   # API source of truth
-zh/                      # THE HARNESS — module zbot/zh. Knows no product, no shard.
-  compose/               #   the plate: Slot · Scope · Piece · Mount/Unmount (rule 6.1: imports nothing outside zh)
-  domain/                #   pure contracts: tool, memory, engine seams, the timeline envelope
-  eventbus/ textutil/ typeref/   # each copied when a shard named it
+zh/                      # THE HARNESS — module zbot/zh, stdlib-only by constitution. Knows no product, no shard.
+  compose/               #   the plate: Slot · Scope · Piece · Mount/Unmount (rule 6.1)
+  domain/                #   pure contracts: tool, memory, engine seams (incl. the WardHost seam), the timeline envelope
+  eventbus/              #   the bus every step emits to (constitution rule 4)
+  store/                 #   SQLite: sessions, messages, events, approved-source provenance (the Timeline Tree's spine)
+  registry/  providers/  config/  progress/  noclobber/   # the kernel the engine dragged in with 05 — each copied because code named it
 shards/                  # CAPABILITIES — each its own module, imports zh + itself (rule 6.2, ENFORCED)
-  tools/                 #   builtins + MCP executor (child processes owned, killed at Off)
-  memory/                #   alaya + pieces + distiller (owns a DB lock; releases it at Off)
+  tools/                 #   builtins + MCP executor + ward file/shell tools (child processes owned, killed at Off)
+  memory/                #   alaya + pieces + distiller + textutil/typeref (they need golang.org/x/text — so NOT zh)
+  engine/                #   eino adapter, intent, synthesis, hooks, compaction, modelrouting, resourceindex, retrieval, sysprompt + pieces
 backend/                 # THE DONOR — the previous tree. Reference only; copy from it, never into it.
 frontend/                # retires into agent-jk/ui/ when agent-jk is proposed
 docs/product/            # product truth
@@ -86,11 +89,24 @@ docs/architecture/       # founding brief, the layout goal, research
 .agents/skills/  .pi/agents/
 ```
 
+**zh is stdlib-only, and that boundary is what decides where a package lives.**
+`textutil`/`typeref` import `golang.org/x/text`, so 04 moved them into the
+memory shard rather than amend the constitution; `store` uses
+`modernc.org/sqlite` (pure Go, cgo-free) and stays in zh. A package that
+needs a non-stdlib import goes into the shard that needs it.
+
+**Wards are a seam, not an import.** The product owns the vault
+(`agent-jk/wards`); the engine runs hosted sessions against
+`zh/domain.WardHost` and mounts the "wards" slot through
+`domain.WardProvider`. With no provider bound the slot is off — a goal
+run completes and no ward tools are offered. The reference implementation
+the engine's tests use is `shards/engine/wardtest`.
+
 **Three kinds of unit, three rules** — the whole point of the layout:
 
 | Unit | May import | Enforced by |
 |---|---|---|
-| `zh/` | stdlib only, within `zh` | `purity_test.go` in every zh package; gates rule 6.1 |
+| `zh/` | stdlib only, within `zh` | an explicit purity guard in zh (intra-zh imports are invisible to `go list`, so the guard names them); gates rule 6.1 |
 | `shards/<name>` | `zbot/zh`, itself, third-party | `boundary_test.go` per shard (GOWORK=off, full -test closure); gates rule 6.2 — **enforced** for shards in `ENFORCED_SHARDS` |
 | `agent-jk/` (future) | zh + shards; nothing imports it | gates rule 6.3 |
 
@@ -126,14 +142,23 @@ Run the checks relevant to what you touched. Never claim a task is complete base
   - `task test:zh` — every zh package, standalone (`GOWORK=off`), `-race`. The
     purity test in each package fails the build on a non-stdlib import,
     including an intra-`zh` one that the stdlib rule cannot see.
-  - `task test:shards` — every shard module, standalone (`GOWORK=off`),
-    `-race`. Each shard's `boundary_test.go` walks the full `-test` closure;
-    a module that cannot resolve its own imports is a failure, never an empty pass.
+  - `task test:shards` — every shard module, standalone (`CGO_ENABLED=1
+    GOWORK=off`; the engine's Eino JSON library is cgo), `-race`. Each
+    shard's `boundary_test.go` walks the full `-test` closure; a module that
+    cannot resolve its own imports is a failure, never an empty pass.
+  - `task lint:zh` / `task lint:shards` — `golangci-lint` with the backend's
+    config, standalone. The engine shard lints clean; zh carries 02/04's
+    exported-comment debt, which the hygiene ratchet (`lint`, baseline 50)
+    holds from growing — lower the baseline as it is paid down.
   - `task gates:backend` — rule 6.2 is **enforced** for every shard in
-    `ENFORCED_SHARDS` (default: the landed shards): the gate runs `go build`
-    standalone and fails on any `zbot/` path outside `zh` and the shard.
+    `ENFORCED_SHARDS` (default: `tools memory engine`): the gate runs `go vet`
+    standalone (a shard that cannot resolve its own imports fails) and
+    walks the `go list -deps -test` closure (a resolving cross-shard import
+    fails by name). Both lines are plant-falsified.
   - `task hygiene` — the ratchet (go-rules rule 7): deadcode, over-budget
-    files, nolint, markers, panics, `any` fields — numbers may only go down.
+    files, nolint, markers, panics, `any` fields, lint — numbers may only go
+    down. A measurement that cannot run (a missing linter, zero modules) FAILS
+    the gate rather than counting zero.
 - **The donor (`backend/`) — while it still ships:**
   - `task test:backend` (or `go test -race ./...`) — all unit/integration tests pass using in-memory SQLite and fake LLM/engine stubs (zero live API calls).
   - `task lint:backend` (`golangci-lint run`, configured by `backend/.golangci.yml`) — zero lint errors.
