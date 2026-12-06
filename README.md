@@ -1,46 +1,74 @@
 # Karta
 
-A local-first agent workspace. The current frontend is an Open WebUI-style workspace: mock chat, two sidebars, and a Settings dialog whose Providers, MCP, and Skills sections are live, manageable daemon views (`zbotd` — provider CRUD with OS-keyring credentials; MCP server and skill CRUD over the config-tree registry with a per-transport connection probe; Logging/Advanced are previews). Chat is live: one persistent conversation (SQLite at `~/.zbot/data/zbot.db`), replies from the selected model with basic tools; agents and streaming are pending. `config.yaml` itself is never written by the daemon.
+A local-first agent workspace. A daemon owns `~/.zbot/` (SQLite sessions
+with the Timeline Tree, the LadybugDB memory + knowledge graph, the config
+tree) and exposes one HTTP/SSE contract; every client — the embedded web
+UI, the terminal client — talks to it through the generated client and
+nothing else. Nothing leaves the device.
 
-## Run the preview
+## The tree
 
-Install Node.js 22.12+ and pnpm 9.15.9, then:
+One tree, three kinds of unit plus the product (the repository constitution
+is [`AGENTS.md`](AGENTS.md); the ratified layout is
+[`docs/architecture/goal-repository-layout.md](docs/architecture/goal-repository-layout.md)):
+
+| path | module | what it is |
+|---|---|---|
+| `zh/` | `zbot/zh` | the harness: `compose` (the plate), `domain` (pure contracts), `eventbus`, `progress`. Stdlib-only by constitution. |
+| `shards/tools`, `shards/memory`, `shards/engine` | `zbot/shard/*` | capabilities, each its own module: builtins + MCP executor; alaya (memory + graph) + distiller; the Eino engine adapter and the kernel (store, registry, providers, config). A package that needs a third-party import lives in the shard that names it. |
+| `daemon/` | `zbot/daemon` | the composer above zh + shards: the contract's handlers (`server/`), chat, scheduler, skill hub, UI preferences, ward deletion, the generated client (`apiclient/`), the conformance suite, and `boot/` — the one recipe both binaries run. |
+| `agent-jk/` | `zbot/agent-jk` | the product: wards (documented knowledge the user owns, in `~/Documents/wards`), ward tools, the Svelte 5 web UI (`ui/`, embedded), the terminal client (`cmd/zbot`). Nothing imports it. |
+| `contracts/openapi.yaml` | — | the single source of truth for the HTTP/SSE API; `task codegen` regenerates the Go server types and every client from it. |
+
+## Run it
+
+Prerequisites: Go 1.26+, [Task](https://taskfile.dev/installation/),
+golangci-lint v2, Node.js 22.12+ and pnpm 9.15.9 for the UI. Then, once:
 
 ```sh
-cd agent-jk/ui
-pnpm install --frozen-lockfile
-pnpm dev
+task setup:alaya      # vendors the LadybugDB driver (cgo + bundled headers)
+                      # into third_party/ (gitignored)
+task build:agent-jk   # builds the UI and embeds it → agent-jk/bin/agent-jk
+./agent-jk/bin/agent-jk -home ~/.zbot
 ```
 
-Open http://127.0.0.1:9245. No daemon, credentials, or external service is needed. See [frontend setup and conventions](frontend/README.md) for tests, builds, and structure.
+Open http://127.0.0.1:8787/. The product binds the ward vault
+(`wards.vault_root` in `config.yaml`, else `~/Documents/wards`) and serves
+its UI from the daemon. Two more binaries come from the same recipe:
+
+- `task build:daemon` → `daemon/bin/zbotd` — the headless daemon, no ward
+  vault (ward routes are simply absent, 404).
+- `task build:cli` → `agent-jk/bin/zbot` — the terminal client, talking to
+  either daemon over the contract (`zbot daemon start --home ~/.zbot --daemon
+  <path>`; see [`docs/development/cli.md](docs/development/cli.md)).
+
+All take `-home <dir>`. The first run bootstraps `~/.zbot/` and the vault.
 
 ## Verify the repository
 
-Additional prerequisites: Go 1.26+, [Task](https://taskfile.dev/installation/), and golangci-lint v2 compatible with your Go toolchain.
-
 ```sh
-cd agent-jk/ui && pnpm exec playwright install chromium && cd ..
+cd agent-jk/ui && pnpm exec playwright install chromium && cd ../..
 task verify
 ```
 
-`task verify` validates/regenerates the local API types, lints and race-tests Go, builds the backend, checks/builds the SPA, and runs offline browser tests. Package installation and code generation require development network access; the running shell does not.
+`task verify` runs the engineering gates (`scripts/gates.sh`), codegen with
+a drift check, lint, every module's tests with `-race` (including the real
+LadybugDB driver suite), the UI checks and build, all three binaries, both
+conformance runs (each binary is built fresh and driven through the
+generated client), and the hygiene ratchet. Package installation and code
+generation need the network once; nothing else does. See
+[`docs/development/go-rules.md`](docs/development/go-rules.md) for the
+rules and what enforces each.
 
 ## Repository guide
 
 - [Product context](docs/product/product-context.md): vision, concepts, and current delivery status.
 - [Founding architecture](docs/architecture/architecture-brief.md): daemon/client boundaries and locked stack.
-- [Frontend architecture](docs/architecture/frontend-shell.md): shell responsibilities, visual reference, and mock boundaries.
-- [Frontend evidence](docs/architecture/frontend-shell-evidence.md): checks, screenshots, and known gaps.
-- `contracts/openapi.yaml`: authoritative Karta HTTP/SSE contract.
-- `openspec/`: maintained behavior specs and active change plans.
-- `AGENTS.md`: repository contribution boundaries and verification rules.
+- [Goal layout](docs/architecture/goal-repository-layout.md) and [the slice plan](docs/architecture/research-zh-shards.md): why the tree is shaped this way.
+- [Go engineering rules](docs/development/go-rules.md); [CLI](docs/development/cli.md); [UI preferences contract](docs/development/ui-preferences.md).
+- `openspec/specs/`: the behavior specs; `openspec/changes/`: active and archived changes (01–10 built this tree).
+- `AGENTS.md`: repository constitution; each Go package has its own short `AGENTS.md`.
 
-Karta is the user-facing product name. Internal `zbot` identifiers and the existing storage layout are retained for compatibility. Persistent production state belongs under `~/.zbot/`. The preview keeps all state in page memory and does not create or access that tree. A Wails desktop wrapper and live agent/configuration integration are future work.
-
-## The new tree's binaries
-
-- `task build:daemon` → `daemon/bin/zbotd` — the headless daemon, no ward vault.
-- `task build:agent-jk` → `agent-jk/bin/agent-jk` — Karta: the same recipe with the ward vault bound (`wards.vault_root`, else `~/Documents/wards`) and its web UI embedded (built by the task; served at `http://127.0.0.1:8787/`).
-- `task build:cli` → `agent-jk/bin/zbot` — the terminal client, talking to either daemon over the contract.
-
-Both take `-home <dir>`. `task test:conformance` and `task test:conformance:product` drive each through the generated client.
+Karta is the user-facing product name. Internal `zbot` identifiers, daemon
+and CLI names, and the `~/.zbot/` storage layout are retained for
+compatibility.

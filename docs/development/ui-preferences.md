@@ -40,8 +40,8 @@ appearance:
   `stale_write` when `(epoch, seq)` does not beat the last accepted write
   (a page's own writes keep their order and a newer page always outranks an
   older one — no clock involved), and is written atomically (temp file +
-  rename, mode 0600). The Go side is `backend/internal/uiprefs`; the
-  handlers are in `backend/internal/server`.
+  rename, mode 0600). The Go side is `daemon/uiprefs`; the
+  handlers are in `daemon/server`.
 - **The shell** loads the preferences once at start when the daemon answers
   (a panel you already toggled before the answer arrived is left as you set
   it, even if you toggled it back) and saves the PREFERRED state on change

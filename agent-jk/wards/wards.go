@@ -7,7 +7,7 @@
 // bootstrap — wards are created by agents (slice 3) or by hand.
 //
 // Boundaries: imports stdlib + domain-tier only; NEVER engine/*, server,
-// or client code (see backend/AGENTS.md dependency graph). I/O entry
+// or client code (see the root AGENTS.md). I/O entry
 // points take ctx first and check cancellation between files/directories
 // (go-rules 2.2 — individual os calls are not cancellable, boundaries
 // are). No eventbus emission: read-only listing involves no agent step,

@@ -3,7 +3,7 @@
 THE COMPOSITION RECIPE (07 wrote it as cmd/zbotd; 08 made it a library) —
 package `boot`, the one place that names every shard and the daemon
 (go-rules 6). The mains are `daemon/cmd/zbotd` and `agent-jk`. Copied whole
-from the donor's `backend/zh/cmd/zhd`: a recipe, not a contract. Two
+from the donor's composition root (zhd): a recipe, not a contract. Two
 binaries call it — `daemon/cmd/zbotd` (no wards: `boot.Main(Config{Name:
 "zbotd"})`) and `agent-jk` (the vault bound: `Wards: openWards`) — each a
 handful of lines. `Config.Wards` is a FACTORY the recipe calls once the

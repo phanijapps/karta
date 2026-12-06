@@ -15,7 +15,7 @@ servers:
 # requires no authentication. An operator may expose a wildcard/LAN bind
 # (config server.address) — an explicit trust decision that puts the
 # unauthenticated API on the network and adapts the request guard
-# accordingly (see backend/internal/server/guard.go).
+# accordingly (see daemon/server/guard.go).
 security: []
 
 paths:

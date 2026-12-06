@@ -200,10 +200,12 @@ of every other read (memory-browse-exposed; `no-store` always).
 FTS + VECTOR extensions load at Open from `third_party/ladybug-ext`
 (vendored by `task setup:alaya`; pre-dlopened deterministically — the
 daemon never downloads at runtime). ALGO stays for the graph-accuracy
-change. Launch note: the vendored dir resolves from the repo/backend
-cwd; daemons launched elsewhere must set `ladybug.ExtensionDir` (or run
-from `backend/`) — the composition root may wire this from config
-later.
+change. Launch note (since 04): the vendored dir resolves beside the
+driver module via `go list -m` from the cwd — a module that carries the
+replace (the daemon's, the product's) finds it; a binary shipped
+elsewhere relies on `~/.lbdb/extension/<version>/` (task setup:alaya) or
+`alaya.extension_dir` in config, which the composition root wires
+(daemon/boot/mount.go).
 
 ## Composition
 

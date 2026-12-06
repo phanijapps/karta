@@ -1,12 +1,13 @@
 # Karta — Repository Constitution
 
 This file is the root constitution for every coding agent working in this
-repository. Scoped constitutions (`backend/AGENTS.md`, `agent-jk/ui/AGENTS.md`)
-add rules for their subtrees. Product truth lives in
+repository. Scoped constitutions — `agent-jk/ui/AGENTS.md` and a short
+per-package `AGENTS.md` under zh/, shards/, daemon/, agent-jk/ — add
+rules for their subtrees. Product truth lives in
 [`docs/product/product-context.md`](docs/product/product-context.md); the
 founding record in [`docs/architecture/architecture-brief.md`](docs/architecture/architecture-brief.md). The ratified repository
 layout — `zh/` (harness), `shards/` (capabilities), `agent-jk/` (product,
-UI embedded), no `backend/` or `internal/` — and the hygiene ratchet that
+UI embedded), no donor tree, no `internal/` — and the hygiene ratchet that
 guards it live in
 [`docs/architecture/goal-repository-layout.md`](docs/architecture/goal-repository-layout.md);
 [`docs/development/go-rules.md`](docs/development/go-rules.md) rules 6–7
@@ -53,7 +54,7 @@ the rebrand does not authorize an API or data migration.
    truth for the daemon HTTP/SSE API. Endpoint changes update the contract
    first, then regenerate clients (`task codegen`), then implement handlers.
    No handler-first changes, no hand-rolled client bindings.
-3. **Channel-agnostic core.** No package under `backend/internal/` may import
+3. **Channel-agnostic core.** No package under `zh/` or `shards/` may import
    UI, CLI, Wails, or messaging-plugin code. Clients (`agent-jk/ui/`,
    `desktop/`, `cmd/zbot`) consume the daemon over the contract; core packages
    never know them.
@@ -64,11 +65,10 @@ the rebrand does not authorize an API or data migration.
 
 ## Repository Map
 
-The tree is being rebuilt unit by unit into the shape below
-(`docs/architecture/goal-repository-layout.md` is the ratified target;
-`openspec/changes/README.md` sequences it). Two trees coexist until the
-new one runs the full conformance suite against a real daemon — that day
-the donor is deleted.
+The tree IS the shape below — one tree since 10 (the donor was deleted
+when both binaries passed the conformance suite; the nine changes that
+built it are archived under `openspec/changes/archive/`).
+`docs/architecture/goal-repository-layout.md` is the ratified target.
 
 ```
 contracts/openapi.yaml   # API source of truth
@@ -78,7 +78,7 @@ zh/                      # THE HARNESS — module zbot/zh, stdlib-only by consti
   eventbus/              #   the bus every step emits to (constitution rule 4)
   progress/              #   the run progress tracker
 shards/                  # CAPABILITIES — each its own module, imports zh + itself (rule 6.2, ENFORCED). A package that needs a third-party import lives HERE, in the shard that names it — never in zh.
-  tools/                 #   builtins + MCP executor + ward file/shell tools (child processes owned, killed at Off)
+  tools/                 #   builtins + MCP executor (child processes owned, killed at Off)
   memory/                #   alaya + pieces + distiller + textutil/typeref (they need golang.org/x/text — so NOT zh)
   engine/                #   eino adapter, intent, synthesis, hooks, compaction, modelrouting, resourceindex, retrieval, sysprompt + pieces
                          #   + THE KERNEL it dragged in (05): store (SQLite: sessions, messages, events, approved-source provenance — the Timeline Tree's spine), registry, providers, config, noclobber — fsnotify/keyring/x-sys/yaml/uuid/sqlite, so NOT zh
@@ -94,7 +94,6 @@ agent-jk/                 # THE PRODUCT — module zbot/agent-jk (rule 6.3): the
                          #   with -tags embedui — 09); cmd/zbot/ (the terminal client, contract-only — gate 5.5);
                          #   and a ~12-line main that calls the recipe with the vault bound and the UI. Nothing
                          #   below it imports it (gate 6.3, both ways). Karta — one binary with its UI, plus its CLI.
-backend/                 # THE DONOR — the previous tree. Reference only; copy from it, never into it.
 docs/product/            # product truth
 docs/architecture/       # founding brief, the layout goal, research
 .agents/skills/  .pi/agents/
@@ -130,7 +129,7 @@ product refuses).
 |---|---|---|
 | `zh/` | stdlib only, within `zh` | `purity_test.go` in EVERY zh package (incl. an explicit guard for intra-zh imports); zero third-party `require` in `zh/go.mod`; gates rule 6.1 |
 | `shards/<name>` | `zbot/zh`, itself, third-party | `boundary_test.go` per shard (GOWORK=off, full -test closure); gates rule 6.2 — **enforced** for shards in `ENFORCED_SHARDS` |
-| `daemon/` | zh + shards + third-party; nothing imports it but a product's main | gates rule 6.4 (nothing below reaches `zbot/daemon`; the daemon's closure has no `zbot/backend` or agent-jk) |
+| `daemon/` | zh + shards + third-party; nothing imports it but a product's main | gates rule 6.4 (nothing below reaches `zbot/daemon`; the daemon's closure names only zh, shards and itself) |
 | `agent-jk/` | zh + shards + daemon; nothing imports it | gates rule 6.3 — **enforced** both ways: no package in zh/shards/daemon reaches `zbot/agent-jk`; the product's closure names only zh, shards, daemon and itself |
 
 **How code enters the new tree — copied by reference, never by weight.**
@@ -185,11 +184,11 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     scenarios). Ward scenarios skip with a recorded reason on a wards-less
     daemon; a mounted-but-unvaulted ward route is a FAILURE, never a skip.
     (The donor's own suite: `task test:conformance:donor`, until it retires.)
-  - `task lint:zh` / `task lint:shards` / `task lint:daemon` — `golangci-lint` with the backend's
+  - `task lint:zh` / `task lint:shards` / `task lint:daemon` — `golangci-lint` with the repo's
     config, standalone. The engine shard lints clean; zh carries 02/04's
     exported-comment debt, which the hygiene ratchet (`lint`, baseline 50)
     holds from growing — lower the baseline as it is paid down.
-  - `task gates:backend` — rule 6.3 is enforced for the product (nothing
+  - `task gates` — rule 6.3 is enforced for the product (nothing
     below reaches `zbot/agent-jk`; its closure names only zh, shards, the
     daemon and itself — both plant-falsified) and rule 6.4 for the daemon
     (nothing below reaches `zbot/daemon`). Rule 6.2 is **enforced** for every shard in
@@ -205,28 +204,11 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     the WORKSPACE root (inside one module, callers in other modules are
     invisible — 72 false hits in zh alone) and its output is FILE paths.
     **Harness entry points** — exported names the rebuilt composition root
-    (`backend/zh/cmd/zhd`, still on the donor) will call once re-pointed at
+    (`agent-jk/main.go` and `daemon/cmd/zbotd`) call
     the shards — are allowlisted BY NAME in `scripts/hygiene-gates.sh` and
     recorded in the owning shard's AGENTS.md (memory: 4, engine: 10); a
     name nothing calls and no root will call is deleted, not allowlisted.
-- **The donor (`backend/`) — while it still ships:**
-  - `task test:backend` (or `go test -race ./...`) — all unit/integration tests pass using in-memory SQLite and fake LLM/engine stubs (zero live API calls).
-  - `task lint:backend` (`golangci-lint run`, configured by `backend/.golangci.yml`) — zero lint errors.
-  - `task budget:backend` — suite runtime budget (machine-qualified, see go-rules 4.3).
-  - The backend engineering rules these enforce live in [`docs/development/go-rules.md`](docs/development/go-rules.md) — every rule states its rationale and enforcement; a rule without enforcement does not belong there.
-- **The product's UI (`agent-jk/ui/`):**
-  - `task check:frontend` (`pnpm check` / `svelte-check` + `pnpm build`) — zero TypeScript, Svelte 5 rune, or static build errors. `task build:ui` is the embed's input; `task build:agent-jk` runs it and embeds the result (`-tags embedui`).
-  - `task test:cli` — the terminal client's tests, its conformance-driven ones against the PRODUCT binary (they read wards).
-- **Desktop (`desktop/`, if shell or build config changed):**
-  - The Wails v3 shell has not landed yet; when it does, its build task
-    (compiling with the embedded UI) joins this list — added here
-    only then, not before (reviewer finding: this bullet previously named a
-    `task build:desktop` that does not exist).
-- **Full repo (before opening a PR or closing an OpenSpec change):**
-  - `task verify` — gates, codegen (+ contract-drift regenerate-and-compare), lint, the donor's tests (incl. real-LadybugDB suite), runtime budget, **`test:zh` + `test:shards` + `test:daemon` + `test:agent-jk` + `test:conformance` + `test:conformance:product` + `lint:*` + `build:daemon`/`build:agent-jk` + `hygiene` for the new tree**, and build end-to-end. A contract change runs with `CONTRACT_CHANGE=1` declared and the diff recorded in its change.
-
-- **Documents Updated:**
-  - Documents in `docs/` need to be updated as implemenation changes. (product, architecture or guidelines)
+- **The engineering rules these enforce live in [`docs/development/go-rules.md`](docs/development/go-rules.md) — every rule states its rationale and enforcement; a rule without enforcement does not belong there.
 
 ## Definition of Done
 
@@ -235,7 +217,7 @@ A task is **not** done until every applicable box is true:
 1. **Spec & Constitution Aligned:** Implementation matches the active `openspec/changes/` spec. If any architectural rule changed, the corresponding `AGENTS.md` was updated in the same change.
 2. **Contract Synced:** Any API/SSE change started in `contracts/openapi.yaml`, regenerated via `task codegen`, and has matching handler + client usage.
 3. **Observable:** New agent steps, tool calls, delegations, hook decisions, or compaction runs emit structured events to `internal/eventbus` and have test coverage proving emission.
-4. **Package Docs Updated:** Every new Go package under `backend/internal/` has a short, plain-English `AGENTS.md` explaining its responsibility, boundaries, and key entrypoints.
+4. **Package Docs Updated:** Every new Go package under zh/, shards/, daemon/ or agent-jk/ has a short, plain-English `AGENTS.md` explaining its responsibility, boundaries, and key entrypoints.
 5. **Verified Locally:** All relevant Verification commands ran and passed **after** the final edit—no skipped tests, no `TODO` stubs left in critical paths, no live network calls in unit tests.
 6. **Clean Diff:** No unrelated refactors, debug logs, or leftover generated junk. Ready for the next agent to read cold.
 7. **Reviewed:** The `zbot-reviewer` subagent ran read-only over the change; every P0/P1 finding is fixed; `task verify` is green after the final edit. P2s are fixed or the reason is recorded in the change summary.

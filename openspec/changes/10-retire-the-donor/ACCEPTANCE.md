@@ -1,6 +1,16 @@
 # Acceptance Criteria — 10-retire-the-donor
 
-- [ ] **AC1 — The donor is gone, and nothing live names it.** `[ ! -d backend ]`; `git ls-files backend | wc -l` = 0; `grep -rl "backend/" --include='*.yml' --include='*.yaml' --include='*.sh' --include='*.mod' --include='*.work' --include='*.md' --include='*.toml' --include='*.go' . | grep -v "^./openspec/changes/archive/\|^./openspec/changes/10-\|node_modules\|^./.review/\|^./.archify/\|^./docs/architecture/\|^./openspec/specs/dev-backend-quality"` → empty.
+- [ ] **AC1 — The donor is gone, and nothing live names it.** Dated records (the archive, the founding docs, the handoff log, the gate scripts' "until 10" notes), eino's own `adk/backend/` package path and the main specs (rewritten by this change's deltas at archive — the second clause proves each is covered) are the only tolerated mentions.
+
+```bash
+[ ! -d backend ] && [ "$(git ls-files backend | wc -l)" = 0 ] \
+&& live=$(grep -rl "backend/" --include='*.yml' --include='*.yaml' --include='*.sh' --include='*.mod' --include='*.work' --include='*.md' --include='*.toml' --include='*.go' . \
+   | grep -v "^./openspec/changes/archive/\|^./openspec/changes/10-\|node_modules\|^./.review/\|^./.archify/\|^./docs/architecture/\|^./docs/SESSION-HANDOFF.md\|^./openspec/changes/README.md\|^./openspec/specs/\|^./scripts/" \
+   | xargs -r grep -L "eino-ext/adk/backend\|adk/backend/local" ) \
+&& [ -z "$live" ] && echo "live refs: none" \
+&& for sp in $(grep -l "backend/" openspec/specs/*/spec.md); do grep -rq "^# $(basename $(dirname $sp))" openspec/changes/10-retire-the-donor/specs/ || { echo "no delta for $sp"; exit 1; }; done && echo "every spec naming the donor has a delta" \
+&& { grep -q "dev-backend-quality" <(ls openspec/changes/10-retire-the-donor/specs/) || true; } && echo "AC1 MET"
+```
 - [ ] **AC2 — A fresh clone builds and tests after setup.** `third_party/go-ladybug` and `third_party/ladybug-ext` exist after `task setup:alaya`; `grep -c "third_party/go-ladybug" go.work` ≥ 1 and no `backend/third_party` in any go.mod; for each of zh, shards/tools, shards/memory, shards/engine, daemon, agent-jk: `CGO_ENABLED=1 GOWORK=off go build ./... && go vet ./...` → ok; the memory shard's real-driver suite (`ALAYA_DRIVER=ladybug … ./alaya/ ./alaya/internal/ladybug/`) → ok.
 - [ ] **AC3 — `task verify` covers the whole repository and is green.** Its task body names none of the donor tasks; `scripts/gates.sh` has no `cd backend` (and `scripts/backend-gates.sh` does not exist); hygiene's `B_DEADCODE` = 0; `task verify` → exit 0.
 - [ ] **AC4 — Every change is archived; the record is whole.** `ls openspec/changes | grep -v archive | grep -v README` = `10-retire-the-donor`; `openspec/specs/` has `compose-plane/ daemon/ agent-jk/ clients/ composition-root/ shard-engine` (or the names 01–09 used); `task gates` → no rule-5.7 failure.

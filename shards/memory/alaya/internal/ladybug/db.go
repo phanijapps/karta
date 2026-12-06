@@ -554,7 +554,7 @@ func (d *Driver) migrateV1toV2(embeddingDim int) error {
 }
 
 // exeDir is the directory of the running binary, symlinks resolved —
-// the daemon built in place (backend/zbotd) finds its extensions from
+// the daemon built in place (daemon/bin/zbotd) finds its extensions from
 // any working directory. Empty when neither can be determined; the exe
 // entries are then skipped (cli-lifecycle D-M5).
 var exeDir = func() string {
@@ -582,8 +582,8 @@ func vendoredDirs(exeDir string) []string {
 	}
 	// Then walk UP from the working directory until a vendored directory is
 	// found — depth-independent, so the package can live at any level of
-	// the tree (it moved from backend/alaya to backend/shards/memory/alaya)
-	// and still find backend/third_party in a checkout. Bounded so a
+	// the tree (it moved from the donor's alaya/ to shards/memory/alaya)
+	// and still find third_party/ in a checkout. Bounded so a
 	// runaway walk cannot escape the filesystem root.
 	if d := driverModuleVendored(); d != "" {
 		dirs = append(dirs, d)

@@ -23,7 +23,7 @@ vault** — and binds it:
   AFTER every contract route — an unknown `/api/*` stays the API's 404,
   never the app shell (`daemon/server.MountUI`). `task check:frontend`,
   `task build:ui`; `task build:agent-jk` does both then embeds.
-- `cmd/zbot/` — the terminal client (was `backend/cmd/zbot`), built as
+- `cmd/zbot/` — the terminal client (moved from the donor in 09), built as
   `agent-jk/bin/zbot` (`task build:cli`). Contract-only: the generated
   client and itself — gate row 5.5. `task test:cli` runs its tests against
   the PRODUCT binary (they read wards).

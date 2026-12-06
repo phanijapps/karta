@@ -431,7 +431,7 @@ func SeedFakeHome(ctx context.Context, tb testing.TB, fakeHome string) {
 }
 
 // VendoredExtensionsDir is where the LadybugDB extensions live in the
-// repo — backend/third_party/ladybug-ext, the donor's gitignored tree,
+// repo — third_party/ladybug-ext, gitignored, vendored by task setup:alaya,
 // which the vendored driver replace still points at. Tests that move the
 // binary away from its build home (the CLI's lifecycle scenarios) copy
 // them from here.

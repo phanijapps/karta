@@ -7,4 +7,4 @@ scratch LadybugDB, `INSTALL`s the official `fts` and `vector` extensions
 — `task setup:alaya` passes the path) so the daemon finds them beside the
 driver module at runtime without a network. It imports the driver, which
 is why it lives in the memory shard (the module that requires it). It
-moved from the donor's `backend/tools/` when the donor was retired (10).
+moved from the donor's tools/ when the donor was retired (10).

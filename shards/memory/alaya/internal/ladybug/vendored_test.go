@@ -25,7 +25,7 @@ func TestResolveVendoredOrder(t *testing.T) {
 	old := ExtensionDir
 	t.Cleanup(func() { ExtensionDir = old })
 
-	// the exe dir outranks the cwd walk; the ../ variant covers backend/bin/zbotd
+	// the exe dir outranks the cwd walk; the ../ variant covers daemon/bin/zbotd
 	if got := resolveVendoredFrom(exe, "libfts.lbug_extension"); got != filepath.Join(exe, "third_party", "ladybug-ext", "libfts.lbug_extension") {
 		t.Fatalf("got %q, want the exe dir's third_party", got)
 	}

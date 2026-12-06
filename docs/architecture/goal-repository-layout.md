@@ -1,8 +1,11 @@
 # Goal: the Karta repository layout
 
-Status: **ratified target** (2026-12-05). The verifier in
-`scripts/hygiene-gates.sh` (rule 7) measures the distance to it; the
-slice plan in `research-zh-shards.md` is the path.
+Status: **reached** (2026-12-06, change 10 — the donor `backend/` was
+deleted after both binaries passed the conformance suite; the plan below
+said slice 7, the operator retired it at 10 on the suites' evidence —
+recorded in `openspec/changes/10-retire-the-donor/`). The verifier in
+`scripts/hygiene-gates.sh` (rule 7) keeps measuring the tree against it;
+the slice plan that got here is `research-zh-shards.md`.
 
 ## The layout
 

@@ -5,5 +5,5 @@ output: server/apigen/gen.go
 generate:
   # Typed models for every schema in the contract.
   models: true
-  # chi-mounted server interface (backend/AGENTS.md stack: net/http + chi).
+  # chi-mounted server interface (the daemon's stack: net/http + chi).
   chi-server: true

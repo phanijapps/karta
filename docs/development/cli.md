@@ -2,7 +2,7 @@
 
 Karta's terminal client: a **contract-only view** of the `zbotd` daemon.
 It reaches the daemon through the generated client
-(`backend/internal/apiclient`) and its SSE decoder only, and prints what
+(`daemon/apiclient`) and its SSE decoder only, and prints what
 the contract answers — nothing is derived, nothing under `~/.zbot/` is
 opened, and the daemon's address never comes from its configuration.
 
@@ -54,7 +54,7 @@ like `show default` — is a 404.
 
 ```
 cd backend && go build -o zbotd ./cmd/zbotd      # `task build` is `go build ./...` — it discards the binary
-zbot daemon start --home ~/.zbot --daemon backend/zbotd
+zbot daemon start --home ~/.zbot --daemon agent-jk/bin/agent-jk
 zbotd 12345 at http://127.0.0.1:8787
 zbot daemon status
 zbotd ok · zbotd · version dev at http://127.0.0.1:8787
@@ -239,7 +239,7 @@ contract — `chat.default-model` in the conformance manifest).
 "Same behavior" across web, desktop, CLI and future adapters is a TEST,
 not a hope: every cross-client behavior is an id in
 `contracts/conformance-scenarios.json`; the Go suite
-(`backend/internal/apiconformance`) runs each id through the generated
+(`daemon/apiconformance`) runs each id through the generated
 client against the REAL daemon — built fresh, started in a throwaway home
 (`ZBOT_HOME`, a fake `HOME`, a temp vault and cache, a free loopback port),
 stopped afterwards; `cmd/zbot`'s tests run the same manifest and then the
@@ -261,7 +261,7 @@ Every manifest id that lists `web` must be tagged `@scenario:<id>` in at
 least one Playwright test title, and every tag must name a manifest id —
 `frontend/tests/unit/conformance-coverage.test.ts` fails otherwise
 (`pnpm test:unit`). Adding a scenario: add the id to the manifest, a
-`Scenario` in `backend/internal/apiconformance/scenarios.go`, and the tag
+`Scenario` in `daemon/apiconformance/scenarios.go`, and the tag
 on the Playwright title that covers it.
 
 ### Gaps

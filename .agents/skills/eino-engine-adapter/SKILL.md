@@ -1,16 +1,16 @@
 ---
 name: eino-engine-adapter
-description: Implement or modify the CloudWeGo Eino agent engine adapter for z-Bot — the ONLY package allowed to import github.com/cloudwego/eino. Use when working in backend/internal/engine/eino/, adding middleware adapters, wiring ADK/DeepAgents/TaskTool/Skill middleware, or swapping to a different agent engine.
+description: Implement or modify the CloudWeGo Eino agent engine adapter for z-Bot — the ONLY package allowed to import github.com/cloudwego/eino. Use when working in shards/engine/eino/, adding middleware adapters, wiring ADK/DeepAgents/TaskTool/Skill middleware, or swapping to a different agent engine.
 ---
 
-# Eino Engine Adapter (backend/internal/engine/eino/)
+# Eino Engine Adapter (shards/engine/eino/)
 
-Authority: root `AGENTS.md` and `backend/AGENTS.md`. This skill operationalizes
+Authority: root `AGENTS.md` and the root `AGENTS.md`. This skill operationalizes
 their engine rules.
 
 ## The Isolation Boundary
 
-- `backend/internal/engine/eino/` is the **only** package that may import
+- `shards/engine/eino/` is the **only** package that may import
   `github.com/cloudwego/eino` or `eino-ext` modules.
 - Everything outside depends on `domain.AgentEngine`:
 
@@ -24,7 +24,7 @@ type AgentEngine interface {
 ```
 
 - Before merging, verify no other package grew an eino import:
-  `grep -rn "cloudwego/eino" backend/ --include="*.go" | grep -v "internal/engine/eino/"`
+  `grep -rn "cloudwego/eino" zh/ shards/ daemon/ agent-jk/ --include="*.go" | grep -v "shards/engine/eino/"`
   must return nothing.
 
 ## What the Adapter Owns
@@ -40,7 +40,7 @@ the `Skill` middleware — all behind `domain.AgentEngine`:
 - **Middleware adapters** (each its own file, thin, no policy):
   - `middleware_compaction.go` — bridges `domain.Compactor` into Eino's
     `ChatModelAgentMiddleware` `BeforeModel` hook (see the compaction rule
-    in `backend/AGENTS.md`).
+    in the root `AGENTS.md`).
   - Hook middleware — routes tool calls through `domain.HookRunner`
     (`PreToolUse`/`PostToolUse`).
 
@@ -48,7 +48,7 @@ the `Skill` middleware — all behind `domain.AgentEngine`:
 
 Swapping Eino for another framework (Google ADK Go, custom ReAct loop, …):
 
-1. Create `backend/internal/engine/<new-engine>/` implementing
+1. Create `shards/engine/engine/<new-engine>/` implementing
    `domain.AgentEngine` from scratch — do not copy eino internals.
 2. Wire it into the same engine registry/factory the server uses.
 3. Flip `engine: <new-engine>` in `~/.zbot/config.yaml`.

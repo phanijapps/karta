@@ -24,7 +24,7 @@ func TestPurity(t *testing.T) {
 		if dep == "." || dep == self || dep == self+".test" {
 			continue
 		}
-		if strings.HasPrefix(dep, "zbot/zh/") || strings.HasPrefix(dep, "zbot/backend/") || strings.HasPrefix(dep, "zbot/shard/") {
+		if strings.HasPrefix(dep, "zbot/zh/") || strings.HasPrefix(dep, "zbot/shard/") {
 			offenders = append(offenders, dep)
 			continue
 		}

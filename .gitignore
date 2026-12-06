@@ -35,7 +35,8 @@ backend/bin/
 # OS noise
 .DS_Store
 Thumbs.db
-third_party/
+third_party
+third_party/   # the dir; the bare name also covers a worktree symlink
 backend/tmp/
 
 # compiled test binaries (go test -c)

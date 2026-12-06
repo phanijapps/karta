@@ -23,9 +23,8 @@ transport (`RunAll`).
   `testdata/config.yaml` (placeholders replaced). It runs only with
   `ZBOT_CONFORMANCE=1` (`task test:conformance` / `:product`, inside `task verify`),
   decided in `TestMain` before any build, so the budget gate never pays.
-  Rule 5.1 scans for the literal `zbot/backend/cmd/`: build
-  via the relative `./cmd/zbotd` (`daemon.go`), never that string in a
-  comment here. Non-test code takes `ctx` from the caller (rule 2.2).
+  Rule 5.5b (the CLI's contract-only closure) would flag a build-by-path
+  through the product: build via the relative `./cmd/zbotd` (`daemon.go`). Non-test code takes `ctx` from the caller (rule 2.2).
 - The fixture recipe (`daemon.go`, measured — design D-L2): build with
   cgo into a temp dir; `<home>/config.yaml` with `engine: eino` +
   `server.address` + `wards.vault_root`; a fake `HOME` seeded with a copy

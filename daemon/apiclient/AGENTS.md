@@ -1,7 +1,7 @@
 > 07: this is the new tree's copy of the generated client (beside the
 > daemon that serves the same contract); `task codegen` regenerates it
-> AND the donor's `backend/zh/apiclient` while the donor ships — both
-> pinned to the same generator, both hashed by the drift gate.
+> (the donor's copy left with the donor, 10); pinned to the server
+> types' generator, hashed by the drift gate.
 
 # apiclient
 

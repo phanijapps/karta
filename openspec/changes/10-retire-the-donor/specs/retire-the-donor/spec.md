@@ -1,7 +1,5 @@
 # retire-the-donor
 
-The day the goal doc named: one tree.
-
 ## ADDED Requirements
 
 ### Requirement: One tree

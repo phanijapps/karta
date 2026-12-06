@@ -1,6 +1,6 @@
 ---
 name: zbot-scout
-description: z-Bot repo structure recon — maps requests onto the target monorepo layout (backend/frontend/desktop/contracts) and reports where new code belongs and which rules apply
+description: z-Bot repo structure recon — maps requests onto the one-tree layout (zh/shards/daemon/agent-jk; desktop/contracts) and reports where new code belongs and which rules apply
 tools: read, grep, find, ls, contact_supervisor
 thinking: low
 systemPromptMode: replace
@@ -19,12 +19,12 @@ product questions, `docs/product/product-context.md`. The founding record is
 
 ```
 contracts/openapi.yaml    # API source of truth
-backend/internal/domain   # pure types & interfaces (zero internal imports)
-backend/internal/{config,registry,eventbus}
-backend/internal/{compaction,hooks,memory,tools,wards}
-backend/internal/engine/eino     # ONLY eino importer
-backend/internal/server          # chi + SSE handlers
-backend/cmd/{zbotd,zbot}
+zh/domain               # pure contracts (stdlib only)
+shards/engine/{config,registry}; zh/eventbus
+zh/ shards/ daemon/ agent-jk/internal/{compaction,hooks,memory,tools,wards}
+zh/ shards/ daemon/ agent-jk/internal/engine/eino     # ONLY eino importer
+zh/ shards/ daemon/ agent-jk/internal/server          # chi + SSE handlers
+zh/ shards/ daemon/ agent-jk/cmd/{zbotd,zbot}
 frontend/src/{app,features,entities,shared}   # FSD layers
 desktop/                  # thin Wails v3 shell
 .agents/skills/, .pi/agents/   # dev-agent assets

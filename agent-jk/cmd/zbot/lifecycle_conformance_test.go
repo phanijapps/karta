@@ -50,8 +50,8 @@ func newLifecycleEnv(t *testing.T, fresh bool) *lifecycleEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The vendored LadybugDB tree (the donor's gitignored backend/third_party —
-	// 10's input) beside the binary: how the exe-dir lookup gets exercised.
+	// The vendored LadybugDB tree (third_party/ladybug-ext — gitignored,
+	// vendored by task setup:alaya) beside the binary: how the exe-dir lookup gets exercised.
 	vendored, err := apiconformance.VendoredExtensionsDir()
 	if err != nil {
 		t.Fatal(err)

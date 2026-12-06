@@ -1,4 +1,4 @@
-> 09: moved from `backend/cmd/zbot` whole — the product's client, built as
+> 09: moved from the donor's cmd/zbot whole — the product's client, built as
 > `agent-jk/bin/zbot` (`task build:cli`). Contract-only, enforced as gate
 > row 5.5 on the PRODUCTION closure (the generated client and itself);
 > its conformance-driven tests (`task test:cli`) run against the PRODUCT

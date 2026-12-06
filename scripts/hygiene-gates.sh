@@ -36,14 +36,9 @@ regress() { # name actual baseline
 
 exclude='-e third_party -e node_modules -e /cmd/ -e _test.go -e gen.go'
 # EVERY row measures the donor AND the rebuilt tree (zh + shards). The
-# rebuilt tree sits beside backend/, so `find .` from here never saw it:
-# five of eight rows were donor-only (05's finding, reviewer P2-7).
+# rebuilt tree sat beside the donor's, so `find .` from there never saw it:
+# five of eight rows were donor-only (05's finding) until 10.
 gofiles() { find "$REPO_ROOT/zh" "$REPO_ROOT/shards" "$REPO_ROOT/daemon" "$REPO_ROOT/agent-jk" -name '*.go' ! -path '*/third_party/*' ! -path '*/node_modules/*' ! -name 'gen.go' "${@}" 2>/dev/null; }
-# The REBUILT tree (zh + shards) sits BESIDE backend/, so `find .` from here
-# never saw it — the LOC budget was measured on the donor alone (05's
-# finding: zh/domain had an 865-line file and the gate said over_budget 0).
-newtree_gofiles() { gofiles "${@}"; } # kept for the over_budget loop's clarity
-
 # ── dead code: whole-program reachability from mains AND tests ───────────
 # deadcode finds exported symbols nothing calls — the bloat `unused` cannot
 # see. Allowlist: test-double methods that satisfy an interface on purpose.
@@ -83,7 +78,7 @@ while IFS= read -r f; do
       *) over=$((over+1)); ROWS+=("$(printf '   over budget: %s (%d LOC)' "$f" "$loc")") ;;
     esac
   fi
-done < <(gofiles -not -name '*_test.go'; newtree_gofiles -not -name '*_test.go')
+done < <(gofiles -not -name '*_test.go'; gofiles -not -name '*_test.go')
 regress over_budget $over $B_OVERBUDGET
 
 # ── suppressed warnings ───────────────────────────────────────────────────
@@ -126,7 +121,7 @@ if ! command -v golangci-lint >/dev/null 2>&1; then
   echo "GATE FAIL: golangci-lint not on PATH — the lint ratchet cannot measure" >&2
   fail=1
 fi
-# glob against the repo root (the cwd is backend/): every module with a go.mod
+# glob against the repo root: every module with a go.mod
 mods=("$REPO_ROOT"/zh "$REPO_ROOT"/shards/*/ "$REPO_ROOT"/daemon "$REPO_ROOT"/agent-jk)
 lint_ran=0
 for moddir in "${mods[@]}"; do

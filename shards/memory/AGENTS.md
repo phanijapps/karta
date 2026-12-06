@@ -20,8 +20,7 @@ domain default; `tools/core` is not imported (the tool contract lives in
 `zh/domain`).
 
 **LadybugDB is third-party to the shard**, never to `zh`: the module
-carries `replace github.com/LadybugDB/go-ladybug => ../../backend/
-third_party/go-ladybug` (the vendored copy with bundled headers — the
+carries `replace github.com/LadybugDB/go-ladybug => ../../third_party/go-ladybug` (the vendored copy with bundled headers — the
 module-cache release expects a system `lbug.h`).
 
 Imports: `zbot/zh/{domain,compose,textutil,typeref,eventbus}` (the last

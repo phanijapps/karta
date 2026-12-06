@@ -1,6 +1,6 @@
 ---
 name: contract-first-api
-description: Add or change z-Bot daemon HTTP/SSE API endpoints contract-first via contracts/openapi.yaml. Use when adding endpoints, changing request/response shapes or SSE events, regenerating the API client, or implementing chi handlers in backend/internal/server/.
+description: Add or change z-Bot daemon HTTP/SSE API endpoints contract-first via contracts/openapi.yaml. Use when adding endpoints, changing request/response shapes or SSE events, regenerating the API client, or implementing chi handlers in daemon/server/.
 ---
 
 # Contract-First API (contracts/openapi.yaml)
@@ -15,7 +15,7 @@ violations.
    event definitions for Timeline Tree streaming.
 2. **Codegen** — run `task codegen` to regenerate server stubs and the
    frontend client into `frontend/src/shared/api/`.
-3. **Handlers** — implement/adjust handlers in `backend/internal/server/`
+3. **Handlers** — implement/adjust handlers in `daemon/server/`
    (`net/http` + `chi` + SSE) to satisfy the contract.
 4. **Clients** — frontend and CLI consume only the generated client; no
    hand-rolled bindings anywhere.

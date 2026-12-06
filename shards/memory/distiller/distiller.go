@@ -3,7 +3,7 @@
 // through the provider plane) into alaya through the trusted seam —
 // source: distiller, transcripts never persisted, re-runs idempotent.
 //
-// Boundaries (zone rule extension, backend/AGENTS.md): a plugin-zone
+// Boundaries (the root AGENTS.md): a plugin-zone
 // composition component — imports kernel seams (store reads, eventbus,
 // providers, config paths) AND the alaya public surface; nothing
 // imports it but the composition root. alaya never imports the store; the store

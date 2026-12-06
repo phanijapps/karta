@@ -1,39 +1,31 @@
-# Go Engineering Rules — backend/
+# Go Engineering Rules — the one tree (zh, shards, daemon, agent-jk)
 
-These rules govern `backend/` Go code. Each rule is one sentence, carries its
+These rules govern the one tree's Go code (zh/, shards/, daemon/, agent-jk/). Each rule is one sentence, carries its
 rationale, and names its enforcement — a rule without enforcement is dead paper
 and does not belong here. The rules codify the review that produced change
 `openspec/changes/backend-code-quality-refactor/` (findings ledger + GPT↔GLM
 debate); the debate log there is the rationale archive.
 
 Enforcement keys: **[gate]** = script wired into `task verify`; **[lint]** =
-golangci rule in `backend/.golangci.yml`; **[test]** = pinned by a test;
+golangci rule in `golangci.yml` (the repo root); **[test]** = pinned by a test;
 **[reviewer]** = zbot-reviewer checklist item (max one per section — more
 reviewer-only rules than that is aspiration).
 
 ## 1. Naming and file-size budgets
 
 1.1 No hand-written non-test `.go` file exceeds **500 LOC**. **[gate]**
-   *Why:* past ~500 LOC a file starts owning several reasons-to-change (see
-   `registry/mutate.go` pre-split). Why not smaller: the budget exists to force
-   a conversation, not automatic splits — a file over budget is either split
-   along a natural seam or added to the grandfather list with a recorded
-   cohesion verdict and a remediation task.
-   *Scope:* excludes generated code (the `internal/server/apigen/`
-   directory and the FILE `internal/apiclient/gen.go` — a path, never
-   `-name gen.go`; the client's hand-written `sse/` package is budgeted;
-   in the rebuilt tree, `daemon/server/apigen/`). The rebuilt tree
-   (`zh/`, `shards/`, `daemon/`) is held to the same 500 by the hygiene
-   ratchet's `over_budget` row (rule 7), which carries its own grandfather
-   list — not by this gate's walk.
-   vendored code
-   (`third_party/`), test files, declared test doubles (currently
-   `alaya/fakedriver.go`), and the `tools/` one-shot mains.
-   *Grandfather list (live in `scripts/backend-gates.sh`):*
-   `alaya/internal/ladybug/db.go` (759 — F-17 ctx-threading will reshape it; the migration calls, the index-drop tolerance, float32 in `asFloat` and the v5 registry step added 49; the bodies live in `legacy_meta.go` and `ontology_store.go`),
-   `alaya/internal/ladybug/memory_store.go` (706 — same; the vector index sort, the pending count and the locked observation apply added 40),
-   `internal/domain/memory.go` (546 — purity-guarded contracts+helpers).
-
+   *Why:* past ~500 LOC a file starts owning several reasons-to-change.
+   Why not smaller: the budget exists to force a conversation, not automatic
+   splits — a file over budget is either split along a natural seam or added
+   to the grandfather list with a recorded cohesion verdict and a remediation
+   task.
+   *Scope:* excludes generated code (`daemon/server/apigen/`,
+   `daemon/apiclient/gen.go` — a path, never `-name gen.go`) and setup tools
+   (`shards/memory/tools/`). Four grandfathers, each with its verdict in
+   `scripts/gates.sh` (the LadybugDB driver core and its store, the
+   in-memory driver fake that ships as production, the memory contract).
+   *Enforced:* `scripts/gates.sh` rule 1.1 (and the hygiene ratchet's
+   over_budget row, rule 7).
 1.2 No `util`/`common`/`helpers`/`misc` packages or files; a file's name
    names its content (`mutate_skills.go`, not `mutate_misc.go`).
    **[gate]** (banned generic path segments) **+[reviewer]** (name QUALITY
@@ -46,7 +38,7 @@ reviewer-only rules than that is aspiration).
 
 2.1 Never blank-discard an error (`_ = f()`) outside test doubles — if a
    failure is deliberately tolerated, the discard matches a documented
-   exclusion class in `backend/.golangci.yml`. **[lint]}
+   exclusion class in `golangci.yml`. **[lint]}
    (`errcheck` with `check-blank: true` + exclusion classes)
    *Why:* three live defects (F-15 chat, F-15 adapter, F-20 eval) were exactly
    this pattern. The exclusion CLASSES (each with its reason in the config):
@@ -125,43 +117,11 @@ reviewer-only rules than that is aspiration).
    *Scope note:* `http.Get(server.URL)` against an httptest server is the
    sanctioned harness pattern.
 
-4.3 The full backend suite has a warm-run wall-clock budget with a machine
-   qualifier (measured on this dev box, **without -race** — rule 3.1's race
-   run is unbudgeted: **≤ 44s** per-package sum — the
-   ledger of raises lives with the constant in `scripts/backend-gates.sh`:
-   20→25 add-chat-streaming, 25→28 add-chat-modes, 28→30
-   ward-v2/harden-mcp/add-ward-hosting, 30→32 engine-adk-spine/hook-runner/
-   ui-preferences, 32→44 complete-goal-runtime-followups + delegation triage
-   (2026-12-04: the engine's delegation/handoff/steering/review suites now
-   complete instead of aborting at the handoff barrier; three warm runs 41.6 /
-   39.6 / 37.0s, internal/engine/eino 14–17s flagged and justified; the ledger
-   names the next lever — fixed cost from file-backed test databases — not
-   another raise) (the suites that landed after the 30s line put it ~1–3s
-   over the 28.2s baseline on a box with ±1s run variance: 30.9 / 30.1 /
-   29.1s in three consecutive warm runs, the first two over the line;
-   seven runs that day spanned 29.1–31.1s);
-   every raise followed a measurement, and the note names what moved the
-   number — a budget attributed to the wrong package hides the real
-   drift; packages over 5s are flagged and justified); budgets come from
-   measurement, never aspiration. The timing run defaults to at most four
-   Go scheduler threads (or fewer on a smaller host), while an explicit
-   positive-integer `GOMAXPROCS` overrides it. On Lab with Go 1.27.4, three warm four-thread
-   runs measured 29.3, 30.3 and 30.0 seconds; an unrestricted interleaved run
-   measured 37.7 seconds. These workloads have different concurrency and
-   are not directly comparable. The separate race suite does not receive this
-   cap, though it can still inherit the caller's environment.
-   **[gate]** (`task budget:backend` — runs the suite, parses timings, fails
-   over budget; reports scheduler setting, Go version and hostname)
-   *Why:* the suite is run after every task; a slow suite is a skipped suite.
-
-4.4 Every defect fix lands with a regression test that fails on the pre-fix
-   code, in the same commit. **[reviewer]** (zbot-reviewer verifies the
-   failure or equivalent evidence)
-
-4.5 Engine implementations run the shared conformance suite
-   (`internal/engine/contracttest`) against fakes AND the real adapter.
-   **[test]** (the suite itself)
-
+4.3 (Retired with the donor, 10.) The donor's test suite had a warm-run
+   wall-clock budget with a machine-qualified ledger. The one tree has no
+   suite ledger; if one is wanted it is defined for `task verify` as a
+   whole — until then this rule has no enforcement and, by the rule above,
+   no body.
 ## 5. Review gates
 
 5.1 Boundary checks are automated in `task verify`: no eino import outside
@@ -170,7 +130,7 @@ reviewer-only rules than that is aspiration).
    *Why:* these five constitution boundaries were hand-run greps until this
    change; hand-run checks rot.
 
-5.2 Every package directory under `backend/` carries an `AGENTS.md`
+5.2 Every package directory under zh/, shards/, daemon/ and agent-jk/ carries an `AGENTS.md`
    (responsibility, boundaries, key entrypoints). **[gate]** (existence)
    **+[reviewer]** (content quality — responsibility/boundaries/entrypoints
    actually present)
@@ -207,7 +167,7 @@ reviewer-only rules than that is aspiration).
    is a property of there being one implementation; the gate is "one
    process owns `~/.zbot/`" made mechanical for every `cmd/` (the one-shot
    `tools/` mains are out of scope by 1.1/4.1). The general dependency graph
-   (`backend/AGENTS.md`) stays the reviewer's — a tier table would rot.
+   (the root `AGENTS.md`'s Repository Map) stays the reviewer's — a tier table would rot.
    In the new tree (09) the rule is a GATE ROW for the CLI,
    `agent-jk/cmd/zbot`: its PRODUCTION closure under `zbot/` names the
    generated client (`zbot/daemon/apiclient`) and itself — never a shard,
@@ -247,10 +207,9 @@ reviewer-only rules than that is aspiration).
    `docs/architecture/goal-repository-layout.md`). `zh/` imports nothing
    outside itself; a shard imports `zh/` and itself, never another shard
    or `agent-jk/`; nothing imports `agent-jk/`. The composition root
-   (the composition root — `backend/zh/cmd/zhd` on the donor today, the
-   daemon's headless `main.go` from 07) is the one place that names shards
-   and the daemon. **[gate]**
-   (`scripts/backend-gates.sh` rule 6 walks each unit's `go list -deps`
+   (the composition roots — `agent-jk/main.go` and `daemon/cmd/zbotd`, both
+   over `daemon/boot`) is the one place that names shards and the daemon. **[gate]**
+   (`scripts/gates.sh` rule 6 walks each unit's `go list -deps`
    closure, so a reach through an intermediary counts. **6.4** (06): the
    daemon (`daemon/`) is a composer — it imports `zh/` and `shards/` and
    third-party libraries, and nothing below it may reach `zbot/daemon`;
@@ -273,7 +232,7 @@ reviewer-only rules than that is aspiration).
    a compiler can check.
 
 7. Hygiene is a ratchet. EVERY row measures the donor AND the rebuilt tree
-   (`zh/` + `shards/` + `daemon/`) — the gate ran from `backend/` with `find .` and
+   (`zh/` + `shards/` + `daemon/`) — until 10 the gate ran from the donor's root with `find .` and
    five of eight rows never saw the rebuilt tree until 05. Per unit,
    these numbers may not grow above the baselines recorded in
    `scripts/hygiene-gates.sh`: unreachable

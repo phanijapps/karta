@@ -19,7 +19,7 @@ func TestPurity(t *testing.T) {
 		if dep == "." || dep == "zbot/zh/compose" || dep == "zbot/zh/compose.test" {
 			continue
 		}
-		if strings.HasPrefix(dep, "zbot/zh/") || strings.HasPrefix(dep, "zbot/backend/") {
+		if strings.HasPrefix(dep, "zbot/zh/") {
 			// Intra-module imports have no dot in their first segment, so
 			// the stdlib rule below cannot see them — the most likely
 			// violation needs its own guard.
