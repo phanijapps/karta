@@ -61,15 +61,6 @@ func BackendDir() (string, error) {
 	return filepath.Abs(filepath.Join(filepath.Dir(file), "..", ".."))
 }
 
-// BuildDaemon builds ./zh/cmd/zhd once per process, with cgo, into a temp
-// dir — never the tracked backend/zbotd artifact (it may be stale) — and
-// returns the binary's path. Exported for cmd/zbot's lifecycle tests
-// (cli-lifecycle): they start the daemon through the real command.
-func BuildDaemon(ctx context.Context, tb testing.TB) (string, error) {
-	tb.Helper()
-	return buildDaemon(ctx, tb)
-}
-
 // buildDaemon is BuildDaemon's body (unexported for the package's own use).
 func buildDaemon(ctx context.Context, tb testing.TB) (string, error) {
 	buildOnce.Do(func() {
@@ -366,21 +357,6 @@ var ErrNoLbdb = errors.New("apiconformance: ~/.lbdb/extension is absent — run 
 func LbdbDir() string {
 	realHome, _ := os.UserHomeDir()
 	return filepath.Join(realHome, ".lbdb")
-}
-
-// SeedFakeHome copies the operator's ~/.lbdb into fakeHome — the embedded
-// core loads its official fts extension from there, so a daemon started
-// under HOME=fakeHome needs it. It skips the test (with the setup message)
-// when the directory is absent; the copy is a copy, never the original.
-func SeedFakeHome(ctx context.Context, tb testing.TB, fakeHome string) {
-	tb.Helper()
-	lbdb := LbdbDir()
-	if st, err := os.Stat(filepath.Join(lbdb, "extension")); err != nil || !st.IsDir() {
-		tb.Skip(ErrNoLbdb.Error())
-	}
-	if err := seedFakeHome(fakeHome, lbdb); err != nil {
-		tb.Fatal(err)
-	}
 }
 
 func seedFakeHome(fakeHome, lbdb string) error {

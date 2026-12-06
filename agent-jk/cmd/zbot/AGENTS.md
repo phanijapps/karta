@@ -1,8 +1,14 @@
-# zbot (cmd/zbot)
+> 09: moved from `backend/cmd/zbot` whole — the product's client, built as
+> `agent-jk/bin/zbot` (`task build:cli`). Contract-only, enforced as gate
+> row 5.5 on the PRODUCTION closure (the generated client and itself);
+> its conformance-driven tests (`task test:cli`) run against the PRODUCT
+> binary — they read wards, which zbotd does not serve.
+
+# agent-jk/cmd/zbot — `zbot`, the terminal client
 
 Karta's terminal client — a **contract-only view** of the `zbotd` daemon
 (cli-foundation): it reaches the daemon through the generated client
-(`internal/apiclient`) and its SSE decoder (`internal/apiclient/sse`)
+(`daemon/apiclient`) and its SSE decoder (`daemon/apiclient/sse`)
 only, and formats what the contract answers. No derivation, no file under
 the daemon's home, no read of the contract or the daemon's config for the
 address (the fallback is the daemon's documented default bind, a constant
@@ -10,7 +16,7 @@ here).
 
 - **Boundaries** (rule 5.5b, gated): imports of the backend module are
   limited to the `internal/apiclient` subtree (any file) and, in `_test.go`
-  only, `internal/apiconformance` (the suite its tests run). External:
+  only, `daemon/apiconformance` (the suite its tests run). External:
   cobra. The Bubbletea TUI is a later slice.
 - **Lifecycle** (`lifecycle.go`, `proc_unix.go` / `proc_windows.go`):
   `daemon start` executes the binary and reads none of its state; the one

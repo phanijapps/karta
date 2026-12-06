@@ -85,13 +85,15 @@ shards/                  # CAPABILITIES — each its own module, imports zh + it
 daemon/                  # THE DAEMON — module zbot/daemon (rule 6.4): the contract's HTTP/SSE handlers (chi + oapi-codegen),
                          #   the harness services they name (chat, scheduler, skillhub, mcpimport, uiprefs), the MCP probe,
                          #   boot/ — THE COMPOSITION RECIPE as a library (08): boot.Run(ctx, Config{Home, Wards, UI});
-                         #   cmd/zbotd is a ~10-line main with no vault (07's headless daemon). apiclient + apiconformance
+                         #   cmd/zbotd is a ~10-line main with no vault (07's headless daemon). server.MountUI serves the
+                         #   product's embedded SPA after the API routes (09). apiclient + apiconformance
                          #   (drives the REAL binary; `task test:conformance`) live beside it. Nothing imports daemon but
                          #   a product's main. Ward routes mount only when a domain.WardVault is bound.
 agent-jk/                 # THE PRODUCT — module zbot/agent-jk (rule 6.3): the ward vault (wards/) + the ward host/tools
-                         #   (wardtools/) — the seam's (05/06) first real implementation — and a ~10-line main that calls
-                         #   the recipe with the vault bound. Nothing below it imports it (gate 6.3, both ways). Karta.
-                         #   The CLI and the embedded UI are 09.
+                         #   (wardtools/) — the seam's (05/06) first real implementation; ui/ (the Svelte SPA, embedded
+                         #   with -tags embedui — 09); cmd/zbot/ (the terminal client, contract-only — gate 5.5);
+                         #   and a ~12-line main that calls the recipe with the vault bound and the UI. Nothing
+                         #   below it imports it (gate 6.3, both ways). Karta — one binary with its UI, plus its CLI.
 backend/                 # THE DONOR — the previous tree. Reference only; copy from it, never into it.
 frontend/                # retires into agent-jk/ui/ when agent-jk is proposed
 docs/product/            # product truth
@@ -175,7 +177,7 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     the reference ward host; the root's own tests. `task lint:daemon` lints
     it (0).
   - `task build:daemon` — builds `daemon/bin/zbotd`, the headless daemon (no vault).
-  - `task build:agent-jk` — builds `agent-jk/bin/agent-jk`, THE PRODUCT (the vault bound).
+  - `task build:agent-jk` — builds `agent-jk/bin/agent-jk`, THE PRODUCT (the vault bound, the UI embedded via `-tags embedui` after `build:ui`). `task build:cli` → `agent-jk/bin/zbot`.
   - `task test:conformance:product` — the suite against the PRODUCT binary: the vault scenarios run and pass; `wards.unwired` skips (the inverse of the daemon's run).
   - `task test:conformance` — THE ORACLE: builds `daemon/cmd/zbotd` FRESH,
     starts it in a throwaway home, drives every scenario in
@@ -214,7 +216,8 @@ Run the checks relevant to what you touched. Never claim a task is complete base
   - `task budget:backend` — suite runtime budget (machine-qualified, see go-rules 4.3).
   - The backend engineering rules these enforce live in [`docs/development/go-rules.md`](docs/development/go-rules.md) — every rule states its rationale and enforcement; a rule without enforcement does not belong there.
 - **Frontend (`frontend/`):**
-  - `task check:frontend` (`pnpm check` / `svelte-check` + `pnpm build`) — zero TypeScript, Svelte 5 rune, or static build errors.
+  - `task check:frontend` (`pnpm check` / `svelte-check` + `pnpm build`, in `agent-jk/ui/` — the product's UI since 09) — zero TypeScript, Svelte 5 rune, or static build errors. `task build:ui` is the embed's input.
+  - `task test:cli` — the terminal client's tests, its conformance-driven ones against the PRODUCT binary (they read wards).
 - **Desktop (`desktop/`, if shell or build config changed):**
   - The Wails v3 shell has not landed yet; when it does, its build task
     (compiling with embedded `frontend/dist`) joins this list — added here

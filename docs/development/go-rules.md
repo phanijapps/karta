@@ -208,6 +208,13 @@ reviewer-only rules than that is aspiration).
    process owns `~/.zbot/`" made mechanical for every `cmd/` (the one-shot
    `tools/` mains are out of scope by 1.1/4.1). The general dependency graph
    (`backend/AGENTS.md`) stays the reviewer's — a tier table would rot.
+   In the new tree (09) the rule is a GATE ROW for the CLI,
+   `agent-jk/cmd/zbot`: its PRODUCTION closure under `zbot/` names the
+   generated client (`zbot/daemon/apiclient`) and itself — never a shard,
+   never the server (`scripts/backend-gates.sh` rule 5.5; an empty
+   measurement fails; a planted shard import fails by name). The test
+   closure may add `daemon/apiconformance`, the fixture that drives a
+   daemon through the same client.
 
 5.6 The client conformance suite (`internal/apiconformance`) is opt-in
    (`ZBOT_CONFORMANCE=1`, `task test:conformance`, inside `task verify`

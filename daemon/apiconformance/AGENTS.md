@@ -46,3 +46,10 @@ transport (`RunAll`).
   scenario run and the manifest coverage test (the Go half of two-sided
   coverage; the frontend's half is
   `frontend/tests/unit/conformance-coverage.test.ts`).
+
+09: `BuildDaemon` and `SeedFakeHome` are back by reference — 07 had
+deleted them as "only the donor's CLI tests use them"; the CLI moved into
+the product and its conformance-driven tests call them. The CLI's
+lifecycle tests take the vendored LadybugDB extensions from
+`VendoredExtensionsDir()` (the one place that path is known). The CLI's
+conformance tests run against the PRODUCT target.

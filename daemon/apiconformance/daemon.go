@@ -71,7 +71,6 @@ func DaemonDir() (string, error) {
 	return filepath.Abs(filepath.Join(filepath.Dir(file), ".."))
 }
 
-// buildDaemon is BuildDaemon's body (unexported for the package's own use).
 // BuildDaemon builds the daemon binary once for the caller (the CLI's
 // conformance-driven tests, which live in the product module — 09; the
 // donor's CLI used the same entry). A tracked artifact is never used: it

@@ -33,7 +33,8 @@ tasks:
   test:cli:
     desc: The CLI's tests, standalone — including its conformance-driven ones against the PRODUCT binary (they read wards)
     cmds:
-      - cd agent-jk && CGO_ENABLED=1 GOWORK=off go test -count=1 ./cmd/... && cd agent-jk && CGO_ENABLED=1 GOWORK=off ZBOT_CONFORMANCE=1 ZBOT_CONFORMANCE_TARGET=product go test -count=1 ./cmd/zbot/
+      - cd agent-jk && CGO_ENABLED=1 GOWORK=off go test -count=1 ./cmd/...
+      - cd agent-jk && CGO_ENABLED=1 GOWORK=off ZBOT_CONFORMANCE=1 ZBOT_CONFORMANCE_TARGET=product go test -count=1 ./cmd/zbot/
 
   build:ui:
     desc: The product's web UI — agent-jk/ui (Svelte 5), the static build that the product binary embeds

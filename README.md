@@ -40,6 +40,7 @@ Karta is the user-facing product name. Internal `zbot` identifiers and the exist
 ## The new tree's binaries
 
 - `task build:daemon` → `daemon/bin/zbotd` — the headless daemon, no ward vault.
-- `task build:agent-jk` → `agent-jk/bin/agent-jk` — Karta: the same recipe with the ward vault bound (`wards.vault_root`, else `~/Documents/wards`).
+- `task build:agent-jk` → `agent-jk/bin/agent-jk` — Karta: the same recipe with the ward vault bound (`wards.vault_root`, else `~/Documents/wards`) and its web UI embedded (built by the task; served at `http://127.0.0.1:8787/`).
+- `task build:cli` → `agent-jk/bin/zbot` — the terminal client, talking to either daemon over the contract.
 
 Both take `-home <dir>`. `task test:conformance` and `task test:conformance:product` drive each through the generated client.

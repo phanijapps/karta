@@ -1,6 +1,12 @@
-# frontend/ — Svelte 5 Constitution
+> 09: this is the product's UI, moved from the top-level `frontend/`. The
+> daemon serves it (`daemon/server.MountUI`) when built with
+> `-tags embedui` — `task build:agent-jk` builds it first. The generated
+> schema (`src/shared/api/schema.d.ts`) regenerates here via `task
+> codegen`; `task check:frontend` and `task build:ui` run here.
 
-Scope rules for all work in `frontend/` (the pure SPA served in browsers and
+# agent-jk/ui — Svelte 5 Constitution
+
+Scope rules for all work in `agent-jk/ui/` (was `frontend/`; the SPA, served by the product binary and in browsers;
 embedded in the Wails v3 shell), on top of the root constitution. Target
 stack: Svelte 5 + TypeScript + Vite + Tailwind, zero SSR.
 
@@ -69,12 +75,12 @@ daemon, no per-feature API clients.
 
 ## Wails Integration Rule
 
-- `frontend/` runs identically in a browser (`task dev`) and inside the Wails
+- `agent-jk/ui/` runs identically in a browser (`task dev`) and inside the Wails
   WebView (`task build:desktop`).
 - Keep every `@wailsio/runtime` call behind `src/shared/platform/`; nothing
   outside that adapter may import Wails APIs.
 - `vite.config.ts` uses `server.port = Number(process.env.WAILS_VITE_PORT) ||
-  9245` with `strictPort: true`; static output lands in `frontend/dist/`.
+  9245` with `strictPort: true`; static output lands in `agent-jk/ui/dist/` — which the product binary embeds (`-tags embedui`, 09) and serves from `/` after the API routes.
 
 - Delegation tools on the wire come in two shapes — the legacy dispatch
   tool `delegate_agent` (agent in the args) and the ADK spine's per-agent

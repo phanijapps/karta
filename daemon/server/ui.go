@@ -104,6 +104,8 @@ func spaFallback(sub fs.FS) http.HandlerFunc {
 			w.WriteHeader(http.StatusOK)
 			return
 		}
-		_, _ = w.Write(data)
+		if _, err := w.Write(data); err != nil {
+			return // the client went away mid-shell; nothing to report
+		}
 	}
 }

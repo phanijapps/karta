@@ -27,8 +27,8 @@ There is no `mcp-bridge` shard — MCP is a tools concern (03 put its
 provider path in `shards/tools/mcp`; the probe lives with the daemon, its
 only caller).
 
-No `backend/`. No `internal/`. No top-level `frontend/` — it retires into
-`agent-jk/ui/`. The top level names exactly the things that exist.
+No `backend/`. No `internal/`. No top-level `frontend/` — it retired into
+`agent-jk/ui/` (09). The top level names exactly the things that exist.
 
 ## The four rules (the point of the layout)
 
@@ -64,7 +64,7 @@ would be a second 491-file import rewrite for a cosmetic gain.
 | Binary | Made of | Proves |
 |---|---|---|
 | `zbotd` (`zhd`) | zh + shards + the daemon's `main.go` | **built since 07** (`daemon/cmd/zbotd`): the daemon serves the contract headless — sessions, runs, the Timeline — no UI; it binds no `WardVault` and the ward routes are not mounted (the vault is `agent-jk`'s). `task test:conformance` drives this real binary through the generated client — the definition of "same behavior" |
-| `agent-jk` | zh + every shard + the daemon + wards + embedded UI | **built since 08** (`agent-jk/main.go` — a ~10-line main over `daemon/boot` with the vault bound; the UI embeds in 09): with the vault bound every conformance scenario runs |
+| `agent-jk` | zh + every shard + the daemon + wards + embedded UI | **built since 08/09** (`agent-jk/main.go` — a ~12-line main over `daemon/boot` with the vault bound and the UI embedded via `-tags embedui`): with the vault bound every conformance scenario runs; the UI is served after the API routes |
 | *(later)* any product | zh + any subset of shards | **any combination** — a ~40-line `main.go` |
 
 `agent-jk/main.go`, the whole thing:
