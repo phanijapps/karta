@@ -1,0 +1,20 @@
+# Acceptance Criteria — 10-retire-the-donor
+
+- [ ] **AC1 — The donor is gone, and nothing live names it.** `[ ! -d backend ]`; `git ls-files backend | wc -l` = 0; `grep -rl "backend/" --include='*.yml' --include='*.yaml' --include='*.sh' --include='*.mod' --include='*.work' --include='*.md' --include='*.toml' --include='*.go' . | grep -v "^./openspec/changes/archive/\|^./openspec/changes/10-\|node_modules\|^./.review/\|^./.archify/\|^./docs/architecture/\|^./openspec/specs/dev-backend-quality"` → empty.
+- [ ] **AC2 — A fresh clone builds and tests after setup.** `third_party/go-ladybug` and `third_party/ladybug-ext` exist after `task setup:alaya`; `grep -c "third_party/go-ladybug" go.work` ≥ 1 and no `backend/third_party` in any go.mod; for each of zh, shards/tools, shards/memory, shards/engine, daemon, agent-jk: `CGO_ENABLED=1 GOWORK=off go build ./... && go vet ./...` → ok; the memory shard's real-driver suite (`ALAYA_DRIVER=ladybug … ./alaya/ ./alaya/internal/ladybug/`) → ok.
+- [ ] **AC3 — `task verify` covers the whole repository and is green.** Its task body names none of the donor tasks; `scripts/gates.sh` has no `cd backend` (and `scripts/backend-gates.sh` does not exist); hygiene's `B_DEADCODE` = 0; `task verify` → exit 0.
+- [ ] **AC4 — Every change is archived; the record is whole.** `ls openspec/changes | grep -v archive | grep -v README` = `10-retire-the-donor`; `openspec/specs/` has `compose-plane/ daemon/ agent-jk/ clients/ composition-root/ shard-engine` (or the names 01–09 used); `task gates` → no rule-5.7 failure.
+- [ ] **AC5 — The lint config and the vendoring tool have new homes.** `[ -f golangci.yml ]`; every `golangci-lint run` in Taskfile.yml and scripts/ uses `golangci.yml` (no `backend/.golangci.yml`); `[ -d shards/memory/tools/lbug-setup ]` and `task setup:alaya`'s body runs it from `shards/memory`.
+
+One-shot (from the repo root):
+```bash
+export CGO_ENABLED=1 GOWORK=off PATH="$HOME/go/bin:$PATH"
+[ ! -d backend ] && [ "$(git ls-files backend | wc -l)" = 0 ] && \
+! grep -rl "backend/" --include='*.yml' --include='*.yaml' --include='*.sh' --include='*.mod' --include='*.work' --include='*.md' --include='*.toml' --include='*.go' . | grep -v "^./openspec/changes/archive/\|^./openspec/changes/10-\|node_modules\|^./.review/\|^./.archify/\|^./docs/architecture/\|^./openspec/specs/dev-backend-quality\|^./openspec/changes/README.md" | grep -q . && \
+[ -d third_party/go-ladybug ] && [ -d third_party/ladybug-ext ] && grep -q "./third_party/go-ladybug" go.work && ! grep -rq "backend/third_party" --include=go.mod --include=go.work . && \
+( cd zh && go build ./... && go vet ./... ) && ( cd shards/tools && go build ./... && go vet ./... ) && ( cd shards/memory && go build ./... && go vet ./... && ALAYA_DRIVER=ladybug go test -race -count=1 -timeout 600s ./alaya/ ./alaya/internal/ladybug/ >/dev/null ) && ( cd shards/engine && go build ./... && go vet ./... ) && ( cd daemon && go build ./... && go vet ./... ) && ( cd agent-jk && go build ./... && go vet ./... && go vet -tags embedui ./... ) && \
+! ( awk '/^  verify:/{f=1;next} f && /^  [a-z]/{f=0} f' Taskfile.yml | grep -qE 'task: (build|lint:backend|test:backend|gates:backend|budget:backend|test:conformance:donor|test:alaya:ladybug|test:alaya:recall:real|test:alaya:recall|dev:backend)$' ) && [ ! -e scripts/backend-gates.sh ] && ! grep -q 'cd backend\|cd "\$REPO_ROOT/backend"' scripts/gates.sh scripts/hygiene-gates.sh && grep -q '^B_DEADCODE=0' scripts/hygiene-gates.sh && \
+[ "$(ls openspec/changes | grep -v archive | grep -v README)" = "10-retire-the-donor" ] && [ -d openspec/specs/compose-plane ] && [ -d openspec/specs/daemon ] && [ -d openspec/specs/agent-jk ] && ! ( task gates 2>&1 | grep -q "rule 5.7" ) && \
+[ -f golangci.yml ] && ! grep -rq "backend/.golangci.yml" Taskfile.yml scripts/ && [ -d shards/memory/tools/lbug-setup ] && grep -q "shards/memory" <(awk '/^  setup:alaya:/{f=1;next} f && /^  [a-z]/{f=0} f' Taskfile.yml) && \
+( task verify >/dev/null 2>&1 ) && echo "ALL ACS MET"
+```
