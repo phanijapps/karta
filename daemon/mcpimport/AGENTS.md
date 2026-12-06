@@ -12,6 +12,6 @@ reach the spec; auth is never trusted).
   created); per-entry outcomes carry the reason vocabulary
   (`ReasonDuplicate`, `ReasonOtherOS`, ...).
 - Parser tests live here; handler/marketplace/guard tests live in
-  `internal/server` (they exercise the HTTP contract).
+  `daemon/server` (they exercise the HTTP contract).
 - Imports registry only (plus stdlib); never imports server or client
   code.

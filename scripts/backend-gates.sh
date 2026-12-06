@@ -380,6 +380,32 @@ if (( enforced == 0 )); then
   fail=1
   echo "GATE FAIL: rule 6.2: ENFORCED_SHARDS listed nothing — the boundary gate measured zero shards" >&2
 fi
+
+# ── 6.4  the daemon: a composer above zh and shards (06) ─────────────
+#   (a) nothing BELOW the daemon may import it: the full -test closures of
+#       zh and every shard contain no zbot/daemon path;
+#   (b) the daemon's own closure names only zh, shards and itself — never
+#       the donor (zbot/backend) or a product (zbot/agent-jk).
+#   A missing daemon/ is a failure, never a skip (the unit exists as of 06).
+daemon_dir="$REPO_ROOT/daemon"
+if [[ ! -d "$daemon_dir" ]]; then
+  fail=1
+  echo "GATE FAIL: rule 6.4: daemon/ does not exist — the daemon unit is missing" >&2
+else
+  below=$(cd "$REPO_ROOT" && CGO_ENABLED=1 go list -deps -test zbot/zh/... zbot/shard/... 2>/dev/null | grep '^zbot/daemon' | sort -u || true)
+  if [[ -n "$below" ]]; then
+    fail=1
+    echo "GATE FAIL: rule 6.4: a package below the daemon imports it:" >&2
+    printf '%s\n' "$below" | sed 's/^/    /' >&2
+  fi
+  daemon_deps=$(cd "$daemon_dir" && CGO_ENABLED=1 GOWORK=off go list -deps -test ./... 2>&1) \
+    || { fail=1; echo "GATE FAIL: rule 6.4: daemon: go list failed: $daemon_deps" >&2; daemon_deps=""; }
+  while read -r dep; do
+    fail=1
+    echo "GATE FAIL: rule 6.4: the daemon reaches outside zh, shards and itself: $dep" >&2
+  done < <(printf '%s\n' "$daemon_deps" | grep '^zbot/' \
+           | grep -vE '^zbot/(zh|shard|daemon)(/|\.|_test|\[|$)' | sort -u)
+fi
 if (( fail )); then
   echo "backend gates: FAILED" >&2
   exit 1

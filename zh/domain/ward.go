@@ -90,7 +90,7 @@ type WardHost interface {
 	WithSourceCommit(expected WardSourceIdentity, prepare, commit func() error) error
 }
 
-// ErrUnknownWardArchetype: the product has no template of that name.
+// ErrUnknownWardArchetype reports an archetype the product has no template for.
 var ErrUnknownWardArchetype = errStr("ward: unknown archetype")
 
 // WardTools is the ward tool plane, by kind — each a Tool the model

@@ -164,11 +164,16 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     GOWORK=off`; the engine's Eino JSON library is cgo), `-race`. Each
     shard's `boundary_test.go` walks the full `-test` closure; a module that
     cannot resolve its own imports is a failure, never an empty pass.
-  - `task lint:zh` / `task lint:shards` — `golangci-lint` with the backend's
+  - `task test:daemon` — the daemon, standalone (`CGO_ENABLED=1 GOWORK=off`),
+    `-race`: the donor's 33 server test files against the copied code, with
+    the reference ward host. `task lint:daemon` lints it (0).
+  - `task lint:zh` / `task lint:shards` / `task lint:daemon` — `golangci-lint` with the backend's
     config, standalone. The engine shard lints clean; zh carries 02/04's
     exported-comment debt, which the hygiene ratchet (`lint`, baseline 50)
     holds from growing — lower the baseline as it is paid down.
-  - `task gates:backend` — rule 6.2 is **enforced** for every shard in
+  - `task gates:backend` — rule 6.4 is enforced for the daemon (nothing
+    below reaches `zbot/daemon`; the daemon's closure names only zh, shards
+    and itself — both plant-falsified). Rule 6.2 is **enforced** for every shard in
     `ENFORCED_SHARDS` (default: `tools memory engine`): the gate runs `go vet`
     standalone (a shard that cannot resolve its own imports fails) and
     walks the `go list -deps -test` closure (a resolving cross-shard import

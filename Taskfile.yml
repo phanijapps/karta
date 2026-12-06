@@ -91,6 +91,16 @@ tasks:
           (cd "$d" && CGO_ENABLED=1 GOWORK=off golangci-lint run --config ../../backend/.golangci.yml ./...) || exit 1
         done
 
+  test:daemon:
+    desc: The daemon — module zbot/daemon, standalone (CGO_ENABLED=1 GOWORK=off), race on
+    cmds:
+      - cd daemon && CGO_ENABLED=1 GOWORK=off go vet ./... && CGO_ENABLED=1 GOWORK=off go test -race -count=1 ./...
+
+  lint:daemon:
+    desc: golangci-lint over the daemon (module zbot/daemon) with the backend's config, standalone (GOWORK=off)
+    cmds:
+      - cd daemon && CGO_ENABLED=1 GOWORK=off golangci-lint run --config ../backend/.golangci.yml ./...
+
   hygiene:
     desc: "Bloat, dead code and tech debt (go-rules rule 7) — a ratchet: numbers may only go down"
     cmds:
@@ -204,8 +214,10 @@ tasks:
       - task: budget:backend
       - task: test:zh
       - task: test:shards
+      - task: test:daemon
       - task: lint:zh
       - task: lint:shards
+      - task: lint:daemon
       - task: hygiene
       - task: test:conformance
       - task: test:alaya:ladybug

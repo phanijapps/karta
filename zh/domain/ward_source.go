@@ -8,6 +8,9 @@ import (
 // contract: what shards/memory and zh/eventbus name, and what those names
 // reference. Nothing here is copied ahead of a caller.
 
+// WardSourceIdentity identifies the ward a source read ran inside: the
+// ward's name plus the token/policy a live host pins to its directory.
+// Unhosted reads carry the unhosted token (see IsUnhosted).
 type WardSourceIdentity struct {
 	Ward, Token, Policy string
 	Epoch               uint64

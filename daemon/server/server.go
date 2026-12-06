@@ -211,7 +211,7 @@ func (s *Server) mountWithoutUnboundWards(full http.Handler) http.Handler {
 		})
 	}
 	filtered := chi.NewRouter()
-	_ = chi.Walk(routes, func(method, route string, h http.Handler, middlewares ...func(http.Handler) http.Handler) error {
+	err := chi.Walk(routes, func(method, route string, h http.Handler, middlewares ...func(http.Handler) http.Handler) error {
 		if wardRoutes[method+" "+route] {
 			return nil
 		}
@@ -221,6 +221,13 @@ func (s *Server) mountWithoutUnboundWards(full http.Handler) http.Handler {
 		filtered.Method(method, route, h)
 		return nil
 	})
+	if err != nil {
+		// The walk never returns an error unless the tree is malformed —
+		// fail closed rather than mount a partial API.
+		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			http.Error(w, "router unavailable", http.StatusServiceUnavailable)
+		})
+	}
 	return filtered
 }
 
