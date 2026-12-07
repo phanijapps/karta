@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net/http"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/fsnotify/fsnotify"
 
@@ -26,14 +28,23 @@ type Store struct {
 	cfg     config.Config // config.yaml providers (origin config, read-only)
 	secrets SecretStore
 
-	mu       sync.Mutex // serializes mutations and reloads
-	snap     atomic.Pointer[Set]
-	lastErr  atomic.Pointer[error]
-	limits   atomic.Pointer[Limits]          // the model-limits table (built-in + file)
-	snapshot atomic.Pointer[modelsdev.Index] // the active model-metadata snapshot (bundled, or a cache fetched later)
-	fw       *fsnotify.Watcher
-	stopOnce sync.Once
-	quit     chan struct{}
+	mu      sync.Mutex // serializes mutations and reloads
+	snap    atomic.Pointer[Set]
+	lastErr atomic.Pointer[error]
+	limits  atomic.Pointer[Limits] // the model-limits table (built-in + file)
+
+	// The model-metadata snapshot: the pin, the cache a refresh fetched,
+	// the active one, the last check, and the catalog's own HTTP client
+	// (never the provider's) — see snapshot.go.
+	metaOnce      sync.Once
+	bundled       *modelsdev.Index
+	cached        atomic.Pointer[modelsdev.Index]
+	snapshot      atomic.Pointer[modelsdev.Index]
+	checked       atomic.Pointer[time.Time]
+	catalogClient atomic.Pointer[http.Client]
+	fw            *fsnotify.Watcher
+	stopOnce      sync.Once
+	quit          chan struct{}
 }
 
 // Typed mutation failures, mapped by the server to contract statuses.
@@ -64,6 +75,7 @@ type CredentialInput struct {
 func NewStore(paths config.Paths, cfg config.Config, secrets SecretStore) (*Store, error) {
 	s := &Store{dir: paths.ProvidersDir, dataDir: paths.DataDir, cfg: cfg, secrets: secrets, quit: make(chan struct{})}
 	s.limits.Store(BuiltinLimits())
+	s.catalogDefaults()
 	if err := s.Reload(); err != nil {
 		return nil, err
 	}
@@ -451,48 +463,3 @@ func (s *Store) compensate(ctx context.Context, name, op string) {
 }
 
 // validateCredentialInput checks the explicit credential object combos.
-// On create, keyring requires a one-shot key; on edit, a keyless keyring
-// object means "retain the stored key".
-func validateCredentialInput(c *CredentialInput, isCreate bool) error {
-	if c == nil {
-		return nil
-	}
-	switch c.Kind {
-	case CredentialNone:
-		if c.EnvName != "" || c.Key != "" {
-			return errors.New("providers: credential kind none takes no fields")
-		}
-	case CredentialEnv:
-		if c.EnvName == "" || c.Key != "" {
-			return errors.New("providers: credential kind env requires env_name only")
-		}
-		if !validEnvName(c.EnvName) {
-			return fmt.Errorf("providers: credential env_name %q must be an environment variable name (letters, digits, underscores; at most 128 characters)", c.EnvName)
-		}
-	case CredentialKeyring:
-		if c.Key == "" && isCreate {
-			return errors.New("providers: credential kind keyring requires the one-shot key on create (on edit it retains the stored key)")
-		}
-		if c.EnvName != "" {
-			return errors.New("providers: credential kind keyring takes no env_name")
-		}
-	default:
-		return fmt.Errorf("providers: unknown credential kind %q", c.Kind)
-	}
-	return nil
-}
-
-// applyCredential mutates entry per the input; nil input keeps everything.
-func applyCredential(entry *Provider, c *CredentialInput) {
-	if c == nil {
-		return
-	}
-	entry.APIKeyEnv = ""
-	entry.UseKeyring = false
-	switch c.Kind {
-	case CredentialEnv:
-		entry.APIKeyEnv = c.EnvName
-	case CredentialKeyring:
-		entry.UseKeyring = true
-	}
-}

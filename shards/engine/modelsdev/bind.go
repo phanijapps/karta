@@ -204,6 +204,17 @@ func hostOf(raw string) string {
 	return strings.ToLower(u.Hostname())
 }
 
+// isLoopbackHost reports whether a hostname is this machine — the one
+// address a plain-http catalog URL may use (tests).
+func isLoopbackHost(host string) bool {
+	h := strings.ToLower(strings.Trim(host, "[]"))
+	if h == "localhost" || strings.HasSuffix(h, ".localhost") {
+		return true
+	}
+	ip := net.ParseIP(h)
+	return ip != nil && ip.IsLoopback()
+}
+
 // isLocalHost reports whether a hostname is loopback or on a private
 // network — an address no catalog vendor may ever bind to by address.
 func isLocalHost(host string) bool {

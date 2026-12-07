@@ -59,6 +59,20 @@ outside the Go standard library.
   commit: `task catalog:bundle RAW=… FETCHED=…`, then the constants in
   `pin_test.go` updated to what the new document says (the measured
   facts this change was designed on live there, with the fetch date).
+- `fetch.go` — **the one request this package makes**: `Fetch` GETs
+  the configured URL (https anywhere, http on loopback only — the
+  document steers compaction), with the catalog's OWN client
+  (`NewClient`: no redirect is followed), a stored `If-None-Match`, a
+  32 MiB cap. 304 is `StatusNotModified`; 200 is decoded into a
+  bundle-ready index; everything else is typed — `ErrUnreachable` (the
+  document could not be got) or `ErrRefused` (what came back must not be
+  trusted). The body never reaches an error string; a URL's query never
+  reaches one (`DescribeURL`).
+- `snapshot.go` — the refreshed cache: `<dataDir>/cache/model_catalog.json`
+  (the trimmed document beside its provenance, 0600, temp + rename). An
+  absent file is no cache; one that fails its own digest is an error
+  (`ErrDigest`) and the pin stays. `Newest` picks the snapshot fetched
+  later — a tie keeps the first, so a cache never displaces the pin.
 - `TestSnapshotBoundary` is the **only** enforcement of the stdlib-only
   boundary (a design choice, not a gate): it runs `go list -deps` on this
   package — not `-test` — and fails on any dependency with a dot in its

@@ -32,7 +32,12 @@ func snapshotStore(t *testing.T) (*Store, *Catalog) {
 			"glm-5.3": {ID: "glm-5.3", Limit: modelsdev.Limit{Context: 1000000, Output: 131072}, ToolCall: &yes, Reasoning: &yes, ReasoningOptions: []modelsdev.Option{{Type: "effort", Values: []string{"low", "high", "max"}}}},
 		}},
 	}}
-	store.activate(modelsdev.NewIndex(doc, modelsdev.Meta{Source: "test"}))
+	// Install the fake as the pin, before anything asks Metadata().
+	ix := modelsdev.NewIndex(doc, modelsdev.Meta{Source: "test"})
+	store.metaOnce.Do(func() {
+		store.bundled = ix
+		store.snapshot.Store(ix)
+	})
 	catalog := NewCatalog()
 	catalog.SetEnrich(store.Enrich())
 	return store, catalog

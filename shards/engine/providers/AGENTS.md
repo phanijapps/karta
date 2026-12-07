@@ -73,6 +73,15 @@ code.
   provider reported, and never the persisted rows (`Get`, `OnSet`,
   `LoadEntry` stay raw). A cross match lends no tool support and is
   refused below `SnapshotFloor` (72,000).
+- The refresh (`Store.RefreshCatalog`): the one explicit request, on
+  the catalog's own client (`SetCatalogClient` is the boot test's
+  seam; never the provider's). The trimmed document is cached under
+  `<data>/cache/` with provenance and becomes active unless the pin was
+  fetched later (never a downgrade); a 304 advances the last check and
+  rewrites the cache's provenance; a failure changes nothing.
+  `model_catalog.url: ""` → `ErrCatalogDisabled` (no operation; the pin
+  still answers). `CatalogStatus` is what the listing and the handler
+  report — origin `bundled` or `refreshed`.
 
 - Ollama `/api/show` also contributes reported `capabilities`,
   `remote_model`, and `remote_host` for routing. Missing capability data
