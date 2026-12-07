@@ -41,8 +41,17 @@
     }
   }
 
+  // Read on every open, not once per page: the producer's state can change
+  // after the page loaded (the embedding model initialises after the server
+  // starts listening), and a card that cached its first "off" stayed "off"
+  // until a reload. While open and not yet on, look again every few seconds —
+  // the producer turning on is the normal first-minute case.
   $effect(() => {
-    if (open && !loaded) load();
+    if (!open) return;
+    void load();
+    if (on) return;
+    const timer = setInterval(() => void load(), 5000);
+    return () => clearInterval(timer);
   });
 </script>
 
