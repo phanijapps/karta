@@ -13,7 +13,8 @@ same dialog in both engines): a modal `<dialog>` that is itself
 `display: grid`, under the UA's `inset-block: 0`, sizes its rows to the
 viewport's height in WebKitGTK — every height keyword is ignored
 (`max-content`, `fit-content`, `min-content` → 866 px); `align-content:
-start` gives the content's 166 px; Chromium content-sizes the rows. The fix
+start` gives the content's height (166 px for the isolation matrix's
+synthetic dialog; 207 for the real card); Chromium content-sizes the rows. The fix
 was one declaration (`87dbab9`, live). Two things it exposed are still open:
 
 1. **The window's engine is in no test.** The UI's Playwright suite runs

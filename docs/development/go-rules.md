@@ -82,7 +82,8 @@ reviewer-only rules than that is aspiration).
 
 ## 3. Concurrency and locking
 
-3.1 `task test:zh` / `test:shards` / `test:daemon` / `test:agent-jk` / `test:cli`
+3.1 `task test:zh` / `test:shards` / `test:daemon` / `test:agent-jk` / `test:cli` /
+   `test:desktop`
    always run with `-race`; nobody "temporarily" drops it. **[gate]** (`task gates`
    rule 3.1 reads the Taskfile: a test task without `-race` fails)
    *Why:* F-22 (`atomicAdd` that wasn't) shipped invisible until a concurrent

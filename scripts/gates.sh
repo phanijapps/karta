@@ -245,7 +245,8 @@ fi
 # the contract; it composes nothing. Its closure under zbot/ is exactly
 # itself + the generated client; nothing imports it. Measured with the
 # production build tag (main.go is !nogui and imports Wails — the tag
-# must be the one the Taskfile builds with, or the GUI file is not read).
+# must be the one the Taskfile builds with, or the GUI file is not read),
+# plus `webkit` so the cgo probe is measured too (13).
 desktop_dir="$REPO_ROOT/desktop"
 DESKTOP_TAGS="${DESKTOP_TAGS:-gtk3}" # mirrors Taskfile.yml's DESKTOP_TAGS
 if [[ ! -d "$desktop_dir" || ! -f "$desktop_dir/go.mod" ]]; then
@@ -256,7 +257,7 @@ else
   below=$(printf '%s\n' "$below_out" | grep '^zbot/desktop' | sort -u || true)
   raw=$(grep -rln --include='*.go' '"zbot/desktop' "$REPO_ROOT/zh" "$REPO_ROOT/shards" "$REPO_ROOT/daemon" "$REPO_ROOT/agent-jk" 2>/dev/null | sort -u || true)
   [[ -z "$below$raw" ]] || { fail=1; echo "GATE FAIL: rule 6.5: something imports the window (a client is never composed): $below $raw" >&2; }
-  desktop_deps=$(cd "$desktop_dir" && CGO_ENABLED=1 go list -deps -test -tags "$DESKTOP_TAGS" ./... 2>&1) \
+  desktop_deps=$(cd "$desktop_dir" && CGO_ENABLED=1 go list -deps -test -tags "$DESKTOP_TAGS,webkit" ./... 2>&1) \
     || { fail=1; echo "GATE FAIL: rule 6.5: desktop: go list failed (are the webkit headers for -tags $DESKTOP_TAGS installed?): $(printf '%s\n' "$desktop_deps" | tail -2 | tr '\n' ' ')" >&2; desktop_deps=""; }
   zbot_deps=$(printf '%s\n' "$desktop_deps" | grep '^zbot/' | sort -u || true)
   [[ -n "$zbot_deps" ]] || { fail=1; echo "GATE FAIL: rule 6.5: desktop's closure names nothing under zbot/ — the generated client is missing from the measurement" >&2; }

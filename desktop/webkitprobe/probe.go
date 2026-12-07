@@ -34,6 +34,7 @@ static void on_eval(GObject *src, GAsyncResult *res, gpointer u) {
 		char *s = jsc_value_to_string(v);
 		goEvalDone((unsigned long long)u, s, NULL);
 		g_free(s);
+		g_object_unref(v); // (transfer full)
 	} else {
 		char *m = g_strdup(e ? e->message : "evaluate failed");
 		goEvalDone((unsigned long long)u, NULL, m);
@@ -107,9 +108,13 @@ static void wk_destroy(GtkWidget *w) { gtk_widget_destroy(w); }
 static gboolean invoke_cb(gpointer u) { goInvoke((unsigned long long)u); return FALSE; }
 static void wk_invoke(unsigned long long id) { g_main_context_invoke(NULL, invoke_cb, (gpointer)id); }
 
-static void wk_init(void) {
-	gtk_init(NULL, NULL);
+// wk_init opens the display WITHOUT exit(1) on failure (gtk_init would kill
+// the process before a test could report); 0 = ok, otherwise the display
+// could not be opened.
+static int wk_init(void) {
+	if (!gtk_init_check(NULL, NULL)) return 0;
 	g_object_set(gtk_settings_get_default(), "gtk-application-prefer-dark-theme", TRUE, NULL);
+	return 1;
 }
 
 static gboolean quit_cb(gpointer u) { gtk_main_quit(); return FALSE; }
@@ -123,6 +128,7 @@ import (
 	"fmt"
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unsafe"
 )
@@ -138,15 +144,16 @@ type Session struct {
 }
 
 var (
-	gtkOnce  sync.Once
-	gtkErr   error
-	gtkDone  chan struct{} // closed when gtk_main has returned
-	invMu    sync.Mutex    // guards invokes and the id counter
-	invNext  uint64
-	invokes  map[uint64]func()
-	pendMu   sync.Mutex // guards pend
-	pend     map[uint64]chan callResult
-	sessions sync.Map // id → *Session
+	gtkOnce    sync.Once
+	gtkErr     error
+	gtkDone    chan struct{} // closed when gtk_main has returned
+	gtkStarted atomic.Bool   // set before the GTK goroutine launches; Quit is a no-op before that (a nil gtkDone would wait forever)
+	invMu      sync.Mutex    // guards invokes and the id counter
+	invNext    uint64
+	invokes    map[uint64]func()
+	pendMu     sync.Mutex // guards pend
+	pend       map[uint64]chan callResult
+	sessions   sync.Map // id → *Session
 )
 
 type callResult struct {
@@ -162,9 +169,14 @@ func New(ctx context.Context, width, height int) (*Session, error) {
 	gtkOnce.Do(func() {
 		done := make(chan error, 1)
 		gtkDone = make(chan struct{})
+		gtkStarted.Store(true)
 		go func() {
 			runtime.LockOSThread()
-			C.wk_init()
+			if C.wk_init() == 0 {
+				done <- errors.New("webkitprobe: GTK could not open the display (is DISPLAY set, is the X server running?)")
+				close(gtkDone)
+				return
+			}
 			done <- nil
 			C.gtk_main()
 			close(gtkDone)
@@ -187,9 +199,16 @@ func New(ctx context.Context, width, height int) (*Session, error) {
 
 // Load navigates and returns when the page has finished loading.
 func (s *Session) Load(ctx context.Context, url string) error {
-	cstr := C.CString(url)
-	defer C.free(unsafe.Pointer(cstr))
-	invoke(func() { C.wk_load(s.view, cstr) })
+	// Drain a stale token (about:blank's load) so Load returns on THIS page.
+	select {
+	case <-s.loaded:
+	default:
+	}
+	invoke(func() {
+		cstr := C.CString(url)
+		defer C.free(unsafe.Pointer(cstr))
+		C.wk_load(s.view, cstr)
+	})
 	select {
 	case <-s.loaded:
 		return nil
@@ -198,13 +217,17 @@ func (s *Session) Load(ctx context.Context, url string) error {
 	}
 }
 
-// Eval runs JavaScript and returns its string result (null and undefined
-// become the empty string; objects must be JSON.stringify'd by the caller).
+// Eval runs JavaScript and returns its string result as jsc_value_to_string
+// gives it: null and undefined come back as the strings "null" and
+// "undefined"; objects must be JSON.stringify'd by the caller. The ctx is
+// advisory; the call's own deadline is 60 s.
 func (s *Session) Eval(ctx context.Context, js string) (string, error) {
 	id, ch := register()
-	cjs := C.CString(js)
-	defer C.free(unsafe.Pointer(cjs))
-	invoke(func() { C.wk_eval(s.view, cjs, C.ulonglong(id)) })
+	invoke(func() {
+		cjs := C.CString(js)
+		defer C.free(unsafe.Pointer(cjs))
+		C.wk_eval(s.view, cjs, C.ulonglong(id))
+	})
 	select {
 	case r := <-ch:
 		if r.err != nil {
@@ -246,6 +269,9 @@ func (s *Session) Close() {
 // is done with WebKit and about to take its display away (killing the X
 // server under a live GTK connection is a fatal I/O error in GTK).
 func Quit(ctx context.Context) error {
+	if !gtkStarted.Load() {
+		return nil // GTK never started (New was never called, or failed): nothing to stop
+	}
 	invoke(func() { C.wk_quit() })
 	select {
 	case <-gtkDone:

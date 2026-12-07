@@ -26,7 +26,9 @@ the product importable; the constitution forbids both (rules 6.3/6.4).
 - `webkitprobe/` (tag `webkit`) — cgo over the system WebKitGTK, the window's
   own engine, driven from Go; `TestWindowParity` uses it to hold the
   product's UI to its design in the real engine (Xvfb-backed, self-falsifying
-  with `KARTA_PARITY_PLANT=1`).
+  with `KARTA_PARITY_PLANT=1`). `task test:desktop` clears the display
+  variables so the test never uses your screen; a hand `go test -tags
+  webkit,nogui` with DISPLAY set opens a real window for a few seconds.
 
 **Build:** `task build:desktop` → `desktop/bin/karta` with
 `desktop/bin/agent-jk` beside it (the product, UI embedded). Linux builds

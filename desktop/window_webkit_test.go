@@ -1,4 +1,4 @@
-//go:build webkit
+//go:build webkit && linux
 
 package main
 
@@ -6,11 +6,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -36,10 +36,7 @@ func TestWindowParity(t *testing.T) {
 	t.Cleanup(ensureDisplay(t))
 	bin := productBinary(t)
 	home, vault := t.TempDir(), filepath.Join(t.TempDir(), "wards")
-	addr, err := sidecarFreePort()
-	if err != nil {
-		t.Fatal(err)
-	}
+	addr := freePort(t)
 	writeFixtureConfig(t, home, addr, vault)
 	repo, _ := filepath.Abs("..")
 	sc, err := sidecar.Start(sidecar.Spec{Bin: bin, Home: home, Address: addr, Dir: repo, Timeout: 180 * time.Second})
@@ -96,10 +93,14 @@ func TestWindowParity(t *testing.T) {
 	cx, cy := m.Rect.X+m.Rect.W/2, m.Rect.Y+m.Rect.H/2
 	t.Logf("%s: dialog %.0f×%.0f at center (%.1f, %.1f) in %.0f×%.0f; cancel %s %s %s focused=%v", m.UA, m.Rect.W, m.Rect.H, cx, cy, m.VW, m.VH, m.Cancel.OutlineStyle, m.Cancel.OutlineWidth, m.Cancel.OutlineOffset, m.Cancel.Focused)
 
-	png, err := sess.Snapshot(ctx)
-	if err == nil {
-		shot := filepath.Join(t.TempDir(), "removal-dialog-webkitgtk.png")
-		if err := os.WriteFile(shot, png, 0o644); err == nil {
+	// The snapshot outlives the test (t.TempDir() is gone before anyone looks):
+	// desktop/bin/ is gitignored and already the build's output home.
+	if png, err := sess.Snapshot(ctx); err == nil {
+		_ = os.MkdirAll(filepath.Join("bin", "parity"), 0o755)
+		if shot := filepath.Join("bin", "parity", "removal-dialog-webkitgtk.png"); os.WriteFile(shot, png, 0o644) == nil {
+			if abs, err := filepath.Abs(shot); err == nil {
+				shot = abs
+			}
 			t.Logf("snapshot: %s", shot)
 		}
 	}
@@ -134,9 +135,15 @@ func TestWindowParity(t *testing.T) {
 // ensureDisplay makes sure GTK has a screen: an existing one, or Xvfb started
 // here. Returns a cleanup func. Skips (saying so) when neither is possible,
 // unless KARTA_WEBKIT_REQUIRED=1 makes that a failure.
+//
+// Xvfb picks its own display and reports it on a pipe (-displayfd): no
+// probing /tmp/.X*-lock (a SIGKILLed server leaves its lock behind, and the
+// probe races another test process), and the number arrives only once the
+// server accepts connections. The cleanup stops it with SIGTERM and waits.
 func ensureDisplay(t *testing.T) func() {
 	t.Helper()
 	if os.Getenv("DISPLAY") != "" || os.Getenv("WAYLAND_DISPLAY") != "" {
+		t.Logf("using the existing display %q (a window will be shown)", os.Getenv("DISPLAY"))
 		return func() {}
 	}
 	xvfb, err := exec.LookPath("Xvfb")
@@ -146,41 +153,53 @@ func ensureDisplay(t *testing.T) func() {
 		}
 		t.Skip("no display and no Xvfb: the window's engine cannot be driven here (install Xvfb, or set DISPLAY)")
 	}
-	for n := 90; n < 100; n++ {
-		display := fmt.Sprintf(":%d", n)
-		if _, err := os.Stat(fmt.Sprintf("/tmp/.X%d-lock", n)); err == nil {
-			continue // in use
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(xvfb, "-displayfd", "3", "-screen", "0", "1440x900x24", "-nolisten", "tcp")
+	cmd.ExtraFiles = []*os.File{w} // fd 3 in the child
+	if err := cmd.Start(); err != nil {
+		t.Fatalf("starting Xvfb: %v", err)
+	}
+	_ = w.Close()
+	numCh := make(chan string, 1)
+	go func() {
+		b := make([]byte, 16)
+		n, _ := r.Read(b)
+		numCh <- strings.TrimSpace(string(b[:n]))
+		_ = r.Close()
+	}()
+	var num string
+	select {
+	case num = <-numCh:
+	case <-time.After(10 * time.Second):
+		_ = cmd.Process.Kill()
+		t.Fatal("Xvfb started but never reported its display on -displayfd")
+	}
+	if num == "" {
+		_ = cmd.Process.Kill()
+		t.Fatal("Xvfb reported an empty display number")
+	}
+	t.Setenv("DISPLAY", ":"+num)
+	t.Setenv("GDK_BACKEND", "x11")
+	t.Logf("Xvfb on :%s (pid %d)", num, cmd.Process.Pid)
+	return func() {
+		// GTK first, then the screen: a live connection to a dying X server is a
+		// fatal I/O error that kills the test binary before it can report.
+		if err := webkitprobe.Quit(context.Background()); err != nil {
+			t.Logf("%v", err)
 		}
-		cmd := exec.Command(xvfb, display, "-screen", "0", "1440x900x24", "-nolisten", "tcp")
-		if err := cmd.Start(); err != nil {
-			continue
-		}
-		deadline := time.Now().Add(5 * time.Second)
-		for {
-			if _, err := os.Stat(fmt.Sprintf("/tmp/.X%d-lock", n)); err == nil {
-				break
-			}
-			if time.Now().After(deadline) {
-				_ = cmd.Process.Kill()
-				t.Fatalf("Xvfb %s never came up", display)
-			}
-			time.Sleep(50 * time.Millisecond)
-		}
-		t.Setenv("DISPLAY", display)
-		t.Setenv("GDK_BACKEND", "x11")
-		t.Logf("Xvfb on %s (pid %d)", display, cmd.Process.Pid)
-		return func() {
-			// GTK first, then the screen: a live connection to a dying X server is a
-			// fatal I/O error that kills the test binary before it can report.
-			if err := webkitprobe.Quit(context.Background()); err != nil {
-				t.Logf("%v", err)
-			}
+		_ = cmd.Process.Signal(syscall.SIGTERM) // a clean exit removes its lock
+		done := make(chan struct{})
+		go func() { _ = cmd.Wait(); close(done) }()
+		select {
+		case <-done:
+		case <-time.After(3 * time.Second):
 			_ = cmd.Process.Kill()
-			_ = cmd.Wait()
+			<-done
 		}
 	}
-	t.Fatal("no free X display between :90 and :99 for Xvfb")
-	return func() {}
 }
 
 func productBinary(t *testing.T) string {
@@ -217,13 +236,4 @@ func waitForJS(t *testing.T, ctx context.Context, s *webkitprobe.Session, js str
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
-}
-
-func sidecarFreePort() (string, error) {
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return "", err
-	}
-	defer l.Close()
-	return l.Addr().String(), nil
 }

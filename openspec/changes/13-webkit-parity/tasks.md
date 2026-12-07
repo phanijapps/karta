@@ -36,12 +36,16 @@ the real engine on a framebuffer and Chromium side by side.
 
 ## 3. The record
 
-- [ ] 3.1 Docs (`desktop/AGENTS.md`, root `AGENTS.md` Verification, README)
+- [x] 3.1 Docs (`desktop/AGENTS.md`, root `AGENTS.md` Verification, README)
   and the two deltas; each AC verified to FAIL first; the one-shot prints
-  `ALL ACS MET`.
+  `ALL ACS MET`. **2026-12-07:** `ALL ACS MET` (14 min 29 s); AC5's first
+  form PASSED on main (a grep too weak to fail) and was tightened before
+  implementation; after the review round AC1–AC3 take the test's exit status
+  before grepping the log (a `| grep` took grep's).
 
 ## 4. Review and hardening
 
-- [ ] 4.1 Read-only `zbot-reviewer` over the change scope; every P0/P1
+- [x] 4.1 Read-only `zbot-reviewer` over the change scope; every P0/P1
   fixed, each finding re-verified by running.
+  **2026-12-07** (no P0, 2 P1, 7 P2): fixed by running — `Quit` before any `New` waited on a nil channel forever (every early-failure path of the test, e.g. a missing product binary, hung to the 10-minute timeout; now a started flag — the missing binary fails in 0.13 s); SIGKILLed Xvfb kept its lock file, so each run burned one of ten probed displays (nine were already stale in /tmp) — Xvfb now picks its own display through `-displayfd` and is stopped with SIGTERM; `gtk_init` → `gtk_init_check` (no exit(1) before a test can report); the JSCValue unref'd; CStrings live inside their closures; a stale load token drained; `-race` and `-timeout` on the real-product and parity commands; rule 6.5 measures the `webkit` tag too; the snapshot outlives `t.TempDir()`; go-rules 3.1 names `test:desktop`; the AC pipelines take the test's status; the spec deltas' misplaced sentences given their own requirements; two doc lines. 
 - [ ] 4.2 `task verify` green after the fixes.

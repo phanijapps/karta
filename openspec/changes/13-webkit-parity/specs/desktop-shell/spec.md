@@ -16,8 +16,16 @@ app makes, not one it leaves to the engines' `:focus-visible` heuristics.
 - **THEN** the card is under 400 px tall and centered, and the "Cancel"
   button shows the app's focus ring
 
-#### Scenario: The font is declared, not inherited
+### Requirement: The font is declared, not inherited
+
+The UI's sans font stack SHALL name the system face both engines resolve to
+on Linux (`Noto Sans`) before the generic `sans-serif`, so the window's
+engine and the browser tab use the same face by declaration rather than by
+each engine's default; on platforms where an earlier entry exists (macOS,
+Windows) it wins as before.
+
+#### Scenario: The stack on Linux
 
 - **WHEN** the UI's font stack is read on Linux
 - **THEN** it names the system face (`Noto Sans`) before the generic
-  `sans-serif`, so both engines resolve to the same face by declaration
+  `sans-serif`

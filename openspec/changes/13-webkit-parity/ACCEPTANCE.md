@@ -8,21 +8,21 @@ Exactly five, each a command. Each FAILED on `main` before implementation
   runs against WebKitGTK on this machine, insisted upon, and passes.
 
 ```bash
-( task build:agent-jk >/dev/null 2>&1 ) && ( cd desktop && DISPLAY= WAYLAND_DISPLAY= KARTA_WEBKIT_REQUIRED=1 CGO_ENABLED=1 GOWORK=off go test -count=1 -v -tags webkit,nogui -run TestWindowParity ./... 2>&1 | grep -q '^--- PASS: TestWindowParity' ) && echo "AC1 MET"
+( task build:agent-jk >/dev/null 2>&1 ) && ( cd desktop && DISPLAY= WAYLAND_DISPLAY= KARTA_WEBKIT_REQUIRED=1 CGO_ENABLED=1 GOWORK=off go test -count=1 -v -tags webkit,nogui -run TestWindowParity ./... >/tmp/parity.log 2>&1 && grep -q '^--- PASS: TestWindowParity' /tmp/parity.log ) && echo "AC1 MET"
 ```
 
 - [x] **AC2 — And it can fail.** With the planted regression, the test sees
   a tall dialog (and would fail if it could not).
 
 ```bash
-( task build:agent-jk >/dev/null 2>&1 ) && ( cd desktop && DISPLAY= WAYLAND_DISPLAY= KARTA_WEBKIT_REQUIRED=1 KARTA_PARITY_PLANT=1 CGO_ENABLED=1 GOWORK=off go test -count=1 -v -tags webkit,nogui -run TestWindowParity ./... 2>&1 | grep -q '^--- PASS: TestWindowParity' ) && echo "AC2 MET"
+( task build:agent-jk >/dev/null 2>&1 ) && ( cd desktop && DISPLAY= WAYLAND_DISPLAY= KARTA_WEBKIT_REQUIRED=1 KARTA_PARITY_PLANT=1 CGO_ENABLED=1 GOWORK=off go test -count=1 -v -tags webkit,nogui -run TestWindowParity ./... >/tmp/parity.log 2>&1 && grep -q '^--- PASS: TestWindowParity' /tmp/parity.log ) && echo "AC2 MET"
 ```
 
 - [x] **AC3 — Chromium holds the same bar.** The Playwright spec for the
   removal card passes in the Chromium project.
 
 ```bash
-( cd agent-jk/ui && pnpm exec playwright test tests/removal-dialog.spec.ts 2>&1 | grep -qE '[0-9]+ passed' ) && echo "AC3 MET"
+( cd agent-jk/ui && pnpm exec playwright test tests/removal-dialog.spec.ts >/tmp/removal-dialog.log 2>&1 && grep -qE '[0-9]+ passed' /tmp/removal-dialog.log ) && echo "AC3 MET"
 ```
 
 - [x] **AC4 — The window matches the tab on first run.** It opens
@@ -49,9 +49,9 @@ grep -q 'TestWindowParity' desktop/AGENTS.md && grep -q 'webkit,nogui' Taskfile.
 One-shot (from the repo root):
 ```bash
 export CGO_ENABLED=1 GOWORK=off PATH="$HOME/go/bin:$PATH"
-( task build:agent-jk >/dev/null 2>&1 ) && ( cd desktop && DISPLAY= WAYLAND_DISPLAY= KARTA_WEBKIT_REQUIRED=1 go test -count=1 -v -tags webkit,nogui -run TestWindowParity ./... 2>&1 | grep -q '^--- PASS: TestWindowParity' ) && \
-( cd desktop && DISPLAY= WAYLAND_DISPLAY= KARTA_WEBKIT_REQUIRED=1 KARTA_PARITY_PLANT=1 go test -count=1 -v -tags webkit,nogui -run TestWindowParity ./... 2>&1 | grep -q '^--- PASS: TestWindowParity' ) && \
-( cd agent-jk/ui && pnpm exec playwright test tests/removal-dialog.spec.ts 2>&1 | grep -qE '[0-9]+ passed' ) && \
+( task build:agent-jk >/dev/null 2>&1 ) && ( cd desktop && DISPLAY= WAYLAND_DISPLAY= KARTA_WEBKIT_REQUIRED=1 go test -count=1 -v -tags webkit,nogui -run TestWindowParity ./... >/tmp/parity.log 2>&1 && grep -q '^--- PASS: TestWindowParity' /tmp/parity.log ) && \
+( cd desktop && DISPLAY= WAYLAND_DISPLAY= KARTA_WEBKIT_REQUIRED=1 KARTA_PARITY_PLANT=1 go test -count=1 -v -tags webkit,nogui -run TestWindowParity ./... >/tmp/parity.log 2>&1 && grep -q '^--- PASS: TestWindowParity' /tmp/parity.log ) && \
+( cd agent-jk/ui && pnpm exec playwright test tests/removal-dialog.spec.ts >/tmp/removal-dialog.log 2>&1 && grep -qE '[0-9]+ passed' /tmp/removal-dialog.log ) && \
 grep -q 'Maximise()' desktop/main.go && grep -q "'Noto Sans'" agent-jk/ui/src/shared/styles/tokens.css && ( task build:desktop >/dev/null 2>&1 ) && desktop/bin/karta -h 2>&1 | grep -q -- '-daemon' && \
 grep -q 'TestWindowParity' desktop/AGENTS.md && grep -q 'webkit,nogui' Taskfile.yml && openspec validate 13-webkit-parity 2>&1 | grep -q 'is valid' && openspec validate --all 2>&1 | grep -q ' 0 failed' && \
 ( task verify >/dev/null 2>&1 ) && echo "ALL ACS MET"
@@ -70,3 +70,13 @@ The one-shot dies at its first line.
 Open a ward session, click the trash icon in the window: the compact card,
 "Cancel" ringed, in both the window and a browser tab; the window opens
 maximized.
+
+## Amendments (2026-12-07, from the review round — each from running)
+
+- **AC1–AC3 take the test's exit status, then grep the log.** A pipeline
+  `go test … | grep -q '^--- PASS'` reports grep's status: `--- PASS` is
+  printed before the cleanup functions run, so a cleanup failure — or a hang
+  that ended in the timeout panic — still printed `AC1 MET`. The commands now
+  write the log and `&&` the test's own status before reading it.
+- **AC5's first form** grepped for the word "webkit" and passed on `main`
+  (the headers were already mentioned); it names the test and the tag now.

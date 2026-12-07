@@ -210,8 +210,9 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     operator's check: `task build:desktop && ./desktop/bin/karta`.
   - `task lint` — gofmt over the tree, then `golangci-lint` with the repo's
     config over every module (`lint:zh` / `lint:shards` / `lint:daemon` /
-    `lint:agent-jk` / `lint:desktop` — the last with the production tag, so
-    the GUI file is checked): zero findings since 10 (the 93-finding exported-comment
+    `lint:agent-jk` / `lint:desktop` — the last with the production and
+    parity tags, so the GUI file and the WebKitGTK probe are checked): zero
+    findings since 10 (the 93-finding exported-comment
     debt in `zh/domain` was paid then; the ratchet's `lint` baseline is 0).
   - `task gates` — rule 6.3 is enforced for the product (nothing
     below reaches `zbot/agent-jk`; its closure names only zh, shards, the
