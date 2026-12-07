@@ -63,14 +63,6 @@ func (ix *Index) Meta() Meta {
 	return ix.meta
 }
 
-// Document returns the underlying document (nil for no snapshot).
-func (ix *Index) Document() *Document {
-	if ix == nil {
-		return nil
-	}
-	return ix.doc
-}
-
 // Vendors lists every vendor id, sorted (empty for no snapshot).
 func (ix *Index) Vendors() []string {
 	out := []string{}

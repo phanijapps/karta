@@ -59,11 +59,11 @@ var ErrDigest = fmt.Errorf("modelsdev: bundle digest mismatch")
 func ReadBundle(gz []byte, meta Meta) (*Index, error) {
 	zr, err := gzip.NewReader(bytes.NewReader(gz))
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrInvalid, err)
+		return nil, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
 	canonical, err := io.ReadAll(io.LimitReader(zr, maxCanonicalBytes))
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrInvalid, err)
+		return nil, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
 	sum := sha256.Sum256(canonical)
 	if hex.EncodeToString(sum[:]) != meta.SHA256 {

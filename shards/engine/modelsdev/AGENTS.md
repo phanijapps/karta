@@ -33,6 +33,14 @@ outside the Go standard library.
   file-in/file-out generator behind `task catalog:bundle RAW=…
   FETCHED=…` — it takes no context and makes no request; the fetch is
   a separate, explicit act recorded in the pin's commit.
+- `embed.go` — the **pin**: `bundle/models.dev.json.gz` + `meta.json`
+  are embedded; `Bundled()` decodes them once, on first use (~0.1 s for
+  the 3.2 MB document), refusing the bundle when its bytes do not
+  match the recorded digest. An error here means the binary is wrong —
+  returned, never replaced by an empty snapshot. A re-pin is a reviewed
+  commit: `task catalog:bundle RAW=… FETCHED=…`, then the constants in
+  `pin_test.go` updated to what the new document says (the measured
+  facts this change was designed on live there, with the fetch date).
 - `TestSnapshotBoundary` is the **only** enforcement of the stdlib-only
   boundary (a design choice, not a gate): it runs `go list -deps` on this
   package — not `-test` — and fails on any dependency with a dot in its

@@ -23,7 +23,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
 	"strings"
 )
 
@@ -167,7 +166,7 @@ type upstreamModality struct {
 func Decode(raw []byte) (*Document, error) {
 	var top map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &top); err != nil {
-		return nil, fmt.Errorf("%w: not a vendor map: %v", ErrInvalid, err)
+		return nil, fmt.Errorf("%w: not a vendor map: %w", ErrInvalid, err)
 	}
 	if top == nil {
 		return nil, fmt.Errorf("%w: not a vendor map", ErrInvalid)
@@ -179,7 +178,7 @@ func Decode(raw []byte) (*Document, error) {
 		}
 		var u upstream
 		if err := json.Unmarshal(rawVendor, &u); err != nil {
-			return nil, fmt.Errorf("%w: vendor %q: %v", ErrInvalid, key, err)
+			return nil, fmt.Errorf("%w: vendor %q: %w", ErrInvalid, key, err)
 		}
 		if u.Models == nil {
 			return nil, fmt.Errorf("%w: vendor %q has no models map", ErrInvalid, key)
@@ -191,7 +190,7 @@ func Decode(raw []byte) (*Document, error) {
 		for mkey, rawModel := range u.Models {
 			m, err := decodeModel(mkey, rawModel)
 			if err != nil {
-				return nil, fmt.Errorf("%w: vendor %q: %v", ErrInvalid, key, err)
+				return nil, fmt.Errorf("%w: vendor %q: %w", ErrInvalid, key, err)
 			}
 			v.Models[mkey] = m
 		}
@@ -206,7 +205,7 @@ func decodeModel(key string, raw json.RawMessage) (*Model, error) {
 	}
 	var u upstreamModel
 	if err := json.Unmarshal(raw, &u); err != nil {
-		return nil, fmt.Errorf("model %q: %v", key, err)
+		return nil, fmt.Errorf("model %q: %w", key, err)
 	}
 	if u.ID != "" && u.ID != key {
 		return nil, fmt.Errorf("model %q declares id %q", key, u.ID)
@@ -246,7 +245,7 @@ func Canonical(doc *Document) ([]byte, error) {
 	}
 	b, err := json.Marshal(doc)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrInvalid, err)
+		return nil, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
 	return b, nil
 }
@@ -256,7 +255,7 @@ func Canonical(doc *Document) ([]byte, error) {
 func ReadCanonical(b []byte) (*Document, error) {
 	var doc Document
 	if err := json.Unmarshal(b, &doc); err != nil {
-		return nil, fmt.Errorf("%w: not a canonical document: %v", ErrInvalid, err)
+		return nil, fmt.Errorf("%w: not a canonical document: %w", ErrInvalid, err)
 	}
 	if doc.Vendors == nil {
 		return nil, fmt.Errorf("%w: not a canonical document", ErrInvalid)
@@ -287,18 +286,4 @@ func (d *Document) Count() (vendors, models int) {
 		models += len(v.Models)
 	}
 	return vendors, models
-}
-
-// isLocalHost reports whether a hostname is loopback or on a private
-// network — an address no catalog vendor may ever bind to by address.
-func isLocalHost(host string) bool {
-	h := strings.ToLower(strings.Trim(host, "[]"))
-	if h == "localhost" || strings.HasSuffix(h, ".localhost") || strings.HasSuffix(h, ".local") {
-		return true
-	}
-	ip := net.ParseIP(h)
-	if ip == nil {
-		return false
-	}
-	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsUnspecified()
 }
