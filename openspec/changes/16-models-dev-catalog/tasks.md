@@ -31,7 +31,7 @@ no snapshot is fetched by any test — fakes only.
 
 ## 5. The surfaces
 
-- [ ] 5.1 Settings → Providers: the **Model metadata** block (source, counts, fetch time with a stale marker after 30 days, origin, Refresh catalog only when a URL is configured, the outcome line); each model's window label names its source, `catalog-min` labelled "smallest of N providers — pin it in `model_limits.yaml`". Verify: Playwright — provenance shown; no request on open, idle or connection test, exactly one on Refresh; the outcome line for success and each typed failure; no control when disabled; the two window labels.
+- [ ] 5.1 Settings → Providers: the **Model metadata** block (source, counts, fetch time with a stale marker after 30 days, origin, Refresh catalog only when a URL is configured, the outcome line); each model's window label names its source, `catalog-min` labelled "smallest of N providers — pin it in `model_limits.yaml`", and the fallback label stops saying "32k" (the code's fallback is 128,000). Verify: Playwright — provenance shown; no request on open, idle or connection test, exactly one on Refresh; the outcome line for success and each typed failure; no control when disabled; the two window labels.
 - [ ] 5.2 WebKitGTK parity for the block (the `webkitprobe` pattern; `race-exempt:`). Verify: the real product renders the block with the bundled provenance in the window's engine.
 
 ## 6. The record

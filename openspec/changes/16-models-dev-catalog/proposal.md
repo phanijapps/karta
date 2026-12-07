@@ -12,7 +12,7 @@ closed on. Measured on `main` @ `b122d92`:
 | context window of a local model | Ollama `POST /api/show` | the running binary | works; first in the chain |
 | context window of everything else | `builtinLimits` — **28 rows**, longest prefix, written by hand | comments citing vendor pages | 15 name z.ai models: 5 exact, 9 off by rounding (1,048,576 vs 1,000,000), **1 materially wrong** — `glm-4.7-flash`: table 131,072 ("NOT 200K like its siblings"), z.ai publishes **202,752** |
 | output limit | nowhere (`reserve` is 0 for every row) | — | — |
-| tool support of a cloud model | nowhere — only Ollama reports it | — | `ModelProposalValidator` **refuses every cloud model** ("tool capability is unsupported or unknown") |
+| tool support of a model on a non-Ollama provider | nowhere — only Ollama reports it | — | `ModelProposalValidator` **refuses it** ("tool capability is unsupported or unknown") |
 
 [models.dev](https://models.dev) is a public, community-maintained catalog
 of exactly this — 328 providers, 9,915 models, each with
@@ -47,8 +47,8 @@ optional, explicitly refreshed, locally cached snapshot, keyed by
   explicit `catalog:` field. Provider-bound matches carry full metadata;
   cross-provider matches carry only the conservative window and never
   tools.
-- **Cloud models' tool support becomes known** (provider-bound matches
-  only), so the intent analyzer can propose them. **Locality never comes
+- **Tool support becomes known for models on non-Ollama providers**
+  (provider-bound matches only), so the intent analyzer can propose them. **Locality never comes
   from the catalog** — it stays provider-reported or operator-declared.
 - **An explicit, opt-in refresh**: `POST /api/models/catalog/refresh`
   fetches the configured URL, validates, and writes a snapshot file with
@@ -88,6 +88,9 @@ output limit is carried and shown, not yet applied to the reserve.
   staleness, the explicit refresh, and each model's window source.
 
 ## Impact
+
+Every place that produces or consumes a model fact is listed, with its
+change, in [impact-map.md](impact-map.md).
 
 - **New** `shards/engine/modelsdev` (stdlib-only: decode, validate,
   index, bind, lookup, snapshot file, fetch) + `cmd/bundle` generator +
