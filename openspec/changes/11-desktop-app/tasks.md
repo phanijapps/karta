@@ -103,7 +103,7 @@ operator's own eyes on the window.
   refuses a module outside the workspace otherwise — run); the error page
   puts the product's output in `<pre>`; rule 6.5's filter accepts
   subpackages at any depth and only whole test names.
-- [ ] 5.4 `task verify` green after the fixes. The X-button close path
+- [x] 5.4 `task verify` green after the fixes — the one-shot printed `ALL ACS MET` (exit 0, 14 min 33 s) on `2a1b007`. The X-button close path
   (WindowClosing → Quit → Run returns → the deferred close) has no recorded
   run: this machine has no xdotool/wmctrl to send a close to an Xvfb window;
   it is verified by reading Wails v3.1.0's internals and is the operator's
