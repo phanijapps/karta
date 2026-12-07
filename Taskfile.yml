@@ -172,16 +172,18 @@ tasks:
       - cp agent-jk/bin/agent-jk desktop/bin/agent-jk.tmp && mv -f desktop/bin/agent-jk.tmp desktop/bin/agent-jk # rename over a running product: cp into it fails with "Text file busy" when a window is open
 
   test:desktop:
-    desc: The window's process manager, headless — the sidecar's tests against a fake product (-tags nogui, -race), then the REAL product started through it in a throwaway home (KARTA_DESKTOP_CONFORMANCE=1; the product binary built first, UI embedded)
+    desc: The window's process manager, headless — the sidecar's tests against a fake product (-tags nogui, -race), then the REAL product started through it in a throwaway home (KARTA_DESKTOP_CONFORMANCE=1), then the real webview engine on Xvfb driving the product's UI (TestWindowParity, -tags webkit)
     deps: [build:agent-jk]
     cmds:
       - cd desktop && {{.CGO}} GOWORK=off go test -race -count=1 -tags nogui ./...
       - cd desktop && KARTA_DESKTOP_CONFORMANCE=1 {{.CGO}} GOWORK=off go test -count=1 -tags nogui -v -run TestRealProduct ./sidecar/
+      # The window's engine, for real: WebKitGTK on a framebuffer the test starts itself (never the operator's screen: the display vars are cleared). Skips, saying so, where no Xvfb exists.
+      - cd desktop && DISPLAY= WAYLAND_DISPLAY= {{.CGO}} GOWORK=off go test -count=1 -v -tags webkit,nogui -run TestWindowParity ./...
 
   lint:desktop:
-    desc: golangci-lint over the window (module zbot/desktop) with the repo's config and the production tag, so the GUI file is checked too (standalone, GOWORK=off)
+    desc: golangci-lint over the window (module zbot/desktop) with the repo's config and the production + parity tags, so the GUI file and the WebKitGTK probe are checked too (standalone, GOWORK=off)
     cmds:
-      - cd desktop && {{.CGO}} GOWORK=off golangci-lint run --config ../golangci.yml --build-tags {{.DESKTOP_TAGS}} ./...
+      - cd desktop && {{.CGO}} GOWORK=off golangci-lint run --config ../golangci.yml --build-tags {{.DESKTOP_TAGS}},webkit ./...
 
   hygiene:
     desc: "Bloat, dead code and tech debt (go-rules rule 7) — a ratchet: numbers may only go down"

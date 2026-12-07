@@ -178,7 +178,7 @@ command -v golangci-lint >/dev/null 2>&1 || note_fail "golangci-lint not on PATH
 lint_ran=0
 for moddir in "${MODULES[@]}"; do
   command -v golangci-lint >/dev/null 2>&1 || break
-  tags=(); [[ "$moddir" == desktop ]] && tags=(--build-tags "$DESKTOP_TAGS") # the GUI file exists only under the production tag
+  tags=(); [[ "$moddir" == desktop ]] && tags=(--build-tags "$DESKTOP_TAGS,webkit") # the GUI file exists only under the production tag
   out=$(cd "$REPO_ROOT/$moddir" && CGO_ENABLED=1 GOWORK=off golangci-lint run --config "$REPO_ROOT/golangci.yml" "${tags[@]}" ./... 2>&1) || true
   n=$(printf '%s\n' "$out" | grep -cE '\.go:[0-9]+:[0-9]+: ' || true) # grep -c exits 1 on zero: not an error here
   # A linter that did not RUN (bad config, build failure) must fail the

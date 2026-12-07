@@ -26,7 +26,8 @@ Prerequisites: Go 1.26+, [Task](https://taskfile.dev/installation/),
 golangci-lint v2, Node.js 22.12+ and pnpm 9.15.9 for the UI — and, on
 Linux, the window's webkit stack (`libgtk-3-dev`, `libwebkit2gtk-4.1-dev` —
 `task verify` lints and builds the GUI code with `-tags gtk3`) and a C
-compiler; plus a few free inotify instances: the engine shard's hot-reload tests
+compiler; `Xvfb` if you want `task verify` to also drive the window's real
+engine (the parity test skips, saying so, without it); plus a few free inotify instances: the engine shard's hot-reload tests
 open a handful of watchers, and a desktop that keeps chrome, an IDE and a
 chat app open can leave fewer than that of the kernel's default 128
 (`couldn't initialize inotify: too many open files`). The standard fix is
@@ -48,7 +49,7 @@ Or as a window — the same product, launched for you:
 
 ```sh
 task build:desktop     # karta (Wails v3.1.0, -tags gtk3 on Linux) beside the product
-./desktop/bin/karta    # "Starting Karta" until the product answers, then the UI; closing the window stops the product
+./desktop/bin/karta    # opens maximized: "Starting Karta" until the product answers, then the UI; closing the window stops the product
 ```
 
 Open http://127.0.0.1:8787/. The product binds the ward vault

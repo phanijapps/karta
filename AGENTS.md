@@ -197,12 +197,17 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     `-tags gtk3` on Linux — the GTK3/WebKitGTK-4.1 stack; `DESKTOP_TAGS`)
     with the product binary beside it; `desktop/bin/karta -h` works
     headless (flags parse before any window).
-  - `task test:desktop` — the window's process manager, headless: the
-    sidecar's tests against a fake product (`-tags nogui`, `-race`), then
-    the REAL product started through it in a throwaway home
-    (`KARTA_DESKTOP_CONFORMANCE=1`): `/healthz` → address, `GET /` serves
-    the embedded shell, `Stop` → the port is closed. The window itself is
-    the operator's check: `task build:desktop && ./desktop/bin/karta`.
+  - `task test:desktop` — the window, headless, three layers: the sidecar's
+    tests against a fake product (`-tags nogui`, `-race`); the REAL product
+    started through it in a throwaway home (`KARTA_DESKTOP_CONFORMANCE=1`):
+    `/healthz` → address, `GET /` serves the embedded shell, `Stop` → the
+    port is closed; and the REAL webview engine (`-tags webkit`,
+    `TestWindowParity`): WebKitGTK on an Xvfb the test starts, driving the
+    product's UI — the removal dialog must be the compact, centered card with
+    the ring on its default action; `KARTA_PARITY_PLANT=1` plants the
+    regression and asserts the check sees it. Skips, saying so, where no Xvfb
+    exists; never uses the operator's screen. The window itself is the
+    operator's check: `task build:desktop && ./desktop/bin/karta`.
   - `task lint` — gofmt over the tree, then `golangci-lint` with the repo's
     config over every module (`lint:zh` / `lint:shards` / `lint:daemon` /
     `lint:agent-jk` / `lint:desktop` — the last with the production tag, so

@@ -23,6 +23,10 @@ the product importable; the constitution forbids both (rules 6.3/6.4).
   product's icon, as the window's).
 - `sidecar/` — the process manager: plain Go, no cgo, tested headless
   against a fake product and (env-gated) the real one.
+- `webkitprobe/` (tag `webkit`) — cgo over the system WebKitGTK, the window's
+  own engine, driven from Go; `TestWindowParity` uses it to hold the
+  product's UI to its design in the real engine (Xvfb-backed, self-falsifying
+  with `KARTA_PARITY_PLANT=1`).
 
 **Build:** `task build:desktop` → `desktop/bin/karta` with
 `desktop/bin/agent-jk` beside it (the product, UI embedded). Linux builds
@@ -30,7 +34,9 @@ with `-tags gtk3` (`DESKTOP_TAGS`): Wails v3 defaults to GTK4/WebKitGTK-6.0
 and keeps the GTK3/WebKitGTK-4.1 stack (`libgtk-3-dev`,
 `libwebkit2gtk-4.1-dev`) behind that tag. **Run:** `./desktop/bin/karta`
 (closing the window ends the product; a SIGTERM to the shell does the
-same, product first).
+same, product first). The window opens maximized (13) — the product's
+layout matches a maximized browser tab's on first run; the minimum stays
+1024×700.
 
 Thin means thin: no tray, no menus, no updater, no packaging, no UI of its
 own beyond the two pages.
