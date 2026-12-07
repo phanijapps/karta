@@ -269,7 +269,11 @@
 
   .confirm-card::backdrop { background: var(--ds-color-overlay); }
   .confirm-card { color: var(--ds-color-text); background: var(--ds-color-background); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-dialog); padding: var(--ds-space-6); width: min(24rem, 90vw); margin: auto; overflow-wrap: anywhere; }
-  .confirm-card[open] { display: grid; gap: var(--ds-space-4); }
+  /* align-content: start is load-bearing in WebKitGTK (the Karta window's engine): a modal
+     <dialog> that is itself a grid with the UA's inset-block: 0 sizes its rows to the VIEWPORT's
+     height there — the confirm card became a full-height sheet with 257px buttons — where Chromium
+     content-sizes them. Packing the rows at their content size reads the same in both. */
+  .confirm-card[open] { display: grid; gap: var(--ds-space-4); align-content: start; }
   .confirm-card h3 { font-size: 1.05rem; font-weight: 600; }
   .confirm-actions { display: flex; justify-content: flex-end; gap: var(--ds-space-2); }
   .confirm-actions button { padding: var(--ds-space-2) var(--ds-space-4); min-height: 36px; border-radius: var(--ds-radius-control); font-size: var(--ds-font-nav); cursor: pointer; }
