@@ -6,12 +6,13 @@ the one-shot must print `ALL ACS MET`.
 
 - [ ] **AC1 — The module exists and is bounded.** `desktop/go.mod` is
   `module zbot/desktop`; both AGENTS.md files exist; rule 6.5 is in the gate
-  and in go-rules.
+  and in go-rules (which writes its sub-rules inline as `**6.x**`, as 6.3
+  and 6.4 are).
 
 ```bash
 [ -f desktop/go.mod ] && grep -q '^module zbot/desktop' desktop/go.mod \
 && [ -f desktop/AGENTS.md ] && [ -f desktop/sidecar/AGENTS.md ] \
-&& grep -q 'rule 6\.5' scripts/gates.sh && grep -q '^6\.5' docs/development/go-rules.md \
+&& grep -q 'rule 6\.5' scripts/gates.sh && grep -q '\*\*6\.5\*\*' docs/development/go-rules.md \
 && echo "AC1 MET"
 ```
 
@@ -51,11 +52,12 @@ the one-shot must print `ALL ACS MET`.
 ```
 
 - [ ] **AC5 — The record says it landed.** README, root AGENTS.md, go-rules
-  and the Taskfile name `build:desktop`; the spec delta validates; every
+  and the Taskfile EACH name `build:desktop` (one grep per file — a single
+  `grep -q` over several files passes when any one matches); the spec delta validates; every
   spec validates; `task verify` is green with the three new tasks inside.
 
 ```bash
-grep -q 'build:desktop' README.md AGENTS.md docs/development/go-rules.md Taskfile.yml \
+grep -q 'build:desktop' README.md && grep -q 'build:desktop' AGENTS.md && grep -q 'build:desktop' docs/development/go-rules.md && grep -q 'build:desktop' Taskfile.yml \
 && ( export PATH="$HOME/go/bin:$PATH"; openspec validate 11-desktop-app 2>&1 | grep -q 'is valid' ) \
 && ( export PATH="$HOME/go/bin:$PATH"; openspec validate --all 2>&1 | grep -q ' 0 failed' ) \
 && ( task verify >/dev/null 2>&1 ) && echo "AC5 MET"
@@ -64,11 +66,11 @@ grep -q 'build:desktop' README.md AGENTS.md docs/development/go-rules.md Taskfil
 One-shot (from the repo root):
 ```bash
 export CGO_ENABLED=1 GOWORK=off PATH="$HOME/go/bin:$PATH"
-[ -f desktop/go.mod ] && grep -q '^module zbot/desktop' desktop/go.mod && [ -f desktop/AGENTS.md ] && [ -f desktop/sidecar/AGENTS.md ] && grep -q 'rule 6\.5' scripts/gates.sh && grep -q '^6\.5' docs/development/go-rules.md && \
+[ -f desktop/go.mod ] && grep -q '^module zbot/desktop' desktop/go.mod && [ -f desktop/AGENTS.md ] && [ -f desktop/sidecar/AGENTS.md ] && grep -q 'rule 6\.5' scripts/gates.sh && grep -q '\*\*6\.5\*\*' docs/development/go-rules.md && \
 ( task build:desktop >/dev/null 2>&1 ) && [ -x desktop/bin/karta ] && [ -x desktop/bin/agent-jk ] && desktop/bin/karta -h 2>&1 | grep -q -- '-daemon' && [ -z "$(cd desktop && CGO_ENABLED=1 GOWORK=off go list -deps -tags gtk3 . | grep '^zbot/' | grep -vE '^zbot/(desktop|daemon/apiclient)(/|$)')" ] && \
 ( task test:desktop >/tmp/test_desktop.log 2>&1 ) && grep -q 'desktop conformance: ok' /tmp/test_desktop.log && \
 ( task lint:desktop >/dev/null 2>&1 ) && ( task hygiene >/dev/null 2>&1 ) && ( printf 'package sidecar\nimport _ "zbot/shard/memory/textutil"\n' > desktop/sidecar/plant.go; task gates 2>&1 | grep -q 'rule 6\.5'; rm -f desktop/sidecar/plant.go ) && ( task gates >/dev/null 2>&1 ) && [ ! -e desktop/sidecar/plant.go ] && \
-grep -q 'build:desktop' README.md AGENTS.md docs/development/go-rules.md Taskfile.yml && openspec validate 11-desktop-app 2>&1 | grep -q 'is valid' && openspec validate --all 2>&1 | grep -q ' 0 failed' && \
+grep -q 'build:desktop' README.md && grep -q 'build:desktop' AGENTS.md && grep -q 'build:desktop' docs/development/go-rules.md && grep -q 'build:desktop' Taskfile.yml && openspec validate 11-desktop-app 2>&1 | grep -q 'is valid' && openspec validate --all 2>&1 | grep -q ' 0 failed' && \
 ( task verify >/dev/null 2>&1 ) && echo "ALL ACS MET"
 ```
 
@@ -89,3 +91,9 @@ A window titled Karta opens, shows "Starting Karta" for a moment, then the
 product's UI, logged into the same `~/.zbot` the browser tab used. Closing
 the window ends the `agent-jk` process (`pgrep -f agent-jk` finds nothing
 afterwards).
+
+## Amendments (2026-12-06, during 4.3 — from running the ACs)
+
+- **AC1** — go-rules writes rule 6's sub-rules inline (`**6.4** (06)`, `**6.3** (08)`); 6.5 follows the document's form, so the clause matches `**6.5**` rather than a line starting `6.5`.
+- **AC4** — its `task lint:desktop` found the task still passing `-tags` to golangci-lint (v2 wants `--build-tags`); fixed in the Taskfile. The plant half behaved as written: rule 6.5 failed by name on the planted shard import (as a `go list` failure the gate reports rather than swallows), and the gate was green again once the plant was removed.
+- **AC5** — `grep -q pat f1 f2 f3` passes when ANY file matches; the clause is now one grep per file. Running it also found go-rules' 6.5 did not name `build:desktop` — it does.

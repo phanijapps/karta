@@ -180,7 +180,7 @@ tasks:
   lint:desktop:
     desc: golangci-lint over the window (module zbot/desktop) with the repo's config and the production tag, so the GUI file is checked too (standalone, GOWORK=off)
     cmds:
-      - cd desktop && {{.CGO}} GOWORK=off golangci-lint run --config ../golangci.yml -tags {{.DESKTOP_TAGS}} ./...
+      - cd desktop && {{.CGO}} GOWORK=off golangci-lint run --config ../golangci.yml --build-tags {{.DESKTOP_TAGS}} ./...
 
   hygiene:
     desc: "Bloat, dead code and tech debt (go-rules rule 7) — a ratchet: numbers may only go down"
