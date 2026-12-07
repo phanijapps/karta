@@ -4,19 +4,7 @@
 
 ### Requirement: Catalog holds per-provider model lists in memory
 
-The daemon SHALL maintain a catalog of model lists keyed by provider, each
-with the timestamp of its last successful refresh. Each entry SHALL carry
-the model's context window when it is known — discovered from the
-provider at refresh (Ollama `/api/show`, the `<family>.context_length`
-value) — and absent otherwise; an absent window never fails the refresh.
-Each entry SHALL also carry the metadata resolved for it from the
-model-metadata snapshot (context and output limits, tool-call support,
-reasoning support) with the scope of the match: a provider-bound match
-carries all of it, a cross-provider match carries only the conservative
-limits. The catalog (entries with their windows and metadata) SHALL
-persist under `~/.zbot/` and restore on restart without dialing any
-provider. Catalog reads SHALL be instant snapshot reads that never dial a
-provider.
+The daemon SHALL maintain a catalog of model lists keyed by configured provider, each with the timestamp of its last successful refresh. Each entry SHALL carry the model's context window when it is known — discovered from the provider at refresh (Ollama `/api/show`, the `<family>.context_length` value) — and absent otherwise; an absent window never fails the refresh. The snapshot metadata resolved for an entry (catalog context, output limit, tool-call support, reasoning support, accepted effort levels) and its scope SHALL be derived from the active snapshot at every read — bound matches carry all of it, cross-vendor matches only the conservative limits — and SHALL NOT be persisted. The catalog entries (with their provider-reported windows) SHALL persist under `~/.zbot/` and restore on restart without dialing any provider. Catalog reads SHALL be instant snapshot reads that never dial a provider, and every read path SHALL return the same derived metadata.
 
 #### Scenario: Fresh daemon has an empty catalog
 - **WHEN** the daemon starts with no persisted catalog
@@ -34,13 +22,17 @@ provider.
 - **WHEN** a provider without Ollama's native API is refreshed
 - **THEN** its entries carry no discovered context window and the refresh succeeds
 
-#### Scenario: A cloud model carries snapshot metadata
-- **WHEN** a provider bound to a snapshot provider is refreshed
-- **THEN** each listed model the snapshot knows carries its output limit, tool-call support and reasoning support with scope provider, and a model the snapshot does not know carries none of them
+#### Scenario: A bound model carries snapshot metadata
+- **WHEN** a configured provider bound to a catalog vendor is refreshed
+- **THEN** each listed model the snapshot knows carries, on every read, its output limit, tool-call support, reasoning support and accepted effort levels with scope bound, and a model the snapshot does not know carries none of them
+
+#### Scenario: A refreshed snapshot needs no provider refresh
+- **WHEN** the active snapshot changes after entries were catalogued
+- **THEN** those entries resolve the new metadata on their next read with no provider traffic
 
 #### Scenario: Windows survive a restart
 - **WHEN** the daemon restarts after a refresh that discovered windows
-- **THEN** the restored entries carry the same windows and metadata with no provider traffic
+- **THEN** the restored entries carry the same windows and resolve the same metadata with no provider traffic
 
 ### Requirement: Refresh is manual and explicit
 
@@ -64,7 +56,7 @@ The catalog SHALL be populated only by explicit refreshes: a client-invoked refr
 
 ### Requirement: Cross-provider catalog listing
 
-`GET /api/models` SHALL return every catalogued model as a flat list of provider name plus model id, together with each provider's last refresh timestamp, each entry's discovered context window when known, the effective context window with its source (`ollama`, `file`, `catalog`, `table`, `catalog-min` or `fallback`), its output limit, tool-call support and reasoning support when known, and the active model-metadata snapshot's provenance (source, fetch time, counts, and whether it is the bundled or a refreshed one), so clients can group, namespace, display freshness and label a conservative window without extra calls.
+`GET /api/models` SHALL return every catalogued model as a flat list of configured provider name plus model id, together with each provider's last refresh timestamp, each entry's discovered context window when known, the effective context window with its source (`ollama`, `file`, `catalog`, `table`, `catalog-min` or `fallback`), its output limit, tool-call support, reasoning support and accepted effort levels when a bound match declared them, the metadata scope, and the active model-metadata snapshot's status (source, fetch time, last check time, counts, origin), so clients can group, namespace, display freshness and label a conservative window without extra calls. The per-provider model list a connection test or refresh returns SHALL carry the same effective window, source, output limit and scope for each model.
 
 #### Scenario: List models across providers
 - **WHEN** two providers have been refreshed
@@ -79,9 +71,13 @@ The catalog SHALL be populated only by explicit refreshes: a client-invoked refr
 - **THEN** the listing carries it as `context_window`; entries without one omit the field
 
 #### Scenario: The source rides the effective window
-- **WHEN** an entry's effective window came from a provider-bound snapshot match, or from a cross-provider one
-- **THEN** the listing names its source `catalog` or `catalog-min` respectively, with the output limit, tool-call support and reasoning support when the scope is provider
+- **WHEN** an entry's effective window came from a bound snapshot match, or from a cross-vendor one
+- **THEN** the listing names its source `catalog` or `catalog-min` respectively, with the metadata scope to match
 
-#### Scenario: Snapshot provenance rides the listing
+#### Scenario: The per-provider list labels its models
+- **WHEN** the connection test lists a provider's models
+- **THEN** each model carries its effective window, source, output limit and scope, so a client labels it without a second call
+
+#### Scenario: Snapshot status rides the listing
 - **WHEN** the listing is read
-- **THEN** it reports the active snapshot's source, fetch time, counts and origin (bundled or refreshed)
+- **THEN** it reports the active snapshot's source, fetch time, last check time, counts and origin (bundled or refreshed)

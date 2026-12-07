@@ -2,7 +2,9 @@
 
 Exactly five, each a command. Each FAILED on `main` before implementation
 (recorded below); each must pass on the branch; the one-shot must print
-`ALL ACS MET`. No test dials a provider or fetches the snapshot.
+`ALL ACS MET`. No test dials a provider or fetches the snapshot. Every Go
+step greps its PASS lines: `go test` exits 0 on "no tests to run", so an
+exit code proves nothing.
 
 - [ ] **AC1 — The snapshot is pinned, trimmed, reproducible and
   measured.** The bundle and its provenance are committed; the digest,
@@ -11,54 +13,69 @@ Exactly five, each a command. Each FAILED on `main` before implementation
 ```bash
 [ -f shards/engine/modelsdev/bundle/models.dev.json.gz ] && [ -f shards/engine/modelsdev/bundle/meta.json ] \
 && ( cd shards/engine && CGO_ENABLED=1 GOWORK=off go test -count=1 -v -run 'TestBundleDigestMatchesMeta|TestBundleIsReproducible|TestIndexAnswersTheMeasuredFacts|TestSnapshotBoundary' ./modelsdev/ >/tmp/ac16-1.log 2>&1 ) \
-&& grep -q '^--- PASS: TestBundleDigestMatchesMeta' /tmp/ac16-1.log && grep -q '^--- PASS: TestBundleIsReproducible' /tmp/ac16-1.log \
-&& grep -q '^--- PASS: TestIndexAnswersTheMeasuredFacts' /tmp/ac16-1.log && grep -q '^--- PASS: TestSnapshotBoundary' /tmp/ac16-1.log && echo "AC1 MET"
+&& ( for t in TestBundleDigestMatchesMeta TestBundleIsReproducible TestIndexAnswersTheMeasuredFacts TestSnapshotBoundary; do grep -q "^--- PASS: $t" /tmp/ac16-1.log || exit 1; done ) && echo "AC1 MET"
 ```
 
-- [ ] **AC2 — Identity is provider-qualified.** Binding by endpoint,
-  host order, explicit id, never a local host; a cross match never claims
-  provider scope.
+- [ ] **AC2 — Identity is the configured provider's binding.** Exact
+  URL, host order, explicit id, never a local host, the api-less vendor
+  table pinned; a cross match never claims bound scope and never
+  undercuts the run floor.
 
 ```bash
-( cd shards/engine && CGO_ENABLED=1 GOWORK=off go test -count=1 -v -run 'TestBindIsProviderQualified|TestLookupNeverPromotesCrossToProviderScope' ./modelsdev/ >/tmp/ac16-2.log 2>&1 ) \
-&& grep -q '^--- PASS: TestBindIsProviderQualified' /tmp/ac16-2.log && grep -q '^--- PASS: TestLookupNeverPromotesCrossToProviderScope' /tmp/ac16-2.log && echo "AC2 MET"
+( cd shards/engine && CGO_ENABLED=1 GOWORK=off go test -count=1 -v -run 'TestBindIsProviderQualified|TestHostTableCoversEveryApilessVendor|TestLookupNeverPromotesCrossToBound|TestCrossMinimumBelowTheFloorIsUnknown' ./modelsdev/ >/tmp/ac16-2.log 2>&1 ) \
+&& ( for t in TestBindIsProviderQualified TestHostTableCoversEveryApilessVendor TestLookupNeverPromotesCrossToBound TestCrossMinimumBelowTheFloorIsUnknown; do grep -q "^--- PASS: $t" /tmp/ac16-2.log || exit 1; done ) && echo "AC2 MET"
 ```
 
-- [ ] **AC3 — One chain, two named steps, an honest residual table.**
-  The order holds step by step; the table keeps only ids the catalog
-  lacks; enrichment never overrides the provider; tools known for a bound
-  cloud model, tier never from the snapshot.
+- [ ] **AC3 — One chain, facts carried and not routed on, effort and
+  max output from data.** The order holds step by step; the residual
+  table keeps only ids the catalog lacks and the removed rows still
+  resolve; enrichment never touches a routing input; a non-Ollama model
+  is still refused; the hand-coded effort rule is gone.
 
 ```bash
-( cd shards/engine && CGO_ENABLED=1 GOWORK=off go test -count=1 -v -run 'TestResolveChainOrder|TestResidualTableStaysLocal|TestEnrichmentNeverOverridesTheProvider|TestTierNeverComesFromTheSnapshot|TestModelProposalAcceptsACloudModelWithBoundTools' ./providers/ ./modelrouting/ >/tmp/ac16-3.log 2>&1 ) \
-&& for t in TestResolveChainOrder TestResidualTableStaysLocal TestEnrichmentNeverOverridesTheProvider TestTierNeverComesFromTheSnapshot TestModelProposalAcceptsACloudModelWithBoundTools; do grep -q "^--- PASS: $t" /tmp/ac16-3.log || exit 1; done \
-&& [ "$(awk '/^var builtinLimits = \[\]limitEntry\{/{p=1} p{print} /^\}/{if(p) exit}' shards/engine/providers/limits.go | grep -oE '\{"[^"]+", [0-9]+, [0-9]+\}' | wc -l)" -le 8 ] \
+( cd shards/engine && CGO_ENABLED=1 GOWORK=off go test -count=1 -v -run 'TestResolveChainOrder|TestResidualTableStaysLocal|TestRemovedRowsStillResolve|TestEnrichmentCarriesFactsAndStampsNoFingerprint|TestTierNeverComesFromTheSnapshot' ./providers/ >/tmp/ac16-3a.log 2>&1 ) \
+&& ( cd shards/engine && CGO_ENABLED=1 GOWORK=off go test -count=1 -v -run 'TestANonOllamaModelIsStillRefusedUntilSelectionLands' ./modelrouting/ >/tmp/ac16-3b.log 2>&1 ) \
+&& ( cd shards/engine && CGO_ENABLED=1 GOWORK=off go test -count=1 -v -run 'TestEffortFollowsTheSnapshot|TestAnalystAsksForTheOutputLimit' ./intent/ >/tmp/ac16-3c.log 2>&1 ) \
+&& ( for t in TestResolveChainOrder TestResidualTableStaysLocal TestRemovedRowsStillResolve TestEnrichmentCarriesFactsAndStampsNoFingerprint TestTierNeverComesFromTheSnapshot; do grep -q "^--- PASS: $t" /tmp/ac16-3a.log || exit 1; done ) \
+&& grep -q '^--- PASS: TestANonOllamaModelIsStillRefusedUntilSelectionLands' /tmp/ac16-3b.log \
+&& ( for t in TestEffortFollowsTheSnapshot TestAnalystAsksForTheOutputLimit; do grep -q "^--- PASS: $t" /tmp/ac16-3c.log || exit 1; done ) \
+&& ! grep -q 'lowEffortReasoning' shards/engine/intent/analyzer.go \
 && ! awk '/^var builtinLimits = \[\]limitEntry\{/{p=1} p{print} /^\}/{if(p) exit}' shards/engine/providers/limits.go | grep -q '"glm-' && echo "AC3 MET"
 ```
 
-- [ ] **AC4 — The refresh is explicit, opt-in and offline-safe.** Zero
-  snapshot requests through boot, listing, a provider refresh and a run;
-  the endpoint fetches once per call and reports each outcome; the
-  contract carries the operation and sources.
+- [ ] **AC4 — The refresh is explicit, opt-in and offline-safe, and the
+  contract says so.** Zero snapshot requests through boot, listing, a
+  provider refresh and a run; the endpoint fetches once per call and
+  reports each outcome; a refreshed snapshot re-resolves catalogued
+  models with no provider traffic; the contract carries the operation,
+  the sources, and no inline copy of the old enum.
 
 ```bash
-( cd daemon && CGO_ENABLED=1 GOWORK=off go test -count=1 -v -run 'TestCatalogRefreshIsExplicitAndOfflineSafe' ./server/ >/tmp/ac16-4a.log 2>&1 && grep -q '^--- PASS: TestCatalogRefreshIsExplicitAndOfflineSafe' /tmp/ac16-4a.log ) \
-&& ( cd daemon && CGO_ENABLED=1 GOWORK=off go test -count=1 -v -run 'TestNoSnapshotRequestThroughBootListProviderRefreshAndRun' ./boot/ >/tmp/ac16-4b.log 2>&1 && grep -q '^--- PASS: TestNoSnapshotRequestThroughBootListProviderRefreshAndRun' /tmp/ac16-4b.log ) \
-&& grep -q 'catalog-min' contracts/openapi.yaml && grep -q '/api/models/catalog/refresh' contracts/openapi.yaml && echo "AC4 MET"
+( cd shards/engine && CGO_ENABLED=1 GOWORK=off go test -count=1 -v -run 'TestRefreshedSnapshotReResolvesCataloguedModelsWithoutProviderTraffic' ./providers/ >/tmp/ac16-4a.log 2>&1 ) \
+&& ( cd daemon && CGO_ENABLED=1 GOWORK=off go test -count=1 -v -run 'TestCatalogRefreshIsExplicitAndOfflineSafe|TestListModelsCarriesCatalogFacts' ./server/ >/tmp/ac16-4b.log 2>&1 ) \
+&& ( cd daemon && CGO_ENABLED=1 GOWORK=off go test -count=1 -v -run 'TestNoSnapshotRequestThroughBootListProviderRefreshAndRun|TestAgentEffortNotListedWarns|TestUnknownCatalogBindingWarnsAtBoot' ./boot/ >/tmp/ac16-4c.log 2>&1 ) \
+&& grep -q '^--- PASS: TestRefreshedSnapshotReResolvesCataloguedModelsWithoutProviderTraffic' /tmp/ac16-4a.log \
+&& ( for t in TestCatalogRefreshIsExplicitAndOfflineSafe TestListModelsCarriesCatalogFacts; do grep -q "^--- PASS: $t" /tmp/ac16-4b.log || exit 1; done ) \
+&& ( for t in TestNoSnapshotRequestThroughBootListProviderRefreshAndRun TestAgentEffortNotListedWarns TestUnknownCatalogBindingWarnsAtBoot; do grep -q "^--- PASS: $t" /tmp/ac16-4c.log || exit 1; done ) \
+&& grep -q 'catalog-min' contracts/openapi.yaml && grep -q '/api/models/catalog/refresh' contracts/openapi.yaml \
+&& [ "$(grep -c 'enum: \[ollama, table, fallback\]' contracts/openapi.yaml)" -eq 0 ] && echo "AC4 MET"
 ```
 
-- [ ] **AC5 — The record.** The constitution names its one exception;
-  the package docs say what changed; Settings shows provenance, refresh
-  on click only, and the two window labels; specs validate; `task verify`
-  is green as a contract change.
+- [ ] **AC5 — The record.** The constitution names its one exception
+  and the test that holds it; the package docs say what changed and no
+  doc says "32k"; Settings shows provenance, refresh on click only and
+  every label; specs validate; `task verify` is green as a contract
+  change (its log kept).
 
 ```bash
-grep -q 'models.dev' AGENTS.md && grep -q 'catalog refresh' AGENTS.md \
+grep -q 'models.dev' AGENTS.md && grep -q 'TestNoSnapshotRequestThroughBootListProviderRefreshAndRun' AGENTS.md \
 && grep -q 'models.dev' shards/engine/providers/AGENTS.md && [ -f shards/engine/modelsdev/AGENTS.md ] \
-&& ( cd agent-jk/ui && pnpm exec playwright test tests/model-metadata.spec.ts 2>&1 | grep -q ' passed' ) \
+&& grep -q 'modelsdev' shards/engine/AGENTS.md && ! grep -q '32k' shards/engine/intent/AGENTS.md \
+&& ( cd agent-jk/ui && CI=1 pnpm exec playwright test tests/model-metadata.spec.ts >/tmp/ac16-5.log 2>&1 ) \
+&& grep -qE '^\s+[0-9]+ passed' /tmp/ac16-5.log && ! grep -qE '^\s+[0-9]+ (failed|flaky)' /tmp/ac16-5.log \
 && ( export PATH="$HOME/go/bin:$PATH"; openspec validate 16-models-dev-catalog 2>&1 | grep -q 'is valid' ) \
 && ( export PATH="$HOME/go/bin:$PATH"; openspec validate --all 2>&1 | grep -q ' 0 failed' ) \
-&& ( CONTRACT_CHANGE=1 task verify >/dev/null 2>&1 ) && echo "AC5 MET"
+&& ( CONTRACT_CHANGE=1 task verify >/tmp/ac16-verify.log 2>&1 ) && echo "AC5 MET"
 ```
 
 One-shot (from the repo root):
@@ -66,44 +83,56 @@ One-shot (from the repo root):
 export CGO_ENABLED=1 GOWORK=off PATH="$HOME/go/bin:$PATH"
 [ -f shards/engine/modelsdev/bundle/models.dev.json.gz ] && [ -f shards/engine/modelsdev/bundle/meta.json ] \
 && ( cd shards/engine && go test -count=1 -v -run 'TestBundleDigestMatchesMeta|TestBundleIsReproducible|TestIndexAnswersTheMeasuredFacts|TestSnapshotBoundary' ./modelsdev/ >/tmp/ac16-1.log 2>&1 ) \
-&& grep -q '^--- PASS: TestBundleDigestMatchesMeta' /tmp/ac16-1.log && grep -q '^--- PASS: TestBundleIsReproducible' /tmp/ac16-1.log \
-&& grep -q '^--- PASS: TestIndexAnswersTheMeasuredFacts' /tmp/ac16-1.log && grep -q '^--- PASS: TestSnapshotBoundary' /tmp/ac16-1.log \
-&& ( cd shards/engine && go test -count=1 -v -run 'TestBindIsProviderQualified|TestLookupNeverPromotesCrossToProviderScope' ./modelsdev/ >/tmp/ac16-2.log 2>&1 ) \
-&& grep -q '^--- PASS: TestBindIsProviderQualified' /tmp/ac16-2.log && grep -q '^--- PASS: TestLookupNeverPromotesCrossToProviderScope' /tmp/ac16-2.log \
-&& ( cd shards/engine && go test -count=1 -v -run 'TestResolveChainOrder|TestResidualTableStaysLocal|TestEnrichmentNeverOverridesTheProvider|TestTierNeverComesFromTheSnapshot|TestModelProposalAcceptsACloudModelWithBoundTools' ./providers/ ./modelrouting/ >/tmp/ac16-3.log 2>&1 ) \
-&& for t in TestResolveChainOrder TestResidualTableStaysLocal TestEnrichmentNeverOverridesTheProvider TestTierNeverComesFromTheSnapshot TestModelProposalAcceptsACloudModelWithBoundTools; do grep -q "^--- PASS: $t" /tmp/ac16-3.log || exit 1; done \
-&& [ "$(awk '/^var builtinLimits = \[\]limitEntry\{/{p=1} p{print} /^\}/{if(p) exit}' shards/engine/providers/limits.go | grep -oE '\{"[^"]+", [0-9]+, [0-9]+\}' | wc -l)" -le 8 ] \
+&& ( for t in TestBundleDigestMatchesMeta TestBundleIsReproducible TestIndexAnswersTheMeasuredFacts TestSnapshotBoundary; do grep -q "^--- PASS: $t" /tmp/ac16-1.log || exit 1; done ) \
+&& ( cd shards/engine && go test -count=1 -v -run 'TestBindIsProviderQualified|TestHostTableCoversEveryApilessVendor|TestLookupNeverPromotesCrossToBound|TestCrossMinimumBelowTheFloorIsUnknown' ./modelsdev/ >/tmp/ac16-2.log 2>&1 ) \
+&& ( for t in TestBindIsProviderQualified TestHostTableCoversEveryApilessVendor TestLookupNeverPromotesCrossToBound TestCrossMinimumBelowTheFloorIsUnknown; do grep -q "^--- PASS: $t" /tmp/ac16-2.log || exit 1; done ) \
+&& ( cd shards/engine && go test -count=1 -v -run 'TestResolveChainOrder|TestResidualTableStaysLocal|TestRemovedRowsStillResolve|TestEnrichmentCarriesFactsAndStampsNoFingerprint|TestTierNeverComesFromTheSnapshot' ./providers/ >/tmp/ac16-3a.log 2>&1 ) \
+&& ( cd shards/engine && go test -count=1 -v -run 'TestANonOllamaModelIsStillRefusedUntilSelectionLands' ./modelrouting/ >/tmp/ac16-3b.log 2>&1 ) \
+&& ( cd shards/engine && go test -count=1 -v -run 'TestEffortFollowsTheSnapshot|TestAnalystAsksForTheOutputLimit' ./intent/ >/tmp/ac16-3c.log 2>&1 ) \
+&& ( for t in TestResolveChainOrder TestResidualTableStaysLocal TestRemovedRowsStillResolve TestEnrichmentCarriesFactsAndStampsNoFingerprint TestTierNeverComesFromTheSnapshot; do grep -q "^--- PASS: $t" /tmp/ac16-3a.log || exit 1; done ) \
+&& grep -q '^--- PASS: TestANonOllamaModelIsStillRefusedUntilSelectionLands' /tmp/ac16-3b.log \
+&& ( for t in TestEffortFollowsTheSnapshot TestAnalystAsksForTheOutputLimit; do grep -q "^--- PASS: $t" /tmp/ac16-3c.log || exit 1; done ) \
+&& ! grep -q 'lowEffortReasoning' shards/engine/intent/analyzer.go \
 && ! awk '/^var builtinLimits = \[\]limitEntry\{/{p=1} p{print} /^\}/{if(p) exit}' shards/engine/providers/limits.go | grep -q '"glm-' \
-&& ( cd daemon && go test -count=1 -v -run 'TestCatalogRefreshIsExplicitAndOfflineSafe' ./server/ >/tmp/ac16-4a.log 2>&1 && grep -q '^--- PASS: TestCatalogRefreshIsExplicitAndOfflineSafe' /tmp/ac16-4a.log ) \
-&& ( cd daemon && go test -count=1 -v -run 'TestNoSnapshotRequestThroughBootListProviderRefreshAndRun' ./boot/ >/tmp/ac16-4b.log 2>&1 && grep -q '^--- PASS: TestNoSnapshotRequestThroughBootListProviderRefreshAndRun' /tmp/ac16-4b.log ) \
+&& ( cd shards/engine && go test -count=1 -v -run 'TestRefreshedSnapshotReResolvesCataloguedModelsWithoutProviderTraffic' ./providers/ >/tmp/ac16-4a.log 2>&1 ) \
+&& ( cd daemon && go test -count=1 -v -run 'TestCatalogRefreshIsExplicitAndOfflineSafe|TestListModelsCarriesCatalogFacts' ./server/ >/tmp/ac16-4b.log 2>&1 ) \
+&& ( cd daemon && go test -count=1 -v -run 'TestNoSnapshotRequestThroughBootListProviderRefreshAndRun|TestAgentEffortNotListedWarns|TestUnknownCatalogBindingWarnsAtBoot' ./boot/ >/tmp/ac16-4c.log 2>&1 ) \
+&& grep -q '^--- PASS: TestRefreshedSnapshotReResolvesCataloguedModelsWithoutProviderTraffic' /tmp/ac16-4a.log \
+&& ( for t in TestCatalogRefreshIsExplicitAndOfflineSafe TestListModelsCarriesCatalogFacts; do grep -q "^--- PASS: $t" /tmp/ac16-4b.log || exit 1; done ) \
+&& ( for t in TestNoSnapshotRequestThroughBootListProviderRefreshAndRun TestAgentEffortNotListedWarns TestUnknownCatalogBindingWarnsAtBoot; do grep -q "^--- PASS: $t" /tmp/ac16-4c.log || exit 1; done ) \
 && grep -q 'catalog-min' contracts/openapi.yaml && grep -q '/api/models/catalog/refresh' contracts/openapi.yaml \
-&& grep -q 'models.dev' AGENTS.md && grep -q 'catalog refresh' AGENTS.md \
+&& [ "$(grep -c 'enum: \[ollama, table, fallback\]' contracts/openapi.yaml)" -eq 0 ] \
+&& grep -q 'models.dev' AGENTS.md && grep -q 'TestNoSnapshotRequestThroughBootListProviderRefreshAndRun' AGENTS.md \
 && grep -q 'models.dev' shards/engine/providers/AGENTS.md && [ -f shards/engine/modelsdev/AGENTS.md ] \
-&& ( cd agent-jk/ui && pnpm exec playwright test tests/model-metadata.spec.ts 2>&1 | grep -q ' passed' ) \
+&& grep -q 'modelsdev' shards/engine/AGENTS.md && ! grep -q '32k' shards/engine/intent/AGENTS.md \
+&& ( cd agent-jk/ui && CI=1 pnpm exec playwright test tests/model-metadata.spec.ts >/tmp/ac16-5.log 2>&1 ) \
+&& grep -qE '^\s+[0-9]+ passed' /tmp/ac16-5.log && ! grep -qE '^\s+[0-9]+ (failed|flaky)' /tmp/ac16-5.log \
 && openspec validate 16-models-dev-catalog 2>&1 | grep -q 'is valid' \
 && openspec validate --all 2>&1 | grep -q ' 0 failed' \
-&& ( CONTRACT_CHANGE=1 task verify >/dev/null 2>&1 ) && echo "ALL ACS MET"
+&& ( CONTRACT_CHANGE=1 task verify >/tmp/ac16-verify.log 2>&1 ) && echo "ALL ACS MET"
 ```
 
 ## Verified to FAIL (2026-12-07, `main` @ `b122d92`, before implementation)
 
-Each command above was run against `main`, exactly as written:
+Each command above was extracted from this file and run against `main`
+verbatim; every one exited 1:
 
-- **AC1** — exit 1 at the first test: no
-  `shards/engine/modelsdev/bundle/models.dev.json.gz`.
+- **AC1** — no `shards/engine/modelsdev/bundle/models.dev.json.gz`.
 - **AC2** — `go test ./modelsdev/` → `FAIL ./modelsdev [setup failed]`
   (no such package); no PASS lines.
-- **AC3** — `go test` exits 0 with `testing: warning: no tests to run`
-  for both packages, **0 PASS lines** (first missing:
-  `TestResolveChainOrder`), and the hand table holds **28** rows against
-  the required ≤ 8.
-- **AC4** — `go test -run TestCatalogRefreshIsExplicitAndOfflineSafe
-  ./server/` → 0 PASS lines; `contracts/openapi.yaml` mentions neither
-  `catalog-min` nor the refresh operation.
+- **AC3** — the three `go test` runs exit 0 with `testing: warning: no
+  tests to run`, **0 PASS lines** (first missing: `TestResolveChainOrder`);
+  `lowEffortReasoning` still has 3 references in `intent/analyzer.go`;
+  `builtinLimits` still holds **15** `glm-` rows.
+- **AC4** — 0 PASS lines in all three packages;
+  `contracts/openapi.yaml` mentions `catalog-min` 0 times, the refresh
+  operation 0 times, and still carries **3** inline copies of
+  `enum: [ollama, table, fallback]`.
 - **AC5** — dies at its first clause: `AGENTS.md` does not mention
-  `models.dev`; nor does `providers/AGENTS.md`; `modelsdev/AGENTS.md` and
-  `tests/model-metadata.spec.ts` are absent.
+  `models.dev`; `shards/engine/intent/AGENTS.md` still says "32k" (1
+  line); `shards/engine/modelsdev/AGENTS.md` is absent.
 
-Note for the reader: AC3 and AC4's Go commands exit 0 on `main` because
-`go test` reports `no tests to run` as success — which is why every AC
-greps for its PASS lines instead of trusting an exit code.
+(The first-draft commands of 2026-12-07 were also run and failed: AC1 at
+the missing bundle, AC2 at the missing package, AC3/AC4 at missing PASS
+lines with 28 hand rows, AC5 at the first `grep`. The review round
+rewrote the commands; the record above is for the current ones.)

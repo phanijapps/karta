@@ -5,165 +5,218 @@
 See proposal.md — Why. The pieces this change touches, as they are:
 
 - `shards/engine/providers` — `Model` (id + provider-reported window +
-  Ollama's tools/tier), `Catalog` (in-memory, persisted through
-  `model_catalog` rows in SQLite), `Limits` (the hand table + the
-  operator's `model_limits.yaml`), and **one** chain, `Resolve`:
-  file → ollama → table → fallback. `WindowSource` is a contract enum.
-- Consumers of the chain read only `Model` fields and `Resolve`:
-  the window budget (`daemon/boot/analyst.go`, `intent_handlers.go`),
-  the `/api/models` listing, and routing (`modelrouting/catalog_policy.go`
-  — tier and tools, bound to the provider's endpoint fingerprint).
-- `DiscoverWindows` is Ollama-only; `Model.ContextWindow` is therefore
-  only ever a provider-reported value (which is why the source is
-  `ollama`).
+  Ollama's tools/tier + `ProviderFingerprint`), `Catalog` (in-memory,
+  persisted through `model_catalog` rows in SQLite), `Limits` (the hand
+  table + the operator's `model_limits.yaml`), and **one** chain,
+  `Resolve`: file → ollama → table → fallback. `WindowSource` is a
+  contract enum.
+- Consumers read only `Model` fields and `Resolve`: the engine's input
+  budget (`modelrouting.ModelInputBudget` → `eino` — over-budget
+  preflight, compaction target at 70 % of the budget), the intent
+  analyst's window and `max_tokens`, `/api/models`, and routing
+  (`modelrouting` — tier, tools, candidates — every surface gated on a
+  non-empty endpoint fingerprint).
+- `ProviderFingerprint` is stamped in exactly one production place —
+  the Ollama branch of `DiscoverWindows` (`ollama.go:59`). Every
+  non-Ollama entry therefore has `""` and is excluded from every routing
+  surface (`boundModel`, `IntentModelCatalog`, the evidence reviewer,
+  `fallback.go`, `preference.go`, `restricted.go`) before tools are
+  consulted. The analyst's candidate packet holds 32 model slots
+  (`PacketCapModels`), ordered by tier then `provider/id` as a string.
+- `DiscoverWindows` is Ollama-only; `Model.ContextWindow` is only ever a
+  provider-reported value (which is why the source is `ollama`).
+- Reasoning effort: the operator's setting (`intent-analysis.json`) or
+  an agent's `reasoning_effort` (enum `low|medium|high|none`) goes to
+  `reasoning_effort` verbatim; the analyst's default comes from
+  `lowEffortReasoning` — `provider == "zai" && model starts with
+  "glm-5.3"`.
 - The constitution (root `AGENTS.md` rule 1): all state under `~/.zbot`,
-  no data leaving the device. SQLite is conversations only.
-- Measured shape of the upstream document: 6.79 MB, 328 providers, 9,915
-  models; 303 of 328 providers declare an `api` root; `etag` but no
-  `last-modified`.
+  no data leaving the device; SQLite is conversations only; derived
+  caches live under `<home>/data/cache/` (config-plane).
+- Upstream document, measured: 6.79 MB, 328 vendors, 9,915 models; 303
+  of 328 vendors declare an `api` root; `etag`, no `last-modified`.
+
+## Vocabulary (used without qualification below)
+
+- **Catalog vendor** — one entry of models.dev: a service's whole
+  offering. A dictionary; never listed, never offered.
+- **Configured provider** — Karta's provider record (name, type,
+  `base_url`, credential, locality, optional `catalog:`).
+- **Endpoint listing** — what `GET {base_url}/models` returns for a
+  credential.
+- **Binding** — the ordered catalog vendors a configured provider
+  qualifies against.
+- **Scope** — how a model's metadata was found: `bound` (inside the
+  configured provider's binding), `cross` (any vendor, conservative),
+  `unknown`.
 
 ## Goals / Non-Goals
 
 **Goals:**
 - One snapshot answers "what is this model" offline, with provenance a
   person can read; every number in the UI names its source.
-- A discovered model's metadata is right for *that provider's* endpoint;
-  when it cannot be, it is conservative and says so.
+- A discovered model's metadata is right for *that configured
+  provider's* endpoint; when it cannot be, it is conservative, labelled,
+  and can never fail a run that works today.
 - Replacing the snapshot changes what already-catalogued models resolve
   to, with **no provider traffic**.
+- The two hand-frozen facts that were web-searched — the effort a model
+  accepts and its max output — become data.
 - The one outbound request is a deliberate, visible, refusable action.
 
 **Non-Goals:**
 - Listing or pricing models the operator has not discovered.
 - Deciding locality from the catalog.
-- Applying the output limit to the reserve (carried and shown only).
+- Changing who is eligible for routing: tools stay a carried fact; no
+  fingerprint is stamped. Eligibility is the **per-provider model
+  selection** change (it puts the operator's chosen models ahead of 400
+  alphabetical ids).
+- Applying the output limit to the engine's reserve (a different
+  quantity — see D8).
 - Refreshing on any schedule; a remote for anything but the catalog.
-- Vendor-prefix or family fuzzy matching beyond the two exact forms
-  below.
+- Vendor-prefix or family fuzzy matching beyond the two exact forms.
 
 ## Decisions
 
-### D1. models.dev replaces the static table — not live discovery
+### D1. models.dev replaces the hand-frozen facts — not live discovery
 
 `/models` stays the authority for availability; Ollama's `/api/show`
 stays the authority for a local model's window. models.dev replaces the
-20 hand rows it covers by exact id and adds output limit, tools and
-reasoning.
+20 hand rows it covers by exact id, the effort rule keyed on a provider
+*name*, and the analyst's wrong `max_tokens` quantity.
 
 *Why:* measured — models.dev lists 21 z.ai models where the operator's
 credential discovers 12, and 363 OpenRouter models against 427
-discovered; `ollama` is not a models.dev provider and local models carry
-Ollama tags (`qwen3-vl:30b`, `hf.co/…/GGUF:IQ4_XS`). A catalog cannot
-know a credential's plan.
+discovered; `ollama` is not a catalog vendor and local models carry
+Ollama tags. A catalog cannot know a credential's plan.
 *Alternative rejected:* dropping `/models` and listing the catalog —
 would offer models the plan cannot use and nothing for local runtimes.
 
-### D2. Two forms of one snapshot: a pinned bundle in the binary, an optional refreshed file
+### D2. Two forms of one snapshot: a pinned bundle in the binary, an optional refreshed cache
 
 - **Bundled:** `shards/engine/modelsdev/bundle/models.dev.json.gz` +
-   `bundle/meta.json`, embedded with `go:embed`. Generated by
+  `bundle/meta.json`, embedded with `go:embed`. Generated by
   `shards/engine/modelsdev/cmd/bundle` (Go, stdlib) from a recorded
-  upstream `api.json`: validate → trim to the used fields → canonical
-  JSON (sorted keys, no whitespace) → gzip with zeroed name/mtime →
-  byte-identical for the same input. `meta.json` records source URL,
-  upstream fetch time, raw SHA-256, bundle SHA-256, counts, generator
-  version. Pinned the way `third_party/` is pinned; followed by tests the
-  way the ORT pin is (digest test, reproducibility test against a
-  committed small golden input, measured-facts test).
-- **Refreshed:** `~/.zbot/config/providers/model_catalog.json` — the
-  same trimmed document plus provenance (`source`, `fetched_at`,
-  `etag`, `sha256`, counts). Reserved stem in the providers directory,
-  like `model_limits`; never loaded as a provider.
+  upstream `api.json`: validate → trim → canonical JSON (sorted keys, no
+  whitespace) → gzip with zeroed name/mtime → byte-identical for the
+  same input. `meta.json` records source URL, upstream fetch time, raw
+  SHA-256, bundle SHA-256, counts, generator version. Pinned like
+  `third_party/`; followed by tests like the ORT pin.
+- **Refreshed:** `~/.zbot/data/cache/model_catalog.json` — a derived
+  cache, so under `data/cache` with the embedding and tokenizer caches
+  (config-plane "Derived caches live under the home"), **not** in the
+  fsnotify-watched providers directory. Same trimmed document plus
+  provenance: `source`, `fetched_at`, `last_checked_at`, `etag`,
+  `sha256`, counts. Written 0600 through `CreateTemp` + rename in the
+  same directory.
 - **Active = whichever was fetched later**, the bundled snapshot's
-  recorded fetch time or the file's; a refresh never downgrades a newer
-  binary. No file → bundled.
+  recorded fetch time or the cache's. No file → bundled.
 
-*Why:* 6.79 MB raw → 3.20 MB trimmed → **303 KB gzipped**; the raw
-document's descriptions and per-provider SDK fields are never read.
-*Alternatives rejected:* embedding raw (6.8 MB per binary, unused);
-fetch-only (offline and consent); SQLite (conversations only, by rule).
+*Why:* 6.79 MB raw → 3.20 MB trimmed → **303 KB gzipped**.
+*Alternatives rejected:* embedding raw; fetch-only (offline, consent);
+SQLite (conversations only); `config/providers/` (configuration it is
+not, and every write would fire a provider reload).
 
 ### D3. A stdlib-only package beside `providers`, imported in one direction
 
-`shards/engine/modelsdev`: the document types, decode/validate, the
-index, bind and lookup, the snapshot file, and the fetcher. It imports
-nothing from `providers` (which carries yaml, fsnotify and keyring);
-`providers` imports it. `shards/engine/config` imports it only for the
-provider binding check.
+`shards/engine/modelsdev`, split so every file stays under the 500-LOC
+budget: `decode.go` (types, decode, validate, trim), `index.go` (the
+index and lookup), `bind.go` (binding), `snapshot.go` (bundle, cache
+file, activation), `fetch.go` (the request), `cmd/bundle/main.go` (the
+generator — file in, file out; it takes no `context`, so rule 2.2 needs
+no allowlist entry). `providers` and `shards/engine/config` import it;
+it imports nothing of the tree. Its package-AGENTS.md states that
+`TestSnapshotBoundary` (`go list -deps`, not `-test`: Go stdlib only) is
+the *only* enforcement of that purity — a design choice, not a gate.
 
-*Why:* pure data and pure rules test with zero fakes; the boundary the
-package gates measure stays intact.
 *Alternative rejected:* folding it into `providers` (couples data rules
-to credential and watcher code; tests drag third-party deps).
+to credential and watcher code).
 
-### D4. Identity: bind the provider, then look the id up in a fixed ladder
+### D4. A configured provider binds to catalog vendors; a model is looked up in a fixed ladder
 
-**Bind** (ordered list of snapshot provider ids):
-1. explicit `catalog:` on the provider, when the snapshot holds it;
-2. providers whose `api` root equals the provider's base URL exactly
-   (`https://api.z.ai/api/coding/paas/v4` → `zai-coding-plan`);
-3. providers whose `api` host equals the base URL's host
-   (`api.z.ai` → `zai`, `zai-coding-plan`), the exact-URL one first;
-4. a small built-in host table for the 25 providers that declare no
-   `api` (`api.openai.com` → `openai`, `api.anthropic.com` →
-   `anthropic`, …);
+**Bind** (ordered list of catalog vendor ids):
+1. explicit `catalog:` on the configured provider, when the snapshot
+   holds it (an unknown id is a warning, never a load error — data must
+   not decide whether configuration is valid);
+2. vendors whose `api` root equals the provider's base URL after
+   normalization (scheme, host, port, trailing slash) —
+   `https://api.z.ai/api/coding/paas/v4` → `zai-coding-plan`;
+3. vendors whose `api` host equals the base URL's host (`api.z.ai` →
+   `zai`, `zai-coding-plan`), the exact-URL one first;
+4. a small built-in host table for the 25 vendors that declare no `api`
+   (`api.openai.com` → `openai`, `api.anthropic.com` → `anthropic`, …),
+   tested against the pinned snapshot so a re-pin that adds an api-less
+   vendor fails until the table or the facts are updated;
 5. otherwise **unbound**.
 
-A loopback or private-network host never binds by address — measured:
-`localhost` matches a catalog provider (`privatemode-ai`). An unknown
-`catalog:` id is a warning, never a load error (D4's data must not
-decide whether configuration is valid).
+A loopback or private-network host never binds by address — measured: a
+catalog vendor literally declares `localhost`.
 
-**Lookup** `(bound, id)`:
-1. in each bound provider, in order: exact `id`, then `id` with one
+**Lookup** `(binding, id)`:
+1. in each bound vendor, in order: exact `id`, then `id` with one
    trailing `:tag` removed (`openai/gpt-6.2-astra:batch` →
-   `openai/gpt-6.2-astra`) → **scope provider**, full metadata;
-2. across all providers: exact `id`; `vendor/id` with the prefix removed
-   in either direction (`z-ai/glm-5.3` ↔ `glm-5.3`); the same with one
+   `openai/gpt-6.2-astra`) → **scope bound**, full metadata;
+2. across all vendors: exact `id`; `vendor/id` with the prefix removed in
+   either direction (`z-ai/glm-5.3` ↔ `glm-5.3`); the same with one
    `:tag` removed → **scope cross**: the *smallest* context and output
-   among the matches, modalities intersected, tools **unknown**;
+   among the matches, tools **unknown** — and if that smallest context is
+   below `MinInputTokens + DefaultReserveTokens` (72,000) the match is
+   **unknown** instead: a cross minimum must never turn a model that
+   resolves to 128,000 today into a run that fails at dispatch
+   (`budget.go` refuses a window that cannot fit the reserve);
 3. otherwise **unknown**.
 
-*Why the smallest:* across 132 providers publishing `glm-5.3` the
-contexts run 131,072…1,049,000; too small costs capacity, too large
-overflows a context. Freehand's bare-name rule flattens to the smallest
-globally — 131k for the operator's z.ai model, 8× under its 1,000,000;
-the binding step is what keeps that from happening here. The tag rule
-lifts OpenRouter coverage from 344 to 409 of 427 discovered models.
-*Alternatives rejected:* family/base-name matching (families span sizes;
-unexplainable); a mode or median over raw values (1,000,000 / 1,048,576 /
-1,049,000 split the vote); learning from responses (no evidence to learn
-from until it is too late).
+*Why the smallest:* across 132 vendors publishing `glm-5.3` the contexts
+run 131,072…1,049,000; too small costs capacity, too large overflows a
+context. Freehand's bare-name rule gives 131k for the operator's z.ai
+model — 8× under; the binding step is what keeps that from happening
+here. The tag rule lifts OpenRouter's *listing* coverage from 344 to 409
+of 427 (a caveat about what a listing exposes, not a goal — the
+operator's used models are 2 of 2 covered either way).
+*Alternatives rejected:* family matching (unexplainable); a mode or
+median over raw values (1,000,000 / 1,048,576 / 1,049,000 split the
+vote); learning from responses (too late).
 
-### D5. Metadata is derived at read time through one enrichment hook — never stored on the entry
+### D5. Metadata is derived at read time through one enrichment hook — never stored, and never routed on
 
-`Catalog` gains one optional hook, `Enrich(provider, Model) Model`, set
-by the root from the store (active snapshot + the provider's binding).
-Every read path — `Snapshot`, `Lookup`, `ModelOrID` — returns the
-enriched model, so the listing, the chain and routing all see the same
-answer with no call-site changes. Enrichment **fills only what the
-provider did not report** and writes to new fields, never to
-`ContextWindow` (that name means provider-reported):
+`Catalog` gains one optional hook, `Enrich(provider string, m Model) Model`,
+set by the root from the store (active snapshot + the configured
+provider's binding). It is applied inside `snapshotLocked`, so every
+`Snapshot`/`WithSnapshot` reader (`models_handlers`, `IntentModelCatalog`,
+the evidence reviewer, `session_eviction.go`, `restricted.go`,
+`fallback.go`) and `Lookup`/`ModelOrID` see the same answer. `Get`,
+`OnSet`, `LoadEntry` and the SQLite rows stay raw. Lock contract: the
+hook may call `Store.Lookup` (atomic) and nothing that takes the
+registry's or the catalog's mutex (it already runs under `c.mu`, and
+`WithSnapshot` is reached with the registry and store locks held).
+
+Enrichment writes **only to new fields** and **never to a routing input**:
 
 ```
-Model.CatalogContext  int     // scope provider: the declared context
-Model.CatalogOutput   int     // scope provider or cross: the (smallest) output
-Model.CatalogContextMin int   // scope cross: the smallest context
-Model.CatalogScope    string  // "", "provider", "cross"
-ToolsKnown/SupportsTools      // set only when scope == provider and not already known
+Model.CatalogScope        string    // "", "bound", "cross"
+Model.CatalogContext      int       // bound: the declared context
+Model.CatalogOutput       int       // bound or cross: the (smallest) output
+Model.CatalogContextMin   int       // cross: the smallest context
+Model.CatalogTools        *bool     // bound: tool_call
+Model.CatalogReasoning    *bool     // bound: reasoning
+Model.CatalogEffortLevels []string  // bound: accepted effort levels
 ```
 
-Persistence is untouched: rows stay what discovery wrote; `OnSet` stores
-raw entries. A refreshed snapshot applies to every catalogued model at
-once, with **no provider traffic**, and a provider whose base URL changed
-re-binds on its next read instead of carrying stale metadata.
+`ContextWindow` (provider-reported), `ToolsKnown`/`SupportsTools`,
+`Tier` and `ProviderFingerprint` are untouched — see D7.
 
-*Why:* the catalog's manual-refresh rule forbids re-dialing providers to
-pick up metadata; storing derived data would also need a migration and
-a fingerprint rule of its own.
-*Alternative rejected:* resolving inside `DiscoverWindows` and storing
-(metadata frozen at refresh; a new snapshot helps nothing until every
-provider is re-refreshed).
+`CatalogModel` (the snapshot's flat shape) carries the same fields, so
+the call sites that *do* change are three and are named: `models_handlers.go`
+resolves from the enriched entry (today it rebuilds a bare
+`Model{ID, ContextWindow}`), `IntentModelCatalog` prints the resolved
+window (today `context=%d` of the provider-reported value — `0` for
+every non-Ollama model), and the listing maps the new fields.
+
+*Why derive:* the catalog's manual-refresh rule forbids re-dialing
+providers to pick up metadata; a refreshed snapshot then applies to
+every catalogued model at once; a provider whose base URL changed
+re-binds on its next read. No migration.
+*Alternative rejected:* resolving inside `DiscoverWindows` and storing.
 
 ### D6. The chain gains two named steps; the table shrinks to what the catalog lacks
 
@@ -171,111 +224,179 @@ provider is re-refreshed).
 file → ollama → catalog → table → catalog-min → fallback
 ```
 
-`catalog` needs scope provider; `table` is the residual built-in table
-(8 rows: `qwen3.5:397b`, `gpt-oss`, `llama3.1`, `llama3.2`, `qwen3:32b`,
+`catalog` needs scope bound; `table` is the residual built-in table (8
+rows: `qwen3.5:397b`, `gpt-oss`, `llama3.1`, `llama3.2`, `qwen3:32b`,
 `bge-large`, `mxbai-embed-large`, `snowflake-arctic-embed`), kept
-**ahead of** `catalog-min` because a cited row for an exact id outranks
-a cross-provider minimum; `catalog-min` needs scope cross. A guard test
-fails if a residual row names an id the snapshot has (by exact id or
-vendor-prefixed). `WindowSource` gains `catalog` and `catalog-min`.
+**ahead of** `catalog-min` (a cited row for an exact id outranks a
+cross-vendor minimum); `catalog-min` needs scope cross. Two guards:
+`TestResidualTableStaysLocal` (no residual id exists in the snapshot;
+`1 ≤ rows ≤ 8` asserted in code, not by grepping the source) and
+`TestRemovedRowsStillResolve` (for every fixture id a removed prefix
+covered — the operator's discovered ids, recorded — the model still
+resolves through the provider's report, a bound match or a cross match,
+never to `unknown`). Measured on the operator's machine: Ollama reports
+`glm-5.3:cloud` at 1,048,576 and `qwen3:32b` at 40,960 itself, so the
+removed rows are not what those models rely on.
 
-*Why this order:* each step is either more specific than the next or
-measured from the running model itself; the residual rows exist for
-local families served by runtimes that report only ids.
-*Alternative rejected:* deleting the residual table (local families fall
-to 128k — wrong for embedding models by 250×).
+### D7. Facts are carried, not routed on — eligibility waits for the selection
 
-### D7. Tools become known for cloud models; locality never does
+Making a non-Ollama model *eligible* needs more than known tools:
+`boundModel` refuses an empty fingerprint first, and the analyst's packet
+holds 32 model slots ordered by tier then `provider/id` — with 427
+OpenRouter ids eligible, `openrouter/…` sorts ahead of `zai/…` and the
+operator's own models leave the menu. So 16 sets none of the routing
+inputs (D5) and changes no candidate list. Two tests pin that:
+`TestEnrichmentCarriesFactsAndStampsNoFingerprint` and
+`TestANonOllamaModelIsStillRefusedUntilSelectionLands` (refused with
+"not in provider catalog" — the error the code actually returns).
+Locality is never written from the catalog (`open_weights` is not
+locality) — `TestTierNeverComesFromTheSnapshot`.
 
-Provider-bound matches set `ToolsKnown`/`SupportsTools` from
-`tool_call` when the provider reported nothing — which is every
-non-Ollama model today, all of them refused by `ModelProposalValidator`.
-`Tier` is never written from the snapshot (`open_weights` is not
-locality); routing's fingerprint binding is untouched.
+*Alternative rejected:* stamping the current endpoint fingerprint on
+enriched entries and letting 400+ ids into a 32-slot menu.
 
-### D8. The output limit is carried, shown, and not yet applied
+### D8. The output limit is applied where a max output is asked for — by the analyst only
 
-`output_limit` rides the listing and the Settings labels. The input
-budget keeps `reserve = file value, else DefaultReserveTokens (64,000)`.
-Applying the snapshot's output limit (131,072 for the GLM-5 family)
-would shrink every input budget by 67k tokens with no observed failure
-to justify it. A follow-up measures whether runs ever exceed the
-published output limit.
+The engine's input reserve is a different quantity: it keeps
+`reserve = file value, else DefaultReserveTokens (64,000)`, because
+no run has been observed to exceed a published output limit. The one
+place that asks a provider for a maximum output is the intent analyst,
+and it asks for the wrong quantity today — see D14.
 
-### D9. One endpoint, additive contract
+### D9. The contract: additive, and three inline enums repaired
 
-- `POST /api/models/catalog/refresh` → 200 with the active snapshot's
-  status (`source`, `fetched_at`, `sha256`, `providers`, `models`,
-  `origin: bundled | refreshed`, `etag`, and a `note` when the fetched
-  document was older or not modified); 404 when no URL is configured;
-  502 typed — `catalog_unreachable`, `catalog_invalid` (not JSON, no
-  provider map, id-less model, limit out of range, over 32 MiB).
-- `GET /api/models`: `ModelEntry` gains `output_limit?`, `tools?`
-  (`supported` | `unsupported`, omitted when unknown), `reasoning?`,
-  `metadata_scope?` (`provider` | `cross`); `window_source` gains the two
-  values; `ModelCatalog` gains `catalog` (the same status object).
+- `WindowSource` gains `catalog`, `catalog-min`; the three inline
+  `enum: [ollama, table, fallback]` copies in the `IntentAnalysis*`
+  schemas — which lack `file`, a value the handler already emits — become
+  `$ref: WindowSource`.
+- `ModelEntry` (`GET /api/models`) gains `output_limit?`, `tools?`
+  (`supported` | `unsupported`), `reasoning?`, `accepted_efforts?`,
+  `metadata_scope?` (`bound` | `cross`); its description states the new
+  order. `Model` (the per-provider list after a connection test or
+  refresh) gains `effective_window?`, `window_source?`,
+  `output_limit?`, `metadata_scope?`, so Providers can label each model
+  without a second call.
+- `ModelCatalog` gains `catalog` — the active snapshot's status:
+  `source`, `fetched_at`, `last_checked_at`, `sha256`, `providers`,
+  `models`, `origin` (`bundled` | `refreshed`), `etag`. There is no
+  separate status endpoint: it rides `GET /api/models` and the refresh
+  response.
+- `Provider` and `ProviderPatch` gain `catalog?` (the binding is
+  visible and editable; without the schema field a hand-added `catalog:`
+  in a provider file is an unknown-keys load error).
+- `POST /api/models/catalog/refresh` → 200 with the status and a `note`
+  when the document was not modified or older; 404 when no URL is
+  configured; 502 typed — `catalog_unreachable`, `catalog_invalid` (not
+  JSON, no vendor map, id-less model, limit out of range, over 32 MiB, a
+  redirect, a non-https URL).
+- A conformance scenario: refresh → 404 when unconfigured.
 - `CONTRACT_CHANGE=1`; `task codegen` regenerates Go types, the TS
-  client and the contract-only CLI.
+  client and the contract-only CLI; the UI's hand-rolled
+  `getModelCatalog()` and its `ModelCatalog` type are deleted in favour
+  of the generated one.
 
 ### D10. The request
 
-Go's `http.Client`, 60 s, `Accept: application/json`, `If-None-Match`
-with the stored validator, `io.LimitReader` at 32 MiB + 1. Body →
-validate → trim (the bundle's canonical form) → SHA-256 → temp file +
-rename → activate if newer. The body is never logged; the typed failure
-carries status and bytes read, never content.
+`modelsdev.Fetch` takes **its own** `*http.Client` — injected by the root
+as a seam the boot test replaces; never the provider client (no
+credential can reach it, and the no-traffic counter excludes provider
+traffic by construction). 60 s, `Accept: application/json`,
+`If-None-Match` with the stored validator, `io.LimitReader` at 32 MiB +
+1, `CheckRedirect` returning `http.ErrUseLastResponse` (a 3xx is
+`catalog_invalid`; Go would otherwise follow it to an unconfigured host).
+`model_catalog.url` must be `https://` — the fetched document steers
+compaction, so plain http is an integrity hole — with loopback `http`
+allowed for tests. Logs name scheme, host and path, never the query or
+the body; a typed failure carries status and bytes read.
 
 ### D11. Settings
 
 Providers gains a **Model metadata** block: source, counts, fetch time
-with a stale marker after 30 days (display only), origin, and Refresh
-catalog — present only when a URL is configured — with the outcome
-line. Each model's window label names its source; a `catalog-min` window
-reads "smallest of N providers — pin it in `model_limits.yaml`". No new
-route; same spec in both engines (Playwright + the WebKitGTK probe).
+with a stale marker after 30 days measured from `last_checked_at`
+(display only), origin, and Refresh catalog — present only when a URL is
+configured — with the outcome line. Each model's window label names its
+source; a `catalog-min` window reads "smallest of N vendors — pin it in
+`model_limits.yaml`"; the fallback label says 128k. The card's
+`sourceLabel` gains `file`, `catalog`, `catalog-min`. Same spec in both
+engines (Playwright + the WebKitGTK probe).
 
-### D12. The constitution names its one exception
+### D12. The constitution names its one exception, and the test that holds it
 
 Rule 1 gains scoped exception (c): the model-metadata catalog refresh —
 an explicit operator action issuing one GET of the public catalog URL
-(`model_catalog.url` in `config.yaml`; empty disables it), carrying no
-user data, never at startup, on a timer, or within a run; its trimmed
-result cached under `~/.zbot/config/providers/model_catalog.json` with
-provenance; the binary also ships a pinned trimmed snapshot of the same
-public document so metadata works offline.
+(`model_catalog.url` in `config.yaml`; empty disables it), over https,
+following no redirect, carrying no user data, never at startup, on a
+timer, or within a run; its trimmed result is cached under
+`~/.zbot/data/cache/` with provenance; enforced by
+`TestNoSnapshotRequestThroughBootListProviderRefreshAndRun`. That the
+binary ships a pinned, trimmed snapshot of the same public document is
+not an exception (nothing leaves or is stored) — it is stated in the
+Repository Map's engine line.
+
+### D13. E1 — the effort a model accepts becomes data
+
+- The snapshot supplies `reasoning` and the accepted effort levels
+  (`reasoning_options[type=effort].values`) for a bound match.
+- The analyst: the operator's `reasoning_effort` still goes to every
+  call; otherwise `reasoning_effort: low` is sent **only when the bound
+  model lists `low`**; an unknown model keeps the provider default.
+  `lowEffortReasoning` is deleted — it matched the operator-chosen
+  provider *name* `zai`, so a provider renamed to anything else lost the
+  behaviour and any provider named `zai` gained it for every `glm-5.3*`
+  id. The analyzer gets the levels through an `EffortLevels
+  func(provider, model) []string` seam wired from the enriched catalog.
+- Agents: after mount (and on registry reload), the root compares each
+  agent's declared `reasoning_effort` with its pinned model's bound
+  levels and records a **warning** when the level is not listed — the
+  agent still loads; the enum is not widened. The comparison lives in
+  `daemon/boot`, where both the registry and the active snapshot are
+  known; `config` only decodes the field.
+- Measured: `zai/glm-5.3` and `zai/glm-5.3-flash` list `low/high/max`;
+  `zai/glm-4.5` is toggle-only; `openai/gpt-5.4-pro` lists
+  `medium/high/xhigh`.
+
+### D14. E2 — the analyst asks for the model's max output
+
+`intent/analyzer.go` sets `maxTokens := lim.ContextWindow` today — the
+context window sent as an output cap, papered over by one retry without
+it. The analyzer's limits gain `OutputLimit`; when a **bound** match
+declares one, `max_tokens` is that value, else the window as today. The
+safety valve (`window − 4,000`) and the retry-without path are
+unchanged. Cross scope is not used here: the smallest output among
+vendors could be too small for the decision itself.
 
 ## Risks / Trade-offs
 
-- [The snapshot goes stale between releases] → provenance and a stale
-  marker are shown; the explicit refresh exists; re-pinning the bundle is
-  a release step, and the measured-facts test makes a re-pin a reviewed
-  commit.
-- [Community data is wrong for a provider] → the operator's file and the
-  provider's own report outrank it; a cross-provider minimum is labelled
-  conservative; nothing is inferred about availability or locality.
-- [The refresh is a privacy surface] → opt-in only, one GET, no user
-  data, URL visible and editable, empty disables, a test counts zero
-  requests through boot, a listing, a provider refresh and a run.
-- [Binary grows ~300 KB; first catalog read decodes 3.2 MB] → measured
-  sizes; decode once, lazily, on the first catalog read.
-- [A re-pin moves `catalog-min` values] → expected and reviewed; the
-  facts test records the pinned document's answers.
-- [Older builds see the snapshot file] → the provider loader skips every
-  name not ending in `.yaml` (`files.go`, read for this design); an
-  older build ignores it.
+- [The snapshot goes stale between releases] → provenance, a stale
+  marker on `last_checked_at`, the explicit refresh; re-pinning is a
+  release step and a reviewed commit (the facts test).
+- [Community data is wrong for a vendor] → the operator's file and the
+  provider's own report outrank it; a cross minimum is labelled, floored
+  at 72,000, and never fails a run; nothing is inferred about
+  availability, locality or eligibility.
+- [The refresh is a privacy and integrity surface] → opt-in, one GET,
+  https only, no redirects, no user data, URL visible and editable, empty
+  disables; a test counts zero requests through boot, a listing, a
+  provider refresh and a run.
+- [Binary grows ~300 KB; first catalog read decodes 3.2 MB] → measured;
+  decoded once, lazily.
+- [A re-pin moves `catalog-min` values or the api-less vendor set] →
+  expected and reviewed; the host-table test fails until updated.
+- [Older builds see the cache file] → it is under `data/cache`, which
+  nothing else reads.
 - [Enum widening reaches clients] → additive; the CLI is contract-only.
 
 ## Migration Plan
 
 No data migration: persisted rows are unchanged (D5), the contract only
-adds, and no provider is dialed. Rollback is a revert; an older build
-ignores `model_catalog.json`. The bundle's first pin lands with the
-generator and its tests in one commit.
+adds (and repairs three enums to include a value already emitted), and
+no provider is dialed. Rollback is a revert. The bundle's first pin lands
+with the generator and its tests in one commit.
 
 ## Open Questions
 
-- Stale threshold (30 days) — display only; adjust without a spec change.
-- A CLI verb for the refresh (`zbot models catalog refresh`) — the CLI is
-  contract-only; add when wanted.
-- Whether `reasoning` should shape the Thinking UI — independent of this
-  change.
+- Stale threshold (30 days) — display only.
+- A CLI verb for the refresh — the CLI is contract-only; add when wanted.
+- Whether `reasoning` should shape the Thinking UI — independent.
+- The per-provider `models:` selection and routing eligibility — the
+  next change, by this one's evidence.

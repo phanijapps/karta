@@ -4,7 +4,7 @@
 
 ### Requirement: Live provider list and connection test
 
-Providers SHALL load the configured provider list from the daemon's provider endpoint and display each provider's name, connection type, base URL, credential status, and source (daemon-managed or `config.yaml`). Daemon-managed providers SHALL offer edit and delete (delete with confirmation); config.yaml providers SHALL be read-only with a hint to edit the file. The connection test SHALL request the provider's models through the daemon and display the discovered identifiers or the typed failure with recoverable guidance. Each discovered model's window SHALL be labelled with its source — a `catalog-min` window as the smallest among the providers publishing it, with a hint to pin it in `model_limits.yaml`. The section SHALL show the model-metadata snapshot's provenance and staleness, and offer Refresh catalog only when a catalog URL is configured, reporting the outcome; opening the section SHALL never request a refresh. When the daemon is unreachable, it SHALL show an explicit daemon-connection state, not fixture data.
+Providers SHALL load the configured provider list from the daemon's provider endpoint and display each provider's name, connection type, base URL, credential status, and source (daemon-managed or `config.yaml`). Daemon-managed providers SHALL offer edit and delete (delete with confirmation); config.yaml providers SHALL be read-only with a hint to edit the file. The connection test SHALL request the provider's models through the daemon and display the discovered identifiers or the typed failure with recoverable guidance. Each model a connection test or refresh lists SHALL be labelled with its effective window and its source (`reported by Ollama`, `your model_limits.yaml`, `models.dev`, `limits table`, `smallest of N vendors — pin it in model_limits.yaml`, or `128k fallback`), taken from the per-provider list. The section SHALL show the model-metadata snapshot's provenance and staleness, and offer Refresh catalog only when a catalog URL is configured, reporting the outcome; opening the section SHALL never request a refresh. When the daemon is unreachable, it SHALL show an explicit daemon-connection state, not fixture data.
 
 #### Scenario: Inspect a configured provider
 - **WHEN** the user opens Providers with the daemon running and providers configured
@@ -25,15 +25,15 @@ Providers SHALL load the configured provider list from the daemon's provider end
 
 #### Scenario: Snapshot provenance is shown
 - **WHEN** the user opens Providers
-- **THEN** the model-metadata snapshot's source, fetch time, counts and origin are displayed, with a stale marker when its fetch time is older than thirty days
+- **THEN** the model-metadata snapshot's source, fetch time, counts and origin are displayed, with a stale marker when its last check is older than thirty days
 
 #### Scenario: Refresh is a click, never automatic
 - **WHEN** the user opens Providers, leaves it open, or runs a connection test
 - **THEN** no snapshot refresh is requested; when the user activates Refresh catalog, exactly one request is made and its outcome is displayed
 
 #### Scenario: A conservative window is labelled as such
-- **WHEN** a discovered model's window source is `catalog-min`
-- **THEN** the window is shown with a label naming it the smallest among the providers that publish the model, and a hint to pin it in `model_limits.yaml`
+- **WHEN** a listed model's window source is `catalog-min`, `file`, or `fallback`
+- **THEN** its label reads as the smallest among the vendors that publish the model with a hint to pin it in `model_limits.yaml`, as the operator's `model_limits.yaml`, or as the 128k fallback — never "32k"
 
 #### Scenario: Refresh is absent when disabled
 - **WHEN** no catalog URL is configured
