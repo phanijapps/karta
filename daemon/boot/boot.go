@@ -44,7 +44,6 @@ import (
 	"zbot/shard/engine/intent"
 	"zbot/shard/engine/resourceindex"
 	"zbot/shard/engine/sysprompt"
-	tools "zbot/shard/tools/core"
 )
 
 // version is stamped via -ldflags "-X zbot/daemon/boot.version=..." in
@@ -189,10 +188,12 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 		log.Printf("%s: --seed-memory: seeded %s from %s", prod.Name, alayaDir, seedPath)
 		return nil
 	}
-	// Agent tool plane: builtin tools + the seven alaya tools
-	// (memory/knowledge), merged — the add-chitta-engine-tools change (archived; the capability is Alaya).
-	alayaTools := alayaSys.ToolProvider(domain.AlayaHostContext{Source: domain.SourceAgent, AgentID: "root"})
-	allTools := domain.Multi(tools.BuiltinProvider{}, alayaTools)
+	// Agent tool plane: NOT built here. The pieces published their
+	// capabilities into the plate's registry (15 — the tools shard its
+	// builtins and live MCP roster at its mount, the memory piece its
+	// memory and knowledge tools at its); the ward host's account is the
+	// product's, relayed below. The engine's base provider is the
+	// registry's research plane, read live.
 
 	// Recall settings are applied inside the memory piece's On, atomically
 	// with the open: nothing downstream can observe a half-configured system.
@@ -243,10 +244,21 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 		}
 	}
 
+	// The product's ward host publishes its own capability (15): the
+	// account of the ward tools is the product's — names, descriptions,
+	// prompt — and the root only relays it into the registry. A daemon
+	// with no ward provider publishes none, and its prompts offer none.
+	if cp, ok := wardProvider.(domain.CapabilityPublisher); ok {
+		for _, c := range cp.Capabilities() {
+			mounted.caps.Publish(c)
+		}
+	}
 	// Composed system prompt: static sections for BOTH surfaces (chat
 	// is static-only; goal runs add dynamic sections in the wrapper).
 	composePersona := func() (string, error) {
-		return sysprompt.Compose(cfg.SystemPrompt, reg.Snapshot())
+		// The marker sits in the Tools position; the plane fills it with the
+		// roster it actually offers (15).
+		return sysprompt.Compose(cfg.SystemPrompt, reg.Snapshot(), sysprompt.WithToolRoster())
 	}
 	// The lean persona + memory recall (the session model: quick chat is
 	// persona + Context and nothing more; the research discipline joins
@@ -261,8 +273,11 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	var catalog *providers.Catalog
 	var budget func(provider, model string) (int, error)
 	if err := mounted.mountEngine(ctx, enginepiece.Deps{
-		ProviderStore: provStore, Store: db, Bus: bus, Tools: allTools, Snapshot: reg.Snapshot,
+		ProviderStore: provStore, Store: db, Bus: bus, Tools: mounted.caps.ProviderFor(domain.PlaneResearch), Snapshot: reg.Snapshot,
 	}, func(eng *einoengine.Adapter) error {
+		// The planes derive from the registry (15): rosters and the prompt's
+		// roster section come from the same source, so they cannot disagree.
+		eng.SetCapabilities(mounted.caps)
 		// Ward hosting: bound only when a product gave the recipe a ward
 		// provider (08); with none, the engine's "wards" slot stays
 		// unbound and its ward tool plane never mounts (05).
@@ -329,7 +344,8 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 
 	// Quick chat's tool plane (operator direction): ward read/write/
 	// shell + the live MCP tools — no clock/echo/alaya tools.
-	wireChatToolPlane(chatSvc, wardProvider, mcpExec, db, bus, catalog)
+	chatSvc.SetCapabilities(mounted.caps)
+	wireChatToolPlane(chatSvc, wardProvider, mounted.caps, db, bus, catalog)
 
 	// The session model (add-chat-modes): research sessions run the
 	// engine pipeline in their own transcript, and ward enters update

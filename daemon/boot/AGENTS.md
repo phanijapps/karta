@@ -124,3 +124,17 @@ the executor's tools; Shutdown offs the tools piece — against a real
 stdio MCP server). Every behavior it composes lives in and is tested
 under the shards + daemon. If logic ever grows here (argument parsing
 beyond flags, startup heuristics), move it to a package and test it there.
+
+**The root mounts pieces, not tool lists (15).** Every piece that provides
+tools publishes a `domain.Capability` — its provider, its planes, the text
+the model reads — into the plate's capability registry at its mount: the
+tools piece (builtins, the live MCP roster), the memory piece (memory,
+knowledge), and the product's ward host through the `CapabilityPublisher`
+relay. The planes derive from it: the engine's research inventory reads
+`ProviderFor(research)` and renders its prompt's roster from what it
+offered; the chat exchange reads the chat plane the same way (the ward
+tools bound to its sticky host, the guards applied as today). `boot.go`
+names no tool provider; the prompt seed file (`tools.md`) carries discipline
+only — the roster is rendered per exchange. A prompt composed with
+`sysprompt.WithToolRoster()` carries the marker a plane fills; one without
+it (a child's agent body) is left alone — delegation is follow-up B.

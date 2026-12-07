@@ -120,7 +120,7 @@ func wireResearchPath(chatSvc *chat.Service, eng *einoengine.Adapter, runEngine 
 func wireLeanChat(chatSvc *chat.Service, cfg config.Config, reg *registry.Registry, alayaSys *alaya.System) {
 	leanCfg := cfg.SystemPrompt
 	leanCfg.Custom = nil
-	chatSvc.SetPersona(func() (string, error) { return sysprompt.Compose(leanCfg, reg.Snapshot()) })
+	chatSvc.SetPersona(func() (string, error) { return sysprompt.Compose(leanCfg, reg.Snapshot(), sysprompt.WithToolRoster()) }) // the marker: the exchange renders the roster of what it offers (15)
 	chatSvc.SetContext(func(ctx context.Context, text string) []string {
 		page, err := alayaSys.Recall(ctx, domain.RecallRequest{Query: text, Limit: 6}, domain.AlayaHostContext{Source: domain.SourceAgent, AgentID: "root"})
 		if err != nil {

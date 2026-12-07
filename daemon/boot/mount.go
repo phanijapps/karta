@@ -54,6 +54,12 @@ type mounts struct {
 	memory   *compose.Slot[*alaya.System]
 	memStore *compose.Slot[domain.MemoryStore] // the same system as the contract, for the intent/recovery pieces
 	engine   *compose.Slot[*einoengine.Adapter]
+	// caps is the plate's capability registry (15): the pieces publish their
+	// capabilities into it at mount — tools (builtins, MCP), memory (memory,
+	// knowledge), the product's ward host — and the planes (the engine, the
+	// chat exchange) derive their rosters and their prompts from it. The root
+	// mounts the pieces; it names no tool list.
+	caps *domain.CapabilityRegistry
 }
 
 // mcpSpecsPiece bridges the registry (a shard's *registry.Registry) to the
@@ -88,7 +94,7 @@ func (p mcpSpecsPiece) On(_ context.Context, view compose.View, s *compose.Scope
 // mount list records the order; main.go follows the dependency order.
 func mountAll(ctx context.Context, dirs registry.Dirs, logger *log.Logger) (*mounts, error) {
 	p := compose.New()
-	m := &mounts{plate: p}
+	m := &mounts{plate: p, caps: domain.NewCapabilityRegistry()}
 	m.registry = compose.NewSlot[*registry.Registry](p)
 	m.mcpSpecs = compose.NewSlot[map[string]domain.MCPSpec](p)
 	m.tools = compose.NewSlot[domain.Provider](p)
@@ -118,7 +124,7 @@ func mountAll(ctx context.Context, dirs registry.Dirs, logger *log.Logger) (*mou
 // mountMemory mounts the memory piece once its dependency (the bus) is
 // available, and waits for the database to be open.
 func (m *mounts) mountMemory(ctx context.Context, mem *memoryRequest) error {
-	mp := m.plate.Mount(&memorypiece.Memory{Dir: mem.Dir, Options: mem.Options, Recall: mem.Recall, Slot: m.memory, StoreSlot: m.memStore})
+	mp := m.plate.Mount(&memorypiece.Memory{Dir: mem.Dir, Options: mem.Options, Recall: mem.Recall, Slot: m.memory, StoreSlot: m.memStore, Capabilities: m.caps})
 	switch err := mp.Wait(ctx); {
 	case err == nil:
 		return nil
@@ -342,7 +348,7 @@ func (m *mounts) getEmbeddings(out *compose.Slot[alaya.EmbeddingStatus]) alaya.E
 func (m *mounts) mountTools(ctx context.Context, eng *einoengine.Adapter, logf func(string, ...any)) *mcp.Executor {
 	reg, _, _ := m.registry.Get() // live: mounted and waited in mountAll
 	ps := m.plate.Mount(&toolspiece.Piece{
-		Slot: m.tools, Registry: m.mcpSpecs, ExecutorSlot: m.mcp, Log: logf,
+		Slot: m.tools, Registry: m.mcpSpecs, ExecutorSlot: m.mcp, Log: logf, Capabilities: m.caps,
 		// The roster is read on every refresh, so a server added or
 		// removed through Settings reaches the executor (the registry's
 		// subscribe hook calls Refresh). A map captured at mount would

@@ -74,9 +74,25 @@ func osSectionName(mode string) string {
 }
 
 // Compose assembles the static sections in spec order (Role, Soul, OS,
-// Tools, Custom). The role section is REQUIRED: absent from the
-// registry is a typed error; every other section skips when missing.
-func Compose(cfg config.SystemPromptConfig, snap registry.Snapshot) (string, error) {
+// Tools, Custom), placing the roster marker after Tools when asked. The
+// role section is REQUIRED: absent from the registry is a typed error;
+// every other section skips when missing.
+// Option tunes Compose. Today one: WithToolRoster(), which writes
+// domain.ToolRosterMarker right after the Tools section — the plane that
+// offers the tools replaces it with the roster it actually offers (15:
+// the prompt's tool list is rendered, never hand-kept).
+type Option func(*composeOptions)
+
+type composeOptions struct{ toolRoster bool }
+
+// WithToolRoster places the roster marker in the Tools position.
+func WithToolRoster() Option { return func(o *composeOptions) { o.toolRoster = true } }
+
+func Compose(cfg config.SystemPromptConfig, snap registry.Snapshot, opts ...Option) (string, error) {
+	var o composeOptions
+	for _, opt := range opts {
+		opt(&o)
+	}
 	var b strings.Builder
 
 	role, err := section("Role", cfg.Role, snap)
@@ -98,6 +114,9 @@ func Compose(cfg config.SystemPromptConfig, snap registry.Snapshot) (string, err
 			return "", err
 		}
 		b.WriteString(out)
+		if s.label == "Tools" && o.toolRoster {
+			b.WriteString(domain.ToolRosterMarker + "\n")
+		}
 	}
 	for _, name := range cfg.Custom {
 		out, err := section(name, name, snap)

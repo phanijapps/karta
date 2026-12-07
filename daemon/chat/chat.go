@@ -95,6 +95,7 @@ type Service struct {
 	resolve   CredentialResolver
 	completer Completer
 	toolProv  domain.Provider
+	caps      *domain.CapabilityRegistry // the planes' capabilities (15); nil renders from tool defs
 	bus       *eventbus.Bus
 
 	sendMu     sync.Mutex // serializes whole exchanges (never holds a db tx over a provider call)
@@ -189,15 +190,34 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 	if err != nil {
 		return fail(err)
 	}
+	// The roster first (15): the tools this exchange offers decide what
+	// the prompt may tell the model — the roster section is rendered from
+	// the same list the model gets, so the two cannot disagree. (14: the
+	// persona promised memory_remember while this roster withheld it.)
+	toolProv := s.toolProv
+	if s.extraTools != nil {
+		if extra := s.extraTools(); len(extra) > 0 {
+			toolProv = domain.Multi(s.toolProv, staticProvider{extra})
+		}
+	}
+	if s.extraToolsForModel != nil {
+		if extra := s.extraToolsForModel(sessionID, p, model); len(extra) > 0 {
+			toolProv = domain.Multi(toolProv, staticProvider{extra})
+		}
+	}
+	toolDefs := toolChatDefs(toolProv)
 	persona := ""
 	if s.persona != nil {
-		p, err := s.persona()
+		c, err := s.persona()
 		if err != nil {
 			err = fmt.Errorf("chat: composed prompt: %w", err) // never run on a broken/empty persona
 			abandon(err)
 			return SendOutcome{Err: err}
 		}
-		persona = p
+		persona = c
+		// Fill the composer's marker with the roster of exactly the tools
+		// offered (a prompt composed without the marker is left alone).
+		persona = domain.WithRoster(persona, toolProv.Tools(), s.caps.For(domain.PlaneChat))
 	}
 	if s.activeWard != nil {
 		if section := s.activeWard(); section != "" {
@@ -240,18 +260,6 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 	}
 
 	// 3. Bounded tool rounds.
-	toolProv := s.toolProv
-	if s.extraTools != nil {
-		if extra := s.extraTools(); len(extra) > 0 {
-			toolProv = domain.Multi(s.toolProv, staticProvider{extra})
-		}
-	}
-	if s.extraToolsForModel != nil {
-		if extra := s.extraToolsForModel(sessionID, p, model); len(extra) > 0 {
-			toolProv = domain.Multi(toolProv, staticProvider{extra})
-		}
-	}
-	toolDefs := toolChatDefs(toolProv)
 	for round := 0; round <= MaxToolRounds; round++ {
 		offerTools := round < MaxToolRounds // final round: no tools, force an answer
 		offered := toolDefs

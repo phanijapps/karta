@@ -32,3 +32,10 @@ engine layer generalizes.
   last delivered seq, never the database tail).
 - Imports store + providers + tools + eventbus + domain; never imports
   the server or any client code.
+
+**The exchange's roster and its prompt agree (15).** The tool roster is
+computed first (base provider + extra tools), then the persona is composed
+and `domain.WithRoster` fills the composer's marker with a section naming
+exactly the tools offered — the chat model is told what it has, no more.
+14's gap (the persona promised `memory_remember`, the roster withheld it)
+cannot recur: both come from the capability registry now.

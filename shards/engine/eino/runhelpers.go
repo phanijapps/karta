@@ -186,7 +186,14 @@ func (a *Adapter) inventory(ctx context.Context, events chan domain.TimelineEven
 		}
 		return offered, nil, collided
 	}
-	offered = engine.FilterTools(a.toolProv, in.toolAllow)
+	// The base roster: the registry's research plane when the adapter has
+	// one (15 — the MCP capability comes through it, live), else the
+	// provider the adapter was built with (tests) and the MCP seam below.
+	base := a.toolProv
+	if a.caps != nil {
+		base = a.caps.ProviderFor(domain.PlaneResearch)
+	}
+	offered = engine.FilterTools(base, in.toolAllow)
 	offered = append(offered, filterWardTools(wardToolSet(in), in.toolAllow)...)
 	if a.delegationGranted(in) {
 		var dt []domain.Tool
@@ -194,7 +201,7 @@ func (a *Adapter) inventory(ctx context.Context, events chan domain.TimelineEven
 		offered = append(offered, dt...)
 	}
 
-	if a.mcpTools != nil {
+	if a.mcpTools != nil && a.caps == nil {
 		offered = append(offered, filterWardTools(a.mcpTools(), in.toolAllow)...)
 	}
 	// The `karta_` prefix is RESERVED for engine tools (they would shadow

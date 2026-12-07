@@ -15,7 +15,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-	"zbot/shard/tools/mcp"
 	"zbot/zh/eventbus"
 
 	"zbot/daemon/chat"
@@ -39,7 +38,12 @@ func (emptyProvider) Tools() []domain.Tool { return nil }
 // policy, ward transitions on the Timeline, and the active-ward prompt
 // section. With no provider there is no host to wire and the chat's ward
 // seams stay unset, which it tolerates.
-func wireChatToolPlane(chatSvc *chat.Service, wards domain.WardProvider, mcpExec *mcp.Executor, db *zbotstore.Store, bus *eventbus.Bus, catalog *providers.Catalog) {
+// wireChatToolPlane wires the chat plane's tools and ward seams. The
+// roster comes from the capability registry (15): every capability offered
+// on the chat plane, its tools bound where the plane owns the instance
+// (the ward tools to the sticky host), the guards applied as today — the
+// policies' declarations moving onto the capabilities is follow-up C.
+func wireChatToolPlane(chatSvc *chat.Service, wards domain.WardProvider, caps *domain.CapabilityRegistry, db *zbotstore.Store, bus *eventbus.Bus, catalog *providers.Catalog) {
 	var host domain.WardHost
 	if wards != nil {
 		host = wards.NewHost()
@@ -71,31 +75,26 @@ func wireChatToolPlane(chatSvc *chat.Service, wards domain.WardProvider, mcpExec
 	chatSvc.SetModelPolicy(modelrouting.ChatLocalModelPolicy(host, db, catalog))
 	chatSvc.SetExtraToolsForModel(func(sessionID string, provider providers.Provider, model string) []domain.Tool {
 		var set []domain.Tool
-		if host != nil {
-			wt := host.Tools()
-			// The roster tool (read-only) first — the chat research protocol
-			// lists before it decides use-existing vs create-new; then the
-			// structural tools under the local-only guard, then the file
-			// and shell plane. A kind the product does not offer is nil
-			// (the seam allows it) and is skipped.
-			for _, tool := range []domain.Tool{wt.Index, wt.Use, wt.Create, wt.List, wt.Write, wt.Shell} {
-				if tool == nil {
-					continue
-				}
-				switch tool.Def().Name {
-				case "ward_use":
-					set = append(set, modelrouting.NewWardGuard(tool, host, db, sessionID, modelrouting.ResolvedLocalModel(catalog)(provider, model), false))
-				case "ward_create":
-					set = append(set, modelrouting.NewWardGuard(tool, host, db, sessionID, modelrouting.ResolvedLocalModel(catalog)(provider, model), true))
-				default:
-					set = append(set, tool)
-				}
+		seen := map[string]bool{}
+		for _, c := range caps.For(domain.PlaneChat) {
+			// The ward capability is a declaration (names, descriptions,
+			// prompt); its tools are bound to the sticky host this plane
+			// owns — a fresh host from the registry would act on no ward.
+			tools := c.Provider.Tools()
+			if c.Name == "ward" && host != nil {
+				tools = host.Tools().Provider().Tools()
 			}
-			set = append(set, wt.Read...)
-		}
-		if mcpExec != nil {
-			for _, tool := range mcpExec.Tools() {
-				if domain.SharedMemoryWriteTool(tool.Def().Name) {
+			for _, tool := range domain.DedupeTools(tools) {
+				if seen[tool.Def().Name] {
+					continue // two capabilities may share one provider: a name appears once
+				}
+				seen[tool.Def().Name] = true
+				switch name := tool.Def().Name; {
+				case name == "ward_use":
+					tool = modelrouting.NewWardGuard(tool, host, db, sessionID, modelrouting.ResolvedLocalModel(catalog)(provider, model), false)
+				case name == "ward_create":
+					tool = modelrouting.NewWardGuard(tool, host, db, sessionID, modelrouting.ResolvedLocalModel(catalog)(provider, model), true)
+				case domain.SharedMemoryWriteTool(name):
 					tool = modelrouting.NewMemoryGuard(tool, db, sessionID)
 				}
 				set = append(set, tool)

@@ -51,6 +51,7 @@ type Adapter struct {
 	st        *store.Store
 	bus       *eventbus.Bus
 	toolProv  domain.Provider
+	caps      *domain.CapabilityRegistry // the planes' capabilities (15); nil = toolProv + the MCP seam (tests)
 	// snapFn supplies registry snapshots (agents for delegation); nil =
 	// no agents (delegation off, agent-named runs refuse with the empty
 	// list).

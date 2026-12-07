@@ -184,6 +184,12 @@ func filterWardTools(set []domain.Tool, allow []string) []domain.Tool {
 // mounted on every engine run — root and delegated children alike.
 func (a *Adapter) SetMCPTools(fn func() []domain.Tool) { a.mcpTools = fn }
 
+// SetCapabilities wires the capability registry (15): with it, the
+// research roster is the registry's research plane — the MCP capability
+// arrives through it (live), so the separate MCP seam is not consulted —
+// and every run's prompt gets the roster it actually offers.
+func (a *Adapter) SetCapabilities(r *domain.CapabilityRegistry) { a.caps = r }
+
 // SetDepthCap applies the configured delegation depth cap
 // (`delegation.max_depth`; values below 1 are ignored). The root's grant
 // is the cap itself, so 1 means the root may delegate and children never.

@@ -81,3 +81,11 @@ listed (05 deleted `CompactTrigger` that way).
 (cgo: the Eino JSON library). The full `-race` suite is ~3.5 minutes.
 `boundary_test.go` (package `engine_test`) walks the full `-test` closure
 standalone — the same check as the gate, inside `task test:shards`.
+
+**Rosters and prompts derive from the capability registry (15).** With
+`SetCapabilities`, the eino inventory's base is the registry's research
+plane (the MCP capability arrives through it, live; the separate MCP seam
+is then not consulted) and every run's prompt gets the roster it actually
+offers (`domain.WithRoster`, filled at the composer's marker; `sysprompt`
+places the marker after Tools with `WithToolRoster()`). Tests construct
+the adapter without a registry and use the pre-registry path.

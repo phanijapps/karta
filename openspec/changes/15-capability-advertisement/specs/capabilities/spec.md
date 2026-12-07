@@ -42,8 +42,8 @@ tool it is not told of.
 
 - **WHEN** the user asks the chat to remember and the model calls
   `memory_remember`
-- **THEN** the chat exchange offers the tool and the record is stored with
-  the chat's host context
+- **THEN** the chat exchange offers the tool and the record is stored
+  under the agent's provenance
 
 ### Requirement: The root mounts pieces, not lists
 

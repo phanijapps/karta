@@ -16,6 +16,12 @@ import (
 // behavior (no persona message).
 func (s *Service) SetPersona(fn func() (string, error)) { s.persona = fn }
 
+// SetCapabilities gives the exchange the capability registry (15): the
+// prompt's roster section is rendered from it for exactly the tools the
+// exchange offers. Nil (or unset) renders the roster from the tools' own
+// definitions — every offered tool still gets its line.
+func (s *Service) SetCapabilities(r *domain.CapabilityRegistry) { s.caps = r }
+
 // SetExtraTools mounts additional tool planes on every exchange (the
 // ward plane: wards index + structural + file tools).
 func (s *Service) SetExtraTools(fn func() []domain.Tool) { s.extraTools = fn }

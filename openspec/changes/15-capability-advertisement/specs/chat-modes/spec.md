@@ -26,7 +26,7 @@ Ward) + the research protocol.
 - **WHEN** the user asks the chat to remember a durable fact and the model
   calls `memory_remember`
 - **THEN** the tool is offered to the chat exchange, the record is stored
-  with the chat's host context, and a later recall in any session finds it
+  under the agent's provenance, and a later recall in any session finds it
 
 #### Scenario: Research session — the persona plus the pipeline
 

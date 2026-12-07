@@ -50,6 +50,13 @@ func (a *Adapter) runAgent(ctx context.Context, events chan domain.TimelineEvent
 	s.telemetry.phase(ctx, "running")
 	in.ids = st.ids
 	offered, dropped, collided := a.inventory(ctx, events, in)
+	// The prompt's roster is rendered from what this run offers — the same
+	// list the model gets (15). The marker sits in the Tools position when
+	// the persona was composed with one; a prompt without it (a child's
+	// agent body) is left alone — children are follow-up B.
+	if a.caps != nil {
+		in.systemPrompt = domain.WithRoster(in.systemPrompt, offered, a.caps.For(domain.PlaneResearch))
+	}
 	if line := a.reportDrops(st, dropped, collided); line != "" {
 		s.emit(domain.EventAgentStep, line)
 	}

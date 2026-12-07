@@ -66,3 +66,9 @@ worker). Measured from the workspace root (`scripts/hygiene-gates.sh`), with
 `daemon/cmd/zbotd` and `agent-jk` as roots, none of them is dead since 07/08.
 Do not delete a name to quiet a single-module run; do not invent a caller
 either.
+
+**Capabilities (15):** the memory piece publishes `alaya.System.Capabilities`
+at On — `memory` and `knowledge`, each with the guidance the model reads
+(the text moved here from the prompt seed file, which had listed these
+tools by hand while the chat plane withheld them). Both planes — research
+and chat — are named, so a chat model told it can remember can.
