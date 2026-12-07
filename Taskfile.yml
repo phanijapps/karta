@@ -178,7 +178,8 @@ tasks:
       - cd desktop && {{.CGO}} GOWORK=off go test -race -count=1 -tags nogui ./...
       - cd desktop && KARTA_DESKTOP_CONFORMANCE=1 {{.CGO}} GOWORK=off go test -race -count=1 -timeout 300s -tags nogui -v -run TestRealProduct ./sidecar/
       # The window's engine, for real: WebKitGTK on a framebuffer the test starts itself (never the operator's screen: the display vars are cleared). Skips, saying so, where no Xvfb exists.
-      - cd desktop && DISPLAY= WAYLAND_DISPLAY= {{.CGO}} GOWORK=off go test -race -count=1 -timeout 180s -v -tags webkit,nogui -run TestWindowParity ./...
+      # NOT under -race: ThreadSanitizer and WebKitGTK's signal-based GC abort each other in one process (measured in 13 and 15: 2 of 3 race runs died inside WebKit's own main loop; the probe's Go side is a mutex and channels).
+      - cd desktop && DISPLAY= WAYLAND_DISPLAY= {{.CGO}} GOWORK=off go test -count=1 -timeout 180s -v -tags webkit,nogui -run TestWindowParity ./...
 
   lint:desktop:
     desc: golangci-lint over the window (module zbot/desktop) with the repo's config and the production + parity tags, so the GUI file and the WebKitGTK probe are checked too (standalone, GOWORK=off)

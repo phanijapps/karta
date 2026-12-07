@@ -32,6 +32,11 @@ import (
 // KARTA_PARITY_PLANT=1 stretches the dialog on purpose (the exact regression)
 // and asserts the check SEES a tall card — a parity test that cannot fail is
 // a silent pass, so the test proves it can.
+//
+// Not under -race: ThreadSanitizer and WebKitGTK's signal-based GC abort
+// each other in one process (measured in 13 and 15 — the binary died inside
+// WebKit's own main loop in 2 of 3 race runs). The probe's Go side is a
+// mutex and two channels; the thread that would race is C.
 func TestWindowParity(t *testing.T) {
 	t.Cleanup(ensureDisplay(t))
 	bin := productBinary(t)

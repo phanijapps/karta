@@ -85,7 +85,10 @@ reviewer-only rules than that is aspiration).
 3.1 `task test:zh` / `test:shards` / `test:daemon` / `test:agent-jk` / `test:cli` /
    `test:desktop`
    always run with `-race`; nobody "temporarily" drops it. **[gate]** (`task gates`
-   rule 3.1 reads the Taskfile: a test task without `-race` fails)
+   rule 3.1 reads the Taskfile: a test task without `-race` fails). The
+   one exception is named where it runs: the WebKitGTK parity test in
+   `test:desktop` is not under `-race` — ThreadSanitizer and WebKitGTK's
+   signal-based GC abort each other in one process (13/15, measured).
    *Why:* F-22 (`atomicAdd` that wasn't) shipped invisible until a concurrent
    test ran under the detector.
 
