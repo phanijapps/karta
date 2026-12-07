@@ -24,8 +24,12 @@ Order is forced by the next shard's real imports, not by taste:
 
 | 11 | desktop-app | `desktop/` (module `zbot/desktop`: `sidecar/` + the Wails v3.1.0 `main.go`); gates rule 6.5 | THE WINDOW: a native window that launches the product binary beside it, shows the UI the product serves once `/healthz` answers, and takes the product down with the window. A client, never a second composer |
 
-After 10 the repository is one tree; 11 lands the last reserved directory
-of the ratified layout.
+| 12 | ort-runtime-pin | `shards/memory/alaya/ort.go` + `ort_pin_test.go` | Semantic recall was silently off: the pinned ONNX Runtime (1.16.1, for the v1.7.0 binding) predated the binding the shard compiles against (v1.38.0 → 1.31.0, API 31). The pin now follows the binding, by test, across every build list |
+
+After 10 the repository is one tree; 11 landed the last reserved directory
+of the ratified layout; 12 fixed what the copy had silently broken. All
+twelve are archived under `archive/`; the tree is complete — nothing of the
+ratified layout is unproposed.
 
 Each proposal: `proposal.md`, one spec delta, `tasks.md` (one green
 commit per task), `ACCEPTANCE.md` (**exactly five** ACs, each a command
