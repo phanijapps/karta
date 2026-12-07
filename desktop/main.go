@@ -14,12 +14,12 @@ package main
 import (
 	"context"
 	_ "embed"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"os/signal"
 	"path/filepath"
-	"sync"
 	"syscall"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -75,42 +75,33 @@ func run() error {
 	window.Center()
 	window.SetHTML(startingPage(*home, *address, *timeout))
 
-	// The product's lifetime, owned from here: started when the app is up,
-	// stopped when the window closes or the shell is signalled.
-	var mu sync.Mutex
-	var sc *sidecar.Sidecar
-	stop := func() {
-		mu.Lock()
-		defer mu.Unlock()
-		if sc != nil {
-			if err := sc.Stop(); err != nil {
-				fmt.Fprintln(os.Stderr, "karta: stopping the product:", err)
-			}
+	// The product's lifetime, owned from here (lifecycle.go): started when
+	// the app is up, stopped when the window closes or the shell is
+	// signalled — including the window closing while the product starts.
+	var sh shell
+	defer func() {
+		sh.close()
+		if err := sh.stopError(); err != nil {
+			fmt.Fprintln(os.Stderr, "karta: stopping the product:", err)
 		}
-	}
-	defer stop()
+	}()
 
 	// One window: closing it ends the shell (Linux has no "quit after the
 	// last window" switch — the window says so itself).
 	window.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) { app.Quit() })
 
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
-		started, err := sidecar.Start(spec)
-		mu.Lock()
-		sc = started
-		mu.Unlock()
-		if err != nil {
-			window.SetHTML(failedPage(err, bin))
-			return
+		addr, err := sh.launch(ctx, spec)
+		if errors.Is(err, errClosed) {
+			return // the window is gone; the product was stopped
 		}
-		addr, err := started.WaitReady(ctx)
 		if err != nil {
 			window.SetHTML(failedPage(err, bin))
 			return
 		}
 		window.SetURL("http://" + addr)
 	})
-	watchSignals(stop, app.Quit)
+	watchSignals(sh.close, app.Quit)
 
 	if err := app.Run(); err != nil {
 		return fmt.Errorf("window: %w", err)

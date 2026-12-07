@@ -261,7 +261,7 @@ else
   zbot_deps=$(printf '%s\n' "$desktop_deps" | grep '^zbot/' | sort -u || true)
   [[ -n "$zbot_deps" ]] || { fail=1; echo "GATE FAIL: rule 6.5: desktop's closure names nothing under zbot/ — the generated client is missing from the measurement" >&2; }
   while read -r dep; do fail=1; echo "GATE FAIL: rule 6.5: the window reaches beyond itself and the generated client: $dep" >&2; done \
-    < <(printf '%s\n' "$zbot_deps" | grep -vE '^zbot/(desktop|daemon/apiclient)(/|_test|$)')
+    < <(printf '%s\n' "$zbot_deps" | grep -vE '^zbot/(desktop|daemon/apiclient)(/|_test|\.test|\s|$)') # the package's own test binary (zbot/desktop.test, "zbot/desktop [zbot/desktop.test]") is itself
 fi
 
 if (( fail )); then
