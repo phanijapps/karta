@@ -427,10 +427,14 @@ func TestFetchORTVerifiesEveryStep(t *testing.T) {
 		return buf.Bytes()
 	}
 	lib := []byte("fake onnxruntime shared library")
+	// The pins are restored to what they WERE — a typed constant here once
+	// silently reverted them to an older runtime's digests for every later
+	// test in the binary (12).
+	realPkgSHA, realLibSHA := ortPkgSHA, ortLibSHA
+	t.Cleanup(func() { ortPkgSHA, ortLibSHA = realPkgSHA, realLibSHA })
 	t.Run("a tampered package is refused", func(t *testing.T) {
 		pkg := build(lib)
 		ortPkgSHA = "0000"
-		t.Cleanup(func() { ortPkgSHA = "a868f266afdf52be9c05c4e7152f5d0c2ae523acb5422f9f70c71c8f31865736" })
 		withFakeFetch(t, func(string) ([]byte, error) { return pkg, nil }, nil)
 		if _, err := FetchORT(context.Background(), t.TempDir()); err == nil || !strings.Contains(err.Error(), "package sha256") {
 			t.Fatalf("a tampered package must be refused: %v", err)
@@ -442,13 +446,10 @@ func TestFetchORTVerifiesEveryStep(t *testing.T) {
 		if runtime.GOOS == "linux" {
 			ortLibSHA = fmt.Sprintf("%x", sha256.Sum256(lib))
 		}
-		t.Cleanup(func() {
-			ortPkgSHA = "a868f266afdf52be9c05c4e7152f5d0c2ae523acb5422f9f70c71c8f31865736"
-			ortLibSHA = "f4842198731df72b17cea2859b46728ca2556a9407ec31c2faabfc79a1805389"
-		})
+		t.Cleanup(func() { ortPkgSHA, ortLibSHA = realPkgSHA, realLibSHA })
 		home := t.TempDir()
 		withFakeFetch(t, func(url string) ([]byte, error) {
-			if !strings.HasPrefix(url, "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.16.1/") {
+			if !strings.HasPrefix(url, "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/"+ORTVersion+"/") {
 				t.Fatalf("the runtime comes from the official NuGet feed: %s", url)
 			}
 			return pkg, nil

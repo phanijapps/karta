@@ -31,6 +31,21 @@ Imports: `zbot/zh/{domain,compose,eventbus}` (the last in tests), its own
 shard's, not zh's), the vendored driver, fastembed/onnxruntime. The shard's
 `boundary_test.go` enforces the closure (rule 6.2).
 
+**The ONNX Runtime pin follows the binding** (`alaya/ort.go`): `ORTVersion`
+is the release the selected `github.com/yalue/onnxruntime_go` targets — its
+README says so — with both digests recorded from the real download. The
+binding moved v1.7.0 → v1.38.0 under a `go mod tidy` once and the pin stayed
+at 1.16.1: the runtime spoke C API 17, the binding needed 31, fastembed
+failed at init and semantic recall was silently off (12). Now
+`ort_pin_test.go` fails `task test:shards` on any drift, and
+`TestProvisionedORTRuntimeInitializes` loads the runtime the setup
+provisioned under `~/.zbot` for real wherever it exists. **To bump:**
+upgrade the binding, read its README, set `ORTVersion`, re-record
+`ortPkgSHA`/`ortLibSHA` from the download (`ALAYA_ORT_FETCH=1 go test
+-run TestORTFetchMatchesPinnedDigests` proves them), then `task
+setup:alaya` fetches the new runtime (the old directory is left alone; the
+loader selects by version).
+
 ## What is in the shard (and why the LOC is what it is)
 
 11,009 LOC, the donor whole minus nothing structural: the engine, the

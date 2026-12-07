@@ -18,12 +18,12 @@ the oracle is the product's own startup log after `task setup:alaya`.
 
 ## 2. The operator path and the record
 
-- [ ] 2.1 `task setup:alaya` re-run on this machine: 1.31.0 fetched; the
+- [x] 2.1 `task setup:alaya` re-run on this machine **2026-12-06:** 1.31.0 fetched (27 MB, digest-verified by the setup itself; 1.16.1 left beside it); the product in a throwaway home with the cache symlinked logged `alaya embedding producer active (BAAI/bge-small-en-v1.5; 0 records awaiting embeddings)` and no "off" line.: 1.31.0 fetched; the
   product started in a throwaway home with the operator's cache symlinked
   logs no "embedding producer off". The window restarted.
-- [ ] 2.2 `shards/memory/AGENTS.md` (how to bump the pin), README (re-run
+- [x] 2.2 `shards/memory/AGENTS.md` **2026-12-06:** also the existing fetcher test (`embed_test.go`) restored the pins by typing the OLD digests — reverting them for every later test in the binary; it restores what it saved now and reads the version from the pin. (how to bump the pin), README (re-run
   setup after a binding upgrade), the `alaya-recall` delta validated.
-- [ ] 2.3 Each AC verified to FAIL first, then pass; the one-shot prints
+- [x] 2.3 Each AC verified to FAIL first **2026-12-06:** each AC's block FAILED alone on `main`@`9f07096`; the one-shot printed `ALL ACS MET` (exit 0, 14 min 33 s) on the branch., then pass; the one-shot prints
   `ALL ACS MET`.
 
 ## 3. Review and hardening

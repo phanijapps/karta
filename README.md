@@ -37,7 +37,9 @@ chat app open can leave fewer than that of the kernel's default 128
 task setup:alaya      # once per machine, needs the network: the LadybugDB driver
                       # (pinned checkout) + its engine library + the fts/vector
                       # extensions into gitignored third_party/ (and ~/.lbdb),
-                      # then the embedding model under ~/.zbot
+                      # then the ONNX runtime + embedding model under ~/.zbot.
+                      # Re-run it after upgrading the memory shard's deps (a new
+                      # onnxruntime binding needs a new runtime; a test says so)
 task build:agent-jk   # builds the UI and embeds it → agent-jk/bin/agent-jk
 ./agent-jk/bin/agent-jk -home ~/.zbot
 ```
