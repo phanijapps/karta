@@ -72,7 +72,10 @@ func run() error {
 		MinHeight: 700,
 		Linux:     application.LinuxWindow{Icon: icon},
 	})
-	window.Center()
+	// Maximized: the product's layout matches a maximized browser tab's on
+	// first run (13). The minimum stays 1024×700 for when the operator
+	// un-maximizes.
+	window.Maximise()
 	window.SetHTML(startingPage(*home, *address, *timeout))
 
 	// The product's lifetime, owned from here (lifecycle.go): started when

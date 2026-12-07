@@ -278,5 +278,10 @@
   .confirm-actions { display: flex; justify-content: flex-end; gap: var(--ds-space-2); }
   .confirm-actions button { padding: var(--ds-space-2) var(--ds-space-4); min-height: 36px; border-radius: var(--ds-radius-control); font-size: var(--ds-font-nav); cursor: pointer; }
   .cancel { border: 1px solid var(--ds-color-border); background: var(--ds-color-background); color: var(--ds-color-text); }
+  /* The default action's ring is the app's decision, not the engine's :focus-visible
+     heuristic: WebKitGTK draws it after the pointer click that opened the dialog, Chromium
+     does not. Focus lands on "Cancel" when the card opens (the alertdialog pattern) and the
+     ring is shown whenever it is focused, in both. */
+  .confirm-card .cancel:focus { outline: 2px solid var(--ds-color-focus); outline-offset: 3px; }
   .danger { border: 1px solid var(--ds-color-danger-text); background: var(--ds-color-danger-text); color: var(--ds-color-on-danger); }
 </style>
