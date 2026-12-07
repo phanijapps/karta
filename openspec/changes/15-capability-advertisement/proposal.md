@@ -1,0 +1,77 @@
+# Proposal
+
+## Why
+
+Change 14 found one gap and, in its fix, named the pattern that produced
+it. In Quick Chat the model called `memory_remember` and the daemon answered
+`error: unknown tool "memory_remember"`: the persona's Tools section
+advertises the memory tools, the research plane offers them, the chat plane
+does not. Nothing could notice, because **four independent lists describe
+"what tools exist" and nothing ties them together**:
+
+| # | The list | Where it lives | Who writes it |
+|---|---|---|---|
+| 1 | the implementation — each capability's tool provider | `tools.BuiltinProvider`, `alaya.System.ToolProvider`, the ward host's `Tools()`, the MCP executor | the shard |
+| 2 | the root's wiring, once per consumer | research: `boot.go` `domain.Multi(builtins, alaya)`; chat: `chatplane.go` (ward + MCP, hand-built); delegations: per-agent `spec.Tools` allowlists | the composition root, by hand |
+| 3 | the prompt — a seeded section file that lists the tools the model is told it has, plus a "Coming (not yet available)" paragraph | `seedassets/prompts/tools.md` | a file |
+| 4 | guards and allowlists, applied differently per plane | `NewWardGuard`, `NewMemoryGuard`, `FilterTools(toolAllow)` | the root again |
+
+Every new capability must be threaded through every plane *and* the prompt
+file; every new plane must re-list every capability and re-apply every
+guard. That is "engine seeding", and it is the root knowing all of it — which
+it cannot, as the operator put it: plugins should be independent and
+advertise their capabilities.
+
+The plate already holds the seed of the answer twice — the tools piece's
+live `ExecutorSlot` + `Specs func()` roster (07) and `registrypiece` for
+skills — each as a one-off. This change generalizes it: **capabilities
+advertise; planes derive.**
+
+## What Changes
+
+1. **A capability seam in `zh/domain`** (pure, stdlib): a `Capability` —
+   `Name`, the `Provider` of its tools, the `Planes` it is for (research,
+   chat, delegation, …), the model-facing `Prompt` fragment its piece owns,
+   and `Policies` it declares — and a `CapabilityRegistry` that holds the
+   published set. The piece that implements the tools writes what the model
+   will read about them.
+2. **The four providers publish**: the tools shard (builtins), the memory
+   shard (memory + knowledge tools), the ward host (ward tools, from the
+   product), the MCP roster (the live `Specs`). Each publishes from its own
+   shard at mount — never from the root.
+3. **Every plane derives two things** from the registry: its **roster**
+   (capabilities whose planes include it) and the **Tools roster section of
+   its prompt**, rendered from exactly the capabilities offered in that
+   exchange — as a dynamic section, the way Task Analysis and Skills already
+   are. "Advertised == offered" becomes structural: the thing 14 wanted to
+   test for cannot be violated. The static `tools.md` goes back to what the
+   spec calls it — tool discipline — without the hand-kept list; the
+   "Coming" paragraph is rendered from capabilities whose piece is not
+   mounted, or omitted: a product decision the spec makes once (omitted).
+4. **The root mounts pieces, not lists**: `boot.go` no longer builds
+   `domain.Multi(builtins, alaya)`; `chatplane.go` no longer hand-assembles
+   ward + MCP. They read the registry slot. The research plane and the chat
+   plane are the two consumers this change moves.
+5. **The regression 14 found is the acceptance floor**: the chat exchange
+   offers every memory tool its persona names; a `memory_remember` through
+   the chat plane stores a record.
+
+Out of scope, named as follow-ups so the shape is known: **(B)**
+delegations — per-agent allowlists become capability filters (the registry
+is the source; today's `spec.Tools` lists stay as they are); **(C)** the
+guards as declared policies applied uniformly by the consumer (the
+`Capability.Policies` field exists for it; today's guards keep their
+per-plane application); **the TUI** as a third consumer.
+
+## Impact
+
+- `zh/domain/capability.go` (the seam; purity tests cover it); the registry
+  in `zh/compose` (a slot the plate already knows how to hold); publishers in
+  `shards/tools`, `shards/memory/alaya`, the ward host (`agent-jk`), the MCP
+  roster; consumers in `shards/engine/eino` (the research inventory), the
+  prompt composer (`shards/engine/sysprompt`), `daemon/chat` (the lean
+  exchange's extra tools); `daemon/boot` wires the slot and stops naming
+  tools; the seed asset loses its list. Specs: `capabilities` ADDED;
+  `system-prompt`, `chat-modes`, `composition-root` MODIFIED. No contract
+  change (tool calls flow as they do today). The operator's data does not
+  change.
