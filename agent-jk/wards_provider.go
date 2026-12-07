@@ -47,13 +47,16 @@ func (p wardProvider) NewHost() domain.WardHost { return wardtools.NewHost(p.vau
 
 // Capabilities is the product's own account of the ward tools for the
 // planes (15): the capability is written where the tools are. The names
-// and descriptions are the same for every host; a host binds the paths.
-// The composition root relays this into the registry — it never writes it.
+// and descriptions are the same for every host; a host binds the paths —
+// so the capability is PlaneOwned: its Provider is the declaration, and
+// each plane offers the tools bound to the host it owns. The composition
+// root relays this into the registry — it never writes it.
 func (p wardProvider) Capabilities() []domain.Capability {
 	tools := wardtools.NewHost(p.vault).Tools()
 	return []domain.Capability{{
 		Name: "ward", Title: "ward", Provider: tools.Provider(),
-		Planes: []string{domain.PlaneResearch, domain.PlaneChat},
+		Planes:  []string{domain.PlaneResearch, domain.PlaneChat},
+		PlaneOwned: true, // a declaration: a plane binds the tools to ITS host (the engine per run, the chat plane to its sticky host)
 		Prompt: "Ward-scoped file tools and shell execution act inside the active ward only; `ward_index` lists the wards, `ward_use` enters one.",
 	}}
 }

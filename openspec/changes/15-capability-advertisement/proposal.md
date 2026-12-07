@@ -58,10 +58,13 @@ advertise; planes derive.**
 
 Out of scope, named as follow-ups so the shape is known: **(B)**
 delegations — per-agent allowlists become capability filters (the registry
-is the source; today's `spec.Tools` lists stay as they are); **(C)** the
-guards as declared policies applied uniformly by the consumer (the
-`Capability.Policies` field exists for it; today's guards keep their
-per-plane application); **the TUI** as a third consumer.
+is the source; today's `spec.Tools` lists stay as they are; children's
+prompts DO get the roster of what they offer — that part landed in 15);
+**(C)** the guards as declared policies applied uniformly by the consumer
+(the `Capability.Policies` field exists for it; today's guards keep their
+per-plane application); **the TUI** as a third consumer; the final
+chat round, which offers no tools and still carries the roster (pre-
+existing, unchanged).
 
 ## Impact
 
@@ -75,3 +78,39 @@ per-plane application); **the TUI** as a third consumer.
   `system-prompt`, `chat-modes`, `composition-root` MODIFIED. No contract
   change (tool calls flow as they do today). The operator's data does not
   change.
+
+## Amendments (2026-12-07, during implementation and the review round — each from running)
+
+- **Plane-owned capabilities.** The ward capability's provider is a
+  declaration (names and descriptions from a throwaway host); the review
+  found it entering the research roster AHEAD of the engine's sticky,
+  guarded ward plane — the unguarded copy executed (a P0). A `PlaneOwned`
+  flag now makes the registry's plane provider skip it; the engine's ward
+  seam supplies the run's host's tools, the chat plane binds them to its
+  sticky host. Proven by a test that fails without the flag (every ward
+  tool offered twice).
+- **The roster is rendered where the offer is known**: inside each ADK step
+  from plane + the engine's extras + the skill tool (the first cut rendered
+  from the plane alone, before the session-state tools existed); in the
+  legacy loop where its tools are; and every run's prompt carries the marker
+  (an agent's body — an agent-named root or a delegated child — gets it
+  appended), so "advertised equals offered" holds for children too.
+- **The builtins are not on the chat plane** — the recorded operator
+  direction (no clock/echo on the lean surface), now the builtin
+  capability's own declaration rather than the root's wiring; the first cut
+  had offered them everywhere.
+- **Upgraded homes**: an unedited pre-15 `tools.md` (the hand-kept list and
+  the "Coming" paragraph) is rewritten once under a marker, as the honesty
+  and effort seed upgrades do; an operator-edited copy is left alone.
+- **The capability text is code.** The tool guidance moved from a seeded,
+  operator-editable prompt file into the pieces' Go source — the point of
+  the change (the piece that implements the tools writes what the model
+  reads) and a loss of operator editability of that text; `tools.md` stays
+  editable for discipline.
+- **Local-only chat sessions** advertise `memory_remember` and refuse it at
+  call time (the memory guard), as before for MCP memory tools; the research
+  plane drops the write instead. Follow-up C unifies the two postures.
+- **The parity test is not under `-race`** (ThreadSanitizer and WebKitGTK's
+  signal-based GC abort each other — 2 of 3 runs died inside WebKit's main
+  loop); rule 3.1 now checks per command and requires an explicit
+  `race-exempt: <reason>` above an un-raced `go test`.

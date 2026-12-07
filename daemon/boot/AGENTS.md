@@ -87,7 +87,7 @@ with the contract's reason code (`cold_cache`, `init_failed`,
 
 ## Agent tool plane
 
-`main.go` composes the tool surface with `tools.Multi(tools.BuiltinProvider{}, alayaSys.ToolProvider(...))` — the builtins (clock, echo) plus the seven alaya memory/knowledge tools — and passes it to both the chat service and the engine. Duplicate tool names panic at composition (startup), never mid-run.
+Not composed here any more (15 — see the paragraph at the end of this file): the pieces publish capabilities into the plate's registry and the planes derive their rosters from it. Before 15, `main.go` composed the tool surface with `tools.Multi(tools.BuiltinProvider{}, alayaSys.ToolProvider(...))` — the builtins (clock, echo) plus the seven alaya memory/knowledge tools — and passes it to both the chat service and the engine. Duplicate tool names panic at composition (startup), never mid-run.
 
 ## Session model wiring (researchpath.go)
 

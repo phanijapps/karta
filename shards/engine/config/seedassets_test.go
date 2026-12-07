@@ -493,3 +493,60 @@ func TestSeedEffortUpgrade(t *testing.T) {
 		t.Fatalf("a user-edited builder seed must be untouched by the effort upgrade:\n%s", got2)
 	}
 }
+
+// An upgraded home's tools.md: the pre-15 seed (a hand-kept tool list and a
+// "Coming" paragraph) is replaced once with the roster-era seed (15); an
+// operator-edited copy is the operator's; a deleted one stays deleted; the
+// marker makes it once.
+func TestToolsPromptUpgradeOnce(t *testing.T) {
+	home, paths := tempHome(t)
+	if err := os.MkdirAll(paths.ConfigDir("prompts"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dst := filepath.Join(paths.ConfigDir("prompts"), "tools.md")
+	if err := os.WriteFile(dst, []byte(toolsPromptPre15), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := upgradeToolsPrompt(context.Background(), paths); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, _ := seedAssetFSRead(context.Background(), "seedassets/prompts/tools.md")
+	if string(got) != want {
+		t.Fatalf("unedited pre-15 tools.md not upgraded:\n%s", got)
+	}
+	// "Dropping" the marker places it: seedExamples checks it and never
+	// upgrades this home again.
+	if _, err := os.Stat(filepath.Join(home, toolsRosterSeedMarker)); err != nil {
+		t.Fatal("the marker was not placed — the upgrade would run again")
+	}
+	if err := upgradeToolsPrompt(context.Background(), paths); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ = os.ReadFile(dst); string(got) != want {
+		t.Fatal("a second upgrade changed the file")
+	}
+	// An edited copy is the operator's.
+	if err := os.WriteFile(dst, []byte(toolsPromptPre15+"\nmy note\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := upgradeToolsPrompt(context.Background(), paths); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ = os.ReadFile(dst); string(got) != toolsPromptPre15+"\nmy note\n" {
+		t.Fatalf("an edited tools.md was overwritten:\n%s", got)
+	}
+	// A deleted one stays deleted.
+	if err := os.Remove(dst); err != nil {
+		t.Fatal(err)
+	}
+	if err := upgradeToolsPrompt(context.Background(), paths); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(dst); !os.IsNotExist(err) {
+		t.Fatalf("a deleted tools.md was resurrected (%v)", err)
+	}
+}

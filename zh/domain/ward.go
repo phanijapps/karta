@@ -151,9 +151,8 @@ type CapabilityPublisher interface {
 	Capabilities() []Capability
 }
 
-// Provider is the ward plane's tools as one provider, in the order the
-// planes offer them: index, use, create, list, reads, write, shell — the
-// nil kinds skipped. For rosters and registries; a run's host still builds
+// Provider is the ward plane's tools as one provider — index, use,
+// create, list, write, shell, then the reads — the nil kinds skipped. For rosters and registries; a run's host still builds
 // the set it offers through the engine's inventory.
 func (w WardTools) Provider() Provider {
 	return WardToolsProvider(w)

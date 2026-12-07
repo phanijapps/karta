@@ -23,10 +23,11 @@ Ward) + the research protocol.
 
 #### Scenario: Remember in chat
 
-- **WHEN** the user asks the chat to remember a durable fact and the model
-  calls `memory_remember`
+- **WHEN** the user asks the chat to remember a durable fact, the model
+  calls `memory_remember`, and the session is not local-only
 - **THEN** the tool is offered to the chat exchange, the record is stored
   under the agent's provenance, and a later recall in any session finds it
+  (a local-only session keeps the memory guard — the call is refused)
 
 #### Scenario: Research session — the persona plus the pipeline
 

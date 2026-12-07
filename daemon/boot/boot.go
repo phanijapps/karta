@@ -210,10 +210,12 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	}
 	embedStatus := mounted.getEmbeddings(embedOut)
 
-	// Quick chat's BASE plane is EMPTY (operator direction: no clock,
-	// no echo, no alaya tools on the lean surface) — the ward + MCP
-	// planes mount per exchange in wireChatToolPlane below. Memory
-	// rides the ## Context section, not tools.
+	// Quick chat's BASE plane is EMPTY: the planes mount per exchange in
+	// wireChatToolPlane below, from the capability registry — the memory
+	// and knowledge tools (15: a model told it can remember can) and MCP;
+	// the builtins stay off the lean surface (operator direction, now the
+	// builtin capability's own declaration); recall also rides the ##
+	// Context section.
 	chatSvc := chat.NewStoreBacked(db, provStore, providers.NewChatClient(), emptyProvider{}, bus, nil)
 
 	// Wards are a PRODUCT concern (06, Decision 3): the vault lives in

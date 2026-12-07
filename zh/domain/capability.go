@@ -52,6 +52,15 @@ type Capability struct {
 	// Policies the capability declares for its tools (follow-up C applies
 	// them; today the planes apply the ward and memory guards themselves).
 	Policies []string
+	// PlaneOwned marks a capability whose tools are bound per plane
+	// instance — a session's ward host — so its Provider is a DECLARATION
+	// (the names and descriptions every instance shares), never a tool set a
+	// plane may execute: ProviderFor skips it, and a plane that offers it
+	// builds its own instance (the engine's ward seam per run, the chat
+	// plane's sticky host). Without this, the declaration's throwaway tools
+	// entered the research roster ahead of the sticky, guarded ones and the
+	// unguarded copy executed (15's review).
+	PlaneOwned bool
 }
 
 // ForPlane reports whether the capability is offered on plane.
@@ -160,6 +169,9 @@ type planeProvider struct {
 func (p *planeProvider) Tools() []Tool {
 	var out []Tool
 	for _, c := range p.r.For(p.plane) {
+		if c.Provider == nil || c.PlaneOwned {
+			continue // a declaration (or an empty publish) executes nothing
+		}
 		out = append(out, c.Provider.Tools()...)
 	}
 	// Two capabilities may share one provider (memory and knowledge are
@@ -209,37 +221,64 @@ func RenderRoster(offered []Tool, caps []Capability) string {
 	}
 	var groups []*group
 	engine := &group{}
-	seen := map[string]bool{}
+	// Each capability's tool names, read once: a live provider (the MCP
+	// roster) reconciles on every Tools() call, and a roster is rendered per
+	// step — tens of reconciles per run would be the cost of asking twice.
+	// Which capability owns a tool: the one that DESCRIBES it by name
+	// first (memory and knowledge share one provider that lists all seven
+	// alaya tools — the description is the piece saying which group a tool
+	// belongs to), else the first capability whose provider lists it.
+	owner := map[string]*Capability{}
 	for i := range caps {
-		groups = append(groups, &group{cap: &caps[i]})
+		g := &group{cap: &caps[i]}
+		groups = append(groups, g)
+		for name := range g.cap.Descriptions {
+			if _, taken := owner[name]; !taken && g.cap.Describes(name) {
+				owner[name] = g.cap
+			}
+		}
 	}
+	for _, g := range groups {
+		if g.cap.Provider == nil {
+			continue
+		}
+		for _, own := range g.cap.Provider.Tools() {
+			if own != nil {
+				if _, taken := owner[own.Def().Name]; !taken {
+					owner[own.Def().Name] = g.cap
+				}
+			}
+		}
+	}
+	seen := map[string]bool{}
 	for _, t := range offered {
 		name := t.Def().Name
 		if seen[name] {
 			continue
 		}
 		seen[name] = true
-		placed := false
-		for _, g := range groups {
-			if g.cap.Describes(name) {
-				g.tools = append(g.tools, t)
-				placed = true
-				break
+		if c := owner[name]; c != nil {
+			for _, g := range groups {
+				if g.cap == c {
+					g.tools = append(g.tools, t)
+					break
+				}
 			}
-		}
-		if !placed {
+		} else {
 			engine.tools = append(engine.tools, t)
 		}
 	}
 	var b strings.Builder
-	b.WriteString("## Tools offered in this exchange\n\nThe tools listed here are the ones you have. Use them as described; anything else you remember hearing of is not available now.\n")
+	b.WriteString(rosterHeading + "\n\nThe tools listed here are the ones you have. Use them as described; anything else you remember hearing of is not available now.\n")
 	write := func(title, prompt string, tools []Tool, c *Capability) {
 		if len(tools) == 0 {
 			return
 		}
 		b.WriteString("\n### " + title + "\n")
 		if prompt != "" {
-			b.WriteString("\n" + strings.TrimSpace(prompt) + "\n")
+			// Indented, so a line of a piece's prose can never parse as a
+			// roster entry.
+			b.WriteString("\n" + indentLines(strings.TrimSpace(prompt)) + "\n")
 		}
 		for _, t := range tools {
 			desc := t.Def().Description
@@ -256,17 +295,34 @@ func RenderRoster(offered []Tool, caps []Capability) string {
 	return strings.TrimRight(b.String(), "\n")
 }
 
+// rosterHeading opens the section RenderRoster writes.
+const rosterHeading = "## Tools offered in this exchange"
+
 // RosterNames lists the tool names a rendered roster section mentions, for
-// the tests that hold "advertised equals offered" to its word.
-func RosterNames(rendered string) []string {
+// the tests that hold "advertised equals offered" to its word. Only the
+// roster section is read — a capability's prose elsewhere in the prompt
+// cannot inflate the advertised set — and only the lines the roster writes
+// (a "- `name`:" line at column 0).
+func RosterNames(prompt string) []string {
+	section, ok := strings.CutPrefix(prompt, rosterHeading)
+	if !ok {
+		if i := strings.Index(prompt, "\n"+rosterHeading); i >= 0 {
+			section = prompt[i+1:]
+		} else {
+			return nil
+		}
+	}
+	if end := strings.Index(section[len(rosterHeading):], "\n## "); end >= 0 {
+		section = section[:len(rosterHeading)+end]
+	}
 	var out []string
-	for _, line := range strings.Split(rendered, "\n") {
+	for _, line := range strings.Split(section, "\n") {
 		if !strings.HasPrefix(line, "- `") {
 			continue
 		}
 		rest := strings.TrimPrefix(line, "- `")
-		if end := strings.IndexByte(rest, '`'); end > 0 {
-			out = append(out, rest[:end])
+		if e := strings.IndexByte(rest, '`'); e > 0 {
+			out = append(out, rest[:e])
 		}
 	}
 	sort.Strings(out)
@@ -282,4 +338,15 @@ func WithRoster(prompt string, offered []Tool, caps []Capability) string {
 		return strings.ReplaceAll(prompt, ToolRosterMarker, "")
 	}
 	return strings.Replace(prompt, ToolRosterMarker, roster, 1)
+}
+
+// indentLines prefixes every non-empty line with four spaces.
+func indentLines(s string) string {
+	lines := strings.Split(s, "\n")
+	for i, l := range lines {
+		if strings.TrimSpace(l) != "" {
+			lines[i] = "    " + l
+		}
+	}
+	return strings.Join(lines, "\n")
 }

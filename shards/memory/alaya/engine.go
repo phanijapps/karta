@@ -107,6 +107,7 @@ func (s *System) Capabilities(fallback domain.AlayaHostContext) []domain.Capabil
 			Descriptions: map[string]string{
 				ToolConnect:      "record one typed, directed relationship between two entities; idempotent.",
 				ToolFindEntities: "find entities by name, alias or type.",
+				ToolSchema:       "explain the ontology — the registry's types, read-only.",
 				ToolAbout:        "read one entity's dossier: aliases, referencing records, its neighborhood.",
 			},
 			Policies: []string{"local-only-write"},

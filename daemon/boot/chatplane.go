@@ -1,9 +1,11 @@
 package boot
 
-// The quick-chat tool plane (operator direction, 07): the lean exchange
-// offers the live MCP tools with shared-memory writes guarded — the
-// builtins (clock, echo) and the alaya tools are OFF this surface (memory
-// rides the ## Context section, not tools). The donor also offered the
+// The quick-chat tool plane (15): the lean exchange offers the registry's
+// chat plane — the memory and knowledge tools (so a model told it can
+// remember can), the live MCP tools, shared-memory writes guarded; the
+// builtins stay OFF this surface (operator direction, now the builtin
+// capability's own declaration); recall also rides the ## Context
+// section. The donor also offered the
 // WARD plane here (a sticky host, ward tools, ward events, the active-
 // ward section); wards are a product concern and this daemon binds no
 // vault, so there is no host to wire; a product that binds one (08)
@@ -24,8 +26,8 @@ import (
 	"zbot/zh/domain"
 )
 
-// emptyProvider offers nothing (the chat base plane is the ward+MCP
-// set below — clock/echo/alaya stay off quick chat).
+// emptyProvider offers nothing (the chat plane is the registry's chat
+// set below — clock/echo stay off quick chat).
 type emptyProvider struct{}
 
 func (emptyProvider) Tools() []domain.Tool { return nil }
@@ -77,12 +79,17 @@ func wireChatToolPlane(chatSvc *chat.Service, wards domain.WardProvider, caps *d
 		var set []domain.Tool
 		seen := map[string]bool{}
 		for _, c := range caps.For(domain.PlaneChat) {
-			// The ward capability is a declaration (names, descriptions,
-			// prompt); its tools are bound to the sticky host this plane
-			// owns — a fresh host from the registry would act on no ward.
-			tools := c.Provider.Tools()
-			if c.Name == "ward" && host != nil {
-				tools = host.Tools().Provider().Tools()
+			var tools []domain.Tool
+			// A plane-owned capability is a declaration (names,
+			// descriptions, prompt); its tools are bound to the instance
+			// this plane owns — the sticky host — never the declaration's.
+			// With no host, the capability offers nothing here.
+			if c.PlaneOwned {
+				if host != nil {
+					tools = append(tools, host.Tools().Provider().Tools()...)
+				}
+			} else {
+				tools = append(tools, c.Provider.Tools()...)
 			}
 			for _, tool := range domain.DedupeTools(tools) {
 				if seen[tool.Def().Name] {

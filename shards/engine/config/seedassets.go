@@ -71,6 +71,12 @@ func seedExamples(ctx context.Context, paths Paths) error {
 			return err
 		}
 	}
+	// The roster upgrade of an unedited tools.md (15): once per home.
+	if !markerExists(paths.Home, toolsRosterSeedMarker) {
+		if err := upgradeToolsPrompt(ctx, paths); err != nil {
+			return err
+		}
+	}
 	// Agents+skills ride the roster marker (seed-operator-roster):
 	// one marker written after BOTH walks, so the pair seeds as a unit.
 	if markerExists(paths.Home, exampleRosterMarker) {

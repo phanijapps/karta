@@ -84,8 +84,16 @@ standalone — the same check as the gate, inside `task test:shards`.
 
 **Rosters and prompts derive from the capability registry (15).** With
 `SetCapabilities`, the eino inventory's base is the registry's research
-plane (the MCP capability arrives through it, live; the separate MCP seam
-is then not consulted) and every run's prompt gets the roster it actually
-offers (`domain.WithRoster`, filled at the composer's marker; `sysprompt`
-places the marker after Tools with `WithToolRoster()`). Tests construct
-the adapter without a registry and use the pre-registry path.
+plane — minus plane-owned capabilities, whose tools the run's own host
+supplies (the ward seam; 15's review: the declaration's throwaway tools
+once shadowed the guarded plane) — and the MCP capability arrives through
+it, live (the separate MCP seam then feeds only MCPToolNames and the
+admission). Every run's prompt gets the roster it actually offers:
+`prepareRun` makes sure the marker is there (an agent body gets it
+appended — children too), each ADK step renders it from plane + extras +
+the skill tool right before the tool node, and the legacy loop renders it
+where it knows its tools. The roster is rendered per step; the inventory
+is re-derived per call, so a mid-run ward entry or MCP death can leave a
+step's system message naming a tool the next call no longer offers — the
+roster is a snapshot, the offer is live. Tests construct the adapter
+without a registry and use the pre-registry path.

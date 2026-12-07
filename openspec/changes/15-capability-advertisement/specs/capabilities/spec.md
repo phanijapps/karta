@@ -6,7 +6,9 @@
 
 A capability SHALL be a pure value in `zh/domain`: a name, the provider of
 its tools, the planes it is for, the model-facing description its piece
-owns, and the policies it declares. A piece that provides tools SHALL
+owns, the policies it declares, and whether the tools are plane-owned
+(bound per plane instance — a session's host — so the provider is a
+declaration a plane never executes directly). A piece that provides tools SHALL
 publish its capability into the plate's capability registry at mount — from
 its own shard, never from the composition root.
 
@@ -34,16 +36,18 @@ tool it is not told of.
 
 #### Scenario: Advertised equals offered, structurally
 
-- **WHEN** any plane composes an exchange
+- **WHEN** any plane composes an exchange — a research run, a delegated
+  child, an agent-named run, the chat exchange
 - **THEN** the tool names in its prompt's roster section equal the tool
   names it offers, for every plane, without a test having to check
 
 #### Scenario: The regression 14 found
 
-- **WHEN** the user asks the chat to remember and the model calls
-  `memory_remember`
+- **WHEN** the user asks the chat to remember, the model calls
+  `memory_remember`, and the session is not local-only
 - **THEN** the chat exchange offers the tool and the record is stored
-  under the agent's provenance
+  under the agent's provenance (a local-only session keeps the memory
+  guard: the call is refused, as the research plane drops the write)
 
 ### Requirement: The root mounts pieces, not lists
 
@@ -55,7 +59,16 @@ naming capability tools itself.
 
 - **WHEN** `daemon/boot` is read
 - **THEN** no plane's tool roster is built there by naming a shard's tools;
-  the planes read the registry
+  the planes read the registry (the one relay — a product's ward provider
+  publishing its capability — passes the product's account through)
+
+#### Scenario: A plane-owned declaration never executes
+
+- **WHEN** a capability is plane-owned (the ward tools, bound to a
+  session's host)
+- **THEN** the registry's plane provider excludes it, and a plane offers
+  the tools bound to the host it owns — the engine's guarded ward plane
+  per run, the chat plane's sticky host — never the declaration's
 
 ### Requirement: The prompt's tool roster is a dynamic section
 

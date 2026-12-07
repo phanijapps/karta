@@ -118,10 +118,20 @@ done < <(for m in $(newtree_dirs); do (cd "$m" && go list -f '{{.Dir}}' ./... 2>
   case "$dir" in */cmd/*|*/apigen|*/tools/*|*/testdata) continue;; esac
   [[ -f "$dir/AGENTS.md" ]] || echo "${dir#"$REPO_ROOT"/}"; done); done)
 
-# ─── rule 3.1  every test task runs -race ──────────────────────────────────
+# ─── rule 3.1  every test command runs -race ──────────────────────────────
+# Per COMMAND, not per task: a task whose other commands carry -race must
+# not hide an un-raced one (15: the WebKitGTK parity command). An exemption
+# is explicit — a `race-exempt: <reason>` comment on the line above the
+# command — so the gate reads the reason, not the absence.
 for t in test:zh test:shards test:daemon test:agent-jk test:cli test:desktop; do
-  awk -v t="  $t:" '$0 == t {f=1; next} f && /^  [a-z]/ {exit} f' Taskfile.yml | grep -q -- '-race' \
-    || note "rule 3.1: -race missing from the $t task in Taskfile.yml"
+  awk -v t="  $t:" '$0 == t {f=1; next} f && /^  [a-z]/ {exit} f' Taskfile.yml \
+  | awk '/go test/ && !/-race/ { print prev " || " $0 } { prev = $0 }' \
+  | while IFS= read -r line; do
+      case "$line" in
+        *"race-exempt:"*) ;;
+        *) note "rule 3.1: a go test command without -race in the $t task (no race-exempt reason): ${line##*|| }" ;;
+      esac
+    done
 done
 
 # ─── rule 5.3  contract-first (codegen must MATCH the contract) ────────────

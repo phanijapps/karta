@@ -380,6 +380,7 @@ func (a *Adapter) runLoop(ctx context.Context, events chan domain.TimelineEvent,
 			if a.needsDelegationReader(in, msgs) {
 				offered = append(offered, delegationReader{st: a.st, in: in})
 			}
+			a.fillLegacyRoster(&in, offered)
 			// Inject progress nudges (advisory user messages, not system
 			// prompts — the model sees them as steering, not overrides).
 			if nudge := tracker.Nudge(step, softBudget, hardBudget); nudge != "" {

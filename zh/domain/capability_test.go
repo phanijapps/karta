@@ -122,3 +122,33 @@ func sortStrings(s []string) {
 		}
 	}
 }
+
+// Memory and knowledge share one provider (the alaya system's seven tools);
+// the capability that DESCRIBES a tool owns it, so each tool is rendered
+// under its own group — never under whichever capability was published last.
+func TestSharedProviderToolsGroupByDescription(t *testing.T) {
+	seven := listProvider{tools: capTools("memory_remember", "knowledge_connect", "knowledge_schema")}
+	caps := []Capability{
+		{Name: "memory", Title: "memory (alaya)", Provider: seven, Descriptions: map[string]string{"memory_remember": "store a durable fact"}},
+		{Name: "knowledge", Title: "knowledge graph", Provider: seven, Descriptions: map[string]string{"knowledge_connect": "link two entities", "knowledge_schema": "explain the ontology"}},
+	}
+	out := RenderRoster(seven.Tools(), caps)
+	mem, kno := strings.Index(out, "### memory (alaya)"), strings.Index(out, "### knowledge graph")
+	if mem < 0 || kno < 0 || mem > kno {
+		t.Fatalf("groups missing or out of order:\n%s", out)
+	}
+	memSection, knSection := out[mem:kno], out[kno:]
+	for _, want := range []string{"`memory_remember`: store a durable fact"} {
+		if !strings.Contains(memSection, want) {
+			t.Errorf("memory section lacks %q:\n%s", want, memSection)
+		}
+	}
+	for _, want := range []string{"`knowledge_connect`: link two entities", "`knowledge_schema`: explain the ontology"} {
+		if !strings.Contains(knSection, want) {
+			t.Errorf("knowledge section lacks %q:\n%s", want, knSection)
+		}
+	}
+	if strings.Contains(memSection, "knowledge_") || strings.Contains(knSection, "memory_") {
+		t.Errorf("a tool landed under the wrong group:\n%s", out)
+	}
+}

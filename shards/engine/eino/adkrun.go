@@ -49,14 +49,14 @@ func (a *Adapter) runAgent(ctx context.Context, events chan domain.TimelineEvent
 	defer func() { s.telemetry.markClosed() }()
 	s.telemetry.phase(ctx, "running")
 	in.ids = st.ids
-	offered, dropped, collided := a.inventory(ctx, events, in)
-	// The prompt's roster is rendered from what this run offers — the same
-	// list the model gets (15). The marker sits in the Tools position when
-	// the persona was composed with one; a prompt without it (a child's
-	// agent body) is left alone — children are follow-up B.
-	if a.caps != nil {
-		in.systemPrompt = domain.WithRoster(in.systemPrompt, offered, a.caps.For(domain.PlaneResearch))
+	// Every run's prompt carries the roster marker (15): a persona composed
+	// with one already has it; an agent's body (an agent-named root, a
+	// delegated child) gets it appended, so the roster rendered at the step
+	// names exactly what that run offers — children included.
+	if a.caps != nil && !strings.Contains(in.systemPrompt, domain.ToolRosterMarker) {
+		in.systemPrompt = strings.TrimSpace(in.systemPrompt + "\n\n" + domain.ToolRosterMarker)
 	}
+	offered, dropped, collided := a.inventory(ctx, events, in)
 	if line := a.reportDrops(st, dropped, collided); line != "" {
 		s.emit(domain.EventAgentStep, line)
 	}
@@ -197,7 +197,9 @@ func (a *Adapter) runOnce(ctx context.Context, s *runSetup, in runInput, base mo
 	// analysis (bypass/failure) — no skill tool, as the bodies path had no
 	// skills section; a non-empty-or-empty-but-non-nil list offers the
 	// recommendations (empty = every provisioned skill, decision D3).
+	skillTool := false
 	if a.opts.ProgressiveSkills && a.snapFn != nil && !noTools && in.skills != nil {
+		skillTool = true
 		name := skillToolName
 		sk, err := skill.NewMiddleware(ctx, &skill.Config{Backend: &scopedSkillBackend{snap: a.snapFn, allow: in.skills}, SkillToolName: &name})
 		if err != nil {
@@ -207,6 +209,17 @@ func (a *Adapter) runOnce(ctx context.Context, s *runSetup, in runInput, base mo
 	}
 	handlers = append(handlers, usage)
 
+	// The prompt's roster is rendered from everything this step offers —
+	// the plane, the engine's extras and the skill tool — the same list the
+	// model gets (15). prepareRun made sure the prompt carries the marker;
+	// a roster names what is offered and nothing else.
+	if a.caps != nil {
+		all := append(append([]domain.Tool{}, offered...), extras...)
+		if skillTool {
+			all = append(all, skillRosterTool{})
+		}
+		in.systemPrompt = domain.WithRoster(in.systemPrompt, all, a.caps.For(domain.PlaneResearch))
+	}
 	toolsForNode := einoTools(append(append([]domain.Tool{}, offered...), extras...))
 	if len(toolsForNode) == 0 {
 		toolsForNode = []tool.BaseTool{placeholderTool{}} // see placeholderTool

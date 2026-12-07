@@ -20,6 +20,7 @@ import (
 	"zbot/shard/engine/providers"
 	"zbot/shard/engine/registry"
 	"zbot/shard/engine/store"
+	"zbot/shard/engine/wardtest"
 	"zbot/shard/memory/alaya"
 	"zbot/shard/tools/core"
 	"zbot/zh/domain"
@@ -73,13 +74,80 @@ func TestMountPublishesEveryCapability(t *testing.T) {
 	for _, c := range fakeWard.Capabilities() {
 		mounted.caps.Publish(c)
 	}
+	// The registry's chat plane: memory and knowledge yes, the builtins
+	// no (the lean surface offers no clock/echo — operator direction,
+	// now the capability's own declaration), and never the ward
+	// declaration's tools (PlaneOwned: a plane binds those to its host).
 	roster := toolNamesOf(mounted.caps.ProviderFor(domain.PlaneChat).Tools())
-	for _, want := range []string{"clock.now", "memory_remember", "knowledge_about", "ward_use"} {
+	for _, want := range []string{"memory_remember", "knowledge_about"} {
 		if !contains(roster, want) {
 			t.Errorf("the chat roster lacks %s: %v", want, roster)
 		}
 	}
+	for _, not := range []string{"clock.now", "echo", "ward_use"} {
+		if contains(roster, not) {
+			t.Errorf("the registry's chat plane hands out %s: %v", not, roster)
+		}
+	}
+	if !contains(toolNamesOf(mounted.caps.ProviderFor(domain.PlaneResearch).Tools()), "clock.now") {
+		t.Error("the research plane lacks the builtins")
+	}
 	_ = sys
+}
+
+// A plane-owned capability reaches a plane only through the instance the
+// plane owns: the chat plane binds the ward tools to its sticky host — the
+// declaration's throwaway tools never execute (15's review: the research
+// inventory used to take them ahead of the guarded plane).
+func TestChatBindsTheWardCapabilityToItsStickyHost(t *testing.T) {
+	ctx := t.Context()
+	home := t.TempDir()
+	root := t.TempDir()
+	wp, err := wardtest.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	publishing := publishingWard{Provider: wp}
+	svc, fc, _ := chatForTest(t, ctx, home, filepath.Join(home, "config", "mcps"), publishing)
+	fc.responses = []providers.ChatResponse{{Message: providers.ChatMessage{Role: "assistant", Content: "done"}}}
+	if out := svc.SendIn(ctx, chat.DefaultSessionID, "hello", "fake", "model"); out.Err != nil {
+		t.Fatalf("send: %v", out.Err)
+	}
+	var offered []string
+	for _, d := range fc.defs() {
+		offered = append(offered, d.Function.Name)
+	}
+	for _, n := range []string{"ward_use", "ward_create", "ward_list"} {
+		if count(offered, n) != 1 {
+			t.Errorf("%s offered %d times: %v", n, count(offered, n), offered)
+		}
+	}
+	if count(offered, "wards") > 0 {
+		t.Errorf("the index tool offered on the chat plane: %v", offered)
+	}
+}
+
+// publishingWard is a product's ward provider that publishes its capability
+// (domain.CapabilityPublisher) — the declaration's tools come from a
+// throwaway host, exactly as the product's does.
+type publishingWard struct{ *wardtest.Provider }
+
+func (p publishingWard) Capabilities() []domain.Capability {
+	throwaway := p.Provider.NewHost()
+	return []domain.Capability{{
+		Name: "ward", Title: "ward", PlaneOwned: true, Planes: []string{domain.PlaneResearch, domain.PlaneChat},
+		Provider: throwaway.Tools().Provider(),
+	}}
+}
+
+func count(xs []string, x string) int {
+	n := 0
+	for _, v := range xs {
+		if v == x {
+			n++
+		}
+	}
+	return n
 }
 
 type fakeWardPublisher struct{ tools []string }
@@ -89,7 +157,7 @@ func (f fakeWardPublisher) Capabilities() []domain.Capability {
 	for _, n := range f.tools {
 		ts = append(ts, defOnlyTool{name: n})
 	}
-	return []domain.Capability{{Name: "ward", Title: "ward", Planes: []string{domain.PlaneResearch, domain.PlaneChat}, Prompt: "the ward's files", Provider: listProv{ts}}}
+	return []domain.Capability{{Name: "ward", Title: "ward", Planes: []string{domain.PlaneResearch, domain.PlaneChat}, PlaneOwned: true, Prompt: "the ward's files", Provider: listProv{ts}}}
 }
 
 // Advertised equals offered, on the chat plane, end to end: the lean
@@ -174,9 +242,10 @@ func TestChatRememberStoresARecord(t *testing.T) {
 	}
 }
 
-// mountForTest mounts the plate the way the product does, minus the engine
-// recipe: the registry, the MCP specs, the tools piece (with the live
-// executor and its capability publishes) and the memory piece.
+// mountForTest mounts the pieces the capability tests need: the registry,
+// the MCP specs, the tools piece (with the live executor and its capability
+// publishes) and the memory piece — tools before memory here, the reverse
+// of the product's order; the registry is order-independent by design.
 func mountForTest(t *testing.T, ctx context.Context, home, mcps string) (*mounts, *alaya.System) {
 	t.Helper()
 	mounted, err := mountAll(ctx, registry.Dirs{MCPs: mcps}, log.New(io.Discard, "", 0))
@@ -190,6 +259,7 @@ func mountForTest(t *testing.T, ctx context.Context, home, mcps string) (*mounts
 	if err != nil {
 		t.Fatalf("memory request: %v", err)
 	}
+	mounted.memoryOpen = func(string, alaya.Options) (*alaya.System, error) { return alaya.OpenInMemory(bus) } // the wiring is the subject, not the real LadybugDB
 	if err := mounted.mountMemory(ctx, memReq); err != nil {
 		t.Fatalf("mount memory: %v", err)
 	}
@@ -201,9 +271,19 @@ func mountForTest(t *testing.T, ctx context.Context, home, mcps string) (*mounts
 // chatForTest wires the lean exchange the way the product does (boot.go):
 // a store, a provider store, a fake completer, the persona with the roster
 // marker, the registry, and the chat plane's tools from it.
-func chatForTest(t *testing.T, ctx context.Context, home, mcps string) (*chat.Service, *capturingCompleter, *alaya.System) {
+func chatForTest(t *testing.T, ctx context.Context, home, mcps string, wards ...domain.WardProvider) (*chat.Service, *capturingCompleter, *alaya.System) {
 	t.Helper()
 	mounted, sys := mountForTest(t, ctx, home, mcps)
+	var wardProvider domain.WardProvider
+	if len(wards) > 0 {
+		wardProvider = wards[0]
+		// The root's relay (boot.go): the product's account into the registry.
+		if cp, ok := wardProvider.(domain.CapabilityPublisher); ok {
+			for _, c := range cp.Capabilities() {
+				mounted.caps.Publish(c)
+			}
+		}
+	}
 	db, err := store.Open(filepath.Join(home, "chat.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -227,7 +307,7 @@ func chatForTest(t *testing.T, ctx context.Context, home, mcps string) (*chat.Se
 		return "## Role\n\nYou are Karta.\n\n" + domain.ToolRosterMarker + "\n\n## Custom\n\nx", nil
 	})
 	svc.SetCapabilities(mounted.caps)
-	wireChatToolPlane(svc, nil, mounted.caps, db, bus, providers.NewCatalog())
+	wireChatToolPlane(svc, wardProvider, mounted.caps, db, bus, providers.NewCatalog())
 	return svc, fc, sys
 }
 

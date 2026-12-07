@@ -60,6 +60,11 @@ type mounts struct {
 	// chat exchange) derive their rosters and their prompts from it. The root
 	// mounts the pieces; it names no tool list.
 	caps *domain.CapabilityRegistry
+	// memoryOpen, when set, replaces alaya.Open for the memory piece (tests:
+	// the in-memory driver — a daemon test's subject is the wiring, not the
+	// real LadybugDB, and twenty back-to-back real opens in one test process
+	// fail intermittently with "status 1").
+	memoryOpen func(dir string, opts alaya.Options) (*alaya.System, error)
 }
 
 // mcpSpecsPiece bridges the registry (a shard's *registry.Registry) to the
@@ -124,7 +129,7 @@ func mountAll(ctx context.Context, dirs registry.Dirs, logger *log.Logger) (*mou
 // mountMemory mounts the memory piece once its dependency (the bus) is
 // available, and waits for the database to be open.
 func (m *mounts) mountMemory(ctx context.Context, mem *memoryRequest) error {
-	mp := m.plate.Mount(&memorypiece.Memory{Dir: mem.Dir, Options: mem.Options, Recall: mem.Recall, Slot: m.memory, StoreSlot: m.memStore, Capabilities: m.caps})
+	mp := m.plate.Mount(&memorypiece.Memory{Dir: mem.Dir, Options: mem.Options, Recall: mem.Recall, Slot: m.memory, StoreSlot: m.memStore, Capabilities: m.caps, Open: m.memoryOpen})
 	switch err := mp.Wait(ctx); {
 	case err == nil:
 		return nil
@@ -361,10 +366,11 @@ func (m *mounts) mountTools(ctx context.Context, eng *einoengine.Adapter, logf f
 		panic(err) // mountAll-style: the daemon cannot serve a tool plane it could not evaluate
 	}
 	x, _, _ := m.mcp.Get()
-	// The engine's tool plane is builtins + alaya (Deps.Tools); MCP tools
-	// are the executor's live set, mounted on every run — root and
-	// delegated children alike (07, reviewer P0: dropping this offered no
-	// MCP tools on goal runs; the conformance manifest has no MCP scenario).
+	// The engine's base plane is the registry's research plane (15), which
+	// carries the MCP capability (this executor) live; this seam still
+	// feeds MCPToolNames and the admission (07, reviewer P0: dropping it
+	// offered no MCP tools on goal runs; the conformance manifest has no
+	// MCP scenario). With a registry set, the inventory does not consult it.
 	eng.SetMCPTools(x.Tools)
 	eng.SetMCPAdmission(func(snap registry.Snapshot, origins []domain.MCPOrigin, bind func() error) error {
 		return x.WithCapabilities(snap.MCPs, origins, bind)

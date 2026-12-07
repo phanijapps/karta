@@ -45,6 +45,23 @@ regression.
 
 ## 4. Review and hardening
 
-- [ ] 4.1 Read-only `zbot-reviewer` over the change scope; every P0/P1
-  fixed, each finding re-verified by running.
+- [x] 4.1 Read-only `zbot-reviewer` over the change scope; every P0/P1
+  fixed, each finding re-verified by running. **2026-12-07** (1 P0, 4 P1,
+  9 P2): the P0 — the ward declaration's throwaway tools entered the
+  research roster ahead of the sticky guarded plane (policy bypass, no ward
+  events, cross-session bleed) — closed with `Capability.PlaneOwned` and a
+  test that fails without it (every ward tool twice); the P1s — the roster
+  rendered before the engine's extras (now per step, from everything the
+  step offers), agent-named runs and children without a roster (every run's
+  prompt now carries the marker), the legacy loop sending the literal
+  marker (filled where its tools are known), the builtins offered on chat
+  against the recorded operator direction (planes declared, not offered
+  there), upgraded homes keeping the stale `tools.md` lists (a marker-gated
+  rewrite of an unedited copy) — all fixed; the P2s: the roster names
+  parsed only from the roster section, each capability's tools read once per
+  render, `Publish` with a nil provider harmless, rule 3.1 per command with
+  an explicit `race-exempt`, the stale comments, the daemon tests on the
+  in-memory driver (20 back-to-back real LadybugDB opens failed 6/20), the
+  chat ward binding under test, the spec's local-only caveat and its
+  "slot" wording, the proposal's amendments.
 - [ ] 4.2 `task verify` green after the fixes.

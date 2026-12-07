@@ -249,3 +249,13 @@ func (a *Adapter) delegationTools(ctx context.Context, events chan domain.Timeli
 func (a *Adapter) dispatchDelegate(ctx context.Context, events chan domain.TimelineEvent, in runInput, argsJSON string) domain.Result {
 	return a.delegateTool(ctx, events, in).Exec(ctx, argsJSON)
 }
+
+// fillLegacyRoster renders the legacy loop's roster once the step's tools
+// are known (15); a prompt is never sent with the marker in it. The ADK
+// path renders inside runOnce, where its extras are known.
+func (a *Adapter) fillLegacyRoster(in *runInput, offered []domain.Tool) {
+	if a.caps == nil || !strings.Contains(in.systemPrompt, domain.ToolRosterMarker) {
+		return
+	}
+	in.systemPrompt = domain.WithRoster(in.systemPrompt, offered, a.caps.For(domain.PlaneResearch))
+}
