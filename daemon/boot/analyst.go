@@ -39,6 +39,20 @@ func analysisEffortLevels(catalog *providers.Catalog) func(provider, model strin
 	}
 }
 
+// analysisOutputLimit is the wrapper's output seam: the max output the
+// bound model-metadata vendor declares for the model (0 = unknown, or
+// only a cross-vendor match — the smallest answer could be too small for
+// the decision itself). The analyst asks for it as max_tokens instead of
+// the context window, an input bound.
+func analysisOutputLimit(catalog *providers.Catalog) func(provider, model string) int {
+	return func(provider, model string) int {
+		if m := catalog.ModelOrID(provider, model); m.CatalogScope == modelsdev.ScopeBound {
+			return m.CatalogOutput
+		}
+		return 0
+	}
+}
+
 // agentEffortWarnings compares every agent's declared reasoning_effort
 // with the levels its pinned model lists, and names each agent whose
 // level the model does not — the agent still loads, the value is still

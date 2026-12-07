@@ -76,6 +76,10 @@ type Limits struct {
 	ContextWindow int
 	// Source reports where the window came from (events/settings).
 	Source domain.IntentWindowSource
+	// OutputLimit is the max output the model's vendor declares (0 =
+	// unknown). When set, the request asks for it as max_tokens — the
+	// window is an input bound, not an output cap.
+	OutputLimit int
 }
 
 // Budget is the prompt's token allowance (window − reserve); ≤0 = no
@@ -209,7 +213,13 @@ func (a *Analyzer) Analyze(ctx context.Context, goal string, pkt Packet, provide
 		defer cancel()
 	}
 	extra := a.extraBody(provider, model)
+	// The output cap asked for: the model's declared max output when known,
+	// else the window — the old quantity, too large by definition and
+	// papered over by the retry without it below.
 	maxTokens := lim.ContextWindow
+	if lim.OutputLimit > 0 {
+		maxTokens = lim.OutputLimit
+	}
 	var lastCodes []string
 	var lastErr error
 	var lastParsed domain.IntentAnalysis
@@ -232,8 +242,8 @@ func (a *Analyzer) Analyze(ctx context.Context, goal string, pkt Packet, provide
 		raw, usage, err := a.complete(ctx, provider, model, prompt, msg, body)
 		if err != nil {
 			if errors.Is(err, ErrRequestRejected) && maxTokens > 0 {
-				// The provider's output cap is below the window: the
-				// SAME attempt once more without max_tokens.
+				// The provider's output cap is below what was asked:
+				// the SAME attempt once more without max_tokens.
 				d.MaxTokensDropped, maxTokens = true, 0
 				attempt--
 				continue

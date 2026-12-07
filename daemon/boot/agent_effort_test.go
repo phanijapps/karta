@@ -91,3 +91,40 @@ func TestEffortReporterReportsEachWarningOnce(t *testing.T) {
 		t.Fatalf("a warning that comes back is reported again: %q", logged)
 	}
 }
+
+// E2: the output limit the analyst asks for is the bound vendor's
+// declaration — never a cross-vendor minimum.
+func TestAnalysisOutputLimitIsBoundOnly(t *testing.T) {
+	if _, err := modelsdev.Bundled(); err != nil {
+		t.Skipf("no bundled snapshot: %v", err)
+	}
+	paths := config.NewPaths(t.TempDir())
+	if err := os.MkdirAll(paths.ProvidersDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	store, err := providers.NewStore(paths, config.Config{Providers: []config.ProviderConfig{
+		{Name: "zai", Type: "openai-compatible", BaseURL: "https://api.z.ai/api/coding/paas/v4"},
+		{Name: "ollama", Type: "openai-compatible", BaseURL: "http://localhost:11434/v1"},
+	}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(store.Close)
+	catalog := providers.NewCatalog()
+	catalog.SetEnrich(store.Enrich())
+	out := analysisOutputLimit(catalog)
+	for _, tc := range []struct {
+		provider, model string
+		want            int
+	}{
+		{"zai", "glm-5.3", 131072},      // the exact-URL vendor
+		{"zai", "glm-5v-turbo", 131072}, // the host sibling
+		{"ollama", "glm-5.3:cloud", 0},  // cross: not used
+		{"zai", "mystery", 0},           // unknown
+		{"nowhere", "glm-5.3", 0},       // not a configured provider
+	} {
+		if got := out(tc.provider, tc.model); got != tc.want {
+			t.Errorf("%s/%s output limit = %d; want %d", tc.provider, tc.model, got, tc.want)
+		}
+	}
+}

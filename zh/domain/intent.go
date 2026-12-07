@@ -162,11 +162,21 @@ const (
 
 var planIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
 
+// Where the analysis model's context window came from — the one
+// resolution chain, in order (the engine owns it; the kernel names it).
 const (
+	// WindowFile — the operator's model_limits.yaml entry.
+	WindowFile IntentWindowSource = "file"
 	// WindowOllama — discovered from the provider (Ollama /api/show).
 	WindowOllama IntentWindowSource = "ollama"
-	// WindowTable — the built-in or user-editable limits table.
+	// WindowCatalog — declared by the model-metadata vendor the provider
+	// is bound to.
+	WindowCatalog IntentWindowSource = "catalog"
+	// WindowTable — the residual built-in limits table (local families).
 	WindowTable IntentWindowSource = "table"
-	// WindowFallback — unknown model, the conservative default.
+	// WindowCatalogMin — the model-metadata catalog's cross-vendor
+	// minimum, the smallest context any vendor publishes for the id.
+	WindowCatalogMin IntentWindowSource = "catalog-min"
+	// WindowFallback — nobody declares a window: the 128K default.
 	WindowFallback IntentWindowSource = "fallback"
 )

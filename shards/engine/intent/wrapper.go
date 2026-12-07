@@ -43,6 +43,10 @@ type Config struct {
 	// EffortLevels returns the effort levels a model accepts (the bound
 	// model-metadata vendor's declaration; nil = unknown).
 	EffortLevels func(provider, model string) []string
+	// OutputLimit returns the max output the model's vendor declares for
+	// the decision's request (0 = unknown: the window is asked for, as
+	// before).
+	OutputLimit func(provider, model string) int
 	// BeginAnalysis opens the intent-analyst's execution row for a run
 	// (returning its id; "" = none) and FinishAnalysis closes it with
 	// the decision's status and token usage (nil = no row — tests, the
@@ -415,7 +419,11 @@ func (w *Wrapper) limits(provider, model string) Limits {
 		return Limits{}
 	}
 	window, src := w.Cfg.Window(provider, model)
-	return Limits{ContextWindow: window, Source: src}
+	lim := Limits{ContextWindow: window, Source: src}
+	if w.Cfg.OutputLimit != nil {
+		lim.OutputLimit = w.Cfg.OutputLimit(provider, model)
+	}
+	return lim
 }
 
 func (w *Wrapper) beginAnalysis(sessionID, goal, model string) string {

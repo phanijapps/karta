@@ -45,9 +45,14 @@ prefix — a fact web-searched once and frozen. The daemon (daemon/boot)
 warns when an agent's declared effort is not among its pinned model's
 levels.
 
-**Limits are the model's own** (`Limits{ContextWindow, Source}`,
-resolved by the daemon through providers.ResolveWindow: Ollama-discovered
-→ limits table → 32k). The request carries `max_tokens = window`. The
+**Limits are the model's own** (`Limits{ContextWindow, Source,
+OutputLimit}`, resolved by the daemon through the one chain in
+providers.ResolveWindow: the operator's file → Ollama's report → the
+bound model-metadata vendor → the residual table → the catalog's
+ cross-vendor minimum → the 128K default). The request carries
+`max_tokens` = the bound vendor's declared output limit when known
+(`Config.OutputLimit`), else the window — an input bound, not an output
+cap. The
 composed prompt is measured (~4 chars/token) and the per-kind packet
 caps (`DefaultCaps` 20/20/20/64, caps.go) shrink ONLY when it would
 exceed `window − OutputReserve(4k)` — `Caps.Shrink` scales
@@ -58,8 +63,8 @@ correction block's size is reserved up front and every attempt
 re-measures. A failure after billed attempts still returns the spent
 `Decision` (tokens/attempts ride the failed event and the row). One robustness exception: a provider 4xx (`ErrRequestRejected`)
 retries the SAME attempt once without max_tokens (`MaxTokensDropped`)
-— a provider whose output cap is below the window would otherwise lose
-analysis entirely. Usage rides the optional `UsageCompleter` seam (the
+— a provider whose output cap is below what was asked would otherwise
+lose analysis entirely. Usage rides the optional `UsageCompleter` seam (the
 daemon's llmCaller); plain fakes read as zero.
 
 ## The wrapper (wrapper.go + analysis.go)

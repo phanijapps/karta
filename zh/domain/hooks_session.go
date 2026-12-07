@@ -39,7 +39,9 @@ type IntentModelProposal struct {
 }
 
 // IntentWindowSource says where the analysis model's context window came
-// from (the resolution chain: discovered → table → fallback).
+// from (the resolution chain: the operator's file → the provider's
+// report → the catalog → the residual table → the catalog's
+// cross-vendor minimum → the default).
 type IntentWindowSource string
 
 // ExcerptVerifier proves an excerpt is a substring of the approved view it
