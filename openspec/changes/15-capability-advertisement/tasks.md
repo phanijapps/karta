@@ -65,4 +65,4 @@ regression.
   in-memory driver (20 back-to-back real LadybugDB opens failed 6/20), the
   chat ward binding under test, the spec's local-only caveat and its
   "slot" wording, the proposal's amendments.
-- [ ] 4.2 `task verify` green after the fixes.
+- [x] 4.2 `task verify` green after the fixes — the one-shot printed `ALL ACS MET` (exit 0, 13 min 29 s) with the review round's tests inside (the plane-owned regression, the per-step roster, the tools.md upgrade, the chat ward binding, the per-command race gate).
