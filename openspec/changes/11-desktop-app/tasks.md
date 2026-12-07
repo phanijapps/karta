@@ -66,9 +66,9 @@ operator's own eyes on the window.
   `test:desktop`): the sidecar starts the real `agent-jk` in a throwaway
   home, `/healthz` → address, `GET /` serves the embedded shell, `Stop`
   returns after exit and the port is closed. Prints `desktop conformance: ok`.
-- [ ] 4.2 Spec delta `desktop-app` validated; the AC one-shot prints
+- [x] 4.2 Spec delta `desktop-app` validated **2026-12-06:** the one-shot printed `ALL ACS MET` (exit 0, 15 min 08 s) on `182f0dc` — five ACs then `task verify` with `build:desktop` + `test:desktop` inside.; the AC one-shot prints
   `ALL ACS MET` on `task verify`.
-- [ ] 4.3 Each AC verified to FAIL first, then pass (ACCEPTANCE.md).
+- [x] 4.3 Each AC verified to FAIL first **2026-12-06:** each AC's block FAILED alone on `main`@`415e18d` (recorded in ACCEPTANCE.md) and PASSES on the branch; three AC forms amended from running them (ACCEPTANCE.md). The operator path was also run for real under Xvfb: the window started the product in a throwaway home, `/healthz` 200 after ~1 s, `GET /` served the shell, exactly one `karta` and one `agent-jk`, SIGTERM → both gone, port closed; a root-window capture shows the product's UI rendered in the window., then pass (ACCEPTANCE.md).
 
 ## 5. Review and hardening
 
