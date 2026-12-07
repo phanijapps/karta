@@ -10,4 +10,9 @@ type ProviderConfig struct {
 	PreferTier       string `yaml:"prefer_tier,omitempty"`
 	Locality         string `yaml:"locality,omitempty"`
 	LocalityEndpoint string `yaml:"locality_endpoint,omitempty"`
+	// Catalog names the model-metadata catalog vendor this provider's models
+	// qualify against first (optional). Whether the vendor exists is a
+	// question for the active snapshot, asked where it is known — never
+	// a load error here.
+	Catalog string `yaml:"catalog,omitempty"`
 }

@@ -23,6 +23,14 @@ in the dependency graph (nothing here imports registry/eventbus/engine).
   Optional `locality` needs `locality_endpoint`, the SHA-256 hex digest of
   type, a NUL byte, and the exact base URL; an absent or stale binding is
   treated as unknown. Managed providers can instead be configured in Settings.
+  Optional `catalog` names the model-metadata catalog vendor a
+  provider's models qualify against first (see shards/engine/modelsdev);
+  it is carried, never judged here — an unknown id is a warning where
+  the snapshot is known, never a load error.
+- `model_catalog.url` (`model_catalog.go`): an absent section means the
+  public models.dev catalog, `url: ""` disables the explicit refresh, and
+  anything else must be https (http on loopback, for tests). Nothing
+  fetches it at load; the daemon wires the refresh.
 - `server.address` must be host:port. Loopback is the default and
   recommended bind (the daemon is unauthenticated); a wildcard (0.0.0.0/::)
   or LAN address is an explicit operator choice that exposes the

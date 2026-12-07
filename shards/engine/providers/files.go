@@ -33,6 +33,7 @@ type providerFile struct {
 	BaseURL          string `yaml:"base_url"`
 	Locality         string `yaml:"locality,omitempty"`
 	LocalityEndpoint string `yaml:"locality_endpoint,omitempty"`
+	Catalog          string `yaml:"catalog,omitempty"`
 	APIKeyEnv        string `yaml:"api_key_env,omitempty"`
 	APIKey           string `yaml:"api_key,omitempty"` // must be KeyringMarker when set
 }
@@ -121,6 +122,7 @@ func loadProviderFile(path, stem string) (Provider, error) {
 		APIKeyEnv:  f.APIKeyEnv,
 		UseKeyring: f.APIKey == KeyringMarker,
 		Origin:     OriginFile,
+		Catalog:    f.Catalog,
 	}, nil
 }
 
@@ -167,7 +169,7 @@ func writeProviderFileNew(dir string, p Provider) error {
 
 // marshalProviderFile serializes the on-disk shape.
 func marshalProviderFile(p Provider) ([]byte, error) {
-	f := providerFile{Name: p.Name, Type: p.Type, BaseURL: p.BaseURL, Locality: p.Locality, APIKeyEnv: p.APIKeyEnv}
+	f := providerFile{Name: p.Name, Type: p.Type, BaseURL: p.BaseURL, Locality: p.Locality, APIKeyEnv: p.APIKeyEnv, Catalog: p.Catalog}
 	if p.Locality != "" && p.Locality != "unknown" {
 		f.LocalityEndpoint = Fingerprint(p)
 	}

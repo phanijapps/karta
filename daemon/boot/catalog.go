@@ -5,7 +5,10 @@ package boot
 // restarts keep the catalog warm. Extracted from main.go (LOC budget).
 
 import (
+	"fmt"
+
 	einoengine "zbot/shard/engine/eino"
+	"zbot/shard/engine/modelsdev"
 	"zbot/shard/engine/modelrouting"
 	"zbot/shard/engine/providers"
 	zbotstore "zbot/shard/engine/store"
@@ -25,4 +28,22 @@ func restoreCatalogAndRouting(db *zbotstore.Store, engine *einoengine.Adapter, s
 		return tier
 	})
 	return catalog
+}
+
+// catalogBindingWarnings reports every configured provider whose
+// `catalog:` declaration names no vendor in the snapshot — a warning,
+// never an error: the provider loads and its models qualify by address
+// as if the declaration were absent. A snapshot's contents never decide
+// whether configuration is valid.
+func catalogBindingWarnings(list []providers.Provider, ix *modelsdev.Index) []string {
+	var out []string
+	for _, p := range list {
+		if p.Catalog == "" {
+			continue
+		}
+		if _, ok := ix.Vendor(p.Catalog); !ok {
+			out = append(out, fmt.Sprintf("provider %s: catalog: %q is not a catalog vendor; its models qualify by address", p.Name, p.Catalog))
+		}
+	}
+	return out
 }

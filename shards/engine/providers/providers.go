@@ -55,6 +55,11 @@ type Provider struct {
 	APIKeyEnv  string // env-var NAME when CredentialKind() == env
 	UseKeyring bool   // api_key: keyring marker (file origin only)
 	Origin     Origin
+	// Catalog is the operator's `catalog:` declaration — the model-metadata
+	// catalog vendor this provider's models qualify against first. Carried,
+	// never validated here: whether the vendor exists is asked of the
+	// active snapshot where it is known. Not part of Fingerprint.
+	Catalog string
 }
 
 // CredentialKind reports how this provider references a credential.
@@ -80,7 +85,7 @@ type Set struct {
 func New(list []config.ProviderConfig) *Set {
 	s := &Set{byName: make(map[string]Provider, len(list))}
 	for _, p := range list {
-		entry := Provider{Name: p.Name, Type: p.Type, BaseURL: p.BaseURL, Locality: p.Locality, APIKeyEnv: p.APIKeyEnv, Origin: OriginConfig}
+		entry := Provider{Name: p.Name, Type: p.Type, BaseURL: p.BaseURL, Locality: p.Locality, APIKeyEnv: p.APIKeyEnv, Origin: OriginConfig, Catalog: p.Catalog}
 		if p.LocalityEndpoint != Fingerprint(entry) {
 			entry.Locality = ""
 		}

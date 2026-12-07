@@ -29,6 +29,7 @@ type Config struct {
 	Delegation   DelegationConfig   `yaml:"delegation"`
 	Execution    ExecutionConfig    `yaml:"execution"`
 	Skills       SkillsConfig       `yaml:"skills"`
+	ModelCatalog ModelCatalogConfig `yaml:"model_catalog"`
 }
 
 // SystemPromptConfig selects the composed system prompt's static
@@ -308,6 +309,9 @@ func Load(paths Paths) (Config, error) {
 	}
 	warnDeprecatedTokenKnobs(cfg)
 	if err := validateProviders(cfg, paths.ConfigFile); err != nil {
+		return Config{}, err
+	}
+	if err := validateModelCatalog(cfg.ModelCatalog); err != nil {
 		return Config{}, err
 	}
 	if err := validateAlaya(&cfg, paths.ConfigFile); err != nil {

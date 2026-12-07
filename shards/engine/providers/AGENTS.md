@@ -16,6 +16,11 @@ code.
 - An operator may declare a provider's fallback locality in Settings.
   Managed files bind it to the endpoint fingerprint; a changed or unbound
   endpoint is unknown. Known endpoint-bound model metadata takes precedence.
+- Optional `catalog:` (`Provider.Catalog`) declares the catalog vendor a
+  provider's models qualify against first: carried from `config.yaml`
+  entries and provider files, kept through an edit that does not mention
+  it, and never part of `Fingerprint`/`RoutingFingerprint`. Whether the
+  vendor exists is asked of the active snapshot (daemon/boot warns).
 - `Store` serializes mutations and watcher reloads on one mutex;
   committed mutations publish immediately (local merge), external file
   changes land via fsnotify debounce (~150ms). Mutation order is fixed —
