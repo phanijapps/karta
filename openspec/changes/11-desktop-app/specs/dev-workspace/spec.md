@@ -8,7 +8,7 @@ The repository SHALL provide a `go.work` workspace (Go 1.26+ toolchain) linking 
 
 #### Scenario: Clean checkout builds
 
-- **WHEN** a clean checkout is opened, `task setup:alaya` has vendored the driver, and `go build ./...` runs from `zh/`, each `shards/*`, `daemon/`, `agent-jk/` and `desktop/`
+- **WHEN** a clean checkout is opened, `task setup:alaya` has vendored the driver, and `go build ./...` runs from `zh/`, each `shards/*`, `daemon/`, `agent-jk/`, and from `desktop/` with `GOWORK=off` (the go command refuses a module outside the workspace otherwise)
 - **THEN** every build succeeds; `zh/` resolves only stdlib; `desktop/` resolves its replaces standalone (`GOWORK=off`, `-tags gtk3` on Linux)
 
 #### Scenario: Every module is a workspace member, and no donor is

@@ -42,11 +42,12 @@ func startingPage(home, addr string, timeout time.Duration) string {
 func failedPage(err error, bin string) string {
 	return page("Karta did not start", fmt.Sprintf(`
 <h1>Karta did not start</h1>
-<p>%s</p>
 <p>Run the product from a terminal to see the full output:</p>
 <pre>%s -home &lt;home&gt;</pre>
+<h2>What happened</h2>
+<pre>%s</pre>
 <p class="muted">Binary: %s</p>`,
-		html.EscapeString(err.Error()), html.EscapeString(bin), html.EscapeString(bin)))
+		html.EscapeString(bin), html.EscapeString(err.Error()), html.EscapeString(bin)))
 }
 
 func page(title, body string) string {

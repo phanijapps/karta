@@ -23,13 +23,16 @@ import (
 )
 
 // DefaultAddress is the product's default `server.address`
-// (shards/engine/config/defaults.go); `-address` / ZBOT_ADDRESS override it.
+// (shards/engine/config/defaults.go). The product's address comes from
+// <home>/config.yaml only — it has no flag or env for it; karta's `-address`
+// / ZBOT_ADDRESS override where the SHELL polls, and must match that config.
 const DefaultAddress = "127.0.0.1:8787"
 
 // Defaults for Spec.
 const (
 	DefaultTimeout  = 90 * time.Second
 	StopGrace       = 10 * time.Second
+	killWait        = 5 * time.Second // how long Stop waits for the reap after a SIGKILL before giving up with an error
 	pollInterval    = 250 * time.Millisecond
 	probeTimeout    = 2 * time.Second // one /healthz attempt: a hanging connect must not stall the loop
 	productBinName  = "agent-jk"
@@ -43,7 +46,7 @@ type Spec struct {
 	Address string        // host:port the product will listen on; "" = DefaultAddress
 	Dir     string        // the product's working directory; "" = the shell's cwd
 	Timeout time.Duration // readiness deadline; 0 = DefaultTimeout
-	Output  io.Writer     // the product's combined output is copied here (os.Stderr); nil = tail only
+	Output  io.Writer     // the product's combined output is copied here (os.Stderr); nil = tail only. Written from two goroutines (stdout and stderr): it must be safe for concurrent use
 	TailN   int           // output lines kept for the error; 0 = 40
 }
 
@@ -177,9 +180,15 @@ func (s *Sidecar) Stop() error {
 		select {
 		case <-s.done:
 		case <-time.After(StopGrace):
-			// Out of grace: kill, and still wait for the reap so no zombie is left.
+			// Out of grace: kill, and wait for the reap so no zombie is left —
+			// but not forever: a kill that fails (EPERM) leaves the child
+			// alive, and the error must say so rather than hang every caller.
 			s.stopErr = errors.Join(s.stopErr, kill(s.cmd.Process))
-			<-s.done
+			select {
+			case <-s.done:
+			case <-time.After(killWait):
+				s.stopErr = errors.Join(s.stopErr, fmt.Errorf("the product is still running after SIGKILL (pid %d)", s.cmd.Process.Pid))
+			}
 		}
 	})
 	s.mu.Lock()
@@ -206,8 +215,10 @@ func (s *Sidecar) failed(err error) error {
 }
 
 // listeningOn is the daemon's own startup line ("... listening on
-// <host:port> ...") — the one place the product says where it actually is.
-var listeningOn = regexp.MustCompile(`listening on ([0-9A-Za-z.\-]+(?::[0-9]+)?)`)
+// <host:port> ..." — daemon/boot/boot.go) — the one place the product says
+// where it actually is. The host may be empty (":8787") or a bracketed
+// IPv6 loopback ("[::1]:8787"); both are legal server.address values.
+var listeningOn = regexp.MustCompile(`listening on (\[[^\]]+\]|[0-9A-Za-z.\-]*)(:[0-9]+)?`)
 
 // addressHint explains the commonest failure: the shell polls one address,
 // the product listens on another — the product's address comes from
@@ -215,11 +226,15 @@ var listeningOn = regexp.MustCompile(`listening on ([0-9A-Za-z.\-]+(?::[0-9]+)?)
 // product's output says where it is listening, the error says so.
 func (s *Sidecar) addressHint() string {
 	m := listeningOn.FindStringSubmatch(s.tail.String())
-	if m == nil || m[1] == s.spec.Address {
+	if m == nil {
 		return ""
 	}
-	return fmt.Sprintf(" — the product is listening on %s, not %s: pass -address %s, or set server.address in %s/config.yaml to %s",
-		m[1], s.spec.Address, m[1], s.spec.Home, s.spec.Address)
+	listening := m[1] + m[2]
+	if listening == s.spec.Address {
+		return ""
+	}
+	return fmt.Sprintf(" — the product is listening on %s, not %s: pass -address %s to karta, or set server.address in %s/config.yaml to %s",
+		listening, s.spec.Address, listening, s.spec.Home, s.spec.Address)
 }
 
 // exitStatus describes how the product ended, from the Wait error

@@ -17,12 +17,13 @@ karta/
 ├── daemon/          ← module zbot/daemon      — the daemon: the contract's HTTP/SSE surface + the
 │                                                        services it names + the headless main (rule 6.4)
 ├── agent-jk/        ← module zbot/agent-jk    — a product; composes the daemon with the embedded UI
+├── desktop/         ← module zbot/desktop     — the window: a Wails v3 client that launches the product (rule 6.5)
 ├── contracts/       ← the daemon's OpenAPI contract
 ├── docs/  openspec/  scripts/
 └── Taskfile.yml     ← task verify runs everything, end to end
 ```
 
-Three kinds of unit, three rules. **Where a package lives is decided by
+Four kinds of unit (zh, shards, daemon, the product — and the window as the product's client), five rules. **Where a package lives is decided by
 what it imports**: zh is stdlib-only by constitution (no exceptions — not
 even a "pure Go" sqlite; 04 exiled `textutil` for one `x/text` import, 05
 the engine's kernel for fsnotify/keyring/x-sys/yaml/uuid/sqlite); a shard
@@ -34,15 +35,16 @@ only caller).
 No `backend/`. No top-level `internal/`. No top-level `frontend/` — it retired into
 `agent-jk/ui/` (09). The top level names exactly the things that exist.
 
-## The four rules (the point of the layout)
+## The five rules (the point of the layout)
 
 | Rule | Meaning | Enforced by |
 |---|---|---|
 | **zh imports nothing outside zh** | the harness knows no product and no shard | gates rule 6.1 |
 | **a shard imports zh and itself** | never another shard, never agent-jk; cross-shard needs are slots and `Wire` topics | rule 6.2 |
 | **nothing imports agent-jk** | a product composes; it is never composed | rule 6.3 |
+| **the window is a client** | `desktop/` launches the product and reaches the daemon only through the generated client; nothing imports it | rule 6.5 |
 | **the daemon imports zh + shards; nothing imports the daemon but a product's main** | the daemon is a composer without a product: no UI, no wards of its own | rule 6.4 |
-| **one `go.mod` per unit** | zh, each shard, daemon, agent-jk — `go.work` ties them for dev | slice 7 |
+| **one `go.mod` per unit** | zh, each shard, daemon, agent-jk — `go.work` ties them for dev; the window is the one unit outside `go.work` (its Wails graph breaks the workspace's version selection — `go.work` says why) | slice 7 |
 
 Rule 6.1 is enforced by zh's per-package purity tests and its empty
 third-party `require`; rule 6.2 is **enforced** for every shard in

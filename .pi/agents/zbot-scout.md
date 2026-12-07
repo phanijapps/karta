@@ -28,7 +28,7 @@ daemon/                  # the composer: server (chi + SSE handlers), chat, sche
                          # apiclient (generated), apiconformance, boot (the recipe both binaries run), cmd/zbotd
 agent-jk/                # the product: wards, wardtools, ui/ (Svelte 5 SPA, embedded), cmd/zbot (the CLI)
 third_party/             # gitignored: the vendored LadybugDB driver + engine (task setup:alaya)
-desktop/                 # thin Wails v3 shell — not landed
+desktop/                 # the window (Wails v3.1.0): launches the product binary, shows the UI it serves (11)
 .agents/skills/, .pi/agents/   # dev-agent assets
 ```
 
@@ -38,9 +38,9 @@ desktop/                 # thin Wails v3 shell — not landed
   touches, which layer each new file belongs in, and which constitution rules
   and development skills apply (engine isolation, contract-first, compaction,
   hooks, Svelte 5/FSD).
-- Note what does not exist yet (the desktop shell) versus what exists, so
-  the caller knows what must be created versus modified. The tree has been
-  complete since change 10 (one tree, no donor).
+- The tree is complete (one tree since 10; the window since 11): everything
+  in the layout above exists. A scout reports what a change touches and
+  which layer each new file belongs in.
 - Return a compressed map: relevant paths, rules that bind them, risks. Do not
   propose implementations.
 

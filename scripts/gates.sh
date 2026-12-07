@@ -47,7 +47,7 @@ while IFS= read -r f; do
 done < <(gofiles | grep -E '/(util|utils|common|helpers|misc)[./]' || true)
 
 # ─── rule 2.2  context discipline ──────────────────────────────────────────
-CTX_ALLOWLIST='(_test\.go|shards/memory/alaya/internal/ladybug/|shards/engine/seams/contracttest/|testdata/|zh/compose/|daemon/boot/|desktop/main\.go)' # desktop/main.go: the window's root ctx — the one place a ctx begins, cancelled when the app exits (11)
+CTX_ALLOWLIST='(_test\.go|shards/memory/alaya/internal/ladybug/|shards/engine/seams/contracttest/|testdata/|zh/compose/|daemon/boot/)' # desktop/main.go's root ctx is marked on its line (ctx-ok: karta-root), not allowlisted by file
 while IFS=$'\t' read -r f l; do
   note "rule 2.2: context.Background/TODO at $f:$l — thread the caller ctx or mark the line 'ctx-ok: <ledger-id>'"
 done < <(grep -rn -E 'context\.(Background|TODO)\(' --include='*.go' $(newtree_dirs) 2>/dev/null \
@@ -119,7 +119,7 @@ done < <(for m in $(newtree_dirs); do (cd "$m" && go list -f '{{.Dir}}' ./... 2>
   [[ -f "$dir/AGENTS.md" ]] || echo "${dir#"$REPO_ROOT"/}"; done); done)
 
 # ─── rule 3.1  every test task runs -race ──────────────────────────────────
-for t in test:zh test:shards test:daemon test:agent-jk test:cli; do
+for t in test:zh test:shards test:daemon test:agent-jk test:cli test:desktop; do
   awk -v t="  $t:" '$0 == t {f=1; next} f && /^  [a-z]/ {exit} f' Taskfile.yml | grep -q -- '-race' \
     || note "rule 3.1: -race missing from the $t task in Taskfile.yml"
 done
@@ -229,7 +229,7 @@ agentjk_dir="$REPO_ROOT/agent-jk"
 if [[ ! -d "$agentjk_dir" ]]; then
   fail=1; echo "GATE FAIL: rule 6.3: agent-jk/ does not exist — the product unit is missing" >&2
 else
-  below_out=$(cd "$REPO_ROOT" && GOWORK= go list -deps -test zbot/zh/... zbot/shard/... zbot/daemon/... 2>&1); below_st=$?
+  below_st=0; below_out=$(cd "$REPO_ROOT" && GOWORK= go list -deps -test zbot/zh/... zbot/shard/... zbot/daemon/... 2>&1) || below_st=$? # guarded: under set -e an unguarded failing assignment would exit the script here (a plant showed it: 6.3 reported, 6.4/6.5 never ran)
   (( below_st == 0 )) || { fail=1; echo "GATE FAIL: rule 6.3: go list over zh + shards + daemon failed: $(printf '%s\n' "$below_out" | tail -2 | tr '\n' ' ')" >&2; }
   below=$(printf '%s\n' "$below_out" | grep '^zbot/agent-jk' | sort -u || true)
   raw=$(grep -rln --include='*.go' '"zbot/agent-jk' "$REPO_ROOT/zh" "$REPO_ROOT/shards" "$REPO_ROOT/daemon" 2>/dev/null | sort -u || true)
@@ -251,7 +251,7 @@ DESKTOP_TAGS="${DESKTOP_TAGS:-gtk3}" # mirrors Taskfile.yml's DESKTOP_TAGS
 if [[ ! -d "$desktop_dir" || ! -f "$desktop_dir/go.mod" ]]; then
   fail=1; echo "GATE FAIL: rule 6.5: desktop/ does not exist — the window unit is missing" >&2
 else
-  below_out=$(cd "$REPO_ROOT" && GOWORK= go list -deps -test zbot/zh/... zbot/shard/... zbot/daemon/... zbot/agent-jk/... 2>&1); below_st=$?
+  below_st=0; below_out=$(cd "$REPO_ROOT" && GOWORK= go list -deps -test zbot/zh/... zbot/shard/... zbot/daemon/... zbot/agent-jk/... 2>&1) || below_st=$? # guarded: under set -e an unguarded failing assignment would exit the script here (a plant showed it: 6.3 reported, 6.4/6.5 never ran)
   (( below_st == 0 )) || { fail=1; echo "GATE FAIL: rule 6.5: go list over zh + shards + daemon + agent-jk failed: $(printf '%s\n' "$below_out" | tail -2 | tr '\n' ' ')" >&2; }
   below=$(printf '%s\n' "$below_out" | grep '^zbot/desktop' | sort -u || true)
   raw=$(grep -rln --include='*.go' '"zbot/desktop' "$REPO_ROOT/zh" "$REPO_ROOT/shards" "$REPO_ROOT/daemon" "$REPO_ROOT/agent-jk" 2>/dev/null | sort -u || true)
@@ -261,7 +261,7 @@ else
   zbot_deps=$(printf '%s\n' "$desktop_deps" | grep '^zbot/' | sort -u || true)
   [[ -n "$zbot_deps" ]] || { fail=1; echo "GATE FAIL: rule 6.5: desktop's closure names nothing under zbot/ — the generated client is missing from the measurement" >&2; }
   while read -r dep; do fail=1; echo "GATE FAIL: rule 6.5: the window reaches beyond itself and the generated client: $dep" >&2; done \
-    < <(printf '%s\n' "$zbot_deps" | grep -vE '^zbot/(desktop|daemon/apiclient)(/|_test|\.test|\s|$)') # the package's own test binary (zbot/desktop.test, "zbot/desktop [zbot/desktop.test]") is itself
+    < <(printf '%s\n' "$zbot_deps" | grep -vE '^zbot/(desktop|daemon/apiclient)(/|\.test(\s|\[|$)|_test(\s|\[|$)|\s|\[|$)') # itself, its subpackages (any depth), and its test binaries/packages (zbot/desktop.test, "zbot/desktop [zbot/desktop.test]", sidecar_test) — never a longer name
 fi
 
 if (( fail )); then

@@ -132,7 +132,7 @@ reference implementation the engine's tests run against is
 `shards/engine/wardtest`, faithful where it matters (it refuses what the
 product refuses).
 
-**Four kinds of unit, four rules** — the whole point of the layout.
+**Four kinds of unit, five rules** — the whole point of the layout.
 
 | Unit | May import | Enforced by |
 |---|---|---|
@@ -140,6 +140,7 @@ product refuses).
 | `shards/<name>` | `zbot/zh`, itself, third-party | `boundary_test.go` per shard (GOWORK=off, full -test closure); gates rule 6.2 — **enforced** for shards in `ENFORCED_SHARDS` |
 | `daemon/` | zh + shards + third-party (server + apigen, chat, scheduler, skillhub, mcpimport, mcpprobe, uiprefs, warddelete, apiclient, apiconformance, boot, cmd/zbotd); nothing imports it but a product's main | gates rule 6.4 (nothing below reaches `zbot/daemon`; the daemon's closure names only zh, shards and itself) |
 | `agent-jk/` | zh + shards + daemon; nothing imports it | gates rule 6.3 — **enforced** both ways: no package in zh/shards/daemon reaches `zbot/agent-jk`; the product's closure names only zh, shards, daemon and itself |
+| `desktop/` | zbot/daemon/apiclient + third-party (Wails); nothing imports it | gates rule 6.5 — **enforced** both ways: its closure names only itself and the generated client, and no package in zh/shards/daemon/agent-jk reaches `zbot/desktop` |
 
 **How code enters the new tree — copied by reference, never by weight.**
 A declaration is copied from the donor only when a unit's code names it

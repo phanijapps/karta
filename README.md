@@ -24,7 +24,9 @@ is [`AGENTS.md`](AGENTS.md); the ratified layout is
 
 Prerequisites: Go 1.26+, [Task](https://taskfile.dev/installation/),
 golangci-lint v2, Node.js 22.12+ and pnpm 9.15.9 for the UI — and, on
-Linux, a few free inotify instances: the engine shard's hot-reload tests
+Linux, the window's webkit stack (`libgtk-3-dev`, `libwebkit2gtk-4.1-dev` —
+`task verify` lints and builds the GUI code with `-tags gtk3`) and a C
+compiler; plus a few free inotify instances: the engine shard's hot-reload tests
 open a handful of watchers, and a desktop that keeps chrome, an IDE and a
 chat app open can leave fewer than that of the kernel's default 128
 (`couldn't initialize inotify: too many open files`). The standard fix is

@@ -5,10 +5,9 @@
 Karta is a desktop product ("a local-first agent workspace", root `AGENTS.md`;
 the locked stack names the "Wails v3 shell") that today runs as a daemon plus a
 browser tab: `task build:agent-jk` → `./agent-jk/bin/agent-jk`, then open
-`http://127.0.0.1:8787/`. The ratified layout reserves `desktop/` for the thin
-native window (`docs/architecture/goal-repository-layout.md`: "desktop/ — thin
-Wails v3 shell — not landed"), and the constitution's Verification section
-carries a placeholder for the day it lands. The operator wants the product as a
+`http://127.0.0.1:8787/`. The constitution reserves `desktop/` for the thin native window (root
+`AGENTS.md`, Repository Map: "desktop/ — Wails v3 shell (thin)"; its
+Verification section carried a placeholder for the day it lands). The operator wants the product as a
 window, not a tab.
 
 Nothing of the daemon changes. The product binary already serves its UI
@@ -70,7 +69,7 @@ consumes the daemon over the contract and nothing else. Concretely:
    `zbot/daemon/apiclient` and itself (never zh, never a shard, never the
    daemon's server or boot); nothing in the tree imports `zbot/desktop`. The
    hygiene ratchet measures it (deadcode from the `karta` root, lint with the
-   tag, panics exempting its `main` by name). Go-rules gain 6.5's text.
+   tag, panics exempting its two main files by name). Go-rules gain 6.5's text.
 
 8. **The record.** A conformance-style test (env-gated inside
    `task test:desktop`) starts the REAL product through the sidecar in a
@@ -94,7 +93,7 @@ installers, multi-instance handling, a splash screen beyond the inline
   like the other clients.
 - **Gates and hygiene:** `scripts/gates.sh` rule 6.5 (and 5.2/1.1 over the new
   module automatically); `scripts/hygiene-gates.sh` MODULES += `desktop`, the
-  lint row's per-module tag, the panics exemption by name, the deadcode root.
+  lint row's per-module tag, the panics exemption for its two main files by name, the deadcode run from its own module.
 - **Taskfile:** `build:desktop` (product with its UI + the shell beside it),
   `test:desktop` (`-tags nogui` unit tests + the env-gated real-product run),
   `lint:desktop`; `verify` runs all three; `lint` runs the lint.

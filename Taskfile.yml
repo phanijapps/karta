@@ -17,12 +17,12 @@ vars:
   # desktop/ — Wails v3.1.0's Linux backend. v3 defaults to GTK4/WebKitGTK-6.0; the
   # GTK3/WebKitGTK-4.1 stack (libgtk-3-dev + libwebkit2gtk-4.1-dev) is behind the
   # `gtk3` tag. Measured (10): on this machine the default does not link, the tag does.
-  # scripts/gates.sh and scripts/hygiene-gates.sh mirror this as DESSKTOP_TAGS.
+  # scripts/gates.sh and scripts/hygiene-gates.sh read the same DESKTOP_TAGS from the env (default gtk3).
   DESKTOP_TAGS: gtk3
 
 tasks:
   build:
-    desc: Build every module of the one tree — zh, each shard, the daemon, the product (standalone, GOWORK=off)
+    desc: Build every module of the one tree — zh, each shard, the daemon, the product, the window (standalone, GOWORK=off)
     cmds:
       - cd zh && GOWORK=off go build ./...
       - |
@@ -32,16 +32,17 @@ tasks:
       - cd desktop && CGO_ENABLED=1 GOWORK=off go build -tags {{.DESKTOP_TAGS}} ./...
 
   test:
-    desc: Every module's unit tests — zh, each shard, the daemon, the product, the CLI (standalone, GOWORK=off), race on
+    desc: Every module's unit tests — zh, each shard, the daemon, the product, the CLI, the window (incl. its real-product run) (standalone, GOWORK=off), race on
     cmds:
       - task: test:zh
       - task: test:shards
       - task: test:daemon
       - task: test:agent-jk
       - task: test:cli
+      - task: test:desktop
 
   lint:
-    desc: gofmt over the whole tree, then golangci-lint over every module (zero findings since 10 — lint:zh / lint:shards / lint:daemon / lint:agent-jk)
+    desc: gofmt over the whole tree, then golangci-lint over every module (zero findings since 10 — lint:zh / lint:shards / lint:daemon / lint:agent-jk / lint:desktop)
     cmds:
       - test -z "$(gofmt -l zh shards daemon agent-jk desktop)" || { gofmt -l zh shards daemon agent-jk desktop; echo 'gofmt needed - run task fmt'; exit 1; }
       - task: lint:zh
@@ -51,14 +52,14 @@ tasks:
       - task: lint:desktop
 
   gates:
-    desc: Mechanical go-rules.md gates over the one tree (LOC budget, names, ctx, test floor, docs, contract drift, retired names, unit boundaries 6.1–6.4 all enforced)
+    desc: Mechanical go-rules.md gates over the one tree (LOC budget, names, ctx, test floor, docs, unit boundaries 6.1–6.5, contract drift, retired names, unit boundaries 6.1–6.4 all enforced)
     cmds:
       - scripts/gates.sh
 
   fmt:
     desc: Format the whole tree
     cmds:
-      - gofmt -w zh shards daemon agent-jk
+      - gofmt -w zh shards daemon agent-jk desktop
 
   test:alaya:recall:
     desc: Golden recall evaluation with floors (nDCG@10, MRR@10) on the deterministic fake embedder — fast, offline, budget-safe; the vector floors are reported, not enforced (see test:alaya:recall:real)

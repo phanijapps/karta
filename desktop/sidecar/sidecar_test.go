@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -38,6 +39,14 @@ func fakeProduct() {
 		os.Exit(0)
 	case "never-says-8787":
 		fmt.Println("zbotd dev listening on 127.0.0.1:8787 (home /tmp/x)")
+		time.Sleep(10 * time.Minute)
+		os.Exit(0)
+	case "never-says-colon-port":
+		fmt.Println("zbotd dev listening on :8787 (home /tmp/x)")
+		time.Sleep(10 * time.Minute)
+		os.Exit(0)
+	case "never-says-ipv6":
+		fmt.Println("zbotd dev listening on [::1]:8787 (home /tmp/x)")
 		time.Sleep(10 * time.Minute)
 		os.Exit(0)
 	default: // ready after a moment, on the port the test chose
@@ -187,7 +196,7 @@ func TestProductGetsTheHome(t *testing.T) {
 
 func TestOutputIsCopiedToTheOperatorWriter(t *testing.T) {
 	spec, _ := fakeSpec(t, "exit")
-	var out strings.Builder
+	var out safeBuilder // written from two copying goroutines (stdout, stderr): must be concurrency-safe
 	spec.Output = &out
 	sc, err := Start(spec)
 	if err != nil {
@@ -233,6 +242,22 @@ func TestStartRefusesAMissingOrUnexecutableBinary(t *testing.T) {
 	}
 }
 
+func TestAddressMismatchIsNamedForEveryServerAddressForm(t *testing.T) {
+	for mode, listening := range map[string]string{"never-says-colon-port": ":8787", "never-says-ipv6": "[::1]:8787"} {
+		spec, _ := fakeSpec(t, mode)
+		spec.Timeout = 600 * time.Millisecond
+		sc, err := Start(spec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = sc.WaitReady(context.Background())
+		if err == nil || !strings.Contains(err.Error(), "the product is listening on "+listening+", not "+spec.Address) {
+			t.Errorf("%s: error lacks the hint for %q: %v", mode, listening, err)
+		}
+		_ = sc.Stop()
+	}
+}
+
 func TestAddressMismatchIsNamed(t *testing.T) {
 	spec, _ := fakeSpec(t, "never")
 	spec.Timeout = 600 * time.Millisecond
@@ -252,4 +277,22 @@ func TestAddressMismatchIsNamed(t *testing.T) {
 		}
 	}
 	_ = sc.Stop()
+}
+
+// safeBuilder is a mutex-guarded strings.Builder — Spec.Output's contract.
+type safeBuilder struct {
+	mu sync.Mutex
+	b  strings.Builder
+}
+
+func (s *safeBuilder) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+
+func (s *safeBuilder) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
 }

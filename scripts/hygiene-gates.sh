@@ -141,8 +141,10 @@ regress deprecated "$deprecated" $B_DEPRECATED
 # ── panics outside main/test/generated ─────────────────────────────────────
 # Exempt, by their real names: every */cmd/* main (zbotd, the CLI), agent-jk's
 # root files (the product's main lives at its module root, agent-jk/*.go —
-# NOT its subpackages), and daemon/boot (the composition recipe both mains
-# run: its fail-fast panics are startup invariants, main's own class). The
+# NOT its subpackages), the window's two main files (desktop/main.go and its
+# nogui stub — NOT pages.go or lifecycle.go, which are ordinary code), and
+# daemon/boot (the composition recipe both mains run: its fail-fast panics
+# are startup invariants, main's own class). The
 # setup tool under */tools/* is a main too but holds no panic and is
 # measured. Every exemption is a REGEX on the relative path: find's -path
 # lets `*` cross `/` (so `*/agent-jk/*.go` also dropped wards/, cmd/…), and
@@ -154,7 +156,7 @@ regress deprecated "$deprecated" $B_DEPRECATED
 # the day the last panic is paid from aborting the whole gate with no
 # output (grep exits 1 on zero matches; set -e would take that silently).
 panics=$(gofiles -not -name '*_test.go' \
-  | sed 's#^\./##' | grep -vE '(^|/)cmd/|^daemon/boot/|^agent-jk/[^/]+\.go$|^desktop/[^/]+\.go$' \
+  | sed 's#^\./##' | grep -vE '(^|/)cmd/|^daemon/boot/|^agent-jk/[^/]+\.go$|^desktop/main(_nogui)?\.go$' \
   | xargs -r grep -Hc 'panic(' 2>/dev/null | awk -F: '{s+=$NF} END{print s+0}' || true)
 regress panics "$panics" $B_PANICS
 

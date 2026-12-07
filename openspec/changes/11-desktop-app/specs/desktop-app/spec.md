@@ -21,9 +21,10 @@ itself; nothing in the tree SHALL import `zbot/desktop`.
 
 #### Scenario: The product is launched, not linked
 
-- **WHEN** `karta` starts
-- **THEN** exactly one `agent-jk` child process exists for it, started with
-  the shell's `-home`, and the shell's own process imports no package of the
+- **WHEN** `karta` starts and the product is up
+- **THEN** exactly one `agent-jk` child process exists for it (none before
+  the window is up, none once it has failed or closed), started with the
+  shell's `-home`, and the shell's own process imports no package of the
   product
 
 ### Requirement: Readiness is the contract's, then the window shows the product
@@ -51,8 +52,10 @@ naming the binary, the deadline and the product's last output lines.
 ### Requirement: Shutdown is owned
 
 Closing the window, or `SIGINT`/`SIGTERM` to the shell, SHALL stop the
-product: `SIGTERM`, a wait of up to 10 s, then `SIGKILL`. `Stop` SHALL return
-only after the child has been reaped.
+product: `SIGTERM`, a wait of up to 10 s, then `SIGKILL` (on Windows, where
+there is no SIGTERM, the product is killed outright). `Stop` SHALL return
+after the child has been reaped — or, if a kill fails, with an error naming
+the surviving pid rather than hanging.
 
 #### Scenario: Stop reaps
 

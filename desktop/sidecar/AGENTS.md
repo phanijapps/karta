@@ -6,8 +6,8 @@ reports its address, and stops it — `SIGTERM`, a 10 s grace, `SIGKILL` —
 returning only once the child has been reaped. The window (`desktop/main.go`)
 is the only caller; everything here is tested headless.
 
-- `sidecar.go` — `Start(Spec)`, `WaitReady(ctx)`, `Stop()`, `Done()`,
-  `Tail()`; `Resolve` names the product beside the shell's executable (the
+- `sidecar.go` — `Start(Spec)`, `WaitReady(ctx)`, `Stop()`;
+  `Resolve` names the product beside the shell's executable (the
   CLI's convention for the daemon). Errors name the binary, the deadline
   and the product's last output lines — the operator's first failure is
   always "the product is not there", and the error says what to do.

@@ -14,16 +14,27 @@ import (
 // (lifecycle_test.go): a launch that completes after close() stops the
 // product immediately, so nothing outlives the window.
 type shell struct {
-	mu      sync.Mutex
-	sc      *sidecar.Sidecar
-	closed  bool
-	stopErr error
+	mu        sync.Mutex
+	sc        *sidecar.Sidecar
+	closed    bool
+	stopErr   error
+	launching sync.WaitGroup // the in-flight launch, if any: close() waits for it so nothing outlives the window
+	launched  bool           // launch is called once
 }
 
 // launch starts the product and waits for it unless the shell is closed
 // first. It returns the product's address when ready; an error when the
 // product failed, or errClosed when the window went away first.
 func (s *shell) launch(ctx context.Context, spec sidecar.Spec) (string, error) {
+	s.launching.Add(1) // before anything else: a close() from here on waits for this launch to finish
+	defer s.launching.Done()
+	s.mu.Lock()
+	if s.launched {
+		s.mu.Unlock()
+		return "", errors.New("the product was already launched once")
+	}
+	s.launched = true
+	s.mu.Unlock()
 	started, err := sidecar.Start(spec)
 	s.mu.Lock()
 	alreadyClosed := s.closed
@@ -75,7 +86,6 @@ func (s *shell) launch(ctx context.Context, spec sidecar.Spec) (string, error) {
 // Safe to call more than once; the first call's stop error is kept.
 func (s *shell) close() {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	s.closed = true
 	if s.sc != nil {
 		if err := s.sc.Stop(); err != nil && s.stopErr == nil {
@@ -83,6 +93,11 @@ func (s *shell) close() {
 		}
 		s.sc = nil
 	}
+	s.mu.Unlock()
+	// A launch in flight will see `closed` and stop whatever it starts
+	// (lifecycle.go: the alreadyClosed branch); wait for it so the process
+	// cannot exit between its Start and its Stop.
+	s.launching.Wait()
 }
 
 func (s *shell) stopError() error {

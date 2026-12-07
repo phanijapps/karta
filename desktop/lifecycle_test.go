@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -18,7 +19,19 @@ import (
 // TestMain below — the same contract, a few lines).
 func TestMain(m *testing.M) {
 	if os.Getenv("KARTA_FAKE_DAEMON") == "1" {
-		time.Sleep(300 * time.Millisecond)
+		// With a gate dir: say "started", then serve only once the test says
+		// "go" — so a test can close the shell at a KNOWN point of the launch.
+		if dir := os.Getenv("KARTA_FAKE_GATE_DIR"); dir != "" {
+			_ = os.WriteFile(filepath.Join(dir, "started"), []byte("1"), 0o600)
+			for {
+				if _, err := os.Stat(filepath.Join(dir, "go")); err == nil {
+					break
+				}
+				time.Sleep(20 * time.Millisecond)
+			}
+		} else {
+			time.Sleep(300 * time.Millisecond)
+		}
 		serveHealthz(os.Getenv("KARTA_FAKE_PORT"))
 		return
 	}
@@ -45,27 +58,56 @@ func TestLaunchThenCloseStopsTheProduct(t *testing.T) {
 	}
 }
 
-// The race that matters: the window closes WHILE the product is starting.
-// launch must then stop the product as soon as it has started it, so
-// nothing outlives the window.
-func TestCloseDuringLaunchLeavesNoProductBehind(t *testing.T) {
+// Interleaving 1 — the window closes BEFORE launch is called: the product
+// that launch then starts is stopped at once (lifecycle.go's alreadyClosed
+// branch). Deterministic: close first, then launch.
+func TestLaunchAfterCloseStopsTheProductAtOnce(t *testing.T) {
 	addr := freePort(t)
+	var sh shell
+	sh.close()
+	_, err := launchFake(t, &sh, addr)
+	if !errors.Is(err, errClosed) {
+		t.Fatalf("launch after close: %v (want errClosed)", err)
+	}
+	assertNothingListening(t, addr)
+}
+
+// Interleaving 2 — the window closes WHILE launch waits for readiness: the
+// product is stopped by close(), and launch reports "closed", not a product
+// failure. Deterministic: the fake product says when it has started and
+// waits for the test's go before answering, so close() lands inside
+// WaitReady for certain.
+func TestCloseDuringWaitReadyIsReportedAsClosed(t *testing.T) {
+	addr := freePort(t)
+	gate := t.TempDir()
+	t.Setenv("KARTA_FAKE_GATE_DIR", gate)
 	var sh shell
 	done := make(chan error, 1)
 	go func() {
 		_, err := launchFake(t, &sh, addr)
 		done <- err
 	}()
-	time.Sleep(150 * time.Millisecond) // inside Start, before readiness
+	waitFor(t, filepath.Join(gate, "started"))
 	sh.close()
+	_ = os.WriteFile(filepath.Join(gate, "go"), []byte("1"), 0o600)
 	err := <-done
 	if !errors.Is(err, errClosed) {
-		t.Fatalf("launch after close: %v (want errClosed)", err)
+		t.Fatalf("launch closed during WaitReady: %v (want errClosed)", err)
 	}
-	if c, err := net.DialTimeout("tcp", addr, 3*time.Second); err == nil {
-		c.Close()
-		t.Fatal("a product started by the closed shell is still listening")
+	assertNothingListening(t, addr)
+}
+
+func TestLaunchIsOnce(t *testing.T) {
+	addr := freePort(t)
+	var sh shell
+	if _, err := launchFake(t, &sh, addr); err != nil {
+		t.Fatal(err)
 	}
+	if _, err := launchFake(t, &sh, freePort(t)); err == nil || !strings.Contains(err.Error(), "already launched") {
+		t.Fatalf("second launch: %v", err)
+	}
+	sh.close()
+	assertNothingListening(t, addr)
 }
 
 func TestLaunchFailureIsReportedAndNothingIsHeld(t *testing.T) {
@@ -94,6 +136,35 @@ func freePort(t *testing.T) string {
 	}
 	defer l.Close()
 	return l.Addr().String()
+}
+
+// waitFor polls for a file the fake product writes (a deterministic
+// handshake instead of a sleep).
+func waitFor(t *testing.T, path string) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		if _, err := os.Stat(path); err == nil {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the fake product never wrote %s", path)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// assertNothingListening holds until nothing accepts on addr (a product
+// that was listening there is gone), failing after a grace period.
+func assertNothingListening(t *testing.T, addr string) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for !refused(addr) {
+		if time.Now().After(deadline) {
+			t.Fatalf("something still listens on %s", addr)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 }
 
 // refused reports that nothing accepts connections on addr (a product that
