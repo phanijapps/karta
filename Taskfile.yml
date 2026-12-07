@@ -191,6 +191,14 @@ tasks:
     cmds:
       - scripts/hygiene-gates.sh
 
+  catalog:bundle:
+    desc: |
+      Regenerate the pinned models.dev snapshot from a RECORDED api.json — the fetch is a separate, explicit act; its date goes into FETCHED. Writes shards/engine/modelsdev/bundle/{models.dev.json.gz,meta.json}. The same inputs always yield the same bytes (TestBundleIsReproducible).
+      Usage: task catalog:bundle RAW=/path/to/api.json FETCHED=2026-12-07T12:00:00Z [SOURCE=https://models.dev/api.json]
+    cmds:
+      - |
+        RAW="$(realpath {{.RAW}})"; cd shards/engine && CGO_ENABLED=0 GOWORK=off go run ./modelsdev/cmd/bundle -in "$RAW" -out modelsdev/bundle -source '{{.SOURCE | default "https://models.dev/api.json"}}' -fetched '{{.FETCHED}}' && sha256sum modelsdev/bundle/models.dev.json.gz
+
   setup:alaya:
     desc: Vendor the LadybugDB driver + engine + extensions and fetch the embedding model — once per machine and home; the daemon never downloads at runtime. Needs the network (one GitHub fetch, one release download, the model). The ONLY prerequisite for a fresh clone
     cmds:

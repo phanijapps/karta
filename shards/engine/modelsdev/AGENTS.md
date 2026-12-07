@@ -25,6 +25,14 @@ outside the Go standard library.
   locality (provider-reported or operator-declared) or eligibility for
   routing (the snapshot's tool and reasoning facts ride the model; no
   routing input is set from them).
+- `bundle.go` — `Generate` makes a pin's two artifacts from an upstream
+  document (the gzipped canonical form + provenance with both digests);
+  the same input and meta always yield the same bytes.
+  `ReadBundle` loads one, refusing it whole when its bytes do not match
+  the digest recorded for it (`ErrDigest`). `cmd/bundle` is the thin
+  file-in/file-out generator behind `task catalog:bundle RAW=…
+  FETCHED=…` — it takes no context and makes no request; the fetch is
+  a separate, explicit act recorded in the pin's commit.
 - `TestSnapshotBoundary` is the **only** enforcement of the stdlib-only
   boundary (a design choice, not a gate): it runs `go list -deps` on this
   package — not `-test` — and fails on any dependency with a dot in its
