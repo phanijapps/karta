@@ -50,7 +50,7 @@ advertise; planes derive.**
    mounted, or omitted: a product decision the spec makes once (omitted).
 4. **The root mounts pieces, not lists**: `boot.go` no longer builds
    `domain.Multi(builtins, alaya)`; `chatplane.go` no longer hand-assembles
-   ward + MCP. They read the registry slot. The research plane and the chat
+   ward + MCP. They read the registry. The research plane and the chat
    plane are the two consumers this change moves.
 5. **The regression 14 found is the acceptance floor**: the chat exchange
    offers every memory tool its persona names; a `memory_remember` through
@@ -69,11 +69,12 @@ existing, unchanged).
 ## Impact
 
 - `zh/domain/capability.go` (the seam; purity tests cover it); the registry
-  in `zh/compose` (a slot the plate already knows how to hold); publishers in
+  (a plain object the root creates and hands to the pieces — not a plate
+  slot; nothing publishes a replacement for it); publishers in
   `shards/tools`, `shards/memory/alaya`, the ward host (`agent-jk`), the MCP
   roster; consumers in `shards/engine/eino` (the research inventory), the
   prompt composer (`shards/engine/sysprompt`), `daemon/chat` (the lean
-  exchange's extra tools); `daemon/boot` wires the slot and stops naming
+  exchange's extra tools); `daemon/boot` creates the registry and stops naming
   tools; the seed asset loses its list. Specs: `capabilities` ADDED;
   `system-prompt`, `chat-modes`, `composition-root` MODIFIED. No contract
   change (tool calls flow as they do today). The operator's data does not

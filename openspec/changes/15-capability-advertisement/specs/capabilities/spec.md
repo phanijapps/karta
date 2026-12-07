@@ -51,8 +51,8 @@ tool it is not told of.
 
 ### Requirement: The root mounts pieces, not lists
 
-The composition root SHALL wire the capability registry as a slot and
-mount the pieces; it SHALL NOT assemble a tool provider for any plane by
+The composition root SHALL create the capability registry, hand it to the
+pieces that publish and the planes that derive, and mount the pieces; it SHALL NOT assemble a tool provider for any plane by
 naming capability tools itself.
 
 #### Scenario: The root names no tool list

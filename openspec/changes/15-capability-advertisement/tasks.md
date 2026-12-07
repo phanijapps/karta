@@ -9,7 +9,8 @@ regression.
 - [x] 1.1 Worktree.
 - [x] 1.2 `zh/domain/capability.go` **2026-12-07:** `Capability`, `CapabilityRegistry` (`Publish` replaces by name; `For`; `ProviderFor` is live and de-duplicates — memory and knowledge share one provider), `RenderRoster`/`WithRoster`/`RosterNames`, `WardTools.Provider()`, the optional `CapabilityPublisher`. Tested: exactly the offered names, ungrouped tools under "engine", the marker filled or stripped, a nil registry offers nothing.: `Capability` (Name, Provider, Planes,
   Prompt, Policies) and `CapabilityRegistry`; purity tests cover it; a
-  slot for it on the plate (`zh/compose`).
+  registry object the root hands to the pieces (a plain object, not a
+  plate slot — nothing replaces it).
 - [x] 1.3 The four publishers **2026-12-07:** tools piece (builtins + the live MCP executor as provider) and memory piece (memory + knowledge, the text moved from the seed file) publish at On; the product's ward provider publishes through the `CapabilityPublisher` relay; `TestMountPublishesEveryCapability`., each from its own shard: tools (builtins),
   memory (memory + knowledge tools, with the model-facing text moved out of
   the seed file), the ward host (the product's ward tools), the MCP live
