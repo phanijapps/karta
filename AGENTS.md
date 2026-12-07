@@ -219,7 +219,9 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     daemon and itself — both plant-falsified), rule 6.4 for the daemon
     (nothing below reaches `zbot/daemon`) and rule 6.5 for the window (its
     closure is exactly itself + `zbot/daemon/apiclient`; nothing reaches
-    `zbot/desktop` — both plant-falsified). Rule 6.2 is **enforced** for every shard in
+    `zbot/desktop` — both plant-falsified). Rule 5.8 guards the index itself
+    (no tracked symlinks — a worktree's convenience link once replaced the
+    operator's node_modules via a merge). Rule 6.2 is **enforced** for every shard in
     `ENFORCED_SHARDS` (default: `tools memory engine`): the gate runs `go vet`
     standalone (a shard that cannot resolve its own imports fails) and
     walks the `go list -deps -test` closure (a resolving cross-shard import
