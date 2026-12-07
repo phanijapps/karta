@@ -58,6 +58,16 @@ code.
 - Catalog: `Catalog` (catalog.go) is the in-memory model catalog —
   per-provider lists (ids + windows) + refresh timestamps, restored from
   the store at startup and persisted through `OnSet` on every refresh.
+- Snapshot facts (`snapshot.go`): `Store.Metadata()` is the active
+  model-metadata snapshot (the binary's pin until a refresh fetched a
+  newer one; `Store.Enrich()` is the hook the root installs on the
+  catalog). Applied under the catalog's lock on every read path
+  (`Snapshot`, `WithSnapshot`, `Lookup`, `ModelOrID`), it writes ONLY the
+  `Model.Catalog*` fields — never `ContextWindow`, `ToolsKnown`,
+  `SupportsTools`, `Tier` or `ProviderFingerprint`, which stay what the
+  provider reported, and never the persisted rows (`Get`, `OnSet`,
+  `LoadEntry` stay raw). A cross match lends no tool support and is
+  refused below `SnapshotFloor` (72,000).
 
 - Ollama `/api/show` also contributes reported `capabilities`,
   `remote_model`, and `remote_host` for routing. Missing capability data

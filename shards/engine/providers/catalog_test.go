@@ -1,6 +1,7 @@
 package providers
 
 import (
+	"reflect"
 	"sync"
 	"testing"
 )
@@ -31,7 +32,7 @@ func TestCatalogSetGetSnapshot(t *testing.T) {
 		t.Fatalf("want 3 entries, got %+v", snap.Models)
 	}
 	for i, w := range want {
-		if snap.Models[i] != w {
+		if !reflect.DeepEqual(snap.Models[i], w) {
 			t.Fatalf("order: got %+v want %+v", snap.Models, want)
 		}
 	}

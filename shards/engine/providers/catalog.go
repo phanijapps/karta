@@ -16,6 +16,7 @@ type Catalog struct {
 	mu      sync.Mutex
 	entries map[string]catalogEntry
 	onSet   func(provider string, models []Model, refreshedAt time.Time) // optional persistence hook
+	enrich  func(provider string, m Model) Model                         // optional: snapshot facts, derived at read
 }
 
 type catalogEntry struct {
@@ -33,6 +34,17 @@ func (c *Catalog) OnSet(fn func(provider string, models []Model, refreshedAt tim
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.onSet = fn
+}
+
+// SetEnrich registers the hook that derives a model's snapshot facts at
+// every read. It is invoked with the catalog's lock held: it may take
+// atomic snapshots (Store.Lookup) and nothing that locks the catalog,
+// the store or the registry. Get, OnSet and LoadEntry stay raw — only
+// the read paths (Snapshot, WithSnapshot, Lookup, ModelOrID) enrich.
+func (c *Catalog) SetEnrich(fn func(provider string, m Model) Model) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.enrich = fn
 }
 
 // LoadEntry restores one provider's entry (called at startup from the store).
@@ -82,6 +94,14 @@ func (c *Catalog) Lookup(provider, id string) (Model, bool) {
 	if !ok {
 		return Model{}, false
 	}
+	if fn := c.enrich; fn != nil {
+		for _, m := range e.models {
+			if m.ID == id {
+				return fn(provider, m), true
+			}
+		}
+		return Model{}, false
+	}
 	for _, m := range e.models {
 		if m.ID == id {
 			return m, true
@@ -98,7 +118,9 @@ type CatalogSnapshot struct {
 	RefreshedAt map[string]time.Time
 }
 
-// CatalogModel is one flat catalog entry.
+// CatalogModel is one flat catalog entry: what the provider reported,
+// then what the active snapshot declares (scope, limits, tool support,
+// reasoning, effort levels — set only when a match answered).
 type CatalogModel struct {
 	Provider            string
 	ID                  string
@@ -107,6 +129,20 @@ type CatalogModel struct {
 	SupportsTools       bool
 	Tier                string
 	ProviderFingerprint string
+
+	CatalogScope        string
+	CatalogContext      int
+	CatalogOutput       int
+	CatalogContextMin   int
+	CatalogTools        *bool
+	CatalogReasoning    *bool
+	CatalogEffortLevels []string
+}
+
+// flatCatalogModel projects one entry into the flat shape.
+func flatCatalogModel(provider string, m Model) CatalogModel {
+	return CatalogModel{Provider: provider, ID: m.ID, ContextWindow: m.ContextWindow, ToolsKnown: m.ToolsKnown, SupportsTools: m.SupportsTools, Tier: m.Tier, ProviderFingerprint: m.ProviderFingerprint,
+		CatalogScope: m.CatalogScope, CatalogContext: m.CatalogContext, CatalogOutput: m.CatalogOutput, CatalogContextMin: m.CatalogContextMin, CatalogTools: m.CatalogTools, CatalogReasoning: m.CatalogReasoning, CatalogEffortLevels: m.CatalogEffortLevels}
 }
 
 // ModelOrID returns the catalogued entry, or a bare Model carrying
@@ -146,7 +182,10 @@ func (c *Catalog) snapshotLocked() CatalogSnapshot {
 		e := c.entries[name]
 		snap.RefreshedAt[name] = e.refreshedAt
 		for _, m := range e.models {
-			snap.Models = append(snap.Models, CatalogModel{Provider: name, ID: m.ID, ContextWindow: m.ContextWindow, ToolsKnown: m.ToolsKnown, SupportsTools: m.SupportsTools, Tier: m.Tier, ProviderFingerprint: m.ProviderFingerprint})
+			if fn := c.enrich; fn != nil {
+				m = fn(name, m)
+			}
+			snap.Models = append(snap.Models, flatCatalogModel(name, m))
 		}
 	}
 	return snap

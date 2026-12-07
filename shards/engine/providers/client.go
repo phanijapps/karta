@@ -54,6 +54,17 @@ type Model struct {
 	SupportsTools       bool   `json:"supports_tools,omitempty"`
 	Tier                string `json:"tier,omitempty"` // local, cloud, or empty when unknown
 	ProviderFingerprint string `json:"provider_fingerprint,omitempty"`
+	// The facts the model-metadata snapshot declares for this model —
+	// derived at every read (Catalog.Enrich), never persisted, and never a
+	// routing input: ContextWindow, ToolsKnown, SupportsTools, Tier and
+	// ProviderFingerprint above stay exactly what the provider reported.
+	CatalogScope        string   `json:"catalog_scope,omitempty"`         // bound, cross, or empty (unknown)
+	CatalogContext      int      `json:"catalog_context,omitempty"`       // bound: the declared context
+	CatalogOutput       int      `json:"catalog_output,omitempty"`        // bound or cross: the (smallest) output
+	CatalogContextMin   int      `json:"catalog_context_min,omitempty"`   // cross: the smallest context
+	CatalogTools        *bool    `json:"catalog_tools,omitempty"`         // bound: tool_call
+	CatalogReasoning    *bool    `json:"catalog_reasoning,omitempty"`     // bound: reasoning
+	CatalogEffortLevels []string `json:"catalog_effort_levels,omitempty"` // bound: accepted effort levels
 }
 
 // openAIModelList is the OpenAI-compatible list-models response shape.

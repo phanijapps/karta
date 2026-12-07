@@ -11,6 +11,7 @@ import (
 	"github.com/fsnotify/fsnotify"
 
 	"zbot/shard/engine/config"
+	"zbot/shard/engine/modelsdev"
 )
 
 // Store owns the merged provider set: config.yaml entries (read-only
@@ -21,13 +22,15 @@ import (
 // behavior is deliberately NOT copied.
 type Store struct {
 	dir     string
+	dataDir string
 	cfg     config.Config // config.yaml providers (origin config, read-only)
 	secrets SecretStore
 
 	mu       sync.Mutex // serializes mutations and reloads
 	snap     atomic.Pointer[Set]
 	lastErr  atomic.Pointer[error]
-	limits   atomic.Pointer[Limits] // the model-limits table (built-in + file)
+	limits   atomic.Pointer[Limits]          // the model-limits table (built-in + file)
+	snapshot atomic.Pointer[modelsdev.Index] // the active model-metadata snapshot (bundled, or a cache fetched later)
 	fw       *fsnotify.Watcher
 	stopOnce sync.Once
 	quit     chan struct{}
@@ -59,7 +62,7 @@ type CredentialInput struct {
 // files) and starts the directory watcher. The initial load fails hard —
 // a broken startup state must not serve a partial set silently.
 func NewStore(paths config.Paths, cfg config.Config, secrets SecretStore) (*Store, error) {
-	s := &Store{dir: paths.ProvidersDir, cfg: cfg, secrets: secrets, quit: make(chan struct{})}
+	s := &Store{dir: paths.ProvidersDir, dataDir: paths.DataDir, cfg: cfg, secrets: secrets, quit: make(chan struct{})}
 	s.limits.Store(BuiltinLimits())
 	if err := s.Reload(); err != nil {
 		return nil, err

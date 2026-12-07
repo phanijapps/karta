@@ -8,14 +8,15 @@ import (
 	"fmt"
 
 	einoengine "zbot/shard/engine/eino"
-	"zbot/shard/engine/modelsdev"
 	"zbot/shard/engine/modelrouting"
+	"zbot/shard/engine/modelsdev"
 	"zbot/shard/engine/providers"
 	zbotstore "zbot/shard/engine/store"
 )
 
 func restoreCatalogAndRouting(db *zbotstore.Store, engine *einoengine.Adapter, store *providers.Store) *providers.Catalog {
 	catalog := modelrouting.RestoreCatalog(db)
+	wireCatalogFacts(catalog, store)
 	engine.SetModelProposalValidator(modelrouting.ModelProposalValidator(catalog, store))
 	engine.SetPinnedModelPolicy(modelrouting.PinnedModelPolicy(catalog, store))
 	engine.SetResolvedLocalModel(modelrouting.ResolvedLocalModel(catalog))
@@ -28,6 +29,13 @@ func restoreCatalogAndRouting(db *zbotstore.Store, engine *einoengine.Adapter, s
 		return tier
 	})
 	return catalog
+}
+
+// wireCatalogFacts lends every catalogued model the facts the active
+// model-metadata snapshot declares for it, derived at every read through
+// the configured provider's binding. Nothing routes on them.
+func wireCatalogFacts(catalog *providers.Catalog, store *providers.Store) {
+	catalog.SetEnrich(store.Enrich())
 }
 
 // catalogBindingWarnings reports every configured provider whose
