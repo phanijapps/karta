@@ -73,10 +73,6 @@ func osSectionName(mode string) string {
 	}
 }
 
-// Compose assembles the static sections in spec order (Role, Soul, OS,
-// Tools, Custom), placing the roster marker after Tools when asked. The
-// role section is REQUIRED: absent from the registry is a typed error;
-// every other section skips when missing.
 // Option tunes Compose. Today one: WithToolRoster(), which writes
 // domain.ToolRosterMarker right after the Tools section — the plane that
 // offers the tools replaces it with the roster it actually offers (15:
@@ -88,6 +84,10 @@ type composeOptions struct{ toolRoster bool }
 // WithToolRoster places the roster marker in the Tools position.
 func WithToolRoster() Option { return func(o *composeOptions) { o.toolRoster = true } }
 
+// Compose assembles the static sections in spec order (Role, Soul, OS,
+// Tools, Custom), placing the roster marker after Tools when asked. The
+// role section is REQUIRED: absent from the registry is a typed error;
+// every other section skips when missing.
 func Compose(cfg config.SystemPromptConfig, snap registry.Snapshot, opts ...Option) (string, error) {
 	var o composeOptions
 	for _, opt := range opts {
