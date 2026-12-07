@@ -133,7 +133,7 @@ func TestChatBindsTheWardCapabilityToItsStickyHost(t *testing.T) {
 type publishingWard struct{ *wardtest.Provider }
 
 func (p publishingWard) Capabilities() []domain.Capability {
-	throwaway := p.Provider.NewHost()
+	throwaway := p.NewHost()
 	return []domain.Capability{{
 		Name: "ward", Title: "ward", PlaneOwned: true, Planes: []string{domain.PlaneResearch, domain.PlaneChat},
 		Provider: throwaway.Tools().Provider(),

@@ -93,11 +93,11 @@ func TestPlaneOwnedCapabilityNeverEntersTheRoster(t *testing.T) {
 	reg := domain.NewCapabilityRegistry()
 	reg.Publish(domain.Capability{Name: "builtin", Title: "builtin", Provider: rosterProvider{[]domain.Tool{rosterTool{"clock.now"}}}})
 	reg.Publish(domain.Capability{Name: "ward", Title: "ward", PlaneOwned: true, Planes: []string{domain.PlaneResearch, domain.PlaneChat},
-		Provider: domain.WardToolsProvider(throwawayHostTools(throwaway.(domain.WardHost)))})
+		Provider: throwaway.Tools().Provider()})
 	a := New(nil, nil, nil, rosterProvider{[]domain.Tool{rosterTool{"clock.now"}}}, nil)
 	a.SetCapabilities(reg)
 	a.SetWardProvider(wp)
-	host, _ := wp.NewHost().(domain.WardHost)
+	host := wp.NewHost()
 	kept, _, _ := a.inventory(context.Background(), make(chan domain.TimelineEvent, 4), runInput{wardHost: host})
 	names := rosterNamesOf(kept)
 	for _, n := range names {
@@ -122,8 +122,6 @@ func TestPlaneOwnedCapabilityNeverEntersTheRoster(t *testing.T) {
 		}
 	}
 }
-
-func throwawayHostTools(h domain.WardHost) domain.WardTools { return h.Tools() }
 
 func count(xs []string, x string) int {
 	n := 0
