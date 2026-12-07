@@ -504,7 +504,7 @@ func TestToolsPromptUpgradeOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	dst := filepath.Join(paths.ConfigDir("prompts"), "tools.md")
-	if err := os.WriteFile(dst, []byte(toolsPromptPre15), 0o644); err != nil {
+	if err := os.WriteFile(dst, []byte(toolsPromptPrevious()[0]), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := upgradeToolsPrompt(context.Background(), paths); err != nil {
@@ -530,13 +530,13 @@ func TestToolsPromptUpgradeOnce(t *testing.T) {
 		t.Fatal("a second upgrade changed the file")
 	}
 	// An edited copy is the operator's.
-	if err := os.WriteFile(dst, []byte(toolsPromptPre15+"\nmy note\n"), 0o644); err != nil {
+	if err := os.WriteFile(dst, []byte(toolsPromptPrevious()[0]+"\nmy note\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := upgradeToolsPrompt(context.Background(), paths); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ = os.ReadFile(dst); string(got) != toolsPromptPre15+"\nmy note\n" {
+	if got, _ = os.ReadFile(dst); string(got) != toolsPromptPrevious()[0]+"\nmy note\n" {
 		t.Fatalf("an edited tools.md was overwritten:\n%s", got)
 	}
 	// A deleted one stays deleted.
@@ -548,5 +548,47 @@ func TestToolsPromptUpgradeOnce(t *testing.T) {
 	}
 	if _, err := os.Stat(dst); !os.IsNotExist(err) {
 		t.Fatalf("a deleted tools.md was resurrected (%v)", err)
+	}
+}
+
+// Every seeded variant of the pre-15 tools.md upgrades — the bodies before
+// the capability was renamed carried a retired heading, and a home whose
+// marker was placed by the narrower first cut heals on its next bootstrap.
+func TestToolsPromptUpgradeAcceptsEverySeededVariant(t *testing.T) {
+	_, paths := tempHome(t)
+	if err := os.MkdirAll(paths.ConfigDir("prompts"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dst := filepath.Join(paths.ConfigDir("prompts"), "tools.md")
+	if err := os.WriteFile(dst, []byte(toolsPromptPrevious()[1]), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// The retired heading, as homes seeded before the rename have it.
+	if err := os.WriteFile(dst, []byte(strings.Replace(toolsPromptPrevious()[1], "## memory (alaya)", "## memory (chitta)", 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := upgradeToolsPrompt(context.Background(), paths); err != nil {
+		t.Fatal(err)
+	}
+	want, _ := seedAssetFSRead(context.Background(), "seedassets/prompts/tools.md")
+	if got, _ := os.ReadFile(dst); string(got) != want {
+		t.Fatalf("the retired-heading variant was not upgraded")
+	}
+	// The marker placed, the file still a previous body (the first cut's
+	// narrow match): seedExamples' condition upgrades it anyway.
+	if err := os.WriteFile(dst, []byte(toolsPromptPrevious()[0]), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := dropMarker(filepath.Join(paths.Home, toolsRosterSeedMarker)); err != nil {
+		t.Fatal(err)
+	}
+	if !markerExists(paths.Home, toolsRosterSeedMarker) || !installedToolsPromptIsPrevious(paths) {
+		t.Fatal("the setup does not reproduce a marked home with a stale copy")
+	}
+	if err := upgradeToolsPrompt(context.Background(), paths); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(dst); string(got) != want {
+		t.Fatal("a marked home with a stale copy was not healed")
 	}
 }

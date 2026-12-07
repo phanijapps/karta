@@ -162,7 +162,7 @@ fi
 # and the memory shard's legacy directories + meta table (the rename's own
 # seams). A new mention needs a deliberate entry here. (10: every
 # `backend/` entry retired with the tree; 01–09 archived under archive/.)
-retired_allow='^(openspec/changes/archive/|openspec/specs/alaya/spec\.md$|openspec/specs/config-plane/spec\.md$|docs/architecture/|docs/development/go-rules\.md$|docs/SESSION-HANDOFF\.md$|scripts/gates\.sh$|shards/memory/alaya/(AGENTS\.md|recallpipe\.go|open\.go|datadir_test\.go)$|shards/memory/alaya/internal/ladybug/(AGENTS\.md|db\.go|legacy_meta(_test)?\.go)$|shards/engine/config/config(_test)?\.go$|zh/domain/memory\.go$|daemon/boot/(AGENTS\.md|boot\.go)$)'
+retired_allow='^(openspec/changes/archive/|shards/engine/config/seedassets_tools\.go$|shards/engine/config/seedassets_test\.go$|openspec/specs/alaya/spec\.md$|openspec/specs/config-plane/spec\.md$|docs/architecture/|docs/development/go-rules\.md$|docs/SESSION-HANDOFF\.md$|scripts/gates\.sh$|shards/memory/alaya/(AGENTS\.md|recallpipe\.go|open\.go|datadir_test\.go)$|shards/memory/alaya/internal/ladybug/(AGENTS\.md|db\.go|legacy_meta(_test)?\.go)$|shards/engine/config/config(_test)?\.go$|zh/domain/memory\.go$|daemon/boot/(AGENTS\.md|boot\.go)$)'
 retired_hits=$(git ls-files -co --exclude-standard | grep -v -E "$retired_allow" | xargs -r grep -l -i -E "chitta|khosha" 2>/dev/null | sort -u || true)
 if [[ -n "$retired_hits" ]]; then
   echo "GATE FAIL: rule 5.7: a retired name ('chitta'/'khosha') outside the renames' seams:" >&2

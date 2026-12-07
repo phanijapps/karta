@@ -71,8 +71,10 @@ func seedExamples(ctx context.Context, paths Paths) error {
 			return err
 		}
 	}
-	// The roster upgrade of an unedited tools.md (15): once per home.
-	if !markerExists(paths.Home, toolsRosterSeedMarker) {
+	// The roster upgrade of an unedited tools.md (15): until the installed
+	// copy is neither a seeded pre-15 body nor the operator's — the marker
+	// records the first cut, whose match was narrower than the variants.
+	if !markerExists(paths.Home, toolsRosterSeedMarker) || installedToolsPromptIsPrevious(paths) {
 		if err := upgradeToolsPrompt(ctx, paths); err != nil {
 			return err
 		}
