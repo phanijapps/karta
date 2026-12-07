@@ -111,9 +111,43 @@
     await tick();
     transcriptEl?.scrollTo({ top: transcriptEl.scrollHeight });
   }
+  // A new session's rows: always land on the latest.
   $effect(() => {
     sessions.messages;
+    follow = true;
     void scrollToLatest();
+  });
+  // The live reply: follow it while it grows — but only while the reader is
+  // at the bottom (scrolled up to read, the thread never yanks them back).
+  // Keying on `sessions.messages` missed the streaming bubble (local state)
+  // and ran before layout: in WebKitGTK, once the page was full, a new reply
+  // stayed below the fold under the composer and the Thinking block with it.
+  // Watching the transcript's own content, after a frame, is engine-proof.
+  let follow = true;
+  const atBottom = () => {
+    const el = transcriptEl;
+    return !!el && el.scrollHeight - el.scrollTop - el.clientHeight < 32;
+  };
+  const followLatest = () => {
+    if (!follow || !transcriptEl) return;
+    transcriptEl.scrollTop = transcriptEl.scrollHeight;
+  };
+  $effect(() => {
+    const el = transcriptEl;
+    if (!el) return;
+    const onScroll = () => { follow = atBottom(); };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    const afterFrame = () => requestAnimationFrame(() => requestAnimationFrame(followLatest));
+    const mutations = new MutationObserver(afterFrame);
+    mutations.observe(el, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['open'] });
+    const sizes = new ResizeObserver(afterFrame);
+    sizes.observe(el);
+    for (const child of el.children) sizes.observe(child);
+    return () => {
+      el.removeEventListener('scroll', onScroll);
+      mutations.disconnect();
+      sizes.disconnect();
+    };
   });
   // The run's latest narration (agent_step text) — the main thread's
   // live narration while the work itself fills the sidebar. Labelled
@@ -945,7 +979,11 @@
   .bubble.pending, .bubble.streaming { min-height: 2.5rem; display: grid; align-content: center; }
   .thinking { margin-bottom: .5rem; font-size: .8rem; color: var(--ds-color-muted); }
   .thinking summary { cursor: pointer; display: inline-flex; gap: .35rem; align-items: center; list-style: none; }
-  .thinking p { margin: .3rem 0 0; padding: .4rem .6rem; border-left: 2px solid var(--ds-color-border); font-size: .78rem; }
+  /* anywhere, not the bubble's break-word: in WebKitGTK an unbroken run in the
+     reasoning (a URL, a hash) made the right-aligned user bubbles fly 5000px
+     right and the transcript scroll sideways; anywhere counts the run in
+     the intrinsic width. */
+  .thinking p { margin: .3rem 0 0; padding: .4rem .6rem; border-left: 2px solid var(--ds-color-border); font-size: .78rem; overflow-wrap: anywhere; min-width: 0; }
   .stream-text { white-space: pre-wrap; }
   /* The working dots are STATIC (WCAG 2.2.2, workspace-panels): a run can
    * last minutes; the status is announced by the live regions instead. */
