@@ -169,7 +169,7 @@ tasks:
     deps: [build:agent-jk]
     cmds:
       - cd desktop && {{.CGO}} GOWORK=off go build -tags {{.DESKTOP_TAGS}} -o bin/karta .
-      - cp agent-jk/bin/agent-jk desktop/bin/agent-jk
+      - cp agent-jk/bin/agent-jk desktop/bin/agent-jk.tmp && mv -f desktop/bin/agent-jk.tmp desktop/bin/agent-jk # rename over a running product: cp into it fails with "Text file busy" when a window is open
 
   test:desktop:
     desc: The window's process manager, headless — the sidecar's tests against a fake product (-tags nogui, -race), then the REAL product started through it in a throwaway home (KARTA_DESKTOP_CONFORMANCE=1; the product binary built first, UI embedded)
