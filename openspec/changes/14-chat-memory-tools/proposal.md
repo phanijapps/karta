@@ -1,5 +1,15 @@
 # Proposal
 
+> **SHELVED — 2026-12-07, before implementation, by the operator.** The
+> finding stands (measured: `error: unknown tool "memory_remember"` in the
+> chat session; the persona advertises what the chat roster withholds). The
+> fix as written — the root hand-wiring one more tool list into one more
+> plane — is the pattern that produced the drift: plugins should advertise
+> their capabilities, and every plane's roster and prompt should derive from
+> that. Rethinking the gap first; the ACs below are kept as the regression
+> the eventual design must satisfy.
+
+
 ## Why
 
 "When I ask it to remember, it isn't" — in Quick Chat, that is exactly what
