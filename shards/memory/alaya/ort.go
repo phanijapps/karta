@@ -23,19 +23,29 @@ import (
 	"zbot/zh/domain"
 )
 
-// ORTVersion is the ONNX Runtime release the Go binding targets
-// (onnxruntime_go v1.7.0: C API 1.16.1). The package and the extracted
-// library are pinned by SHA-256 (recorded at the first setup, 2026-11-30).
+// ORTVersion is the ONNX Runtime release the SELECTED Go binding targets —
+// read from the binding's own README ("this library uses version X of the
+// onnxruntime C API headers"), never remembered: the binding
+// (github.com/yalue/onnxruntime_go) is compiled against one C API version
+// and a runtime that speaks an older one fails at Initialize with
+// "Error setting ORT API base". The pin was 1.16.1 for the v1.7.0 binding;
+// the binding moved to v1.38.0 (C API 1.31.0) under a `go mod tidy` and the
+// pin did not follow — semantic recall was off for a week (12, 2026-12-06).
+// ort_pin_test.go now fails on any drift; ort_provisioned_test.go loads the
+// provisioned runtime for real. To bump: upgrade the binding, read its
+// README, set ORTVersion, re-record both digests from the download
+// (ALAYA_ORT_FETCH=1 go test proves them), run `task setup:alaya`.
 const (
-	ORTVersion = "1.16.1"
+	ORTVersion = "1.31.0"
 	ortPkgURL  = "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/" + ORTVersion + "/microsoft.ml.onnxruntime." + ORTVersion + ".nupkg"
 )
 
 // The pinned digests (variables so the fetchers' tests can pin their
-// own fixtures): the package, and the extracted linux-x64 library.
+// own fixtures): the package, and the extracted linux-x64 library —
+// recorded from the real 1.31.0 download on 2026-12-06.
 var (
-	ortPkgSHA = "a868f266afdf52be9c05c4e7152f5d0c2ae523acb5422f9f70c71c8f31865736"
-	ortLibSHA = "f4842198731df72b17cea2859b46728ca2556a9407ec31c2faabfc79a1805389" // linux-x64
+	ortPkgSHA = "7e35fdb4f5adb62f01e60798e2e5ed05108f5fbbe1cca03fbcc37903cf7c5e3b"
+	ortLibSHA = "469849977cb60744ea160927e1a3a0643fd4c55c0aff743251c6d293402e334e" // linux-x64
 )
 
 // ortAsset names the package entry and the on-disk file per platform

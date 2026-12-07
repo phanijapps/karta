@@ -5,15 +5,15 @@ the oracle is the product's own startup log after `task setup:alaya`.
 
 ## 1. The pin and its guards
 
-- [ ] 1.1 Worktree. `ORTVersion` → the binding's version (read from its
+- [x] 1.1 Worktree. `ORTVersion` → the binding's version (read from its
   README; 1.31.0 today); `ortPkgSHA`/`ortLibSHA` re-recorded from the real
   download; the comment names the binding it tracks.
-- [ ] 1.2 The drift test (`ort_pin_test.go`): the binding's README version
+- [x] 1.2 The drift test (`ort_pin_test.go`): the binding's README version
   and header `ORT_API_VERSION` vs the pin — fails on any drift, with the
   two versions and the fix in the message.
-- [ ] 1.3 The real-load test (presence-gated): loads the provisioned
+- [x] 1.3 The real-load test (presence-gated): loads the provisioned
   runtime and initializes the binding.
-- [ ] 1.4 The fetch test (`ALAYA_ORT_FETCH=1`): download, verify both
+- [x] 1.4 The fetch test (`ALAYA_ORT_FETCH=1`): download, verify both
   digests, extract.
 
 ## 2. The operator path and the record
