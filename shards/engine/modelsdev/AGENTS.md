@@ -25,6 +25,14 @@ outside the Go standard library.
   locality (provider-reported or operator-declared) or eligibility for
   routing (the snapshot's tool and reasoning facts ride the model; no
   routing input is set from them).
+- `bind.go` — `Index.Bind(explicit, baseURL)` resolves a configured
+  provider's **binding**: its `catalog:` declaration, else vendors whose
+  API root is the base URL exactly (scheme/host/port normalized), else
+  the host's siblings after the exact one, else the built-in host table
+  for the 25 vendors that declare no API root (21 with a host we can
+  vouch for; 4 explicit-only, each with its reason), else unbound. A
+  loopback or private host never binds by address. An unknown `catalog:`
+  is a warning (`Binding.Warning`), never an error.
 - `bundle.go` — `Generate` makes a pin's two artifacts from an upstream
   document (the gzipped canonical form + provenance with both digests);
   the same input and meta always yield the same bytes.
