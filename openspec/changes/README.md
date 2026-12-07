@@ -25,6 +25,7 @@ Order is forced by the next shard's real imports, not by taste:
 | 11 | desktop-app | `desktop/` (module `zbot/desktop`: `sidecar/` + the Wails v3.1.0 `main.go`); gates rule 6.5 | THE WINDOW: a native window that launches the product binary beside it, shows the UI the product serves once `/healthz` answers, and takes the product down with the window. A client, never a second composer |
 
 | 12 | ort-runtime-pin | `shards/memory/alaya/ort.go` + `ort_pin_test.go` | Semantic recall was silently off: the pinned ONNX Runtime (1.16.1, for the v1.7.0 binding) predated the binding the shard compiles against (v1.38.0 → 1.31.0, API 31). The pin now follows the binding, by test, across every build list |
+| 16 | models-dev-catalog | `shards/engine/modelsdev` (new, stdlib-only: the pinned snapshot, identity, the refresh) + `cmd/bundle`; `shards/engine/providers` (the chain, the residual table, enrichment); contract (`CONTRACT_CHANGE=1`); Settings | WHAT A MODEL IS: the hand-written limits table (28 rows, one materially stale, no output limit, no tools for any cloud model) is replaced where a pinned, trimmed snapshot of the public models.dev catalog knows the model — bound to the provider's endpoint first, conservative and labelled when it cannot be; one explicit opt-in refresh; zero requests otherwise; the constitution names its one outbound exception — **proposed, awaiting approval** |
 
 After 10 the repository is one tree; 11 landed the last reserved directory
 of the ratified layout; 12 fixed what the copy had silently broken. All
