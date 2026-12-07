@@ -147,13 +147,22 @@ func flatCatalogModel(provider string, m Model) CatalogModel {
 
 // ModelOrID returns the catalogued entry, or a bare Model carrying
 // just the id when the model is not catalogued — the limits
-// resolution's read (the table keys on the id, so an uncatalogued
-// model must still reach it).
+// resolution's read (the table keys on the id, and the snapshot
+// qualifies it through the provider's binding, so an uncatalogued model
+// — one named before its provider was ever refreshed — must still reach
+// both).
 func (c *Catalog) ModelOrID(provider, id string) Model {
 	if m, ok := c.Lookup(provider, id); ok {
 		return m
 	}
-	return Model{ID: id}
+	m := Model{ID: id}
+	c.mu.Lock()
+	fn := c.enrich
+	c.mu.Unlock()
+	if fn != nil {
+		m = fn(provider, m)
+	}
+	return m
 }
 
 // Snapshot reads the whole catalog without dialing anything.

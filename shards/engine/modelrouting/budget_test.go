@@ -21,10 +21,16 @@ func newBudget(t *testing.T, catalog *providers.Catalog, entries map[string]prov
 			t.Fatal(err)
 		}
 	}
-	store, err := providers.NewStore(paths, config.Config{}, nil)
+	// z.ai's coding-plan endpoint binds the provider to the catalog (the real
+	// pin); Ollama stays unbound. The catalog reads gain the snapshot's facts.
+	store, err := providers.NewStore(paths, config.Config{Providers: []config.ProviderConfig{
+		{Name: "zai", Type: "openai-compatible", BaseURL: "https://api.z.ai/api/coding/paas/v4"},
+		{Name: "ollama", Type: "openai-compatible", BaseURL: "http://localhost:11434/v1"},
+	}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+	catalog.SetEnrich(store.Enrich())
 	// The store opens an fsnotify watcher on the providers directory — one
 	// inotify instance per store, against a kernel cap of 128 per user.
 	// Closing it is not optional: five leaked watchers here starved every
@@ -33,21 +39,22 @@ func newBudget(t *testing.T, catalog *providers.Catalog, entries map[string]prov
 	return ModelInputBudget(store, catalog)
 }
 
-// TestModelInputBudgetRule pins the single rule: window from file → provider
-// → table → 128K, minus 64K (or the entry's reserve). This is the "limit 1"
-// regression and the resolution-order contract in one.
+// TestModelInputBudgetRule pins the single rule: window from file →
+// provider → catalog → table → catalog-min → 128K, minus 64K (or the
+// entry's reserve). This is the "limit 1" regression and the
+// resolution-order contract in one.
 func TestModelInputBudgetRule(t *testing.T) {
 	catalog := providers.NewCatalog()
 	catalog.Set("zai", []providers.Model{{ID: "glm-5.3"}, {ID: "glm-5.1"}, {ID: "mystery"}})
 	catalog.Set("ollama", []providers.Model{{ID: "llama3.1:8b", ContextWindow: 131072}})
 
-	t.Run("table then minus default reserve", func(t *testing.T) {
+	t.Run("the bound catalog, then minus the default reserve", func(t *testing.T) {
 		b := newBudget(t, catalog, nil)
-		if got, _ := b("zai", "glm-5.3"); got != 1048576-64000 {
-			t.Fatalf("glm-5.3 = %d, want %d", got, 1048576-64000)
+		if got, _ := b("zai", "glm-5.3"); got != 1000000-64000 {
+			t.Fatalf("glm-5.3 = %d, want %d (z.ai's published 1,000,000)", got, 1000000-64000)
 		}
-		if got, _ := b("zai", "glm-5.1"); got != 204800-64000 {
-			t.Fatalf("glm-5.1 = %d", got)
+		if got, _ := b("zai", "glm-5.1"); got != 202752-64000 {
+			t.Fatalf("glm-5.1 = %d, want %d", got, 202752-64000)
 		}
 	})
 	t.Run("provider window beats table", func(t *testing.T) {

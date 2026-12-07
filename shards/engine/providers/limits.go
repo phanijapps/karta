@@ -22,6 +22,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"zbot/shard/engine/modelsdev"
 )
 
 // WindowSource names where a resolved context window came from.
@@ -34,6 +36,13 @@ const (
 	WindowFile WindowSource = "file"
 	// WindowTable — the built-in, cited limits table.
 	WindowTable WindowSource = "table"
+	// WindowCatalog — the model-metadata snapshot, inside the configured
+	// provider's binding (scope bound): the vendor's own declaration.
+	WindowCatalog WindowSource = "catalog"
+	// WindowCatalogMin — the snapshot's cross-vendor minimum (scope
+	// cross): the smallest context any vendor publishes for this exact
+	// id. Conservative and labelled so.
+	WindowCatalogMin WindowSource = "catalog-min"
 	// WindowFallback — nobody declares a window: the 128K default.
 	WindowFallback WindowSource = "fallback"
 )
@@ -72,45 +81,22 @@ type limitEntry struct {
 
 // builtinLimits are the shipped entries (model-id prefix → window).
 // Deliberately tiny: numbers are recorded only when verified.
+// builtinLimits is the residual built-in table: local model families and
+// embedding models the models.dev catalog does not publish (or cannot
+// answer inside the run floor). Every cloud row it used to hold — the
+// glm-* table with one materially stale entry — is the catalog's now
+// (shards/engine/modelsdev). TestResidualTableStaysLocal keeps a row
+// here only while the catalog cannot resolve its id.
 var builtinLimits = []limitEntry{
-	// Z.ai GLM family. Exact integers from OpenRouter's provider catalog
-	// (https://openrouter.ai/api/v1/models, provider z-ai), cross-checked
-	// against Z.ai's own model cards (docs.z.ai/guides/llm/glm-*), which
-	// publish the same limits rounded ("1M", "200K", "128K"). Where the two
-	// disagree on max output (OpenRouter reports up-to-ceiling figures like
-	// 943718 for 5.3/5.2), the provider's documented 128K cap governs — but
-	// the WINDOW is what this table records, and that agrees everywhere.
-	//
-	// "1M" = 1,048,576 (2^20; also AWS Bedrock's model card for zai-glm-5-3).
-	// "200K" is TWO exact values: 204,800 (200*1024) for 5/5.1/4.7, and
-	// 202,752 (198*1024) for 5-turbo/4.6/5v-turbo. Verified per model.
-	{"glm-5.3-flashx-legal", 1048576, 0}, // z-ai/glm-5.3-flashx-legal
-	{"glm-5.3-flashx", 1048576, 0},       // z-ai/glm-5.3-flashx (Z.ai: 1M / 128K)
-	{"glm-5.3-flash", 1048576, 0},        // z-ai/glm-5.3-flash (Z.ai: 1M / 128K)
-	{"glm-5.3", 1048576, 0},              // z-ai/glm-5.3   (Z.ai: 1M / 128K; Bedrock: 1048576)
-	{"glm-5.2", 1048576, 0},              // z-ai/glm-5.2   (Z.ai: 1M / 128K)
-	{"glm-5.1", 204800, 0},               // z-ai/glm-5.1   (Z.ai: 200K / 128K; exact 204800)
-	{"glm-5-turbo", 202752, 0},           // z-ai/glm-5-turbo (Z.ai: 200K; exact 202752)
-	{"glm-5", 204800, 0},                 // z-ai/glm-5     (Z.ai: 200K / 128K; exact 204800)
-	{"glm-4.7-flash", 131072, 0},         // z-ai/glm-4.7-flash (NOT 200K like its siblings)
-	{"glm-4.7", 204800, 0},               // z-ai/glm-4.7   (Z.ai: 200K / 128K; exact 204800)
-	{"glm-4.6v", 131072, 0},              // z-ai/glm-4.6v
-	{"glm-4.6", 202752, 0},               // z-ai/glm-4.6   (Z.ai: 128K→200K; exact 202752)
-	{"glm-4.5v", 65536, 0},               // z-ai/glm-4.5v
-	{"glm-4.5-air", 131072, 0},           // z-ai/glm-4.5-air (Z.ai: 128K / 96K)
-	{"glm-4.5", 131072, 0},               // z-ai/glm-4.5   (Z.ai: 128K / 96K)
-	// Non-Z.ai models that report no window through their provider and
-	// were verified against primary sources (2026-12-01):
-	{"minimax-m2.7", 204800, 0},                                                                                             // MiniMax M2.7: platform.minimax.io + OpenRouter: 204800 / 131072
-	{"qwen3.5:397b", 262144, 0},                                                                                             // Qwen3.5-397B-A17B (Ollama id qwen3.5:397b-cloud): HF card 262,144 native
-	{"gemini-3-flash-preview", 1048576, 0},                                                                                  // Google: 1,048,576 input / 65,536 output
-	{"gpt-oss", 131072, 0},                                                                                                  // gpt-oss-120b/20b: 131,072 context (OpenAI model card)
-	{"llama3.1", 131072, 0},                                                                                                 // Llama 3.1: 128K context
-	{"llama3.2", 131072, 0},                                                                                                 // Llama 3.2: 128K context
-	{"nemotron-3-super", 262144, 0},                                                                                         // NVIDIA Nemotron-3-Super: 256K
-	{"qwen3-vl", 262144, 0},                                                                                                 // Qwen3-VL: 256K native
-	{"qwen3:32b", 40960, 0},                                                                                                 // Ollama reports 40960 for the 32b tag specifically
-	{"bge-large", 512, 0}, {"mxbai-embed-large", 512, 0}, {"nomic-embed-text", 2048, 0}, {"snowflake-arctic-embed", 512, 0}, // embedding models: tiny windows by design
+	{"qwen3.5:397b", 262144, 0}, // Qwen3.5-397B-A17B (Ollama id qwen3.5:397b-cloud): HF card 262,144 native
+	{"gpt-oss", 131072, 0},      // gpt-oss-120b/20b: 131,072 context (OpenAI model card)
+	{"llama3.1", 131072, 0},     // Llama 3.1: 128K context
+	{"llama3.2", 131072, 0},     // Llama 3.2: 128K context
+	{"qwen3:32b", 40960, 0},     // Ollama reports 40960 for the 32b tag specifically
+	// Embedding models: tiny windows by design. nomic-embed-text IS in the
+	// catalog (8,192, one vendor) — a cross match below the run floor, so
+	// it is refused there and answered here.
+	{"bge-large", 512, 0}, {"mxbai-embed-large", 512, 0}, {"nomic-embed-text", 2048, 0}, {"snowflake-arctic-embed", 512, 0},
 }
 
 // Limits is an immutable prefix → window table (longest match wins).
@@ -271,8 +257,8 @@ func (s *Store) Limits() *Limits {
 	return BuiltinLimits()
 }
 
-// ResolveWindow walks the chain for one catalog model: discovered →
-// table → fallback.
+// ResolveWindow walks the chain for one catalog model: file →
+// discovered → catalog → table → catalog-min → fallback.
 func ResolveWindow(m Model, limits *Limits) (int, WindowSource) {
 	window, _, src := Resolve(m, limits)
 	return window, src
@@ -285,15 +271,23 @@ func Resolve(m Model, limits *Limits) (window, reserve int, src WindowSource) {
 	// The operator's file is the first word on a model's window; the
 	// provider's own report is next (it is the running model's metadata,
 	// but a tag can under- or over-report and the operator may know
-	// better); then the cited table; then the default.
+	// better); then the catalog vendor the provider is bound to declares;
+	// then the residual table (a cited row for an exact id outranks a
+	// cross-vendor minimum); then that minimum; then the default.
 	if w, r, fromFile := limits.lookupEntry(m.ID); w > 0 && fromFile {
 		return w, r, WindowFile
 	}
 	if m.ContextWindow > 0 {
 		return m.ContextWindow, 0, WindowOllama
 	}
+	if m.CatalogScope == modelsdev.ScopeBound && m.CatalogContext > 0 {
+		return m.CatalogContext, 0, WindowCatalog
+	}
 	if w, r, _ := limits.lookupEntry(m.ID); w > 0 {
 		return w, r, WindowTable
+	}
+	if m.CatalogScope == modelsdev.ScopeCross && m.CatalogContextMin > 0 {
+		return m.CatalogContextMin, 0, WindowCatalogMin
 	}
 	return DefaultContextWindow, 0, WindowFallback
 }

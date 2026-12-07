@@ -100,6 +100,15 @@ func TestEnrichmentCarriesFactsAndStampsNoFingerprint(t *testing.T) {
 	if mor := catalog.ModelOrID("zai", "glm-5.3"); mor.CatalogScope != modelsdev.ScopeBound {
 		t.Fatalf("ModelOrID not enriched: %+v", mor)
 	}
+	// A model named before its provider was ever refreshed reaches the
+	// snapshot's facts too: the bare id is qualified through the binding.
+	// (ollama lists glm-5.3:cloud, not glm-5.3 — this one is uncatalogued.)
+	if mor := catalog.ModelOrID("ollama", "glm-5.3"); mor.ID != "glm-5.3" || mor.CatalogScope != modelsdev.ScopeCross || mor.CatalogContextMin != 1000000 || mor.ContextWindow != 0 {
+		t.Fatalf("an uncatalogued model must still reach the catalog facts: %+v", mor)
+	}
+	if mor := catalog.ModelOrID("zai", "glm-5.3"); mor.CatalogScope != modelsdev.ScopeBound || mor.CatalogContext != 1000000 {
+		t.Fatalf("a catalogued model keeps its facts through ModelOrID: %+v", mor)
+	}
 
 	// Get stays raw — it is the refresh/persistence view.
 	raw, _, ok := catalog.Get("zai")

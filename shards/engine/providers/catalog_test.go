@@ -97,9 +97,9 @@ func TestCatalogModelOrID(t *testing.T) {
 	if m := c.ModelOrID("ollama", "glm5"); m.ContextWindow != 1048576 {
 		t.Fatalf("catalogued: %+v", m)
 	}
-	m := c.ModelOrID("zai", "glm-5.3-flash")
+	m := c.ModelOrID("zai", "llama3.1:8b")
 	w, src := ResolveWindow(m, BuiltinLimits())
-	if m.ID != "glm-5.3-flash" || w != 1048576 || src != WindowTable {
+	if m.ID != "llama3.1:8b" || w != 131072 || src != WindowTable {
 		t.Fatalf("uncatalogued must resolve through the table: %+v %d %s", m, w, src)
 	}
 }

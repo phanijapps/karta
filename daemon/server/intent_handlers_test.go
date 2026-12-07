@@ -49,6 +49,7 @@ func newIntentDaemon(t *testing.T) (*httptest.Server, *fakeTester, string) {
 	}
 	t.Cleanup(store.Close)
 	catalog := providers.NewCatalog()
+	catalog.SetEnrich(store.Enrich()) // the root installs this (daemon/boot); handlers read through it
 	catalog.Set("ollama", []providers.Model{{ID: "glm5", ContextWindow: 1048576}, {ID: "mystery"}})
 	tester := &fakeTester{estimate: 2000}
 	s := New(store, providers.NewClient(), catalog, nil, nil, nil, nil, nil, nil, nil, nil, "test")
@@ -184,8 +185,8 @@ func TestIntentAnalysisHandlers(t *testing.T) {
 		if body.Settings.Provider != "zai" || body.Settings.Model != "glm-5.3-flash" || body.Settings.DeadlineSeconds != 30 {
 			t.Fatalf("settings: %+v", body.Settings)
 		}
-		if body.Effective.Model != "zai/glm-5.3-flash" || body.Effective.ContextWindow != 1048576 || body.Effective.WindowSource != "table" {
-			t.Fatalf("glm-5.3* resolves through the built-in table: %+v", body.Effective)
+		if body.Effective.Model != "zai/glm-5.3-flash" || body.Effective.ContextWindow != 1000000 || body.Effective.WindowSource != "catalog" {
+			t.Fatalf("glm-5.3-flash on z.ai resolves through the bound catalog (z.ai's published 1,000,000): %+v", body.Effective)
 		}
 		raw, err := os.ReadFile(filepath.Join(configDir, "intent-analysis.json"))
 		if err != nil || !strings.Contains(string(raw), `"model": "glm-5.3-flash"`) || !strings.Contains(string(raw), `"deadline_seconds": 30`) {

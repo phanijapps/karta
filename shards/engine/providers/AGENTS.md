@@ -48,10 +48,15 @@ code.
   `model_info.*.context_length` (suffix match — every family) fills
   `Model.ContextWindow`; a non-Ollama provider costs one probe and a
   per-model failure leaves the window absent (never fails a refresh).
-  `ResolveWindow(model, limits)` is the ONE chain — discovered → table
-  → `FallbackContextWindow` (32k) — returning the source alongside.
-  The table is `limits.go`: a tiny built-in plus the user-editable
-  `config/providers/model_limits.yaml` (`models: {"glm-5.3*": 128000}`;
+  `ResolveWindow(model, limits)` is the ONE chain — the operator's file
+  → the provider's own report → the bound catalog vendor's declaration
+  (`catalog`) → the residual table → the catalog's cross-vendor minimum
+  (`catalog-min`) → the 128K default — returning the source alongside.
+  The table is `limits.go`: the 9 residual rows for local families and
+  embedding models the catalog cannot resolve (every cloud row is the
+  catalog's now — `TestResidualTableStaysLocal` keeps it that way) plus
+  the user-editable `config/providers/model_limits.yaml`
+  (`models: {"glm-5.3*": 128000}`;
   strict decode, longest prefix wins, loaded in `Store.reloadLocked` and
   hot-reloaded; a broken file keeps the last good table). The file's stem
   is reserved (`LimitsStem`) and skipped by the provider loader.

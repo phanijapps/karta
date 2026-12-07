@@ -5,32 +5,46 @@ import (
 	"path/filepath"
 	"testing"
 
+	"zbot/shard/engine/modelsdev"
+
 	"gopkg.in/yaml.v3"
 )
 
-// The resolution chain: discovered → table → fallback, with the source
-// reported alongside.
+// The resolution chain: file → discovered → catalog → table →
+// catalog-min → fallback, each step with the later sources populated,
+// and the source reported alongside.
 func TestResolveWindowChain(t *testing.T) {
 	limits := NewLimits(builtinLimits, []limitEntry{{prefix: "deepseek-v4", window: 163840}})
+	bound := Model{ID: "anything", CatalogScope: modelsdev.ScopeBound, CatalogContext: 1000000, CatalogOutput: 131072}
 	cases := []struct {
+		name string
 		m    Model
 		want int
 		src  WindowSource
 	}{
-		{Model{ID: "glm5:latest", ContextWindow: 1048576}, 1048576, WindowOllama},
-		{Model{ID: "glm-5.3-flash"}, 1048576, WindowTable},                    // built-in: Z.ai 1M window (docs.z.ai)
-		{Model{ID: "deepseek-v4.1-flash"}, 163840, WindowFile},                // file entry
-		{Model{ID: "glm-5.3-flash", ContextWindow: 4096}, 4096, WindowOllama}, // discovered beats table
-		{Model{ID: "mystery"}, 128000, WindowFallback},                        // the 128K default
+		{"the file outranks a provider report, the catalog and the table", Model{ID: "deepseek-v4.1-flash", ContextWindow: 999, CatalogScope: modelsdev.ScopeBound, CatalogContext: 999}, 163840, WindowFile},
+		{"the provider's own report outranks the catalog", Model{ID: "glm5:latest", ContextWindow: 1048576, CatalogScope: modelsdev.ScopeBound, CatalogContext: 999}, 1048576, WindowOllama},
+		{"the bound catalog outranks the residual table", Model{ID: "llama3.1:8b", CatalogScope: modelsdev.ScopeBound, CatalogContext: 999000}, 999000, WindowCatalog},
+		{"the residual table", Model{ID: "llama3.1:8b"}, 131072, WindowTable},
+		{"the residual table outranks a cross minimum", Model{ID: "llama3.1:8b", CatalogScope: modelsdev.ScopeCross, CatalogContextMin: 999000}, 131072, WindowTable},
+		{"the cross minimum", Model{ID: "anything", CatalogScope: modelsdev.ScopeCross, CatalogContextMin: 131072}, 131072, WindowCatalogMin},
+		{"a bound match that declares no limit lends nothing", Model{ID: "glm-5v-turbo", CatalogScope: modelsdev.ScopeBound}, DefaultContextWindow, WindowFallback},
+		{"nobody declares a window", Model{ID: "mystery"}, 128000, WindowFallback},
 	}
 	for _, c := range cases {
 		w, src := ResolveWindow(c.m, limits)
 		if w != c.want || src != c.src {
-			t.Errorf("%+v: got %d/%s want %d/%s", c.m, w, src, c.want, c.src)
+			t.Errorf("%s: %+v: got %d/%s want %d/%s", c.name, c.m, w, src, c.want, c.src)
 		}
+	}
+	if w, r, src := Resolve(bound, limits); w != 1000000 || r != 0 || src != WindowCatalog {
+		t.Fatalf("Resolve(bound) = %d %d %s", w, r, src)
 	}
 	if _, src := ResolveWindow(Model{ID: "x"}, nil); src != WindowFallback {
 		t.Fatal("a nil table still resolves to the fallback")
+	}
+	if _, src := ResolveWindow(Model{ID: "llama3.1:8b"}, nil); src != WindowFallback {
+		t.Fatal("a nil table has no residual rows")
 	}
 }
 
@@ -110,42 +124,24 @@ func TestModelLimitsStemReserved(t *testing.T) {
 	}
 }
 
-// TestBuiltinLimitsPerModel pins every catalogued model to its verified
-// window. Each row names the source the number came from (2026-12-01):
-// OpenRouter's z-ai provider catalog cross-checked with docs.z.ai model
-// cards (Z.ai publishes "1M"/"200K"/"128K" rounded; the integers here are
-// the provider's exact figures). If a number here changes, change it with a
-// citation, not from memory — a wrong window silently breaks the budget.
+// TestBuiltinLimitsPerModel: the residual table holds only local
+// families and embedding models — every cloud row is the catalog's now
+// (shards/engine/modelsdev). TestResidualTableStaysLocal keeps it that
+// way against the pin. Each row names the source the number came from.
 func TestBuiltinLimitsPerModel(t *testing.T) {
 	cases := []struct {
-		model  string
-		window int
-		source string
+		model, source string
+		window        int
 	}{
-		{"glm-5.3", 1048576, "openrouter z-ai + docs.z.ai 1M + AWS bedrock 1048576"},
-		{"glm-5.3-flash", 1048576, "openrouter z-ai + docs.z.ai 1M"},
-		{"glm-5.3-flashx", 1048576, "openrouter z-ai + docs.z.ai 1M"},
-		{"glm-5.3-flashx-legal", 1048576, "openrouter z-ai"},
-		{"glm-5.2", 1048576, "openrouter z-ai + docs.z.ai 1M"},
-		{"glm-5.1", 204800, "openrouter z-ai exact 204800 (docs: 200K)"},
-		{"glm-5-turbo", 202752, "openrouter z-ai exact 202752 (docs: 200K)"},
-		{"glm-5", 204800, "openrouter z-ai exact 204800 (docs: 200K)"},
-		{"glm-4.7", 204800, "openrouter z-ai exact 204800 (docs: 200K)"},
-		{"glm-4.7-flash", 131072, "openrouter z-ai: NOT 200K like its siblings"},
-		{"glm-4.6v", 131072, "openrouter z-ai"},
-		{"glm-4.6", 202752, "openrouter z-ai exact 202752 (docs: 200K)"},
-		{"glm-4.5v", 65536, "openrouter z-ai"},
-		{"glm-4.5-air", 131072, "openrouter z-ai + docs.z.ai 128K/96K"},
-		{"glm-4.5", 131072, "openrouter z-ai + docs.z.ai 128K/96K"},
-		{"minimax-m2.7:cloud", 204800, "platform.minimax.io + openrouter 204800/131072"},
-		{"qwen3.5:397b-cloud", 262144, "HF Qwen3.5-397B-A17B card: 262144 native"},
-		{"gemini-3-flash-preview:cloud", 1048576, "Google: 1048576 in / 65536 out"},
-		{"gpt-oss:latest", 131072, "OpenAI gpt-oss model card 131072"},
-		{"llama3.1:8b", 131072, "Meta Llama 3.1 128K"},
-		{"llama3.2:3b", 131072, "Meta Llama 3.2 128K"},
-		{"nemotron-3-super:cloud", 262144, "NVIDIA Nemotron-3-Super 256K"},
-		{"qwen3-vl:30b", 262144, "Qwen3-VL 256K native"},
-		{"qwen3:32b", 40960, "Ollama tag metadata"},
+		{"qwen3.5:397b-cloud", "HF Qwen3.5-397B-A17B card: 262144 native", 262144},
+		{"gpt-oss:latest", "OpenAI gpt-oss model card 131072", 131072},
+		{"llama3.1:8b", "Meta Llama 3.1 128K", 131072},
+		{"llama3.2:3b", "Meta Llama 3.2 128K", 131072},
+		{"qwen3:32b", "Ollama tag metadata", 40960},
+		{"bge-large:latest", "embedding model: 512", 512},
+		{"mxbai-embed-large:latest", "embedding model: 512", 512},
+		{"nomic-embed-text:latest", "embedding model: 2048 (its only catalog match is below the run floor)", 2048},
+		{"snowflake-arctic-embed:latest", "embedding model: 512", 512},
 	}
 	l := BuiltinLimits()
 	for _, c := range cases {
@@ -161,9 +157,15 @@ func TestBuiltinLimitsPerModel(t *testing.T) {
 		}
 	}
 	// A user file override beats a MORE SPECIFIC built-in entry.
-	file := []limitEntry{{prefix: "glm-5.3", window: 123456}}
-	if w, ok := NewLimits(builtinLimits, file).Lookup("glm-5.3-flash"); !ok || w != 123456 {
+	file := []limitEntry{{prefix: "llama3.1", window: 123456}}
+	if w, ok := NewLimits(builtinLimits, file).Lookup("llama3.1:8b"); !ok || w != 123456 {
 		t.Fatalf("user override did not shadow the specific built-in entry: %d %v", w, ok)
+	}
+	// No cloud model is the table's any more.
+	for _, gone := range []string{"glm-5.3", "minimax-m2.7", "gemini-3-flash-preview", "qwen3-vl"} {
+		if _, ok := l.Lookup(gone); ok {
+			t.Fatalf("%s is still in the residual table — it is the catalog's", gone)
+		}
 	}
 }
 
@@ -200,8 +202,8 @@ func TestResolveOrderIsFileProviderTableDefault(t *testing.T) {
 	if w, r, src := Resolve(Model{ID: "llama3.1:8b", ContextWindow: 131072}, l); w != 131072 || r != 0 || src != WindowOllama {
 		t.Fatalf("provider: %d %d %v", w, r, src)
 	}
-	// 3. built-in table for a Z.ai model with no file entry.
-	if w, _, src := Resolve(Model{ID: "glm-5.1"}, l); w != 204800 || src != WindowTable {
+	// 3. the residual table for a local family with no file entry.
+	if w, _, src := Resolve(Model{ID: "llama3.2:3b"}, l); w != 131072 || src != WindowTable {
 		t.Fatalf("table: %d %v", w, src)
 	}
 	// 4. the 128K default.
