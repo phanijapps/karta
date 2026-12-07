@@ -10,7 +10,8 @@ AGENTS.local.md
 .task/
 
 # Frontend
-agent-jk/ui/node_modules/
+agent-jk/ui/node_modules
+agent-jk/ui/node_modules/   # the dir; the bare name also covers a symlink (13: one was committed and the merge replaced the real dir)
 agent-jk/ui/dist/
 agent-jk/ui/test-results/
 agent-jk/ui/playwright-report/

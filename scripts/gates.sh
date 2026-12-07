@@ -265,6 +265,16 @@ else
     < <(printf '%s\n' "$zbot_deps" | grep -vE '^zbot/(desktop|daemon/apiclient)(/|\.test(\s|\[|$)|_test(\s|\[|$)|\s|\[|$)') # itself, its subpackages (any depth), and its test binaries/packages (zbot/desktop.test, "zbot/desktop [zbot/desktop.test]", sidecar_test) — never a longer name
 fi
 
+# ─── rule 5.8  no tracked symlinks ────────────────────────────────────────
+# (13) A directory ignore pattern (`node_modules/`, `third_party/`) does not
+# match a SYMLINK of that name: a worktree's convenience link was swept in by
+# `git add -A`, and the merge replaced the real directory in the operator's
+# checkout with it. The repo needs no tracked symlinks; one is a recipe
+# leaking into history.
+while IFS= read -r p; do
+  note "rule 5.8: $p is a symlink tracked by git — a worktree's convenience leaked into the tree: git rm --cached it, and add the bare name to .gitignore"
+done < <(git ls-files -s | awk '$1 == "120000" {print $4}')
+
 if (( fail )); then
   echo "gates: FAILED" >&2
   exit 1

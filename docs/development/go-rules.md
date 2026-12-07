@@ -216,6 +216,14 @@ reviewer-only rules than that is aspiration).
    string, a config key or a doc is not a rename; the allow-list keeps the
    exceptions visible instead of scattering them.
 
+5.8 No symlink is tracked. A directory ignore pattern (`node_modules/`,
+   `third_party/`) does not match a symlink of that name, so a worktree's
+   convenience link can be swept in by `git add -A` — and a merge then
+   replaces the real, ignored directory in the operator's checkout with it
+   (13: `agent-jk/ui/node_modules`, the main checkout's install lost to the
+   pnpm store's mercy). The repo needs no tracked symlinks. **[gate]**
+   (`scripts/gates.sh` rule 5.8 fails on any index entry of mode 120000.)
+
 6. Unit boundaries (the zh + shards + agent-jk taxonomy —
    `docs/architecture/goal-repository-layout.md`). `zh/` imports nothing
    outside itself; a shard imports `zh/` and itself, never another shard
