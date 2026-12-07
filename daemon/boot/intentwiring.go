@@ -136,7 +136,8 @@ func intentRecipe(live intentpiece.Live, d intentDeps) (*intent.Wrapper, func(),
 			ComposePersona: composePersona,
 			// The model's own limits, through the one resolution chain
 			// (catalog window → limits table → 32k).
-			Window: analysisWindow(provStore, catalog),
+			Window:       analysisWindow(provStore, catalog),
+			EffortLevels: analysisEffortLevels(catalog),
 			// The intent-analyst's dedicated execution row: opened before
 			// the decision, closed with its status + token usage.
 			BeginAnalysis: func(sessionID, goal, model string) string {

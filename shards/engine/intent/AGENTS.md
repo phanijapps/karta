@@ -35,8 +35,15 @@ token knobs.
 flags) or a typed `AnalysisUnavailable` — never a tool loop. ≤
 `MaxAttempts` CORRECTION-FEEDBACK completions (default 3); an explicit
 settings deadline is honored, and no deadline is imposed by default; validation against the packet's
-ID sets with a last-parsed fallback; z.ai glm-5.3* runs with
-reasoning_effort=low (an explicit setting goes to every model).
+ID sets with a last-parsed fallback. The analyst asks for
+`reasoning_effort=low` — a classification, not a reasoning task — only
+where the model itself lists it (`Config.EffortLevels`: the bound
+model-metadata vendor's declaration, `shards/engine/modelsdev`; unknown
+= the provider's default); an explicit setting goes to every model.
+Until 16 this was a rule on the provider's NAME (`zai`) and a model
+prefix — a fact web-searched once and frozen. The daemon (daemon/boot)
+warns when an agent's declared effort is not among its pinned model's
+levels.
 
 **Limits are the model's own** (`Limits{ContextWindow, Source}`,
 resolved by the daemon through providers.ResolveWindow: Ollama-discovered

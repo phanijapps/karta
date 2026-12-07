@@ -40,6 +40,9 @@ type Config struct {
 	// decision's limits (nil = no window: no max_tokens, no valve —
 	// unit tests).
 	Window func(provider, model string) (int, domain.IntentWindowSource)
+	// EffortLevels returns the effort levels a model accepts (the bound
+	// model-metadata vendor's declaration; nil = unknown).
+	EffortLevels func(provider, model string) []string
 	// BeginAnalysis opens the intent-analyst's execution row for a run
 	// (returning its id; "" = none) and FinishAnalysis closes it with
 	// the decision's status and token usage (nil = no row — tests, the
@@ -203,6 +206,7 @@ func (w *Wrapper) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan d
 		w.emit(*started)
 		a := *w.Analyzer // per-run copy: the settings' bounds apply to this decision
 		ApplySettings(w.settings(), &a)
+		a.EffortLevels = w.Cfg.EffortLevels
 		t0 := time.Now()
 		d, err := a.Analyze(ctx, req.Goal, pkt, ap, am, lim)
 		w.finishAnalysis(execID, d, err)

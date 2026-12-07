@@ -118,13 +118,6 @@ func (e *AnalysisUnavailable) Error() string {
 // defaultAttempts is the correction-retry ceiling when no settings say.
 const defaultAttempts = 3
 
-// lowEffortReasoning reports whether the target wants the cheap path:
-// z.ai glm-5.3* models accept reasoning_effort=low and analysis is not
-// a reasoning task.
-func lowEffortReasoning(provider, model string) bool {
-	return strings.EqualFold(provider, "zai") && strings.HasPrefix(model, "glm-5.3")
-}
-
 // Analyzer runs the one intent call: render the prompt with the
 // resource slots, complete, strictly parse. Correction retries, then a
 // typed degradation — analysis never blocks a run.
@@ -138,9 +131,15 @@ type Analyzer struct {
 	Deadline    time.Duration
 	MaxAttempts int
 	// ReasoningEffort, when set, is sent as reasoning_effort to every
-	// model; unset, glm-5.3* gets "low" and other models nothing (their
-	// provider default).
+	// model. Unset, the analyst asks for "low" — analysis is a
+	// classification, not a reasoning task — but only where the model
+	// itself lists it (EffortLevels); a model nothing is known about keeps
+	// its provider default.
 	ReasoningEffort string
+	// EffortLevels returns the effort levels the model accepts (the bound
+	// model-metadata vendor's declaration); nil, or an empty answer, means
+	// unknown.
+	EffortLevels func(provider, model string) []string
 }
 
 func (a *Analyzer) deadline() time.Duration {
@@ -158,18 +157,34 @@ func (a *Analyzer) attempts() int {
 }
 
 // extraBody builds the provider knobs for the target model: an
-// explicitly configured effort goes to every model; otherwise only the
-// known-accepting family (z.ai glm-5.3*) gets its default, and other
-// models keep their provider default.
+// explicitly configured effort goes to every model; otherwise the model
+// gets "low" only when it lists it; otherwise nothing (the provider's
+// default). The old rule matched the provider's NAME ("zai") and a
+// model prefix — a fact web-searched once and frozen; the levels are
+// data now.
 func (a *Analyzer) extraBody(provider, model string) map[string]any {
 	extra := map[string]any{}
 	switch {
 	case a.ReasoningEffort != "":
 		extra["reasoning_effort"] = a.ReasoningEffort
-	case lowEffortReasoning(provider, model):
+	case a.acceptsLow(provider, model):
 		extra["reasoning_effort"] = "low"
 	}
 	return extra
+}
+
+// acceptsLow reports whether the model lists "low" among its accepted
+// effort levels. Unknown is not no: it is "say nothing".
+func (a *Analyzer) acceptsLow(provider, model string) bool {
+	if a.EffortLevels == nil {
+		return false
+	}
+	for _, level := range a.EffortLevels(provider, model) {
+		if level == "low" {
+			return true
+		}
+	}
+	return false
 }
 
 // Analyze runs the packet-driven intent decision for a goal under the

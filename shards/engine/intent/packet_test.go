@@ -162,23 +162,39 @@ func (h *hangingCompleter) Complete(ctx context.Context, _, _, _, _ string) (str
 	return "", ctx.Err()
 }
 
-// TestAnalyzerProviderParams (task 1.3): z.ai glm-5.3* analysis runs
-// with reasoning_effort=low; other targets send none.
-func TestAnalyzerProviderParams(t *testing.T) {
-	contract := `{"primary_intent":"x","complexity":"S","recommended_skills":[],"recommended_agents":["root"],"recommended_mcp_tools":[],"ward_recommendation":{"action":"create_new","ward_name":"w","reason":"r"},"execution_strategy":{"approach":"simple","explanation":"e"}}`
+// TestEffortFollowsTheSnapshot: the analyst asks for reasoning_effort=low
+// — analysis is a classification, not a reasoning task — only where the
+// model itself lists it; a model nothing is known about keeps its
+// provider default; the operator's explicit setting goes to every model.
+// (Until 16 this was a rule on the provider's NAME and a model prefix.)
+func TestEffortFollowsTheSnapshot(t *testing.T) {
+	contract := `{"primary_intent":"x","complexity":"S","recommended_skills":["phantom"],"recommended_agents":["root"],"recommended_mcp_tools":[],"ward_recommendation":{"action":"create_new","ward_name":"w","reason":"r"},"execution_strategy":{"approach":"simple","explanation":"e"}}`
+	// The levels the pinned catalog declares, as the root hands them over.
+	levels := map[string][]string{
+		"zai/glm-5.3":              {"low", "high", "max"},
+		"zai/glm-5.3-flash":        {"low", "high", "max"},
+		"zai/glm-4.5":              nil, // a toggle only
+		"openai/gpt-5.4-pro":       {"medium", "high", "xhigh"},
+		"zai/glm-5.3-experimental": {"high", "max"}, // a z.ai model that does not take low
+	}
+	efforts := func(provider, model string) []string { return levels[provider+"/"+model] }
 	for _, tc := range []struct {
-		provider, model string
-		want            string
+		name, provider, model, setting, want string
 	}{
-		{"zai", "glm-5.3-flash", "low"},
-		{"zai", "glm-5.3", "low"},
-		{"ollama", "glm-5.3-flash", ""},
-		{"zai", "glm-4.7", ""},
+		{"a bound model that lists low", "zai", "glm-5.3-flash", "", "low"},
+		{"its sibling", "zai", "glm-5.3", "", "low"},
+		{"a toggle-only model keeps the default", "zai", "glm-4.5", "", ""},
+		{"a model without low", "openai", "gpt-5.4-pro", "", ""},
+		{"an unbound provider has no facts", "ollama", "glm-5.3-flash", "", ""},
+		{"nothing known is nothing said", "zai", "mystery", "", ""},
+		{"a provider named zai with a glm-5.3 model that does not list low: the name is not a fact", "zai", "glm-5.3-experimental", "", ""},
+		{"the operator's setting outranks the facts", "openai", "gpt-5.4-pro", "high", "high"},
+		{"the operator's setting is sent even when unlisted (the warning is elsewhere)", "zai", "glm-5.3", "medium", "medium"},
 	} {
 		fc := &fakeCompleter{responses: []string{contract}}
-		a := Analyzer{Completer: fc}
+		a := Analyzer{Completer: fc, ReasoningEffort: tc.setting, EffortLevels: efforts}
 		if _, err := a.Analyze(context.Background(), "g", Packet{}, tc.provider, tc.model, Limits{}); err != nil {
-			t.Fatalf("%s/%s: %v", tc.provider, tc.model, err)
+			t.Fatalf("%s: %v", tc.name, err)
 		}
 		got := ""
 		if len(fc.extraBodies) > 0 && fc.extraBodies[0] != nil {
@@ -187,8 +203,17 @@ func TestAnalyzerProviderParams(t *testing.T) {
 			}
 		}
 		if got != tc.want {
-			t.Fatalf("%s/%s: want reasoning_effort=%q, got %q (bodies %v)", tc.provider, tc.model, tc.want, got, fc.extraBodies)
+			t.Fatalf("%s: want reasoning_effort=%q, got %q (bodies %v)", tc.name, tc.want, got, fc.extraBodies)
 		}
+	}
+	// No seam at all: the old behaviour for a model nothing is known about.
+	fc := &fakeCompleter{responses: []string{contract}}
+	a := Analyzer{Completer: fc}
+	if _, err := a.Analyze(context.Background(), "g", Packet{}, "zai", "glm-5.3", Limits{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(fc.extraBodies) > 0 && fc.extraBodies[0]["reasoning_effort"] != nil {
+		t.Fatalf("without the seam nothing is sent: %v", fc.extraBodies[0])
 	}
 }
 

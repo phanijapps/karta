@@ -297,6 +297,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 		// request, then use the context guard rather than silently offloading it.
 		// Compaction and skill provisioning stay behind their existing seams.
 		catalog = restoreCatalogAndRouting(db, eng, provStore)
+		watchAgentEffort(reg, analysisEffortLevels(catalog), func(format string, args ...any) { log.Printf(prod.Name+": "+format, args...) })
 		budget = modelrouting.ModelInputBudget(provStore, catalog)
 		eng.SetRunOptions(einoengine.RunOptions{
 			InputBudget:   budget,
