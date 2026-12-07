@@ -4,7 +4,7 @@ Exactly five, each a command. Each FAILED on `main` before implementation
 (recorded below); each must pass on the branch; the one-shot must print
 `ALL ACS MET`.
 
-- [ ] **AC1 — The seam exists and stays pure.** `zh/domain` carries the
+- [x] **AC1 — The seam exists and stays pure.** `zh/domain` carries the
   capability types; its purity tests pass.
 
 ```bash
@@ -12,28 +12,28 @@ Exactly five, each a command. Each FAILED on `main` before implementation
 && ( cd zh && GOWORK=off go test -count=1 ./domain/ >/dev/null 2>&1 ) && echo "AC1 MET"
 ```
 
-- [ ] **AC2 — The four providers publish, from their own shards.** A
+- [x] **AC2 — The four providers publish, from their own shards.** A
   boot-level test reads the mounted product's registry.
 
 ```bash
 ( cd daemon && CGO_ENABLED=1 GOWORK=off go test -count=1 -v -run 'TestMountPublishesEveryCapability' ./boot/ >/tmp/caps.log 2>&1 && grep -q '^--- PASS: TestMountPublishesEveryCapability' /tmp/caps.log ) && echo "AC2 MET"
 ```
 
-- [ ] **AC3 — Advertised equals offered, and chat can remember.** The
+- [x] **AC3 — Advertised equals offered, and chat can remember.** The
   structural test over both planes, and 14's floor.
 
 ```bash
 ( cd daemon && CGO_ENABLED=1 GOWORK=off go test -count=1 -v -run 'TestAdvertisedEqualsOffered|TestChatRememberStoresARecord' ./boot/ >/tmp/caps2.log 2>&1 && grep -q '^--- PASS: TestAdvertisedEqualsOffered' /tmp/caps2.log && grep -q '^--- PASS: TestChatRememberStoresARecord' /tmp/caps2.log ) && echo "AC3 MET"
 ```
 
-- [ ] **AC4 — The root names no list; the seed file lists no tools.**
+- [x] **AC4 — The root names no list; the seed file lists no tools.**
 
 ```bash
 ! grep -q 'alayaTools' daemon/boot/boot.go && ! grep -q 'domain.Multi(tools.BuiltinProvider{}' daemon/boot/boot.go \
 && ! grep -q 'memory_remember' shards/engine/config/seedassets/prompts/tools.md && echo "AC4 MET"
 ```
 
-- [ ] **AC5 — The record.** Specs validate; the AGENTS.md files say the
+- [x] **AC5 — The record.** Specs validate; the AGENTS.md files say the
   root mounts pieces, not lists; `task verify` is green with the new tests
   inside.
 

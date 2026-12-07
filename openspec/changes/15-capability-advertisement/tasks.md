@@ -32,10 +32,16 @@ regression.
 
 ## 3. The record
 
-- [ ] 3.1 Specs (`capabilities` ADDED; `system-prompt`, `chat-modes`,
+- [x] 3.1 Specs (`capabilities` ADDED; `system-prompt`, `chat-modes`,
   `composition-root` MODIFIED) validated; the AGENTS.md files that
   describe the root and the planes say "mounts pieces, not lists"; each AC
-  verified to FAIL first; the one-shot prints `ALL ACS MET`.
+  verified to FAIL first; the one-shot prints `ALL ACS MET`. **2026-12-07:**
+  `ALL ACS MET` (exit 0, 12 min 59 s). On the way the one-shot found the
+  WebKitGTK parity binary dying under `-race` (ThreadSanitizer vs. JSC's
+  signal-based GC — 2 of 3 runs); the parity command is not under `-race`
+  now, the reason beside it; the explainer was regenerated against the
+  implemented tree (its boot.go excerpt had carried a retired name from
+  the old comment).
 
 ## 4. Review and hardening
 
