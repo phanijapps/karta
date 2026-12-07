@@ -68,3 +68,10 @@ the workspace is 0 and must stay 0: a type nothing references is not copied.
 - `hooks_session.go` — the session/hook/feed contracts (02/04).
 - `bus.go`, `mcp.go`, `execution_budget.go` — the bus contract, MCP
   origin vocabulary, pure budget constants.
+
+- `capability.go` (15): the capability seam — a `Capability` (name, provider,
+  planes, the model-facing text, declared policies) and the
+  `CapabilityRegistry` the pieces publish into; `RenderRoster`/`WithRoster`
+  render a prompt's tool roster from exactly the tools a plane offers, so
+  "advertised == offered" is a property of the design. `WardTools.Provider()`
+  and the optional `CapabilityPublisher` a ward provider implements.

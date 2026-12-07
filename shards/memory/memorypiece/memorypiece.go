@@ -55,6 +55,10 @@ type Memory struct {
 	// lock may not be released and the next start fails "database locked" —
 	// never swallow that silently. Nil means drop them.
 	Log func(err error)
+	// Capabilities, when set, receives the system's two capabilities (memory,
+	// knowledge) at On — the planes derive their rosters and prompts from
+	// the registry; the account of these tools is the shard's (15).
+	Capabilities *domain.CapabilityRegistry
 
 	// Open is the constructor seam; nil means alaya.Open. Tests inject
 	// alaya.OpenInMemory so the piece's guarantees are proven without
@@ -99,6 +103,13 @@ func (p *Memory) On(ctx context.Context, _ compose.View, s *compose.Scope) (func
 		if _, err := p.StoreSlot.Provide(s, domain.MemoryStore(sys)); err != nil {
 			p.closeLogged(sys)
 			return nil, fmt.Errorf("memorypiece: publish contract: %w", err)
+		}
+	}
+	// The memory and knowledge capabilities, published by the piece that
+	// implements them (15): the planes read these; the root names nothing.
+	if p.Capabilities != nil {
+		for _, c := range sys.Capabilities(domain.AlayaHostContext{Source: domain.SourceAgent, AgentID: "root"}) {
+			p.Capabilities.Publish(c)
 		}
 	}
 

@@ -141,3 +141,37 @@ type WardProvider interface {
 	// NewHost opens a per-session sticky host.
 	NewHost() WardHost
 }
+
+// CapabilityPublisher is implemented by a WardProvider that publishes its
+// tool capability itself (the product's host): the composition root
+// relays what it returns into the registry — the account of the ward tools
+// is written where the tools are, never in the root (15).
+type CapabilityPublisher interface {
+	WardProvider
+	Capabilities() []Capability
+}
+
+// Provider is the ward plane's tools as one provider, in the order the
+// planes offer them: index, use, create, list, reads, write, shell — the
+// nil kinds skipped. For rosters and registries; a run's host still builds
+// the set it offers through the engine's inventory.
+func (w WardTools) Provider() Provider {
+	return WardToolsProvider(w)
+}
+
+type wardToolsProvider struct{ w WardTools }
+
+// WardToolsProvider adapts a WardTools value to domain.Provider.
+func WardToolsProvider(w WardTools) Provider { return wardToolsProvider{w: w} }
+
+func (p wardToolsProvider) Tools() []Tool {
+	w := p.w
+	var out []Tool
+	for _, t := range []Tool{w.Index, w.Use, w.Create, w.List, w.Write, w.Shell} {
+		if t != nil {
+			out = append(out, t)
+		}
+	}
+	out = append(out, w.Read...)
+	return out
+}

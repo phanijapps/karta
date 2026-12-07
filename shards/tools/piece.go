@@ -49,6 +49,10 @@ type Piece struct {
 	// the chat plane's MCP-only tool set). The piece still owns its
 	// lifecycle; the "tools" slot stays the engine-facing plane.
 	ExecutorSlot *compose.Slot[*mcp.Executor]
+	// Capabilities, when set, receives the shard's two capabilities at On —
+	// the builtins and the live MCP roster — so the planes derive their
+	// rosters and prompts from the registry instead of the root's lists (15).
+	Capabilities *domain.CapabilityRegistry
 }
 
 // Name identifies the piece on the plate.
@@ -92,5 +96,19 @@ func (p *Piece) On(ctx context.Context, view compose.View, scope *compose.Scope)
 	}
 	// Undo: withdraw is the scope's (a binding effect); then stop every
 	// MCP server child the executor owns.
+	// Publish the shard's capabilities (15): the planes read these; the
+	// composition root names none of this. The MCP provider is the live
+	// executor — its Tools() answers for the roster it holds right now.
+	if p.Capabilities != nil {
+		p.Capabilities.Publish(core.Capabilities())
+		if exec != nil {
+			p.Capabilities.Publish(domain.Capability{
+				Name: "mcp", Title: "MCP servers", Provider: exec,
+				Planes: []string{domain.PlaneResearch, domain.PlaneChat},
+				Prompt: "Tools from the operator's MCP servers; each carries its server's description. A server that is not live offers nothing.",
+			})
+		}
+	}
+
 	return exec.Close, nil
 }

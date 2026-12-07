@@ -28,3 +28,8 @@ model through the engine: prompt injection and the `karta_skill` tool —
 see the proposal's dated correction); the MCP probe path (the server's).
 
 `core/boundary_test.go` enforces rule 6.2 on the full closure.
+
+**Capabilities (15):** the piece publishes two into the registry at On —
+`core.Capabilities()` (the builtins, described) and the live MCP roster
+(the executor itself as the provider, so its `Tools()` answers for what it
+holds now). A plane reads them; the composition root names none of them.

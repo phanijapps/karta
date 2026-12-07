@@ -87,3 +87,16 @@ func HasStableBuiltin(p domain.Provider, class string) bool {
 	}
 	return false
 }
+
+// Capabilities is the builtins' own account for the planes (15): two
+// tools, offered everywhere, described here.
+func Capabilities() domain.Capability {
+	return domain.Capability{
+		Name: "builtin", Title: "builtin", Provider: BuiltinProvider{},
+		Prompt: "The harness's own tools — small and always present.",
+		Descriptions: map[string]string{
+			"clock.now": "current UTC time.",
+			"echo":      "returns text (a test seam).",
+		},
+	}
+}

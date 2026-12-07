@@ -59,3 +59,8 @@ the suite builds this binary FRESH (untagged: no UI) and
 drives every scenario: the vault scenarios run and pass here and skip on
 zbotd; `wards.unwired` is the inverse. `task hygiene` measures this
 module in every row. The deadcode allowlist's floor is one name.
+
+- `wardProvider.Capabilities()` (15): the product publishes the ward tools'
+  capability — names, descriptions, prompt are the product's account; the
+  root relays it into the registry. The chat plane binds those tools to
+  its sticky host; a research run uses its own host's.
