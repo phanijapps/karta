@@ -13,6 +13,16 @@ func the engine or the intent router calls back.
   entries for the intent analyst), `ModelProposalValidator` and
   `PinnedModelPolicy` (fail-closed admission: "a pin cannot raise a local
   selection to cloud"), `ResolvedModelTier` and friends.
+  Every surface here is gated on a non-empty endpoint
+  fingerprint, which only Ollama's report stamps — so a model on a
+  non-Ollama provider is excluded before tools are consulted. The
+  model-metadata snapshot's tool and reasoning facts ride the catalog
+  entries (`Model.Catalog*`) but are NOT routing inputs:
+  `TestANonOllamaModelIsStillRefusedUntilSelectionLands` pins that until
+  the per-provider model selection exists (the analyst's packet holds 32
+  model slots ordered by tier then `provider/id`; 427 OpenRouter ids
+  would evict the operator's own), and `TestTierNeverComesFromTheSnapshot`
+  that locality never comes from the snapshot.
 - `restricted.go` — `RestrictedModelAdmission`: the per-call locality
   barrier, snapshot before inference and again before accepting the result.
 - `fallback.go` — `LocalModelFallback`: pick and admit an eligible local
