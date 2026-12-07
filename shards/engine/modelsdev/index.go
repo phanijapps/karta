@@ -13,8 +13,9 @@ type Index struct {
 	meta    Meta
 	doc     *Document
 	vendors map[string]*Vendor
-	exact   map[string][]Match // lowercased model id → every vendor publishing that key
-	bare    map[string][]Match // lowercased bare name → matches whose key carries a vendor prefix
+	exact   map[string][]Match           // lowercased model id → every vendor publishing that key
+	bare    map[string][]Match           // lowercased bare name → matches whose key carries a vendor prefix
+	lower   map[string]map[string]*Model // vendor → lowercased key → entry (bound lookups)
 }
 
 // Match is one catalog entry that answered a lookup.
@@ -29,7 +30,7 @@ func NewIndex(doc *Document, meta Meta) *Index {
 	if meta.Vendors == 0 || meta.Models == 0 {
 		meta.Vendors, meta.Models = doc.Count()
 	}
-	ix := &Index{meta: meta, doc: doc, vendors: make(map[string]*Vendor, len(doc.Vendors)), exact: map[string][]Match{}, bare: map[string][]Match{}}
+	ix := &Index{meta: meta, doc: doc, vendors: make(map[string]*Vendor, len(doc.Vendors)), exact: map[string][]Match{}, bare: map[string][]Match{}, lower: map[string]map[string]*Model{}}
 	ids := make([]string, 0, len(doc.Vendors))
 	for id := range doc.Vendors {
 		ids = append(ids, id)
@@ -38,6 +39,8 @@ func NewIndex(doc *Document, meta Meta) *Index {
 	for _, id := range ids {
 		v := doc.Vendors[id]
 		ix.vendors[id] = v
+		byKey := make(map[string]*Model, len(v.Models))
+		ix.lower[id] = byKey
 		keys := make([]string, 0, len(v.Models))
 		for k := range v.Models {
 			keys = append(keys, k)
@@ -46,6 +49,7 @@ func NewIndex(doc *Document, meta Meta) *Index {
 		for _, k := range keys {
 			m := Match{Vendor: id, Model: v.Models[k]}
 			lk := strings.ToLower(k)
+			byKey[lk] = m.Model
 			ix.exact[lk] = append(ix.exact[lk], m)
 			if i := strings.LastIndexByte(k, '/'); i >= 0 && i+1 < len(k) {
 				ix.bare[strings.ToLower(k[i+1:])] = append(ix.bare[strings.ToLower(k[i+1:])], m)

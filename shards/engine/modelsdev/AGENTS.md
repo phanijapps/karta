@@ -25,6 +25,16 @@ outside the Go standard library.
   locality (provider-reported or operator-declared) or eligibility for
   routing (the snapshot's tool and reasoning facts ride the model; no
   routing input is set from them).
+- `lookup.go` — `Index.Lookup(binding, id, minContext)` qualifies one
+  model id: inside the binding by exact key, then one trailing `:tag`
+  removed (scope **bound**, the vendor's whole entry); else across every
+  vendor by exact key, vendor prefix removed in either direction, one
+  `:tag` removed (scope **cross**: the smallest limits anyone
+  publishes, no tool support, `Matches` counted). A cross minimum below
+  `minContext` (the caller passes the input floor plus the default
+  reserve) is **unknown**, with the reason in `Note` — a community row
+  must never turn a model that runs today into one that cannot fit its
+  reserve. The floor never applies to a bound match.
 - `bind.go` — `Index.Bind(explicit, baseURL)` resolves a configured
   provider's **binding**: its `catalog:` declaration, else vendors whose
   API root is the base URL exactly (scheme/host/port normalized), else
