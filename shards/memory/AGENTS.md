@@ -34,17 +34,21 @@ shard's, not zh's), the vendored driver, fastembed/onnxruntime. The shard's
 **The ONNX Runtime pin follows the binding** (`alaya/ort.go`): `ORTVersion`
 is the release the selected `github.com/yalue/onnxruntime_go` targets — its
 README says so — with both digests recorded from the real download. The
-binding moved v1.7.0 → v1.38.0 under a `go mod tidy` once and the pin stayed
-at 1.16.1: the runtime spoke C API 17, the binding needed 31, fastembed
+binding moved to v1.38.0 in the shard's new go.mod (04) while the pin stayed
+at 1.16.1 (the donor's own go.mod carried v1.7.0 to the end): the runtime spoke C API 17, the binding needed 31, fastembed
 failed at init and semantic recall was silently off (12). Now
 `ort_pin_test.go` fails `task test:shards` on any drift, and
 `TestProvisionedORTRuntimeInitializes` loads the runtime the setup
 provisioned under `~/.zbot` for real wherever it exists. **To bump:**
-upgrade the binding, read its README, set `ORTVersion`, re-record
-`ortPkgSHA`/`ortLibSHA` from the download (`ALAYA_ORT_FETCH=1 go test
--run TestORTFetchMatchesPinnedDigests` proves them), then `task
+upgrade the binding in all three go.mod files (`shards/memory`, `daemon`,
+`agent-jk` — each carries it; a test fails when their selections differ),
+read its README, set `ORTVersion`, re-record `ortPkgSHA`/`ortLibSHA` from
+the download (`cd shards/memory && ALAYA_ORT_FETCH=1 CGO_ENABLED=1 GOWORK=off
+go test -count=1 -v -run TestORTFetchMatchesPinnedDigests ./alaya/`
+proves them — the library digest is pinned for linux-x64 only), then `task
 setup:alaya` fetches the new runtime (the old directory is left alone; the
-loader selects by version).
+loader selects by version). The drift test fails closed: `go list` failing
+is a failure, never a skip.
 
 ## What is in the shard (and why the LOC is what it is)
 

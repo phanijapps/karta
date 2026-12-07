@@ -166,7 +166,7 @@ of every other read (memory-browse-exposed; `no-store` always).
   CLI's `zbot daemon setup` runs it as a child; the daemon itself never
   downloads): the ONNX Runtime library (`ort.go`: Microsoft's official
   NuGet package, ≈112 MB for every platform, digest-pinned; extracted to
-  `<home>/data/cache/onnxruntime/1.16.1/<os>-<arch>/`) and the model
+  `<home>/data/cache/onnxruntime/<ORTVersion>/<os>-<arch>/`) and the model
   (`embed.go`: Hugging Face `BAAI/bge-small-en-v1.5` — its raw ONNX
   export saved as fastembed's `model_optimized.onnx` plus the four
   tokenizer/config files, each digest-pinned; fastembed-go's own

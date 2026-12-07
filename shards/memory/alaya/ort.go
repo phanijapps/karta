@@ -27,13 +27,16 @@ import (
 // read from the binding's own README ("this library uses version X of the
 // onnxruntime C API headers"), never remembered: the binding
 // (github.com/yalue/onnxruntime_go) is compiled against one C API version
-// and a runtime that speaks an older one fails at Initialize with
-// "Error setting ORT API base". The pin was 1.16.1 for the v1.7.0 binding;
-// the binding moved to v1.38.0 (C API 1.31.0) under a `go mod tidy` and the
-// pin did not follow — semantic recall was off for a week (12, 2026-12-06).
-// ort_pin_test.go now fails on any drift; ort_provisioned_test.go loads the
-// provisioned runtime for real. To bump: upgrade the binding, read its
-// README, set ORTVersion, re-record both digests from the download
+// and a runtime that speaks an older one fails at InitializeEnvironment with
+// "Error setting ORT API base". The pin was 1.16.1 for the v1.7.0 binding
+// (the donor's go.mod carried v1.7.0 to the end); the shard's new go.mod
+// (04, 2026-12-05) selected v1.38.0 — C API 1.31.0; how that resolution
+// came about is not recorded — and the pin did not follow: semantic recall
+// was off from 04's copy until 12 (2026-12-06). ort_pin_test.go now fails on
+// any drift (in this shard AND in the product's and the daemon's build
+// lists) and loads the provisioned runtime for real. To bump: upgrade the
+// binding in all three go.mod files (shards/memory, daemon, agent-jk), read
+// its README, set ORTVersion, re-record both digests from the download
 // (ALAYA_ORT_FETCH=1 go test proves them), run `task setup:alaya`.
 const (
 	ORTVersion = "1.31.0"
@@ -127,7 +130,7 @@ var httpGet = func(ctx context.Context, url string) ([]byte, error) {
 	return data, nil
 }
 
-// FetchORT downloads the runtime package ONCE (≈112 MB: every platform's
+// FetchORT downloads the runtime package ONCE (≈160 MB: every platform's
 // binary — the price of an official, digest-pinned source), verifies its
 // digest, extracts this platform's shared library, verifies that too,
 // and puts it in place. Returns the library's path.

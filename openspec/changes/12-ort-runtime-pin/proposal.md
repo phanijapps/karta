@@ -12,8 +12,7 @@ problem:
   **1.16.1** — its own comment says why: "onnxruntime_go v1.7.0: C API
   1.16.1". The digests (`ortPkgSHA`, `ortLibSHA`) are 1.16.1's.
 - The Go binding the memory shard now compiles against is
-  `github.com/yalue/onnxruntime_go **v1.38.0**` (04's copy-by-reference ran
-  `go mod tidy`; MVS selected it). Its README: "this library uses version
+  `github.com/yalue/onnxruntime_go **v1.38.0**` (the shard's new go.mod in 04 selected it; the donor's own go.mod carried v1.7.0 to the end — the resolution is not recorded). Its README: "this library uses version
   **1.31.0** of the onnxruntime C API headers … it will probably only work
   with version 1.31.0 of the onnxruntime shared libraries"; its header
   carries `ORT_API_VERSION 31`. ORT 1.16.1 speaks API 17, so `OrtGetApi(31)`
@@ -29,14 +28,16 @@ recall with a log line nobody reads until semantic recall is missed.
    selected binding names (1.31.0), with its package and library digests
    re-recorded from the real download — never typed from a guess.
 2. **A drift test** (`shards/memory/alaya/ort_pin_test.go`, in
-   `task test:shards`): reads the selected binding's README ("uses version X
+   `task test:shards`, fail-closed — `go list` failing is a failure, never a
+   skip; it also checks the product's and the daemon's build lists): reads
+   the selected binding's README ("uses version X
    of the onnxruntime C API headers") and its header's `ORT_API_VERSION`
    from the module cache and fails unless `ORTVersion` is X and its minor is
    that API version. A binding upgrade without a pin bump now fails
    `task verify` on any machine.
 3. **A real-load test** (presence-gated like the real-LadybugDB suite):
    when `~/.zbot/data/cache/onnxruntime/<ORTVersion>/…` exists, the test
-   sets the shared-library path and calls `ort.Initialize()` — the exact
+   sets the shared-library path and calls `ort.InitializeEnvironment()` — the exact
    call that fails today — so a skew that the drift test's parsing missed is
    still caught on every provisioned machine.
 4. **A fetch test** (env-gated, network): downloads the pinned package,
@@ -60,5 +61,6 @@ moving the runtime fetch to the module cache.
 
 - `shards/memory/alaya/ort.go` (+ tests), `shards/memory/AGENTS.md`,
   `README.md`, the `alaya-recall` spec; nothing else in the tree moves.
-- The operator's machine: `task setup:alaya` once more (a ~20 MB download),
-  then restart the product.
+- The operator's machine: `task setup:alaya` once more (a ≈160 MB package —
+  every platform's binary; the extracted library is 29 MB), then restart the
+  product.

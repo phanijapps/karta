@@ -1,11 +1,13 @@
 package alaya
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -55,17 +57,48 @@ func TestORTPinFollowsTheBinding(t *testing.T) {
 // shard's own build selects it (GOWORK=off: the module's go.mod decides).
 func bindingDir(t *testing.T) (dir, version string) {
 	t.Helper()
+	return selectedBinding(t, ".")
+}
+
+// selectedBinding runs `go list -m` for the binding in one module directory,
+// standalone (GOWORK first in the environment: Go keeps the FIRST mention,
+// so an exported GOWORK=<go.work> must not win). go list failing is a
+// FAILURE, never a skip: a drift test that can skip inside the gate it
+// guards is a silent pass.
+func selectedBinding(t *testing.T, dir string) (string, string) {
+	t.Helper()
 	cmd := exec.Command("go", "list", "-m", "-f", "{{.Dir}} {{.Version}}", "github.com/yalue/onnxruntime_go")
-	cmd.Env = append(os.Environ(), "GOWORK=off")
+	cmd.Dir = dir
+	cmd.Env = append([]string{"GOWORK=off"}, os.Environ()...)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if err != nil {
-		t.Skipf("cannot locate the binding (no module cache / network here?): %v", err)
+		t.Fatalf("go list -m in %s (GOWORK=off) failed — the binding's selection cannot be read, so drift cannot be ruled out: %v\n%s", dir, err, stderr.String())
 	}
 	parts := strings.Fields(string(out))
 	if len(parts) != 2 {
-		t.Fatalf("go list -m output: %q", out)
+		t.Fatalf("go list -m output in %s: %q", dir, out)
 	}
 	return parts[0], parts[1]
+}
+
+// TestORTPinFollowsEveryBuildList: the product and the daemon are built
+// standalone from their own go.mod files, each carrying the binding as an
+// indirect requirement — a `go get -u` in either re-creates the skew without
+// touching the shard's. Where the sibling modules are present (the repo
+// layout), their selected binding must equal the shard's.
+func TestORTPinFollowsEveryBuildList(t *testing.T) {
+	_, shard := selectedBinding(t, ".")
+	for _, mod := range []string{"../../../daemon", "../../../agent-jk"} { // from alaya/: the repo layout
+		if _, err := os.Stat(filepath.Join(mod, "go.mod")); err != nil {
+			t.Logf("%s is not present here (standalone checkout): not checked", mod)
+			continue
+		}
+		if _, other := selectedBinding(t, mod); other != shard {
+			t.Fatalf("%s selects onnxruntime_go %s while the memory shard selects %s — the product's binding and the shard's pin are measured against different versions; bump or pin them together", mod, other, shard)
+		}
+	}
 }
 
 // TestProvisionedORTRuntimeInitializes performs the exact call that fails
@@ -83,8 +116,14 @@ func TestProvisionedORTRuntimeInitializes(t *testing.T) {
 		t.Skipf("no ONNX runtime provisioned at %s (task setup:alaya fetches it)", ORTLibraryPath(home))
 	}
 	ort.SetSharedLibraryPath(ORTLibraryPath(home))
+	t.Cleanup(func() { ort.SetSharedLibraryPath("") }) // the binding's path is process-global: leave nothing behind for later tests
 	if err := ort.InitializeEnvironment(); err != nil {
+		_ = ort.DestroyEnvironment()
 		t.Fatalf("the provisioned runtime %s does not initialize through the binding: %v (the pin and the binding have drifted — see TestORTPinFollowsTheBinding)", ORTLibraryPath(home), err)
+	}
+	if got := ort.GetVersion(); got != ORTVersion {
+		_ = ort.DestroyEnvironment()
+		t.Fatalf("the library at %s reports ONNX Runtime %s, not the pinned %s — a runtime filed under the wrong version", ORTLibraryPath(home), got, ORTVersion)
 	}
 	t.Logf("the provisioned runtime %s initializes through the binding (ORT API %s)", ORTLibraryPath(home), ort.GetVersion())
 	_ = ort.DestroyEnvironment()
@@ -108,7 +147,7 @@ func daemonHome(t *testing.T) string {
 // the pins are the artifacts' and not a paste. Network, so opt-in.
 func TestORTFetchMatchesPinnedDigests(t *testing.T) {
 	if os.Getenv("ALAYA_ORT_FETCH") != "1" {
-		t.Skip("ALAYA_ORT_FETCH=1 downloads the pinned runtime package (≈150 MB)")
+		t.Skip("ALAYA_ORT_FETCH=1 downloads the pinned runtime package (≈160 MB: every platform's binary)")
 	}
 	home := t.TempDir()
 	lib, err := FetchORT(t.Context(), home)
@@ -120,5 +159,9 @@ func TestORTFetchMatchesPinnedDigests(t *testing.T) {
 	}
 	info, _ := os.Stat(lib)
 	t.Logf("fetched %s: package %s, library %s (%d bytes)", ORTVersion, ortPkgSHA[:12], ortLibSHA[:12], info.Size())
-	fmt.Fprintln(os.Stderr, "ORT fetch: digests verified against the pinned package and library")
+	if runtime.GOOS == "linux" {
+		fmt.Fprintln(os.Stderr, "ORT fetch: digests verified against the pinned package and the pinned linux-x64 library")
+	} else {
+		fmt.Fprintln(os.Stderr, "ORT fetch: the package digest verified (the library digest is pinned for linux-x64 only)")
+	}
 }
