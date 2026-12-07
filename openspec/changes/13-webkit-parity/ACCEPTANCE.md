@@ -33,11 +33,14 @@ grep -q 'Maximise()' desktop/main.go && grep -q "'Noto Sans'" agent-jk/ui/src/sh
 && ( task build:desktop >/dev/null 2>&1 ) && desktop/bin/karta -h 2>&1 | grep -q -- '-daemon' && echo "AC4 MET"
 ```
 
-- [ ] **AC5 — The record.** Docs and Taskfile name the parity test; the
-  deltas validate; `task verify` is green with the test inside.
+- [ ] **AC5 — The record.** The desktop AGENTS.md names the parity test and
+  the Taskfile carries its tag; the deltas validate; `task verify` is green
+  with the test inside. (Its first form grepped for the word "webkit" and
+  passed on `main` — the headers were already mentioned; it now names the
+  test and the tag.)
 
 ```bash
-grep -q 'webkit' desktop/AGENTS.md && grep -q 'webkit' Taskfile.yml \
+grep -q 'TestWindowParity' desktop/AGENTS.md && grep -q 'webkit,nogui' Taskfile.yml \
 && ( export PATH="$HOME/go/bin:$PATH"; openspec validate 13-webkit-parity 2>&1 | grep -q 'is valid' ) \
 && ( export PATH="$HOME/go/bin:$PATH"; openspec validate --all 2>&1 | grep -q ' 0 failed' ) \
 && ( task verify >/dev/null 2>&1 ) && echo "AC5 MET"
@@ -50,14 +53,16 @@ export CGO_ENABLED=1 GOWORK=off PATH="$HOME/go/bin:$PATH"
 ( cd desktop && KARTA_WEBKIT_REQUIRED=1 KARTA_PARITY_PLANT=1 go test -count=1 -v -tags webkit,nogui -run TestWindowParity ./... 2>&1 | grep -q '^--- PASS: TestWindowParity' ) && \
 ( cd agent-jk/ui && pnpm exec playwright test tests/removal-dialog.spec.ts --project=chromium 2>&1 | grep -qE '[0-9]+ passed' ) && \
 grep -q 'Maximise()' desktop/main.go && grep -q "'Noto Sans'" agent-jk/ui/src/shared/styles/tokens.css && ( task build:desktop >/dev/null 2>&1 ) && desktop/bin/karta -h 2>&1 | grep -q -- '-daemon' && \
-grep -q 'webkit' desktop/AGENTS.md && grep -q 'webkit' Taskfile.yml && openspec validate 13-webkit-parity 2>&1 | grep -q 'is valid' && openspec validate --all 2>&1 | grep -q ' 0 failed' && \
+grep -q 'TestWindowParity' desktop/AGENTS.md && grep -q 'webkit,nogui' Taskfile.yml && openspec validate 13-webkit-parity 2>&1 | grep -q 'is valid' && openspec validate --all 2>&1 | grep -q ' 0 failed' && \
 ( task verify >/dev/null 2>&1 ) && echo "ALL ACS MET"
 ```
 
 ## Verified to FAIL (2026-12-07, `main` @ `87dbab9`, before implementation)
 
 Each AC's block run alone: AC1 and AC2 at the parity test (none exists);
-AC3 at the missing spec file; AC4 at `Maximise()`; AC5 at the docs grep.
+AC3 at the missing spec file; AC4 at `Maximise()`; AC5 — its first form
+PASSED on main (a grep too weak to fail) and was tightened to name the test
+and the tag, after which it fails at `TestWindowParity` in desktop/AGENTS.md.
 The one-shot dies at its first line.
 
 ## Operator acceptance (not an AC — it needs the window)
