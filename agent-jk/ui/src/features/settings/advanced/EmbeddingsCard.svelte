@@ -9,10 +9,12 @@
   // on. Read-only: setup is the operator's explicit act in a terminal.
   let open = $state(false);
   let embeddings = $state<MemoryEmbeddingsHealth | null>(null);
-  let unknown = $state(false);
   let error = $state('');
   let loaded = $state(false);
 
+  // Before the first read there is no verdict: unknown, never "off". A
+  // collapsed card used to say "off" because it only read when expanded.
+  const unknown = $derived(!embeddings);
   const on = $derived(embeddings?.producer === 'on');
 
   const reasonText = $derived(
@@ -27,13 +29,13 @@
       : ''
   );
 
+  // load reads the producer; a failed read keeps the last good reading and
+  // shows the error, so one dropped request never flips a live "on" to "off".
   async function load() {
-    loaded = false;
     error = '';
     try {
       const h = await getHealth();
       embeddings = h.memory?.embeddings ?? null;
-      unknown = !h.memory?.embeddings;
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     } finally {
@@ -41,17 +43,18 @@
     }
   }
 
-  // Read on every open, not once per page: the producer's state can change
-  // after the page loaded (the embedding model initialises after the server
-  // starts listening), and a card that cached its first "off" stayed "off"
-  // until a reload. While open and not yet on, look again every few seconds —
-  // the producer turning on is the normal first-minute case.
+  // A runtime state, not a setting: read as soon as the card exists
+  // (collapsed or not), again on every open, and every few seconds while the
+  // producer is not on — it initialises after the server starts listening,
+  // so the first read can legitimately say "not yet". No polling once on.
   $effect(() => {
-    if (!open) return;
     void load();
     if (on) return;
     const timer = setInterval(() => void load(), 5000);
     return () => clearInterval(timer);
+  });
+  $effect(() => {
+    if (open) void load();
   });
 </script>
 
