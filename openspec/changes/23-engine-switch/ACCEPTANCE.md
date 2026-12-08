@@ -48,12 +48,26 @@ written:
 
 | AC | On `main` | Exit |
 |---|---|---|
-| AC1 | `task build:agent-jk-hand` does not exist ("task "build:agent-jk-hand" does not exist") | 200 |
-| AC2 | `daemon/boot/engine_eino.go` does not exist; eight shared files name the engine | 1 |
+| AC1 | `task build:agent-jk-hand` does not exist (`task: Task "build:agent-jk-hand" does not exist`) | 200 |
+| AC2 | the loop names `daemon/boot/boot.go` (an engine-typed line in a shared file); `engine_eino.go` does not exist | 1 |
 | AC3 | `task check:daemon-hand` does not exist | 200 |
 | AC4 | `task test:conformance:product-hand` does not exist | 200 |
-| AC5 | `AGENTS.md` has no `build:agent-jk-hand`; the change does not exist there | 1 |
+| AC5 | `grep -q 'build:agent-jk-hand' AGENTS.md` finds nothing | 1 |
+
+AC2 was restated during implementation: the first form excluded only the
+two wiring files by name, which flagged the three files that carry the
+`!einohand` tag — and the rule that matters is "no engine-typed line in a
+file both builds compile", so the command now skips every tagged file.
 
 Measured on `main` for the baseline (task 23.1): `build:agent-jk` and
 `build:desktop` succeed; `strings agent-jk/bin/agent-jk | grep -c
 'einohand: '` → 0 — the product carries no einohand code.
+
+## Plants (each restored byte-identical)
+
+| Guard | Plant | What failed |
+|---|---|---|
+| 23.2 the eino lines behind the tag | an `einoengine` import left in `boot.go` | AC2 names `daemon/boot/boot.go` |
+| 23.3 one wiring file per build | the tag inverted on `engine_einohand.go` | the default build: `method mounts.mountEngine already declared at boot/engine_eino.go:30:18` |
+| 23.4 the hand build is measured | the tag dropped from `check:daemon-hand`'s name check | exit 201, no `hand: OK` (no test to run) |
+| 23.5 the one-schema run | einohand's `bindTools` offering a second definition | the scenario: "the einohand build offered 2 tool definitions; the run must offer exactly one" |
