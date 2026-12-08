@@ -14,7 +14,7 @@ import (
 // 404 not_found — and nothing is fetched. The bundled snapshot still
 // answers through the listing.
 func scenarioCatalogRefreshDisabled(ctx context.Context, d *Driver) error {
-	r, err := d.Client.RefreshModelCatalogWithResponse(ctx)
+	r, err := d.Client.RefreshModelCatalogWithResponse(ctx, jsonContentType) // a bodyless mutation: the guard wants the JSON content type
 	if err != nil {
 		return fmt.Errorf("%w", err)
 	}

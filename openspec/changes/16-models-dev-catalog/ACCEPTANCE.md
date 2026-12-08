@@ -144,3 +144,46 @@ branch both print MET.
 the missing bundle, AC2 at the missing package, AC3/AC4 at missing PASS
 lines with 28 hand rows, AC5 at the first `grep`. The review round
 rewrote the commands; the record above is for the current ones.)
+
+## Review round (2026-12-07, implementation at `42619d8`)
+
+`zbot-reviewer`, read-only, over the implementation: **0 P0, 2 P1,
+22 P2**; verdict "not mergeable as is". Both P1s were re-verified by
+running before anything was changed:
+
+- **5.1** — `catalogBindingWarnings` had no production caller: the spec's
+  "the warning is reported" was unmet and its test passed against
+  nothing (`grep` for callers: the definition alone). Fixed in `da13be5`:
+  reported at mount and on every snapshot change; the test now checks
+  the call sites in `boot.go`.
+- **2.1** — a URL's query leaked into the persisted provenance (run:
+  `PROVENANCE SOURCE = "…/api.json?token=SECRET-TOKEN"`) and the
+  config-load error quoted the raw URL. Fixed: scheme, host, path only.
+
+P2s fixed in the same commit: 2.2 (a redirect refused even with a
+permissive injected client), 2.3 (the cache validated like a document —
+a null entry was a panic at first read), 2.4 (no body character, no
+server reason phrase in errors), 2.5 (a broken pin is logged and reads
+as origin `none`, no digest — the contract says so now), 4.1 (both
+warnings re-run when the snapshot changes), 5.2 (Create validates the
+catalog name), 5.3 (effort levels bounded), 6.1 (fetched vs current, the
+304 note), 6.2 (the live region is the outcome line), 6.4 (a broken pin
+is said, not shown as nothing), 6.5 (create omits / edit clears, tested),
+7.1 (the valve test fails instead of skipping), 7.2 (the body-leak test
+checks the body), 9.1–9.4 (stale comments, duplicated paragraphs, the
+table bound).
+
+P2s recorded, not fixed, with the reason:
+
+- **6.3** — the spec said "smallest of N vendors"; the contract carries
+  no match count. The spec delta now says "the smallest the catalog
+  publishes" rather than growing the contract for a label.
+- **6.6** — the readonly "Catalog vendor" field shows the pseudo-value
+  "by address" (announced as its value). A presentation nit for the next
+  UI pass; the hint beside it says what it means.
+- **4.2** — the registry-change path of the effort watcher has no test:
+  agent entries have no mutation API, so only the filesystem watcher can
+  produce that change, and the registry's own tests cover the feed.
+- **2.6** — a cache-write failure after a good fetch answers 502
+  `catalog_unreachable` with the error's text (the server has no logger
+  to log it with).
