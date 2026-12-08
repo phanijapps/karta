@@ -1,6 +1,6 @@
 ---
 name: eino-engine-adapter
-description: Implement or modify the CloudWeGo Eino agent engine adapter for z-Bot — the first engine under engines/eino — engines are the only code allowed to import github.com/cloudwego/eino. Use when working in shards/engine/eino/, adding middleware adapters, wiring ADK/DeepAgents/TaskTool/Skill middleware, or swapping to a different agent engine.
+description: Implement or modify the CloudWeGo Eino agent engine adapter for z-Bot — the first engine under engines/eino — engines are the only code allowed to import github.com/cloudwego/eino. Use when working in engines/eino/ (its package piece/ included), adding middleware adapters, wiring ADK/DeepAgents/TaskTool/Skill middleware, or swapping to a different agent engine.
 ---
 
 # Eino Engine Adapter (engines/eino/)
