@@ -6,6 +6,7 @@ use (
 	./shards/memory
 	./shards/engine
 	./engines/eino
+	./engines/einohand
 	./daemon
 	./agent-jk
 	./third_party/go-ladybug
