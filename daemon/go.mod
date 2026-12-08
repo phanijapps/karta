@@ -9,6 +9,7 @@ require (
 	github.com/robfig/cron/v3 v3.0.1
 	gopkg.in/yaml.v3 v3.0.1
 	zbot/engine/eino v0.0.0-00010101000000-000000000000
+	zbot/engine/einohand v0.0.0-00010101000000-000000000000
 	zbot/shard/engine v0.0.0
 	zbot/shard/memory v0.0.0-00010101000000-000000000000
 	zbot/zh v0.0.0
@@ -121,3 +122,5 @@ replace zbot/shard/tools => ../shards/tools
 tool github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen
 
 replace zbot/engine/eino => ../engines/eino
+
+replace zbot/engine/einohand => ../engines/einohand
