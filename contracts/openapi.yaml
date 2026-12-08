@@ -710,6 +710,42 @@ paths:
               schema:
                 $ref: '#/components/schemas/ModelCatalog'
 
+  /api/models/catalog/refresh:
+    post:
+      operationId: refreshModelCatalog
+      summary: Fetch a fresh model-metadata snapshot — the one explicit request
+      description: |
+        The daemon's only outbound request on the catalog's behalf: a GET
+        of the configured `model_catalog.url` (https; following no
+        redirect; no user data) with the stored `If-None-Match`. On
+        success the trimmed document is cached under the home's data
+        directory with its provenance and becomes the active snapshot
+        unless the bundled one was fetched later. A not-modified keeps
+        everything and advances the last check. A failure keeps the active
+        snapshot and is typed. Nothing else fetches — not at startup, not
+        on a timer, not within a run. When no URL is configured the
+        operation does not exist (404); the bundled snapshot still answers.
+      responses:
+        '200':
+          description: The active snapshot's status after the request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelCatalogStatus'
+        '404':
+          description: No catalog URL is configured — the refresh is disabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: The catalog was unreachable, or what came back must
+            not be trusted (not a catalog, too large, a redirect, not https).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /api/schedules:
     get:
       operationId: listSchedules
@@ -2751,6 +2787,13 @@ components:
           $ref: '#/components/schemas/CredentialInput'
         locality:
           $ref: '#/components/schemas/ProviderLocality'
+        catalog:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^[A-Za-z0-9][A-Za-z0-9._-]*$'
+          description: The model-metadata catalog vendor this provider's
+            models qualify against first (see Provider.catalog).
 
     ProviderUpdate:
       type: object
@@ -2773,6 +2816,12 @@ components:
           $ref: '#/components/schemas/CredentialInput'
         locality:
           $ref: '#/components/schemas/ProviderLocality'
+        catalog:
+          type: string
+          maxLength: 64
+          description: The model-metadata catalog vendor this provider's
+            models qualify against first. An absent field keeps the
+            current declaration; an empty string clears it.
 
     ProviderLocality:
       type: string
@@ -2797,6 +2846,16 @@ components:
             verbatim (version prefix included, e.g. `http://localhost:11434/v1`).
         locality:
           $ref: '#/components/schemas/ProviderLocality'
+        catalog:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^[A-Za-z0-9][A-Za-z0-9._-]*$'
+          description: The model-metadata catalog vendor this provider's
+            models qualify against first (optional). Carried, never
+            validated at load; a vendor the active snapshot does not hold
+            is reported as a warning and the provider qualifies by
+            address. Absent when unset.
         api_key_env:
           type: string
           minLength: 1
@@ -2846,6 +2905,21 @@ components:
           description: The model's context window in tokens when the
             provider reports it (Ollama `/api/show` `*.context_length`);
             absent when unknown.
+        effective_window:
+          type: integer
+          minimum: 1
+          description: The window the engine will use, resolved through the
+            one chain (see `window_source`); absent when nothing is known.
+        window_source:
+          $ref: '#/components/schemas/WindowSource'
+        output_limit:
+          type: integer
+          minimum: 1
+          description: The max output the model-metadata catalog declares for
+            this model on this provider (bound match) or the smallest any
+            vendor publishes (cross match); absent when unknown.
+        metadata_scope:
+          $ref: '#/components/schemas/ModelMetadataScope'
 
     ModelList:
       type: object
@@ -2878,11 +2952,37 @@ components:
           type: integer
           minimum: 1
           description: >-
-            The window the engine will actually use, resolved in order:
-            model_limits.yaml, the provider report, the built-in table,
-            then 128000.
+            The window the engine will actually use, resolved through the
+            one chain: model_limits.yaml, the provider report, the
+            model-metadata vendor the provider is bound to, the residual
+            built-in table, the catalog's cross-vendor minimum, then
+            128000.
         window_source:
           $ref: '#/components/schemas/WindowSource'
+        output_limit:
+          type: integer
+          minimum: 1
+          description: The max output the model-metadata catalog declares —
+            the vendor's own for a bound match, the smallest any vendor
+            publishes for a cross match; absent when unknown.
+        tools:
+          $ref: '#/components/schemas/ToolSupport'
+        reasoning:
+          type: boolean
+          description: Whether the bound model-metadata vendor declares the
+            model reasons; absent outside a bound match.
+        accepted_efforts:
+          type: array
+          minItems: 1
+          maxItems: 16
+          items:
+            type: string
+            minLength: 1
+            maxLength: 32
+          description: The reasoning effort levels the bound vendor declares
+            the model accepts; absent outside a bound match.
+        metadata_scope:
+          $ref: '#/components/schemas/ModelMetadataScope'
         input_budget:
           type: integer
           minimum: 0
@@ -2903,6 +3003,8 @@ components:
           description: Flat catalog entries; group or namespace client-side.
           items:
             $ref: '#/components/schemas/ModelEntry'
+        catalog:
+          $ref: '#/components/schemas/ModelCatalogStatus'
         refreshed_at:
           type: object
           description: Last successful refresh per provider (absent when
@@ -3991,8 +4093,7 @@ components:
           type: integer
           minimum: 1
         window_source:
-          type: string
-          enum: [ollama, table, fallback]
+          $ref: '#/components/schemas/WindowSource'
         output_reserve:
           type: integer
           minimum: 0
@@ -4045,8 +4146,7 @@ components:
           type: integer
           minimum: 1
         window_source:
-          type: string
-          enum: [ollama, table, fallback]
+          $ref: '#/components/schemas/WindowSource'
         attempts:
           type: integer
           minimum: 0
@@ -4068,10 +4168,80 @@ components:
           $ref: '#/components/schemas/IntentAnalysisPayload'
           description: The validated contract summary when analyzed.
 
+    ModelMetadataScope:
+      type: string
+      description: How a model's metadata was found in the model-metadata
+        catalog — through the configured provider's binding (`bound`, the
+        vendor's own declaration, full metadata) or across vendors
+        (`cross`, the smallest limits anyone publishes for this exact id,
+        no tool support). Absent when nothing matched.
+      enum: [bound, cross]
+
+    ToolSupport:
+      type: string
+      description: Tool-call support as the bound model-metadata vendor
+        declares it. Absent when only a cross match answered or nothing
+        matched — a cross match never declares tool support.
+      enum: [supported, unsupported]
+
+    ModelCatalogStatus:
+      type: object
+      additionalProperties: false
+      required: [source, fetched_at, sha256, vendors, models, origin]
+      properties:
+        source:
+          type: string
+          minLength: 1
+          description: The URL the snapshot was fetched from (scheme, host
+            and path — never a query).
+        fetched_at:
+          type: string
+          format: date-time
+          description: When the active snapshot's document was fetched.
+        last_checked_at:
+          type: string
+          format: date-time
+          description: When an explicit refresh last confirmed the
+            snapshot current (fetched, or answered not-modified).
+        etag:
+          type: string
+          description: The validator the catalog server gave, sent back
+            as `If-None-Match` on the next refresh.
+        sha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: SHA-256 of the snapshot's canonical document.
+        vendors:
+          type: integer
+          minimum: 0
+        models:
+          type: integer
+          minimum: 0
+        origin:
+          type: string
+          enum: [bundled, refreshed]
+          description: The snapshot's origin — bundled is the one this
+            binary was built with; refreshed, one an explicit refresh
+            fetched later.
+        note:
+          type: string
+          maxLength: 512
+          description: Set by a refresh when the outcome needs a word
+            (for example the fetched snapshot was older than the bundled
+            one, which therefore stays active).
+
     WindowSource:
       type: string
-      description: Where a model's resolved context window came from.
-      enum: [ollama, file, table, fallback]
+      description: >-
+        Where a model's resolved context window came from — the one chain,
+        in order: the operator's `model_limits.yaml` (`file`), the
+        provider's own report (`ollama`), the model-metadata vendor the
+        configured provider is bound to (`catalog`), the residual built-in
+        table for local families (`table`), the model-metadata catalog's
+        cross-vendor minimum (`catalog-min`, the smallest context any
+        vendor publishes for this exact id — conservative, labelled), then
+        the 128K default (`fallback`).
+      enum: [ollama, file, catalog, table, catalog-min, fallback]
 
     TimelineEventKind:
       type: string
@@ -4240,8 +4410,7 @@ components:
           minimum: 1
           description: The resolved context window in tokens.
         window_source:
-          type: string
-          enum: [ollama, table, fallback]
+          $ref: '#/components/schemas/WindowSource'
           description: Where the window came from.
         tokens_in:
           type: integer

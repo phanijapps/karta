@@ -109,7 +109,8 @@ func IntentModelCatalog(catalog *providers.Catalog, store *providers.Store, conf
 		if tier == "" {
 			tier = "unknown"
 		}
-		out = append(out, intent.CatalogEntry{ID: id, Description: fmt.Sprintf("tier=%s, tools=%s, context=%d", tier, tools, m.ContextWindow)})
+		window, _, _ := providers.Resolve(providers.Model{ID: m.ID, ContextWindow: m.ContextWindow, CatalogScope: m.CatalogScope, CatalogContext: m.CatalogContext, CatalogContextMin: m.CatalogContextMin}, store.Limits())
+		out = append(out, intent.CatalogEntry{ID: id, Description: fmt.Sprintf("tier=%s, tools=%s, context=%d", tier, tools, window)})
 	}
 	return out
 }

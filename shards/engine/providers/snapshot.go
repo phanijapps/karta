@@ -204,8 +204,14 @@ func applySnapshot(m Model, r modelsdev.Result) Model {
 	return m
 }
 
+// NewCatalogClient builds a store's catalog client (the catalog's own:
+// no redirect followed). A variable so a test can replace it BEFORE a
+// store is built and count every request the store ever makes; the
+// daemon's boot test relies on that.
+var NewCatalogClient = modelsdev.NewClient
+
 // catalogDefaults wires a new store's snapshot zero values: the
-// catalog's own HTTP client (the boot test replaces it).
+// catalog's own HTTP client.
 func (s *Store) catalogDefaults() {
-	s.catalogClient.Store(modelsdev.NewClient())
+	s.catalogClient.Store(NewCatalogClient())
 }

@@ -133,6 +133,12 @@
       ]
     },
     {
+      "id": "models.catalog-refresh",
+      "title": "POST /api/models/catalog/refresh answers 404 not_found when no catalog URL is configured (the fixture disables it: the suite never fetches); the bundled snapshot still answers through GET /api/models",
+      "endpoints": ["POST /api/models/catalog/refresh"],
+      "clients": ["cli"]
+    },
+    {
       "id": "models.list",
       "title": "GET /api/models answers the catalog (empty when no provider is configured)",
       "endpoints": [

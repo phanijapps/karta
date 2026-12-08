@@ -324,5 +324,8 @@ func (s *Server) providerView(ctx context.Context, p providers.Provider) apigen.
 		name := p.APIKeyEnv
 		view.ApiKeyEnv = &name
 	}
+	if p.Catalog != "" {
+		view.Catalog = &p.Catalog
+	}
 	return view
 }

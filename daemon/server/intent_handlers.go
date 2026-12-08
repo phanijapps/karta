@@ -72,7 +72,7 @@ func (s *Server) intentEffective(ctx context.Context, settings config.IntentSett
 	if settings.Selected() {
 		eff.Model = settings.Qualified()
 		window, src := providers.ResolveWindow(s.catalog.ModelOrID(settings.Provider, settings.Model), s.store.Limits())
-		source := apigen.IntentAnalysisEffectiveWindowSource(src)
+		source := apigen.WindowSource(src)
 		eff.ContextWindow = &window
 		eff.WindowSource = &source
 	}
@@ -217,7 +217,7 @@ func (s *Server) TestIntentAnalysis(w http.ResponseWriter, r *http.Request) {
 	}
 	if res.ContextWindow > 0 {
 		out.ContextWindow = &res.ContextWindow
-		src := apigen.IntentAnalysisTestResultWindowSource(res.WindowSource)
+		src := apigen.WindowSource(res.WindowSource)
 		out.WindowSource = &src
 	}
 	if res.Analysis != nil {

@@ -74,6 +74,26 @@ func (p Provider) CredentialKind() CredentialKind {
 	}
 }
 
+// validCatalogName accepts a catalog vendor id — or an empty string,
+// which clears the declaration. Whether the vendor exists is a question
+// for the active snapshot, never for the store.
+func validCatalogName(s string) bool {
+	if s == "" || len(s) > 64 {
+		return false
+	}
+	for i, r := range s {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '.', r == '_', r == '-':
+			if i == 0 && (r == '.' || r == '_' || r == '-') {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return true
+}
+
 // Set is an immutable resolved provider list, addressable by name.
 type Set struct {
 	byName map[string]Provider

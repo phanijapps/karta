@@ -62,7 +62,7 @@ func (s *Server) ListProviderModels(w http.ResponseWriter, r *http.Request, name
 		return
 	}
 	s.catalog.Set(string(name), models)
-	writeJSON(w, http.StatusOK, apigen.ModelList{Models: contractModels(models)})
+	writeJSON(w, http.StatusOK, apigen.ModelList{Models: s.contractModels(string(name), models)})
 }
 
 // CreateProvider writes a new daemon-managed provider file.
@@ -82,6 +82,9 @@ func (s *Server) CreateProvider(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Locality != nil {
 		entry.Locality = string(*req.Locality)
+	}
+	if req.Catalog != nil {
+		entry.Catalog = *req.Catalog
 	}
 	created, err := s.store.Create(r.Context(), entry, credentialInput(req.Credential))
 	if err != nil {
@@ -111,6 +114,7 @@ func (s *Server) UpdateProvider(w http.ResponseWriter, r *http.Request, name api
 		locality := string(*req.Locality)
 		patch.Locality = &locality
 	}
+	patch.Catalog = req.Catalog
 	patch.Credential = credentialInput(req.Credential)
 	updated, err := s.store.Update(r.Context(), string(name), patch)
 	if err != nil {

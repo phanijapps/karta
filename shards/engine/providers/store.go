@@ -59,6 +59,7 @@ type ProviderPatch struct {
 	Name       *string
 	BaseURL    *string
 	Locality   *string
+	Catalog    *string // "" clears the declaration
 	Credential *CredentialInput
 }
 
@@ -291,6 +292,12 @@ func (s *Store) Update(ctx context.Context, name string, patch ProviderPatch) (P
 			return Provider{}, errors.New("providers: invalid locality")
 		}
 		next.Locality = *patch.Locality
+	}
+	if patch.Catalog != nil {
+		if *patch.Catalog != "" && !validCatalogName(*patch.Catalog) {
+			return Provider{}, errors.New("providers: catalog must be a catalog vendor id (letters, digits, dot, underscore, dash)")
+		}
+		next.Catalog = *patch.Catalog
 	}
 	if patch.BaseURL != nil {
 		if !validBaseURL(*patch.BaseURL) {

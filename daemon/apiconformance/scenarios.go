@@ -54,6 +54,7 @@ var Scenarios = []Scenario{
 	{ID: "preferences.get-reserves", Run: scenarioPreferencesGetReserves},
 	{ID: "preferences.put-409", Run: scenarioPreferencesPut409},
 	{ID: "models.list", Run: scenarioModelsList},
+	{ID: "models.catalog-refresh", Run: scenarioCatalogRefreshDisabled},
 	{ID: "chat.send.provider-failure", Run: scenarioChatSendProviderFailure},
 	{ID: "chat.stream.provider-failure", Run: scenarioChatStreamProviderFailure},
 	{ID: "events.opens", Run: scenarioEventsOpens},

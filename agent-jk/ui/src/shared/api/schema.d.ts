@@ -346,6 +346,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/models/catalog/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fetch a fresh model-metadata snapshot — the one explicit request
+         * @description The daemon's only outbound request on the catalog's behalf: a GET
+         *     of the configured `model_catalog.url` (https; following no
+         *     redirect; no user data) with the stored `If-None-Match`. On
+         *     success the trimmed document is cached under the home's data
+         *     directory with its provenance and becomes the active snapshot
+         *     unless the bundled one was fetched later. A not-modified keeps
+         *     everything and advances the last check. A failure keeps the active
+         *     snapshot and is typed. Nothing else fetches — not at startup, not
+         *     on a timer, not within a run. When no URL is configured the
+         *     operation does not exist (404); the bundled snapshot still answers.
+         */
+        post: operations["refreshModelCatalog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/schedules": {
         parameters: {
             query?: never;
@@ -1459,6 +1488,8 @@ export interface components {
             base_url: string;
             credential?: components["schemas"]["CredentialInput"];
             locality?: components["schemas"]["ProviderLocality"];
+            /** @description The model-metadata catalog vendor this provider's models qualify against first (see Provider.catalog). */
+            catalog?: string;
         };
         /** @description Absent fields keep their current values; a present `credential` replaces or clears the credential. */
         ProviderUpdate: {
@@ -1466,6 +1497,8 @@ export interface components {
             base_url?: string;
             credential?: components["schemas"]["CredentialInput"];
             locality?: components["schemas"]["ProviderLocality"];
+            /** @description The model-metadata catalog vendor this provider's models qualify against first. An absent field keeps the current declaration; an empty string clears it. */
+            catalog?: string;
         };
         /**
          * @description Operator-declared default locality for models whose locality cannot be discovered. Known per-model metadata takes precedence.
@@ -1478,6 +1511,8 @@ export interface components {
             /** @description The provider's OpenAI-compatible API root, used verbatim (version prefix included, e.g. `http://localhost:11434/v1`). */
             base_url: string;
             locality?: components["schemas"]["ProviderLocality"];
+            /** @description The model-metadata catalog vendor this provider's models qualify against first (optional). Carried, never validated at load; a vendor the active snapshot does not hold is reported as a warning and the provider qualifies by address. Absent when unset. */
+            catalog?: string;
             /** @description Environment variable NAME the daemon reads the credential from at request time. Absent when the provider needs no credential or uses the keyring. */
             api_key_env?: string;
             /**
@@ -1497,6 +1532,12 @@ export interface components {
             id: string;
             /** @description The model's context window in tokens when the provider reports it (Ollama `/api/show` `*.context_length`); absent when unknown. */
             context_window?: number;
+            /** @description The window the engine will use, resolved through the one chain (see `window_source`); absent when nothing is known. */
+            effective_window?: number;
+            window_source?: components["schemas"]["WindowSource"];
+            /** @description The max output the model-metadata catalog declares for this model on this provider (bound match) or the smallest any vendor publishes (cross match); absent when unknown. */
+            output_limit?: number;
+            metadata_scope?: components["schemas"]["ModelMetadataScope"];
         };
         ModelList: {
             models: components["schemas"]["Model"][];
@@ -1506,15 +1547,24 @@ export interface components {
             id: string;
             /** @description The window the provider reported at refresh (Ollama); absent when the provider does not report one. */
             context_window?: number;
-            /** @description The window the engine will actually use, resolved in order: model_limits.yaml, the provider report, the built-in table, then 128000. */
+            /** @description The window the engine will actually use, resolved through the one chain: model_limits.yaml, the provider report, the model-metadata vendor the provider is bound to, the residual built-in table, the catalog's cross-vendor minimum, then 128000. */
             effective_window?: number;
             window_source?: components["schemas"]["WindowSource"];
+            /** @description The max output the model-metadata catalog declares — the vendor's own for a bound match, the smallest any vendor publishes for a cross match; absent when unknown. */
+            output_limit?: number;
+            tools?: components["schemas"]["ToolSupport"];
+            /** @description Whether the bound model-metadata vendor declares the model reasons; absent outside a bound match. */
+            reasoning?: boolean;
+            /** @description The reasoning effort levels the bound vendor declares the model accepts; absent outside a bound match. */
+            accepted_efforts?: string[];
+            metadata_scope?: components["schemas"]["ModelMetadataScope"];
             /** @description The effective input ceiling: effective window minus the output reserve (64000, or the model_limits.yaml entry's reserve_output). 0 when the window cannot fit the reserve — a configuration error the run will report by name. */
             input_budget?: number;
         };
         ModelCatalog: {
             /** @description Flat catalog entries; group or namespace client-side. */
             models: components["schemas"]["ModelEntry"][];
+            catalog?: components["schemas"]["ModelCatalogStatus"];
             /** @description Last successful refresh per provider (absent when the provider was never refreshed). */
             refreshed_at?: {
                 [key: string]: string;
@@ -1998,8 +2048,7 @@ export interface components {
             /** @description Whether analysis is enabled (config.yaml kill-switch). */
             enabled: boolean;
             context_window?: number;
-            /** @enum {string} */
-            window_source?: "ollama" | "table" | "fallback";
+            window_source?: components["schemas"]["WindowSource"];
             /** @description The tokens held back from the prompt (4,000). */
             output_reserve: number;
             /** @description Estimated tokens of a default packet plus the sample request echo (chars / 4). */
@@ -2021,8 +2070,7 @@ export interface components {
             reason?: string;
             model?: string;
             context_window?: number;
-            /** @enum {string} */
-            window_source?: "ollama" | "table" | "fallback";
+            window_source?: components["schemas"]["WindowSource"];
             attempts: number;
             tokens_in: number;
             tokens_out: number;
@@ -2033,10 +2081,47 @@ export interface components {
             analysis?: components["schemas"]["IntentAnalysisPayload"];
         };
         /**
-         * @description Where a model's resolved context window came from.
+         * @description How a model's metadata was found in the model-metadata catalog — through the configured provider's binding (`bound`, the vendor's own declaration, full metadata) or across vendors (`cross`, the smallest limits anyone publishes for this exact id, no tool support). Absent when nothing matched.
          * @enum {string}
          */
-        WindowSource: "ollama" | "file" | "table" | "fallback";
+        ModelMetadataScope: "bound" | "cross";
+        /**
+         * @description Tool-call support as the bound model-metadata vendor declares it. Absent when only a cross match answered or nothing matched — a cross match never declares tool support.
+         * @enum {string}
+         */
+        ToolSupport: "supported" | "unsupported";
+        ModelCatalogStatus: {
+            /** @description The URL the snapshot was fetched from (scheme, host and path — never a query). */
+            source: string;
+            /**
+             * Format: date-time
+             * @description When the active snapshot's document was fetched.
+             */
+            fetched_at: string;
+            /**
+             * Format: date-time
+             * @description When an explicit refresh last confirmed the snapshot current (fetched, or answered not-modified).
+             */
+            last_checked_at?: string;
+            /** @description The validator the catalog server gave, sent back as `If-None-Match` on the next refresh. */
+            etag?: string;
+            /** @description SHA-256 of the snapshot's canonical document. */
+            sha256: string;
+            vendors: number;
+            models: number;
+            /**
+             * @description The snapshot's origin — bundled is the one this binary was built with; refreshed, one an explicit refresh fetched later.
+             * @enum {string}
+             */
+            origin: "bundled" | "refreshed";
+            /** @description Set by a refresh when the outcome needs a word (for example the fetched snapshot was older than the bundled one, which therefore stays active). */
+            note?: string;
+        };
+        /**
+         * @description Where a model's resolved context window came from — the one chain, in order: the operator's `model_limits.yaml` (`file`), the provider's own report (`ollama`), the model-metadata vendor the configured provider is bound to (`catalog`), the residual built-in table for local families (`table`), the model-metadata catalog's cross-vendor minimum (`catalog-min`, the smallest context any vendor publishes for this exact id — conservative, labelled), then the 128K default (`fallback`).
+         * @enum {string}
+         */
+        WindowSource: "ollama" | "file" | "catalog" | "table" | "catalog-min" | "fallback";
         /**
          * @description Mirrors the domain TimelineEventKind set. The analysis trail is `analysis_started` followed by exactly one terminal kind (`analysis_completed`, `analysis_bypassed`, `analysis_failed`); the pre-existing `intent_analysis` kind is gone (durable replay translates legacy rows to the terminal kind by status).
          * @enum {string}
@@ -2106,11 +2191,8 @@ export interface components {
             mode?: string;
             /** @description The resolved context window in tokens. */
             context_window?: number;
-            /**
-             * @description Where the window came from.
-             * @enum {string}
-             */
-            window_source?: "ollama" | "table" | "fallback";
+            /** @description Where the window came from. */
+            window_source?: components["schemas"]["WindowSource"];
             /** @description Prompt tokens summed over every attempt. */
             tokens_in?: number;
             /** @description Completion tokens summed over every attempt. */
@@ -3556,6 +3638,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelCatalog"];
+                };
+            };
+        };
+    };
+    refreshModelCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The active snapshot's status after the request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelCatalogStatus"];
+                };
+            };
+            /** @description No catalog URL is configured — the refresh is disabled. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The catalog was unreachable, or what came back must not be trusted (not a catalog, too large, a redirect, not https). */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };

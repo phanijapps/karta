@@ -465,27 +465,6 @@ func (e HookAction) Valid() bool {
 	}
 }
 
-// Defines values for IntentAnalysisEffectiveWindowSource.
-const (
-	IntentAnalysisEffectiveWindowSourceFallback IntentAnalysisEffectiveWindowSource = "fallback"
-	IntentAnalysisEffectiveWindowSourceOllama   IntentAnalysisEffectiveWindowSource = "ollama"
-	IntentAnalysisEffectiveWindowSourceTable    IntentAnalysisEffectiveWindowSource = "table"
-)
-
-// Valid indicates whether the value is a known member of the IntentAnalysisEffectiveWindowSource enum.
-func (e IntentAnalysisEffectiveWindowSource) Valid() bool {
-	switch e {
-	case IntentAnalysisEffectiveWindowSourceFallback:
-		return true
-	case IntentAnalysisEffectiveWindowSourceOllama:
-		return true
-	case IntentAnalysisEffectiveWindowSourceTable:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for IntentAnalysisPayloadApproach.
 const (
 	IntentAnalysisPayloadApproachGraph  IntentAnalysisPayloadApproach = "graph"
@@ -570,27 +549,6 @@ func (e IntentAnalysisPayloadWardAction) Valid() bool {
 	}
 }
 
-// Defines values for IntentAnalysisPayloadWindowSource.
-const (
-	IntentAnalysisPayloadWindowSourceFallback IntentAnalysisPayloadWindowSource = "fallback"
-	IntentAnalysisPayloadWindowSourceOllama   IntentAnalysisPayloadWindowSource = "ollama"
-	IntentAnalysisPayloadWindowSourceTable    IntentAnalysisPayloadWindowSource = "table"
-)
-
-// Valid indicates whether the value is a known member of the IntentAnalysisPayloadWindowSource enum.
-func (e IntentAnalysisPayloadWindowSource) Valid() bool {
-	switch e {
-	case IntentAnalysisPayloadWindowSourceFallback:
-		return true
-	case IntentAnalysisPayloadWindowSourceOllama:
-		return true
-	case IntentAnalysisPayloadWindowSourceTable:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for IntentAnalysisTestResultStatus.
 const (
 	IntentAnalysisTestResultStatusAnalyzed IntentAnalysisTestResultStatus = "analyzed"
@@ -603,27 +561,6 @@ func (e IntentAnalysisTestResultStatus) Valid() bool {
 	case IntentAnalysisTestResultStatusAnalyzed:
 		return true
 	case IntentAnalysisTestResultStatusFailed:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for IntentAnalysisTestResultWindowSource.
-const (
-	IntentAnalysisTestResultWindowSourceFallback IntentAnalysisTestResultWindowSource = "fallback"
-	IntentAnalysisTestResultWindowSourceOllama   IntentAnalysisTestResultWindowSource = "ollama"
-	IntentAnalysisTestResultWindowSourceTable    IntentAnalysisTestResultWindowSource = "table"
-)
-
-// Valid indicates whether the value is a known member of the IntentAnalysisTestResultWindowSource enum.
-func (e IntentAnalysisTestResultWindowSource) Valid() bool {
-	switch e {
-	case IntentAnalysisTestResultWindowSourceFallback:
-		return true
-	case IntentAnalysisTestResultWindowSourceOllama:
-		return true
-	case IntentAnalysisTestResultWindowSourceTable:
 		return true
 	default:
 		return false
@@ -1011,6 +948,42 @@ func (e MessageRole) Valid() bool {
 	case MessageRoleTool:
 		return true
 	case MessageRoleUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModelCatalogStatusOrigin.
+const (
+	Bundled   ModelCatalogStatusOrigin = "bundled"
+	Refreshed ModelCatalogStatusOrigin = "refreshed"
+)
+
+// Valid indicates whether the value is a known member of the ModelCatalogStatusOrigin enum.
+func (e ModelCatalogStatusOrigin) Valid() bool {
+	switch e {
+	case Bundled:
+		return true
+	case Refreshed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModelMetadataScope.
+const (
+	Bound ModelMetadataScope = "bound"
+	Cross ModelMetadataScope = "cross"
+)
+
+// Valid indicates whether the value is a known member of the ModelMetadataScope enum.
+func (e ModelMetadataScope) Valid() bool {
+	switch e {
+	case Bound:
+		return true
+	case Cross:
 		return true
 	default:
 		return false
@@ -1941,6 +1914,24 @@ func (e TimelineEventKind) Valid() bool {
 	}
 }
 
+// Defines values for ToolSupport.
+const (
+	Supported   ToolSupport = "supported"
+	Unsupported ToolSupport = "unsupported"
+)
+
+// Valid indicates whether the value is a known member of the ToolSupport enum.
+func (e ToolSupport) Valid() bool {
+	switch e {
+	case Supported:
+		return true
+	case Unsupported:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UiPreferencesAppearanceScheme.
 const (
 	UiPreferencesAppearanceSchemeDark   UiPreferencesAppearanceScheme = "dark"
@@ -2177,15 +2168,21 @@ func (e WardSummaryLintStatus) Valid() bool {
 
 // Defines values for WindowSource.
 const (
-	WindowSourceFallback WindowSource = "fallback"
-	WindowSourceFile     WindowSource = "file"
-	WindowSourceOllama   WindowSource = "ollama"
-	WindowSourceTable    WindowSource = "table"
+	WindowSourceCatalog    WindowSource = "catalog"
+	WindowSourceCatalogMin WindowSource = "catalog-min"
+	WindowSourceFallback   WindowSource = "fallback"
+	WindowSourceFile       WindowSource = "file"
+	WindowSourceOllama     WindowSource = "ollama"
+	WindowSourceTable      WindowSource = "table"
 )
 
 // Valid indicates whether the value is a known member of the WindowSource enum.
 func (e WindowSource) Valid() bool {
 	switch e {
+	case WindowSourceCatalog:
+		return true
+	case WindowSourceCatalogMin:
+		return true
 	case WindowSourceFallback:
 		return true
 	case WindowSourceFile:
@@ -2799,12 +2796,11 @@ type IntentAnalysisEffective struct {
 	PacketTokens int `json:"packet_tokens"`
 
 	// Trimming Whether the safety valve would fire for a default packet on this model.
-	Trimming     bool                                 `json:"trimming"`
-	WindowSource *IntentAnalysisEffectiveWindowSource `json:"window_source,omitempty"`
-}
+	Trimming bool `json:"trimming"`
 
-// IntentAnalysisEffectiveWindowSource defines model for IntentAnalysisEffective.WindowSource.
-type IntentAnalysisEffectiveWindowSource string
+	// WindowSource Where a model's resolved context window came from — the one chain, in order: the operator's `model_limits.yaml` (`file`), the provider's own report (`ollama`), the model-metadata vendor the configured provider is bound to (`catalog`), the residual built-in table for local families (`table`), the model-metadata catalog's cross-vendor minimum (`catalog-min`, the smallest context any vendor publishes for this exact id — conservative, labelled), then the 128K default (`fallback`).
+	WindowSource *WindowSource `json:"window_source,omitempty"`
+}
 
 // IntentAnalysisEvent The terminal analysis event the state's `intent_analysis` came from — its durable identity, so a client orders decisions by identity rather than by arrival time.
 type IntentAnalysisEvent struct {
@@ -2879,7 +2875,7 @@ type IntentAnalysisPayload struct {
 	WardReason    *string                          `json:"ward_reason,omitempty"`
 
 	// WindowSource Where the window came from.
-	WindowSource *IntentAnalysisPayloadWindowSource `json:"window_source,omitempty"`
+	WindowSource *WindowSource `json:"window_source,omitempty"`
 }
 
 // IntentAnalysisPayloadApproach defines model for IntentAnalysisPayload.Approach.
@@ -2893,9 +2889,6 @@ type IntentAnalysisPayloadStatus string
 
 // IntentAnalysisPayloadWardAction defines model for IntentAnalysisPayload.WardAction.
 type IntentAnalysisPayloadWardAction string
-
-// IntentAnalysisPayloadWindowSource Where the window came from.
-type IntentAnalysisPayloadWindowSource string
 
 // IntentAnalysisSettings The daemon-managed `~/.zbot/config/intent-analysis.json`. The card writes provider + model; the advanced fields are editable in the file. No token knobs — limits derive from the model.
 type IntentAnalysisSettings struct {
@@ -2929,25 +2922,24 @@ type IntentAnalysisTestRequest struct {
 // IntentAnalysisTestResult defines model for IntentAnalysisTestResult.
 type IntentAnalysisTestResult struct {
 	// Analysis The validated contract summary when analyzed.
-	Analysis      *IntentAnalysisPayload                `json:"analysis,omitempty"`
-	Attempts      int                                   `json:"attempts"`
-	ContextWindow *int                                  `json:"context_window,omitempty"`
-	DurationMs    int                                   `json:"duration_ms"`
-	Model         *string                               `json:"model,omitempty"`
-	PacketTokens  int                                   `json:"packet_tokens"`
-	Reason        *string                               `json:"reason,omitempty"`
-	Status        IntentAnalysisTestResultStatus        `json:"status"`
-	TokensIn      int                                   `json:"tokens_in"`
-	TokensOut     int                                   `json:"tokens_out"`
-	Trimmed       bool                                  `json:"trimmed"`
-	WindowSource  *IntentAnalysisTestResultWindowSource `json:"window_source,omitempty"`
+	Analysis      *IntentAnalysisPayload         `json:"analysis,omitempty"`
+	Attempts      int                            `json:"attempts"`
+	ContextWindow *int                           `json:"context_window,omitempty"`
+	DurationMs    int                            `json:"duration_ms"`
+	Model         *string                        `json:"model,omitempty"`
+	PacketTokens  int                            `json:"packet_tokens"`
+	Reason        *string                        `json:"reason,omitempty"`
+	Status        IntentAnalysisTestResultStatus `json:"status"`
+	TokensIn      int                            `json:"tokens_in"`
+	TokensOut     int                            `json:"tokens_out"`
+	Trimmed       bool                           `json:"trimmed"`
+
+	// WindowSource Where a model's resolved context window came from — the one chain, in order: the operator's `model_limits.yaml` (`file`), the provider's own report (`ollama`), the model-metadata vendor the configured provider is bound to (`catalog`), the residual built-in table for local families (`table`), the model-metadata catalog's cross-vendor minimum (`catalog-min`, the smallest context any vendor publishes for this exact id — conservative, labelled), then the 128K default (`fallback`).
+	WindowSource *WindowSource `json:"window_source,omitempty"`
 }
 
 // IntentAnalysisTestResultStatus defines model for IntentAnalysisTestResult.Status.
 type IntentAnalysisTestResultStatus string
-
-// IntentAnalysisTestResultWindowSource defines model for IntentAnalysisTestResult.WindowSource.
-type IntentAnalysisTestResultWindowSource string
 
 // IntentModelProposal Analyst suggestion only; the host must validate it before routing.
 type IntentModelProposal struct {
@@ -3264,12 +3256,26 @@ type MessageRole string
 // Model defines model for Model.
 type Model struct {
 	// ContextWindow The model's context window in tokens when the provider reports it (Ollama `/api/show` `*.context_length`); absent when unknown.
-	ContextWindow *int   `json:"context_window,omitempty"`
-	Id            string `json:"id"`
+	ContextWindow *int `json:"context_window,omitempty"`
+
+	// EffectiveWindow The window the engine will use, resolved through the one chain (see `window_source`); absent when nothing is known.
+	EffectiveWindow *int   `json:"effective_window,omitempty"`
+	Id              string `json:"id"`
+
+	// MetadataScope How a model's metadata was found in the model-metadata catalog — through the configured provider's binding (`bound`, the vendor's own declaration, full metadata) or across vendors (`cross`, the smallest limits anyone publishes for this exact id, no tool support). Absent when nothing matched.
+	MetadataScope *ModelMetadataScope `json:"metadata_scope,omitempty"`
+
+	// OutputLimit The max output the model-metadata catalog declares for this model on this provider (bound match) or the smallest any vendor publishes (cross match); absent when unknown.
+	OutputLimit *int `json:"output_limit,omitempty"`
+
+	// WindowSource Where a model's resolved context window came from — the one chain, in order: the operator's `model_limits.yaml` (`file`), the provider's own report (`ollama`), the model-metadata vendor the configured provider is bound to (`catalog`), the residual built-in table for local families (`table`), the model-metadata catalog's cross-vendor minimum (`catalog-min`, the smallest context any vendor publishes for this exact id — conservative, labelled), then the 128K default (`fallback`).
+	WindowSource *WindowSource `json:"window_source,omitempty"`
 }
 
 // ModelCatalog defines model for ModelCatalog.
 type ModelCatalog struct {
+	Catalog *ModelCatalogStatus `json:"catalog,omitempty"`
+
 	// Models Flat catalog entries; group or namespace client-side.
 	Models []ModelEntry `json:"models"`
 
@@ -3277,20 +3283,64 @@ type ModelCatalog struct {
 	RefreshedAt *map[string]time.Time `json:"refreshed_at,omitempty"`
 }
 
+// ModelCatalogStatus defines model for ModelCatalogStatus.
+type ModelCatalogStatus struct {
+	// Etag The validator the catalog server gave, sent back as `If-None-Match` on the next refresh.
+	Etag *string `json:"etag,omitempty"`
+
+	// FetchedAt When the active snapshot's document was fetched.
+	FetchedAt time.Time `json:"fetched_at"`
+
+	// LastCheckedAt When an explicit refresh last confirmed the snapshot current (fetched, or answered not-modified).
+	LastCheckedAt *time.Time `json:"last_checked_at,omitempty"`
+	Models        int        `json:"models"`
+
+	// Note Set by a refresh when the outcome needs a word (for example the fetched snapshot was older than the bundled one, which therefore stays active).
+	Note *string `json:"note,omitempty"`
+
+	// Origin The snapshot's origin — bundled is the one this binary was built with; refreshed, one an explicit refresh fetched later.
+	Origin ModelCatalogStatusOrigin `json:"origin"`
+
+	// Sha256 SHA-256 of the snapshot's canonical document.
+	Sha256 string `json:"sha256"`
+
+	// Source The URL the snapshot was fetched from (scheme, host and path — never a query).
+	Source  string `json:"source"`
+	Vendors int    `json:"vendors"`
+}
+
+// ModelCatalogStatusOrigin The snapshot's origin — bundled is the one this binary was built with; refreshed, one an explicit refresh fetched later.
+type ModelCatalogStatusOrigin string
+
 // ModelEntry defines model for ModelEntry.
 type ModelEntry struct {
+	// AcceptedEfforts The reasoning effort levels the bound vendor declares the model accepts; absent outside a bound match.
+	AcceptedEfforts *[]string `json:"accepted_efforts,omitempty"`
+
 	// ContextWindow The window the provider reported at refresh (Ollama); absent when the provider does not report one.
 	ContextWindow *int `json:"context_window,omitempty"`
 
-	// EffectiveWindow The window the engine will actually use, resolved in order: model_limits.yaml, the provider report, the built-in table, then 128000.
+	// EffectiveWindow The window the engine will actually use, resolved through the one chain: model_limits.yaml, the provider report, the model-metadata vendor the provider is bound to, the residual built-in table, the catalog's cross-vendor minimum, then 128000.
 	EffectiveWindow *int   `json:"effective_window,omitempty"`
 	Id              string `json:"id"`
 
 	// InputBudget The effective input ceiling: effective window minus the output reserve (64000, or the model_limits.yaml entry's reserve_output). 0 when the window cannot fit the reserve — a configuration error the run will report by name.
 	InputBudget *int `json:"input_budget,omitempty"`
+
+	// MetadataScope How a model's metadata was found in the model-metadata catalog — through the configured provider's binding (`bound`, the vendor's own declaration, full metadata) or across vendors (`cross`, the smallest limits anyone publishes for this exact id, no tool support). Absent when nothing matched.
+	MetadataScope *ModelMetadataScope `json:"metadata_scope,omitempty"`
+
+	// OutputLimit The max output the model-metadata catalog declares — the vendor's own for a bound match, the smallest any vendor publishes for a cross match; absent when unknown.
+	OutputLimit *int `json:"output_limit,omitempty"`
 	Provider    Id   `json:"provider"`
 
-	// WindowSource Where a model's resolved context window came from.
+	// Reasoning Whether the bound model-metadata vendor declares the model reasons; absent outside a bound match.
+	Reasoning *bool `json:"reasoning,omitempty"`
+
+	// Tools Tool-call support as the bound model-metadata vendor declares it. Absent when only a cross match answered or nothing matched — a cross match never declares tool support.
+	Tools *ToolSupport `json:"tools,omitempty"`
+
+	// WindowSource Where a model's resolved context window came from — the one chain, in order: the operator's `model_limits.yaml` (`file`), the provider's own report (`ollama`), the model-metadata vendor the configured provider is bound to (`catalog`), the residual built-in table for local families (`table`), the model-metadata catalog's cross-vendor minimum (`catalog-min`, the smallest context any vendor publishes for this exact id — conservative, labelled), then the 128K default (`fallback`).
 	WindowSource *WindowSource `json:"window_source,omitempty"`
 }
 
@@ -3298,6 +3348,9 @@ type ModelEntry struct {
 type ModelList struct {
 	Models []Model `json:"models"`
 }
+
+// ModelMetadataScope How a model's metadata was found in the model-metadata catalog — through the configured provider's binding (`bound`, the vendor's own declaration, full metadata) or across vendors (`cross`, the smallest limits anyone publishes for this exact id, no tool support). Absent when nothing matched.
+type ModelMetadataScope string
 
 // OpenAiCompletionChunk defines model for OpenAiCompletionChunk.
 type OpenAiCompletionChunk struct {
@@ -3434,6 +3487,9 @@ type Provider struct {
 	// BaseUrl The provider's OpenAI-compatible API root, used verbatim (version prefix included, e.g. `http://localhost:11434/v1`).
 	BaseUrl string `json:"base_url"`
 
+	// Catalog The model-metadata catalog vendor this provider's models qualify against first (optional). Carried, never validated at load; a vendor the active snapshot does not hold is reported as a warning and the provider qualifies by address. Absent when unset.
+	Catalog *string `json:"catalog,omitempty"`
+
 	// Credential How this provider's credential is referenced (`env` via api_key_env; `keyring` via the api_key marker, file-declared providers only; `none` when absent).
 	Credential *ProviderCredential `json:"credential,omitempty"`
 
@@ -3460,6 +3516,9 @@ type ProviderCredential string
 // ProviderCreate defines model for ProviderCreate.
 type ProviderCreate struct {
 	BaseUrl string `json:"base_url"`
+
+	// Catalog The model-metadata catalog vendor this provider's models qualify against first (see Provider.catalog).
+	Catalog *string `json:"catalog,omitempty"`
 
 	// Credential Explicit credential intent. `none` clears; `env` requires `env_name`; `keyring` requires a one-shot `key` on create (stored in the platform keyring, never echoed) — on edit an absent `key` retains the stored key.
 	Credential *CredentialInput `json:"credential,omitempty"`
@@ -3517,6 +3576,9 @@ type ProviderType string
 // ProviderUpdate Absent fields keep their current values; a present `credential` replaces or clears the credential.
 type ProviderUpdate struct {
 	BaseUrl *string `json:"base_url,omitempty"`
+
+	// Catalog The model-metadata catalog vendor this provider's models qualify against first. An absent field keeps the current declaration; an empty string clears it.
+	Catalog *string `json:"catalog,omitempty"`
 
 	// Credential Explicit credential intent. `none` clears; `env` requires `env_name`; `keyring` requires a one-shot `key` on create (stored in the platform keyring, never echoed) — on edit an absent `key` retains the stored key.
 	Credential *CredentialInput `json:"credential,omitempty"`
@@ -4085,6 +4147,9 @@ type ToolCallPayload struct {
 	Tool       string                  `json:"tool"`
 }
 
+// ToolSupport Tool-call support as the bound model-metadata vendor declares it. Absent when only a cross match answered or nothing matched — a cross match never declares tool support.
+type ToolSupport string
+
 // TypeProposal defines model for TypeProposal.
 type TypeProposal struct {
 	CreatedAt  time.Time `json:"created_at"`
@@ -4277,7 +4342,7 @@ type WardSummary struct {
 // WardSummaryLintStatus defines model for WardSummary.LintStatus.
 type WardSummaryLintStatus string
 
-// WindowSource Where a model's resolved context window came from.
+// WindowSource Where a model's resolved context window came from — the one chain, in order: the operator's `model_limits.yaml` (`file`), the provider's own report (`ollama`), the model-metadata vendor the configured provider is bound to (`catalog`), the residual built-in table for local families (`table`), the model-metadata catalog's cross-vendor minimum (`catalog-min`, the smallest context any vendor publishes for this exact id — conservative, labelled), then the 128K default (`fallback`).
 type WindowSource string
 
 // EntityId defines model for EntityId.
@@ -5194,6 +5259,22 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/models (the `ListModels` operationId).
 	ListModels(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RefreshModelCatalog Fetch a fresh model-metadata snapshot — the one explicit request
+	//
+	// The daemon's only outbound request on the catalog's behalf: a GET
+	// of the configured `model_catalog.url` (https; following no
+	// redirect; no user data) with the stored `If-None-Match`. On
+	// success the trimmed document is cached under the home's data
+	// directory with its provenance and becomes the active snapshot
+	// unless the bundled one was fetched later. A not-modified keeps
+	// everything and advances the last check. A failure keeps the active
+	// snapshot and is typed. Nothing else fetches — not at startup, not
+	// on a timer, not within a run. When no URL is configured the
+	// operation does not exist (404); the bundled snapshot still answers.
+	//
+	// Corresponds with POST /api/models/catalog/refresh (the `RefreshModelCatalog` operationId).
+	RefreshModelCatalog(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListProviders List configured model providers
 	//
@@ -6676,6 +6757,32 @@ func (c *Client) GetMemoryRecordHistory(ctx context.Context, id MemoryRecordId, 
 // Corresponds with GET /api/models (the `ListModels` operationId).
 func (c *Client) ListModels(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListModelsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RefreshModelCatalog Fetch a fresh model-metadata snapshot — the one explicit request
+//
+// The daemon's only outbound request on the catalog's behalf: a GET
+// of the configured `model_catalog.url` (https; following no
+// redirect; no user data) with the stored `If-None-Match`. On
+// success the trimmed document is cached under the home's data
+// directory with its provenance and becomes the active snapshot
+// unless the bundled one was fetched later. A not-modified keeps
+// everything and advances the last check. A failure keeps the active
+// snapshot and is typed. Nothing else fetches — not at startup, not
+// on a timer, not within a run. When no URL is configured the
+// operation does not exist (404); the bundled snapshot still answers.
+//
+// Corresponds with POST /api/models/catalog/refresh (the `RefreshModelCatalog` operationId).
+func (c *Client) RefreshModelCatalog(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRefreshModelCatalogRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -9203,6 +9310,33 @@ func NewListModelsRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewRefreshModelCatalogRequest constructs an http.Request for the RefreshModelCatalog method
+func NewRefreshModelCatalogRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/models/catalog/refresh")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListProvidersRequest constructs an http.Request for the ListProviders method
 func NewListProvidersRequest(server string) (*http.Request, error) {
 	var err error
@@ -11335,6 +11469,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/models (the `ListModels` operationId).
 	ListModelsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListModelsResponse, error)
+
+	// RefreshModelCatalogWithResponse Fetch a fresh model-metadata snapshot — the one explicit request
+	//
+	// The daemon's only outbound request on the catalog's behalf: a GET
+	// of the configured `model_catalog.url` (https; following no
+	// redirect; no user data) with the stored `If-None-Match`. On
+	// success the trimmed document is cached under the home's data
+	// directory with its provenance and becomes the active snapshot
+	// unless the bundled one was fetched later. A not-modified keeps
+	// everything and advances the last check. A failure keeps the active
+	// snapshot and is typed. Nothing else fetches — not at startup, not
+	// on a timer, not within a run. When no URL is configured the
+	// operation does not exist (404); the bundled snapshot still answers.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/models/catalog/refresh (the `RefreshModelCatalog` operationId).
+	RefreshModelCatalogWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*RefreshModelCatalogResponse, error)
 
 	// ListProvidersWithResponse List configured model providers
 	//
@@ -13752,6 +13904,61 @@ func (r ListModelsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListModelsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RefreshModelCatalogResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ModelCatalogStatus
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RefreshModelCatalogResponse) GetJSON200() *ModelCatalogStatus {
+	return r.JSON200
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RefreshModelCatalogResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r RefreshModelCatalogResponse) GetJSON502() *Error {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r RefreshModelCatalogResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RefreshModelCatalogResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RefreshModelCatalogResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RefreshModelCatalogResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -16873,6 +17080,30 @@ func (c *ClientWithResponses) ListModelsWithResponse(ctx context.Context, reqEdi
 	return ParseListModelsResponse(rsp)
 }
 
+// RefreshModelCatalogWithResponse Fetch a fresh model-metadata snapshot — the one explicit request
+//
+// The daemon's only outbound request on the catalog's behalf: a GET
+// of the configured `model_catalog.url` (https; following no
+// redirect; no user data) with the stored `If-None-Match`. On
+// success the trimmed document is cached under the home's data
+// directory with its provenance and becomes the active snapshot
+// unless the bundled one was fetched later. A not-modified keeps
+// everything and advances the last check. A failure keeps the active
+// snapshot and is typed. Nothing else fetches — not at startup, not
+// on a timer, not within a run. When no URL is configured the
+// operation does not exist (404); the bundled snapshot still answers.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/models/catalog/refresh (the `RefreshModelCatalog` operationId).
+func (c *ClientWithResponses) RefreshModelCatalogWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*RefreshModelCatalogResponse, error) {
+	rsp, err := c.RefreshModelCatalog(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRefreshModelCatalogResponse(rsp)
+}
+
 // ListProvidersWithResponse List configured model providers
 //
 // Providers resolved from `config.yaml` (origin `config`) and
@@ -19336,6 +19567,46 @@ func ParseListModelsResponse(rsp *http.Response) (*ListModelsResponse, error) {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRefreshModelCatalogResponse parses an HTTP response from a RefreshModelCatalogWithResponse call
+func ParseRefreshModelCatalogResponse(rsp *http.Response) (*RefreshModelCatalogResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RefreshModelCatalogResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ModelCatalogStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
 
 	}
 

@@ -44,7 +44,17 @@ COMPOSER (rule 6.4), not a shard. Never imports clients or UI code.
   (`POST`, `PATCH`, `DELETE`), the model catalog (`GET /api/models`,
   instant snapshot) and manual refresh
   (`POST /api/providers/{name}/models/refresh`) — the daemon (not the
-  client) dials providers; discovery success warms the catalog — plus
+  client) dials providers; discovery success warms the catalog. Both
+  listings carry each model's effective window with its source and the
+  model-metadata snapshot's facts (`output_limit`, `tools`, `reasoning`,
+  `accepted_efforts`, `metadata_scope` — capabilities only for a bound
+  match), and `GET /api/models` the snapshot's status (`catalog`).
+  `POST /api/models/catalog/refresh` is the daemon's ONE outbound request
+  on the catalog's behalf: 404 when `model_catalog.url` is empty (the
+  operation does not exist), 502 `catalog_unreachable` /
+  `catalog_invalid` typed; nothing else fetches — `daemon/boot`'s
+  traffic test counts through boot, a listing, a provider refresh and a
+  chat run — plus
   MCP management (`/api/mcps` CRUD + `POST .../test` probe) and skill
   management (`/api/skills` CRUD + detail) over the registry's write
   paths.
