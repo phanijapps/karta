@@ -39,7 +39,7 @@ grep -q 'pageerror' agent-jk/ui/tests/helpers.ts \
 ( cd agent-jk/ui && CI=1 pnpm exec playwright test tests/transcript-cursor.spec.ts tests/context-meter.spec.ts tests/live-narration.spec.ts >/tmp/ac17-4.log 2>&1 && grep -qE '^\s+[0-9]+ passed' /tmp/ac17-4.log && ! grep -qE '^\s+[0-9]+ (failed|flaky)' /tmp/ac17-4.log ) \
 && [ -f agent-jk/ui/tests/fixtures/harness.html ] \
 && ! grep -q "document.body.innerHTML = ''" agent-jk/ui/tests/context-meter.spec.ts agent-jk/ui/tests/live-narration.spec.ts \
-&& grep -qE 'seq (>|<=) ' agent-jk/ui/src/entities/session/session.svelte.ts && echo "AC4 MET"
+&& grep -q 'afterCursor(' agent-jk/ui/src/entities/session/session.svelte.ts && echo "AC4 MET"
 ```
 
 - [ ] **AC5 — The record.** The package doc names the toolchain and the
@@ -67,7 +67,7 @@ grep -q '"vite": "\^8' agent-jk/ui/package.json && grep -q '"@sveltejs/vite-plug
 && ( cd agent-jk/ui && CI=1 pnpm exec playwright test tests/transcript-cursor.spec.ts tests/context-meter.spec.ts tests/live-narration.spec.ts >/tmp/ac17-4.log 2>&1 && grep -qE '^\s+[0-9]+ passed' /tmp/ac17-4.log && ! grep -qE '^\s+[0-9]+ (failed|flaky)' /tmp/ac17-4.log ) \
 && [ -f agent-jk/ui/tests/fixtures/harness.html ] \
 && ! grep -q "document.body.innerHTML = ''" agent-jk/ui/tests/context-meter.spec.ts agent-jk/ui/tests/live-narration.spec.ts \
-&& grep -qE 'seq (>|<=) ' agent-jk/ui/src/entities/session/session.svelte.ts \
+&& grep -q 'afterCursor(' agent-jk/ui/src/entities/session/session.svelte.ts \
 && grep -q 'Rolldown' agent-jk/ui/AGENTS.md && grep -q 'page error' agent-jk/ui/AGENTS.md && grep -q 'budget:frontend' agent-jk/ui/AGENTS.md && grep -q 'Vite 8' README.md \
 && openspec validate 17-vite-8-rolldown 2>&1 | grep -q 'is valid' \
 && openspec validate --all 2>&1 | grep -q ' 0 failed' \
@@ -88,6 +88,9 @@ every one exited 1:
 - **AC4** — `tests/transcript-cursor.spec.ts` and
   `tests/fixtures/harness.html` are absent; both fixture specs still
   wipe `document.body`.
+  (Corrected during implementation: the AC's last clause grepped for an
+  imagined `seq > …` spelling; the filter is `afterCursor(` — the command
+  now names it, in the AC and the one-shot.)
 - **AC5** — dies at its first test: `agent-jk/ui/AGENTS.md` and `README.md`
   mention neither Rolldown nor Vite 8.
 
