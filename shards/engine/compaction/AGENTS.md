@@ -2,7 +2,7 @@
 The in-run context compaction policy behind `domain.Compactor` — the
 backend constitution's Compaction Rule made real. Framework-free: it
 operates on `domain.Message` and `domain.TokenBudget` only; engine
-adapters bridge it (Eino: `shards/engine/eino/mw_compaction.go`) and
+adapters bridge it (Eino: `engines/eino/mw_compaction.go`) and
 never hold the policy.
 - `Service` implements `ShouldCompact` (over budget − reserve) and
   `Compact`: the leading instruction messages stay verbatim, a previous

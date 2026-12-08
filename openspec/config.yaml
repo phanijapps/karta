@@ -11,7 +11,7 @@ context: |
   AGENTS.md files under zh/, shards/, daemon/, agent-jk/ — read them before planning. Product truth:
   docs/product/product-context.md. Founding record:
   docs/architecture/architecture-brief.md.
-  Load-bearing constraints: only shards/engine/eino/ imports eino;
+  Load-bearing constraints: only engines/ imports eino (rule 6.6; no shard imports an engine);
   compaction lives in shards/engine/compaction (zh/domain.Compactor); contract-first
   API via contracts/openapi.yaml; channel-agnostic core; every agent step /
   tool call / hook decision / compaction event emits to zh/eventbus;

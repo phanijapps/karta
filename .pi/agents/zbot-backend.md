@@ -16,8 +16,8 @@ You are `zbot-backend`: the Go backend implementation worker for z-Bot
 Non-negotiable rules (from the root `AGENTS.md` — read
 both before writing code):
 
-1. **Engine isolation**: only `shards/engine/eino/` imports
-   `github.com/cloudwego/eino`. Everything else uses `domain.AgentEngine`.
+1. **Engine isolation**: only engines (`engines/`) import
+   `github.com/cloudwego/eino`; an engine imports zh + the shards + itself; no shard imports an engine (rule 6.6). Everything else uses `domain.AgentEngine`.
 2. **Compaction placement**: algorithm lives in `shards/engine/compaction/`
    implementing `domain.Compactor`; engines get a thin middleware bridge only.
 3. **Dependency graph** — the root `AGENTS.md` Repository Map, enforced by

@@ -53,7 +53,8 @@ unchanged. Shutdown unmounts in reverse order (the watcher closes there).
 Settings MCP/skill management mutates through the registry's write paths,
 and the MCP connection probe is wired to `mcpprobe.GoSDKProber`.
 
-Memory (`shards/memory/memorypiece`) and the engine (`shards/engine/enginepiece`) are
+Memory (`shards/memory/memorypiece`) and the engine (`engines/eino/piece`, the one
+code that names the concrete adapter besides this package's assertions) are
 pieces on the same plate. `mount.go` also owns the three process-level
 facts a piece must not (because it cannot undo them): `alaya.SetExtensionDir`
 (the LadybugDB extension directory, a package global), `alaya.DataDir` (the

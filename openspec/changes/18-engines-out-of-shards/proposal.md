@@ -75,6 +75,9 @@ Building the second engine.
   engines'.
 - `composition-root`: the composer may also import `zbot/engine/*`; the
   closure check names it.
+- `dev-agent-tooling`: the reviewer's engine-isolation check is stated as
+  the gate enforces it — Eino only under `engines/`, no shard imports an
+  engine — and the roster files that carry the rule say so.
 
 ## Impact
 

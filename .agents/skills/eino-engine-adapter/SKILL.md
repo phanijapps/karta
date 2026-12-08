@@ -1,17 +1,18 @@
 ---
 name: eino-engine-adapter
-description: Implement or modify the CloudWeGo Eino agent engine adapter for z-Bot — the ONLY package allowed to import github.com/cloudwego/eino. Use when working in shards/engine/eino/, adding middleware adapters, wiring ADK/DeepAgents/TaskTool/Skill middleware, or swapping to a different agent engine.
+description: Implement or modify the CloudWeGo Eino agent engine adapter for z-Bot — the first engine under engines/eino — engines are the only code allowed to import github.com/cloudwego/eino. Use when working in shards/engine/eino/, adding middleware adapters, wiring ADK/DeepAgents/TaskTool/Skill middleware, or swapping to a different agent engine.
 ---
 
-# Eino Engine Adapter (shards/engine/eino/)
+# Eino Engine Adapter (engines/eino/)
 
 Authority: root `AGENTS.md` and the root `AGENTS.md`. This skill operationalizes
 their engine rules.
 
 ## The Isolation Boundary
 
-- `shards/engine/eino/` is the **only** package that may import
-  `github.com/cloudwego/eino` or `eino-ext` modules.
+- `engines/` (today `engines/eino/`) is the **only** code that may import
+  `github.com/cloudwego/eino` or `eino-ext` modules (go-rules 5.1/6.6); an engine imports
+  `zh`, the capability shards and itself, and no shard imports an engine.
 - Everything outside depends on `domain.AgentEngine`:
 
 ```go
@@ -24,7 +25,7 @@ type AgentEngine interface {
 ```
 
 - Before merging, verify no other package grew an eino import:
-  `grep -rn "cloudwego/eino" zh/ shards/ daemon/ agent-jk/ --include="*.go" | grep -v "shards/engine/eino/"`
+  `grep -rn "cloudwego/eino" zh/ shards/ engines/ daemon/ agent-jk/ --include="*.go" | grep -v "^engines/"`
   must return nothing.
 
 ## What the Adapter Owns
@@ -58,7 +59,7 @@ Swapping Eino for another framework (Google ADK Go, custom ReAct loop, …):
 
 ## Checklist Before Finishing
 
-- [ ] No eino imports outside `shards/engine/eino/`
+- [ ] No eino imports outside `engines/`; no shard imports `zbot/engine/…`
 - [ ] Adapter contains no compaction policy and no hook policy (delegates to
       `domain.Compactor` / `domain.HookRunner`)
 - [ ] Every step, delegation, tool call, and decision emits a TimelineEvent
