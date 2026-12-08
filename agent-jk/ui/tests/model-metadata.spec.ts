@@ -135,7 +135,7 @@ const failures = [
   { name: 'disabled', status: 404, body: { code: 'not_found', message: 'no model catalog URL is configured' }, text: 'nothing to refresh' },
 ];
 for (const c of failures) {
-  test(`a ${c.name} refresh has its outcome line and leaves the snapshot as it was`, async ({ page }) => {
+  test(`a ${c.name} refresh has its outcome line and leaves the snapshot as it was${c.name === 'disabled' ? ' @scenario:models.catalog-refresh' : ''}`, async ({ page }) => {
     await mockDaemon(page, { refresh: c });
     const dialog = await openProviders(page);
     await dialog.getByRole('button', { name: 'Refresh catalog' }).click();

@@ -444,7 +444,7 @@
   .catalog-status h3 { margin: 0; }
   .catalog-status .badge.warn { margin-left: var(--ds-space-2); }
   .catalog-status .outcome.ok { color: var(--ds-color-text); margin: 0; }
-  .catalog-status .outcome.err { color: var(--ds-color-danger, #b42318); margin: 0; }
+  .catalog-status .outcome.err { color: var(--ds-color-danger-text); margin: 0; }
   .actions { display: flex; align-items: center; gap: var(--ds-space-2); flex-wrap: wrap; margin: var(--ds-space-6) 0; }
   .daemon-error { display: grid; gap: var(--ds-space-3); border: 1px solid var(--ds-color-border); padding: var(--ds-space-4); border-radius: var(--ds-radius-control); }
   .empty { display: grid; gap: var(--ds-space-4); }
