@@ -33,11 +33,11 @@ exit code proves nothing.
   is still refused; the hand-coded effort rule is gone.
 
 ```bash
-( cd shards/engine && CGO_ENABLED=1 GOWORK=off go test -count=1 -v -run 'TestResolveChainOrder|TestResidualTableStaysLocal|TestRemovedRowsStillResolve|TestEnrichmentCarriesFactsAndStampsNoFingerprint|TestTierNeverComesFromTheSnapshot' ./providers/ >/tmp/ac16-3a.log 2>&1 ) \
-&& ( cd shards/engine && CGO_ENABLED=1 GOWORK=off go test -count=1 -v -run 'TestANonOllamaModelIsStillRefusedUntilSelectionLands' ./modelrouting/ >/tmp/ac16-3b.log 2>&1 ) \
+( cd shards/engine && CGO_ENABLED=1 GOWORK=off go test -count=1 -v -run 'TestResolveChainOrder|TestResidualTableStaysLocal|TestRemovedRowsStillResolve|TestEnrichmentCarriesFactsAndStampsNoFingerprint' ./providers/ >/tmp/ac16-3a.log 2>&1 ) \
+&& ( cd shards/engine && CGO_ENABLED=1 GOWORK=off go test -count=1 -v -run 'TestANonOllamaModelIsStillRefusedUntilSelectionLands|TestTierNeverComesFromTheSnapshot' ./modelrouting/ >/tmp/ac16-3b.log 2>&1 ) \
 && ( cd shards/engine && CGO_ENABLED=1 GOWORK=off go test -count=1 -v -run 'TestEffortFollowsTheSnapshot|TestAnalystAsksForTheOutputLimit' ./intent/ >/tmp/ac16-3c.log 2>&1 ) \
-&& ( for t in TestResolveChainOrder TestResidualTableStaysLocal TestRemovedRowsStillResolve TestEnrichmentCarriesFactsAndStampsNoFingerprint TestTierNeverComesFromTheSnapshot; do grep -q "^--- PASS: $t" /tmp/ac16-3a.log || exit 1; done ) \
-&& grep -q '^--- PASS: TestANonOllamaModelIsStillRefusedUntilSelectionLands' /tmp/ac16-3b.log \
+&& ( for t in TestResolveChainOrder TestResidualTableStaysLocal TestRemovedRowsStillResolve TestEnrichmentCarriesFactsAndStampsNoFingerprint; do grep -q "^--- PASS: $t" /tmp/ac16-3a.log || exit 1; done ) \
+&& grep -q '^--- PASS: TestANonOllamaModelIsStillRefusedUntilSelectionLands' /tmp/ac16-3b.log && grep -q '^--- PASS: TestTierNeverComesFromTheSnapshot' /tmp/ac16-3b.log \
 && ( for t in TestEffortFollowsTheSnapshot TestAnalystAsksForTheOutputLimit; do grep -q "^--- PASS: $t" /tmp/ac16-3c.log || exit 1; done ) \
 && ! grep -q 'lowEffortReasoning' shards/engine/intent/analyzer.go \
 && ! awk '/^var builtinLimits = \[\]limitEntry\{/{p=1} p{print} /^\}/{if(p) exit}' shards/engine/providers/limits.go | grep -q '"glm-' && echo "AC3 MET"
@@ -86,11 +86,11 @@ export CGO_ENABLED=1 GOWORK=off PATH="$HOME/go/bin:$PATH"
 && ( for t in TestBundleDigestMatchesMeta TestBundleIsReproducible TestIndexAnswersTheMeasuredFacts TestSnapshotBoundary; do grep -q "^--- PASS: $t" /tmp/ac16-1.log || exit 1; done ) \
 && ( cd shards/engine && go test -count=1 -v -run 'TestBindIsProviderQualified|TestHostTableCoversEveryApilessVendor|TestLookupNeverPromotesCrossToBound|TestCrossMinimumBelowTheFloorIsUnknown' ./modelsdev/ >/tmp/ac16-2.log 2>&1 ) \
 && ( for t in TestBindIsProviderQualified TestHostTableCoversEveryApilessVendor TestLookupNeverPromotesCrossToBound TestCrossMinimumBelowTheFloorIsUnknown; do grep -q "^--- PASS: $t" /tmp/ac16-2.log || exit 1; done ) \
-&& ( cd shards/engine && go test -count=1 -v -run 'TestResolveChainOrder|TestResidualTableStaysLocal|TestRemovedRowsStillResolve|TestEnrichmentCarriesFactsAndStampsNoFingerprint|TestTierNeverComesFromTheSnapshot' ./providers/ >/tmp/ac16-3a.log 2>&1 ) \
-&& ( cd shards/engine && go test -count=1 -v -run 'TestANonOllamaModelIsStillRefusedUntilSelectionLands' ./modelrouting/ >/tmp/ac16-3b.log 2>&1 ) \
+&& ( cd shards/engine && go test -count=1 -v -run 'TestResolveChainOrder|TestResidualTableStaysLocal|TestRemovedRowsStillResolve|TestEnrichmentCarriesFactsAndStampsNoFingerprint' ./providers/ >/tmp/ac16-3a.log 2>&1 ) \
+&& ( cd shards/engine && go test -count=1 -v -run 'TestANonOllamaModelIsStillRefusedUntilSelectionLands|TestTierNeverComesFromTheSnapshot' ./modelrouting/ >/tmp/ac16-3b.log 2>&1 ) \
 && ( cd shards/engine && go test -count=1 -v -run 'TestEffortFollowsTheSnapshot|TestAnalystAsksForTheOutputLimit' ./intent/ >/tmp/ac16-3c.log 2>&1 ) \
-&& ( for t in TestResolveChainOrder TestResidualTableStaysLocal TestRemovedRowsStillResolve TestEnrichmentCarriesFactsAndStampsNoFingerprint TestTierNeverComesFromTheSnapshot; do grep -q "^--- PASS: $t" /tmp/ac16-3a.log || exit 1; done ) \
-&& grep -q '^--- PASS: TestANonOllamaModelIsStillRefusedUntilSelectionLands' /tmp/ac16-3b.log \
+&& ( for t in TestResolveChainOrder TestResidualTableStaysLocal TestRemovedRowsStillResolve TestEnrichmentCarriesFactsAndStampsNoFingerprint; do grep -q "^--- PASS: $t" /tmp/ac16-3a.log || exit 1; done ) \
+&& grep -q '^--- PASS: TestANonOllamaModelIsStillRefusedUntilSelectionLands' /tmp/ac16-3b.log && grep -q '^--- PASS: TestTierNeverComesFromTheSnapshot' /tmp/ac16-3b.log \
 && ( for t in TestEffortFollowsTheSnapshot TestAnalystAsksForTheOutputLimit; do grep -q "^--- PASS: $t" /tmp/ac16-3c.log || exit 1; done ) \
 && ! grep -q 'lowEffortReasoning' shards/engine/intent/analyzer.go \
 && ! awk '/^var builtinLimits = \[\]limitEntry\{/{p=1} p{print} /^\}/{if(p) exit}' shards/engine/providers/limits.go | grep -q '"glm-' \
@@ -131,6 +131,14 @@ verbatim; every one exited 1:
 - **AC5** — dies at its first clause: `AGENTS.md` does not mention
   `models.dev`; `shards/engine/intent/AGENTS.md` still says "32k" (1
   line); `shards/engine/modelsdev/AGENTS.md` is absent.
+
+Corrected during implementation (2026-12-07) and re-run against
+`main`: AC2's host-table test is `TestHostTableCoversEveryApilessVendor`
+(the code had it as `ApiLess` — renamed to the approved name); AC3's
+`TestTierNeverComesFromTheSnapshot` needs routing's types and lives in
+`modelrouting`, so it runs there — on `main` both corrected commands
+still exit 1 (0 PASS lines; 3 `lowEffortReasoning` references), on the
+branch both print MET.
 
 (The first-draft commands of 2026-12-07 were also run and failed: AC1 at
 the missing bundle, AC2 at the missing package, AC3/AC4 at missing PASS

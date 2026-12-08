@@ -64,7 +64,8 @@ code.
   per-provider lists (ids + windows) + refresh timestamps, restored from
   the store at startup and persisted through `OnSet` on every refresh.
 - Snapshot facts (`snapshot.go`): `Store.Metadata()` is the active
-  model-metadata snapshot (the binary's pin until a refresh fetched a
+  model-metadata snapshot — the public models.dev catalog as
+  `shards/engine/modelsdev` pins it (the binary's pin until a refresh fetched a
   newer one; `Store.Enrich()` is the hook the root installs on the
   catalog). Applied under the catalog's lock on every read path
   (`Snapshot`, `WithSnapshot`, `Lookup`, `ModelOrID`), it writes ONLY the

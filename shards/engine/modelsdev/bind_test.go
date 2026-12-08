@@ -61,7 +61,7 @@ func TestBindIsProviderQualified(t *testing.T) {
 // recorded as explicit-only — and nothing in either list is stale. A
 // re-pin that adds or removes such a vendor fails here until the lists
 // are brought in line.
-func TestHostTableCoversEveryApiLessVendor(t *testing.T) {
+func TestHostTableCoversEveryApilessVendor(t *testing.T) {
 	ix := mustBundled(t)
 	named := map[string]bool{}
 	for key, ids := range hostTable {

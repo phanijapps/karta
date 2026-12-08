@@ -124,14 +124,18 @@ done < <(for m in $(newtree_dirs); do (cd "$m" && go list -f '{{.Dir}}' ./... 2>
 # is explicit — a `race-exempt: <reason>` comment on the line above the
 # command — so the gate reads the reason, not the absence.
 for t in test:zh test:shards test:daemon test:agent-jk test:cli test:desktop; do
-  awk -v t="  $t:" '$0 == t {f=1; next} f && /^  [a-z]/ {exit} f' Taskfile.yml \
-  | awk '/go test/ && !/-race/ { print prev " || " $0 } { prev = $0 }' \
-  | while IFS= read -r line; do
-      case "$line" in
-        *"race-exempt:"*) ;;
-        *) note "rule 3.1: a go test command without -race in the $t task (no race-exempt reason): ${line##*|| }" ;;
-      esac
-    done
+  # Collected first, reported in THIS shell: a `while` on a pipeline runs
+  # in a subshell, where note's fail=1 never reached the verdict — the
+  # rule was fail-open until 16 planted a violation and saw "gates: OK".
+  unraced="$(awk -v t="  $t:" '$0 == t {f=1; next} f && /^  [a-z]/ {exit} f' Taskfile.yml \
+    | awk '/go test/ && !/-race/ { print prev " || " $0 } { prev = $0 }')"
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    case "$line" in
+      *"race-exempt:"*) ;;
+      *) note "rule 3.1: a go test command without -race in the $t task (no race-exempt reason): ${line##*|| }" ;;
+    esac
+  done <<< "$unraced"
 done
 
 # ─── rule 5.3  contract-first (codegen must MATCH the contract) ────────────
