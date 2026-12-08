@@ -1,8 +1,9 @@
 version: '3'
 
 # Karta's tasks — ONE tree since 10 (the donor is gone): zh/ (the harness),
-# shards/ (capabilities), daemon/ (the HTTP surface + the composition
-# recipe), agent-jk/ (the product: wards, UI, CLI, main). Prerequisites:
+# shards/ (capabilities), engines/ (the engines behind the AgentEngine seam,
+# 18), daemon/ (the HTTP surface + the composition recipe), agent-jk/ (the
+# product: wards, UI, CLI, main). Prerequisites:
 # Go 1.26+, Task (taskfile.dev), Node (contract tooling + the UI build),
 # golangci-lint — and `task setup:alaya` ONCE per machine (the vendored
 # LadybugDB driver under third_party/ is gitignored). Plain `go` commands
@@ -22,7 +23,7 @@ vars:
 
 tasks:
   build:
-    desc: Build every module of the one tree — zh, each shard, the daemon, the product, the window (standalone, GOWORK=off)
+    desc: Build every module of the one tree — zh, each shard, each engine, the daemon, the product, the window (standalone, GOWORK=off)
     cmds:
       - cd zh && GOWORK=off go build ./...
       - |
@@ -36,13 +37,14 @@ tasks:
     cmds:
       - task: test:zh
       - task: test:shards
+      - task: test:engines
       - task: test:daemon
       - task: test:agent-jk
       - task: test:cli
       - task: test:desktop
 
   lint:
-    desc: gofmt over the whole tree, then golangci-lint over every module (zero findings since 10 — lint:zh / lint:shards / lint:daemon / lint:agent-jk / lint:desktop)
+    desc: gofmt over the whole tree, then golangci-lint over every module (zero findings since 10 — lint:zh / lint:shards / lint:engines / lint:daemon / lint:agent-jk / lint:desktop)
     cmds:
       - test -z "$(gofmt -l zh shards engines daemon agent-jk desktop)" || { gofmt -l zh shards engines daemon agent-jk desktop; echo 'gofmt needed - run task fmt'; exit 1; }
       - task: lint:zh
@@ -53,14 +55,14 @@ tasks:
       - task: lint:desktop
 
   gates:
-    desc: Mechanical go-rules.md gates over the one tree (LOC budget, names, ctx, test floor, docs, unit boundaries 6.1–6.5, contract drift, retired names, unit boundaries 6.1–6.4 all enforced)
+    desc: Mechanical go-rules.md gates over the one tree (LOC budget, names, ctx, test floor, docs, unit boundaries 6.1–6.6, contract drift, retired names, all enforced)
     cmds:
       - scripts/gates.sh
 
   fmt:
     desc: Format the whole tree
     cmds:
-      - gofmt -w zh shards daemon agent-jk desktop
+      - gofmt -w zh shards engines daemon agent-jk desktop
 
   test:alaya:recall:
     desc: Golden recall evaluation with floors (nDCG@10, MRR@10) on the deterministic fake embedder — fast, offline, budget-safe; the vector floors are reported, not enforced (see test:alaya:recall:real)

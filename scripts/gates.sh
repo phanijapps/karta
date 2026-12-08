@@ -5,7 +5,7 @@
 # (10-retire-the-donor) the donor-only rows went with it (its LOC
 # grandfather list, its runtime-budget ledger, its rename seams) and the
 # rules that still apply were re-scoped to the ONE tree: zh, shards/,
-# daemon/, agent-jk/. Every rule here has its rationale in
+# engines/ (18), daemon/, agent-jk/. Every rule here has its rationale in
 # docs/development/go-rules.md; a rule without enforcement does not
 # belong there, and a gate that cannot measure FAILS (never an empty pass).
 #
@@ -183,12 +183,15 @@ fi
 # ─── rule 6.x  unit boundaries — ALL ENFORCED (10: the advisory block retired with the donor) ──
 #   6.1  zh/       imports nothing outside zh (stdlib only — each package's
 #                  purity_test is the first line; this is the second)
-#   6.2  shards/X/ imports zh and itself — never another shard, never the
-#                  product; ENFORCED_SHARDS lists them; fail-closed
-#   6.3  agent-jk/ composes zh + shards + daemon; nothing below imports it
-#   6.4  daemon/   composes zh + shards; nothing below imports it
-zh_out=$(cd zh && go list -deps -test ./... 2>&1) || { fail=1; echo "GATE FAIL: rule 6.1: go list over zh failed: $zh_out" >&2; zh_out=""; }
-# A foreign dependency is a zbot/ path outside zh, or any dotted first
+#   6.2  shards/X/ imports zh and itself — never another shard, never an
+#                  engine, never the product; ENFORCED_SHARDS lists them;
+#                  fail-closed
+#   6.3  agent-jk/ composes zh + shards + engines + daemon; nothing below imports it
+#   6.4  daemon/   composes zh + shards + engines; nothing below imports it
+#   6.5  desktop/  a client: itself + zbot/daemon/apiclient; nothing imports it
+#   6.6  engines/X/ imports zh + every shard + itself — never the daemon, a
+#                  product or another engine; only engines import Eino (5.1);
+#                  ENFORCED_ENGINES lists them; fail-closed
 # segment (third-party; stdlib packages have no dot — "fmt", "net/http").
 while read -r dep; do
   fail=1; echo "GATE FAIL: rule 6.1: zh/ reaches outside itself (another unit, or a third-party package — stdlib only by constitution): $dep" >&2
@@ -270,7 +273,7 @@ else
   below_st=0; below_out=$(cd "$REPO_ROOT" && GOWORK= go list -deps -test zbot/zh/... zbot/shard/... zbot/engine/... zbot/daemon/... 2>&1) || below_st=$? # guarded: under set -e an unguarded failing assignment would exit the script here (a plant showed it: 6.3 reported, 6.4/6.5 never ran)
   (( below_st == 0 )) || { fail=1; echo "GATE FAIL: rule 6.3: go list over zh + shards + daemon failed: $(printf '%s\n' "$below_out" | tail -2 | tr '\n' ' ')" >&2; }
   below=$(printf '%s\n' "$below_out" | grep '^zbot/agent-jk' | sort -u || true)
-  raw=$(grep -rln --include='*.go' '"zbot/agent-jk' "$REPO_ROOT/zh" "$REPO_ROOT/shards" "$REPO_ROOT/daemon" 2>/dev/null | sort -u || true)
+  raw=$(grep -rln --include='*.go' '"zbot/agent-jk' "$REPO_ROOT/zh" "$REPO_ROOT/shards" "$REPO_ROOT/engines" "$REPO_ROOT/daemon" 2>/dev/null | sort -u || true)
   [[ -z "$below$raw" ]] || { fail=1; echo "GATE FAIL: rule 6.3: something below the product imports it (a product composes; it is never composed):" >&2; printf '%s\n%s\n' "$below" "$raw" | sed "s|$REPO_ROOT/||; s/^/    /" >&2; }
   product_deps=$(cd "$agentjk_dir" && go list -deps -test ./... 2>&1) \
     || { fail=1; echo "GATE FAIL: rule 6.3: agent-jk: go list failed: $product_deps" >&2; product_deps=""; }
@@ -291,9 +294,9 @@ if [[ ! -d "$desktop_dir" || ! -f "$desktop_dir/go.mod" ]]; then
   fail=1; echo "GATE FAIL: rule 6.5: desktop/ does not exist — the window unit is missing" >&2
 else
   below_st=0; below_out=$(cd "$REPO_ROOT" && GOWORK= go list -deps -test zbot/zh/... zbot/shard/... zbot/engine/... zbot/daemon/... zbot/agent-jk/... 2>&1) || below_st=$? # guarded: under set -e an unguarded failing assignment would exit the script here (a plant showed it: 6.3 reported, 6.4/6.5 never ran)
-  (( below_st == 0 )) || { fail=1; echo "GATE FAIL: rule 6.5: go list over zh + shards + daemon + agent-jk failed: $(printf '%s\n' "$below_out" | tail -2 | tr '\n' ' ')" >&2; }
+  (( below_st == 0 )) || { fail=1; echo "GATE FAIL: rule 6.5: go list over zh + shards + engines + daemon + agent-jk failed: $(printf '%s\n' "$below_out" | tail -2 | tr '\n' ' ')" >&2; }
   below=$(printf '%s\n' "$below_out" | grep '^zbot/desktop' | sort -u || true)
-  raw=$(grep -rln --include='*.go' '"zbot/desktop' "$REPO_ROOT/zh" "$REPO_ROOT/shards" "$REPO_ROOT/daemon" "$REPO_ROOT/agent-jk" 2>/dev/null | sort -u || true)
+  raw=$(grep -rln --include='*.go' '"zbot/desktop' "$REPO_ROOT/zh" "$REPO_ROOT/shards" "$REPO_ROOT/engines" "$REPO_ROOT/daemon" "$REPO_ROOT/agent-jk" 2>/dev/null | sort -u || true)
   [[ -z "$below$raw" ]] || { fail=1; echo "GATE FAIL: rule 6.5: something imports the window (a client is never composed): $below $raw" >&2; }
   desktop_deps=$(cd "$desktop_dir" && CGO_ENABLED=1 go list -deps -test -tags "$DESKTOP_TAGS,webkit" ./... 2>&1) \
     || { fail=1; echo "GATE FAIL: rule 6.5: desktop: go list failed (are the webkit headers for -tags $DESKTOP_TAGS installed?): $(printf '%s\n' "$desktop_deps" | tail -2 | tr '\n' ' ')" >&2; desktop_deps=""; }

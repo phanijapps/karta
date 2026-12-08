@@ -151,15 +151,17 @@ reference implementation the engine's tests run against is
 `shards/engine/wardtest`, faithful where it matters (it refuses what the
 product refuses).
 
-**Four kinds of unit, five rules** — the whole point of the layout.
+**Five kinds of unit, six rules** — the whole point of the layout. An engine
+is not a capability (18): it has its own kind.
 
 | Unit | May import | Enforced by |
 |---|---|---|
 | `zh/` | stdlib only, within `zh` | `purity_test.go` in EVERY zh package (incl. an explicit guard for intra-zh imports); zero third-party `require` in `zh/go.mod`; gates rule 6.1 |
-| `shards/<name>` | `zbot/zh`, itself, third-party | `boundary_test.go` per shard (GOWORK=off, full -test closure); gates rule 6.2 — **enforced** for shards in `ENFORCED_SHARDS` |
-| `daemon/` | zh + shards + third-party (server + apigen, chat, scheduler, skillhub, mcpimport, mcpprobe, uiprefs, warddelete, apiclient, apiconformance, boot, cmd/zbotd); nothing imports it but a product's main | gates rule 6.4 (nothing below reaches `zbot/daemon`; the daemon's closure names only zh, shards and itself) |
-| `agent-jk/` | zh + shards + daemon; nothing imports it | gates rule 6.3 — **enforced** both ways: no package in zh/shards/daemon reaches `zbot/agent-jk`; the product's closure names only zh, shards, daemon and itself |
-| `desktop/` | zbot/daemon/apiclient + third-party (Wails); nothing imports it | gates rule 6.5 — **enforced** both ways: its closure names only itself and the generated client, and no package in zh/shards/daemon/agent-jk reaches `zbot/desktop` |
+| `shards/<name>` | `zbot/zh`, itself, third-party — never an engine (`zbot/engine/…`) | `boundary_test.go` per shard (GOWORK=off, full -test closure); gates rule 6.2 — **enforced** for shards in `ENFORCED_SHARDS` |
+| `engines/<name>` | `zbot/zh`, every shard (`zbot/shard/*`), itself, third-party — the agent framework (Eino) is an engine's alone; never the daemon, a product, or another engine | `boundary_test.go` per engine (GOWORK=off, full -test closure); gates rule 6.6 — **enforced** for engines in `ENFORCED_ENGINES`; rule 5.1 admits Eino only under `engines/` |
+| `daemon/` | zh + shards + engines + third-party (server + apigen, chat, scheduler, skillhub, mcpimport, mcpprobe, uiprefs, warddelete, apiclient, apiconformance, boot, cmd/zbotd); nothing imports it but a product's main | gates rule 6.4 (nothing below reaches `zbot/daemon`; the daemon's closure names only zh, shards, engines and itself) |
+| `agent-jk/` | zh + shards + engines + daemon; nothing imports it | gates rule 6.3 — **enforced** both ways: no package in zh/shards/daemon reaches `zbot/agent-jk`; the product's closure names only zh, shards, engines, daemon and itself |
+| `desktop/` | zbot/daemon/apiclient + third-party (Wails); nothing imports it | gates rule 6.5 — **enforced** both ways: its closure names only itself and the generated client, and no package in zh/shards/engines/daemon/agent-jk reaches `zbot/desktop` |
 
 **How code enters the new tree — copied by reference, never by weight.**
 A declaration is copied from the donor only when a unit's code names it
@@ -196,9 +198,14 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     exactly four packages (`compose domain eventbus progress`); a fifth
     needs a constitution decision, not a `git mv`.
   - `task test:shards` — every shard module, standalone (`CGO_ENABLED=1
-    GOWORK=off`; the engine's Eino JSON library is cgo), `-race`. Each
-    shard's `boundary_test.go` walks the full `-test` closure; a module that
-    cannot resolve its own imports is a failure, never an empty pass.
+    GOWORK=off`; cgo: SQLite), `-race`. Each shard's `boundary_test.go`
+    walks the full `-test` closure; a module that cannot resolve its own
+    imports is a failure, never an empty pass.
+  - `task test:engines` — every engine under `engines/` (18; today
+    `eino`), standalone (`CGO_ENABLED=1 GOWORK=off`; cgo: the Eino JSON
+    library), `-race`: the engine's suite (the moved adapter's 410 tests and
+    its piece) and its own `boundary_test.go` — closure `zbot/zh`,
+    `zbot/shard/*` and itself.
   - `task test:daemon` — the daemon, standalone (`CGO_ENABLED=1 GOWORK=off`),
     `-race`: the daemon's own tests (server, chat, scheduler, skill hub, the
     probe, ward deletion) with the reference ward host; the root's own
@@ -228,7 +235,7 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     exists; never uses the operator's screen. The window itself is the
     operator's check: `task build:desktop && ./desktop/bin/karta`.
   - `task lint` — gofmt over the tree, then `golangci-lint` with the repo's
-    config over every module (`lint:zh` / `lint:shards` / `lint:daemon` /
+    config over every module (`lint:zh` / `lint:shards` / `lint:engines` / `lint:daemon` /
     `lint:agent-jk` / `lint:desktop` — the last with the production and
     parity tags, so the GUI file and the WebKitGTK probe are checked): zero
     findings since 10 (the 93-finding exported-comment
@@ -244,10 +251,14 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     `ENFORCED_SHARDS` (default: `tools memory engine`): the gate runs `go vet`
     standalone (a shard that cannot resolve its own imports fails) and
     walks the `go list -deps -test` closure (a resolving cross-shard import
-    fails by name). Both lines are plant-falsified.
+    fails by name). Both lines are plant-falsified. Rule 6.6 is **enforced**
+    for every engine in `ENFORCED_ENGINES` (default: `eino`) the same two
+    ways, its closure allowed `zbot/zh`, `zbot/shard/*` and itself; and rule
+    5.1 admits an Eino import only under `engines/` — each plant-falsified
+    (18).
   - `task hygiene` — the ratchet (go-rules rule 7): deadcode, over-budget
     files, nolint, markers, panics, `any` fields, lint — EVERY row measures
-    the whole tree (`zh/`, `shards/`, `daemon/`, `agent-jk/`, `desktop/`);
+    the whole tree (`zh/`, `shards/`, `engines/`, `daemon/`, `agent-jk/`, `desktop/`);
     numbers may only go down. A measurement that cannot run (a missing
     module, a missing linter, a tool that did not run) FAILS the gate
     rather than counting zero. `deadcode` is measured from the WORKSPACE
@@ -257,7 +268,7 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     floor line still appears. **Harness entry points** — the dispatch-only
     `.Def` methods deadcode cannot see — are allowlisted BY NAME in
     `scripts/hygiene-gates.sh` (one today, `readFileTool.Def`, recorded in
-    `shards/engine/AGENTS.md`); a name nothing calls and no root will call
+    `engines/eino/AGENTS.md`); a name nothing calls and no root will call
     is deleted, not allowlisted.
 - **The engineering rules these enforce live in [`docs/development/go-rules.md`](docs/development/go-rules.md) — every rule states its rationale and enforcement; a rule without enforcement does not belong there.
 

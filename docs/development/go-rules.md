@@ -239,21 +239,24 @@ reviewer-only rules than that is aspiration).
    pnpm store's mercy). The repo needs no tracked symlinks. **[gate]**
    (`scripts/gates.sh` rule 5.8 fails on any index entry of mode 120000.)
 
-6. Unit boundaries (the zh + shards + agent-jk taxonomy —
+6. Unit boundaries (the zh + shards + engines + daemon + agent-jk taxonomy —
    `docs/architecture/goal-repository-layout.md`). `zh/` imports nothing
-   outside itself; a shard imports `zh/` and itself, never another shard
-   or `agent-jk/`; nothing imports `agent-jk/`. The composition root
+   outside itself; a shard imports `zh/` and itself, never another shard,
+   never an engine (`zbot/engine/…`), never `agent-jk/`; nothing imports
+   `agent-jk/`; an engine is not a capability (18) and lives under
+   `engines/`, each its own module. The composition root
    (the composition roots — `agent-jk/main.go` and `daemon/cmd/zbotd`, both
    over `daemon/boot`) is the one place that names shards and the daemon. **[gate]**
    (`scripts/gates.sh` rule 6 walks each unit's `go list -deps`
    closure, so a reach through an intermediary counts. **6.4** (06): the
-   daemon (`daemon/`) is a composer — it imports `zh/` and `shards/` and
-   third-party libraries, and nothing below it may reach `zbot/daemon`;
-   it is neither zh (chi/oapi-codegen are third-party) nor a shard (it
-   names the kernel and the engine concretely). **6.3** (08): the product
-   (`agent-jk/`) composes zh, shards and the daemon; nothing below it may
-   reach `zbot/agent-jk` (go list closure AND the raw import literal),
-   and its own closure names only those four — enforced, plant-falsified
+   daemon (`daemon/`) is a composer — it imports `zh/`, `shards/`,
+   `engines/` and third-party libraries, and nothing below it may reach
+   `zbot/daemon`; it is neither zh (chi/oapi-codegen are third-party) nor
+   a shard (it names the kernel, the shards and — alone outside
+   `engines/` — an engine's concrete type, asserted once per recipe). **6.3** (08): the product
+   (`agent-jk/`) composes zh, shards, engines and the daemon; nothing
+   below it may reach `zbot/agent-jk` (go list closure AND the raw import
+   literal), and its own closure names only those five — enforced, plant-falsified
    both ways. **6.5** (11): the window
    (`desktop/`) is a client, never a composer — it launches the product
    binary and talks to the daemon only through the generated client: its
@@ -261,20 +264,31 @@ reviewer-only rules than that is aspiration).
    reaches `zbot/desktop`; measured under the production tag (its `main.go`
    is `!nogui` and imports Wails), enforced both ways, plant-falsified.
    `task build:desktop` builds it beside the product; `task test:desktop`
-   proves the process manager against a fake product and the real one. For the REBUILT tree
+   proves the process manager against a fake product and the real one.
+   **6.6** (18): an engine (`engines/<name>`, each its own module) is a
+   chess engine behind one protocol — `zh/domain.AgentEngine`: it imports
+   `zh/`, every shard and itself, never the daemon, a product or another
+   engine, and only engines import Eino (5.1); no shard imports an engine
+   (6.2 refuses it by name). The composition root mounts an engine on the
+   plate's `domain.AgentEngine` slot and is the one code outside `engines/`
+   that asserts the concrete type. Enforced per engine in `ENFORCED_ENGINES`
+   (`eino`) by the same two lines as a shard, its closure allowed `zh`,
+   `zbot/shard/*` and itself — plant-falsified, as is 5.1's path.
+   For the REBUILT tree
    the rule is **enforced, not advisory**, per shard in `ENFORCED_SHARDS`
    (`tools memory engine`): two lines — `GOWORK=off go vet` (a shard that
    cannot resolve its own imports fails) and a captured `go list -deps
    -test` that names any `zbot/` path outside `zh` and the shard (so a
    cross-shard import that resolves still fails, by name). Both lines are
-   plant-falsified; since 10 every shard is ENFORCED.)
+   plant-falsified; since 10 every shard is ENFORCED, and since 18 every
+   engine.)
    *Why:* the 24-package flat namespace had three kinds of package and no
    rule between them; a piece imported compose from one root and its
    capability from another. The rule is what makes "shard" mean something
    a compiler can check.
 
 7. Hygiene is a ratchet. EVERY row measures the whole tree (`zh/`,
-   `shards/`, `daemon/`, `agent-jk/`, `desktop/`) and fails closed — a module it
+   `shards/`, `engines/`, `daemon/`, `agent-jk/`, `desktop/`) and fails closed — a module it
    cannot find, a tool that did not run, a measurement it cannot take is
    a FAIL, never a zero (10's review found the deadcode row fail-open and
    the lint "debt" was golangci's per-linter cap). These numbers may not
@@ -315,5 +329,5 @@ Where current behavior is buggy but its fix is out of scope (F-15, F-23, F-24,
 F-30), the rule is a **characterization test that pins the bug** plus a ledger
 entry in the owning follow-up — never a silent comment. When the follow-up
 lands, the test flips to assert the fixed semantics. Current pinned-bug tests:
-`chat/emit_test.go`, `engine/eino/adapter_test.go` (detach + overlap),
+`chat/emit_test.go`, `engines/eino/adapter_test.go` (detach + overlap),
 `recalleval` vector-insensitivity.

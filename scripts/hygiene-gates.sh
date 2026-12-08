@@ -2,8 +2,8 @@
 # scripts/hygiene-gates.sh — rule 7: bloat, dead code and tech debt.
 #
 # A structure rots from the inside. This gate measures the ONE tree — the
-# seven modules (zh, shards/tools, shards/memory, shards/engine, daemon,
-# agent-jk, desktop) — and fails if any number GROWS above its recorded baseline.
+# eight modules (zh, shards/tools, shards/memory, shards/engine, engines/eino,
+# daemon, agent-jk, desktop) — and fails if any number GROWS above its recorded baseline.
 # There are no absolute targets: a baseline only moves down, so the tree
 # can never get worse than the day the gate landed. To lower one, fix the
 # debt, then edit the number here in the same commit — the diff is the
@@ -25,7 +25,7 @@ cd "$REPO_ROOT"
 
 # ─── the modules — asserted before anything is measured ───────────────────
 DESKTOP_TAGS="${DESKTOP_TAGS:-gtk3}" # mirrors Taskfile.yml: the window's Linux backend tag; its GUI file is linted only under it
-MODULES=(zh shards/tools shards/memory shards/engine daemon agent-jk desktop)
+MODULES=(zh shards/tools shards/memory shards/engine engines/eino daemon agent-jk desktop)
 for m in "${MODULES[@]}"; do
   if [[ ! -d "$REPO_ROOT/$m" || ! -f "$REPO_ROOT/$m/go.mod" ]]; then
     echo "GATE FAIL: module $m is missing or has no go.mod — every row measures it; refusing to measure fewer" >&2
@@ -83,9 +83,9 @@ gofiles() { find "${MODULES[@]}" -name '*.go' ! -path '*/third_party/*' ! -path 
 # allowlisted line MUST appear in the output.
 newtree_allow='engines/eino/contextbudget\.go:[0-9]+:[0-9]+: unreachable (func|method): readFileTool\.Def$'
 deadcode_err="$(mktemp)"
-# Run 1: the tree with tests as roots (zh, shards, daemon, the product) —
+# Run 1: the tree with tests as roots (zh, shards, engines, daemon, the product) —
 # the positive control lives here: the allowlisted floor line MUST appear.
-if ! tree_out="$(CGO_ENABLED=1 GOWORK= go run golang.org/x/tools/cmd/deadcode@latest -test zbot/zh/... zbot/shard/... zbot/daemon/... zbot/agent-jk/... 2>"$deadcode_err")"; then
+if ! tree_out="$(CGO_ENABLED=1 GOWORK= go run golang.org/x/tools/cmd/deadcode@latest -test zbot/zh/... zbot/shard/... zbot/engine/... zbot/daemon/... zbot/agent-jk/... 2>"$deadcode_err")"; then
   note_fail "deadcode did not run over the tree — the dead-code row cannot measure: $(head -c 400 "$deadcode_err")"
   tree_out=''
 fi
@@ -100,7 +100,7 @@ if ! desktop_out="$(cd "$REPO_ROOT/desktop" && CGO_ENABLED=1 GOWORK=off go run g
   desktop_out=''
 fi
 deadcode_out="$(printf '%s\n%s\n' "$tree_out" "$desktop_out")"
-dead_all="$(printf '%s\n' "$deadcode_out" | grep -E '^(\./)?([^ ]*/)?(zh|shards|daemon|agent-jk|desktop)/[^ ]*\.go:[0-9]+:[0-9]+: unreachable (func|method)' || true)"
+dead_all="$(printf '%s\n' "$deadcode_out" | grep -E '^(\./)?([^ ]*/)?(zh|shards|engines|daemon|agent-jk|desktop)/[^ ]*\.go:[0-9]+:[0-9]+: unreachable (func|method)' || true)"
 if ! printf '%s\n' "$tree_out" | grep -qE "$newtree_allow"; then
   note_fail "deadcode ran but did not report the allowlisted floor (readFileTool.Def) — the tool's output changed or it measured nothing"
 fi
