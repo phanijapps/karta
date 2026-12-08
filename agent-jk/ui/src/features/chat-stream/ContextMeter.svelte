@@ -8,6 +8,7 @@
   // the fill, an indeterminate segment moved with translate in track
   // units (cqi), slowed — never disabled — under reduced motion.
   import { contextFraction, fmtTokensShort, type ContextUsage } from './context-meter';
+  import { untrack } from 'svelte';
 
   let { usage, label, live = false }: { usage?: ContextUsage; label: string; live?: boolean } = $props();
 
@@ -31,10 +32,14 @@
     if (u && frac !== undefined && u.budget) return `${label}: context ${fmtTokensShort(u.context)} of ${fmtTokensShort(u.budget)} tokens`;
     return live ? `${label}: thinking` : '';
   });
-  // Reclaim is the moment worth seeing: a brief pulse on the bar.
+  // Reclaim is the moment worth seeing: a brief pulse on the bar. The
+  // increment reads UNTRACKED: `pulse++` read the state inside the
+  // effect that writes it, so a reclaim in progress re-ran the effect until
+  // Svelte stopped it (effect_update_depth_exceeded — 17, the page-error
+  // guard).
   let pulse = $state(0);
   $effect(() => {
-    if (usage?.beforeReclaim !== undefined) pulse++;
+    if (usage?.beforeReclaim !== undefined) pulse = untrack(() => pulse) + 1;
   });
 </script>
 

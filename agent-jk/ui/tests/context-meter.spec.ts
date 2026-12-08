@@ -7,10 +7,11 @@
 import { test, expect, type Page } from './helpers' // the hermetic preferences daemon: a spec that skips the helpers reaches the LIVE daemon through the dev proxy;
 import { deriveContextUsage, type ContextUsage } from '../src/features/chat-stream/context-meter';
 
+// Mounted on the fixture harness (the app's styles, no app) — never on the
+// live app with its DOM wiped (17).
 async function mountMeter(page: Page) {
-  await page.goto('/');
+  await page.goto('/tests/fixtures/harness.html');
   await page.evaluate(async (path) => {
-    document.body.innerHTML = '';
     const host = document.createElement('div');
     host.id = 'meter-host';
     host.style.cssText = 'padding:24px;max-width:560px;background:var(--ds-color-background);color:var(--ds-color-text);font:14px system-ui';

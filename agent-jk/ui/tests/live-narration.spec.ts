@@ -4,10 +4,11 @@
 // reduced motion. Screenshots are evidence.
 import { test, expect, type Page } from './helpers' // the hermetic preferences daemon: a spec that skips the helpers reaches the LIVE daemon through the dev proxy;
 
+// Mounted on the fixture harness (the app's styles, no app) — never on the
+// live app with its DOM wiped (17).
 async function mountRail(page: Page) {
-  await page.goto('/');
+  await page.goto('/tests/fixtures/harness.html');
   await page.evaluate(async (path) => {
-    document.body.innerHTML = '';
     const host = document.createElement('div'); host.id = 'rail-host';
     host.style.cssText = 'padding:20px 24px;width:520px;background:var(--ds-color-background);color:var(--ds-color-text);font:14px/1.4 system-ui';
     document.body.appendChild(host);
