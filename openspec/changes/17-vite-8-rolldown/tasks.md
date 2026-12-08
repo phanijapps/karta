@@ -23,7 +23,7 @@ change.
 ## 3. Proof and record
 
 - [x] 3.1 **2026-12-07:** the product rebuilt with the Vite 8 bundle embedded (`-tags embedui`); `task test:desktop` → TestRealProduct, TestWindowParity and TestWindowModelMetadata all PASS in WebKitGTK on the Oxc-minified, Lightning-CSS bundle; no page errors in either parity run. Sizes and times are in 1.2 and 1.4 (475.75 kB JS / 115.29 kB CSS; builds 5.55–6.16 s; median 5.64–5.94 s).The production bundle in the window's engine: `task test:desktop` — both WebKitGTK parity tests on the Vite 8 bundle (Oxc-minified JS, Lightning CSS); the build's three times and sizes from 1.4 recorded beside the spike's in this file.
-- [ ] 3.2 The record: specs (`ui-toolchain` ADDED, `dev-workspace` MODIFIED) validated; `agent-jk/ui/AGENTS.md` says the toolchain, the guard and the budgets and how to run the budget task; the proposals README row; Bun's numbers stay in design.md.
+- [x] 3.2 **2026-12-07:** `ui-toolchain` ADDED and `dev-workspace` MODIFIED (two requirements carried whole) in this change; `agent-jk/ui/AGENTS.md` names the toolchain, the page-error guard (and what it does not count) and the budgets with the task to run; the README row says in implementation; Bun's numbers stay in design.md D9.The record: specs (`ui-toolchain` ADDED, `dev-workspace` MODIFIED) validated; `agent-jk/ui/AGENTS.md` says the toolchain, the guard and the budgets and how to run the budget task; the proposals README row; Bun's numbers stay in design.md.
 - [ ] 3.3 Each AC verified to FAIL first, then MET (dates recorded); `zbot-reviewer` read-only round, every P0/P1 fixed and re-run; `task verify` green; the one-shot prints `ALL ACS MET`.
 
 ## Workflow follow-up

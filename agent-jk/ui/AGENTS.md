@@ -116,6 +116,26 @@ the generated `ModelCatalog`, status included.
   plain TS under Node's type stripping: erasable syntax only, no parameter
   properties/enums) and then Playwright (`playwright.config.ts` ignores
   `tests/unit/`).
+- **The page-error guard** (17): the shared fixture (`tests/helpers.ts`)
+  records every uncaught exception every page of a test raises and
+  `afterEach` fails the test naming the first — whatever its own
+  assertions said. A passing suite means zero unhandled page errors. It
+  is the suite's own check, not the dev server's: Vite 8 forwards browser
+  errors to its terminal (Vite 6 did not), and that log line still shows
+  the browser's `ResizeObserver loop completed with undelivered
+  notifications` notice — a notice with no Error object, not an exception,
+  which the guard rightly does not count. Console errors are not counted
+  either. Every spec imports `test` from `./helpers` — a spec that
+  imports it from `@playwright/test` skips this guard AND the hermetic
+  preferences daemon below.
+- **Budgets** (17): `task check:frontend` checks the built bundle's size
+  after the build (JS ≤ 480 kB, CSS ≤ 116 kB — `scripts/ui-budget.sh
+  sizes`), so `task verify` enforces it; `task budget:frontend` builds
+  three times and fails when the median wall time exceeds 7.0 s on a
+  quiet machine (`scripts/ui-budget.sh time`) — wall-clock is NOT a verify
+  gate (the same suite took 3.0 and 4.3 minutes on one commit by load).
+  Each threshold in the script carries its date and measurements; lower
+  one only with a dated reason. The `B_UI_*` variables exist for plants.
 - `tests/_live/workspace-shots.mjs` screenshots the shell (rail, resized
   layout, drawers) against the dev server with route mocks — the
   workspace-panels evidence; no run is started.
