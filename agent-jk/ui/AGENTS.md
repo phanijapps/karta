@@ -9,7 +9,10 @@
 
 Scope rules for all work in `agent-jk/ui/` (the SPA, served by the product binary and in browsers;
 embedded in the Wails v3 shell), on top of the root constitution. Target
-stack: Svelte 5 + TypeScript + Vite + Tailwind, zero SSR.
+stack: Svelte 5 + TypeScript + Vite 8 + Tailwind, zero SSR. Vite 8 builds
+on its Rust pipeline — Rolldown (bundling), Oxc (transforms, minification),
+Lightning CSS (styles); esbuild and Rollup are not in the tree
+(`tests/unit/toolchain.test.ts` keeps it that way).
 
 ## Svelte 5 Runes Only
 

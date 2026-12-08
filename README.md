@@ -23,7 +23,8 @@ is [`AGENTS.md`](AGENTS.md); the ratified layout is
 ## Run it
 
 Prerequisites: Go 1.26+, [Task](https://taskfile.dev/installation/),
-golangci-lint v2, Node.js 22.12+ and pnpm 9.15.9 for the UI — and, on
+golangci-lint v2, Node.js 22.12+ and pnpm 9.15.9 for the UI (Vite 8 —
+Rolldown — builds it), and, on
 Linux, the window's webkit stack (`libgtk-3-dev`, `libwebkit2gtk-4.1-dev` —
 `task verify` lints and builds the GUI code with `-tags gtk3`) and a C
 compiler; `Xvfb` if you want `task verify` to also drive the window's real
