@@ -39,7 +39,7 @@ func TestEinohandContractSuite(t *testing.T) {
 		},
 		ResumeImplemented: false,
 		FailureEventPredicate: func(ev domain.TimelineEvent) bool {
-			return ev.Kind == domain.EventAgentStep && strings.HasPrefix(ev.Text, "engine: model error: ")
+			return ev.Kind == domain.EventAgentStep && strings.HasPrefix(ev.Text, "engine: model ")
 		},
 		CompletionEventPredicate: func(ev domain.TimelineEvent) bool {
 			return ev.Kind == domain.EventSession && ev.Text == "run completed"

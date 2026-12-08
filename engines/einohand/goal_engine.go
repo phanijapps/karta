@@ -132,9 +132,13 @@ func (e *Engine) register(sessionID string, run *liveRun) {
 	e.mu.Unlock()
 }
 
-func (e *Engine) release(sessionID string) {
+// release unregisters the run — only if the slot still points at THIS run
+// (a newer run on the same session must not be clobbered).
+func (e *Engine) release(sessionID string, run *liveRun) {
 	e.mu.Lock()
-	delete(e.runs, sessionID)
+	if e.runs[sessionID] == run {
+		delete(e.runs, sessionID)
+	}
 	e.mu.Unlock()
 }
 
@@ -143,7 +147,8 @@ type resolvedRequest struct {
 	sessionID, goal, system, provider, modelID, agent string
 	allow                                             []string
 	localOnly                                         bool
-	maxSteps                                          int
+	maxSteps, maxCalls                                int
+	deadline                                          time.Time
 	goalTimeout, modelTimeout                         time.Duration
 }
 
@@ -168,6 +173,8 @@ func (e *Engine) resolve(req domain.GoalRequest) (resolvedRequest, error) {
 	r.localOnly = req.LocalOnly
 	r.goalTimeout = time.Duration(req.Budget.GoalTimeoutMS) * time.Millisecond
 	r.modelTimeout = time.Duration(req.Budget.ModelTimeoutMS) * time.Millisecond
+	r.maxCalls = req.Budget.MaxModelCalls
+	r.deadline = req.Deadline
 	if req.Model == "" && e.deps.Snapshot != nil && req.Agent != "" {
 		if spec, ok := e.deps.Snapshot().Agents[req.Agent]; ok && spec.Model != "" && !req.FreezeAgentModel {
 			req.Model = spec.Model
@@ -233,9 +240,17 @@ func (e *Engine) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan do
 	if err != nil {
 		return nil, fmt.Errorf("einohand: bind the bash tool: %w", err)
 	}
-	runCtx, cancel := context.WithCancel(ctx)
-	if r.goalTimeout > 0 {
-		runCtx, cancel = context.WithTimeout(ctx, r.goalTimeout)
+	// The run outlives the caller's request (the first engine's F-23
+	// detach: the daemon's handler returns at once); Cancel is the seam.
+	// One cancel function, whichever bound applies: the request's deadline,
+	// else the goal timeout, else none.
+	base := context.WithoutCancel(ctx)
+	runCtx, cancel := context.WithCancel(base)
+	switch {
+	case !r.deadline.IsZero():
+		runCtx, cancel = context.WithDeadline(base, r.deadline)
+	case r.goalTimeout > 0:
+		runCtx, cancel = context.WithTimeout(base, r.goalTimeout)
 	}
 	events := make(chan domain.TimelineEvent, 64)
 	run := &liveRun{cancel: cancel, steers: newSteerQueue(), agent: r.agent, execID: execID, sessionID: r.sessionID, losses: &lossLog{}}

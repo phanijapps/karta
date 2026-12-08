@@ -66,10 +66,10 @@ func TestEinohandInnerPolicy(t *testing.T) {
 		ch, _ := h.run(context.Background(), "list")
 		var help, refused string
 		for ev := range ch {
-			if ev.Kind == domain.EventToolCall && ev.ToolCall != nil && ev.ToolCall.Tool == "karta_help" {
+			if ev.Kind == domain.EventToolCall && ev.ToolCall != nil && strings.HasPrefix(ev.ToolCall.Output, "Karta capabilities") {
 				help = ev.ToolCall.Output
 			}
-			if ev.Kind == domain.EventToolCall && ev.ToolCall != nil && ev.ToolCall.Tool == ToolName {
+			if ev.Kind == domain.EventToolCall && ev.ToolCall != nil && strings.Contains(ev.ToolCall.Output, "["+CodeNotOffered+"]") {
 				refused = ev.ToolCall.Output
 			}
 		}

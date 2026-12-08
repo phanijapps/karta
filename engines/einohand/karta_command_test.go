@@ -73,7 +73,7 @@ func TestEinohandCommandRouting(t *testing.T) {
 				byCall[r.ToolCallID] = r.Content
 			}
 		}
-		for id, code := range map[string]string{"a": CodeInvalidInput, "b": CodeWardRequired, "c": CodeInvalidInput, "d": CodeNotOffered} {
+		for id, code := range map[string]string{"a": CodeInvalidInput, "b": CodeWardRequired, "c": CodeInvalidInput, "d": CodeInvalidInput} {
 			if !strings.Contains(byCall[id], "["+code+"]") {
 				t.Errorf("call %s: the model reads %q, want a %s refusal", id, byCall[id], code)
 			}

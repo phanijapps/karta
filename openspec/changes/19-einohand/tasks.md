@@ -29,7 +29,7 @@ plant-falsified (make it fail by breaking the rule it guards, restore — one
 
 ## 2. The command and the seam
 
-- [x] 19.3 **2026-12-07:** `karta_command.go`; `TestEinohandCommandRouting` — the token rule (9 mediated, 16 shell), the strict parse (6 good, 8 refused), per call id through the engine. Five parser defects the first run of the test found: two-word verbs, JSON captured verbatim, option-like verbs, arity at parse time. Planted: both control-character checks removed → call a reads not_available (`2ce3410`).`karta_command.go`: the exact-token rule, one strict parse (fixed
+- [x] 19.3 **2026-12-07:** `karta_command.go`; `TestEinohandCommandRouting` — the token rule (9 mediated, 16 shell), the strict parse (6 good, 8 refused), per call id through the engine. Five parser defects the first run of the test found: two-word verbs, JSON captured verbatim, option-like verbs, arity at parse time. Planted: both control-character checks removed → call a then reads not_available instead of invalid_input (`2ce3410`).`karta_command.go`: the exact-token rule, one strict parse (fixed
   words, quoted atoms, `--json` objects, `--` task text, the 16 KiB command
   cap, the 48 KiB result cap), the verb registry and `help`. Measures:
   `TestEinohandCommandRouting` — mediated, invalid-after-`karta` refuses and

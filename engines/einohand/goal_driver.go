@@ -26,32 +26,47 @@ type driveInput struct {
 	tools    []domain.Tool
 }
 
+// historyTail bounds the earlier rows sent with the goal (the request guard
+// bounds the whole request).
+const historyTail = 400
+
 // drive is the loop (design D2): steering → request → model → rows → the
-// one tool's calls on the seam → repeat; bounded by steps and cancellation.
-// It owns the channel's close and the execution row's finish.
+// one tool's calls on the seam → repeat; bounded by steps, model calls and
+// cancellation. The exit sequence is the contract: the run becomes
+// unreachable (IsLive, Steer), undelivered steering is recorded, a lost
+// durable write fails the run, the session-end hook's decisions precede the
+// terminal frame, the execution row closes, the terminal frame is LAST,
+// the channel closes once.
 func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 	rc := in.scope
-	defer e.release(rc.sessionID)
-	status, errText := "failed", ""
-	totals := &schemaUsage{}
-	// A run's terminal events are sent even when the run was cancelled: the
-	// caller of RunGoal reads "run cancelled" from the channel, not only
-	// from the bus (bounded, so a gone consumer cannot block the exit).
-	termCtx, stopTerm := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+	termCtx, stopTerm := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second) // ctx-ok: einohand-exit — the terminal frames must outlive the run's ctx
 	defer stopTerm()
+	status, errText, terminal := "failed", "", ""
+	calls := 0
+	totals := &schemaUsage{}
 	defer func() {
+		run.steers.close()
+		e.release(rc.sessionID, run)
+		quiet := rc
+		quiet.events = nil
+		for _, en := range run.steers.drain() {
+			e.steeringOutcome(termCtx, quiet, en, "undelivered")
+		}
 		if n := rc.losses.count(); n > 0 {
-			// a lost row is never silent (rule 4): the run is marked failed
-			status, errText = "failed", fmt.Sprintf("%d durable write(s) failed; first: %s", n, rc.losses.first())
+			status, terminal = "failed", ""
+			errText = fmt.Sprintf("%d durable write(s) failed; first: %s", n, rc.losses.first())
 			e.emit(termCtx, rc, domain.EventAgentStep, "engine: "+errText)
 		}
-		e.finishRun(ctx, rc, status, errText, totals)
-		for _, en := range run.steers.drain() {
-			e.steeringOutcome(context.WithoutCancel(ctx), runScope{sessionID: rc.sessionID, execID: rc.execID, agent: rc.agent, events: nil}, en, "undelivered")
+		e.sessionEnd(termCtx, rc, status)
+		if e.deps.Store != nil {
+			rc.losses.add("finish execution", e.deps.Store.FinishExecution(rc.execID, status, errText, totals.prompt, totals.completion))
+		}
+		if terminal != "" {
+			e.emit(termCtx, rc, domain.EventSession, terminal)
 		}
 		close(rc.events)
 	}()
-	goalRow, ok := e.startRun(ctx, rc, in.req.goal)
+	goalRow, ok := e.startRun(ctx, rc, in.req)
 	if !ok {
 		errText = "goal could not be persisted"
 		return
@@ -59,17 +74,27 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 	history := e.history(rc, goalRow.Seq)
 	var live []*schema.Message
 	var pending []steerEntry
-	for step := 1; step <= in.req.maxSteps; step++ {
+	for step := 1; ; step++ {
 		if ctx.Err() != nil {
-			status, errText = "cancelled", ""
-			e.emit(termCtx, rc, domain.EventSession, "run cancelled")
+			status, terminal = deadlineOrCancel(ctx)
+			return
+		}
+		if step > in.req.maxSteps {
+			errText, terminal = "step bound reached", "run stopped: step bound reached"
+			return
+		}
+		if in.req.maxCalls > 0 && calls >= in.req.maxCalls {
+			errText, terminal = "model call limit reached", "run stopped: model call limit reached"
 			return
 		}
 		for _, en := range run.steers.drain() {
-			if _, err := e.appendUserRow(rc, en.text); err == nil {
-				live = append(live, schema.UserMessage(en.text))
-				pending = append(pending, en)
+			if _, err := e.appendUserRow(rc, en.text); err != nil {
+				rc.losses.add("steering user row", err)
+				e.steeringOutcome(ctx, rc, en, "undelivered")
+				continue
 			}
+			live = append(live, schema.UserMessage(en.text))
+			pending = append(pending, en)
 		}
 		msgs := compose(in.req.system, history, in.req.goal, live)
 		tools, err := (bashTool{}).Info(ctx)
@@ -77,31 +102,32 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 			errText = err.Error()
 			return
 		}
-		if limit := e.inputLimit(in.req.provider, in.req.modelID); limit > 0 {
+		if limit := e.inputLimit(in.provider.Name, in.req.modelID); limit > 0 {
 			if err := checkRequest(in.req.modelID, limit, msgs, []*schema.ToolInfo{tools}); err != nil {
 				errText = err.Error()
 				e.emit(ctx, rc, domain.EventAgentStep, "engine: "+err.Error())
 				return
 			}
 		}
-		callCtx := ctx
-		if in.req.modelTimeout > 0 {
-			var cancel context.CancelFunc
-			callCtx, cancel = context.WithTimeout(ctx, in.req.modelTimeout)
-			defer cancel()
-		}
+		callCtx, stop := e.callContext(ctx, in.req.modelTimeout)
 		for _, en := range pending {
 			e.steeringOutcome(callCtx, rc, en, "dispatched")
 		}
 		resp, err := in.chat.Generate(callCtx, msgs)
+		stop()
+		calls++
 		if err != nil {
+			if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+				errText = "model timeout"
+				e.emit(ctx, rc, domain.EventAgentStep, "engine: model timeout")
+				return
+			}
 			if ctx.Err() != nil || errors.Is(err, context.Canceled) {
-				status = "cancelled"
-				e.emit(termCtx, rc, domain.EventSession, "run cancelled")
+				status, terminal = deadlineOrCancel(ctx)
 				return
 			}
 			errText = err.Error()
-			e.emit(ctx, rc, domain.EventAgentStep, "engine: model error: "+err.Error())
+			e.emit(ctx, rc, domain.EventAgentStep, "engine: model error: "+boundTo(err.Error(), 512))
 			return
 		}
 		for _, en := range pending {
@@ -124,62 +150,97 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 		}
 		live = append(live, resp)
 		if len(resp.ToolCalls) == 0 {
-			status = "completed"
-			e.emit(ctx, rc, domain.EventSession, "run completed")
+			status, terminal = "completed", "run completed"
 			return
 		}
 		for _, tc := range resp.ToolCalls {
 			res := e.executeCall(ctx, rc, in, tc)
-			if _, err := e.appendToolRow(rc, tc.ID, res.inner, boundOutput(res.output)); err != nil {
-				errText = "persist tool row: " + err.Error()
-				e.emit(ctx, rc, domain.EventAgentStep, "engine: "+errText)
-				return
-			}
 			live = append(live, &schema.Message{Role: schema.Tool, Content: res.output, ToolCallID: tc.ID, ToolName: res.inner})
-			if ctx.Err() != nil {
-				break
-			}
-		}
-		if step == in.req.maxSteps {
-			errText = "step bound reached"
-			e.emit(termCtx, rc, domain.EventSession, "run stopped: step bound reached")
-			return
 		}
 	}
+}
+
+// deadlineOrCancel names how the run's context ended, in the first
+// engine's words (a deadline is a failure, a cancel is not).
+func deadlineOrCancel(ctx context.Context) (status, terminal string) {
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return "failed", "goal deadline exceeded"
+	}
+	return "cancelled", "run cancelled"
+}
+
+// callContext bounds one model call.
+func (e *Engine) callContext(ctx context.Context, timeout time.Duration) (context.Context, context.CancelFunc) {
+	if timeout <= 0 {
+		return ctx, func() {}
+	}
+	c, cancel := context.WithTimeout(ctx, timeout)
+	return c, cancel
 }
 
 // executeCall is one model tool call: only `bash` exists; its arguments
 // are parsed strictly; a mediated command goes to the seam under its inner
-// name; anything else is a typed refusal the model can read.
+// name; anything else is a typed refusal the model can read. The result
+// row is written BEFORE the frame (durable-first), then the frame.
 func (e *Engine) executeCall(ctx context.Context, rc runScope, in driveInput, tc schema.ToolCall) toolResult {
 	started := time.Now()
-	if tc.Function.Name != ToolName {
-		return e.finishCall(ctx, rc, started, tc.Function.Name, refusal(CodeNotOffered, fmt.Sprintf("%q is not offered — the one tool is bash", tc.Function.Name)), "")
+	var res toolResult
+	switch name := boundTo(tc.Function.Name, maxToolName); {
+	case name != ToolName:
+		res = refusalResult(name, CodeNotOffered, fmt.Sprintf("%q is not offered — the one tool is bash", boundTo(name, 120)))
+	default:
+		res = e.runBash(ctx, rc, in, tc, started)
 	}
+	res.started = started
+	if e.deps.Store != nil {
+		rc.losses.add("tool row", func() error {
+			_, err := e.appendToolRow(rc, tc.ID, res.inner, res.output)
+			return err
+		}())
+	}
+	e.emitToolCall(ctx, rc, res)
+	return res
+}
+
+// runBash parses the one tool's arguments and resolves the command.
+func (e *Engine) runBash(ctx context.Context, rc runScope, in driveInput, tc schema.ToolCall, started time.Time) toolResult {
 	args, err := parseBashArgs(tc.Function.Arguments)
 	if err != nil {
-		return e.finishCall(ctx, rc, started, ToolName, "", err.Error())
+		return refusalResult(ToolName, CodeInvalidInput, boundTo(err.Error(), 512))
 	}
 	if !Mediated(args.Command) {
-		return e.finishCall(ctx, rc, started, ToolName, refusal(CodeWardRequired, "a plain shell command needs an active ward — `karta ward use NAME` (arrives in change 20); nothing ran"), "")
+		return refusalResult(ToolName, CodeWardRequired, "a plain shell command needs an active ward — `karta ward use NAME` (arrives in change 20); nothing ran")
 	}
 	cmd, err := Parse(args.Command)
 	if err != nil {
-		return e.finishCall(ctx, rc, started, ToolName, "", err.Error())
+		return refusalResult(ToolName, CodeInvalidInput, boundTo(err.Error(), 512))
 	}
-	return e.dispatch(ctx, rc, in.tools, e.deps.Hooks, cmd)
+	if args.TimeoutS != nil {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, time.Duration(*args.TimeoutS)*time.Second)
+		defer cancel()
+	}
+	return e.dispatch(ctx, rc, in.tools, e.deps.Hooks, cmd, started)
 }
 
-// startRun opens the run: the session-start hook, the session event, the
-// goal row.
-func (e *Engine) startRun(ctx context.Context, rc runScope, goal string) (store.Message, bool) {
-	if e.deps.Hooks != nil {
-		if d, err := e.deps.Hooks.Run(ctx, domain.HookEvent{Event: domain.HookSessionStart, SessionID: rc.sessionID, Payload: map[string]any{"goal": firstLine(goal)}}); err == nil {
-			e.emitHookDecision(ctx, rc, domain.HookEvent{Event: domain.HookSessionStart}, d)
-		}
+// startRun opens the run: the session-start hook, the local-only notice,
+// the session event, the goal row, the execution's agent.
+func (e *Engine) startRun(ctx context.Context, rc runScope, req resolvedRequest) (store.Message, bool) {
+	if e.deps.Store != nil {
+		rc.losses.add("execution agent", e.deps.Store.SetExecutionAgent(rc.execID, rc.agent))
 	}
-	e.emit(ctx, rc, domain.EventSession, "goal: "+firstLine(goal))
-	row, err := e.appendUserRow(rc, goal)
+	if e.deps.Hooks != nil {
+		d, err := e.deps.Hooks.Run(ctx, domain.HookEvent{Event: domain.HookSessionStart, SessionID: rc.sessionID, Payload: map[string]any{"goal": firstLine(req.goal)}})
+		if err != nil {
+			d = domain.HookDecision{Action: domain.HookWarn, Reason: "hook runner error: " + boundTo(err.Error(), 512)}
+		}
+		e.emitHookDecision(ctx, rc, domain.HookEvent{Event: domain.HookSessionStart}, d)
+	}
+	if req.localOnly {
+		e.emit(ctx, rc, domain.EventAgentStep, "engine: local-only policy disables shared memory writes")
+	}
+	e.emit(ctx, rc, domain.EventSession, "goal: "+firstLine(req.goal))
+	row, err := e.appendUserRow(rc, req.goal)
 	if err != nil {
 		e.emit(ctx, rc, domain.EventAgentStep, "engine: failed to persist goal: "+err.Error())
 		return row, false
@@ -187,36 +248,43 @@ func (e *Engine) startRun(ctx context.Context, rc runScope, goal string) (store.
 	return row, true
 }
 
-// finishRun closes the execution row after the last event was streamed.
-func (e *Engine) finishRun(_ context.Context, rc runScope, status, errText string, u *schemaUsage) {
-	finishCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second) // ctx-ok: einohand-finish — the run's ctx may be done; closing the row must outlive it
-	defer cancel()
-	if e.deps.Hooks != nil {
-		d, err := e.deps.Hooks.Run(finishCtx, domain.HookEvent{Event: domain.HookSessionEnd, SessionID: rc.sessionID, Payload: map[string]any{"status": status}})
-		rc.losses.add("session-end hook", err)
-		if err == nil {
-			e.emitHookDecision(finishCtx, rc, domain.HookEvent{Event: domain.HookSessionEnd}, d)
-		}
+// sessionEnd runs the session-end hook; its decision frames precede the
+// terminal frame. A runner error is a visible warn.
+func (e *Engine) sessionEnd(ctx context.Context, rc runScope, status string) {
+	if e.deps.Hooks == nil {
+		return
 	}
-	if e.deps.Store != nil {
-		rc.losses.add("finish execution", e.deps.Store.FinishExecution(rc.execID, status, errText, u.prompt, u.completion))
+	d, err := e.deps.Hooks.Run(ctx, domain.HookEvent{Event: domain.HookSessionEnd, SessionID: rc.sessionID, Payload: map[string]any{"status": status}})
+	if err != nil {
+		d = domain.HookDecision{Action: domain.HookWarn, Reason: "hook runner error: " + boundTo(err.Error(), 512)}
 	}
+	e.emitHookDecision(ctx, rc, domain.HookEvent{Event: domain.HookSessionEnd}, d)
 }
 
-// history reads the session's earlier rows (the goal row and this run's
-// rows are appended after it and are carried in memory instead).
+// history reads the session's rows before the goal row and keeps the most
+// recent complete turns: from the last user row within the tail.
 func (e *Engine) history(rc runScope, goalSeq int64) []store.Message {
-	rows, err := e.deps.Store.Replay(rc.sessionID, 0, 500)
+	rows, err := e.deps.Store.Replay(rc.sessionID, 0, int(goalSeq)+1)
 	if err != nil {
+		rc.losses.add("history read", err)
 		return nil
 	}
-	var out []store.Message
+	var before []store.Message
 	for _, r := range rows {
 		if r.Seq < goalSeq {
-			out = append(out, r)
+			before = append(before, r)
 		}
 	}
-	return out
+	if len(before) <= historyTail {
+		return before
+	}
+	tail := before[len(before)-historyTail:]
+	for i, r := range tail {
+		if r.Role == "user" {
+			return tail[i:]
+		}
+	}
+	return nil
 }
 
 func firstLine(s string) string {
@@ -233,9 +301,9 @@ func addUsage(t *schemaUsage, u *schemaUsage) {
 	}
 }
 
-func (e *Engine) inputLimit(provider, modelID string) int {
+func (e *Engine) inputLimit(providerName, modelID string) int {
 	if e.deps.InputBudget == nil {
 		return 0
 	}
-	return e.deps.InputBudget(provider, modelID)
+	return e.deps.InputBudget(providerName, modelID)
 }

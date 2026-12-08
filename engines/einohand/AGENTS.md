@@ -30,8 +30,22 @@ tags); until then the product contains `eino` only.
 - **The lean driver** (`goal_driver.go`, `goal_engine.go`): over Eino's
   model and message types, not the first engine's ADK middleware stack —
   steering → request → model → rows → the tool's calls on the seam →
-  repeat; bounded by steps and cancellation; terminal events reach the
-  channel even after a cancel.
+  repeat; bounded by steps, model calls, the deadline and cancellation.
+  The run outlives the request that started it (the daemon's handler
+  returns at once; `Cancel` is the seam). The exit sequence is fixed: the
+  run becomes unreachable, undelivered steering is recorded, a lost
+  durable write fails the run, the session-end hook's decisions precede
+  the terminal frame, the execution row closes, the terminal frame is
+  LAST, the channel closes once.
+- **Hooks** (`capability_dispatch.go`): every decision is emitted (allow,
+  warn, block); a runner error is a visible warn and refuses the call; the
+  post-tool hook reads 4 KiB of the result, and its own words are
+  sanitised in the frame — the first engine's shapes.
+- **Steering** (`steering.go`): the first engine's shapes against the REAL
+  store — the submission id is the queued event's id; the store writes the
+  row and its receipt; then the queue; then the bus. Outcomes (dispatched /
+  confirmed / undelivered) carry no payload text (the store refuses one)
+  and go to the bus, not the run channel.
 - **Durable-first** (`run_records.go`, constitution rule 4): every event
   is appended to the store, then published on the bus, then streamed; the
   rows are the store's own shapes so the Timeline Tree and the UI read
@@ -61,5 +75,5 @@ tags); until then the product contains `eino` only.
 `go test -race ./...` from this directory (GOWORK=off, CGO_ENABLED=1):
 `TestEinohandEngineSeam`, `TestEinohandDurableEvents`,
 `TestEinohandCommandRouting`, `TestEinohandInnerPolicy`,
-`TestEinohandContractSuite`, `TestBoundary`. Every guard was
+`TestEinohandSteering`, `TestEinohandContractSuite`, `TestBoundary`. Every guard was
 plant-falsified (tasks.md of change 19).

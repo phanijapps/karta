@@ -121,7 +121,7 @@ func Parse(line string) (Command, error) {
 // command is refused before anything resolves (plan.md §4).
 func validateVerb(c Command) error {
 	if spec, ok := verbTable[c.Verb]; ok {
-		if c.JSON != "" && spec.mapArg != nil && !takesJSON(c.Verb) {
+		if c.JSON != "" {
 			return nil // --json passes through for every table verb
 		}
 		_, err := spec.mapArg(c.Args)
@@ -132,9 +132,6 @@ func validateVerb(c Command) error {
 	}
 	return nil
 }
-
-// takesJSON: every table verb also accepts --json in place of its words.
-func takesJSON(string) bool { return true }
 
 // tokenize splits on whitespace outside quotes: single quotes keep
 // everything literal, double quotes allow \" and \\; an unquoted shell
@@ -171,6 +168,9 @@ func tokenize(s string) ([]string, error) {
 			j, ok := jsonEnd(s, i)
 			if !ok {
 				return nil, fmt.Errorf("%w: unterminated JSON object", ErrInvalidInput)
+			}
+			if j-i > maxArgBytes {
+				return nil, fmt.Errorf("%w: a JSON argument is longer than %d bytes", ErrInvalidInput, maxArgBytes)
 			}
 			out = append(out, s[i:j])
 			i = j - 1

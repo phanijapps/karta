@@ -19,12 +19,13 @@ pass() (
 )
 ```
 
-- [ ] **AC1 — The seam and durable-first events.** The engine answers
-  through `AgentEngine`, cancels idempotently, offers one definition, and
-  persists before it publishes.
+- [ ] **AC1 — The seam, durable-first events and steering.** The engine
+  answers through `AgentEngine`, cancels idempotently, offers one
+  definition, persists before it publishes (the result row before its
+  frame), and steers against the real store.
 
 ```bash
-pass engines/einohand . TestEinohandEngineSeam TestEinohandDurableEvents && echo "AC1 MET"
+pass engines/einohand . TestEinohandEngineSeam TestEinohandDurableEvents TestEinohandSteering && echo "AC1 MET"
 ```
 
 - [ ] **AC2 — Mediation and policy parity.** The exact-token rule, refusals
@@ -87,7 +88,9 @@ change 19, driven THROUGH the command, each also plant-falsified:
 | A hallucinated tool is refused by name and recorded under it | 0 | — |
 | Durable-first: append → publish → stream, asserted at the publishing seam | 0 events published before append | publish before append → 2 events named |
 | A failed durable write fails the run, the loss named | 1 test | — |
-| Typed `Delegation` / `AfterApproval` results through the seam | **not exercised in 19** — they arrive with threads and feeds (22); the seam passes `domain.Result` through unchanged and has no string wrapper | — |
+| Typed `Delegation` / `AfterApproval` results through the seam | **not exercised in 19** — they arrive with threads and feeds (22); the seam honours `Result.Failed` and gives PostToolUse the result (bounded), and has no string wrapper | — |
+| Steering against the REAL store: queued row + receipt, dispatched, confirmed; undelivered on cancel; `ErrNoLiveRun` after the end; the run unreachable before its terminal frame | `TestEinohandSteering` (4 cases) — the first run of the test, before the fix, failed on every `Steer`: `store: invalid queued steering` | the frame published before its receipt; the channel closed before the run is unregistered |
+| The result row before the `tool_call` frame; hooks on every decision; a runner error visible | `TestEinohandDurableEvents`, `TestEinohandInnerPolicy` | the frame before the row (2 frames named with 0/1 rows) |
 | **K2** — the schema count on every request (root; no child runs, no fallback and no nudge exist in 19) | exactly 1, every request (`TestEinohandEngineSeam`) | a second schema mounted → fails |
 
 **K1: 0 hits. K2: 1 schema.** The engine-contract suite (`contracttest`)

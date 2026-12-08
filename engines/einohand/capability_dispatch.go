@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -17,8 +18,15 @@ import (
 // the durable rows all see the capability, never the wire word "bash".
 
 // builtin names are never offered under einohand (the owner's decision:
-// the model runs `date`).
+// the model runs `date`); the `karta_` prefix is the first engine's
+// reserved namespace and never enters this inventory.
 var builtins = map[string]bool{"clock.now": true, "echo": true}
+
+const reservedToolPrefix = "karta_"
+
+// hookReview caps what a post-tool hook reads of a result (the first
+// engine: 4 KiB).
+const hookReviewBytes = 4 << 10
 
 // positional mappers: verb → (inner name, how the words become arguments).
 // Everything else takes `--json` and passes the object through unchanged.
@@ -61,7 +69,8 @@ var laterVerbs = map[string]string{
 
 // inventory is what this run may execute: the provider's tools through the
 // agent allowlist (nil = all; non-nil empty = none), never the builtins,
-// and never a shared-memory write under local-only.
+// never a reserved engine name, and never a shared-memory write under
+// local-only.
 func inventory(tools []domain.Tool, allow []string, localOnly bool) []domain.Tool {
 	allowSet := map[string]bool{}
 	for _, n := range allow {
@@ -70,7 +79,7 @@ func inventory(tools []domain.Tool, allow []string, localOnly bool) []domain.Too
 	var out []domain.Tool
 	for _, t := range tools {
 		n := t.Def().Name
-		if builtins[n] || (localOnly && domain.SharedMemoryWriteTool(n)) {
+		if builtins[n] || strings.HasPrefix(n, reservedToolPrefix) || (localOnly && domain.SharedMemoryWriteTool(n)) {
 			continue
 		}
 		if allow != nil && !allowSet[n] {
@@ -107,46 +116,59 @@ func helpText(inv []domain.Tool) string {
 	return strings.Join(append(head, lines...), "\n")
 }
 
-// toolResult is one verb's outcome: what the model reads and what the
-// durable row and the tool_call event carry.
+// toolResult is one call's outcome: what the model reads, the inner name
+// on the record, the refusal code ("" for a real result), the error text.
 type toolResult struct {
-	inner  string
-	output string
-	err    string
+	inner   string
+	output  string
+	err     string
+	code    string
+	started time.Time
+}
+
+// refusalResult is a typed refusal the model can read and the record can
+// distinguish: `[code] text`, with the code as the frame's error.
+func refusalResult(inner, code, text string) toolResult {
+	return toolResult{inner: inner, output: refusal(code, text), err: code, code: code, started: time.Now()}
 }
 
 // dispatch resolves one mediated command and executes it on the seam.
 // Invalid input is refused before anything resolves; a verb for a
-// capability the run lacks is the typed not-offered refusal.
-func (e *Engine) dispatch(ctx context.Context, rc runScope, inv []domain.Tool, hooks domain.HookRunner, cmd Command) toolResult {
-	started := time.Now()
+// capability the run lacks is the typed not-offered refusal. It never
+// emits: the caller writes the row, then the frame (durable-first).
+func (e *Engine) dispatch(ctx context.Context, rc runScope, inv []domain.Tool, hooks domain.HookRunner, cmd Command, started time.Time) toolResult {
 	if cmd.Verb == "help" {
-		return e.finishCall(ctx, rc, started, "karta_help", helpText(inv), "")
+		return toolResult{inner: ToolName, output: helpText(inv), started: started}
 	}
+	verb := printable(cmd.Verb, 120)
 	if spec, ok := verbTable[cmd.Verb]; ok {
 		if cmd.JSON != "" {
+			if len(cmd.Args) != 0 {
+				return refusalResult(ToolName, CodeInvalidInput, fmt.Sprintf("`karta %s --json {…}` takes no positional words; received %d", verb, len(cmd.Args)))
+			}
 			return e.runInner(ctx, rc, inv, hooks, spec.inner, json.RawMessage(cmd.JSON), started)
 		}
 		args, err := spec.mapArg(cmd.Args)
 		if err != nil {
-			return e.finishCall(ctx, rc, started, "bash", "", err.Error())
+			return refusalResult(ToolName, CodeInvalidInput, boundTo(err.Error(), 512))
 		}
 		return e.runInner(ctx, rc, inv, hooks, spec.inner, mustJSON(args), started)
 	}
 	if inner, ok := jsonOnly[cmd.Verb]; ok {
 		if cmd.JSON == "" {
-			return e.finishCall(ctx, rc, started, "bash", "", fmt.Errorf("%w: %s takes --json {…}", ErrInvalidInput, cmd.Verb).Error())
+			return refusalResult(ToolName, CodeInvalidInput, fmt.Sprintf("`karta %s` takes --json {…}", verb))
 		}
 		return e.runInner(ctx, rc, inv, hooks, inner, json.RawMessage(cmd.JSON), started)
 	}
 	if change, ok := laterVerbs[strings.Fields(cmd.Verb)[0]]; ok {
-		return e.finishCall(ctx, rc, started, "bash", refusal(CodeNotAvailable, fmt.Sprintf("`karta %s` arrives in change %s", cmd.Verb, change)), "")
+		return refusalResult(ToolName, CodeNotAvailable, fmt.Sprintf("`karta %s` arrives in change %s", verb, change))
 	}
-	return e.finishCall(ctx, rc, started, "bash", refusal(CodeNotAvailable, fmt.Sprintf("`karta %s` is not a Karta command; run `karta help`", cmd.Verb)), "")
+	return refusalResult(ToolName, CodeNotAvailable, fmt.Sprintf("`karta %s` is not a Karta command; run `karta help`", verb))
 }
 
 // runInner executes one inner capability through the seam: hooks under the
-// inner name, the live inventory as the allowlist, the typed result.
+// inner name (every decision emitted; a runner error is a visible warn and
+// refuses the call), the live inventory as the allowlist, the typed result.
 func (e *Engine) runInner(ctx context.Context, rc runScope, inv []domain.Tool, hooks domain.HookRunner, inner string, args json.RawMessage, started time.Time) toolResult {
 	var tool domain.Tool
 	for _, t := range inv {
@@ -156,58 +178,68 @@ func (e *Engine) runInner(ctx context.Context, rc runScope, inv []domain.Tool, h
 		}
 	}
 	if tool == nil {
-		return e.finishCall(ctx, rc, started, "bash", refusal(CodeNotOffered, fmt.Sprintf("`%s` is not offered to this run; run `karta help`", inner)), "")
+		return refusalResult(ToolName, CodeNotOffered, fmt.Sprintf("`%s` is not offered to this run; run `karta help`", inner))
 	}
 	hookEvent := domain.HookEvent{Event: domain.HookPreToolUse, SessionID: rc.sessionID, ToolName: inner, ToolInput: toolInput(args)}
 	if hooks != nil {
-		if d, err := hooks.Run(ctx, hookEvent); err != nil {
-			return e.finishCall(ctx, rc, started, inner, "", "hook: "+err.Error())
-		} else if d.Action == domain.HookBlock {
-			e.emitHookDecision(ctx, rc, hookEvent, d)
-			return e.finishCall(ctx, rc, started, inner, refusal(CodeDenied, "blocked by a pre-tool hook"+reasonSuffix(d.Reason)), "")
+		d, err := hooks.Run(ctx, hookEvent)
+		if err != nil {
+			e.emitHookDecision(ctx, rc, hookEvent, domain.HookDecision{Action: domain.HookWarn, Reason: "hook runner error: " + boundTo(err.Error(), 512)})
+			return toolResult{inner: inner, output: refusal(CodeToolFailed, "the pre-tool hook did not run: "+boundTo(err.Error(), 512)), err: CodeToolFailed, code: CodeToolFailed, started: started}
+		}
+		e.emitHookDecision(ctx, rc, hookEvent, d)
+		if d.Action == domain.HookBlock {
+			return refusalResult(inner, CodeDenied, "blocked by a pre-tool hook"+reasonSuffix(boundTo(d.Reason, 1024)))
 		}
 	}
 	res := tool.Exec(ctx, string(args))
-	if res.Err != nil {
-		return e.finishCall(ctx, rc, started, inner, "", res.Err.Error())
+	result := toolResult{inner: inner, output: boundOutput(res.Output), started: started}
+	switch {
+	case res.Err != nil:
+		result.err = boundTo(res.Err.Error(), maxEventError)
+		if strings.TrimSpace(result.output) == "" {
+			result.output = refusal(CodeToolFailed, boundTo(res.Err.Error(), 512))
+		}
+	case res.Failed:
+		result.err = "tool operation did not succeed"
+		if strings.TrimSpace(result.output) == "" {
+			result.output = refusal(CodeToolFailed, "tool operation did not succeed")
+		}
 	}
 	if hooks != nil {
-		if d, err := hooks.Run(ctx, domain.HookEvent{Event: domain.HookPostToolUse, SessionID: rc.sessionID, ToolName: inner, ToolInput: toolInput(args), Payload: map[string]any{"output": boundOutput(res.Output)}}); err == nil {
-			e.emitHookDecision(ctx, rc, domain.HookEvent{Event: domain.HookPostToolUse, ToolName: inner}, d)
-			if d.Action == domain.HookBlock {
-				return e.finishCall(ctx, rc, started, inner, refusal(CodeDenied, "suppressed by a post-tool hook"+reasonSuffix(d.Reason)), "")
-			}
+		post := domain.HookEvent{Event: domain.HookPostToolUse, SessionID: rc.sessionID, ToolName: inner, ToolInput: toolInput(args),
+			Payload: map[string]any{"output": boundTo(res.Output, hookReviewBytes), "failed": res.Failed || res.Err != nil, "error": boundTo(errText(res), 1024)}}
+		d, err := hooks.Run(ctx, post)
+		if err != nil {
+			d = domain.HookDecision{Action: domain.HookWarn, Reason: "hook runner error: " + boundTo(err.Error(), 512)}
+		}
+		e.emitHookDecision(ctx, rc, domain.HookEvent{Event: domain.HookPostToolUse, ToolName: inner}, sanitisePost(d))
+		if d.Action == domain.HookBlock {
+			return refusalResult(inner, CodeDenied, "suppressed by a post-tool hook — tool result not approved")
 		}
 	}
-	return e.finishCall(ctx, rc, started, inner, res.Output, "")
+	return result
 }
 
-// finishCall records and publishes one tool attempt under the inner name
-// (or "bash" for a refusal before any capability resolved), then returns
-// what the model will read: a refusal it can act on, or the tool's output.
-func (e *Engine) finishCall(ctx context.Context, rc runScope, started time.Time, inner, output, errText string) toolResult {
-	if errText != "" {
-		code := CodeToolFailed
-		if inner == "bash" {
-			code = codeFor(errText)
-		}
-		if output == "" {
-			output = refusal(code, boundOutput(errText))
-		}
-	}
-	e.emitToolCall(ctx, rc, inner, output, errText, started)
-	return toolResult{inner: inner, output: output, err: errText}
-}
-
-func codeFor(errText string) string {
+// sanitisePost is what the person reads of a post-tool decision (the first
+// engine never shows a post hook's own words).
+func sanitisePost(d domain.HookDecision) domain.HookDecision {
+	safe := d
+	safe.Context = map[string]any{"result_saved_locally": true}
 	switch {
-	case strings.Contains(errText, ErrNotOffered.Error()):
-		return CodeNotOffered
-	case strings.Contains(errText, ErrNotAvailable.Error()):
-		return CodeNotAvailable
-	default:
-		return CodeInvalidInput
+	case d.Action == domain.HookBlock:
+		safe.Reason = "tool result not approved"
+	case d.Reason != "":
+		safe.Reason = "tool review requires attention"
 	}
+	return safe
+}
+
+func errText(res domain.Result) string {
+	if res.Err != nil {
+		return res.Err.Error()
+	}
+	return ""
 }
 
 func reasonSuffix(reason string) string {
@@ -228,4 +260,12 @@ func toolInput(args json.RawMessage) map[string]any {
 func mustJSON(v any) json.RawMessage {
 	b, _ := json.Marshal(v)
 	return b
+}
+
+var unprintable = regexp.MustCompile(`[^\P{C}\t]+`)
+
+// printable bounds model-authored text that a refusal echoes (a verb, a
+// name) and drops control characters.
+func printable(s string, max int) string {
+	return boundTo(strings.TrimSpace(unprintable.ReplaceAllString(s, " ")), max)
 }

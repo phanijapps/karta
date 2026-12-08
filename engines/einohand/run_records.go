@@ -16,7 +16,11 @@ import (
 // to the store BEFORE it is published on the bus or sent on the run's
 // channel; every row is the store's own shape so the Timeline Tree and the
 // UI read einohand runs like any other engine's.
-const maxVisibleOutput = 48 << 10
+const (
+	maxVisibleOutput = 48 << 10 // what the model reads of one result (plan.md §4)
+	maxEventError    = 16 << 10 // the contract's error field (openapi.yaml)
+	maxToolName      = 256      // the contract's tool field
+)
 
 // runScope is one run's identity: where its rows and events belong, and
 // where a failed durable write is remembered (a lost row is never silent:
@@ -110,19 +114,17 @@ func (e *Engine) emitEvent(ctx context.Context, rc runScope, kind domain.Timelin
 }
 
 // emitToolCall publishes one tool attempt — success, refusal or failure —
-// under the INNER name (never the wire name), with bounded visible output
-// and never the raw arguments (design D5/D6).
-func (e *Engine) emitToolCall(ctx context.Context, rc runScope, inner string, output, errText string, started time.Time) {
-	tc := &domain.ToolCallPayload{Tool: inner, Output: boundOutput(output), DurationMS: time.Since(started).Milliseconds()}
-	if errText != "" {
-		tc.Error = boundOutput(errText)
+// under the INNER name (never the wire name), with bounded visible output,
+// the refusal code or error as the frame's error, and never the raw
+// arguments (design D5/D6). The text is the name, as the first engine's
+// frames read (the UI shows it as the tool).
+func (e *Engine) emitToolCall(ctx context.Context, rc runScope, res toolResult) {
+	tc := &domain.ToolCallPayload{Tool: res.inner, Output: res.output, DurationMS: time.Since(res.started).Milliseconds()}
+	if res.err != "" {
+		tc.Error = res.err
 	}
 	evt := &domain.TimelineEvent{Kind: domain.EventToolCall, ToolCall: tc}
-	text := "tool " + inner
-	if errText != "" {
-		text += " failed"
-	}
-	e.emitEvent(ctx, rc, domain.EventToolCall, text, evt, map[string]any{"text": text, "agent": rc.agent, "tool": tc})
+	e.emitEvent(ctx, rc, domain.EventToolCall, res.inner, evt, map[string]any{"text": res.inner, "agent": rc.agent, "tool": tc})
 }
 
 // emitHookDecision publishes a hook's decision in the first engine's text
@@ -175,4 +177,12 @@ func boundOutput(s string) string {
 	head, tail := limit/2, limit/2
 	removed := len(s) - head - tail
 	return s[:head] + fmt.Sprintf("\n…[%d bytes truncated]…\n", removed) + s[len(s)-tail:]
+}
+
+// boundTo keeps the head of a text (names, errors, reasons) and says so.
+func boundTo(s string, max int) string {
+	if max <= 0 || len(s) <= max {
+		return s
+	}
+	return s[:max] + fmt.Sprintf("…[%d bytes truncated]", len(s)-max)
 }

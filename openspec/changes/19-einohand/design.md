@@ -84,8 +84,9 @@ is mediated. Once classified, invalid syntax is a typed refusal — never a
 fallback to the shell. `karta; date` refuses; `ls | karta …`, `sudo karta`,
 `$(karta …)`, `env`/`nohup`/`exec karta`, backticks, a quoted or escaped
 `karta`, and `kartax` are shell territory, stated in the tool description.
-In 19 the shell path answers a typed `not_available` result naming the
-follow-up; 20 routes it to the ward shell's bounds.
+In 19 the shell path answers a typed `ward_required` result naming the
+follow-up (`karta ward use NAME`, which 20 brings); 20 routes it to the
+ward shell's bounds.
 
 ### D5. Inner names on einohand's own seam
 
@@ -100,9 +101,28 @@ arguments.
 
 ### D6. Durable-first, in the contract's kinds
 
-Intent rows before execution, result rows after, every event appended before
-publication (rule 4), in the existing kinds only. The wire name (`bash`)
-stays on the assistant row's `tool_calls`; the inner name on the tool row.
+Intent rows before execution, the result row after it and BEFORE its
+`tool_call` frame, every event appended before publication (rule 4), in the
+existing kinds only. The wire name (`bash`) stays on the assistant row's
+`tool_calls`; the inner name on the tool row. A failed durable write is
+never silent: it is counted, named in a step, and fails the run. The exit
+sequence is fixed: the run becomes unreachable (`IsLive`, `Steer`),
+undelivered steering is recorded, losses are applied, the session-end
+hook's decisions precede the terminal frame, the execution row closes, the
+terminal frame is LAST, the channel closes once. The run's context is
+detached from the caller's request (the daemon's handler returns at once);
+the request's deadline, else the goal timeout, bounds it; a deadline is a
+failure ("goal deadline exceeded"), a cancel is not.
+
+### D6a. Hooks, steering, and the first engine's shapes
+
+Every hook decision is emitted (allow, warn, block); a runner error is a
+visible warn and refuses the call; the post-tool hook reads 4 KiB of the
+result and its own words are sanitised in the frame. Steering follows the
+first engine exactly against the real store: the submission id is the
+queued event's id, the store writes the row and receipt, then the queue,
+then the bus; outcomes carry no payload text and go to the bus, not the
+run channel.
 
 ### D7. The contract suite is the gate
 

@@ -10,6 +10,7 @@ import (
 
 	"github.com/cloudwego/eino/components/tool"
 	"github.com/cloudwego/eino/schema"
+	"github.com/eino-contrib/jsonschema"
 )
 
 // The one model-facing tool (plan.md §4, design D3): FreeHand's schema
@@ -81,6 +82,19 @@ const toolDescription = "Run a bash command (bash -lc) in the active ward's dire
 	"stdout+stderr (or the command's result) and an exit status; the process group is killed after timeout_s " +
 	"seconds (default 120). Detached jobs are not supported: a command ends when its process group ends."
 
+// bashSchema is the wire definition: FreeHand's three properties, the two
+// required ones, and nothing else allowed.
+const bashSchema = `{
+  "type": "object",
+  "properties": {
+    "command":     {"type": "string", "description": "the command line"},
+    "timeout_s":   {"type": "integer", "description": "seconds before the process group is killed (1-300)"},
+    "description": {"type": "string", "description": "required: a one-line label for the person, in their language, never the command text"}
+  },
+  "required": ["command", "description"],
+  "additionalProperties": false
+}`
+
 // bashTool is the one definition the model sees. Its InvokableRun is never
 // called: the driver parses the calls itself so it can carry the call ID
 // through Karta's own tool seam (design D5).
@@ -91,15 +105,11 @@ type bashTool struct{}
 var _ tool.BaseTool = bashTool{}
 
 func (bashTool) Info(_ context.Context) (*schema.ToolInfo, error) {
-	return &schema.ToolInfo{
-		Name: ToolName,
-		Desc: toolDescription,
-		ParamsOneOf: schema.NewParamsOneOfByParams(map[string]*schema.ParameterInfo{
-			"command":     {Type: "string", Desc: "the command line", Required: true},
-			"timeout_s":   {Type: "integer", Desc: "seconds before the process group is killed (1–300)"},
-			"description": {Type: "string", Desc: "required: a one-line label for the person, in their language, never the command text", Required: true},
-		}),
-	}, nil
+	var wire jsonschema.Schema
+	if err := json.Unmarshal([]byte(bashSchema), &wire); err != nil {
+		return nil, fmt.Errorf("einohand: bash schema: %w", err)
+	}
+	return &schema.ToolInfo{Name: ToolName, Desc: toolDescription, ParamsOneOf: schema.NewParamsOneOfByJSONSchema(&wire)}, nil
 }
 
 func (bashTool) InvokableRun(context.Context, string, ...tool.Option) (string, error) {

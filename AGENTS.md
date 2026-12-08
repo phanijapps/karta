@@ -204,7 +204,7 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     walks the full `-test` closure; a module that cannot resolve its own
     imports is a failure, never an empty pass.
   - `task test:engines` — every engine under `engines/` (18; today
-    `eino`), standalone (`CGO_ENABLED=1 GOWORK=off`; cgo: the Eino JSON
+    `eino` and `einohand`), standalone (`CGO_ENABLED=1 GOWORK=off`; cgo: the Eino JSON
     library), `-race`: the engine's suite (the moved adapter's 410 tests and
     its piece) and its own `boundary_test.go` — closure `zbot/zh`,
     `zbot/shard/*` and itself.
@@ -254,7 +254,7 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     standalone (a shard that cannot resolve its own imports fails) and
     walks the `go list -deps -test` closure (a resolving cross-shard import
     fails by name). Both lines are plant-falsified. Rule 6.6 is **enforced**
-    for every engine in `ENFORCED_ENGINES` (default: `eino`) the same two
+    for every engine in `ENFORCED_ENGINES` (default: `eino einohand`) the same two
     ways, its closure allowed `zbot/zh`, `zbot/shard/*` and itself; and rule
     5.1 admits an Eino import only under `engines/` — each plant-falsified
     (18).

@@ -136,7 +136,7 @@ func TestEinohandEngineSeam(t *testing.T) {
 		}
 	})
 	t.Run("model error describes the failure and closes", func(t *testing.T) {
-		h := newHarness(t, scriptStep{err: context.DeadlineExceeded})
+		h := newHarness(t, scriptStep{err: errors.New("boom")})
 		ch, _ := h.run(context.Background(), "fail")
 		events := drain(t, ch)
 		last := events[len(events)-1]
@@ -145,6 +145,73 @@ func TestEinohandEngineSeam(t *testing.T) {
 		}
 		if status, _, _ := h.st.ExecutionResult(last.ExecutionID); status != "failed" {
 			t.Fatalf("status = %q", status)
+		}
+	})
+	t.Run("a model timeout is named, not mistaken for a cancel", func(t *testing.T) {
+		h := newHarness(t, scriptStep{err: context.DeadlineExceeded})
+		h.start()
+		ch, err := h.engine.RunGoal(context.Background(), domain.GoalRequest{SessionID: "s-" + t.Name(), Goal: "slow", Model: "fake/m", Budget: domain.GoalExecutionBudget{ModelTimeoutMS: 50}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		events := drain(t, ch)
+		last := events[len(events)-1]
+		if last.Text != "engine: model timeout" {
+			t.Fatalf("last event = %q", last.Text)
+		}
+		if status, _, _ := h.st.ExecutionResult(last.ExecutionID); status != "failed" {
+			t.Fatalf("status = %q", status)
+		}
+	})
+	t.Run("a goal deadline is a failure, not a cancel", func(t *testing.T) {
+		h := newHarness(t, scriptStep{block: true})
+		h.start()
+		deadline := time.Now().Add(80 * time.Millisecond)
+		ch, err := h.engine.RunGoal(context.Background(), domain.GoalRequest{SessionID: "s-" + t.Name(), Goal: "slow", Model: "fake/m", Deadline: deadline})
+		if err != nil {
+			t.Fatal(err)
+		}
+		events := drain(t, ch)
+		last := events[len(events)-1]
+		if last.Kind != domain.EventSession || last.Text != "goal deadline exceeded" {
+			t.Fatalf("last event = %s %q", last.Kind, last.Text)
+		}
+		if status, _, _ := h.st.ExecutionResult(last.ExecutionID); status != "failed" {
+			t.Fatalf("status = %q", status)
+		}
+	})
+	t.Run("the model call limit stops the run before another call", func(t *testing.T) {
+		h := newHarness(t)
+		for i := 0; i < 4; i++ {
+			h.model.script = append(h.model.script, scriptStep{calls: []schema.ToolCall{{ID: "c" + strings.Repeat("x", i+1), Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs("karta help")}}}})
+		}
+		h.start()
+		ch, err := h.engine.RunGoal(context.Background(), domain.GoalRequest{SessionID: "s-" + t.Name(), Goal: "loop", Model: "fake/m", MaxSteps: 10, Budget: domain.GoalExecutionBudget{MaxModelCalls: 2}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var events []domain.TimelineEvent
+		for ev := range ch {
+			events = append(events, ev)
+		}
+		if last := events[len(events)-1]; last.Text != "run stopped: model call limit reached" || h.model.callCount() != 2 {
+			t.Fatalf("last = %q after %d calls", last.Text, h.model.callCount())
+		}
+	})
+	t.Run("the run outlives the caller's request context", func(t *testing.T) {
+		h := newHarness(t, scriptStep{block: true}, scriptStep{text: "done"})
+		h.start()
+		ctx, cancel := context.WithCancel(context.Background())
+		ch, err := h.engine.RunGoal(ctx, domain.GoalRequest{SessionID: "s-" + t.Name(), Goal: "detached", Model: "fake/m"})
+		cancel() // the daemon's handler returns as soon as it has the channel
+		if err != nil {
+			t.Fatal(err)
+		}
+		waitFor(t, func() bool { return h.model.callCount() == 1 })
+		close(h.model.release)
+		events := drain(t, ch)
+		if last := events[len(events)-1]; last.Text != "run completed" {
+			t.Fatalf("the caller's return cancelled the run: last = %q", last.Text)
 		}
 	})
 	t.Run("concurrent runs carry unique event ids", func(t *testing.T) {
@@ -209,12 +276,27 @@ func TestEinohandDurableEvents(t *testing.T) {
 		orderMu.Unlock()
 		return err
 	}
+	toolFrames := 0
 	h.engine.publish = func(ctx context.Context, evt domain.TimelineEvent) error {
 		orderMu.Lock()
 		durable := appended[evt.ID]
 		orderMu.Unlock()
 		if !durable {
 			t.Errorf("event %s %s was published before it was appended", evt.Kind, evt.ID)
+		}
+		if evt.Kind == domain.EventToolCall {
+			// the result row exists before its frame (spec: "Persisted first")
+			toolFrames++
+			rows, _ := h.st.Replay(evt.SessionID, 0, 500)
+			toolRows := 0
+			for _, r := range rows {
+				if r.Role == "tool" {
+					toolRows++
+				}
+			}
+			if toolRows < toolFrames {
+				t.Errorf("tool_call frame %d published with %d result rows in the store", toolFrames, toolRows)
+			}
 		}
 		return innerPublish(ctx, evt)
 	}
