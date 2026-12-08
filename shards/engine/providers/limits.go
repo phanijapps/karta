@@ -3,10 +3,13 @@ package providers
 // Model-derived limits (intent-analyst-agent S1): the context window of
 // a model comes from (1) the provider itself at refresh — Ollama's
 // native /api/show reports `<family>.context_length`, one suffix match
-// covers every family; (2) the limits table — a small built-in plus the
-// user-editable config/providers/model_limits.yaml keyed by model-id
-// prefix; (3) the 32,000 fallback. No model reports a separate output
-// cap through these paths, so one number — the window — is the model's
+// covers every family; (2) the model-metadata snapshot bound to the
+// provider (shards/engine/modelsdev); (3) the residual table for the
+// local families it cannot answer, plus the user-editable
+// config/providers/model_limits.yaml keyed by model-id prefix — the
+// operator's file outranks everything; (4) the 128,000 fallback. No
+// model reports a separate output cap through these paths, so one
+// number — the window — is the model's
 // limit. providers.ResolveWindow is the single chain every consumer
 // (the intent wrapper's seam, the settings derivation, the test
 // endpoint) walks.
@@ -79,14 +82,14 @@ type limitEntry struct {
 	reserve int
 }
 
-// builtinLimits are the shipped entries (model-id prefix → window).
-// Deliberately tiny: numbers are recorded only when verified.
-// builtinLimits is the residual built-in table: local model families and
-// embedding models the models.dev catalog does not publish (or cannot
-// answer inside the run floor). Every cloud row it used to hold — the
-// glm-* table with one materially stale entry — is the catalog's now
-// (shards/engine/modelsdev). TestResidualTableStaysLocal keeps a row
-// here only while the catalog cannot resolve its id.
+// builtinLimits is the residual built-in table (model-id prefix →
+// window): local model families and embedding models the models.dev
+// catalog does not publish, or cannot answer inside the run floor.
+// Deliberately tiny — numbers are recorded only when verified. Every
+// cloud row it used to hold — the glm-* table with one materially stale
+// entry — is the catalog's now (shards/engine/modelsdev).
+// TestResidualTableStaysLocal keeps a row here only while the catalog
+// cannot resolve its id.
 var builtinLimits = []limitEntry{
 	{"qwen3.5:397b", 262144, 0}, // Qwen3.5-397B-A17B (Ollama id qwen3.5:397b-cloud): HF card 262,144 native
 	{"gpt-oss", 131072, 0},      // gpt-oss-120b/20b: 131,072 context (OpenAI model card)

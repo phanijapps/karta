@@ -117,18 +117,15 @@ read (`intent.ReadSettings`), and the model-derived limits seam
   no catalog vendor — a warning, never an error.
   `watchAgentEffort` (analyst.go) does the same for an agent's
   `reasoning_effort` its pinned model does not list — at mount and on
-  every agent entry change, each warning once; `analysisEffortLevels` and
-  `analysisOutputLimit` are the analyst's seams into the snapshot (bound
-  matches only). The catalog's HTTP client is the store's own
-  (`providers.NewCatalogClient`), swapped by the boot traffic test before
-  the store exists.
-  `watchAgentEffort` (analyst.go) does the same for an agent's
-  `reasoning_effort` its pinned model does not list — at mount and on
-  every agent entry change, each warning once; `analysisEffortLevels` and
-  `analysisOutputLimit` are the analyst's seams into the snapshot (bound
-  matches only). The catalog's HTTP client is the store's own
-  (`providers.NewCatalogClient`), swapped by the boot traffic test before
-  the store exists.
+  every agent entry change, each warning once. Both warnings are LOG
+  LINES (the daemon's log), like every other load warning here; nothing
+  else surfaces them. `reportCatalogBindings` and the effort report run
+  again when the active snapshot changes (`Store.SetOnSnapshotChange`),
+  and `Store.CatalogError()` is logged at mount so a broken pin is never
+  silent. `analysisEffortLevels` and `analysisOutputLimit` are the
+  analyst's seams into the snapshot (bound matches only). The catalog's
+  HTTP client is the store's own (`providers.NewCatalogClient`), swapped
+  by the boot traffic test before any store exists.
 `catalog.go` restores/persists the model catalog (ids + context
 windows) around the wrapper. The wrapper is ALWAYS installed: the
 config.yaml kill-switch only disables analysis (`analysis_bypassed`

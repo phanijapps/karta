@@ -2107,15 +2107,15 @@ export interface components {
             last_checked_at?: string;
             /** @description The validator the catalog server gave, sent back as `If-None-Match` on the next refresh. */
             etag?: string;
-            /** @description SHA-256 of the snapshot's canonical document. */
-            sha256: string;
+            /** @description SHA-256 of the snapshot's canonical document; absent when no snapshot is loaded (origin none). */
+            sha256?: string;
             vendors: number;
             models: number;
             /**
-             * @description The snapshot's origin — bundled is the one this binary was built with; refreshed, one an explicit refresh fetched later.
+             * @description The snapshot's origin — bundled is the one this binary was built with; refreshed, one an explicit refresh fetched later; none, no snapshot could be loaded (source none, a broken binary — said, not guessed).
              * @enum {string}
              */
-            origin: "bundled" | "refreshed";
+            origin: "bundled" | "refreshed" | "none";
             /** @description Set by a refresh when the outcome needs a word (for example the fetched snapshot was older than the bundled one, which therefore stays active). */
             note?: string;
         };

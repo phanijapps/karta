@@ -68,7 +68,6 @@ listed (05 deleted `CompactTrigger` that way).
 | `intent`, `synthesis`, `hooks`, `compaction`, `sysprompt` | the engine's own capabilities |
 | `modelrouting` | cloud/local/ward policy over `providers` + `registry` |
 | `modelsdev` | WHAT A MODEL IS: the pinned models.dev snapshot (stdlib-only) — its trimmed bundle and generator, a configured provider's binding to catalog vendors, lookup (bound / cross / unknown), the one explicit refresh and its cache |
-| `modelsdev` | WHAT A MODEL IS: the pinned models.dev snapshot (stdlib-only) — its trimmed bundle and generator, a configured provider's binding to catalog vendors, lookup (bound / cross / unknown), the one explicit refresh and its cache |
 | `resourceindex` | mirrors skills/agents/MCP into the memory store for recall |
 | `store` | SQLite: sessions, messages, events, approved-source provenance — the Timeline Tree's spine (the largest kernel package; every approved-projection path names it) |
 | `registry`, `providers`, `config`, `noclobber` | the config registry (fsnotify + yaml), the provider store + keyring, the seed prompts/config schema, no-clobber file writes (x/sys) |

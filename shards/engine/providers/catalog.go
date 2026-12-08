@@ -7,11 +7,11 @@ import (
 )
 
 // Catalog is the daemon's in-memory model catalog: per-provider model
-// lists with their last successful refresh time. Nothing is persisted
-// under ~/.zbot/ and nothing survives a restart — manual-refresh
-// semantics by design. Reads are instant snapshot reads; all warming
-// goes through Set (the refresh endpoint and successful discovery share
-// that one path).
+// lists with their last successful refresh time, restored from the store
+// at startup and persisted through OnSet — manual-refresh semantics by
+// design: nothing here dials a provider on its own. Reads are instant
+// snapshot reads; all warming goes through Set (the refresh endpoint and
+// successful discovery share that one path).
 type Catalog struct {
 	mu      sync.Mutex
 	entries map[string]catalogEntry

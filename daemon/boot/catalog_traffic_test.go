@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"zbot/daemon/chat"
 	"zbot/daemon/server"
@@ -36,14 +37,15 @@ func (c *catalogTrip) RoundTrip(r *http.Request) (*http.Response, error) {
 func TestNoSnapshotRequestThroughBootListProviderRefreshAndRun(t *testing.T) {
 	ctx := context.Background()
 	home := t.TempDir()
-	mounted, _ := mountForTest(t, ctx, home, filepath.Join(home, "config", "mcps"))
 
-	// The catalog's ONLY client — installed before the store exists, so a
-	// request made anywhere, by anything, is counted.
+	// The catalog's ONLY client — installed before ANY store exists (the
+	// mount builds one of its own), so a request made anywhere, by
+	// anything, is counted.
 	trip := &catalogTrip{}
 	oldFactory := providers.NewCatalogClient
 	providers.NewCatalogClient = func() *http.Client { return &http.Client{Transport: trip} }
 	t.Cleanup(func() { providers.NewCatalogClient = oldFactory })
+	mounted, _ := mountForTest(t, ctx, home, filepath.Join(home, "config", "mcps"))
 	url := "https://catalog.invalid/api.json"
 	paths := config.NewPaths(home)
 	if err := mkdirAll(paths.ProvidersDir); err != nil {
@@ -84,7 +86,8 @@ func TestNoSnapshotRequestThroughBootListProviderRefreshAndRun(t *testing.T) {
 	srv := httptest.NewServer(api.Routes())
 	t.Cleanup(srv.Close)
 
-	// 1. Boot and the listing: nothing is fetched.
+	// 1. Boot, an idle moment, and the listing: nothing is fetched.
+	time.Sleep(400 * time.Millisecond)
 	res, err := http.Get(srv.URL + "/api/models")
 	if err != nil || res.StatusCode != http.StatusOK {
 		t.Fatalf("listing: %v %v", err, res.StatusCode)

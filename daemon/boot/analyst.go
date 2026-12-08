@@ -99,8 +99,9 @@ func effortReporter(levels func(string, string) []string, logf func(string, ...a
 
 // watchAgentEffort reports the effort warnings at mount and again
 // whenever an agent entry changes (edits, adds, removes — the
-// registry's change feed).
-func watchAgentEffort(reg *registry.Registry, levels func(string, string) []string, logf func(string, ...any)) {
+// registry's change feed). It returns the report for the root to call
+// again when the active snapshot changes (a refresh may bring levels).
+func watchAgentEffort(reg *registry.Registry, levels func(string, string) []string, logf func(string, ...any)) func() {
 	report := effortReporter(levels, logf)
 	report(reg.Snapshot().Agents)
 	reg.Subscribe(func(ch registry.Change) {
@@ -108,6 +109,7 @@ func watchAgentEffort(reg *registry.Registry, levels func(string, string) []stri
 			report(reg.Snapshot().Agents)
 		}
 	})
+	return func() { report(reg.Snapshot().Agents) }
 }
 
 // exposedBindFor reports whether a bind host puts the daemon beyond the

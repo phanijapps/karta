@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+
+	"zbot/shard/engine/modelsdev"
 )
 
 // ModelCatalogConfig names where an explicit model-metadata snapshot
@@ -42,7 +44,7 @@ func validateModelCatalog(c ModelCatalogConfig) error {
 	}
 	parsed, err := url.Parse(u)
 	if err != nil || parsed.Host == "" {
-		return fmt.Errorf("config: model_catalog.url must be an absolute URL (got %q)", u)
+		return fmt.Errorf("config: model_catalog.url must be an absolute URL (got %s)", modelsdev.DescribeURL(u))
 	}
 	switch parsed.Scheme {
 	case "https":
@@ -53,5 +55,6 @@ func validateModelCatalog(c ModelCatalogConfig) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("config: model_catalog.url must be https (http is allowed on loopback only, for tests; got %q)", u)
+	// scheme, host and path only — an operator may put a token in the query.
+	return fmt.Errorf("config: model_catalog.url must be https (http is allowed on loopback only, for tests; got %s)", modelsdev.DescribeURL(u))
 }

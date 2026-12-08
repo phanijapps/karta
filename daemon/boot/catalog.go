@@ -38,6 +38,18 @@ func wireCatalogFacts(catalog *providers.Catalog, store *providers.Store) {
 	catalog.SetEnrich(store.Enrich())
 }
 
+// reportCatalogBindings logs, for the active snapshot, every configured
+// provider whose `catalog:` names no vendor — at mount and again whenever
+// the active snapshot changes (a refresh may bring the vendor).
+func reportCatalogBindings(store *providers.Store, logf func(string, ...any)) func() {
+	return func() {
+		ix := store.Metadata()
+		for _, w := range catalogBindingWarnings(store.List(), ix) {
+			logf("%s", w)
+		}
+	}
+}
+
 // catalogBindingWarnings reports every configured provider whose
 // `catalog:` declaration names no vendor in the snapshot — a warning,
 // never an error: the provider loads and its models qualify by address

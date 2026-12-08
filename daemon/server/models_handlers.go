@@ -143,14 +143,19 @@ func describeSnapshot(outLimit **int, tools **apigen.ToolSupport, reasoning **bo
 }
 
 // catalogStatusView maps the store's snapshot status to the contract.
-// No snapshot reads as source "none" with a zero time — said, not guessed.
+// No snapshot reads as source "none", origin `none`, no digest — said,
+// not guessed.
 func catalogStatusView(st providers.CatalogStatus) apigen.ModelCatalogStatus {
-	view := apigen.ModelCatalogStatus{Source: st.Source, Sha256: st.SHA256, Vendors: st.Vendors, Models: st.Models, Origin: apigen.ModelCatalogStatusOrigin(st.Origin), RefreshEnabled: st.RefreshEnabled}
-	if view.Source == "" {
-		view.Source = "none"
+	view := apigen.ModelCatalogStatus{Source: st.Source, Vendors: st.Vendors, Models: st.Models, Origin: apigen.ModelCatalogStatusOrigin(st.Origin), RefreshEnabled: st.RefreshEnabled}
+	if st.SHA256 != "" {
+		sha := st.SHA256
+		view.Sha256 = &sha
+	}
+	if view.Source == "" || st.Origin == providers.OriginNone {
+		view.Source, view.Origin = "none", apigen.ModelCatalogStatusOriginNone
 	}
 	if view.Origin == "" {
-		view.Origin = apigen.Bundled
+		view.Origin = apigen.ModelCatalogStatusOriginBundled
 	}
 	if t, ok := modelsdev.ParseTime(st.FetchedAt); ok {
 		view.FetchedAt = t
@@ -183,7 +188,9 @@ func (s *Server) RefreshModelCatalog(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, modelsdev.ErrRefused):
 		writeError(w, http.StatusBadGateway, "catalog_invalid", err.Error())
 	default:
-		writeError(w, http.StatusBadGateway, "catalog_unreachable", "the model catalog could not be refreshed")
+		// A fetched document that could not be cached: nothing changed on our
+		// side, and the error names the cache path — the client sees it.
+		writeError(w, http.StatusBadGateway, "catalog_unreachable", err.Error())
 	}
 }
 

@@ -18,7 +18,6 @@ const (
 	DefaultSource = "https://models.dev/api.json"
 
 	// FetchTimeout bounds the whole request.
-	// FetchTimeout bounds the whole request.
 	FetchTimeout = 60 * time.Second
 )
 
@@ -94,6 +93,13 @@ func Fetch(ctx context.Context, client *http.Client, rawURL, ifNoneMatch string,
 	}
 	if client == nil {
 		client = NewClient()
+	} else {
+		// Whatever client is injected, a redirect is never followed: a 3xx
+		// would be a second request to a host nobody configured. The
+		// redirect is refused here, not trusted to the injector.
+		c := *client
+		c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		client = &c
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
@@ -115,7 +121,7 @@ func Fetch(ctx context.Context, client *http.Client, rawURL, ifNoneMatch string,
 		if resp.StatusCode >= 300 && resp.StatusCode < 400 {
 			return Fetched{}, fmt.Errorf("%w: the catalog answered with a redirect (%d), which is not followed", ErrRefused, resp.StatusCode)
 		}
-		return Fetched{}, fmt.Errorf("%w: the catalog answered %s", ErrUnreachable, resp.Status)
+		return Fetched{}, fmt.Errorf("%w: the catalog answered %d", ErrUnreachable, resp.StatusCode) // the status code, never the server's reason phrase
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, int64(MaxDocumentBytes)+1))
 	if err != nil {
@@ -124,7 +130,7 @@ func Fetch(ctx context.Context, client *http.Client, rawURL, ifNoneMatch string,
 	if len(body) > MaxDocumentBytes {
 		return Fetched{}, fmt.Errorf("%w: the document exceeds %d bytes", ErrRefused, MaxDocumentBytes)
 	}
-	gz, meta, err := Generate(body, Meta{Source: rawURL, FetchedAt: formatTime(now), LastCheckedAt: formatTime(now), ETag: resp.Header.Get("ETag"), Generator: GeneratorID})
+	gz, meta, err := Generate(body, Meta{Source: DescribeURL(rawURL), FetchedAt: formatTime(now), LastCheckedAt: formatTime(now), ETag: resp.Header.Get("ETag"), Generator: GeneratorID})
 	if err != nil {
 		return Fetched{}, fmt.Errorf("%w: %w", ErrRefused, err)
 	}

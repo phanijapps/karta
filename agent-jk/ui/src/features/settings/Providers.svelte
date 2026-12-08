@@ -358,9 +358,9 @@
   {/if}
 
   {#if load.kind === 'ready'}
-    <div class="catalog-status" role="status" aria-label="Model metadata">
+    <section class="catalog-status" aria-label="Model metadata">
       <h3>Model metadata</h3>
-      {#if snapshot}
+      {#if snapshot && snapshot.source !== 'none'}
         {@const line = snapshotLine(snapshot)}
         <p><strong>{line.text}</strong>{#if line.stale}<span class="badge warn">stale</span>{/if}</p>
         <p class="muted">What a model is — its context window, max output, tools and reasoning — comes from <code>{describeSource(snapshot.source)}</code>, bound to each provider's endpoint. Your <code>model_limits.yaml</code> always wins.</p>
@@ -374,15 +374,15 @@
         {/if}
         {#if catalogOutcome}
           {#if catalogOutcome.ok}
-            <p class="outcome ok">{catalogOutcome.status.last_checked_at ? 'Catalog current' : 'Catalog fetched'} — {snapshotLine(catalogOutcome.status).text}.{catalogOutcome.status.note ? ` ${catalogOutcome.status.note}.` : ''}</p>
+            <p class="outcome ok" role="status">{catalogOutcome.status.note ? catalogOutcome.status.note : catalogOutcome.status.last_checked_at && catalogOutcome.status.last_checked_at !== catalogOutcome.status.fetched_at ? 'Catalog current' : 'Catalog fetched'} — {snapshotLine(catalogOutcome.status).text}.</p>
           {:else}
             <p class="outcome err" role="alert">{catalogOutcome.message}</p>
           {/if}
         {/if}
       {:else}
-        <p class="muted">The daemon did not report a model-metadata snapshot.</p>
+        <p class="muted" role="status">{snapshot?.source === 'none' ? 'The daemon could not load a model-metadata snapshot — the bundled one failed its check, a broken build. Context windows fall back to 128k; the daemon log says why.' : 'The daemon did not report a model-metadata snapshot.'}</p>
       {/if}
-    </div>
+    </section>
   {/if}
 
   {#if showForm}

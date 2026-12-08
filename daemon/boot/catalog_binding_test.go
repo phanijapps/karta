@@ -1,8 +1,12 @@
 package boot
 
 import (
+	"fmt"
+	"os"
 	"strings"
 	"testing"
+
+	"zbot/shard/engine/config"
 
 	"zbot/shard/engine/modelsdev"
 	"zbot/shard/engine/providers"
@@ -36,5 +40,40 @@ func TestUnknownCatalogBindingWarnsAtBoot(t *testing.T) {
 	}
 	if got := catalogBindingWarnings(nil, ix); got != nil {
 		t.Fatalf("no providers, no warnings: %q", got)
+	}
+}
+
+// The warning reaches the operator through the wiring the root installs.
+// The function's own test above passed while nothing in production called
+// it — so this one checks the call sites in boot.go too.
+func TestCatalogBindingWarningIsWiredIntoTheRoot(t *testing.T) {
+	if _, err := modelsdev.Bundled(); err != nil {
+		t.Skipf("no bundled snapshot: %v", err)
+	}
+	paths := config.NewPaths(t.TempDir())
+	if err := os.MkdirAll(paths.ProvidersDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	store, err := providers.NewStore(paths, config.Config{Providers: []config.ProviderConfig{
+		{Name: "zai", Type: "openai-compatible", BaseURL: "https://api.z.ai/api/coding/paas/v4", Catalog: "no-such-vendor"},
+	}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(store.Close)
+	var logged []string
+	logf := func(format string, args ...any) { logged = append(logged, fmt.Sprintf(format, args...)) }
+	reportCatalogBindings(store, logf)()
+	if len(logged) != 1 || !strings.Contains(logged[0], `provider zai: catalog: "no-such-vendor"`) {
+		t.Fatalf("logged %q", logged)
+	}
+	src, err := os.ReadFile("boot.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, call := range []string{"reportCatalogBindings(provStore, logf)", "reportBindings()", "provStore.SetOnSnapshotChange(", "watchAgentEffort(reg, analysisEffortLevels(catalog), logf)", "provStore.CatalogError()"} {
+		if !strings.Contains(string(src), call) {
+			t.Errorf("boot.Run does not call %s — the warning would be a function nobody calls", call)
+		}
 	}
 }

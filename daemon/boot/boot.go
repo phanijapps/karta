@@ -298,7 +298,17 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 		// request, then use the context guard rather than silently offloading it.
 		// Compaction and skill provisioning stay behind their existing seams.
 		catalog = restoreCatalogAndRouting(db, eng, provStore)
-		watchAgentEffort(reg, analysisEffortLevels(catalog), func(format string, args ...any) { log.Printf(prod.Name+": "+format, args...) })
+		logf := func(format string, args ...any) { log.Printf(prod.Name+": "+format, args...) }
+		reportEfforts := watchAgentEffort(reg, analysisEffortLevels(catalog), logf)
+		reportBindings := reportCatalogBindings(provStore, logf)
+		reportBindings()
+		// A refreshed snapshot can bring (or take away) a vendor or a level:
+		// both warnings are decided again when it changes. The pin's own
+		// health is never silent either.
+		provStore.SetOnSnapshotChange(func() { reportBindings(); reportEfforts() })
+		if err := provStore.CatalogError(); err != nil {
+			log.Printf("%s: %v", prod.Name, err)
+		}
 		budget = modelrouting.ModelInputBudget(provStore, catalog)
 		eng.SetRunOptions(einoengine.RunOptions{
 			InputBudget:   budget,

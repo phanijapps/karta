@@ -4187,7 +4187,7 @@ components:
     ModelCatalogStatus:
       type: object
       additionalProperties: false
-      required: [source, fetched_at, sha256, vendors, models, origin, refresh_enabled]
+      required: [source, fetched_at, vendors, models, origin, refresh_enabled]
       properties:
         refresh_enabled:
           type: boolean
@@ -4215,7 +4215,8 @@ components:
         sha256:
           type: string
           pattern: '^[0-9a-f]{64}$'
-          description: SHA-256 of the snapshot's canonical document.
+          description: SHA-256 of the snapshot's canonical document; absent
+            when no snapshot is loaded (origin none).
         vendors:
           type: integer
           minimum: 0
@@ -4224,10 +4225,11 @@ components:
           minimum: 0
         origin:
           type: string
-          enum: [bundled, refreshed]
+          enum: [bundled, refreshed, none]
           description: The snapshot's origin — bundled is the one this
             binary was built with; refreshed, one an explicit refresh
-            fetched later.
+            fetched later; none, no snapshot could be loaded (source
+            none, a broken binary — said, not guessed).
         note:
           type: string
           maxLength: 512

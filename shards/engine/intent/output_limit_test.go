@@ -46,7 +46,7 @@ func TestAnalystAsksForTheOutputLimit(t *testing.T) {
 	}
 	d, err = a.Analyze(context.Background(), "goal", pkt, "zai", "glm-5.3", tiny)
 	if err != nil {
-		t.Skipf("a 9k window cannot fit this packet: %v", err)
+		t.Fatalf("a 9k window must still trim and analyze (the valve measures against the window): %v", err)
 	}
 	if !d.Trimmed {
 		t.Fatal("a tiny window must trim the packet although a large output is declared")

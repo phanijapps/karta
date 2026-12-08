@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -90,6 +91,8 @@ func TestRefreshedSnapshotReResolvesCataloguedModelsWithoutProviderTraffic(t *te
 		t.Fatalf("provider hits after discovery = %d", providerHits.Load())
 	}
 
+	changes := 0
+	store.SetOnSnapshotChange(func() { changes++ })
 	// A fetched snapshot becomes active and re-resolves the catalogued model.
 	st, err := store.RefreshCatalog(context.Background())
 	if err != nil {
@@ -114,6 +117,9 @@ func TestRefreshedSnapshotReResolvesCataloguedModelsWithoutProviderTraffic(t *te
 	if m := catalog.ModelOrID("zai", "glm-5.3"); m.CatalogContext != 222222 {
 		t.Fatalf("after the second refresh: %+v", m)
 	}
+	if changes != 2 {
+		t.Fatalf("the snapshot-change hook fired %d times; want one per activation", changes)
+	}
 	// Not modified: everything stays, the check advances (the in-memory
 	// check is precise; the reported form is to the second).
 	before := *store.checked.Load()
@@ -124,6 +130,12 @@ func TestRefreshedSnapshotReResolvesCataloguedModelsWithoutProviderTraffic(t *te
 	}
 	if after := *store.checked.Load(); !after.After(before) || st2.LastCheckedAt == "" {
 		t.Fatalf("the last check did not advance: %v → %v", before, after)
+	}
+	if st2.Note == "" || !strings.Contains(st2.Note, "not modified") {
+		t.Fatalf("a not-modified refresh must say so: %+v", st2)
+	}
+	if store.CatalogError() != nil {
+		t.Fatalf("a healthy snapshot has no catalog error: %v", store.CatalogError())
 	}
 	if m := catalog.ModelOrID("zai", "glm-5.3"); m.CatalogContext != 222222 {
 		t.Fatalf("after not-modified: %+v", m)

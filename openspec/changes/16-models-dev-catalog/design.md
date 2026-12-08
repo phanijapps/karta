@@ -124,8 +124,9 @@ budget: `decode.go` (types, decode, validate, trim), `index.go` (the
 index and lookup), `bind.go` (binding), `snapshot.go` (bundle, cache
 file, activation), `fetch.go` (the request), `cmd/bundle/main.go` (the
 generator — file in, file out; it takes no `context`, so rule 2.2 needs
-no allowlist entry). `providers` and `shards/engine/config` import it;
-it imports nothing of the tree. Its package-AGENTS.md states that
+no allowlist entry). `providers` and `shards/engine/config` import it (config only for
+`DescribeURL`, so a load error never carries a URL's query); it imports
+nothing of the tree. Its package-AGENTS.md states that
 `TestSnapshotBoundary` (`go list -deps`, not `-test`: Go stdlib only) is
 the *only* enforcement of that purity — a design choice, not a gate.
 

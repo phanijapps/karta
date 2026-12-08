@@ -54,7 +54,8 @@ COMPOSER (rule 6.4), not a shard. Never imports clients or UI code.
   operation does not exist), 502 `catalog_unreachable` /
   `catalog_invalid` typed; nothing else fetches — `daemon/boot`'s
   traffic test counts through boot, a listing, a provider refresh and a
-  chat run — plus
+  chat run. A status with no snapshot says so (`source`/`origin` `none`,
+  no digest) rather than guessing — plus
   MCP management (`/api/mcps` CRUD + `POST .../test` probe) and skill
   management (`/api/skills` CRUD + detail) over the registry's write
   paths.

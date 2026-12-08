@@ -166,7 +166,7 @@ type upstreamModality struct {
 func Decode(raw []byte) (*Document, error) {
 	var top map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &top); err != nil {
-		return nil, fmt.Errorf("%w: not a vendor map: %w", ErrInvalid, err)
+		return nil, fmt.Errorf("%w: not a vendor map: %w", ErrInvalid, jsonErr(err))
 	}
 	if top == nil {
 		return nil, fmt.Errorf("%w: not a vendor map", ErrInvalid)
@@ -178,7 +178,7 @@ func Decode(raw []byte) (*Document, error) {
 		}
 		var u upstream
 		if err := json.Unmarshal(rawVendor, &u); err != nil {
-			return nil, fmt.Errorf("%w: vendor %q: %w", ErrInvalid, key, err)
+			return nil, fmt.Errorf("%w: vendor %q: %w", ErrInvalid, key, jsonErr(err))
 		}
 		if u.Models == nil {
 			return nil, fmt.Errorf("%w: vendor %q has no models map", ErrInvalid, key)
@@ -205,12 +205,12 @@ func decodeModel(key string, raw json.RawMessage) (*Model, error) {
 	}
 	var u upstreamModel
 	if err := json.Unmarshal(raw, &u); err != nil {
-		return nil, fmt.Errorf("model %q: %w", key, err)
+		return nil, fmt.Errorf("model %q: %w", key, jsonErr(err))
 	}
 	if u.ID != "" && u.ID != key {
 		return nil, fmt.Errorf("model %q declares id %q", key, u.ID)
 	}
-	m := &Model{ID: key, Name: u.Name, Family: u.Family, ReasoningOptions: u.ReasoningOptions, ToolCall: u.ToolCall, Reasoning: u.Reasoning, ReleaseDate: u.ReleaseDate, Status: u.Status}
+	m := &Model{ID: key, Name: u.Name, Family: u.Family, ReasoningOptions: sanitizeOptions(u.ReasoningOptions), ToolCall: u.ToolCall, Reasoning: u.Reasoning, ReleaseDate: u.ReleaseDate, Status: u.Status}
 	if u.Cost != nil {
 		m.Cost = &Cost{Input: u.Cost.Input, Output: u.Cost.Output, CacheRead: u.Cost.CacheRead, CacheWrite: u.Cost.CacheWrite}
 	}
@@ -236,6 +236,46 @@ func decodeModel(key string, raw json.RawMessage) (*Model, error) {
 	return m, nil
 }
 
+// jsonErr keeps the body out of error strings: a syntax error names a
+// character of the document, so it becomes a fixed sentence; every other
+// decode error (type mismatches) speaks of Go types and keys, and rides
+// along wrapped.
+func jsonErr(err error) error {
+	var syn *json.SyntaxError
+	if errors.As(err, &syn) {
+		return errors.New("malformed JSON")
+	}
+	return err
+}
+
+// sanitizeOptions keeps the effort levels the contract can carry: 1–32
+// characters, none empty, at most 16 — community data is not trusted to
+// respect the listing's bounds.
+func sanitizeOptions(in []Option) []Option {
+	if in == nil {
+		return nil
+	}
+	out := make([]Option, 0, len(in))
+	for _, o := range in {
+		if len(o.Values) == 0 {
+			out = append(out, Option{Type: o.Type})
+			continue
+		}
+		values := make([]string, 0, len(o.Values))
+		for _, v := range o.Values {
+			if v == "" || len([]rune(v)) > 32 {
+				continue
+			}
+			values = append(values, v)
+		}
+		if len(values) > 16 {
+			values = values[:16]
+		}
+		out = append(out, Option{Type: o.Type, Values: values})
+	}
+	return out
+}
+
 // Canonical returns the document's canonical bytes: the same document
 // always yields the same bytes (map keys sorted, no whitespace), which
 // is what makes the bundle reproducible and lets a digest identify it.
@@ -255,7 +295,7 @@ func Canonical(doc *Document) ([]byte, error) {
 func ReadCanonical(b []byte) (*Document, error) {
 	var doc Document
 	if err := json.Unmarshal(b, &doc); err != nil {
-		return nil, fmt.Errorf("%w: not a canonical document: %w", ErrInvalid, err)
+		return nil, fmt.Errorf("%w: not a canonical document: %w", ErrInvalid, jsonErr(err))
 	}
 	if doc.Vendors == nil {
 		return nil, fmt.Errorf("%w: not a canonical document", ErrInvalid)

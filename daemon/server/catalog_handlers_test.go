@@ -72,11 +72,14 @@ func listingStatus(t *testing.T, base string) apigen.ModelCatalogStatus {
 	return *listing.Catalog
 }
 
+var lastRefreshBody string
+
 func refresh(t *testing.T, base string) (int, apigen.ModelCatalogStatus, string) {
 	t.Helper()
 	res := doJSON(t, http.MethodPost, base+"/api/models/catalog/refresh", "")
 	body, _ := io.ReadAll(res.Body)
 	res.Body.Close()
+	lastRefreshBody = string(body)
 	var status apigen.ModelCatalogStatus
 	_ = json.Unmarshal(body, &status)
 	var e struct{ Code string }
@@ -118,7 +121,7 @@ func TestCatalogRefreshIsExplicitAndOfflineSafe(t *testing.T) {
 		if code != http.StatusBadGateway || errCode != "catalog_unreachable" || hits.Load() != 1 {
 			t.Fatalf("code %d %q, hits %d", code, errCode, hits.Load())
 		}
-		if st := listingStatus(t, srv.URL); st.Origin != apigen.Bundled || st.Source != modelsdev.DefaultSource || st.Vendors == 0 {
+		if st := listingStatus(t, srv.URL); st.Origin != apigen.ModelCatalogStatusOriginBundled || st.Source != modelsdev.DefaultSource || st.Vendors == 0 {
 			t.Fatalf("the pin must be reported unchanged: %+v", st)
 		}
 	})
@@ -136,7 +139,7 @@ func TestCatalogRefreshIsExplicitAndOfflineSafe(t *testing.T) {
 			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Etag": {`"t"`}}, Body: io.NopCloser(strings.NewReader(tinyCatalog))}, nil
 		}))
 		code, status, _ := refresh(t, srv.URL)
-		if code != http.StatusOK || status.Origin != apigen.Refreshed || status.Source != url || status.Vendors != 1 || status.Models != 1 || status.Etag == nil || *status.Etag != `"t"` || status.LastCheckedAt == nil || hits.Load() != 1 {
+		if code != http.StatusOK || status.Origin != apigen.ModelCatalogStatusOriginRefreshed || status.Source != url || status.Vendors != 1 || status.Models != 1 || status.Etag == nil || *status.Etag != `"t"` || status.LastCheckedAt == nil || hits.Load() != 1 {
 			t.Fatalf("after the fetch: code %d, %+v, hits %d", code, status, hits.Load())
 		}
 		if validator.Load() != "" {
@@ -146,7 +149,7 @@ func TestCatalogRefreshIsExplicitAndOfflineSafe(t *testing.T) {
 			t.Fatal("a configured URL means the refresh exists")
 		}
 		code, status, _ = refresh(t, srv.URL)
-		if code != http.StatusOK || status.Origin != apigen.Refreshed || status.Etag == nil || hits.Load() != 2 || status.LastCheckedAt == nil {
+		if code != http.StatusOK || status.Origin != apigen.ModelCatalogStatusOriginRefreshed || status.Etag == nil || hits.Load() != 2 || status.LastCheckedAt == nil {
 			t.Fatalf("after not-modified: code %d, %+v, hits %d", code, status, hits.Load())
 		}
 		if validator.Load() != `"t"` {
@@ -177,11 +180,11 @@ func TestCatalogRefreshIsExplicitAndOfflineSafe(t *testing.T) {
 			if code != http.StatusBadGateway || errCode != want {
 				t.Errorf("%s: code %d %q", tc.name, code, errCode)
 			}
-			if st := listingStatus(t, srv.URL); st.Origin != apigen.Bundled {
+			if st := listingStatus(t, srv.URL); st.Origin != apigen.ModelCatalogStatusOriginBundled {
 				t.Errorf("%s: the active snapshot changed: %+v", tc.name, st)
 			}
-			if strings.Contains(errCode, "SECRET") {
-				t.Errorf("%s: the body leaked", tc.name)
+			if strings.Contains(lastRefreshBody, "SECRET") {
+				t.Errorf("%s: the body leaked into the response: %s", tc.name, lastRefreshBody)
 			}
 		}
 		// Too large: the cap is the catalog package's; lowered for the test.
@@ -244,7 +247,7 @@ func TestListModelsCarriesCatalogFacts(t *testing.T) {
 		t.Fatal(err)
 	}
 	res.Body.Close()
-	if listing.Catalog == nil || listing.Catalog.Origin != apigen.Bundled || listing.Catalog.Source != modelsdev.DefaultSource || listing.Catalog.Vendors != 328 || listing.Catalog.Models != 9915 {
+	if listing.Catalog == nil || listing.Catalog.Origin != apigen.ModelCatalogStatusOriginBundled || listing.Catalog.Source != modelsdev.DefaultSource || listing.Catalog.Vendors != 328 || listing.Catalog.Models != 9915 {
 		t.Fatalf("catalog status = %+v", listing.Catalog)
 	}
 	if len(listing.Models) != 3 {

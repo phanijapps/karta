@@ -134,8 +134,9 @@ func intentRecipe(live intentpiece.Live, d intentDeps) (*intent.Wrapper, func(),
 			Settings:       func() config.IntentSettings { return config.ReadIntentSettings(configDir) },
 			AnalysisModel:  cfg.Intent.Model,
 			ComposePersona: composePersona,
-			// The model's own limits, through the one resolution chain
-			// (catalog window → limits table → 32k).
+			// The model's own limits, through the one resolution chain (file →
+			// Ollama's report → the bound catalog → the residual table → the
+			// cross-vendor minimum → the 128K default).
 			Window:       analysisWindow(provStore, catalog),
 			EffortLevels: analysisEffortLevels(catalog),
 			OutputLimit:  analysisOutputLimit(catalog),

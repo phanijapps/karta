@@ -93,7 +93,7 @@ async function openProviders(page: Page) {
 test('snapshot provenance is shown — counts, fetch date, origin — scheme, host and path only, never the query', async ({ page }) => {
   await mockDaemon(page);
   const dialog = await openProviders(page);
-  const block = dialog.getByRole('status', { name: 'Model metadata' });
+  const block = dialog.getByRole('region', { name: 'Model metadata' });
   await expect(block).toContainText('9,915 models from 328 vendors');
   await expect(block).toContainText('fetched Dec 7, 2026');
   await expect(block).toContainText('bundled with this version');
@@ -107,7 +107,7 @@ test('a stale snapshot is marked, measured from its last check', async ({ page }
   const fortyDaysAgo = new Date(Date.now() - 40 * 86_400_000).toISOString();
   await mockDaemon(page, { status: { ...refreshed, last_checked_at: fortyDaysAgo } });
   const dialog = await openProviders(page);
-  const block = dialog.getByRole('status', { name: 'Model metadata' });
+  const block = dialog.getByRole('region', { name: 'Model metadata' });
   await expect(block.getByText('stale', { exact: true })).toBeVisible();
   await expect(block).toContainText('last checked');
   await expect(block).toContainText('refreshed');
@@ -116,16 +116,16 @@ test('a stale snapshot is marked, measured from its last check', async ({ page }
 test('refresh is a click, never automatic: opening, idling and a connection test request nothing; the button requests exactly once', async ({ page }) => {
   const counts = await mockDaemon(page);
   const dialog = await openProviders(page);
-  await expect(dialog.getByRole('status', { name: 'Model metadata' })).toBeVisible();
+  await expect(dialog.getByRole('region', { name: 'Model metadata' })).toBeVisible();
   await page.waitForTimeout(600);
   expect(counts.refresh).toBe(0);
   await dialog.getByRole('button', { name: 'Test connection' }).click();
   await expect(dialog.getByRole('heading', { name: /Connection OK/ })).toBeVisible();
   expect(counts.refresh).toBe(0);
   await dialog.getByRole('button', { name: 'Refresh catalog' }).click();
-  await expect(dialog.getByRole('status', { name: 'Model metadata' })).toContainText('Catalog current');
-  await expect(dialog.getByRole('status', { name: 'Model metadata' })).toContainText('https://mirror.example/api.json');
-  await expect(dialog.getByRole('status', { name: 'Model metadata' })).toContainText('refreshed');
+  await expect(dialog.getByRole('region', { name: 'Model metadata' })).toContainText('Catalog current'); // the mock's last check is later than its fetch
+  await expect(dialog.getByRole('region', { name: 'Model metadata' })).toContainText('https://mirror.example/api.json');
+  await expect(dialog.getByRole('region', { name: 'Model metadata' })).toContainText('refreshed');
   expect(counts.refresh).toBe(1);
 });
 
@@ -139,7 +139,7 @@ for (const c of failures) {
     await mockDaemon(page, { refresh: c });
     const dialog = await openProviders(page);
     await dialog.getByRole('button', { name: 'Refresh catalog' }).click();
-    const block = dialog.getByRole('status', { name: 'Model metadata' });
+    const block = dialog.getByRole('region', { name: 'Model metadata' });
     await expect(block.getByRole('alert')).toContainText(c.text);
     await expect(block).toContainText('bundled with this version');
     await expect(block).toContainText('https://models.dev/api.json');
@@ -149,7 +149,7 @@ for (const c of failures) {
 test('no refresh control when no catalog URL is configured; nothing is ever requested', async ({ page }) => {
   const counts = await mockDaemon(page, { status: { ...bundled, refresh_enabled: false } });
   const dialog = await openProviders(page);
-  const block = dialog.getByRole('status', { name: 'Model metadata' });
+  const block = dialog.getByRole('region', { name: 'Model metadata' });
   await expect(block).toContainText('Refresh is off');
   await expect(dialog.getByRole('button', { name: 'Refresh catalog' })).toHaveCount(0);
   await page.waitForTimeout(400);
@@ -191,4 +191,67 @@ test('the catalog vendor is visible on the provider and editable on a managed on
   expect(patch.catalog).toBe('zai');
   expect(patch).not.toHaveProperty('locality');
   expect(patch).not.toHaveProperty('base_url');
+});
+
+test('a freshly fetched snapshot reads "fetched"; a not-modified one carries the daemon\'s note', async ({ page }) => {
+  // 200: last check == fetch time → "Catalog fetched".
+  const fresh = { ...bundled, source: 'https://mirror.example/api.json', fetched_at: '2026-12-20T10:00:00Z', last_checked_at: '2026-12-20T10:00:00Z', origin: 'refreshed' };
+  await mockDaemon(page, { refresh: { status: 200, body: fresh } });
+  let dialog = await openProviders(page);
+  await dialog.getByRole('button', { name: 'Refresh catalog' }).click();
+  await expect(dialog.getByRole('status').filter({ hasText: 'Catalog fetched' })).toBeVisible();
+  // A not-modified answer: the daemon's note is the outcome line.
+  const noted = { ...refreshed, note: 'not modified — the catalog still serves the fetched snapshot' };
+  await mockDaemon(page, { refresh: { status: 200, body: noted } });
+  dialog = await openProviders(page);
+  await dialog.getByRole('button', { name: 'Refresh catalog' }).click();
+  await expect(dialog.getByRole('status').filter({ hasText: 'not modified' })).toBeVisible();
+});
+
+test('the live region is the outcome line, not the block with the button in it', async ({ page }) => {
+  await mockDaemon(page);
+  const dialog = await openProviders(page);
+  const block = dialog.getByRole('region', { name: 'Model metadata' });
+  await expect(block).toBeVisible();
+  await expect(block.getByRole('status')).toHaveCount(0); // nothing to announce until an outcome exists
+  await block.getByRole('button', { name: 'Refresh catalog' }).click();
+  await expect(block.getByRole('status')).toHaveCount(1);
+});
+
+test('a broken pin is said, not shown as a snapshot of nothing', async ({ page }) => {
+  await mockDaemon(page, { status: { source: 'none', fetched_at: '0001-01-01T00:00:00Z', vendors: 0, models: 0, origin: 'none', refresh_enabled: false } });
+  const dialog = await openProviders(page);
+  const block = dialog.getByRole('region', { name: 'Model metadata' });
+  await expect(block).toContainText('could not load a model-metadata snapshot');
+  await expect(block).not.toContainText('0 models from 0 vendors');
+  await expect(block).not.toContainText('bundled with this version');
+});
+
+test('create omits an empty catalog vendor; an edit that clears it sends ""', async ({ page }) => {
+  const posts: unknown[] = [];
+  const patches: unknown[] = [];
+  await mockDaemon(page, { patches });
+  await page.route('**/api/providers', (route) => {
+    if (route.request().method() === 'POST') {
+      posts.push(route.request().postDataJSON());
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ ...provider, origin: 'file' }) });
+    }
+    if (route.request().method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ providers: [{ ...provider, origin: 'file' }] }) });
+    return route.fallback();
+  });
+  const dialog = await openProviders(page);
+  await dialog.getByRole('button', { name: 'Add provider' }).click();
+  let form = dialog.getByRole('form', { name: 'Add provider' });
+  await form.getByRole('textbox', { name: 'Provider name' }).fill('newone');
+  await form.getByRole('textbox', { name: /Base URL/ }).fill('http://localhost:11434/v1');
+  await form.getByRole('button', { name: 'Create provider' }).click();
+  await expect.poll(() => posts.length).toBe(1);
+  expect(posts[0]).not.toHaveProperty('catalog');
+  await dialog.getByRole('button', { name: /zai/ }).click(); // the mock's managed provider
+  await dialog.getByRole('button', { name: 'Edit', exact: true }).click();
+  form = dialog.getByRole('form', { name: 'Edit provider' });
+  await form.getByRole('textbox', { name: 'Catalog vendor' }).fill('');
+  await form.getByRole('button', { name: 'Save changes' }).click();
+  await expect.poll(() => patches.length).toBeGreaterThanOrEqual(1);
+  expect((patches[patches.length - 1] as Record<string, unknown>).catalog).toBe('');
 });

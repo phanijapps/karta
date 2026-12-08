@@ -953,16 +953,19 @@ func (e MessageRole) Valid() bool {
 
 // Defines values for ModelCatalogStatusOrigin.
 const (
-	Bundled   ModelCatalogStatusOrigin = "bundled"
-	Refreshed ModelCatalogStatusOrigin = "refreshed"
+	ModelCatalogStatusOriginBundled   ModelCatalogStatusOrigin = "bundled"
+	ModelCatalogStatusOriginNone      ModelCatalogStatusOrigin = "none"
+	ModelCatalogStatusOriginRefreshed ModelCatalogStatusOrigin = "refreshed"
 )
 
 // Valid indicates whether the value is a known member of the ModelCatalogStatusOrigin enum.
 func (e ModelCatalogStatusOrigin) Valid() bool {
 	switch e {
-	case Bundled:
+	case ModelCatalogStatusOriginBundled:
 		return true
-	case Refreshed:
+	case ModelCatalogStatusOriginNone:
+		return true
+	case ModelCatalogStatusOriginRefreshed:
 		return true
 	default:
 		return false
@@ -3295,21 +3298,21 @@ type ModelCatalogStatus struct {
 	// Note Set by a refresh when the outcome needs a word (for example the fetched snapshot was older than the bundled one, which therefore stays active).
 	Note *string `json:"note,omitempty"`
 
-	// Origin The snapshot's origin — bundled is the one this binary was built with; refreshed, one an explicit refresh fetched later.
+	// Origin The snapshot's origin — bundled is the one this binary was built with; refreshed, one an explicit refresh fetched later; none, no snapshot could be loaded (source none, a broken binary — said, not guessed).
 	Origin ModelCatalogStatusOrigin `json:"origin"`
 
 	// RefreshEnabled Whether the refresh operation exists — false when `model_catalog.url` is empty (the bundled snapshot still answers; clients hide the control).
 	RefreshEnabled bool `json:"refresh_enabled"`
 
-	// Sha256 SHA-256 of the snapshot's canonical document.
-	Sha256 string `json:"sha256"`
+	// Sha256 SHA-256 of the snapshot's canonical document; absent when no snapshot is loaded (origin none).
+	Sha256 *string `json:"sha256,omitempty"`
 
 	// Source The URL the snapshot was fetched from (scheme, host and path — never a query).
 	Source  string `json:"source"`
 	Vendors int    `json:"vendors"`
 }
 
-// ModelCatalogStatusOrigin The snapshot's origin — bundled is the one this binary was built with; refreshed, one an explicit refresh fetched later.
+// ModelCatalogStatusOrigin The snapshot's origin — bundled is the one this binary was built with; refreshed, one an explicit refresh fetched later; none, no snapshot could be loaded (source none, a broken binary — said, not guessed).
 type ModelCatalogStatusOrigin string
 
 // ModelEntry defines model for ModelEntry.

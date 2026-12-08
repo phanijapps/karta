@@ -89,11 +89,17 @@ func LoadCache(dataDir string) (*Index, error) {
 	if hex.EncodeToString(sum[:]) != f.Meta.SHA256 {
 		return nil, fmt.Errorf("%w: cache document does not match its recorded digest", ErrDigest)
 	}
-	vendors, models := f.Document.Count()
+	// The same validation as any other document: a hand-edited cache with
+	// a null vendor or model must be refused, not panic at the first read.
+	validated, err := ReadCanonical(canonical)
+	if err != nil {
+		return nil, err
+	}
+	vendors, models := validated.Count()
 	if f.Meta.Vendors == 0 {
 		f.Meta.Vendors, f.Meta.Models = vendors, models
 	}
-	return NewIndex(f.Document, f.Meta), nil
+	return NewIndex(validated, f.Meta), nil
 }
 
 // Newest returns whichever of two snapshots was fetched later; nil is

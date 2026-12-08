@@ -43,6 +43,7 @@ type CatalogStatus struct {
 const (
 	OriginBundled   = "bundled"
 	OriginRefreshed = "refreshed"
+	OriginNone      = "none" // no snapshot could be loaded (a broken pin)
 )
 
 // Metadata returns the active snapshot: the binary's pin, or a cache a
@@ -56,12 +57,12 @@ func (s *Store) Metadata() *modelsdev.Index {
 	s.metaOnce.Do(func() {
 		bundled, err := modelsdev.Bundled()
 		if err != nil {
-			s.setLastErr(fmt.Errorf("model catalog: %w", err))
+			s.setCatalogErr(fmt.Errorf("model catalog: %w", err))
 			return
 		}
 		s.bundled = bundled
 		if cached, err := modelsdev.LoadCache(s.dataDir); err != nil {
-			s.setLastErr(fmt.Errorf("model catalog cache ignored: %w", err))
+			s.setCatalogErr(fmt.Errorf("model catalog cache ignored: %w", err))
 		} else if cached != nil {
 			s.cached.Store(cached)
 		}
@@ -71,11 +72,40 @@ func (s *Store) Metadata() *modelsdev.Index {
 }
 
 // activate makes a snapshot the active one. Callers own the rule that
-// it must be the newest (a refresh never downgrades the pin).
+// it must be the newest (a refresh never downgrades the pin). A change
+// notifies the root's hook (daemon/boot re-reports the warnings that
+// depend on the snapshot — catalog bindings, agent efforts).
 func (s *Store) activate(ix *modelsdev.Index) {
-	if ix != nil {
-		s.snapshot.Store(ix)
+	if ix == nil {
+		return
 	}
+	before := s.snapshot.Load()
+	s.snapshot.Store(ix)
+	if fn := s.onSnapshotChange.Load(); fn != nil && before != ix {
+		(*fn)()
+	}
+}
+
+// SetOnSnapshotChange registers a callback run after the active snapshot
+// changes (never under a lock). The root re-reports what the snapshot
+// decides: a `catalog:` that names no vendor, an agent effort its pinned
+// model does not list.
+func (s *Store) SetOnSnapshotChange(fn func()) {
+	s.onSnapshotChange.Store(&fn)
+}
+
+// CatalogError reports why no snapshot — or no cache — could be loaded
+// (nil when healthy). The root logs it at mount: a broken pin must not
+// be silent.
+func (s *Store) CatalogError() error {
+	if e := s.catalogErr.Load(); e != nil {
+		return *e
+	}
+	return nil
+}
+
+func (s *Store) setCatalogErr(err error) {
+	s.catalogErr.Store(&err)
 }
 
 // SetCatalogClient replaces the catalog's HTTP client — the boot test
@@ -111,10 +141,13 @@ func (s *Store) Enrich() func(provider string, m Model) Model {
 func (s *Store) CatalogStatus() CatalogStatus {
 	ix := s.Metadata()
 	if ix == nil {
-		return CatalogStatus{RefreshEnabled: s.cfg.ModelCatalog.RefreshEnabled()}
+		return CatalogStatus{Source: "none", Origin: OriginNone, RefreshEnabled: s.cfg.ModelCatalog.RefreshEnabled()}
 	}
 	meta := ix.Meta()
 	st := CatalogStatus{Source: meta.Source, FetchedAt: meta.FetchedAt, LastCheckedAt: meta.LastCheckedAt, ETag: meta.ETag, SHA256: meta.SHA256, Vendors: meta.Vendors, Models: meta.Models, Origin: OriginBundled, RefreshEnabled: s.cfg.ModelCatalog.RefreshEnabled()}
+	if meta.Source == "" {
+		st.Source, st.Origin = "none", OriginNone
+	}
 	if c := s.cached.Load(); c != nil && c == ix {
 		st.Origin = OriginRefreshed
 	}
@@ -166,7 +199,9 @@ func (s *Store) RefreshCatalog(ctx context.Context) (CatalogStatus, error) {
 				}
 			}
 		}
-		return s.CatalogStatus(), nil
+		st := s.CatalogStatus()
+		st.Note = "not modified — the catalog still serves the fetched snapshot"
+		return st, nil
 	case modelsdev.StatusFetched:
 		s.checked.Store(&f.CheckedAt)
 		if _, err := modelsdev.SaveCache(s.dataDir, f); err != nil {

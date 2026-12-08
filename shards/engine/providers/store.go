@@ -36,15 +36,17 @@ type Store struct {
 	// The model-metadata snapshot: the pin, the cache a refresh fetched,
 	// the active one, the last check, and the catalog's own HTTP client
 	// (never the provider's) — see snapshot.go.
-	metaOnce      sync.Once
-	bundled       *modelsdev.Index
-	cached        atomic.Pointer[modelsdev.Index]
-	snapshot      atomic.Pointer[modelsdev.Index]
-	checked       atomic.Pointer[time.Time]
-	catalogClient atomic.Pointer[http.Client]
-	fw            *fsnotify.Watcher
-	stopOnce      sync.Once
-	quit          chan struct{}
+	metaOnce         sync.Once
+	bundled          *modelsdev.Index
+	cached           atomic.Pointer[modelsdev.Index]
+	snapshot         atomic.Pointer[modelsdev.Index]
+	checked          atomic.Pointer[time.Time]
+	catalogClient    atomic.Pointer[http.Client]
+	catalogErr       atomic.Pointer[error]
+	onSnapshotChange atomic.Pointer[func()]
+	fw               *fsnotify.Watcher
+	stopOnce         sync.Once
+	quit             chan struct{}
 }
 
 // Typed mutation failures, mapped by the server to contract statuses.
@@ -240,6 +242,9 @@ func (s *Store) Create(ctx context.Context, entry Provider, cred *CredentialInpu
 	}
 	if len(s.snap.Load().names) >= maxProviders {
 		return Provider{}, ErrCapacity
+	}
+	if entry.Catalog != "" && !validCatalogName(entry.Catalog) {
+		return Provider{}, errors.New("providers: catalog must be a catalog vendor id (letters, digits, dot, underscore, dash)")
 	}
 	if err := validateCredentialInput(cred, true); err != nil {
 		return Provider{}, err
