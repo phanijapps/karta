@@ -50,8 +50,6 @@ type recoveryDeps struct {
 // non-nil. A nil member means "this engine has no such thing" — the recipe
 // skips it, and a route that depends on it answers unavailable.
 type engineKit struct {
-	engine domain.AgentEngine
-
 	// catalog and budget: the model facts every build needs (chat, the
 	// intent wrapper, the resource index) — built the same way by both.
 	catalog *providers.Catalog

@@ -37,11 +37,9 @@ func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *eng
 	})
 	switch err := ps.Wait(ctx); {
 	case err == nil:
-		eng, _, ok := m.engine.Get()
-		if !ok {
+		if _, _, ok := m.engine.Get(); !ok {
 			return fmt.Errorf("mount engine: the seam slot is unbound")
 		}
-		kit.engine = eng
 		return nil
 	case ctx.Err() != nil:
 		return ctx.Err()

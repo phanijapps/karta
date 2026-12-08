@@ -41,7 +41,7 @@ func TestDefaultBuildMountsEino(t *testing.T) {
 	}
 	t.Cleanup(ps.Close)
 	kit := &engineKit{}
-	if err := mounted.mountEngine(ctx, engineMountInputs{cfg: config.Config{EngineLoop: "adk"}, reg: registry.New(), provStore: ps, db: db, caps: mounted.caps, paths: paths}, kit); err != nil {
+	if err := mounted.mountEngine(ctx, engineMountInputs{cfg: config.Config{EngineLoop: "adk", Skills: config.SkillsConfig{Injection: config.SkillsProgressive}}, reg: registry.New(), provStore: ps, db: db, caps: mounted.caps, paths: paths}, kit); err != nil {
 		t.Fatalf("mountEngine: %v", err)
 	}
 	eng, _, ok := mounted.engine.Get()
@@ -49,7 +49,9 @@ func TestDefaultBuildMountsEino(t *testing.T) {
 		t.Fatalf("the seam holds %v, want eino", eng)
 	}
 	for name, set := range map[string]bool{"recovery": kit.recovery != nil, "ensureWard": kit.ensureWard != nil, "bindWards": kit.bindWards != nil,
-		"setModelValidator": kit.setModelValidator != nil, "afterToolsMounted": kit.afterToolsMounted != nil, "dropWard": kit.dropWard != nil, "catalog": kit.catalog != nil, "budget": kit.budget != nil} {
+		"setModelValidator": kit.setModelValidator != nil, "afterToolsMounted": kit.afterToolsMounted != nil, "dropWard": kit.dropWard != nil,
+		"evictWard": kit.evictWard != nil, "dropSourceIndex": kit.dropSourceIndex != nil, "activeWardName": kit.activeWardName != nil,
+		"catalog": kit.catalog != nil, "budget": kit.budget != nil, "progressiveSkills": kit.progressiveSkills} {
 		if !set {
 			t.Errorf("the default build's kit lacks %s", name)
 		}

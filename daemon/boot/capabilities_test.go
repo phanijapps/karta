@@ -14,44 +14,10 @@ import (
 	"zbot/shard/engine/config"
 	"zbot/shard/engine/providers"
 	"zbot/shard/engine/store"
-	"zbot/shard/engine/wardtest"
 	"zbot/shard/memory/alaya"
 	"zbot/zh/domain"
 	"zbot/zh/eventbus"
 )
-
-// publishingWard is a product's ward provider that publishes its capability
-// (domain.CapabilityPublisher) — the declaration's tools come from a
-// throwaway host, exactly as the product's does.
-type publishingWard struct{ *wardtest.Provider }
-
-func (p publishingWard) Capabilities() []domain.Capability {
-	throwaway := p.NewHost()
-	return []domain.Capability{{
-		Name: "ward", Title: "ward", PlaneOwned: true, Planes: []string{domain.PlaneResearch, domain.PlaneChat},
-		Provider: throwaway.Tools().Provider(),
-	}}
-}
-
-func count(xs []string, x string) int {
-	n := 0
-	for _, v := range xs {
-		if v == x {
-			n++
-		}
-	}
-	return n
-}
-
-type fakeWardPublisher struct{ tools []string }
-
-func (f fakeWardPublisher) Capabilities() []domain.Capability {
-	var ts []domain.Tool
-	for _, n := range f.tools {
-		ts = append(ts, defOnlyTool{name: n})
-	}
-	return []domain.Capability{{Name: "ward", Title: "ward", Planes: []string{domain.PlaneResearch, domain.PlaneChat}, PlaneOwned: true, Prompt: "the ward's files", Provider: listProv{ts}}}
-}
 
 // Advertised equals offered, on the chat plane, end to end: the lean
 // exchange's prompt roster section names exactly the tools its request
@@ -128,26 +94,9 @@ func (f *capturingCompleter) ChatCompletion(_ context.Context, _ providers.Provi
 	return f.responses[i], nil
 }
 
-type defOnlyTool struct{ name string }
-
-func (d defOnlyTool) Def() domain.Def {
-	return domain.Def{Name: d.name, Description: "the " + d.name + " tool"}
-}
-func (d defOnlyTool) Exec(context.Context, string) domain.Result {
-	return domain.Result{}
-}
-
 type listProv struct{ tools []domain.Tool }
 
 func (l listProv) Tools() []domain.Tool { return l.tools }
-
-func toolNamesOf(tools []domain.Tool) []string {
-	out := make([]string, 0, len(tools))
-	for _, t := range tools {
-		out = append(out, t.Def().Name)
-	}
-	return out
-}
 
 func contains(xs []string, x string) bool {
 	for _, v := range xs {
@@ -156,15 +105,6 @@ func contains(xs []string, x string) bool {
 		}
 	}
 	return false
-}
-
-func keysOf(m map[string]domain.Capability) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
 }
 
 // chatForTest wires the lean exchange the way the product does (boot.go):

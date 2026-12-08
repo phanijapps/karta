@@ -70,7 +70,7 @@ func intentRecipe(live intentpiece.Live, d intentDeps) (*intent.Wrapper, func(),
 		// bodies through the engine's skill tool — only on the ADK spine;
 		// the legacy loop (and skills.injection: bodies) keeps full bodies.
 		ProgressiveSkills: d.kit.progressiveSkills,
-		Wards:             wardIndex(ctx, wardVault),
+		Wards:             wardIndex(ctx, wardVault, d.kit),
 		RecallFn: func(ctx context.Context, goal string) ([]string, []string) {
 			// Memory: fused recall minus resource-index records.
 			page, err := alayaSys.Recall(ctx, domain.RecallRequest{Query: goal, Limit: 8}, domain.AlayaHostContext{Source: domain.SourceAgent, AgentID: "root"})
@@ -251,7 +251,17 @@ func (l llmCaller) completeReportingStop(ctx context.Context, provider, model, s
 // wardIndex is the intent wrapper's ward roster source, or nil when no
 // vault is bound — nil, not an empty func: the wrapper keys its ward
 // step on a nil index (05, reviewer P2-11).
-func wardIndex(ctx context.Context, vault domain.WardVault) intent.WardIndex {
+// wardIndex is the ward listing for the intent prompt — nil for an engine
+// that hosts no wards (the hand build until 20): a prompt step commanding
+// tools the run does not offer is the "unknown tool" failure (14).
+func wardIndex(ctx context.Context, vault domain.WardVault, kit *engineKit) intent.WardIndex {
+	if kit == nil || kit.ensureWard == nil {
+		return nil
+	}
+	return wardIndexFor(ctx, vault)
+}
+
+func wardIndexFor(ctx context.Context, vault domain.WardVault) intent.WardIndex {
 	if vault == nil {
 		return nil
 	}

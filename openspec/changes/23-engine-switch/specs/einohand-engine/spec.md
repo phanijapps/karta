@@ -23,13 +23,28 @@ runtime switch and no binary that carries both engines.
 
 ### Requirement: The hand build's routes that need eino-only machinery answer unavailable
 
-Routes whose work depends on machinery einohand does not have (evidence
-review, synthesis retry) SHALL keep their contract and answer the
-documented `unavailable` under the einohand build; every other route
-SHALL behave as in the eino build.
+Routes whose work depends on machinery einohand does not have yet SHALL
+keep their contract and answer the documented `unavailable` under the
+einohand build: evidence review, synthesis retry, and — because the hand
+build hosts no wards until change 20 — ward deletion and eviction. A
+research session's ward stays bound in the store and its runs proceed
+unhosted; the restart re-entry into the ward is skipped. The intent
+prompt SHALL NOT command ward tools the run does not offer. Every other
+route SHALL behave as in the eino build.
 
 #### Scenario: Synthesis retry under the hand build
 
 - **WHEN** a client requests a synthesis retry on the einohand build
 - **THEN** the response is the contract's `unavailable`, not an error
   from missing machinery
+
+#### Scenario: Ward deletion under the hand product
+
+- **WHEN** a client deletes a ward on the einohand build
+- **THEN** the response is the contract's `unavailable`, and the ward's
+  files are untouched
+
+#### Scenario: The intent prompt commands only offered tools
+
+- **WHEN** a goal run starts on the einohand build
+- **THEN** the prompt carries no ward step (the run cannot enter wards)

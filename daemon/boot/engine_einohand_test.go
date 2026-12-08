@@ -11,7 +11,6 @@ import (
 	"zbot/shard/engine/providers"
 	"zbot/shard/engine/registry"
 	"zbot/shard/engine/store"
-	"zbot/zh/domain"
 )
 
 // TestHandBuildMountsEinohand: this build mounts einohand on the seam —
@@ -49,7 +48,7 @@ func TestHandBuildMountsEinohand(t *testing.T) {
 	if !ok || eng == nil || eng.Name() != "einohand" {
 		t.Fatalf("the seam holds %v, want einohand", eng)
 	}
-	if kit.engine == nil || kit.catalog == nil || kit.budget == nil || kit.activeWardName == nil {
+	if kit.catalog == nil || kit.budget == nil || kit.activeWardName == nil {
 		t.Fatalf("the kit is incomplete: %+v", kit)
 	}
 	for name, fn := range map[string]bool{"recovery": kit.recovery != nil, "ensureWard": kit.ensureWard != nil, "bindWards": kit.bindWards != nil,
@@ -64,5 +63,4 @@ func TestHandBuildMountsEinohand(t *testing.T) {
 	if kit.activeWardName("s") != "" {
 		t.Error("the hand build hosts no wards until change 20")
 	}
-	_ = domain.AgentEngine(eng)
 }

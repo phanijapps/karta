@@ -162,7 +162,9 @@ and `engine_mount.go` speak only the seam — `domain.AgentEngine` on the
 plate's engine slot — and the `engineKit` (the optional machinery an engine
 hands back: catalog and budget always; ward binding, the model-proposal
 validator, the MCP executor's adoption, the recovery recipe and the
-droppers only where the engine has them). Every line that names an engine's
+droppers only where the engine has them). The one place the concrete eino
+type is asserted is `recoveryRecipe` (`session_eviction.go`), off the seam
+slot. Every line that names an engine's
 package lives in files that only that engine's build compiles:
 
 - `engine_eino.go` (`//go:build !einohand`, the default build) and the three
@@ -173,8 +175,11 @@ package lives in files that only that engine's build compiles:
   publishes it on the slot from the root scope (no piece: nothing to
   withdraw), and leaves the eino-only members nil; the routes that depend on
   them (evidence review, synthesis retry) answer the contract's
-  `unavailable`, and a session's ward stays bound while its runs proceed
-  unhosted (ward hosting arrives with change 20).
+  `unavailable`; a session's ward stays bound while its runs proceed
+  unhosted (ward hosting arrives with change 20), ward deletion and
+  eviction answer `unavailable`, the intent prompt carries no ward step,
+  `engine_loop` and `skills.injection` are ignored, and an unresolvable
+  input budget fails runs closed (a one-byte ceiling, said once).
 
 Builds: `task build:agent-jk` / `build:daemon` (eino only) and
 `build:agent-jk-hand` / `build:daemon-hand` (`-tags einohand`, no eino code

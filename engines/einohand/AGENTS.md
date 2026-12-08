@@ -4,8 +4,9 @@ Karta's second engine — a chess engine behind the one protocol
 (`zh/domain.AgentEngine`), with different inner workings. It lives under
 `engines/` (18), its own module `zbot/engine/einohand`; its closure is
 `zbot/zh`, `zbot/shard/*` and itself (`boundary_test.go`, gates rule 6.6);
-it never imports the first engine. Not selectable until change 23 (build
-tags); until then the product contains `eino` only.
+it never imports the first engine. Selected at build time since 23:
+`daemon/boot/engine_einohand.go` (`//go:build einohand`) mounts it; the
+product built with `task build:agent-jk-hand` carries it and no eino.
 
 ## What it is
 

@@ -12,6 +12,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"sync"
 
 	"zbot/engine/einohand"
 	"zbot/shard/engine/hooks"
@@ -28,6 +29,15 @@ func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *eng
 	}
 	kit.catalog = restoreCatalog(in.db, in.provStore)
 	kit.budget = modelrouting.ModelInputBudget(in.provStore, kit.catalog)
+	// A budget the router cannot resolve must not become "no guard" (the
+	// router's own rule: never a silent clamp): einohand gets a ceiling no
+	// request fits, so the run fails before the model is called — said once.
+	var budgetOnce sync.Map
+	unresolvable := func(providerName, modelID string) {
+		if _, seen := budgetOnce.LoadOrStore(providerName+"/"+modelID, true); !seen {
+			log.Printf("einohand: no input budget for %s/%s: runs on it will be refused", providerName, modelID)
+		}
+	}
 	eng := einohand.New(einohand.Deps{
 		Providers: in.provStore,
 		Store:     in.db,
@@ -41,7 +51,8 @@ func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *eng
 		InputBudget: func(providerName, modelID string) int {
 			n, err := kit.budget(providerName, modelID)
 			if err != nil {
-				return 0
+				unresolvable(providerName, modelID)
+				return 1 // fail closed: every request exceeds a one-byte ceiling
 			}
 			return n
 		},
@@ -49,7 +60,6 @@ func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *eng
 	if err := m.publishEngine(eng); err != nil {
 		return err
 	}
-	kit.engine = eng
 	// no ward hosting until change 20: a session's ward stays bound in the
 	// store and its runs proceed unhosted — a valid state (05)
 	kit.activeWardName = func(string) string { return "" }

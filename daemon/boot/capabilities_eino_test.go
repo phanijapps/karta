@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 
@@ -165,4 +166,69 @@ func chatForEinoTest(t *testing.T, ctx context.Context, home, mcps string, wards
 	t.Helper()
 	eng := einoengine.New(nil, nil, nil, core.BuiltinProvider{}, nil)
 	return chatForTest(t, ctx, home, mcps, func(k *engineKit) { k.afterToolsMounted = adoptMCPTools(eng) }, wards...)
+}
+
+// helpers the eino-typed tests use (the engine-less tests under the hand
+// build do not)
+
+func count(xs []string, x string) int {
+	n := 0
+	for _, v := range xs {
+		if v == x {
+			n++
+		}
+	}
+	return n
+}
+
+func toolNamesOf(tools []domain.Tool) []string {
+	out := make([]string, 0, len(tools))
+	for _, t := range tools {
+		out = append(out, t.Def().Name)
+	}
+	return out
+}
+
+func keysOf(m map[string]domain.Capability) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// helpers the eino-typed tests use (the engine-less tests under the hand
+// build do not)
+
+// publishingWard is a product's ward provider that publishes its capability
+// (domain.CapabilityPublisher) — the declaration's tools come from a
+// throwaway host, exactly as the product's does.
+type publishingWard struct{ *wardtest.Provider }
+
+func (p publishingWard) Capabilities() []domain.Capability {
+	throwaway := p.NewHost()
+	return []domain.Capability{{
+		Name: "ward", Title: "ward", PlaneOwned: true, Planes: []string{domain.PlaneResearch, domain.PlaneChat},
+		Provider: throwaway.Tools().Provider(),
+	}}
+}
+
+type fakeWardPublisher struct{ tools []string }
+
+func (f fakeWardPublisher) Capabilities() []domain.Capability {
+	var ts []domain.Tool
+	for _, n := range f.tools {
+		ts = append(ts, defOnlyTool{name: n})
+	}
+	return []domain.Capability{{Name: "ward", Title: "ward", Planes: []string{domain.PlaneResearch, domain.PlaneChat}, PlaneOwned: true, Prompt: "the ward's files", Provider: listProv{ts}}}
+}
+
+type defOnlyTool struct{ name string }
+
+func (d defOnlyTool) Def() domain.Def {
+	return domain.Def{Name: d.name, Description: "the " + d.name + " tool"}
+}
+func (d defOnlyTool) Exec(context.Context, string) domain.Result {
+	return domain.Result{}
 }

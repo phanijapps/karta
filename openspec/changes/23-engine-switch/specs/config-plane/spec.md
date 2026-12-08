@@ -9,9 +9,10 @@ default `adk` after the migration slice — `legacy` during the transition),
 under `compaction`: `summarizer` (optional qualified `provider/model` for
 in-run summaries; empty = the run's own model) and `tool_result_cap`
 (size in BYTES; absent = 12 KB). Unknown values SHALL hard-fail (strict
-decode). `engine_loop` is read by the eino build only: an einohand build
-still decodes it strictly (an invalid value fails load) and ignores it
-with a boot-time notice, because einohand has one run path.
+decode). `engine_loop` and `skills.injection` are read by the eino build
+only: an einohand build still decodes them strictly (an invalid value
+fails load) and ignores them — `engine_loop` with a boot-time notice —
+because einohand has one run path and no skill tool until change 20.
 
 #### Scenario: The run path is selectable
 - **WHEN** config sets `engine_loop: legacy`

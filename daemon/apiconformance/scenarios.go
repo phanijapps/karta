@@ -61,7 +61,8 @@ var Scenarios = []Scenario{
 	{ID: "events.unknown-session", Run: scenarioEventsUnknownSession},
 	{ID: "session.warden-marker", Run: scenarioSessionWardenMarker, NeedsVault: true},
 	{ID: "sessions.cursor", Run: scenarioSessionsCursor},
-	{ID: "research.one-schema-run", Run: scenarioResearchOneSchema},
+	// a build-configuration scenario (23): no client half in the manifest, like wards.unwired
+	{ID: "research.one-schema-run", Run: scenarioResearchOneSchema, DaemonOnly: true},
 }
 
 // RunAll runs every scenario as a subtest named by id.

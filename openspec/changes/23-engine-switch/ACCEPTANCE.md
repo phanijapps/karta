@@ -31,8 +31,13 @@ for f in daemon/boot/*.go; do case "$f" in *_test.go) continue;; esac; case "$(h
   eino build and the hand build, including the one-schema scenario.
 
 ```bash
-( export PATH="$HOME/go/bin:$PATH"; task test:conformance:product >/tmp/ac23-4a.log 2>&1 && task test:conformance:product-hand >/tmp/ac23-4b.log 2>&1 ) && grep -q '^--- PASS: TestScenarios' /tmp/ac23-4a.log && grep -q '^--- PASS: TestScenarios' /tmp/ac23-4b.log && grep -qi 'one-schema\|oneschema' /tmp/ac23-4b.log && echo "AC4 MET"
+( export PATH="$HOME/go/bin:$PATH"; task test:conformance:product >/tmp/ac23-4a.log 2>&1 && task test:conformance:product-hand >/tmp/ac23-4b.log 2>&1 ) && grep -q '^ok' /tmp/ac23-4a.log && grep -q '^--- PASS: TestScenarios' /tmp/conformance-product-hand.log && grep -qE '^\s+--- PASS: TestScenarios/research.one-schema-run' /tmp/conformance-product-hand.log && echo "AC4 MET"
 ```
+
+(`test:conformance:product` runs without `-v`, so its proof is the `ok`
+line; the hand task writes its full `-v` log to
+`/tmp/conformance-product-hand.log`, where the one-schema subtest is
+named.)
 
 - [ ] **AC5 — The documents and the record.** The map and the boot document
   name the two builds; the change validates.

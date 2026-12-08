@@ -117,13 +117,14 @@ tasks:
     desc: The client conformance suite against the product built with einohand (23) — the same scenarios, the one-schema run included
     cmds:
       - |
-        cd daemon && {{.CGO}} GOWORK=off ZBOT_CONFORMANCE_TARGET=product-hand ZBOT_CONFORMANCE=1 go test -race -count=1 -v ./apiconformance/ > /tmp/conformance-product-hand.log 2>&1
-        rc=$?
+        cd daemon && {{.CGO}} GOWORK=off ZBOT_CONFORMANCE_TARGET=product-hand ZBOT_CONFORMANCE=1 go test -race -count=1 -v ./apiconformance/ > /tmp/conformance-product-hand.log 2>&1 || echo "the hand conformance exited non-zero"
+        grep -q '^ok' /tmp/conformance-product-hand.log || { echo 'conformance-product-hand: FAIL (see /tmp/conformance-product-hand.log)'; exit 1; }
         grep -E '^--- (PASS|FAIL):|^ok|^FAIL|apiconformance:' /tmp/conformance-product-hand.log | tail -12
         exit $rc
 
   build:agent-jk-hand:
-    desc: THE PRODUCT WITH THE SECOND ENGINE (23) — agent-jk with einohand and no eino code (-tags embedui,einohand), standalone (GOWORK=off), cgo; the UI must be built first as for build:agent-jk
+    desc: THE PRODUCT WITH THE SECOND ENGINE (23) — agent-jk with einohand and no eino code (-tags embedui,einohand), standalone (GOWORK=off), cgo; the UI built first, as for build:agent-jk
+    deps: [build:ui]
     cmds:
       - cd agent-jk && {{.CGO}} GOWORK=off go build -tags embedui,einohand -o bin/agent-jk-hand .
       # one engine per binary: einohand is in it, eino's compaction notice is not
@@ -144,7 +145,8 @@ tasks:
       - cd daemon && {{.CGO}} GOWORK=off go test -race -count=1 -tags einohand ./...
       # the build's own name for its engine — absent when the tag is dropped (no test to run)
       - |
-        cd daemon && {{.CGO}} GOWORK=off go test -race -count=1 -tags einohand -v -run '^TestHandBuildMountsEinohand$' ./boot/ 2>&1 | grep -q '^--- PASS: TestHandBuildMountsEinohand'
+        cd daemon && {{.CGO}} GOWORK=off go test -race -count=1 -tags einohand -v -run '^TestHandBuildMountsEinohand$' ./boot/ > /tmp/daemon-hand-name.log 2>&1
+        grep -q '^--- PASS: TestHandBuildMountsEinohand' /tmp/daemon-hand-name.log || { echo 'the hand build did not mount einohand (no test to run, or it failed)'; exit 1; }
         echo "hand: OK"
 
   test:zh:
