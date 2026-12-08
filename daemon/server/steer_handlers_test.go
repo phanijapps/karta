@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	apigen "zbot/daemon/server/apigen"
-	eino "zbot/engine/eino"
 	"zbot/zh/domain"
 )
 
@@ -66,7 +65,7 @@ func TestSteerSessionHandler(t *testing.T) {
 	}
 
 	// No live run → 409 so the client sends a normal turn instead.
-	eng3 := &steerEngine{err: eino.ErrNoLiveRun}
+	eng3 := &steerEngine{err: domain.ErrNoLiveRun}
 	srv3 := newSteerServer(t, eng3)
 	rec3 := httptest.NewRecorder()
 	srv3.SteerSession(rec3, httptest.NewRequest(http.MethodPost, "/x", strings.NewReader(`{"text":"continue"}`)), "sess-1")

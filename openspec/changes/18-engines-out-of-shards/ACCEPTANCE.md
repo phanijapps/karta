@@ -22,7 +22,7 @@ pass() (
   `engines/`, gone from the shard, its whole suite passing with `-race`.
 
 ```bash
-test ! -d shards/engine/eino && test -f engines/eino/go.mod && grep -q '^module zbot/engine/eino' engines/eino/go.mod && ( cd engines/eino && GOWORK=off CGO_ENABLED=1 go test -race -count=1 ./... >/tmp/ac18s-1.log 2>&1 ); ! grep -qE '^(--- FAIL|FAIL|panic:)' /tmp/ac18s-1.log && grep -q '^ok' /tmp/ac18s-1.log && echo "AC1 MET"
+rm -f /tmp/ac18s-1.log; test ! -d shards/engine/eino && test -f engines/eino/go.mod && grep -q '^module zbot/engine/eino' engines/eino/go.mod && ( cd engines/eino && GOWORK=off CGO_ENABLED=1 go test -race -count=1 ./... >/tmp/ac18s-1.log 2>&1 ); test -s /tmp/ac18s-1.log && ! grep -qE '^(--- FAIL|FAIL|panic:)' /tmp/ac18s-1.log && grep -q '^ok' /tmp/ac18s-1.log && echo "AC1 MET"
 ```
 
 - [ ] **AC2 — The boundary.** No file outside `engines/` imports Eino; no
@@ -63,7 +63,7 @@ written, exit codes captured without pipes:
 
 | AC | On `main` | Exit |
 |---|---|---|
-| AC1 | `test ! -d shards/engine/eino` is false (the directory is still in the shard), the chain stops, the log greps find no file: `grep: /tmp/ac18s-1.log: No such file or directory` ×2 | 2 |
+| AC1 | `test ! -d shards/engine/eino` is false (the directory is still in the shard), the chain stops before `test -s /tmp/ac18s-1.log` (just removed) | 1 |
 | AC2 | the first clause finds Eino under `shards/` (`!(…)` false); no output | 1 |
 | AC3 | `pass shards/engine ./intentpiece …` → `stat …/intentpiece: …` / `--- PASS` absent | 1 |
 | AC4 | `go.work` has no `./engines/eino` | 1 |
@@ -76,8 +76,9 @@ The engine's suite, `-race`, before and after the move (task 1.1, 1.2):
 | | Command | Result |
 |---|---|---|
 | `main` `8b413a5` | `cd shards/engine && GOWORK=off CGO_ENABLED=1 go test -race -count=1 -v ./eino/` | `ok zbot/shard/engine/eino 212.734s`; **410 `--- PASS:`**, 0 `--- FAIL:` |
-| branch `d89e4b1` | `cd engines/eino && GOWORK=off CGO_ENABLED=1 go test -race -count=1 -v ./...` | `ok zbot/engine/eino 210.337s`, `ok zbot/engine/eino/piece 2.344s`; **415 `--- PASS:`** = the same 410 names (`diff` of the sorted sets: identical) + the piece's 5; 0 `--- FAIL:` |
+| pre-commit tree (11:42, before the three seam tests were written) | `cd engines/eino && GOWORK=off CGO_ENABLED=1 go test -race -count=1 -v ./...` | `ok zbot/engine/eino 210.337s`, `ok zbot/engine/eino/piece 2.344s`; **415 `--- PASS:`** = the same 410 names (`diff` of the sorted sets: identical) + the piece's 5; 0 `--- FAIL:` |
 | branch `6440a8f` | `task test:engines` | `ok zbot/engine/eino 208.375s`, `ok …/piece 2.492s` |
+| final HEAD | `cd engines/eino && go test -race -count=1 -v ./...` | __HEAD_PASS__ `--- PASS:` = 410 + `TestBoundary` + the piece's 6 (`TestPiecePublishesTheSeam` added in `d89e4b1`); 0 `--- FAIL:` |
 
 The shard module after the move: 19 packages `ok` (`shards/engine`, `-race`);
 its Eino requires 3 → 0; its `go.mod` never references `zbot/engine`.

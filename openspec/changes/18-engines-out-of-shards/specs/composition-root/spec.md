@@ -29,3 +29,20 @@ mounts an engine by publishing it on the plate's `domain.AgentEngine` slot.
   (a test fixture), the root of `agent-jk`, and `agent-jk/cmd/zbot` —
   one root per binary, one tool, one fixture, one client — and nothing
   under `zh/` or `engines/`
+
+### Requirement: The allowlist promise is kept
+
+The harness entry points 04 and 05 allowlisted by name SHALL be reachable
+from the root. The workspace-measured `deadcode` over the rebuilt tree
+SHALL report only the names deadcode cannot see by construction — the
+`.Def` methods that satisfy `domain.Tool` by delegation — and
+`scripts/hygiene-gates.sh`'s `newtree_allow` SHALL list exactly those.
+
+#### Scenario: The fourteen names become reachable
+
+- **WHEN** `deadcode -test` is run from the workspace root over
+  `zbot/zh/... zbot/shard/... zbot/engine/... zbot/daemon/... zbot/agent-jk/...`
+  (no donor root exists)
+- **THEN** the tree's unreachable names are exactly the dispatch-only
+  `.Def` methods (one today: `readFileTool.Def`, in `engines/eino` since 18) and `newtree_allow`
+  matches

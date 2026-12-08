@@ -93,8 +93,9 @@ that assert the concrete adapter; one test path in
 **Gates.** `scripts/gates.sh`: rule 5.1's exception becomes `^engines/`; a
 new `ENFORCED_ENGINES` loop (standalone resolution + closure = `zbot/zh`,
 `zbot/shard/*`, `zbot/engine/<itself>`); the shard loop refuses any
-`zbot/engine/` dependency. `engines/eino/boundary_test.go` (the shard's
-`boundary_test.go` pattern).
+`zbot/engine/` dependency; 6.3/6.4/6.5 admit `engines/`. `engines/eino/boundary_test.go`
+(the shard's `boundary_test.go` pattern). `scripts/hygiene-gates.sh` carries
+the module in its list, its deadcode roots and its filter.
 
 **Tasks.** `go.work` adds `./engines/eino`; `build`, `test:*`, `lint:*` loops
 cover `engines/*/` as they cover `shards/*/`; `verify` and the gates with

@@ -110,8 +110,11 @@ zero failures, and the same count of `--- PASS:` lines (recorded on the day).
 
 1. **A slot-type change ripples further than expected** (the plate, the
    recipes). Bounded: the compiler lists it; D3's single assumption.
-2. **The deadcode/hygiene run** is from the workspace root and covers the
-   workspace; the new module joins it — nothing to do, verified in `verify`.
+2. **The hygiene ratchet measures modules by list.** `scripts/hygiene-gates.sh`
+   names its modules, its deadcode roots and its path filter explicitly —
+   the move had to carry all three (the first review caught that only the
+   allowlist path had moved: the closed-set assertion refused to measure).
+   Now carried; an unreachable function planted in the engine is reported.
 3. **The remaining shard's name is now wrong.** Accepted for this change;
    the follow-up is named in the proposal.
 

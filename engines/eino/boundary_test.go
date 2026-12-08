@@ -36,7 +36,8 @@ func TestBoundary(t *testing.T) {
 			continue
 		}
 		// go list prints a package with in-package tests as "pkg [pkg.test]";
-		// the bracketed variant names the same package.
+		// Fields splits that into "pkg" (checked) and "[pkg.test]" (no
+		// "zbot/" prefix, skipped) — the bracketed token never reaches under.
 		if okZ := under("zbot/zh", dep); okZ {
 			continue
 		}
@@ -54,8 +55,8 @@ func TestBoundary(t *testing.T) {
 	}
 }
 
-// under reports whether dep is prefix itself or a sub-package / test /
-// bracketed variant of it (never a longer name that merely starts with it).
+// under reports whether dep is prefix itself or a sub-package / test
+// variant of it (never a longer name that merely starts with it).
 func under(prefix, dep string) bool {
 	if !strings.HasPrefix(dep, prefix) {
 		return false
@@ -65,7 +66,7 @@ func under(prefix, dep string) bool {
 		return true
 	}
 	switch rest[0] {
-	case '/', '.', '_', '[', ' ':
+	case '/', '.', '_':
 		return true
 	}
 	return false
