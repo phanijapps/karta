@@ -2,7 +2,7 @@
 // reasoning and tool calls render from FRAMES, before any transcript row
 // exists, with staggered compositor-only entry that is static under
 // reduced motion. Screenshots are evidence.
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './helpers' // the hermetic preferences daemon: a spec that skips the helpers reaches the LIVE daemon through the dev proxy;
 
 async function mountRail(page: Page) {
   await page.goto('/');

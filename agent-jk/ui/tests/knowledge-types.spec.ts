@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers' // the hermetic preferences daemon: a spec that skips the helpers reaches the LIVE daemon through the dev proxy;
 
 // The Knowledge types card (Settings → Advanced) over the contract
 // surface (knowledge-ontology D-O10; @scenario:knowledge.types for the

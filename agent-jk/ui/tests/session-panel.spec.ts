@@ -2,7 +2,7 @@
 // what can I do" with NOW on top and the past collapsed; Session shows the
 // ward, the deliverables it wrote, and deduped agents. Tabs follow the
 // Modern Web Guidance "tabs" guide (aria-selected + underline shape).
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './helpers' // the hermetic preferences daemon: a spec that skips the helpers reaches the LIVE daemon through the dev proxy;
 
 // Keep this panel test independent of the user's live ward and session data.
 async function mockPanelSession(page: Page) {

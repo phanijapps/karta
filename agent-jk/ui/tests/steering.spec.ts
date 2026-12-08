@@ -3,7 +3,7 @@
 // a message STEERS it (POST /api/sessions/{id}/steer, read at the run's next
 // model call) instead of starting a second turn, and the placeholder names
 // it. An idle session still sends a normal turn. Self-contained mocks.
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './helpers' // the hermetic preferences daemon: a spec that skips the helpers reaches the LIVE daemon through the dev proxy;
 
 const NOW = '2026-12-01T15:00:00Z';
 

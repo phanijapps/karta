@@ -4,7 +4,7 @@
 // can report — ok, filling (past the reclaim target), near (about to be
 // reclaimed), indeterminate (thinking, nothing measurable yet), and a
 // reclaim that visibly shrinks the bar. Screenshots are evidence.
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './helpers' // the hermetic preferences daemon: a spec that skips the helpers reaches the LIVE daemon through the dev proxy;
 import { deriveContextUsage, type ContextUsage } from '../src/features/chat-stream/context-meter';
 
 async function mountMeter(page: Page) {

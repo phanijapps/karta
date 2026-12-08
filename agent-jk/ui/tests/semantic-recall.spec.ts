@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers' // the hermetic preferences daemon: a spec that skips the helpers reaches the LIVE daemon through the dev proxy;
 
 // The Semantic recall card (Settings → Advanced) shows the memory
 // embeddings producer's state from the daemon's health
