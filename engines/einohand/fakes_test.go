@@ -121,12 +121,19 @@ type fakeHooks struct {
 	mu        sync.Mutex
 	decisions map[string]domain.HookDecision
 	seen      []domain.HookEvent
+	onEvent   func(domain.HookEvent) // called for every event a runner sees
 }
 
 func (h *fakeHooks) Run(_ context.Context, ev domain.HookEvent) (domain.HookDecision, error) {
 	h.mu.Lock()
-	defer h.mu.Unlock()
 	h.seen = append(h.seen, ev)
+	onEvent := h.onEvent
+	h.mu.Unlock()
+	if onEvent != nil {
+		onEvent(ev)
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	if d, ok := h.decisions[ev.ToolName]; ok && ev.Event == domain.HookPreToolUse {
 		return d, nil
 	}

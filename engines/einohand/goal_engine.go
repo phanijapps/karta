@@ -245,12 +245,15 @@ func (e *Engine) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan do
 	// One cancel function, whichever bound applies: the request's deadline,
 	// else the goal timeout, else none.
 	base := context.WithoutCancel(ctx)
-	runCtx, cancel := context.WithCancel(base)
+	var runCtx context.Context
+	var cancel context.CancelFunc
 	switch {
 	case !r.deadline.IsZero():
 		runCtx, cancel = context.WithDeadline(base, r.deadline)
 	case r.goalTimeout > 0:
 		runCtx, cancel = context.WithTimeout(base, r.goalTimeout)
+	default:
+		runCtx, cancel = context.WithCancel(base)
 	}
 	events := make(chan domain.TimelineEvent, 64)
 	run := &liveRun{cancel: cancel, steers: newSteerQueue(), agent: r.agent, execID: execID, sessionID: r.sessionID, losses: &lossLog{}}

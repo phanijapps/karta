@@ -91,9 +91,9 @@ func TestEinohandInnerPolicy(t *testing.T) {
 			scriptStep{calls: []schema.ToolCall{{ID: "w", Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs(`karta memory remember --json {"kind":"fact","content":"x"}`)}}}},
 			scriptStep{text: "done"})
 		h.tools = []domain.Tool{remember}
-		h.start()
 		hooks := &fakeHooks{}
 		h.hooks = hooks
+		h.start()
 		ch, err := h.engine.RunGoal(context.Background(), domain.GoalRequest{SessionID: "s-" + t.Name(), Goal: "write", Model: "fake/m", LocalOnly: true})
 		if err != nil {
 			t.Fatal(err)
@@ -106,6 +106,11 @@ func TestEinohandInnerPolicy(t *testing.T) {
 		}
 		if !strings.Contains(out, CodeNotOffered) || len(remember.calls()) != 0 {
 			t.Fatalf("local-only: output %q, calls %v", out, remember.calls())
+		}
+		for _, ev := range hooks.events() {
+			if ev.ToolName == "memory_remember" {
+				t.Fatalf("a hook saw a shared-memory write under local-only: %+v", ev)
+			}
 		}
 	})
 	t.Run("the record carries the inner name, the assistant row the wire name", func(t *testing.T) {

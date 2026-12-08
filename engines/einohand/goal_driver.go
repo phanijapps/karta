@@ -30,6 +30,11 @@ type driveInput struct {
 // bounds the whole request).
 const historyTail = 400
 
+// exitBudget bounds the exit sequence's own context — created AT EXIT,
+// never at run start (a run longer than the budget must still write its
+// last rows). A variable so a test can shrink it.
+var exitBudget = 5 * time.Second
+
 // drive is the loop (design D2): steering → request → model → rows → the
 // one tool's calls on the seam → repeat; bounded by steps, model calls and
 // cancellation. The exit sequence is the contract: the run becomes
@@ -39,17 +44,20 @@ const historyTail = 400
 // the channel closes once.
 func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 	rc := in.scope
-	termCtx, stopTerm := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second) // ctx-ok: einohand-exit — the terminal frames must outlive the run's ctx
-	defer stopTerm()
+	defer run.cancel() // a natural end releases the deadline/timeout timer too
 	status, errText, terminal := "failed", "", ""
 	calls := 0
 	totals := &schemaUsage{}
 	defer func() {
-		run.steers.close()
+		// ctx-ok: einohand-exit — the last rows and frames must outlive the run's ctx,
+		// with a budget that starts HERE, not at run start
+		termCtx, stopTerm := context.WithTimeout(context.WithoutCancel(ctx), exitBudget)
+		defer stopTerm()
+		leftover := run.steers.closeAndDrain()
 		e.release(rc.sessionID, run)
 		quiet := rc
 		quiet.events = nil
-		for _, en := range run.steers.drain() {
+		for _, en := range leftover {
 			e.steeringOutcome(termCtx, quiet, en, "undelivered")
 		}
 		if n := rc.losses.count(); n > 0 {
@@ -59,7 +67,11 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 		}
 		e.sessionEnd(termCtx, rc, status)
 		if e.deps.Store != nil {
-			rc.losses.add("finish execution", e.deps.Store.FinishExecution(rc.execID, status, errText, totals.prompt, totals.completion))
+			if err := e.deps.Store.FinishExecution(rc.execID, status, errText, totals.prompt, totals.completion); err != nil {
+				// the execution row would stay "running" forever: say so, last
+				terminal = ""
+				e.emit(termCtx, rc, domain.EventAgentStep, "engine: finish execution failed: "+boundTo(err.Error(), 512))
+			}
 		}
 		if terminal != "" {
 			e.emit(termCtx, rc, domain.EventSession, terminal)
@@ -114,9 +126,9 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 			e.steeringOutcome(callCtx, rc, en, "dispatched")
 		}
 		resp, err := in.chat.Generate(callCtx, msgs)
-		stop()
 		calls++
 		if err != nil {
+			stop()
 			if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
 				errText = "model timeout"
 				e.emit(ctx, rc, domain.EventAgentStep, "engine: model timeout")
@@ -131,8 +143,9 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 			return
 		}
 		for _, en := range pending {
-			e.steeringOutcome(callCtx, rc, en, "confirmed")
+			e.steeringOutcome(callCtx, rc, en, "confirmed") // before stop(): the outcome's store write needs a live context
 		}
+		stop()
 		pending = nil
 		addUsage(totals, usageOf(resp))
 		callsJSON := ""

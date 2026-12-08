@@ -53,9 +53,26 @@ type bashArgs struct {
 // parseBashArgs decodes the model's arguments strictly and validates them.
 func parseBashArgs(argsJSON string) (bashArgs, error) {
 	var a bashArgs
+	// exactly three keys, case-sensitive, no duplicate, no trailing JSON
+	var raw map[string]json.RawMessage
 	dec := json.NewDecoder(strings.NewReader(argsJSON))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&a); err != nil {
+	if err := dec.Decode(&raw); err != nil || raw == nil {
+		return a, fmt.Errorf("%w: arguments must be a JSON object", ErrInvalidInput)
+	}
+	if dec.More() {
+		return a, fmt.Errorf("%w: trailing JSON after the arguments", ErrInvalidInput)
+	}
+	if jsonKeys(argsJSON) != len(raw) {
+		return a, fmt.Errorf("%w: a duplicate key in the arguments", ErrInvalidInput)
+	}
+	for k := range raw {
+		switch k {
+		case "command", "timeout_s", "description":
+		default:
+			return a, fmt.Errorf("%w: %q is not an argument of bash (command, timeout_s, description)", ErrInvalidInput, k)
+		}
+	}
+	if err := json.Unmarshal([]byte(argsJSON), &a); err != nil {
 		return a, fmt.Errorf("%w: arguments must be a JSON object with command, timeout_s and description only", ErrInvalidInput)
 	}
 	a.Command = strings.TrimSpace(a.Command)
@@ -120,4 +137,50 @@ func (bashTool) InvokableRun(context.Context, string, ...tool.Option) (string, e
 // explanation, and the next action when there is one.
 func refusal(code, text string) string {
 	return fmt.Sprintf("[%s] %s", code, text)
+}
+
+// jsonKeys counts the top-level keys of a JSON object literal, duplicates
+// included — the decoder keeps the last of a duplicate, this sees both.
+// (Decoder.Token yields no commas, so key/value position follows depth.)
+func jsonKeys(obj string) int {
+	dec := json.NewDecoder(strings.NewReader(obj))
+	tok, err := dec.Token()
+	if err != nil {
+		return -1
+	}
+	if d, ok := tok.(json.Delim); !ok || d != '{' {
+		return -1
+	}
+	n, depth := 0, 1
+	inKey := true
+	for depth > 0 {
+		tok, err := dec.Token()
+		if err != nil {
+			return -1
+		}
+		switch t := tok.(type) {
+		case json.Delim:
+			switch t {
+			case '{', '[':
+				depth++
+			case '}', ']':
+				depth--
+				if depth == 1 {
+					inKey = true // a composite value closed
+				}
+			}
+		case string:
+			if depth == 1 && inKey {
+				n++
+				inKey = false
+			} else if depth == 1 {
+				inKey = true // a scalar value
+			}
+		default:
+			if depth == 1 {
+				inKey = true // a scalar value
+			}
+		}
+	}
+	return n
 }

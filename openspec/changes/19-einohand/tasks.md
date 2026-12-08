@@ -56,7 +56,7 @@ plant-falsified (make it fail by breaking the rule it guards, restore — one
   `ENFORCED_ENGINES`. Planted: the shard allowance removed (names the shard
   deps); an engine importing `zbot/daemon/uiprefs` with its module made to
   resolve (6.6 names it).
-- [ ] 19.7 Spike S1 recorded in `ACCEPTANCE.md` (K1: zero hits; K2); the
+- [ ] 19.7 Spike S1 recorded in `ACCEPTANCE.md` (K1: zero hits; K2); review round 2 (1 P0: the exit context's budget started at run start — every run over 5 s lost its terminal frame half the time; 2 P1: `confirmed` outcomes written after `stop()` under a model timeout; the Steer→exit window not closed) fixed with the tests that catch each, each planted; the
   root `AGENTS.md` map gains the second engine; read-only review; every
   P0/P1 re-verified by running; `task verify`; the one-shot prints
   `ALL ACS MET`; each AC's FAIL on `main` recorded.

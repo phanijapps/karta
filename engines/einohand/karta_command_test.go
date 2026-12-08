@@ -2,6 +2,7 @@ package einohand
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -101,6 +102,19 @@ func TestEinohandCommandRouting(t *testing.T) {
 		info, err := (bashTool{}).Info(context.Background())
 		if err != nil || info.Name != ToolName || !strings.Contains(info.Desc, "karta help") {
 			t.Fatalf("info = %+v, %v", info, err)
+		}
+		wire, err := info.ToJSONSchema()
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := json.Marshal(wire)
+		if !strings.Contains(string(raw), `"additionalProperties":false`) || !strings.Contains(string(raw), `"required":["command","description"]`) {
+			t.Fatalf("wire schema = %s", raw)
+		}
+		for _, bad := range []string{`{"Command":"ls","description":"x"}`, `{"command":"ls","description":"a","description":"b"}`, `{"command":"ls","description":"x"} {"command":"rm"}`} {
+			if _, err := parseBashArgs(bad); err == nil {
+				t.Fatalf("%s must be refused", bad)
+			}
 		}
 		if _, err := (bashTool{}).InvokableRun(context.Background(), "{}"); err == nil {
 			t.Fatal("the tool's own Run must refuse: the driver executes through the seam")

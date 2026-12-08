@@ -3,6 +3,7 @@ package einohand
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 
 	"github.com/cloudwego/eino/schema"
@@ -141,6 +142,93 @@ func TestEinohandSteering(t *testing.T) {
 			t.Fatal("the undelivered outcome must be a store row")
 		}
 	})
+	t.Run("a model timeout does not lose the confirmed outcome", func(t *testing.T) {
+		// the outcome writes must not ride the model call's context: stop()
+		// after confirmed, never before
+		h := newHarness(t, scriptStep{block: true, calls: []schema.ToolCall{{ID: "s1", Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs("karta help")}}}}, scriptStep{text: "steered"})
+		h.start()
+		ch, err := h.engine.RunGoal(context.Background(), domain.GoalRequest{SessionID: "s-" + t.Name(), Goal: "wait", Model: "fake/m", Budget: domain.GoalExecutionBudget{ModelTimeoutMS: 5000}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		waitFor(t, func() bool { return h.model.callCount() == 1 })
+		if _, err := h.engine.Steer(context.Background(), "s-"+t.Name(), "go on"); err != nil {
+			t.Fatal(err)
+		}
+		close(h.model.release)
+		events := drain(t, ch)
+		if last := events[len(events)-1]; last.Text != "run completed" {
+			t.Fatalf("last = %q", last.Text)
+		}
+		if steeringRows(t, h, "s-"+t.Name(), "confirmed") != 1 {
+			t.Fatalf("confirmed rows = %d, want 1", steeringRows(t, h, "s-"+t.Name(), "confirmed"))
+		}
+	})
+	t.Run("the exit budget starts at the exit, not at run start", func(t *testing.T) {
+		// a run longer than the exit budget still writes its last rows: the
+		// undelivered outcome and the terminal frame
+		old := exitBudget
+		exitBudget = 20 * time.Millisecond
+		defer func() { exitBudget = old }()
+		h := newHarness(t, scriptStep{block: true}, scriptStep{text: "done"})
+		h.start()
+		ch, err := h.engine.RunGoal(context.Background(), domain.GoalRequest{SessionID: "s-" + t.Name(), Goal: "wait", Model: "fake/m"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		waitFor(t, func() bool { return h.model.callCount() == 1 })
+		if _, err := h.engine.Steer(context.Background(), "s-"+t.Name(), "never delivered"); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(100 * time.Millisecond) // far past the budget, measured from run start
+		close(h.model.release)
+		events := drain(t, ch)
+		last := events[len(events)-1]
+		if last.Kind != domain.EventSession || last.Text != "run completed" {
+			t.Fatalf("terminal frame lost: last = %s %q", last.Kind, last.Text)
+		}
+		if steeringRows(t, h, "s-"+t.Name(), "undelivered") != 1 {
+			t.Fatalf("undelivered rows = %d, want 1 (the exit context had expired)", steeringRows(t, h, "s-"+t.Name(), "undelivered"))
+		}
+		if status, _, _ := h.st.ExecutionResult(last.ExecutionID); status != "completed" {
+			t.Fatalf("status = %q", status)
+		}
+	})
+	t.Run("a steer that arrives as the run exits is refused, never lost", func(t *testing.T) {
+		// from inside the exit (the session-end hook), Steer meets a closed
+		// queue: ErrNoLiveRun, and no queued row without an outcome
+		var engine *Engine
+		var result error
+		late := &fakeHooks{onEvent: func(ev domain.HookEvent) {
+			if ev.Event == domain.HookSessionEnd {
+				_, result = engine.Steer(context.Background(), "s-"+t.Name(), "too late")
+			}
+		}}
+		h := newHarness(t, scriptStep{text: "done"})
+		h.hooks = late
+		engine = h.start()
+		ch, _ := h.run(context.Background(), "quick")
+		drain(t, ch)
+		if !errors.Is(result, domain.ErrNoLiveRun) {
+			t.Fatalf("Steer during exit = %v, want ErrNoLiveRun", result)
+		}
+		if steeringRows(t, h, "s-"+t.Name(), "queued") != 0 {
+			t.Fatal("a steer was accepted by a run that had already closed")
+		}
+	})
+	t.Run("the queue's reservation closes the window by construction", func(t *testing.T) {
+		q := newSteerQueue()
+		if err := q.reserve(func() error { q.pushLocked("a", "x"); return nil }); err != nil {
+			t.Fatal(err)
+		}
+		left := q.closeAndDrain()
+		if len(left) != 1 || left[0].id != "a" {
+			t.Fatalf("closeAndDrain = %+v", left)
+		}
+		if err := q.reserve(func() error { t.Fatal("must not run"); return nil }); !errors.Is(err, domain.ErrNoLiveRun) {
+			t.Fatalf("reserve after close = %v", err)
+		}
+	})
 	t.Run("no live run: ErrNoLiveRun before and after", func(t *testing.T) {
 		h := newHarness(t, scriptStep{text: "done"})
 		e := h.start()
@@ -179,4 +267,19 @@ func TestEinohandSteering(t *testing.T) {
 			t.Fatal("blank text")
 		}
 	})
+}
+
+// steeringRows counts the store's steering rows with a status.
+func steeringRows(t *testing.T, h *harness, sessionID, status string) int {
+	t.Helper()
+	rows, _ := h.st.Events(sessionID, "", 200)
+	n := 0
+	for _, r := range rows {
+		var p domain.TimelineEvent
+		_ = json.Unmarshal([]byte(r.Payload), &p)
+		if p.Steering != nil && p.Steering.Status == status {
+			n++
+		}
+	}
+	return n
 }

@@ -109,7 +109,9 @@ never silent: it is counted, named in a step, and fails the run. The exit
 sequence is fixed: the run becomes unreachable (`IsLive`, `Steer`),
 undelivered steering is recorded, losses are applied, the session-end
 hook's decisions precede the terminal frame, the execution row closes, the
-terminal frame is LAST, the channel closes once. The run's context is
+terminal frame is LAST, the channel closes once; the exit's own
+context starts at the exit, never at run start (a run longer than that
+budget still writes its last rows). The run's context is
 detached from the caller's request (the daemon's handler returns at once);
 the request's deadline, else the goal timeout, bounds it; a deadline is a
 failure ("goal deadline exceeded"), a cancel is not.
