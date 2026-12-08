@@ -76,3 +76,19 @@ Measured on `main` for the baseline (task 23.1): `build:agent-jk` and
 | 23.3 one wiring file per build | the tag inverted on `engine_einohand.go` | the default build: `method mounts.mountEngine already declared at boot/engine_eino.go:30:18` |
 | 23.4 the hand build is measured | the tag dropped from `check:daemon-hand`'s name check | exit 201, no `hand: OK` (no test to run) |
 | 23.5 the one-schema run | einohand's `bindTools` offering a second definition | the scenario: "the einohand build offered 2 tool definitions; the run must offer exactly one" |
+
+## The one-shot (2026-12-07, `3edbe1e`)
+
+**`ALL ACS MET`, exit 0.** The verify before it on the same commit:
+`VERIFY_EXIT=0` — 271 Playwright tests, both WebKitGTK parity tests,
+`gates: OK` (each daemon build's closure carries one engine),
+`hygiene gates: OK`, `bundle: OK`, `check:daemon-hand` → `hand: OK`, and
+both conformance runs `ok` (the hand log names
+`TestScenarios/research.one-schema-run` PASS, 0.32 s).
+
+## Plants, round 2 (each restored byte-identical)
+
+| Guard | Plant | What failed |
+|---|---|---|
+| the persona's roster marker only for the engine that fills it | einohand told it renders the roster | `TestHandBuildMountsEinohand`: "einohand does not fill the roster marker" |
+| one engine per closure, fail closed | the eino file tagged out; a nonexistent `go list` pattern | "the hand daemon reaches eino …"; "go list over the default daemon failed" |
