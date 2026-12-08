@@ -161,9 +161,19 @@ test('the Work tab nests each agent\'s steps under the shared delegation step an
   await openSession(page);
   const work = page.getByRole('tabpanel', { name: 'Work' });
   await expect(work).toBeVisible();
-  // Turns fold: the delegation's turn may be collapsed (a later user row
-  // opened a newer one). Open every turn so the steps are in the tree.
-  for (const t of await work.locator('details.work-turn:not([open])').all()) await t.locator(':scope > summary').click();
+  // Turns fold: the delegation's turn is an EARLIER one, collapsed (the
+  // latest is the open one). The turns are a native EXCLUSIVE accordion
+  // (`<details name="session-turns">`) whose `open` is re-applied on every
+  // replay update — so a turn opened too early is closed again. Locate the
+  // turn by its replay-built summary (the step counts), open it, and re-open
+  // it right before the one click that needs it visible (the pattern of the
+  // handoff test above). A loop over all closed turns timed out 1-in-4,
+  // reproduced on main.
+  const turn = work.locator('details.work-turn', { hasText: 'Research the rupee and build the charts.' });
+  await expect(turn).toContainText('4 steps · 2 delegations');
+  const ensureOpen = async () => {
+    if (!(await turn.evaluate((el) => (el as HTMLDetailsElement).open))) await turn.locator(':scope > summary').click();
+  };
   // Two delegation calls in ONE root intent row are one Work step (a mixed
   // row is named by its majority/first tool; the other call lists in the
   // expansion) — named from the tool NAME, with the task gist, not raw JSON.
@@ -171,7 +181,12 @@ test('the Work tab nests each agent\'s steps under the shared delegation step an
   await expect(delegation).toHaveCount(1);
   await expect(delegation).toContainText('Delegated');
   await expect(delegation).toContainText('research-agent');
-  await delegation.locator('button.step-row').first().click(); // expand: the calls list, the outcomes and the nested children
+  // expand: the calls list, the outcomes and the nested children — the
+  // click needs the turn visible, so open it and click in one retried step.
+  await expect(async () => {
+    await ensureOpen();
+    await delegation.locator('button.step-row').first().click({ timeout: 2000 });
+  }).toPass();
   await expect(delegation).toContainText('delegate_builder-agent');
   await expect(delegation).toContainText('build charts');
   // The builder's attributed tool rows nest under the step (per-call
