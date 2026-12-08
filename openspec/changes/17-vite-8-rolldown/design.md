@@ -127,7 +127,12 @@ components are still mounted; the `effect_update_depth_exceeded` is the
 app reacting to its DOM being removed. A `tests/fixtures/harness.html`
 that imports the app's two global stylesheets (`tokens.css`,
 `base.css`) and nothing else gives the fixtures the styles without the
-app. Two `mountX` helpers change one line each.
+app. Two `mountX` helpers change one line each. The harness removed one
+cause; one `effect_update_depth_exceeded` stayed, deterministically in
+one meter test — and it was the component's: `ContextMeter`'s pulse
+effect did `pulse++` (read and write of its own state) whenever a
+reclaim was in progress. One line, now an untracked read; the guard
+had found a real bug behind what looked like a harness artifact.
 
 ### D9. Bun: measured, not adopted
 

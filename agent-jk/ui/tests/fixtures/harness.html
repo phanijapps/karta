@@ -14,8 +14,11 @@
       import '/src/shared/styles/tokens.css';
       import '/src/shared/styles/base.css';
       import { applyColours, DEFAULT_THEME } from '/src/shared/styles/themes.ts';
-      // The default theme's colours on <html>, as the shell would apply them.
-      window.__harnessReady = applyColours(document.documentElement, DEFAULT_THEME, 'light');
+      // The default theme, in the scheme the shell's 'system' default resolves
+      // to here (Playwright runs dark) — as the app would apply it.
+      const scheme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.dataset.scheme = scheme;
+      window.__harnessReady = applyColours(document.documentElement, DEFAULT_THEME, scheme);
     </script>
   </head>
   <body></body>

@@ -291,7 +291,8 @@ tasks:
     cmds:
       - pnpm check
       - pnpm build
-      # Bytes on disk, so deterministic — task verify enforces it (scripts/ui-budget.sh).
+      # The bundle's size budget: bytes on disk, so deterministic — task verify
+      # enforces it through this task (scripts/ui-budget.sh, 17).
       - ../../scripts/ui-budget.sh sizes
 
   budget:frontend:

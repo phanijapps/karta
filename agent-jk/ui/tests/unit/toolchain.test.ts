@@ -33,19 +33,21 @@ test('the tree carries the Rust pipeline only', () => {
   for (const name of ['rolldown', 'lightningcss']) {
     assert.ok(installed.has(name), `${name} is not installed — the Rust pipeline is incomplete`);
   }
-  const strays = [...installed].filter((n) => n === 'esbuild' || n === 'rollup');
+  // `@rollup/*` too: a unplugin-style plugin can pull Rollup's helpers in without Rollup itself.
+  const strays = [...installed].filter((n) => n === 'esbuild' || n === 'rollup' || n.startsWith('@rollup/'));
   assert.deepEqual(strays, [], `the JS pipeline is back in the tree: ${strays.join(', ')}`);
 });
 
 test('package.json declares the toolchain within its majors', () => {
   const deps = { ...pkg.dependencies, ...pkg.devDependencies };
-  assert.match(deps.vite, /^\^8\./, `vite: ${deps.vite}`);
-  assert.match(deps['@sveltejs/vite-plugin-svelte'], /^\^7\./, `plugin: ${deps['@sveltejs/vite-plugin-svelte']}`);
-  // The plugin's peer floor for Svelte is 5.46.4; a ^5 range must start at or above it.
+  // A range's base version: ^, ~ or exact (the repo's convention is ^).
+  const base = (range: string) => /^[\^~]?v?(\d+)\.(\d+)(?:\.(\d+))?/.exec(range)?.slice(1).map(Number) ?? [];
+  assert.equal(base(deps.vite)[0], 8, `vite: ${deps.vite}`);
+  assert.equal(base(deps['@sveltejs/vite-plugin-svelte'])[0], 7, `plugin: ${deps['@sveltejs/vite-plugin-svelte']}`);
+  // The plugin's peer floor for Svelte is 5.46.4; the declared range must start at or above it.
   const floor = [5, 46, 4];
-  const m = /^\^?v?(\d+)\.(\d+)(?:\.(\d+))?/.exec(deps.svelte);
-  assert.ok(m, `svelte: ${deps.svelte}`);
-  const have = [Number(m[1]), Number(m[2]), Number(m[3] ?? 0)];
+  const have = base(deps.svelte);
+  assert.ok(have.length >= 2, `svelte: ${deps.svelte}`);
   const below = have.some((v, i) => v < floor[i] && have.slice(0, i).every((x, j) => x === floor[j]));
   assert.ok(!below, `svelte ${deps.svelte} is below the plugin's floor 5.46.4`);
 });

@@ -339,8 +339,9 @@ export function createSessions() {
     let cursor = 0;
     const rows: ChatMessage[] = [];
     for (;;) {
-      const page = await syncChatMessages(cursor, 200, sessionId);
-      rows.push(...page.messages);
+      const asked = cursor;
+      const page = await syncChatMessages(asked, 200, sessionId);
+      rows.push(...afterCursor(page.messages, asked));
       cursor = page.nextCursor;
       if (!page.truncated) break;
     }

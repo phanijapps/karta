@@ -22,7 +22,9 @@ export const test = base.extend<{ preferencesDaemon: PreferencesDaemon; pageErro
   pageErrors: [async ({ context }, use) => {
     const state: PageErrors = { messages: [] };
     const listen = (page: import('@playwright/test').Page) => {
-      page.on('pageerror', (err) => state.messages.push(String(err.message).split('\n')[0]));
+      // The whole message, capped: Svelte's errors lead with a code line
+      // (each_key_duplicate) and the detail — the key, the indexes — follows.
+      page.on('pageerror', (err) => state.messages.push(String(err.message).slice(0, 600)));
     };
     // Pages the fixture order may already have created, and every later one.
     context.pages().forEach(listen);

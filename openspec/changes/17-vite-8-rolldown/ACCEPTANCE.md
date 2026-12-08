@@ -39,7 +39,7 @@ grep -q 'pageerror' agent-jk/ui/tests/helpers.ts \
 ( cd agent-jk/ui && CI=1 pnpm exec playwright test tests/transcript-cursor.spec.ts tests/context-meter.spec.ts tests/live-narration.spec.ts >/tmp/ac17-4.log 2>&1 && grep -qE '^\s+[0-9]+ passed' /tmp/ac17-4.log && ! grep -qE '^\s+[0-9]+ (failed|flaky)' /tmp/ac17-4.log ) \
 && [ -f agent-jk/ui/tests/fixtures/harness.html ] \
 && ! grep -q "document.body.innerHTML = ''" agent-jk/ui/tests/context-meter.spec.ts agent-jk/ui/tests/live-narration.spec.ts \
-&& grep -q 'afterCursor(' agent-jk/ui/src/entities/session/session.svelte.ts && echo "AC4 MET"
+&& grep -q 'afterCursor(page.messages' agent-jk/ui/src/entities/session/session.svelte.ts && echo "AC4 MET"
 ```
 
 - [ ] **AC5 — The record.** The package doc names the toolchain and the
@@ -67,7 +67,7 @@ grep -q '"vite": "\^8' agent-jk/ui/package.json && grep -q '"@sveltejs/vite-plug
 && ( cd agent-jk/ui && CI=1 pnpm exec playwright test tests/transcript-cursor.spec.ts tests/context-meter.spec.ts tests/live-narration.spec.ts >/tmp/ac17-4.log 2>&1 && grep -qE '^\s+[0-9]+ passed' /tmp/ac17-4.log && ! grep -qE '^\s+[0-9]+ (failed|flaky)' /tmp/ac17-4.log ) \
 && [ -f agent-jk/ui/tests/fixtures/harness.html ] \
 && ! grep -q "document.body.innerHTML = ''" agent-jk/ui/tests/context-meter.spec.ts agent-jk/ui/tests/live-narration.spec.ts \
-&& grep -q 'afterCursor(' agent-jk/ui/src/entities/session/session.svelte.ts \
+&& grep -q 'afterCursor(page.messages' agent-jk/ui/src/entities/session/session.svelte.ts \
 && grep -q 'Rolldown' agent-jk/ui/AGENTS.md && grep -q 'page error' agent-jk/ui/AGENTS.md && grep -q 'budget:frontend' agent-jk/ui/AGENTS.md && grep -q 'Vite 8' README.md \
 && openspec validate 17-vite-8-rolldown 2>&1 | grep -q 'is valid' \
 && openspec validate --all 2>&1 | grep -q ' 0 failed' \
@@ -90,7 +90,8 @@ every one exited 1:
   wipe `document.body`.
   (Corrected during implementation: the AC's last clause grepped for an
   imagined `seq > …` spelling; the filter is `afterCursor(` — the command
-  now names it, in the AC and the one-shot.)
+  now names a call site (`afterCursor(page.messages`), not the definition,
+  in the AC and the one-shot.)
 - **AC5** — dies at its first test: `agent-jk/ui/AGENTS.md` and `README.md`
   mention neither Rolldown nor Vite 8.
 
@@ -99,3 +100,33 @@ versions changed): `pnpm check` 8.2 s, `pnpm build` 5.5–5.9 s wall
 (494 → 476 kB JS), Playwright 269/269 on the Vite 8 dev server, the
 production bundle booting in WebKitGTK — measured 2026-12-07 on this
 machine.
+
+## Review round (2026-12-07, implementation at `c393bf0`)
+
+`zbot-reviewer`, read-only: **0 P0, 0 P1, 14 P2**; verdict "mergeable as
+is". Every P2 was taken or recorded:
+
+- **Taken, with plants:** the research path's filter now has its own
+  test (a `tool_call` frame → `refreshTranscript`, the same re-serving
+  server); plant A (that filter removed) fails only the research test,
+  plant B (reconcile's removed) only the quick-chat test. The 400 ms
+  wait is gone: the quick-chat test barriers on the roster request
+  `reconcile` issues right after the transcript is set, the research
+  test on the response having arrived and two frames. The full loader
+  filters too (three sites, as first planned; a page-overlapping replay
+  could still duplicate *within* one page — accepted, the 23 on main
+  were all incremental). The guard names `@rollup/*`, accepts `~` and
+  exact ranges, and keeps the whole page-error message (Svelte's detail
+  line follows its code). The harness follows the scheme the shell's
+  `system` default resolves to (Playwright runs dark). `LC_ALL=C` on
+  the budget's sort; no null YAML item; App.svelte is main's.
+- **Records:** proposal and design say the ContextMeter fix (a real
+  one-line component bug found by the guard); task 2.1 ticked and its
+  specs named; the proposal's table notes the lockfile resolved 8.4.2 /
+  rolldown 1.4.0.
+- **Recorded, not chased:** four effects in the app read and write their
+  own state (`Chat.svelte` `retrySession` and `pendingSteer`,
+  `WorkSteps.svelte` `autoOpened`/`open`, `ModelPicker.svelte` `value`) —
+  each clears its own condition on the first re-run and none has looped
+  under the guard; the guard would catch any that stops converging.
+  No CSS consumes `[data-pulse]` (pre-existing).

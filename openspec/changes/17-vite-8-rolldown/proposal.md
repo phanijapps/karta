@@ -13,7 +13,7 @@ each, and a throwaway copy of the UI with only the versions changed:
 | Vite's own build time | 8.4 – 9.1 s | 4.5 – 4.8 s | −46 % |
 | production JS | 494.45 kB (gzip 159.8) | 475.75 kB (gzip 148.7) | −3.8 % |
 | production CSS | 115.45 kB | 115.28 kB | — |
-| dependency tree | esbuild + rollup | `rolldown@1.3.4` + `lightningcss@1.33.0`, **no esbuild, no rollup** | |
+| dependency tree | esbuild + rollup | `rolldown@1.3.4` + `lightningcss@1.33.0`, **no esbuild, no rollup** (the lockfile later resolved Vite 8.4.2 / rolldown 1.4.0 — a patch published after the spike) | |
 
 The spike is not a guess about compatibility: with the versions changed,
 `pnpm check` passes unchanged (8.2 s — svelte-check does not use Vite),
@@ -88,6 +88,10 @@ and gives the fixtures a harness page instead of a dying app.
   misbehaving mock cannot duplicate a turn.
 - **The two fixture specs mount on a harness page** (the app's two global
   stylesheets, no app) instead of wiping a live app's DOM.
+- **A real one-line component bug the guard then found**: `ContextMeter`'s
+  pulse effect read and wrote its own state whenever a reclaim was in
+  progress, so every live reclaim re-ran the effect until Svelte stopped
+  it. The read is untracked now.
 - Records: `agent-jk/ui/AGENTS.md` (the toolchain, the guard, the
   budgets), `README.md` prerequisites (Vite 8), `dev-workspace` spec.
 
@@ -113,7 +117,8 @@ tests (`node --test`). Bun is not adopted.
 dependencies); `agent-jk/ui/tests/helpers.ts` (the page-error guard);
 `agent-jk/ui/src/entities/session/session.svelte.ts` (the cursor filter);
 `agent-jk/ui/tests/{context-meter,live-narration}.spec.ts` + a
-`tests/fixtures/harness.html`; a new `scripts/ui-budget.sh` behind
+`tests/fixtures/harness.html`; `agent-jk/ui/src/features/chat-stream/ContextMeter.svelte`
+(the pulse effect); a new `scripts/ui-budget.sh` behind
 `task budget:frontend`, in `task verify`; `agent-jk/ui/AGENTS.md`,
 `README.md`, `openspec/specs/{ui-toolchain,dev-workspace}`. No Go, no
 contract.

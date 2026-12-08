@@ -32,7 +32,7 @@ BUILD_MAX_S="${B_UI_BUILD_MAX_S:-7.0}"
 kb() { awk -v b="$1" 'BEGIN{printf "%.2f", b/1000}'; }
 
 sizes() {
-  local total_kinds="" status=0
+  local status=0
   for kind in js css; do
     local budget_var="JS_MAX_KB"; [ "$kind" = css ] && budget_var="CSS_MAX_KB"
     local budget="${!budget_var}"
@@ -63,7 +63,7 @@ time_builds() {
     e=$(date +%s.%N)
     times+=("$(awk -v a="$s" -v b="$e" 'BEGIN{printf "%.2f", b-a}')")
   done
-  local median; median=$(printf '%s\n' "${times[@]}" | sort -n | sed -n 2p)
+  local median; median=$(printf '%s\n' "${times[@]}" | LC_ALL=C sort -n | sed -n 2p)
   echo "  builds: ${times[0]} s, ${times[1]} s, ${times[2]} s — median $median s / $BUILD_MAX_S s"
   if awk -v m="$median" -v b="$BUILD_MAX_S" 'BEGIN{exit !(m > b)}'; then
     echo "budget: FAIL — median build $median s, budget $BUILD_MAX_S s (2026-12-07: Vite 6 built in 9.5–10.1 s, Vite 8 in 5.55–5.82 s; run this on a quiet machine)" >&2
