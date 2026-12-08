@@ -26,8 +26,12 @@ the product importable; the constitution forbids both (rules 6.3/6.4).
 - `webkitprobe/` (tag `webkit`) — cgo over the system WebKitGTK, the window's
   own engine, driven from Go; `TestWindowParity` uses it to hold the
   product's UI to its design in the real engine (Xvfb-backed, self-falsifying
-  with `KARTA_PARITY_PLANT=1`). `task test:desktop` clears the display
-  variables so the test never uses your screen; a hand `go test -tags
+  with `KARTA_PARITY_PLANT=1`); `TestWindowModelMetadata` holds Settings →
+  Providers' Model metadata block to the bundled snapshot's provenance.
+  **One session per process**: a second `New` after a session has quit
+  aborts inside GTK, so each parity test is its own `go test` in
+  `task test:desktop`. `task test:desktop` clears the display
+  variables so the tests never use your screen; a hand `go test -tags
   webkit,nogui` with DISPLAY set opens a real window for a few seconds.
 
 **Build:** `task build:desktop` → `desktop/bin/karta` with
