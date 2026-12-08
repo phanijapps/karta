@@ -177,6 +177,15 @@ Resolution, in order:
 3. **Fallback** — unknown model: **32,000** context (a window every
    current provider exceeds; conservative, never optimistic).
 
+> **Superseded 2026-12-07 (16-models-dev-catalog).** The chain is now
+> `model_limits.yaml` → Ollama's report → the models.dev snapshot bound
+> to the provider's endpoint → a residual table for the local families the
+> catalog lacks → the snapshot's cross-vendor minimum (floored at 72,000,
+> below which it is ignored) → the 128,000 default (the code's fallback
+> was already 128,000, not 32,000, when this plan was written). The
+> analyst asks for the bound vendor's declared **max output** as
+> `max_tokens` when the snapshot knows it, else the window.
+
 Derived (never configured):
 
 | Knob | Value | Guard |

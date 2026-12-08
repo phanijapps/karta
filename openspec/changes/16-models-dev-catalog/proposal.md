@@ -29,11 +29,13 @@ of access.
   raw 6.79 MB → trimmed 3.20 MB), generated reproducibly from a recorded
   `models.dev/api.json` with its sha256, fetch time and counts — pinned
   the way `third_party/` is, followed by tests the way the ORT pin is.
-- **The hand table is replaced where the catalog knows the model.** Of
-  its 28 rows, 20 name models the catalog has by exact id (all 15 z.ai
-  rows among them); they go. The **8 rows the catalog lacks stay** (the
-  local families and embedding models), and a guard test keeps the
-  residual table to ids the catalog lacks.
+- **The hand table is replaced where the catalog can answer.** Of
+  its 28 rows, 19 name models the catalog answers (all 15 z.ai rows
+  among them); they go. The **9 rows the catalog cannot answer stay**
+  (the local families and embedding models — plus `nomic-embed-text`,
+  which the catalog has only as a cross match below the run floor), and
+  a guard test keeps the residual table to ids the catalog cannot
+  resolve.
 - **A discovered model's metadata is qualified by its configured
   provider's binding first.** A *catalog vendor* is the catalog's entry
   for a service (its whole offering — a dictionary, never a menu). A

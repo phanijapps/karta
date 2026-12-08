@@ -115,6 +115,20 @@ read (`intent.ReadSettings`), and the model-derived limits seam
   snapshot's facts ride every catalog read; nothing routes on them), and
   `catalogBindingWarnings` reports a `catalog:` declaration that names
   no catalog vendor — a warning, never an error.
+  `watchAgentEffort` (analyst.go) does the same for an agent's
+  `reasoning_effort` its pinned model does not list — at mount and on
+  every agent entry change, each warning once; `analysisEffortLevels` and
+  `analysisOutputLimit` are the analyst's seams into the snapshot (bound
+  matches only). The catalog's HTTP client is the store's own
+  (`providers.NewCatalogClient`), swapped by the boot traffic test before
+  the store exists.
+  `watchAgentEffort` (analyst.go) does the same for an agent's
+  `reasoning_effort` its pinned model does not list — at mount and on
+  every agent entry change, each warning once; `analysisEffortLevels` and
+  `analysisOutputLimit` are the analyst's seams into the snapshot (bound
+  matches only). The catalog's HTTP client is the store's own
+  (`providers.NewCatalogClient`), swapped by the boot traffic test before
+  the store exists.
 `catalog.go` restores/persists the model catalog (ids + context
 windows) around the wrapper. The wrapper is ALWAYS installed: the
 config.yaml kill-switch only disables analysis (`analysis_bypassed`

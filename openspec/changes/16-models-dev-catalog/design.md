@@ -166,7 +166,8 @@ catalog vendor literally declares `localhost`.
    (`budget.go` refuses a window that cannot fit the reserve);
 3. otherwise **unknown**.
 
-*Why the smallest:* across 132 vendors publishing `glm-5.3` the contexts
+*Why the smallest:* across the 140 (vendor, id) entries publishing `glm-5.3`
+the contexts
 run 131,072…1,049,000; too small costs capacity, too large overflows a
 context. Freehand's bare-name rule gives 131k for the operator's z.ai
 model — 8× under; the binding step is what keeps that from happening
@@ -224,13 +225,16 @@ re-binds on its next read. No migration.
 file → ollama → catalog → table → catalog-min → fallback
 ```
 
-`catalog` needs scope bound; `table` is the residual built-in table (8
+`catalog` needs scope bound; `table` is the residual built-in table (9
 rows: `qwen3.5:397b`, `gpt-oss`, `llama3.1`, `llama3.2`, `qwen3:32b`,
-`bge-large`, `mxbai-embed-large`, `snowflake-arctic-embed`), kept
+`bge-large`, `mxbai-embed-large`, `nomic-embed-text`,
+`snowflake-arctic-embed` — the catalog has `nomic-embed-text` only as a
+cross match of 8,192, below the floor, so the chain refuses it there and
+the row answers), kept
 **ahead of** `catalog-min` (a cited row for an exact id outranks a
 cross-vendor minimum); `catalog-min` needs scope cross. Two guards:
 `TestResidualTableStaysLocal` (no residual id exists in the snapshot;
-`1 ≤ rows ≤ 8` asserted in code, not by grepping the source) and
+`1 ≤ rows ≤ 9` asserted in code, not by grepping the source) and
 `TestRemovedRowsStillResolve` (for every fixture id a removed prefix
 covered — the operator's discovered ids, recorded — the model still
 resolves through the provider's report, a bound match or a cross match,

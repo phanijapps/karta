@@ -119,6 +119,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	if err != nil {
 		return fmt.Errorf("providers: %w", err)
 	}
+	noteLegacyLimitsHeader(paths, log.Printf)
 	defer provStore.Close() // stops the providers watcher on any exit path
 
 	// Skill marketplace plane: pinned skills.sh index, GitHub fetcher,

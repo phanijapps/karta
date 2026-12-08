@@ -27,7 +27,7 @@ after the review round (findings verified by running).
 |---|---|---|---|
 | Which models a credential can use | `GET {base}/models` per configured provider | no | **kept** — a catalog cannot know a plan (12 discovered vs 21 listed on z.ai) |
 | A local model's context window | Ollama `POST /api/show` | no | **kept** — first after the operator's file (`glm-5.3:cloud` → 1,048,576; `qwen3:32b` → 40,960, measured) |
-| A cloud model's context window (the "min tokens") | `builtinLimits` in `shards/engine/providers/limits.go` — 28 rows, longest prefix, comments citing vendor pages | **yes** | **replaced** where the snapshot knows the id (20 rows); 8 local rows stay |
+| A cloud model's context window (the "min tokens") | `builtinLimits` in `shards/engine/providers/limits.go` — 28 rows, longest prefix, comments citing vendor pages | **yes** | **replaced** where the snapshot can answer (19 rows); 9 stay (8 the catalog lacks + `nomic-embed-text`, whose only match is below the run floor) |
 | The operator's own override | `~/.zbot/config/providers/model_limits.yaml` | the operator's | **kept** — first word |
 | Max output tokens (the "max tokens") | nowhere — the intent analyst sends the *context window* as `max_tokens` and retries without it on rejection | — | **replaced** (E2): the analyst asks for the bound model's output limit, else the window |
 | Output reserve (the engine's) | file's `reserve_output`, else 64,000 | — | unchanged — a different quantity |
@@ -41,7 +41,7 @@ after the review round (findings verified by running).
 
 | Path | Role | Under 16 |
 |---|---|---|
-| `shards/engine/providers/limits.go` — `builtinLimits` | the hand table: 28 rows | → 8 residual rows (`qwen3.5:397b`, `gpt-oss`, `llama3.1`, `llama3.2`, `qwen3:32b`, `bge-large`, `mxbai-embed-large`, `snowflake-arctic-embed`); guards: no residual id in the snapshot; every id a removed prefix covered still resolves |
+| `shards/engine/providers/limits.go` — `builtinLimits` | the hand table: 28 rows | → 9 residual rows (`qwen3.5:397b`, `gpt-oss`, `llama3.1`, `llama3.2`, `qwen3:32b`, `bge-large`, `mxbai-embed-large`, `nomic-embed-text`, `snowflake-arctic-embed`); guards: no residual id in the snapshot; every id a removed prefix covered still resolves |
 | `shards/engine/providers/limits.go` — `Resolve`, `ResolveWindow`, `WindowSource` | the ONE chain: file → ollama → table → fallback | → file → ollama → **catalog** → table → **catalog-min** → fallback; two enum values; a cross minimum below 72,000 is unknown |
 | `shards/engine/providers/ollama.go` — `DiscoverWindows` | Ollama window, tools, tier, **the only place `ProviderFingerprint` is stamped** | unchanged |
 | `shards/engine/providers/client.go` — `ListModels` | availability | unchanged |

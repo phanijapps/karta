@@ -75,3 +75,7 @@ the workspace is 0 and must stay 0: a type nothing references is not copied.
   render a prompt's tool roster from exactly the tools a plane offers, so
   "advertised == offered" is a property of the design. `WardTools.Provider()`
   and the optional `CapabilityPublisher` a ward provider implements.
+- `IntentWindowSource` names the one window chain — `file`, `ollama`,
+  `catalog`, `table`, `catalog-min`, `fallback`, in that order. The
+  engine owns the chain (`shards/engine/providers.ResolveWindow`); the
+  kernel only names where a window came from, for the analysis events.

@@ -49,8 +49,17 @@ the rebrand does not authorize an API or data migration.
    through the daemon API (which removes that ward and its sessions);
    bootstrap creates it and seeds the archetype
    templates plus a `.gitignore` starter write-once, never overwriting
-   user files. No cloud storage, no remote state, no other data leaving
-   the device.
+   user files. (c) the **model-metadata catalog refresh** — an explicit
+   operator action (a Settings control, or the API) issuing ONE GET of the
+   public models.dev catalog URL (`model_catalog.url` in config.yaml;
+   empty disables the operation), over https, following no redirect,
+   carrying no user data, never at startup, on a timer, or within a run;
+   its trimmed result is a derived cache under `~/.zbot/data/cache/` with
+   its provenance, active only if fetched later than the pinned snapshot
+   the binary ships (shards/engine/modelsdev/bundle — nothing leaves or
+   is stored for it). Enforced by
+   `TestNoSnapshotRequestThroughBootListProviderRefreshAndRun`. No cloud
+   storage, no remote state, no other data leaving the device.
 2. **Contract-first API.** `contracts/openapi.yaml` is the single source of
    truth for the daemon HTTP/SSE API. Endpoint changes update the contract
    first, then regenerate clients (`task codegen`), then implement handlers.
@@ -82,6 +91,8 @@ shards/                  # CAPABILITIES — each its own module, imports zh + it
   tools/                 #   builtins + MCP executor (child processes owned, killed at Off)
   memory/                #   alaya + pieces + distiller + textutil/typeref (they need golang.org/x/text — so NOT zh)
   engine/                #   eino adapter, intent, synthesis, hooks, compaction, modelrouting, resourceindex, retrieval, sysprompt + pieces
+                         #   modelsdev (16) — WHAT A MODEL IS: the pinned models.dev snapshot (stdlib-only; bundle/, its generator,
+                         #   a configured provider's binding to catalog vendors, lookup, the one explicit refresh)
                          #   + THE KERNEL it dragged in (05): store (SQLite: sessions, messages, events, approved-source provenance — the Timeline Tree's spine), registry, providers, config, noclobber — fsnotify/keyring/x-sys/yaml/uuid/sqlite, so NOT zh
 daemon/                  # THE DAEMON — module zbot/daemon (rule 6.4): the contract's HTTP/SSE handlers (chi + oapi-codegen),
                          #   the harness services they name (chat, scheduler, skillhub, mcpimport, uiprefs), the MCP probe,

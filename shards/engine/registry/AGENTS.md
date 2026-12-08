@@ -82,3 +82,7 @@ imports config.
   `low | medium | high | none`, absent = the provider's default; an
   unknown value fails THAT agent's load naming the field (per-file error
   isolation) — the engine passes it to the model on every call.
+  Whether the PINNED model lists that level is not this package's
+  question: the root (daemon/boot `agentEffortWarnings`) compares the
+  declared value with the bound model-metadata vendor's levels and
+  reports a warning — the agent loads, the value is sent as declared.
