@@ -82,3 +82,12 @@ The engine's suite, `-race`, before and after the move (task 1.1, 1.2):
 
 The shard module after the move: 19 packages `ok` (`shards/engine`, `-race`);
 its Eino requires 3 → 0; its `go.mod` never references `zbot/engine`.
+
+## The one-shot (2026-12-07, `5a92bbb`)
+
+**`ALL ACS MET`, exit 0.** Inside the verify that preceded it on
+`d09c597` (the only code commit after it is docs): 271 Playwright tests,
+both WebKitGTK parity tests, three conformance runs `ok`, `gates: OK`,
+`hygiene gates: OK` with the engine measured (deadcode 0 = baseline,
+nolint 110 = baseline), `bundle: OK`. Review: three rounds, 1 P0 + 2 P1 +
+14 P2, every one fixed and re-verified by running (`tasks.md` 5.1).
