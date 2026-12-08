@@ -2,7 +2,12 @@
 > `./cmd/zbotd` fresh (`GOWORK=off` — the module's replaces must resolve)
 > and starts it there. 08: `ZBOT_CONFORMANCE_TARGET=product` builds `agent-jk`
 > (the vault bound) instead — `task test:conformance:product`; the two
-> runs are inverses on the three ward scenarios. Scenarios declare capabilities: `NeedsVault` /
+> runs are inverses on the three ward scenarios. 23: `=product-hand`
+> builds the product with einohand (`-tags einohand`) — `task
+> test:conformance:product-hand`; `research.one-schema-run` (a
+> `DaemonOnly` scenario with no client half in the manifest, like
+> `wards.unwired`) drives a goal run against a scripted loopback model and
+> asserts the hand build offered exactly one tool definition. Scenarios declare capabilities: `NeedsVault` /
 > `NeedsNoVault`; `RunAll` probes `GET /api/wards` once and knows THREE
 > states — 404 wards-less, 200 vaulted, anything else a BROKEN gate (a
 > failure, never a skip). `wards.unwired` proves the wards-less daemon.

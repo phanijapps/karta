@@ -16,9 +16,6 @@ import (
 	"zbot/shard/engine/synthesis"
 )
 
-// recoveryDeps is what the recovery recipe needs that is not a piece.
-// The engine, memory and registry arrive as live values through the plate.
-
 // recoveryRecipe is the recovery piece's Configure: it applies the engine's
 // recovery-facing setters — history admission, the independent evidence
 // reviewer, local-model fallback, restricted admission (the last three are

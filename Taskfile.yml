@@ -119,8 +119,7 @@ tasks:
       - |
         cd daemon && {{.CGO}} GOWORK=off ZBOT_CONFORMANCE_TARGET=product-hand ZBOT_CONFORMANCE=1 go test -race -count=1 -v ./apiconformance/ > /tmp/conformance-product-hand.log 2>&1 || echo "the hand conformance exited non-zero"
         grep -q '^ok' /tmp/conformance-product-hand.log || { echo 'conformance-product-hand: FAIL (see /tmp/conformance-product-hand.log)'; exit 1; }
-        grep -E '^--- (PASS|FAIL):|^ok|^FAIL|apiconformance:' /tmp/conformance-product-hand.log | tail -12
-        exit $rc
+        grep -E '^\s*--- (PASS|FAIL): TestScenarios/|^ok|^FAIL' /tmp/conformance-product-hand.log | tail -30
 
   build:agent-jk-hand:
     desc: THE PRODUCT WITH THE SECOND ENGINE (23) — agent-jk with einohand and no eino code (-tags embedui,einohand), standalone (GOWORK=off), cgo; the UI built first, as for build:agent-jk

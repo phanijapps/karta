@@ -51,7 +51,7 @@ func TestDefaultBuildMountsEino(t *testing.T) {
 	for name, set := range map[string]bool{"recovery": kit.recovery != nil, "ensureWard": kit.ensureWard != nil, "bindWards": kit.bindWards != nil,
 		"setModelValidator": kit.setModelValidator != nil, "afterToolsMounted": kit.afterToolsMounted != nil, "dropWard": kit.dropWard != nil,
 		"evictWard": kit.evictWard != nil, "dropSourceIndex": kit.dropSourceIndex != nil, "activeWardName": kit.activeWardName != nil,
-		"catalog": kit.catalog != nil, "budget": kit.budget != nil, "progressiveSkills": kit.progressiveSkills} {
+		"catalog": kit.catalog != nil, "budget": kit.budget != nil, "progressiveSkills": kit.progressiveSkills, "rendersRoster": kit.rendersRoster} {
 		if !set {
 			t.Errorf("the default build's kit lacks %s", name)
 		}

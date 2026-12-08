@@ -14,8 +14,9 @@ units green; every guard plant-falsified (one "planted:" clause per task).
   line that names `einoengine.*` moves here verbatim — the mount and
   Configure callback, the catalog and routing restore, the session-state
   and compactor wiring, the evidence reviewer, the model-proposal
-  validator — behind three functions the shared recipe calls
-  (`mountEngine`, `engineExtras`, `progressiveSkills`). Measures: the
+  validator — behind one function the shared recipe calls
+  (`(*mounts).mountEngine`) and the fields of `engineKit` (one of them,
+  `progressiveSkills`, read by the intent recipe). Measures: the
   default build is byte-for-byte today's behaviour (`test:daemon`,
   `test:conformance:product`); `grep` finds no engine name outside the
   two wiring files. Planted: an `einoengine.` reference left in a shared
@@ -40,8 +41,9 @@ units green; every guard plant-falsified (one "planted:" clause per task).
   task's own `Name()` assertion fails).
 - [x] 23.5 **2026-12-07:** the fixture's `product-hand` target; `research.one-schema-run` against a scripted loopback model — passes on both products (the hand build: exactly one definition per request, the help round a tool row). Planted: a second definition offered (`4d7b261`).The conformance scenario for the one-schema run: a
   deterministic fake-model research path on the product fixture asserting
-  a `tool_call` frame, a completion, and no raw command in the
-  generated-client transcript — passing on both builds. Planted: the
+  on the hand build exactly one tool definition per request and
+  the `karta help` round as a tool row; on the eino build a completed run.
+  (The raw command never reaching the transcript is 24's contract field.) Planted: the
   fake model offering a second tool definition under the hand build (the
   one-definition assertion fails).
 

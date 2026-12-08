@@ -267,8 +267,19 @@ else
   if ! hand_vet_out=$(cd "$daemon_dir" && GOWORK=off go vet -tags einohand ./... 2>&1); then
     fail=1; echo "GATE FAIL: rule 6.4: daemon does not compile under -tags einohand (23): $(printf '%s\n' "$hand_vet_out" | tail -3 | tr '\n' ' ')" >&2
   fi
-  default_closure=$(cd "$daemon_dir" && GOWORK=off go list -deps ./... 2>/dev/null | grep -E '^zbot/engine/(eino|einohand)' | sort -u || true)
-  hand_closure=$(cd "$daemon_dir" && GOWORK=off go list -deps -tags einohand ./... 2>/dev/null | grep -E '^zbot/engine/(eino|einohand)' | sort -u || true)
+  default_out=$(cd "$daemon_dir" && GOWORK=off go list -deps ./... 2>&1) \
+    || { fail=1; echo "GATE FAIL: rule 6.4: go list over the default daemon failed: $(printf '%s\n' "$default_out" | tail -2 | tr '\n' ' ')" >&2; default_out=""; }
+  hand_out=$(cd "$daemon_dir" && GOWORK=off go list -deps -tags einohand ./... 2>&1) \
+    || { fail=1; echo "GATE FAIL: rule 6.4: go list over the hand daemon (-tags einohand) failed: $(printf '%s\n' "$hand_out" | tail -2 | tr '\n' ' ')" >&2; hand_out=""; }
+  default_closure=$(printf '%s\n' "$default_out" | grep -E '^zbot/engine/(eino|einohand)(/|$)' | sort -u)
+  hand_closure=$(printf '%s\n' "$hand_out" | grep -E '^zbot/engine/(eino|einohand)(/|$)' | sort -u)
+  # positive controls: a measurement that found no engine measured nothing
+  if ! printf '%s\n' "$default_closure" | grep -qE '^zbot/engine/eino(/|$)'; then
+    fail=1; echo "GATE FAIL: rule 6.4: the default daemon's closure carries no eino — the measurement found no engine (23)" >&2
+  fi
+  if ! printf '%s\n' "$hand_closure" | grep -qE '^zbot/engine/einohand(/|$)'; then
+    fail=1; echo "GATE FAIL: rule 6.4: the hand daemon's closure carries no einohand — the measurement found no engine (23)" >&2
+  fi
   if printf '%s\n' "$default_closure" | grep -qE '^zbot/engine/einohand(/|$)'; then
     fail=1; echo "GATE FAIL: rule 6.4: the default daemon reaches einohand — one engine per binary (23): $(printf '%s\n' "$default_closure" | tr '\n' ' ')" >&2
   fi

@@ -52,13 +52,17 @@ func TestHandBuildMountsEinohand(t *testing.T) {
 		t.Fatalf("the kit is incomplete: %+v", kit)
 	}
 	for name, fn := range map[string]bool{"recovery": kit.recovery != nil, "ensureWard": kit.ensureWard != nil, "bindWards": kit.bindWards != nil,
-		"setModelValidator": kit.setModelValidator != nil, "afterToolsMounted": kit.afterToolsMounted != nil, "dropWard": kit.dropWard != nil} {
+		"setModelValidator": kit.setModelValidator != nil, "afterToolsMounted": kit.afterToolsMounted != nil, "dropWard": kit.dropWard != nil,
+		"evictWard": kit.evictWard != nil, "dropSourceIndex": kit.dropSourceIndex != nil} {
 		if fn {
 			t.Errorf("the hand build must not carry eino machinery: %s is set", name)
 		}
 	}
 	if kit.progressiveSkills {
 		t.Error("the hand build has no skill tool until change 20")
+	}
+	if kit.rendersRoster {
+		t.Error("einohand does not fill the roster marker: the persona must be composed without it")
 	}
 	if kit.activeWardName("s") != "" {
 		t.Error("the hand build hosts no wards until change 20")

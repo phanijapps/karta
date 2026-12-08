@@ -270,7 +270,10 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     for every engine in `ENFORCED_ENGINES` (default: `eino einohand`) the same two
     ways, its closure allowed `zbot/zh`, `zbot/shard/*` and itself; and rule
     5.1 admits an Eino import only under `engines/` — each plant-falsified
-    (18), and the daemon must compile under `-tags einohand` too (23).
+    (18), the daemon must compile under `-tags einohand` too, and each
+  build's dependency closure carries ONE engine — the default's never
+  reaches einohand, the hand build's never reaches eino, with a positive
+  control (23).
   - `task hygiene` — the ratchet (go-rules rule 7): deadcode, over-budget
     files, nolint, markers, panics, `any` fields, lint — EVERY row measures
     the whole tree (`zh/`, `shards/`, `engines/`, `daemon/`, `agent-jk/`, `desktop/`);

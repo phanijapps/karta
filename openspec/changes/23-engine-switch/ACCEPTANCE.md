@@ -17,7 +17,7 @@ rm -f agent-jk/bin/agent-jk agent-jk/bin/agent-jk-hand && ( export PATH="$HOME/g
   lines live in files its build alone compiles.
 
 ```bash
-for f in daemon/boot/*.go; do case "$f" in *_test.go) continue;; esac; case "$(head -n 1 "$f")" in "//go:build"*) continue;; esac; if grep -qE 'einoengine\.|"zbot/engine/(eino|einohand)"' "$f"; then echo "engine-typed line in a shared file: $f"; exit 1; fi; done && test -f daemon/boot/engine_eino.go && test -f daemon/boot/engine_einohand.go && grep -q '^//go:build !einohand' daemon/boot/engine_eino.go && grep -q '^//go:build einohand' daemon/boot/engine_einohand.go && echo "AC2 MET"
+for f in daemon/boot/*.go; do case "$f" in *_test.go) continue;; esac; case "$(head -n 1 "$f")" in "//go:build"*) continue;; esac; if grep -qE 'einoengine\.|"zbot/engine/(eino|einohand)(/[^"]*)?"' "$f"; then echo "engine-typed line in a shared file: $f"; exit 1; fi; done && test -f daemon/boot/engine_eino.go && test -f daemon/boot/engine_einohand.go && grep -q '^//go:build !einohand' daemon/boot/engine_eino.go && grep -q '^//go:build einohand' daemon/boot/engine_einohand.go && echo "AC2 MET"
 ```
 
 - [ ] **AC3 — The hand build is measured.** Vet, lint and the daemon's

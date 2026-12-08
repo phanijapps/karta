@@ -35,6 +35,8 @@ type engineMountInputs struct {
 	paths        config.Paths
 }
 
+// recoveryDeps is what the recovery piece's recipe needs that is not a
+// piece (the engine's recovery-facing wiring is the kit's recovery func).
 type recoveryDeps struct {
 	db                *store.Store
 	providerStore     *providers.Store
@@ -57,8 +59,9 @@ type engineKit struct {
 
 	// bindWards persists a session's ward binding when the engine enters
 	// a ward (eino); ensureWard re-enters it before a run (eino);
-	// activeWardName names a session's hosted ward (eino). einohand has
-	// no ward hosting until change 20: all nil.
+	// activeWardName names a session's hosted ward (eino; einohand has no
+	// ward hosting until change 20: bindWards and ensureWard nil, and a
+	// stub that names no ward).
 	bindWards      func(db *store.Store)
 	ensureWard     func(ctx context.Context, sessionID, ward string) error
 	activeWardName func(sessionID string) string
@@ -80,6 +83,13 @@ type engineKit struct {
 
 	// droppers clear engine-held state on Leave / eviction / clear.
 	dropWard, evictWard, dropSourceIndex func(sessionID string)
+
+	// rendersRoster: the engine replaces the persona's tool-roster marker
+	// with its live inventory at model time (eino). An engine that does not
+	// must not be sent the marker (zh/domain: "a composed prompt that still
+	// carries the marker at model time is a bug") — the persona is composed
+	// without it.
+	rendersRoster bool
 }
 
 // restoreCatalog builds the model catalog from the store and the provider

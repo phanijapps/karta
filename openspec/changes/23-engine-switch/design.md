@@ -58,7 +58,8 @@ recovery recipe and the droppers. `engine_einohand.go`
 leaves the eino-only members nil. Both expose one function to `boot.go`,
 `(*mounts).mountEngine(ctx, inputs, kit)`, and fill the same `engineKit`
 (`engine_mount.go`): the catalog and the budget always; the ward binder,
-the ward re-entry, the active-ward name, the model-proposal validator, the
+the ward re-entry, the active-ward name (eino; a stub naming no ward under
+einohand), the model-proposal validator, the
 MCP executor's adoption, the recovery recipe and the droppers only where
 the engine has them. `progressiveSkills` is a kit field the intent recipe
 reads.

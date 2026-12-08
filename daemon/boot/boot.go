@@ -258,11 +258,6 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	}
 	// Composed system prompt: static sections for BOTH surfaces (chat
 	// is static-only; goal runs add dynamic sections in the wrapper).
-	composePersona := func() (string, error) {
-		// The marker sits in the Tools position; the plane fills it with the
-		// roster it actually offers (15).
-		return sysprompt.Compose(cfg.SystemPrompt, reg.Snapshot(), sysprompt.WithToolRoster())
-	}
 	// The lean persona + memory recall (the session model: quick chat is
 	// persona + Context and nothing more; the research discipline joins
 	// via the wrapper's composed prompt).
@@ -279,6 +274,16 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	}
 	catalog, budget := kit.catalog, kit.budget
 	wireCatalogReports(reg, provStore, catalog, prod.Name)
+	// The marker sits in the Tools position; the plane fills it with the
+	// roster it actually offers (15) — but only eino fills it: einohand
+	// would be sent the literal marker, so its persona is composed without.
+	personaOpts := []sysprompt.Option{}
+	if kit.rendersRoster {
+		personaOpts = append(personaOpts, sysprompt.WithToolRoster())
+	}
+	composePersona := func() (string, error) {
+		return sysprompt.Compose(cfg.SystemPrompt, reg.Snapshot(), personaOpts...)
+	}
 
 	// Resource index: registry snapshot + probed MCP tools → alaya
 	// reserved kinds; reconciled on boot (the coalescing worker's

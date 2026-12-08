@@ -99,6 +99,7 @@ func configureEino(ctx context.Context, eng *einoengine.Adapter, in engineMountI
 	kit.afterToolsMounted = adoptMCPTools(eng)
 	kit.recovery = recoveryRecipe
 	kit.dropWard, kit.evictWard, kit.dropSourceIndex = eng.DropWard, eng.EvictWard, eng.DropSourceIndex
+	kit.rendersRoster = true // the adapter replaces the persona's roster marker with its live inventory
 	return nil
 }
 

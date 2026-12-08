@@ -82,8 +82,9 @@ reviewer-only rules than that is aspiration).
 
 ## 3. Concurrency and locking
 
-3.1 `task test:zh` / `test:shards` / `test:daemon` / `test:agent-jk` / `test:cli` /
-   `test:desktop`
+3.1 `task test:zh` / `test:shards` / `test:engines` / `test:daemon` /
+   `test:agent-jk` / `test:cli` / `test:desktop` / `check:daemon-hand` /
+   `test:conformance:product-hand`
    always run with `-race`; nobody "temporarily" drops it. **[gate]** (`task gates`
    rule 3.1 reads the Taskfile: a test task without `-race` fails). The
    one exception is named where it runs: the WebKitGTK parity test in
@@ -204,8 +205,9 @@ reviewer-only rules than that is aspiration).
    daemon through the same client.
 
 5.6 The client conformance suite (`daemon/apiconformance`) is opt-in
-   (`ZBOT_CONFORMANCE=1`, `task test:conformance` / `:product`, inside
-   `task verify`): it builds the real daemon and the real product with
+   (`ZBOT_CONFORMANCE=1`, `task test:conformance` / `:product` /
+   `:product-hand`, inside `task verify`): it builds the real daemon, the
+   real product and the real hand product (23) with
    cgo and starts each in a throwaway home, so a plain `go test ./...`
    must never pay for it (the suite decides in `TestMain`, before any
    build).
@@ -272,8 +274,13 @@ reviewer-only rules than that is aspiration).
    (6.2 refuses it by name). The composition root mounts an engine on the
    plate's `domain.AgentEngine` slot and is the one code outside `engines/`
    that asserts the concrete type. Enforced per engine in `ENFORCED_ENGINES`
-   (`eino`) by the same two lines as a shard, its closure allowed `zh`,
-   `zbot/shard/*` and itself — plant-falsified, as is 5.1's path.
+   (`eino einohand`) by the same two lines as a shard, its closure allowed
+   `zh`, `zbot/shard/*` and itself — plant-falsified, as is 5.1's path.
+   Since 23 the daemon comes in two builds (`-tags einohand` is the second):
+   the gate compiles both and checks each build's dependency closure
+   carries ONE engine — the default's never reaches `zbot/engine/einohand`,
+   the hand build's never reaches `zbot/engine/eino` — with a positive
+   control (a closure that found no engine measured nothing).
    For the REBUILT tree
    the rule is **enforced, not advisory**, per shard in `ENFORCED_SHARDS`
    (`tools memory engine`): two lines — `GOWORK=off go vet` (a shard that

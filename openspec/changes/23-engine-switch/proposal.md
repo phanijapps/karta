@@ -77,7 +77,10 @@ Verification section names the `-hand` targets); `docs/product/
 product-context.md` records that the product ships as two builds.
 
 **Gates.** `scripts/gates.sh` vets the daemon under both tags (a build
-that does not compile is a failure); the deadcode ratchet measures both.
+that does not compile is a failure) and checks each build's dependency
+closure carries one engine — the default never reaches einohand, the hand
+build never reaches eino — with a positive control (a closure that found no
+engine measured nothing).
 
 ## Decisions for you
 
