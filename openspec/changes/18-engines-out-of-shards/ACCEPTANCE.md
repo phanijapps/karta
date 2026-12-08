@@ -58,17 +58,26 @@ grep -q 'engines/' AGENTS.md && grep -q 'engines/' docs/architecture/goal-reposi
 
 ## Each one FAILED on `main` first
 
-| AC | On `main` `8b413a5` |
-|---|---|
-| AC1 | |
-| AC2 | |
-| AC3 | |
-| AC4 | |
-| AC5 | |
+Run against `main` `8b413a5` (the main checkout), each command exactly as
+written, exit codes captured without pipes:
 
-(Filled with the exact output at implementation start, task 1.1.)
+| AC | On `main` | Exit |
+|---|---|---|
+| AC1 | `test ! -d shards/engine/eino` is false (the directory is still in the shard), the chain stops, the log greps find no file: `grep: /tmp/ac18s-1.log: No such file or directory` ×2 | 2 |
+| AC2 | the first clause finds Eino under `shards/` (`!(…)` false); no output | 1 |
+| AC3 | `pass shards/engine ./intentpiece …` → `stat …/intentpiece: …` / `--- PASS` absent | 1 |
+| AC4 | `go.work` has no `./engines/eino` | 1 |
+| AC5 | `AGENTS.md` has no `engines/`; `openspec validate` has no change | 1 |
 
 ## The baseline
 
-Filled by task 1.1: the engine suite on `main` the day of the move —
-packages `ok`, `--- PASS:` count — and the same numbers on the branch.
+The engine's suite, `-race`, before and after the move (task 1.1, 1.2):
+
+| | Command | Result |
+|---|---|---|
+| `main` `8b413a5` | `cd shards/engine && GOWORK=off CGO_ENABLED=1 go test -race -count=1 -v ./eino/` | `ok zbot/shard/engine/eino 212.734s`; **410 `--- PASS:`**, 0 `--- FAIL:` |
+| branch `d89e4b1` | `cd engines/eino && GOWORK=off CGO_ENABLED=1 go test -race -count=1 -v ./...` | `ok zbot/engine/eino 210.337s`, `ok zbot/engine/eino/piece 2.344s`; **415 `--- PASS:`** = the same 410 names (`diff` of the sorted sets: identical) + the piece's 5; 0 `--- FAIL:` |
+| branch `6440a8f` | `task test:engines` | `ok zbot/engine/eino 208.375s`, `ok …/piece 2.492s` |
+
+The shard module after the move: 19 packages `ok` (`shards/engine`, `-race`);
+its Eino requires 3 → 0; its `go.mod` never references `zbot/engine`.
