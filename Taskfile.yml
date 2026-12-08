@@ -113,6 +113,40 @@ tasks:
     cmds:
       - cd daemon && {{.CGO}} GOWORK=off ZBOT_CONFORMANCE_TARGET=product ZBOT_CONFORMANCE=1 go test -race -count=1 ./apiconformance/
 
+  test:conformance:product-hand:
+    desc: The client conformance suite against the product built with einohand (23) — the same scenarios, the one-schema run included
+    cmds:
+      - |
+        cd daemon && {{.CGO}} GOWORK=off ZBOT_CONFORMANCE_TARGET=product-hand ZBOT_CONFORMANCE=1 go test -race -count=1 -v ./apiconformance/ > /tmp/conformance-product-hand.log 2>&1
+        rc=$?
+        grep -E '^--- (PASS|FAIL):|^ok|^FAIL|apiconformance:' /tmp/conformance-product-hand.log | tail -12
+        exit $rc
+
+  build:agent-jk-hand:
+    desc: THE PRODUCT WITH THE SECOND ENGINE (23) — agent-jk with einohand and no eino code (-tags embedui,einohand), standalone (GOWORK=off), cgo; the UI must be built first as for build:agent-jk
+    cmds:
+      - cd agent-jk && {{.CGO}} GOWORK=off go build -tags embedui,einohand -o bin/agent-jk-hand .
+      # one engine per binary: einohand is in it, eino's compaction notice is not
+      - |
+        test "$(strings agent-jk/bin/agent-jk-hand | grep -c 'einohand: ')" -gt 0
+        test "$(strings agent-jk/bin/agent-jk-hand | grep -c 'model-based compaction')" = "0"
+
+  build:daemon-hand:
+    desc: THE HEADLESS DAEMON WITH THE SECOND ENGINE (23) — zbotd with einohand and no eino code (-tags einohand), standalone (GOWORK=off), cgo
+    cmds:
+      - cd daemon && {{.CGO}} GOWORK=off go build -tags einohand -o bin/zbotd-hand ./cmd/zbotd
+
+  check:daemon-hand:
+    desc: The daemon under the einohand tag (23) — vet, lint and every test, race on, standalone (GOWORK=off); the rule 3.1 race gate reads this task too
+    cmds:
+      - cd daemon && {{.CGO}} GOWORK=off go vet -tags einohand ./...
+      - cd daemon && {{.CGO}} GOWORK=off golangci-lint run --build-tags einohand --config ../golangci.yml ./...
+      - cd daemon && {{.CGO}} GOWORK=off go test -race -count=1 -tags einohand ./...
+      # the build's own name for its engine — absent when the tag is dropped (no test to run)
+      - |
+        cd daemon && {{.CGO}} GOWORK=off go test -race -count=1 -tags einohand -v -run '^TestHandBuildMountsEinohand$' ./boot/ 2>&1 | grep -q '^--- PASS: TestHandBuildMountsEinohand'
+        echo "hand: OK"
+
   test:zh:
     desc: The rebuilt harness — zbot/zh, standalone (GOWORK=off), race on
     cmds:
@@ -343,6 +377,9 @@ tasks:
       - task: build:desktop
       - task: test:desktop
       - task: build:agent-jk
+      - task: build:agent-jk-hand
+      - task: check:daemon-hand
+      - task: test:conformance:product-hand
       - task: build:cli
       - task: test:cli
       - task: check:frontend
