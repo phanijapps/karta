@@ -286,11 +286,18 @@ tasks:
         wait
 
   check:frontend:
-    desc: Check Svelte and TypeScript and build the static SPA (agent-jk/ui — the product's UI since 09)
+    desc: Check Svelte and TypeScript, build the static SPA (agent-jk/ui — the product's UI since 09), and check the bundle's size against its budget (17)
     dir: agent-jk/ui
     cmds:
       - pnpm check
       - pnpm build
+      # Bytes on disk, so deterministic — task verify enforces it (scripts/ui-budget.sh).
+      - ../../scripts/ui-budget.sh sizes
+
+  budget:frontend:
+    desc: The UI build's wall-clock budget — three builds, the median against 7.0 s (machine-qualified; 2026-12-07). NOT in task verify — the same suite varied 3.0–4.3 min by machine load. Run on a quiet machine.
+    cmds:
+      - scripts/ui-budget.sh time
 
   test:frontend:
     desc: Run offline Chromium shell interaction tests
