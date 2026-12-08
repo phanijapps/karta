@@ -1,0 +1,33 @@
+# Tasks
+
+Vite 8's Rust pipeline for the UI's build, the speed kept by budgets, and
+the suite owning its page errors. Per commit: the touched units green;
+every guard plant-falsified (make it fail by breaking the rule it guards,
+restore — one "planted:" clause per task). No Go, no contract, no daemon
+change.
+
+## 1. The toolchain
+
+- [ ] 1.1 Worktree `factory/17-vite-8-rolldown` from `main`.
+- [ ] 1.2 The versions: `agent-jk/ui/package.json` — `vite ^8.4.1`, `@sveltejs/vite-plugin-svelte ^7.3.3`, `svelte ^5.60.2`; the lockfile regenerated (Rolldown's and Lightning CSS's native bindings in, esbuild and Rollup out). `vite.config.ts`, TypeScript, Tailwind's plugin, pnpm and Node unchanged. Verify: from a clean tree `rm -rf node_modules && pnpm install --frozen-lockfile` succeeds; `pnpm check` passes; `pnpm build` logs no deprecation or interop warning; the three asset sizes recorded in this file. Records: `agent-jk/ui/AGENTS.md` names the toolchain; `README.md` prerequisites say Vite 8.
+- [ ] 1.3 The toolchain guard, `agent-jk/ui/tests/unit/toolchain.test.ts` (`node --test`): the lockfile names `rolldown` and `lightningcss` packages and no `esbuild` or `rollup` package; `package.json` declares `vite` in the 8 range, the plugin in the 7 range, Svelte ≥ 5.46.4. Verify: it passes; planted: a lockfile line naming `esbuild@` makes it fail naming the package.
+- [ ] 1.4 The budgets: `scripts/ui-budget.sh` measures `pnpm build` three times (median wall) and `dist/assets` sizes; `task budget:frontend` enforces the time (median ≤ 7.0 s — dated: main 9.9 s, spike 5.7 s); `task check:frontend` enforces the sizes after its build (JS ≤ 480 kB, CSS ≤ 116 kB — dated: main 494.45 / 115.45, spike 475.75 / 115.28); `task verify` inherits the sizes through `check:frontend` and enforces no time. Verify: both tasks pass on a quiet machine; planted: a size budget of 1 kB fails `check:frontend` naming the asset; a time budget of 1 s fails `budget:frontend` printing the three times.
+
+## 2. What the upgrade made visible
+
+- [ ] 2.1 The page-error guard in `agent-jk/ui/tests/helpers.ts`: the shared fixture records every `pageerror` of every page a test opens and, after the test, fails it naming the first error and its count; console errors are not page errors. Verify: planted — a throwaway spec that throws in the page fails with its message; then the whole suite with the guard on fails exactly the recorded 23 (22 `each_key_duplicate`, 1 `effect_update_depth_exceeded`) in the specs named in this file — the two patterns below.
+- [ ] 2.2 The transcript enforces the cursor: the three sync sites in `src/entities/session/session.svelte.ts` (`refreshTranscript`, the two loaders) keep only rows with `seq` greater than the cursor they asked for. Verify: `tests/transcript-cursor.spec.ts` — a mock that re-serves the same rows below the cursor on every poll yields ONE turn (and no page error); planted: without the filter the turn doubles and the guard fails the test.
+- [ ] 2.3 The fixtures get a harness: `tests/fixtures/harness.html` imports the app's two global stylesheets and mounts nothing; `mountMeter` (context-meter) and the live-narration mount load it instead of `/` followed by `document.body.innerHTML = ''`. Verify: both specs pass under the guard; planted: wiping a live app's body again fails with `effect_update_depth_exceeded`.
+- [ ] 2.4 The suite under the guard: `CI=1 pnpm exec playwright test` passes with zero page errors; the count (≥ 269 passed, 0 failed) recorded here.
+
+## 3. Proof and record
+
+- [ ] 3.1 The production bundle in the window's engine: `task test:desktop` — both WebKitGTK parity tests on the Vite 8 bundle (Oxc-minified JS, Lightning CSS); the build's three times and sizes from 1.4 recorded beside the spike's in this file.
+- [ ] 3.2 The record: specs (`ui-toolchain` ADDED, `dev-workspace` MODIFIED) validated; `agent-jk/ui/AGENTS.md` says the toolchain, the guard and the budgets and how to run the budget task; the proposals README row; Bun's numbers stay in design.md.
+- [ ] 3.3 Each AC verified to FAIL first, then MET (dates recorded); `zbot-reviewer` read-only round, every P0/P1 fixed and re-run; `task verify` green; the one-shot prints `ALL ACS MET`.
+
+## Workflow follow-up
+
+- On "merge": fast-forward `main`, tree-identical check, push, remove the worktree; rebuild the product and the window; restart Karta.
+- Bun is not adopted (design D9); a package-manager-only change is its own proposal if ever wanted.
+- The per-provider model selection (16's follow-up) remains the next functional change.
