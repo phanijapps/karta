@@ -142,13 +142,19 @@ reviewer-only rules than that is aspiration).
    no body.
 ## 5. Review gates
 
-5.1 Boundary checks are automated in `task gates`: no eino import outside
-   `shards/engine/eino/` (rule 6.x); nothing under `zh/` or `shards/`
-   imports `daemon/` or `agent-jk/` (constitution rule 3, rule 6.1/6.2). **[gate]**
-   *Why:* these five constitution boundaries were hand-run greps until this
-   change; hand-run checks rot.
+5.1 Boundary checks are automated in `task gates`: no Eino import outside
+   `engines/` (rule 6.6 — an engine is the only code that may import the
+   agent framework); nothing under `zh/`, `shards/` or `engines/` imports
+   `daemon/` or `agent-jk/`, and no shard imports an engine
+   (constitution rule 3, rule 6.1/6.2/6.6). Every engine is measured
+   standalone like a shard: its closure is `zbot/zh`, `zbot/shard/*` and
+   itself. **[gate]**
+   *Why:* these constitution boundaries were hand-run greps until 10;
+   hand-run checks rot. The engine rule is about engines, not one package,
+   since 18: a second engine must be admissible by living under `engines/`,
+   not by widening a path list.
 
-5.2 Every package directory under zh/, shards/, daemon/ and agent-jk/ carries an `AGENTS.md`
+5.2 Every package directory under zh/, shards/, engines/, daemon/ and agent-jk/ carries an `AGENTS.md`
    (responsibility, boundaries, key entrypoints). **[gate]** (existence)
    **+[reviewer]** (content quality — responsibility/boundaries/entrypoints
    actually present)

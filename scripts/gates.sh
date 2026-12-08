@@ -22,7 +22,7 @@ note() { echo "GATE FAIL: $*" >&2; fail=1; }
 # ─── newtree helpers ───────────────────────────────────────────────────────
 # A unit is a module: zh, each shard (a dir under shards/ with go.mod),
 # daemon, agent-jk. gofiles lists the Go files of the whole rebuilt tree.
-newtree_dirs() { echo zh; for d in shards/*/; do [ -f "$d/go.mod" ] && echo "${d%/}"; done; echo daemon; echo agent-jk; echo desktop; }
+newtree_dirs() { echo zh; for d in shards/*/ engines/*/; do [ -f "$d/go.mod" ] && echo "${d%/}"; done; echo daemon; echo agent-jk; echo desktop; }
 gofiles() { find $(newtree_dirs) -name '*.go' ! -path '*/third_party/*' ! -path '*/node_modules/*' ! -name 'gen.go' "${@}"; }
 
 # ─── rule 1.1  LOC budget ──────────────────────────────────────────────────
