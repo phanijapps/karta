@@ -100,9 +100,10 @@ engines/                # ENGINES, NOT CAPABILITIES — each its own module zbot
                          #   engines behind one protocol (the zh/domain.AgentEngine seam): different inner workings, same moves. The composition
                          #   root publishes an engine on the plate's domain.AgentEngine slot; no shard names an engine.
   eino/                  #   THE FIRST ENGINE — the CloudWeGo Eino adapter (ADK + legacy loops, the tool seam, delegation, history policy) +
-                         #   piece/ (the one caller of its constructor; engines/eino/piece)
+                         #   piece/ (the one caller of its constructor; engines/eino/piece). Built by `task build:agent-jk` (the default)
   einohand/              #   THE SECOND ENGINE (engines/einohand, 19): a lean driver on Eino, ONE `bash` tool, Karta's capabilities as `karta …` commands
-                         #   executed under their inner names on its own seam; gated by the engine-contract suite. Not selectable until 23.
+                         #   executed under their inner names on its own seam; gated by the engine-contract suite. Built by `task build:agent-jk-hand`
+                         #   (`-tags einohand`; 23): one engine per binary, chosen at build time in daemon/boot's tagged wiring files.
 daemon/                  # THE DAEMON — module zbot/daemon (rule 6.4): the contract's HTTP/SSE handlers (chi + oapi-codegen),
                          #   the harness services they name (chat, scheduler, skillhub, mcpimport, uiprefs), the MCP probe,
                          #   boot/ — THE COMPOSITION RECIPE as a library (08): boot.Run(ctx, Config{Home, Wards, UI});
@@ -213,8 +214,15 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     probe, ward deletion) with the reference ward host; the root's own
     tests. `task lint:daemon` lints it (0).
   - `task build:daemon` — builds `daemon/bin/zbotd`, the headless daemon (no vault).
-  - `task build:agent-jk` — builds `agent-jk/bin/agent-jk`, THE PRODUCT (the vault bound, the UI embedded via `-tags embedui` after `build:ui`). `task build:cli` → `agent-jk/bin/zbot`.
+  - `task build:agent-jk` — builds `agent-jk/bin/agent-jk`, THE PRODUCT (the vault bound, the UI embedded via `-tags embedui` after `build:ui`). `task build:cli` → `agent-jk/bin/zbot`. `task build:agent-jk-hand` →
+    `agent-jk/bin/agent-jk-hand`, the same product with einohand and no eino
+    code (23; the task checks the binary's strings).
   - `task test:conformance:product` — the suite against the PRODUCT binary: the vault scenarios run and pass; `wards.unwired` skips (the inverse of the daemon's run).
+  - `task test:conformance:product-hand` — the same suite against the hand
+    product (23), `research.one-schema-run` included: a scripted loopback
+    model is offered exactly one tool definition and its `karta help` round
+    is a tool row. `task check:daemon-hand` vets, lints and tests the daemon
+    under the tag.
   - `task test:conformance` — THE ORACLE: builds `daemon/cmd/zbotd` FRESH,
     starts it in a throwaway home, drives every scenario in
     `contracts/conformance-scenarios.json` through the generated client +
@@ -242,6 +250,11 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     parity tags, so the GUI file and the WebKitGTK probe are checked): zero
     findings since 10 (the 93-finding exported-comment
     debt in `zh/domain` was paid then; the ratchet's `lint` baseline is 0).
+  - `task check:daemon-hand` — the daemon under the einohand tag (23):
+    vet, lint and every test with `-race`, and the hand build's own engine
+    test (`TestHandBuildMountsEinohand`), so a dropped tag cannot pass as
+    the default build. `task build:agent-jk-hand` checks the binary's
+    strings: einohand in, eino's compaction notice out.
   - `task gates` — rule 6.3 is enforced for the product (nothing
     below reaches `zbot/agent-jk`; its closure names only zh, shards, the
     daemon and itself — both plant-falsified), rule 6.4 for the daemon
@@ -257,7 +270,7 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     for every engine in `ENFORCED_ENGINES` (default: `eino einohand`) the same two
     ways, its closure allowed `zbot/zh`, `zbot/shard/*` and itself; and rule
     5.1 admits an Eino import only under `engines/` — each plant-falsified
-    (18).
+    (18), and the daemon must compile under `-tags einohand` too (23).
   - `task hygiene` — the ratchet (go-rules rule 7): deadcode, over-budget
     files, nolint, markers, panics, `any` fields, lint — EVERY row measures
     the whole tree (`zh/`, `shards/`, `engines/`, `daemon/`, `agent-jk/`, `desktop/`);

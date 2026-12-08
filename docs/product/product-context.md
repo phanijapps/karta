@@ -175,3 +175,16 @@ to be delivered, or one whose delivery record was lost, makes the assessment
 unavailable until it is resolved. Anything revoked between the assessment's
 admission and its verdict causes the verdict to be discarded rather than
 recorded.
+
+## Two builds of the product (2026-12-07, change 23)
+
+Karta ships as two builds of the same product, one engine each, chosen at
+build time: the default (`task build:agent-jk`, the eino engine) and the
+hand build (`task build:agent-jk-hand`, einohand — one `bash` tool, Karta's
+capabilities as `karta …` commands). There is no setting for this and no
+binary that carries both. Both write the same Timeline Tree, so sessions
+stay readable either way. The window launches the product beside it; until
+the owner switches, that is the default build. On the hand build today a
+goal session runs with one tool, memory and knowledge verbs, and typed
+refusals; the ward shell, ranked skills, the context view, threads and the
+command on the tool card arrive with changes 20–24.

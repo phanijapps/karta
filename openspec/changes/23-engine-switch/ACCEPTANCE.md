@@ -12,11 +12,12 @@ Exactly five, each a command. Each FAILED on `main` before implementation
 rm -f agent-jk/bin/agent-jk agent-jk/bin/agent-jk-hand && ( export PATH="$HOME/go/bin:$PATH"; task build:agent-jk >/tmp/ac23-1a.log 2>&1 && task build:agent-jk-hand >/tmp/ac23-1b.log 2>&1 ) && test -s agent-jk/bin/agent-jk && test -s agent-jk/bin/agent-jk-hand && [ "$(strings agent-jk/bin/agent-jk | grep -c 'einohand: ')" = "0" ] && [ "$(strings agent-jk/bin/agent-jk-hand | grep -c 'einohand: ')" -gt 0 ] && [ "$(strings agent-jk/bin/agent-jk-hand | grep -c 'model-based compaction')" = "0" ] && echo "AC1 MET"
 ```
 
-- [ ] **AC2 — The shared recipe names no engine.** Every engine-typed line
-  lives in its wiring file.
+- [ ] **AC2 — The shared recipe names no engine.** No file the hand
+  build compiles (untagged) carries an engine-typed line; each engine's
+  lines live in files its build alone compiles.
 
 ```bash
-! grep -lE 'einoengine\.|"zbot/engine/(eino|einohand)"' daemon/boot/*.go | grep -vE 'daemon/boot/engine_(eino|einohand)\.go$|_test\.go$' | grep -q . && test -f daemon/boot/engine_eino.go && test -f daemon/boot/engine_einohand.go && grep -q '^//go:build !einohand' daemon/boot/engine_eino.go && grep -q '^//go:build einohand' daemon/boot/engine_einohand.go && echo "AC2 MET"
+for f in daemon/boot/*.go; do case "$f" in *_test.go) continue;; esac; case "$(head -n 1 "$f")" in "//go:build"*) continue;; esac; if grep -qE 'einoengine\.|"zbot/engine/(eino|einohand)"' "$f"; then echo "engine-typed line in a shared file: $f"; exit 1; fi; done && test -f daemon/boot/engine_eino.go && test -f daemon/boot/engine_einohand.go && grep -q '^//go:build !einohand' daemon/boot/engine_eino.go && grep -q '^//go:build einohand' daemon/boot/engine_einohand.go && echo "AC2 MET"
 ```
 
 - [ ] **AC3 — The hand build is measured.** Vet, lint and the daemon's

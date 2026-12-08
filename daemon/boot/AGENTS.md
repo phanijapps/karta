@@ -154,3 +154,33 @@ names no tool provider; the prompt seed file (`tools.md`) carries discipline
 only — the roster is rendered per exchange. A prompt composed with
 `sysprompt.WithToolRoster()` carries the marker a plane fills; one without
 it (a child's agent body) is left alone — delegation is follow-up B.
+
+## The engine switch (23): one wiring file per engine, chosen at build time
+
+`boot.go`, `mount.go`, `researchpath.go`, `intentwiring.go`, `catalog.go`
+and `engine_mount.go` speak only the seam — `domain.AgentEngine` on the
+plate's engine slot — and the `engineKit` (the optional machinery an engine
+hands back: catalog and budget always; ward binding, the model-proposal
+validator, the MCP executor's adoption, the recovery recipe and the
+droppers only where the engine has them). Every line that names an engine's
+package lives in files that only that engine's build compiles:
+
+- `engine_eino.go` (`//go:build !einohand`, the default build) and the three
+  files tagged with it — `session_state_wiring.go`, `session_eviction.go`,
+  `evidence_review.go` — mount eino through its piece with the Configure
+  sequence whole and fill the kit.
+- `engine_einohand.go` (`//go:build einohand`) constructs `einohand.New`,
+  publishes it on the slot from the root scope (no piece: nothing to
+  withdraw), and leaves the eino-only members nil; the routes that depend on
+  them (evidence review, synthesis retry) answer the contract's
+  `unavailable`, and a session's ward stays bound while its runs proceed
+  unhosted (ward hosting arrives with change 20).
+
+Builds: `task build:agent-jk` / `build:daemon` (eino only) and
+`build:agent-jk-hand` / `build:daemon-hand` (`-tags einohand`, no eino code
+— the build task checks the binary's strings). The oracle:
+`check:daemon-hand` vets, lints and tests the daemon under the tag and
+requires the hand build's own engine test; `test:conformance:product-hand`
+drives the suite against the hand product, including
+`research.one-schema-run` (a scripted loopback model sees exactly one tool
+definition). Never a runtime switch; never both engines in one binary.
