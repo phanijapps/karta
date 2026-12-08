@@ -1,0 +1,58 @@
+# Acceptance — 23-engine-switch
+
+Exactly five, each a command. Each FAILED on `main` before implementation
+(recorded below); each must pass on the branch; the one-shot must print
+`ALL ACS MET`.
+
+- [ ] **AC1 — Two products, one engine each.** Both builds succeed; the
+  default carries no einohand code, the hand build no eino compaction
+  notice.
+
+```bash
+rm -f agent-jk/bin/agent-jk agent-jk/bin/agent-jk-hand && ( export PATH="$HOME/go/bin:$PATH"; task build:agent-jk >/tmp/ac23-1a.log 2>&1 && task build:agent-jk-hand >/tmp/ac23-1b.log 2>&1 ) && test -s agent-jk/bin/agent-jk && test -s agent-jk/bin/agent-jk-hand && [ "$(strings agent-jk/bin/agent-jk | grep -c 'einohand: ')" = "0" ] && [ "$(strings agent-jk/bin/agent-jk-hand | grep -c 'einohand: ')" -gt 0 ] && [ "$(strings agent-jk/bin/agent-jk-hand | grep -c 'model-based compaction')" = "0" ] && echo "AC1 MET"
+```
+
+- [ ] **AC2 — The shared recipe names no engine.** Every engine-typed line
+  lives in its wiring file.
+
+```bash
+! grep -lE 'einoengine\.|"zbot/engine/(eino|einohand)"' daemon/boot/*.go | grep -vE 'daemon/boot/engine_(eino|einohand)\.go$|_test\.go$' | grep -q . && test -f daemon/boot/engine_eino.go && test -f daemon/boot/engine_einohand.go && grep -q '^//go:build !einohand' daemon/boot/engine_eino.go && grep -q '^//go:build einohand' daemon/boot/engine_einohand.go && echo "AC2 MET"
+```
+
+- [ ] **AC3 — The hand build is measured.** Vet, lint and the daemon's
+  tests under the tag; the gates vet both builds.
+
+```bash
+( export PATH="$HOME/go/bin:$PATH"; task check:daemon-hand >/tmp/ac23-3.log 2>&1 && grep -q '^hand: OK' /tmp/ac23-3.log && task gates >/tmp/ac23-3g.log 2>&1 && grep -q 'gates: OK' /tmp/ac23-3g.log ) && echo "AC3 MET"
+```
+
+- [ ] **AC4 — Conformance on both products.** The suite passes against the
+  eino build and the hand build, including the one-schema scenario.
+
+```bash
+( export PATH="$HOME/go/bin:$PATH"; task test:conformance:product >/tmp/ac23-4a.log 2>&1 && task test:conformance:product-hand >/tmp/ac23-4b.log 2>&1 ) && grep -q '^--- PASS: TestScenarios' /tmp/ac23-4a.log && grep -q '^--- PASS: TestScenarios' /tmp/ac23-4b.log && grep -qi 'one-schema\|oneschema' /tmp/ac23-4b.log && echo "AC4 MET"
+```
+
+- [ ] **AC5 — The documents and the record.** The map and the boot document
+  name the two builds; the change validates.
+
+```bash
+grep -q 'build:agent-jk-hand' AGENTS.md && grep -q 'engine_einohand.go' daemon/boot/AGENTS.md && grep -q 'two builds' docs/product/product-context.md && ( export PATH="$HOME/go/bin:$PATH"; openspec validate 23-engine-switch 2>&1 | grep -q 'is valid' ) && echo "AC5 MET"
+```
+
+## Each one FAILED on `main` first
+
+Run against `main` `99a786c` (the main checkout), each command exactly as
+written:
+
+| AC | On `main` | Exit |
+|---|---|---|
+| AC1 | `task build:agent-jk-hand` does not exist ("task "build:agent-jk-hand" does not exist") | 200 |
+| AC2 | `daemon/boot/engine_eino.go` does not exist; eight shared files name the engine | 1 |
+| AC3 | `task check:daemon-hand` does not exist | 200 |
+| AC4 | `task test:conformance:product-hand` does not exist | 200 |
+| AC5 | `AGENTS.md` has no `build:agent-jk-hand`; the change does not exist there | 1 |
+
+Measured on `main` for the baseline (task 23.1): `build:agent-jk` and
+`build:desktop` succeed; `strings agent-jk/bin/agent-jk | grep -c
+'einohand: '` → 0 — the product carries no einohand code.
