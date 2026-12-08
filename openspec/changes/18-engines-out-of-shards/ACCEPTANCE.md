@@ -78,7 +78,7 @@ The engine's suite, `-race`, before and after the move (task 1.1, 1.2):
 | `main` `8b413a5` | `cd shards/engine && GOWORK=off CGO_ENABLED=1 go test -race -count=1 -v ./eino/` | `ok zbot/shard/engine/eino 212.734s`; **410 `--- PASS:`**, 0 `--- FAIL:` |
 | pre-commit tree (11:42, before the three seam tests were written) | `cd engines/eino && GOWORK=off CGO_ENABLED=1 go test -race -count=1 -v ./...` | `ok zbot/engine/eino 210.337s`, `ok zbot/engine/eino/piece 2.344s`; **415 `--- PASS:`** = the same 410 names (`diff` of the sorted sets: identical) + the piece's 5; 0 `--- FAIL:` |
 | branch `6440a8f` | `task test:engines` | `ok zbot/engine/eino 208.375s`, `ok …/piece 2.492s` |
-| final HEAD | `cd engines/eino && go test -race -count=1 -v ./...` | __HEAD_PASS__ `--- PASS:` = 410 + `TestBoundary` + the piece's 6 (`TestPiecePublishesTheSeam` added in `d89e4b1`); 0 `--- FAIL:` |
+| final HEAD | `cd engines/eino && go test -race -count=1 -v ./...` | 417 `--- PASS:` = 410 + `TestBoundary` + the piece's 6 (`TestPiecePublishesTheSeam` added in `d89e4b1`); 0 `--- FAIL:` |
 
 The shard module after the move: 19 packages `ok` (`shards/engine`, `-race`);
 its Eino requires 3 → 0; its `go.mod` never references `zbot/engine`.

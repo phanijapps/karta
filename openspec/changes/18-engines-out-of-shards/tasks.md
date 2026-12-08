@@ -61,6 +61,6 @@ plant-falsified (make it fail by breaking the rule it guards, restore — one
 
 ## 5. Close
 
-- [ ] 5.1 Read-only review; every P0/P1 re-verified by running; `task
+- [x] 5.1 **2026-12-07:** three review rounds: 1 P0 (`scripts/hygiene-gates.sh` not carried — MODULES, deadcode roots, filter; `task hygiene` refused to measure), 2 P1 (the constitution's unit table and verification bullets; go-rules rule 6 had no 6.6), 14 P2 (gates' raw greps, Taskfile `test`/`fmt`/descs, nine stale statements of the old path, two more MODIFIED deltas, AC1's leftover-log hole, the baseline's wording) — every one fixed and re-verified by running: `task hygiene` 0/110 = baselines with the engine measured and a planted unreachable func reported; `task gates: OK`; `daemon/server` names no engine; `task verify` green on `d09c597` (VERIFY_EXIT=0); the HEAD suite 417 PASS, 0 FAIL; the one-shot below.Read-only review; every P0/P1 re-verified by running; `task
   verify`; the one-shot prints `ALL ACS MET`; each AC's FAIL on `main`
   recorded in `ACCEPTANCE.md`.
