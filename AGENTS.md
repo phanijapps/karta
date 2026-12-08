@@ -101,6 +101,8 @@ engines/                # ENGINES, NOT CAPABILITIES — each its own module zbot
                          #   root publishes an engine on the plate's domain.AgentEngine slot; no shard names an engine.
   eino/                  #   THE FIRST ENGINE — the CloudWeGo Eino adapter (ADK + legacy loops, the tool seam, delegation, history policy) +
                          #   piece/ (the one caller of its constructor; engines/eino/piece)
+  einohand/              #   THE SECOND ENGINE (19): a lean driver on Eino, ONE `bash` tool, Karta's capabilities as `karta …` commands
+                         #   executed under their inner names on its own seam; gated by the engine-contract suite. Not selectable until 23.
 daemon/                  # THE DAEMON — module zbot/daemon (rule 6.4): the contract's HTTP/SSE handlers (chi + oapi-codegen),
                          #   the harness services they name (chat, scheduler, skillhub, mcpimport, uiprefs), the MCP probe,
                          #   boot/ — THE COMPOSITION RECIPE as a library (08): boot.Run(ctx, Config{Home, Wards, UI});

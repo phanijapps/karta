@@ -231,7 +231,7 @@ fi
 # An engine may import the kernel, every capability shard and its own module
 # — never the daemon, the product, or another engine (18). Standalone, like the
 # shards: a module that cannot resolve its own imports is a failure, not a pass.
-ENFORCED_ENGINES="${ENFORCED_ENGINES:-eino}"
+ENFORCED_ENGINES="${ENFORCED_ENGINES:-eino einohand}"
 measured_engines=0
 for name in $ENFORCED_ENGINES; do
   dir="$REPO_ROOT/engines/$name"

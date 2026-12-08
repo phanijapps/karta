@@ -25,7 +25,7 @@ cd "$REPO_ROOT"
 
 # ─── the modules — asserted before anything is measured ───────────────────
 DESKTOP_TAGS="${DESKTOP_TAGS:-gtk3}" # mirrors Taskfile.yml: the window's Linux backend tag; its GUI file is linted only under it
-MODULES=(zh shards/tools shards/memory shards/engine engines/eino daemon agent-jk desktop)
+MODULES=(zh shards/tools shards/memory shards/engine engines/eino engines/einohand daemon agent-jk desktop)
 for m in "${MODULES[@]}"; do
   if [[ ! -d "$REPO_ROOT/$m" || ! -f "$REPO_ROOT/$m/go.mod" ]]; then
     echo "GATE FAIL: module $m is missing or has no go.mod — every row measures it; refusing to measure fewer" >&2
