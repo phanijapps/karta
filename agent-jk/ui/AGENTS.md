@@ -74,6 +74,19 @@ All daemon access goes through the generated client in `src/shared/api/`
 centralized SSE Timeline Tree store. No hand-rolled `fetch` calls to the
 daemon, no per-feature API clients.
 
+Settings → Providers shows the model-metadata snapshot's provenance
+(the **Model metadata** block): counts, fetch date and origin, a stale
+marker after 30 days measured from the last check, and **Refresh
+ catalog** — present only when the daemon reports `refresh_enabled`, and
+the one action that fetches; opening the section never does. Each model
+a connection test lists carries its effective window and its source
+(`reported by Ollama`, `your model_limits.yaml`, `models.dev`, `limits
+table`, `the smallest the catalog publishes — pin it in
+model_limits.yaml`, `128k fallback`). The hand-rolled `ModelCatalog`
+type and raw `fetch("/api/models")` that used to live in `client.ts`
+(its comment said "32k fallback") are gone: `getModelCatalog()` returns
+the generated `ModelCatalog`, status included.
+
 ## Wails Integration Rule
 
 - `agent-jk/ui/` runs identically in a browser (`task dev`) and inside the Wails

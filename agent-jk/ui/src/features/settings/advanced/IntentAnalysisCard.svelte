@@ -10,7 +10,7 @@
   import type { IntentAnalysisStatus, IntentAnalysisTestResult } from '../../../shared/api/client';
   import { fmtTokens } from '../../../entities/timeline-event/analysisText';
 
-  type CatalogEntry = { id: string; context_window?: number };
+  type CatalogEntry = { id: string; effective_window?: number; window_source?: string };
   type Catalog = Record<string, CatalogEntry[]>;
 
   let open = $state(false);
@@ -63,7 +63,7 @@
     if (!eff.enabled) return 'Analysis is disabled (config.yaml → intent_analysis.enabled: false).';
     if (!eff.model) return 'No model selected — defaults apply: the analyst agent file, config.yaml, the run\u2019s model (a ward\u2019s orchestrator model wins whenever a ward hosts the session).';
     const window = eff.context_window ? `${fmtTokens(eff.context_window)} (${sourceLabel(eff.window_source)})` : 'unknown';
-    return `${eff.model} · window ${window} · analyst: full window · ${eff.packet_tokens ? `packet ~${fmtTokens(eff.packet_tokens)} tokens` : 'packet size unknown'} · ${
+    return `${eff.model} · window ${window} · analyst: asks for the model's declared max output when known, else the window · ${eff.packet_tokens ? `packet ~${fmtTokens(eff.packet_tokens)} tokens` : 'packet size unknown'} · ${
       eff.trimming ? 'packet would be trimmed to fit' : 'no trimming'
     }`;
   });
@@ -71,8 +71,11 @@
   function sourceLabel(s: string | undefined): string {
     switch (s) {
       case 'ollama': return 'reported by Ollama';
+      case 'file': return 'your model_limits.yaml';
+      case 'catalog': return 'models.dev';
       case 'table': return 'limits table';
-      case 'fallback': return 'unknown model, 32k fallback';
+      case 'catalog-min': return 'the smallest the catalog publishes';
+      case 'fallback': return 'unknown model, 128k fallback';
       default: return 'unknown';
     }
   }
@@ -87,7 +90,7 @@
       model = s.settings.model ?? '';
       const grouped: Catalog = {};
       for (const m of catalog.models ?? []) {
-        (grouped[m.provider] ??= []).push({ id: m.id, context_window: m.context_window });
+        (grouped[m.provider] ??= []).push({ id: m.id, effective_window: m.effective_window, window_source: m.window_source });
       }
       models = grouped;
       connected = true;
@@ -176,7 +179,7 @@
         <select bind:value={model} onchange={onModelChange}>
           <option value="" disabled>Select model</option>
           {#each models[provider] ?? [] as m}
-            <option value={m.id}>{m.id}{m.context_window ? ` · ${fmtTokens(m.context_window)}` : ''}</option>
+            <option value={m.id}>{m.id}{m.effective_window ? ` · ${fmtTokens(m.effective_window)}${m.window_source && m.window_source !== 'fallback' ? ` (${sourceLabel(m.window_source)})` : ''}` : ''}</option>
           {/each}
         </select>
       </label>

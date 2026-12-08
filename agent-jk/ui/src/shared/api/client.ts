@@ -174,12 +174,14 @@ export function createProvider(
   baseUrl: string,
   credential?: CredentialInput,
   locality?: components["schemas"]["ProviderLocality"],
+  catalog?: string,
 ): Promise<MutationOutcome> {
   return mutate("POST", "/api/providers", {
     name,
     base_url: baseUrl,
     ...(credential ? { credential } : {}),
     ...(locality ? { locality } : {}),
+    ...(catalog ? { catalog } : {}),
   });
 }
 
@@ -188,6 +190,7 @@ export type ProviderUpdate = {
   base_url?: string;
   credential?: CredentialInput;
   locality?: components["schemas"]["ProviderLocality"];
+  catalog?: string; // "" clears the declaration
 }; // shape mirrors the generated ProviderUpdate
 
 /** Edit a daemon-managed provider (absent fields retain). */
@@ -1060,18 +1063,67 @@ export async function putDistillation(
   return res.json();
 }
 
-export type ModelCatalog = {
-  /** context_window rides an entry when the provider reported it at
-   *  refresh (absent = unknown; the intent-analysis derivation resolves
-   *  the limits table and the 32k fallback). */
-  models: { id: string; provider: string; context_window?: number }[];
-  refreshed_at: Record<string, string>;
-};
+/** The daemon's model catalog: the entries plus the model-metadata
+ *  snapshot's status (contract-checked; the hand-rolled copy this
+ *  replaced still said "32k fallback"). */
+export type ModelCatalog = components["schemas"]["ModelCatalog"];
+export type ModelCatalogStatus =
+  components["schemas"]["ModelCatalogStatus"];
 
 export async function getModelCatalog(): Promise<ModelCatalog> {
-  const res = await fetch("/api/models");
-  if (!res.ok) throw new Error(`models GET: ${res.status}`);
-  return res.json();
+  return (await getJSON("/api/models")) as ModelCatalog;
+}
+
+export type CatalogRefreshResult =
+  | { ok: true; status: ModelCatalogStatus }
+  | {
+      ok: false;
+      code: "disabled" | "unreachable" | "invalid" | "daemon" | "http";
+      message: string;
+    };
+
+/** The one explicit catalog refresh. A discriminated result, so Settings
+ *  renders each outcome (404 = no URL configured; 502 typed) directly. */
+export async function refreshModelCatalog(): Promise<CatalogRefreshResult> {
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}/api/models/catalog/refresh`, {
+      method: "POST",
+      headers: { Accept: "application/json" },
+    });
+  } catch (err) {
+    return {
+      ok: false,
+      code: "daemon",
+      message: `daemon unreachable (${String(err)})`,
+    };
+  }
+  if (res.status === 404) {
+    return {
+      ok: false,
+      code: "disabled",
+      message: "No catalog URL is configured, so there is nothing to refresh.",
+    };
+  }
+  if (res.status === 502) {
+    const body = (await res.json().catch(() => ({}))) as {
+      code?: string;
+      message?: string;
+    };
+    return {
+      ok: false,
+      code: body.code === "catalog_invalid" ? "invalid" : "unreachable",
+      message: body.message ?? "the catalog could not be refreshed",
+    };
+  }
+  if (!res.ok) {
+    return {
+      ok: false,
+      code: "http",
+      message: `daemon answered ${res.status}`,
+    };
+  }
+  return { ok: true, status: (await res.json()) as ModelCatalogStatus };
 }
 
 // --- Health (the daemon's liveness + the memory producer's state) ---

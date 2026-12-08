@@ -3298,6 +3298,9 @@ type ModelCatalogStatus struct {
 	// Origin The snapshot's origin — bundled is the one this binary was built with; refreshed, one an explicit refresh fetched later.
 	Origin ModelCatalogStatusOrigin `json:"origin"`
 
+	// RefreshEnabled Whether the refresh operation exists — false when `model_catalog.url` is empty (the bundled snapshot still answers; clients hide the control).
+	RefreshEnabled bool `json:"refresh_enabled"`
+
 	// Sha256 SHA-256 of the snapshot's canonical document.
 	Sha256 string `json:"sha256"`
 

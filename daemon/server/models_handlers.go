@@ -145,7 +145,7 @@ func describeSnapshot(outLimit **int, tools **apigen.ToolSupport, reasoning **bo
 // catalogStatusView maps the store's snapshot status to the contract.
 // No snapshot reads as source "none" with a zero time — said, not guessed.
 func catalogStatusView(st providers.CatalogStatus) apigen.ModelCatalogStatus {
-	view := apigen.ModelCatalogStatus{Source: st.Source, Sha256: st.SHA256, Vendors: st.Vendors, Models: st.Models, Origin: apigen.ModelCatalogStatusOrigin(st.Origin)}
+	view := apigen.ModelCatalogStatus{Source: st.Source, Sha256: st.SHA256, Vendors: st.Vendors, Models: st.Models, Origin: apigen.ModelCatalogStatusOrigin(st.Origin), RefreshEnabled: st.RefreshEnabled}
 	if view.Source == "" {
 		view.Source = "none"
 	}

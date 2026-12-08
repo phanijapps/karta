@@ -15,9 +15,9 @@ async function mockChat(page: Page) {
 
 const catalog = {
   models: [
-    { provider: 'ollama', id: 'glm5:latest', context_window: 1048576 },
-    { provider: 'ollama', id: 'qwen3:32b', context_window: 40960 },
-    { provider: 'zai', id: 'glm-5.3-flash' },
+    { provider: 'ollama', id: 'glm5:latest', context_window: 1048576, effective_window: 1048576, window_source: 'ollama' },
+    { provider: 'ollama', id: 'qwen3:32b', context_window: 40960, effective_window: 40960, window_source: 'ollama' },
+    { provider: 'zai', id: 'glm-5.3-flash', effective_window: 128000, window_source: 'fallback' },
     { provider: 'zai', id: 'glm-5.3' },
   ],
   refreshed_at: {},
@@ -60,7 +60,7 @@ test('the Intent Analysis card derives limits read-only, saves the selection, an
   const derivation = dialog.getByRole('status').filter({ hasText: 'Limits' });
   await expect(derivation).toContainText('zai/glm-5.3-flash');
   await expect(derivation).toContainText('window 128k (limits table)');
-  await expect(derivation).toContainText('analyst: full window');
+  await expect(derivation).toContainText("analyst: asks for the model's declared max output when known, else the window");
   await expect(derivation).toContainText('packet ~2.1k tokens');
   await expect(derivation).toContainText('no trimming');
   const card = dialog.locator('.capability-card', { hasText: 'Intent Analysis' });

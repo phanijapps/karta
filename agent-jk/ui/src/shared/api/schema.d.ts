@@ -2091,6 +2091,8 @@ export interface components {
          */
         ToolSupport: "supported" | "unsupported";
         ModelCatalogStatus: {
+            /** @description Whether the refresh operation exists — false when `model_catalog.url` is empty (the bundled snapshot still answers; clients hide the control). */
+            refresh_enabled: boolean;
             /** @description The URL the snapshot was fetched from (scheme, host and path — never a query). */
             source: string;
             /**

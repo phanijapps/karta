@@ -4187,8 +4187,13 @@ components:
     ModelCatalogStatus:
       type: object
       additionalProperties: false
-      required: [source, fetched_at, sha256, vendors, models, origin]
+      required: [source, fetched_at, sha256, vendors, models, origin, refresh_enabled]
       properties:
+        refresh_enabled:
+          type: boolean
+          description: Whether the refresh operation exists — false when
+            `model_catalog.url` is empty (the bundled snapshot still answers;
+            clients hide the control).
         source:
           type: string
           minLength: 1

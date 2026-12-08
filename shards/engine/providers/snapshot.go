@@ -27,15 +27,16 @@ var ErrCatalogDisabled = errors.New("providers: the model catalog refresh is dis
 // CatalogStatus is what the listing and the refresh report about the
 // active snapshot: its provenance, and — from a refresh — a note.
 type CatalogStatus struct {
-	Source        string `json:"source"`
-	FetchedAt     string `json:"fetched_at"`
-	LastCheckedAt string `json:"last_checked_at,omitempty"`
-	ETag          string `json:"etag,omitempty"`
-	SHA256        string `json:"sha256"`
-	Vendors       int    `json:"vendors"`
-	Models        int    `json:"models"`
-	Origin        string `json:"origin"` // bundled | refreshed
-	Note          string `json:"note,omitempty"`
+	Source         string `json:"source"`
+	FetchedAt      string `json:"fetched_at"`
+	LastCheckedAt  string `json:"last_checked_at,omitempty"`
+	ETag           string `json:"etag,omitempty"`
+	SHA256         string `json:"sha256"`
+	Vendors        int    `json:"vendors"`
+	Models         int    `json:"models"`
+	Origin         string `json:"origin"` // bundled | refreshed
+	RefreshEnabled bool   `json:"refresh_enabled"`
+	Note           string `json:"note,omitempty"`
 }
 
 // The snapshot origins.
@@ -110,10 +111,10 @@ func (s *Store) Enrich() func(provider string, m Model) Model {
 func (s *Store) CatalogStatus() CatalogStatus {
 	ix := s.Metadata()
 	if ix == nil {
-		return CatalogStatus{}
+		return CatalogStatus{RefreshEnabled: s.cfg.ModelCatalog.RefreshEnabled()}
 	}
 	meta := ix.Meta()
-	st := CatalogStatus{Source: meta.Source, FetchedAt: meta.FetchedAt, LastCheckedAt: meta.LastCheckedAt, ETag: meta.ETag, SHA256: meta.SHA256, Vendors: meta.Vendors, Models: meta.Models, Origin: OriginBundled}
+	st := CatalogStatus{Source: meta.Source, FetchedAt: meta.FetchedAt, LastCheckedAt: meta.LastCheckedAt, ETag: meta.ETag, SHA256: meta.SHA256, Vendors: meta.Vendors, Models: meta.Models, Origin: OriginBundled, RefreshEnabled: s.cfg.ModelCatalog.RefreshEnabled()}
 	if c := s.cached.Load(); c != nil && c == ix {
 		st.Origin = OriginRefreshed
 	}

@@ -100,6 +100,9 @@ func TestCatalogRefreshIsExplicitAndOfflineSafe(t *testing.T) {
 		if code != http.StatusNotFound || errCode != "not_found" || hits.Load() != 0 {
 			t.Fatalf("code %d %q, hits %d", code, errCode, hits.Load())
 		}
+		if st := listingStatus(t, srv.URL); st.RefreshEnabled {
+			t.Fatal("with no URL the listing must say the refresh does not exist")
+		}
 	})
 
 	t.Run("unconfigured means the public catalog: offline is typed and the pin stays", func(t *testing.T) {
@@ -138,6 +141,9 @@ func TestCatalogRefreshIsExplicitAndOfflineSafe(t *testing.T) {
 		}
 		if validator.Load() != "" {
 			t.Fatalf("the first request must carry no validator; sent %q", validator.Load())
+		}
+		if !status.RefreshEnabled {
+			t.Fatal("a configured URL means the refresh exists")
 		}
 		code, status, _ = refresh(t, srv.URL)
 		if code != http.StatusOK || status.Origin != apigen.Refreshed || status.Etag == nil || hits.Load() != 2 || status.LastCheckedAt == nil {
