@@ -40,7 +40,7 @@ snapshot is fetched by any test — fakes only.
 ## 6. The record
 
 - [x] 6.1 **2026-12-07:** Constitution: rule 1 gains scoped exception (c), ending with the test that enforces it; the Repository Map's engine line names `modelsdev` and the pinned bundle. `AGENTS.md`: `shards/engine/modelsdev` (new), `shards/engine/providers`, `shards/engine/config`, `shards/engine/modelrouting`, `shards/engine` (package table), `shards/engine/intent` (the effort rule and "→ limits table → 32k … max_tokens = window"), `shards/engine/registry`, `daemon/boot` (`analysisWindow`, the hook's home), `daemon/server`. `zh/domain`: `IntentWindowSource` gains `file`, `catalog`, `catalog-min` and its comment states the chain (`task test:zh`). Docs: `docs/product/product-context.md` (model limits), `docs/architecture/intent-analysis-enhancement-plan.md` (token limits); the proposals README row; an upgrade note for the operator's `model_limits.yaml` header, which describes the old chain.
-- [ ] 6.2 Each AC verified to FAIL first, then MET (dates recorded); `zbot-reviewer` read-only round, every P0/P1 fixed and re-run; `CONTRACT_CHANGE=1 task verify` green; the one-shot prints `ALL ACS MET`.
+- [x] 6.2 Each AC verified to FAIL first, then MET (dates recorded); `zbot-reviewer` read-only round, every P0/P1 fixed and re-run; `CONTRACT_CHANGE=1 task verify` green; the one-shot prints `ALL ACS MET`. **2026-12-07:** `ALL ACS MET` (exit 0, ~14 min) on `4d3d247` — review round 0 P0 / 2 P1 / 22 P2, both P1s verified by running and fixed (`da13be5`); verify green with 269 Playwright tests, both WebKitGTK parity tests, the hygiene ratchet flat. The oracle found three more things on its way (ACCEPTANCE, "The oracle's three attempts").
 
 ## Workflow follow-up
 

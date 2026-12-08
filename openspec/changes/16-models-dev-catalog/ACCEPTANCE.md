@@ -187,3 +187,43 @@ P2s recorded, not fixed, with the reason:
 - **2.6** — a cache-write failure after a good fetch answers 502
   `catalog_unreachable` with the error's text (the server has no logger
   to log it with).
+
+## The one-shot (2026-12-07, `4d3d247`)
+
+**`ALL ACS MET`, exit 0, ~14 min.** `task verify` inside it: 269 Playwright
+tests, both WebKitGTK parity tests, every module under `-race`, both
+conformance runs, hygiene with the ratchet flat (deadcode 0, over-budget
+0, nolint 110). AC1–AC4 were MET on every attempt below too; each attempt
+died inside verify, and each death was a finding:
+
+1. **A bodyless POST needs the JSON content type.** The CLI-driven
+   conformance answered the new scenario 415, not 404: the daemon's
+   mutation guard requires a JSON content type on every non-GET, and a
+   POST with no body sends none. The suite already had the answer
+   (`jsonContentType`, the RequestEditorFn for bodyless mutations); the
+   scenario now uses it (`bf82013`). No contract change — the operation
+   has no body by design.
+2. **The web client can exercise the scenario, so it is not CLI-only.**
+   A unit test pins the CLI-only set to what the web client cannot
+   call; it can call the refresh (the button). Both clients, a tagged
+   Playwright test, and no literal colour in my CSS (`22fc7ed`).
+3. **A pre-existing Work-tab test race** (`delegation-tools.spec.ts:159`,
+   reproduced on main, 1 of 4): the turns are a native exclusive
+   accordion whose `open` is re-applied on every replay update, so the
+   test's "open every turn" closed the delegation's turn again by
+   timing. Fixed with the pattern the handoff test documents — open and
+   click in one retried step (`38f6ba8`).
+4. **Six specs read the operator's live daemon.** They imported `test`
+   straight from Playwright and skipped the shared fixture that answers
+   `/api/ui/preferences` hermetically; their unmocked request went
+   through the dev proxy to the live daemon, and when the operator
+   collapsed the sidebar five session-panel tests timed out on the rail
+   layout. Worse than a false failure: a PUT let through that way writes
+   test residue into `~/.zbot/config/ui.yaml`. All six now use the
+   helpers (`4d3d247`); 32 of 32 with the sidebar collapsed.
+
+Also on the way: the parity tests wait for Xvfb's socket before GTK
+initialises against it (`3d4c435`) — the third attempt's first WebKitGTK
+session aborted in `wk_new` right after the display number arrived; the
+same test passed three times standalone, and the wait is correct either
+way.
