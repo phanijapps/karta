@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -189,6 +190,23 @@ func ensureDisplay(t *testing.T) func() {
 	t.Setenv("DISPLAY", ":"+num)
 	t.Setenv("GDK_BACKEND", "x11")
 	t.Logf("Xvfb on :%s (pid %d)", num, cmd.Process.Pid)
+	// The display number arrives before the server necessarily accepts
+	// connections, and GTK initialising against a half-ready X aborts inside
+	// WebKit — a crash no retry can catch (measured in 16's full verify, under
+	// load: the first session died in wk_new). Wait for the socket.
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		c, derr := net.Dial("unix", filepath.Join("/tmp/.X11-unix", "X"+num))
+		if derr == nil {
+			_ = c.Close()
+			break
+		}
+		if time.Now().After(deadline) {
+			_ = cmd.Process.Kill()
+			t.Fatalf("Xvfb chose display :%s but never accepted a connection", num)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 	return func() {
 		// GTK first, then the screen: a live connection to a dying X server is a
 		// fatal I/O error that kills the test binary before it can report.
