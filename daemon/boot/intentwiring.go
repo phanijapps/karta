@@ -13,9 +13,9 @@ import (
 	"fmt"
 	"log"
 
+	einoengine "zbot/engine/eino"
 	"zbot/shard/engine/compaction"
 	"zbot/shard/engine/config"
-	einoengine "zbot/shard/engine/eino"
 	"zbot/shard/engine/intent"
 	"zbot/shard/engine/intentpiece"
 	"zbot/shard/engine/modelrouting"
@@ -53,8 +53,14 @@ type intentDeps struct {
 func intentRecipe(live intentpiece.Live, d intentDeps) (*intent.Wrapper, func(), error) {
 	cfg, reg, db, bus, eng, alayaSys, provStore, catalog, wardVault, composePersona, configDir, ctx :=
 		d.cfg, live.Registry, d.db, d.bus, live.Engine, live.Memory, d.provStore, d.catalog, d.wardVault, d.composePersona, d.configDir, d.ctx
+	// The slot carries the seam; the concrete engine is the composition
+	// root's business, asserted here once (18). The wrapper takes the seam.
+	adapter, ok := eng.(*einoengine.Adapter)
+	if !ok {
+		return nil, nil, fmt.Errorf("intent recipe: the engine slot holds %T, not the eino adapter", eng)
+	}
 	validateModel := modelrouting.PreferredModelValidator(catalog, provStore, cfg.Providers)
-	eng.SetModelProposalValidator(validateModel)
+	adapter.SetModelProposalValidator(validateModel)
 	wrapper := &intent.Wrapper{
 		Engine: eng,
 		Analyzer: &intent.Analyzer{
@@ -114,7 +120,7 @@ func intentRecipe(live intentpiece.Live, d intentDeps) (*intent.Wrapper, func(),
 				return modelrouting.IntentModelCatalog(catalog, provStore, cfg.Providers)
 			},
 			ValidateModelProposal: validateModel,
-			LocalOnly:             modelrouting.WardLocalOnly(wardVault, db, eng.ActiveWardName),
+			LocalOnly:             modelrouting.WardLocalOnly(wardVault, db, adapter.ActiveWardName),
 			ModelIsLocal:          modelrouting.ModelIsLocal(catalog, provStore),
 			BindModel:             modelrouting.BindRoutingModel(catalog, provStore),
 			ExecutionBudget:       modelrouting.ExecutionDefaults(cfg.Execution),

@@ -1,4 +1,4 @@
-package enginepiece
+package piece
 
 import (
 	"context"
@@ -8,8 +8,8 @@ import (
 	"time"
 	"zbot/zh/domain"
 
+	einoengine "zbot/engine/eino"
 	"zbot/shard/engine/config"
-	einoengine "zbot/shard/engine/eino"
 	"zbot/shard/engine/providers"
 	"zbot/shard/engine/registry"
 	"zbot/shard/engine/store"
@@ -74,7 +74,7 @@ func TestOnBuildsConfiguresAndPublishes(t *testing.T) {
 	d := deps(t)
 	var order []string
 	p := compose.New()
-	slot := compose.NewSlot[*einoengine.Adapter](p)
+	slot := compose.NewSlot[domain.AgentEngine](p)
 	ps := p.Mount(&Engine{Deps: d, Slot: slot, Configure: func(eng *einoengine.Adapter) error {
 		order = append(order, "configure")
 		if err := eng.SetLoop("adk"); err != nil {
@@ -105,7 +105,7 @@ func TestConfigureFailurePublishesNothing(t *testing.T) {
 	d := deps(t)
 	boom := errors.New("bad loop")
 	p := compose.New()
-	slot := compose.NewSlot[*einoengine.Adapter](p)
+	slot := compose.NewSlot[domain.AgentEngine](p)
 	ps := p.Mount(&Engine{Deps: d, Slot: slot, Configure: func(*einoengine.Adapter) error { return boom }})
 	waitFailed(t, ps)
 	if !errors.Is(ps.Err(), boom) {
@@ -121,7 +121,7 @@ func TestConfigureFailurePublishesNothing(t *testing.T) {
 func TestOffWithdrawsTheSlot(t *testing.T) {
 	d := deps(t)
 	p := compose.New()
-	slot := compose.NewSlot[*einoengine.Adapter](p)
+	slot := compose.NewSlot[domain.AgentEngine](p)
 	ps := p.Mount(&Engine{Deps: d, Slot: slot})
 	waitActive(t, ps)
 	eng, _, _ := slot.Get()
@@ -144,7 +144,7 @@ func TestOffWithdrawsTheSlot(t *testing.T) {
 func TestRemountIsClean(t *testing.T) {
 	d := deps(t)
 	p := compose.New()
-	slot := compose.NewSlot[*einoengine.Adapter](p)
+	slot := compose.NewSlot[domain.AgentEngine](p)
 	ps := p.Mount(&Engine{Deps: d, Slot: slot})
 	waitActive(t, ps)
 	first, _, _ := slot.Get()
@@ -189,3 +189,28 @@ type standInTool struct{ name string }
 
 func (t standInTool) Def() domain.Def                                { return domain.Def{Name: t.name} }
 func (t standInTool) Exec(_ context.Context, _ string) domain.Result { return domain.Result{} }
+
+// TestPiecePublishesTheSeam: the slot's type is zh/domain.AgentEngine (a
+// compile-time fact about the field), and what lands on it is THIS engine
+// carried as the seam — the consumer pieces read a seam value, the
+// composition root asserts the concrete type once (18).
+func TestPiecePublishesTheSeam(t *testing.T) {
+	var _ *compose.Slot[domain.AgentEngine] = (&Engine{}).Slot
+	d := deps(t)
+	p := compose.New()
+	slot := compose.NewSlot[domain.AgentEngine](p)
+	ps := p.Mount(&Engine{Deps: d, Slot: slot})
+	t.Cleanup(func() { _ = p.Unmount(context.Background(), "engine") })
+	waitActive(t, ps)
+	eng, _, ok := slot.Get()
+	if !ok || eng == nil {
+		t.Fatal("engine not published on the seam")
+	}
+	adapter, ok := eng.(*einoengine.Adapter)
+	if !ok {
+		t.Fatalf("the slot holds %T, want the eino adapter carried as the seam", eng)
+	}
+	if eng.Name() != "eino" || adapter.Name() != "eino" {
+		t.Fatalf("published engine is %q / %q, want eino", eng.Name(), adapter.Name())
+	}
+}

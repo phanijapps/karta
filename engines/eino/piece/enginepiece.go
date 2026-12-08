@@ -1,6 +1,8 @@
-// Package enginepiece is the agent engine (the Eino adapter) as a compose
+// Package piece is the agent engine (the Eino adapter) as a compose
 // piece — the third brick on the plate, and the first one that is a hub
-// rather than a leaf.
+// rather than a leaf. It lives with its engine (engines/eino): it is the one
+// code that calls the constructor, and it publishes the engine on the seam
+// (`zh/domain.AgentEngine`), so no shard ever names the concrete type.
 //
 // The engine is configured through ~13 ordered setters, several of which
 // depend on values derived mid-sequence (the model catalog, the input
@@ -10,7 +12,7 @@
 // Configure exactly once, before publication; Off withdraws the slot after
 // every consumer has drained.
 //
-// On  = einoengine.New(deps) → Configure(eng) → publish *Adapter on the slot.
+// On  = einoengine.New(deps) → Configure(eng) → publish it on the seam-typed slot.
 // Off = the scope withdraws the binding; consumers drain first. The adapter
 //
 //	holds no OS resource to release: its goroutines end with run
@@ -19,15 +21,15 @@
 //	inventing a close it does not need.
 //
 // Imports compose + engine/eino (+ the four types New takes) only. Never
-// other pieces, never the composition root. The engine package is untouched.
-package enginepiece
+// other pieces, never the composition root.
+package piece
 
 import (
 	"context"
 	"fmt"
 	"zbot/zh/domain"
 
-	einoengine "zbot/shard/engine/eino"
+	einoengine "zbot/engine/eino"
 	"zbot/shard/engine/registry"
 	"zbot/shard/engine/store"
 	"zbot/zh/compose"
@@ -54,9 +56,10 @@ type Engine struct {
 	// would mount against whatever state the engine has at that moment.
 	// Before that lands, move those seven setters into this recipe.
 	Configure func(eng *einoengine.Adapter) error
-	// Slot publishes the live adapter on activation. Create it with
-	// compose.NewSlot[*einoengine.Adapter](plate, "engine").
-	Slot *compose.Slot[*einoengine.Adapter]
+	// Slot publishes the live engine on activation, as the seam. Create it
+	// with compose.NewSlot[domain.AgentEngine](plate, "engine"): consumers
+	// (the intent and recovery pieces) know the seam, never this engine.
+	Slot *compose.Slot[domain.AgentEngine]
 }
 
 // Deps mirrors einoengine.New's parameters exactly.

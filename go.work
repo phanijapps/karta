@@ -5,6 +5,7 @@ use (
 	./shards/tools
 	./shards/memory
 	./shards/engine
+	./engines/eino
 	./daemon
 	./agent-jk
 	./third_party/go-ladybug

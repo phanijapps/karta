@@ -7,7 +7,7 @@ package boot
 import (
 	"fmt"
 
-	einoengine "zbot/shard/engine/eino"
+	einoengine "zbot/engine/eino"
 	"zbot/shard/engine/modelrouting"
 	"zbot/shard/engine/modelsdev"
 	"zbot/shard/engine/providers"

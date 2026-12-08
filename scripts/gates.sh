@@ -77,10 +77,10 @@ while IFS=$'\t' read -r f l; do
 done < <(gofiles -name '*_test.go' -exec grep -nE 'http\.(Get|Post|Head)\(\s*"?https?://' {} + 2>/dev/null \
   | grep -v 'httptest\|127\.0\.0\.1\|localhost' | awk -F: '{print $1"\t"$2}' || true)
 
-# ─── rule 5.1  engine isolation; the core never imports a client ───────────
+# ─── rule 5.1  engine isolation: only engines import Eino (18) ───────────
 while IFS= read -r f; do
-  note "rule 5.1: eino imported outside shards/engine/eino: $f"
-done < <(gofiles | xargs grep -ln 'cloudwego/eino' 2>/dev/null | grep -v '^shards/engine/eino/' || true)
+  note "rule 5.1: eino imported outside engines/: $f"
+done < <(gofiles | xargs grep -ln 'cloudwego/eino' 2>/dev/null | grep -v '^engines/' || true)
 while IFS= read -r f; do
   note "rule 5.1: zh/ or a shard imports a client package: $f"
 done < <(grep -rln -E '"zbot/daemon/(apiclient|apiconformance)' --include='*.go' zh shards 2>/dev/null || true)
@@ -224,34 +224,58 @@ if (( enforced == 0 )); then
   echo "GATE FAIL: rule 6.2: ENFORCED_SHARDS listed nothing — the boundary gate measured zero shards" >&2
 fi
 
+# ─── rule 6.6  engines: each its own module; zh + shards + itself only ─────
+# An engine may import the kernel, every capability shard and its own module
+# — never the daemon, the product, or another engine (18). Standalone, like the
+# shards: a module that cannot resolve its own imports is a failure, not a pass.
+ENFORCED_ENGINES="${ENFORCED_ENGINES:-eino}"
+measured_engines=0
+for name in $ENFORCED_ENGINES; do
+  dir="$REPO_ROOT/engines/$name"
+  if [[ ! -d "$dir" ]]; then
+    fail=1; echo "GATE FAIL: rule 6.6: engines/$name does not exist (fix ENFORCED_ENGINES or restore the engine)" >&2
+    continue
+  fi
+  measured_engines=$((measured_engines+1))
+  vet_out=$(cd "$dir" && GOWORK=off go vet ./... 2>&1) || { fail=1; echo "GATE FAIL: rule 6.6: engines/$name does not resolve its own imports standalone (GOWORK=off go vet) — run go mod tidy in the engine" >&2; }
+  deps=$(cd "$dir" && GOWORK=off go list -deps -test ./... 2>&1) \
+    || { fail=1; echo "GATE FAIL: rule 6.6: engines/$name: go list failed: $deps" >&2; continue; }
+  while read -r dep; do fail=1; echo "GATE FAIL: rule 6.6: engines/$name reaches outside zh, shards and itself: $dep" >&2; done \
+    < <(printf '%s\n' "$deps" | grep '^zbot/' \
+           | grep -vE "^zbot/zh(/| |\.|_test|\[|$)|^zbot/shard/[a-z]+(/| |\.|_test|\[|$)|^zbot/engine/$name(/| |\.|_test|\[|$)" | sort -u)
+done
+if (( measured_engines == 0 )); then
+  fail=1; echo "GATE FAIL: rule 6.6: ENFORCED_ENGINES listed nothing — the boundary gate measured zero engines" >&2
+fi
+
 daemon_dir="$REPO_ROOT/daemon"
 if [[ ! -d "$daemon_dir" ]]; then
   fail=1; echo "GATE FAIL: rule 6.4: daemon/ does not exist — the daemon unit is missing" >&2
 else
-  below_out=$(cd "$REPO_ROOT" && GOWORK= go list -deps -test zbot/zh/... zbot/shard/... 2>&1); below_st=$?
-  (( below_st == 0 )) || { fail=1; echo "GATE FAIL: rule 6.4: go list over zh + shards failed: $(printf '%s\n' "$below_out" | tail -2 | tr '\n' ' ')" >&2; }
+  below_out=$(cd "$REPO_ROOT" && GOWORK= go list -deps -test zbot/zh/... zbot/shard/... zbot/engine/... 2>&1); below_st=$?
+  (( below_st == 0 )) || { fail=1; echo "GATE FAIL: rule 6.4: go list over zh + shards + engines failed: $(printf '%s\n' "$below_out" | tail -2 | tr '\n' ' ')" >&2; }
   below=$(printf '%s\n' "$below_out" | grep '^zbot/daemon' | sort -u || true)
-  raw=$(grep -rln --include='*.go' '"zbot/daemon' "$REPO_ROOT/zh" "$REPO_ROOT/shards" 2>/dev/null | sort -u || true)
+  raw=$(grep -rln --include='*.go' '"zbot/daemon' "$REPO_ROOT/zh" "$REPO_ROOT/shards" "$REPO_ROOT/engines" 2>/dev/null | sort -u || true)
   [[ -z "$below$raw" ]] || { fail=1; echo "GATE FAIL: rule 6.4: a package below the daemon imports it:" >&2; printf '%s\n%s\n' "$below" "$raw" | sed "s|$REPO_ROOT/||; s/^/    /" >&2; }
   daemon_deps=$(cd "$daemon_dir" && go list -deps -test ./... 2>&1) \
     || { fail=1; echo "GATE FAIL: rule 6.4: daemon: go list failed: $daemon_deps" >&2; daemon_deps=""; }
-  while read -r dep; do fail=1; echo "GATE FAIL: rule 6.4: the daemon reaches outside zh, shards and itself: $dep" >&2; done \
-    < <(printf '%s\n' "$daemon_deps" | grep '^zbot/' | grep -vE '^zbot/(zh|shard|daemon)(/|\.|_test|\[|$)' | sort -u)
+  while read -r dep; do fail=1; echo "GATE FAIL: rule 6.4: the daemon reaches outside zh, shards, engines and itself: $dep" >&2; done \
+    < <(printf '%s\n' "$daemon_deps" | grep '^zbot/' | grep -vE '^zbot/(zh|shard|engine|daemon)(/|\.|_test|\[|$)' | sort -u)
 fi
 
 agentjk_dir="$REPO_ROOT/agent-jk"
 if [[ ! -d "$agentjk_dir" ]]; then
   fail=1; echo "GATE FAIL: rule 6.3: agent-jk/ does not exist — the product unit is missing" >&2
 else
-  below_st=0; below_out=$(cd "$REPO_ROOT" && GOWORK= go list -deps -test zbot/zh/... zbot/shard/... zbot/daemon/... 2>&1) || below_st=$? # guarded: under set -e an unguarded failing assignment would exit the script here (a plant showed it: 6.3 reported, 6.4/6.5 never ran)
+  below_st=0; below_out=$(cd "$REPO_ROOT" && GOWORK= go list -deps -test zbot/zh/... zbot/shard/... zbot/engine/... zbot/daemon/... 2>&1) || below_st=$? # guarded: under set -e an unguarded failing assignment would exit the script here (a plant showed it: 6.3 reported, 6.4/6.5 never ran)
   (( below_st == 0 )) || { fail=1; echo "GATE FAIL: rule 6.3: go list over zh + shards + daemon failed: $(printf '%s\n' "$below_out" | tail -2 | tr '\n' ' ')" >&2; }
   below=$(printf '%s\n' "$below_out" | grep '^zbot/agent-jk' | sort -u || true)
   raw=$(grep -rln --include='*.go' '"zbot/agent-jk' "$REPO_ROOT/zh" "$REPO_ROOT/shards" "$REPO_ROOT/daemon" 2>/dev/null | sort -u || true)
   [[ -z "$below$raw" ]] || { fail=1; echo "GATE FAIL: rule 6.3: something below the product imports it (a product composes; it is never composed):" >&2; printf '%s\n%s\n' "$below" "$raw" | sed "s|$REPO_ROOT/||; s/^/    /" >&2; }
   product_deps=$(cd "$agentjk_dir" && go list -deps -test ./... 2>&1) \
     || { fail=1; echo "GATE FAIL: rule 6.3: agent-jk: go list failed: $product_deps" >&2; product_deps=""; }
-  while read -r dep; do fail=1; echo "GATE FAIL: rule 6.3: the product reaches outside zh, shards, the daemon and itself: $dep" >&2; done \
-    < <(printf '%s\n' "$product_deps" | grep '^zbot/' | grep -vE '^zbot/(zh|shard|daemon|agent-jk)(/|\.|_test|\[|$)' | sort -u)
+  while read -r dep; do fail=1; echo "GATE FAIL: rule 6.3: the product reaches outside zh, shards, engines, the daemon and itself: $dep" >&2; done \
+    < <(printf '%s\n' "$product_deps" | grep '^zbot/' | grep -vE '^zbot/(zh|shard|engine|daemon|agent-jk)(/|\.|_test|\[|$)' | sort -u)
 fi
 
 # ─── rule 6.5  desktop is a client, never a composer ──────────────────────
@@ -266,7 +290,7 @@ DESKTOP_TAGS="${DESKTOP_TAGS:-gtk3}" # mirrors Taskfile.yml's DESKTOP_TAGS
 if [[ ! -d "$desktop_dir" || ! -f "$desktop_dir/go.mod" ]]; then
   fail=1; echo "GATE FAIL: rule 6.5: desktop/ does not exist — the window unit is missing" >&2
 else
-  below_st=0; below_out=$(cd "$REPO_ROOT" && GOWORK= go list -deps -test zbot/zh/... zbot/shard/... zbot/daemon/... zbot/agent-jk/... 2>&1) || below_st=$? # guarded: under set -e an unguarded failing assignment would exit the script here (a plant showed it: 6.3 reported, 6.4/6.5 never ran)
+  below_st=0; below_out=$(cd "$REPO_ROOT" && GOWORK= go list -deps -test zbot/zh/... zbot/shard/... zbot/engine/... zbot/daemon/... zbot/agent-jk/... 2>&1) || below_st=$? # guarded: under set -e an unguarded failing assignment would exit the script here (a plant showed it: 6.3 reported, 6.4/6.5 never ran)
   (( below_st == 0 )) || { fail=1; echo "GATE FAIL: rule 6.5: go list over zh + shards + daemon + agent-jk failed: $(printf '%s\n' "$below_out" | tail -2 | tr '\n' ' ')" >&2; }
   below=$(printf '%s\n' "$below_out" | grep '^zbot/desktop' | sort -u || true)
   raw=$(grep -rln --include='*.go' '"zbot/desktop' "$REPO_ROOT/zh" "$REPO_ROOT/shards" "$REPO_ROOT/daemon" "$REPO_ROOT/agent-jk" 2>/dev/null | sort -u || true)

@@ -13,12 +13,12 @@
 // COMMITTED VIEW and hands them, typed, to the root's Configure recipe.
 //
 // The recipe is wiring and stays in the composition root; this file owns
-// the lifecycle. See enginepiece for the same seam. Everything the recipe
+// the lifecycle. See engines/eino/piece for the same seam. Everything the recipe
 // needs that is not a piece (config, store, bus, catalog, ward vault, the
 // resource indexer) arrives as Deps from the root.
 //
-// Imports compose + intent + alaya + registry + engine/eino (the types the
-// view yields). Never another piece, never the composition root.
+// Imports compose + intent + alaya + registry + domain (the engine
+// seam the view yields). Never another piece, never the composition root.
 package intentpiece
 
 import (
@@ -26,7 +26,6 @@ import (
 	"fmt"
 	"zbot/zh/domain"
 
-	einoengine "zbot/shard/engine/eino"
 	"zbot/shard/engine/intent"
 	"zbot/shard/engine/registry"
 	"zbot/zh/compose"
@@ -36,7 +35,7 @@ import (
 type Slots struct {
 	Registry *compose.Slot[*registry.Registry]
 	Memory   *compose.Slot[domain.MemoryStore]
-	Engine   *compose.Slot[*einoengine.Adapter]
+	Engine   *compose.Slot[domain.AgentEngine]
 }
 
 // Deps is everything the recipe needs that is not a piece. The root fills
@@ -50,7 +49,7 @@ type Deps[D any] struct {
 type Live struct {
 	Registry *registry.Registry
 	Memory   domain.MemoryStore
-	Engine   *einoengine.Adapter
+	Engine   domain.AgentEngine
 }
 
 // Piece is the intent middleware on the plate.

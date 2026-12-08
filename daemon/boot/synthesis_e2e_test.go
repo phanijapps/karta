@@ -11,8 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	einoengine "zbot/engine/eino"
 	"zbot/shard/engine/config"
-	einoengine "zbot/shard/engine/eino"
 	"zbot/shard/engine/providers"
 	"zbot/shard/engine/registry"
 	"zbot/shard/engine/store"

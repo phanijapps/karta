@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	einoengine "zbot/shard/engine/eino"
+	einoengine "zbot/engine/eino"
 	"zbot/shard/engine/registry"
 	"zbot/shard/tools/core"
 )

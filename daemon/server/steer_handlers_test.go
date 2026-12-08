@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	apigen "zbot/daemon/server/apigen"
-	eino "zbot/shard/engine/eino"
+	eino "zbot/engine/eino"
 	"zbot/zh/domain"
 )
 

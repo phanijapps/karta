@@ -1,14 +1,16 @@
 package recoverypiece
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
 	"zbot/zh/domain"
 
-	einoengine "zbot/shard/engine/eino"
 	"zbot/shard/engine/memtest"
 	"zbot/shard/engine/registry"
 	"zbot/shard/engine/store"
@@ -46,7 +48,7 @@ func newWorld(t *testing.T) *world {
 	p := compose.New()
 	w := &world{t: t, p: p}
 	w.slots = Slots{
-		Engine:   compose.NewSlot[*einoengine.Adapter](p),
+		Engine:   compose.NewSlot[domain.AgentEngine](p),
 		Memory:   compose.NewSlot[domain.MemoryStore](p),
 		Registry: compose.NewSlot[*registry.Registry](p),
 	}
@@ -83,19 +85,18 @@ func newWorld(t *testing.T) *world {
 func (w *world) provideEach() (d struct{ Engine, Memory, Registry func() }) {
 	reg := registry.New()
 	mem, _ := memtest.New()
-	db, _ := store.Open(w.t.TempDir() + "/db")
-	eng := einoengine.New(nil, db, eventbus.New(), standInProvider{}, reg.Snapshot)
+	eng := fakeEngine{}
 	d.Engine, _ = w.slots.Engine.Provide(w.p.Root(), eng)
 	d.Memory, _ = w.slots.Memory.Provide(w.p.Root(), mem)
 	d.Registry, _ = w.slots.Registry.Provide(w.p.Root(), reg)
-	w.t.Cleanup(func() { _ = db.Close(); _ = mem.Close() })
+	w.t.Cleanup(func() { _ = mem.Close() })
 	return d
 }
 
 func TestSleepsUntilEveryNeedIsLive(t *testing.T) {
 	w := newWorld(t)
 	reg := registry.New()
-	d1, _ := w.slots.Engine.Provide(w.p.Root(), einoengine.New(nil, nil, eventbus.New(), standInProvider{}, reg.Snapshot))
+	d1, _ := w.slots.Engine.Provide(w.p.Root(), fakeEngine{})
 	time.Sleep(20 * time.Millisecond)
 	if w.configures.Load() != 0 {
 		t.Fatal("Configure ran before every need was live")
@@ -181,15 +182,52 @@ func TestReformsWhenAProviderIsReplaced(t *testing.T) {
 	d()
 }
 
-// standInProvider offers the builtins' names without importing the tools
 // shard (rule 6.2).
-type standInProvider struct{}
 
-func (standInProvider) Tools() []domain.Tool {
-	return []domain.Tool{standInTool{"clock.now"}, standInTool{"echo"}}
+// fakeEngine is the seam and nothing else: six methods, no behaviour. The
+// consumer pieces must not need more than zh/domain.AgentEngine — if they
+// did, this would not compile.
+type fakeEngine struct{}
+
+func (fakeEngine) Name() string { return "fake" }
+func (fakeEngine) RunGoal(context.Context, domain.GoalRequest) (<-chan domain.TimelineEvent, error) {
+	return nil, nil
 }
+func (fakeEngine) Resume(context.Context, string, domain.UserInput) (<-chan domain.TimelineEvent, error) {
+	return nil, nil
+}
+func (fakeEngine) Cancel(context.Context, string) error               { return nil }
+func (fakeEngine) IsLive(string) bool                                 { return false }
+func (fakeEngine) Steer(context.Context, string, string) (int, error) { return 0, nil }
 
-type standInTool struct{ name string }
-
-func (t standInTool) Def() domain.Def                                { return domain.Def{Name: t.name} }
-func (t standInTool) Exec(_ context.Context, _ string) domain.Result { return domain.Result{} }
+// TestEngineSlotIsTheSeam: three proofs that this piece knows the seam and
+// no engine (18). Compile-time — the slot field's type is
+// zh/domain.AgentEngine. Source-level — no file in the package names an
+// engine by its import path). Behaviour — the value read through the slot is
+// the seam value that was provided.
+func TestEngineSlotIsTheSeam(t *testing.T) {
+	var _ *compose.Slot[domain.AgentEngine] = (&Slots{}).Engine
+	const engineImportPrefix = "zbot/" + "engine/"
+	files, err := filepath.Glob("*.go")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("listing the package's sources: %v (%d files)", err, len(files))
+	}
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Built at run time so this test's own source never matches itself.
+		if bytes.Contains(b, []byte(`"`+engineImportPrefix)) {
+			t.Errorf("%s names an engine; this piece knows only zh/domain.AgentEngine", f)
+		}
+	}
+	w := newWorld(t)
+	d := w.provideEach()
+	t.Cleanup(func() { d.Registry(); d.Memory(); d.Engine() })
+	waitState(t, w.ps, compose.Active)
+	eng, _, ok := w.slots.Engine.Get()
+	if !ok || eng != domain.AgentEngine(fakeEngine{}) {
+		t.Fatalf("the slot holds %T, want the seam value provided", eng)
+	}
+}

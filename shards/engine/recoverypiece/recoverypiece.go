@@ -30,7 +30,6 @@ import (
 	"time"
 	"zbot/zh/domain"
 
-	einoengine "zbot/shard/engine/eino"
 	"zbot/shard/engine/registry"
 	"zbot/shard/engine/synthesis"
 	"zbot/zh/compose"
@@ -38,7 +37,7 @@ import (
 
 // Slots are the typed sockets this piece consumes, declared by the root.
 type Slots struct {
-	Engine   *compose.Slot[*einoengine.Adapter]
+	Engine   *compose.Slot[domain.AgentEngine]
 	Memory   *compose.Slot[domain.MemoryStore]
 	Registry *compose.Slot[*registry.Registry]
 }
@@ -52,7 +51,7 @@ type Deps[D any] struct {
 
 // Live is what the piece reads through its committed view at activation.
 type Live struct {
-	Engine   *einoengine.Adapter
+	Engine   domain.AgentEngine
 	Memory   domain.MemoryStore
 	Registry *registry.Registry
 }

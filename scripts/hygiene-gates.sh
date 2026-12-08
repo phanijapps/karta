@@ -81,7 +81,7 @@ gofiles() { find "${MODULES[@]}" -name '*.go' ! -path '*/third_party/*' ! -path 
 # an earlier claim that it was dead was wrong. A name here is a promise the
 # next change keeps, and the row asserts the promise is still kept: the
 # allowlisted line MUST appear in the output.
-newtree_allow='shards/engine/eino/contextbudget\.go:[0-9]+:[0-9]+: unreachable (func|method): readFileTool\.Def$'
+newtree_allow='engines/eino/contextbudget\.go:[0-9]+:[0-9]+: unreachable (func|method): readFileTool\.Def$'
 deadcode_err="$(mktemp)"
 # Run 1: the tree with tests as roots (zh, shards, daemon, the product) —
 # the positive control lives here: the allowlisted floor line MUST appear.

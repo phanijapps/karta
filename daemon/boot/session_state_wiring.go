@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"strings"
 
+	einoengine "zbot/engine/eino"
 	"zbot/shard/engine/compaction"
 	"zbot/shard/engine/config"
-	einoengine "zbot/shard/engine/eino"
 	"zbot/shard/engine/providers"
 	"zbot/shard/engine/store"
 	"zbot/zh/domain"

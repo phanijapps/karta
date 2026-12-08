@@ -17,9 +17,9 @@ import (
 	toolspiece "zbot/shard/tools"
 	"zbot/shard/tools/mcp"
 
+	einoengine "zbot/engine/eino"
+	enginepiece "zbot/engine/eino/piece"
 	"zbot/shard/engine/config"
-	einoengine "zbot/shard/engine/eino"
-	"zbot/shard/engine/enginepiece"
 	"zbot/shard/engine/intent"
 	"zbot/shard/engine/intentpiece"
 	"zbot/shard/engine/recoverypiece"
@@ -53,7 +53,7 @@ type mounts struct {
 	mcp      *compose.Slot[*mcp.Executor]             // the live MCP executor (admission, the chat plane)
 	memory   *compose.Slot[*alaya.System]
 	memStore *compose.Slot[domain.MemoryStore] // the same system as the contract, for the intent/recovery pieces
-	engine   *compose.Slot[*einoengine.Adapter]
+	engine   *compose.Slot[domain.AgentEngine]
 	// caps is the plate's capability registry (15): the pieces publish their
 	// capabilities into it at mount — tools (builtins, MCP), memory (memory,
 	// knowledge), the product's ward host — and the planes (the engine, the
@@ -106,7 +106,7 @@ func mountAll(ctx context.Context, dirs registry.Dirs, logger *log.Logger) (*mou
 	m.mcp = compose.NewSlot[*mcp.Executor](p)
 	m.memory = compose.NewSlot[*alaya.System](p)
 	m.memStore = compose.NewSlot[domain.MemoryStore](p)
-	m.engine = compose.NewSlot[*einoengine.Adapter](p)
+	m.engine = compose.NewSlot[domain.AgentEngine](p) // the SEAM: consumers never name the engine (18)
 
 	ps := p.Mount(&registrypiece.Registry{
 		Dirs: dirs,
@@ -173,13 +173,21 @@ func (m *mounts) mountEngine(ctx context.Context, deps enginepiece.Deps, configu
 	}
 }
 
-// engine returns the live engine through its slot.
+// getEngine returns the live engine through its slot. The slot carries the
+// seam (zh/domain.AgentEngine); the composition root is the one place
+// outside engines/ that may name the concrete type, so it asserts it here,
+// once. When a second engine is mounted behind a build tag this is the
+// function its wiring file replaces.
 func (m *mounts) getEngine() *einoengine.Adapter {
 	eng, _, ok := m.engine.Get()
 	if !ok {
 		panic("mounts: engine slot is unbound")
 	}
-	return eng
+	adapter, ok := eng.(*einoengine.Adapter)
+	if !ok {
+		panic(fmt.Sprintf("mounts: engine slot holds %T, not the eino adapter", eng))
+	}
+	return adapter
 }
 
 // Shutdown unmounts every piece in reverse mount order and waits for each

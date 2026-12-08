@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"log"
 
-	einoengine "zbot/shard/engine/eino"
+	einoengine "zbot/engine/eino"
 	"zbot/shard/memory/alaya"
 
 	"zbot/daemon/chat"

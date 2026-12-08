@@ -3,7 +3,8 @@ package boot
 import (
 	"context"
 	"errors"
-	einoengine "zbot/shard/engine/eino"
+	"fmt"
+	einoengine "zbot/engine/eino"
 	"zbot/shard/engine/modelrouting"
 	"zbot/shard/engine/providers"
 	"zbot/shard/engine/recoverypiece"
@@ -36,7 +37,13 @@ type recoveryDeps struct {
 // lifecycle and the service's Shutdown. The server is wired by the root
 // AFTER mount from the returned engine handle.
 func recoveryRecipe(live recoverypiece.Live, d recoveryDeps) (*synthesis.Service, error) {
-	engine, reg := live.Engine, live.Registry
+	reg := live.Registry
+	// The slot carries the seam; the concrete engine is the composition
+	// root's business, asserted here once (18).
+	engine, ok := live.Engine.(*einoengine.Adapter)
+	if !ok {
+		return nil, fmt.Errorf("recovery recipe: the engine slot holds %T, not the eino adapter", live.Engine)
+	}
 	localPolicy := modelrouting.WardLocalOnly(d.vault, d.db, engine.ActiveWardName)
 	engine.SetHistoryAdmission(reg.WithSnapshot)
 	engine.SetEvidenceReviewer(independentEvidenceReviewer(d.catalog, d.providerStore, reg, d.budget, localPolicy, evidenceReviewSourceGuard(engine, d.db)))

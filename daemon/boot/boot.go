@@ -25,15 +25,15 @@ import (
 	"zbot/shard/memory/distiller"
 	"zbot/zh/domain"
 
-	einoengine "zbot/shard/engine/eino"
+	einoengine "zbot/engine/eino"
 
 	"zbot/daemon/chat"
 	"zbot/daemon/mcpprobe"
 	"zbot/daemon/scheduler"
 	"zbot/daemon/server"
 	"zbot/daemon/skillhub"
+	enginepiece "zbot/engine/eino/piece"
 	"zbot/shard/engine/config"
-	"zbot/shard/engine/enginepiece"
 	"zbot/shard/engine/hooks"
 	"zbot/shard/engine/modelrouting"
 	"zbot/shard/engine/providers"

@@ -104,6 +104,7 @@ require (
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
 	modernc.org/sqlite v1.64.0 // indirect
+	zbot/engine/eino v0.0.0-00010101000000-000000000000 // indirect
 	zbot/shard/memory v0.0.0 // indirect
 	zbot/shard/tools v0.0.0 // indirect
 )
@@ -119,3 +120,5 @@ replace zbot/shard/memory => ../shards/memory
 replace zbot/shard/tools => ../shards/tools
 
 replace github.com/LadybugDB/go-ladybug => ../third_party/go-ladybug
+
+replace zbot/engine/eino => ../engines/eino
