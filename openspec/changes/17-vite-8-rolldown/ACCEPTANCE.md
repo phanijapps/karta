@@ -130,3 +130,12 @@ is". Every P2 was taken or recorded:
   each clears its own condition on the first re-run and none has looped
   under the guard; the guard would catch any that stops converging.
   No CSS consumes `[data-pulse]` (pre-existing).
+
+## The one-shot (2026-12-07, `d2c33ec`)
+
+**`ALL ACS MET`, exit 0, ~17 min.** Inside it, `task verify`: 271
+Playwright tests, 0 page-error-guard failures, both WebKitGTK parity
+tests on the Vite 8 bundle, `bundle: OK`, hygiene with the ratchet flat.
+`task budget:frontend`: builds 5.70 / 5.79 / 5.74 s, median 5.74 s / 7.0.
+Against `main` (Vite 6.4.6): builds 9.5–10.1 s, JS 494.45 kB, 23 uncaught
+page errors nobody counted.
