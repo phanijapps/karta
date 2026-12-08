@@ -176,9 +176,9 @@ func TestNoSlotFailsBeforeBuilding(t *testing.T) {
 	}
 }
 
-// builtinStandIn offers the builtins' two names: the engine may not import
-// the tools shard (rule 6.2), and the property under test — the piece
-// composes whatever provider it is handed — needs no real builtin.
+// builtinStandIn offers the builtins' two names without importing the
+// tools shard: the property under test — the piece composes whatever
+// provider it is handed — needs only the names, not a real builtin.
 type builtinStandIn struct{}
 
 func (builtinStandIn) Tools() []domain.Tool {

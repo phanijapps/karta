@@ -8,15 +8,16 @@ nothing else. Nothing leaves the device.
 
 ## The tree
 
-One tree, three kinds of unit plus the product (the repository constitution
+One tree, four kinds of unit plus the product (the repository constitution
 is [`AGENTS.md`](AGENTS.md); the ratified layout is
 [`docs/architecture/goal-repository-layout.md](docs/architecture/goal-repository-layout.md)):
 
 | path | module | what it is |
 |---|---|---|
 | `zh/` | `zbot/zh` | the harness: `compose` (the plate), `domain` (pure contracts), `eventbus`, `progress`. Stdlib-only by constitution. |
-| `shards/tools`, `shards/memory`, `shards/engine` | `zbot/shard/*` | capabilities, each its own module: builtins + MCP executor; alaya (memory + graph) + distiller; the Eino engine adapter and the kernel (store, registry, providers, config). A package that needs a third-party import lives in the shard that names it. |
-| `daemon/` | `zbot/daemon` | the composer above zh + shards: the contract's handlers (`server/`), chat, scheduler, skill hub, UI preferences, ward deletion, the generated client (`apiclient/`), the conformance suite, and `boot/` — the one recipe both binaries run. |
+| `shards/tools`, `shards/memory`, `shards/engine` | `zbot/shard/*` | capabilities, each its own module: builtins + MCP executor; alaya (memory + graph) + distiller; the (engine's) Eino engine adapter and the kernel (store, registry, providers, config). A package that needs a third-party import lives in the shard that names it. |
+| `engines/eino` | `zbot/engine/eino` | the engine — not a capability: the CloudWeGo Eino adapter behind the `domain.AgentEngine` seam, its own module; only engines import Eino (18) |
+| `daemon/` | `zbot/daemon` | the composer above zh + shards + engines: the contract's handlers (`server/`), chat, scheduler, skill hub, UI preferences, ward deletion, the generated client (`apiclient/`), the conformance suite, and `boot/` — the one recipe both binaries run. |
 | `agent-jk/` | `zbot/agent-jk` | the product: wards (documented knowledge the user owns, in `~/Documents/wards`), ward tools, the Svelte 5 web UI (`ui/`, embedded), the terminal client (`cmd/zbot`). Nothing imports it. |
 | `contracts/openapi.yaml` | — | the single source of truth for the HTTP/SSE API; `task codegen` regenerates the Go server types and every client from it. |
 

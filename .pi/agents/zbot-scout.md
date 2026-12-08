@@ -22,8 +22,9 @@ contracts/openapi.yaml    # API source of truth (one HTTP/SSE contract)
 zh/                      # the harness — compose, domain (pure contracts), eventbus, progress. stdlib-only
 shards/tools/            # builtins + MCP executor
 shards/memory/           # alaya (LadybugDB memory + graph), distiller, textutil/typeref
-shards/engine/           # eino adapter (the ONLY eino importer), compaction, hooks, intent, synthesis,
-                         # modelrouting, retrieval + the kernel: store, registry, providers, config, noclobber
+shards/engine/           # what an engine runs on: compaction, hooks, intent, synthesis, modelrouting, retrieval
+                         # + the kernel: store, registry, providers, config, noclobber (the engine itself left in 18)
+engines/eino/             # the first engine (the Eino adapter) + piece/ — the ONLY Eino importer; zh + shards + itself
 daemon/                  # the composer: server (chi + SSE handlers), chat, scheduler, skillhub, mcpimport,
                          # apiclient (generated), apiconformance, boot (the recipe both binaries run), cmd/zbotd
 agent-jk/                # the product: wards, wardtools, ui/ (Svelte 5 SPA, embedded), cmd/zbot (the CLI)

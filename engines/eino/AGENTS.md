@@ -419,3 +419,12 @@ messages during replay fail closed. ADK binds live results only beside their
 original model intent and a complete host-recorded batch. Prior attempts are
 checked against their own bounded intent audits and reauthorized source views;
 unsupported tool provenance and the call-ID fallback remain open.
+
+## Harness entry point (deadcode allowlist, by name)
+
+The tree's one unreachable name is here: `readFileTool.Def`
+(`contextbudget.go`) — the `.Def` method that satisfies `domain.Tool` by
+delegation, which deadcode cannot see through dispatch. It is the whole
+allowlist in `scripts/hygiene-gates.sh` (which also fails if the line ever
+stops appearing). A name nothing calls and no root will call is deleted,
+never listed.

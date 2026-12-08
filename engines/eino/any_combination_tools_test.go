@@ -14,7 +14,7 @@ import (
 // TestEngineComposesAnEmptyProvider (05 AC4, the tools half of "any
 // combination"): the engine takes its tool plane as a VALUE (New's
 // provider parameter / the piece's Deps.Tools) rather than a slot need —
-// the donor's recorded design (enginepiece/AGENTS.md, "Why a Configure
+// the donor's recorded design (piece/AGENTS.md, "Why a Configure
 // callback"). That is only sound if an EMPTY provider is a valid plane: a
 // goal run must complete and no tool may be offered or called. Spec delta
 // amended 2026-12-05 (reviewer P1-5) on the strength of this test.

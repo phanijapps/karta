@@ -24,11 +24,12 @@ karta/
 └── Taskfile.yml     ← task verify runs everything, end to end
 ```
 
-Four kinds of unit (zh, shards, daemon, the product — and the window as the product's client), five rules. **Where a package lives is decided by
+Five kinds of unit (zh, shards, engines, daemon, the product — and the window as the product's client), six rules. **Where a package lives is decided by
 what it imports**: zh is stdlib-only by constitution (no exceptions — not
 even a "pure Go" sqlite; 04 exiled `textutil` for one `x/text` import, 05
 the engine's kernel for fsnotify/keyring/x-sys/yaml/uuid/sqlite); a shard
-imports zh and itself; the daemon and products are composers above both.
+imports zh and itself; an engine (18) imports zh + every shard + itself, and
+only engines import Eino; the daemon and products are composers above all.
 There is no `mcp-bridge` shard — MCP is a tools concern (03 put its
 provider path in `shards/tools/mcp`; the probe lives with the daemon, its
 only caller).
@@ -36,7 +37,7 @@ only caller).
 No `backend/`. No top-level `internal/`. No top-level `frontend/` — it retired into
 `agent-jk/ui/` (09). The top level names exactly the things that exist.
 
-## The five rules (the point of the layout)
+## The six rules
 
 | Rule | Meaning | Enforced by |
 |---|---|---|
@@ -46,13 +47,15 @@ No `backend/`. No top-level `internal/`. No top-level `frontend/` — it retired
 | **nothing imports agent-jk** | a product composes; it is never composed | rule 6.3 |
 | **the window is a client** | `desktop/` launches the product and reaches the daemon only through the generated client; nothing imports it | rule 6.5 |
 | **the daemon imports zh + shards + engines; nothing imports the daemon but a product's main** | the daemon is a composer without a product: no UI, no wards of its own | rule 6.4 |
-| **one `go.mod` per unit** | zh, each shard, daemon, agent-jk — `go.work` ties them for dev; the window is the one unit outside `go.work` (its Wails graph breaks the workspace's version selection — `go.work` says why) | slice 7 |
+| **one `go.mod` per unit** | zh, each shard, each engine, daemon, agent-jk — `go.work` ties them for dev; the window is the one unit outside `go.work` (its Wails graph breaks the workspace's version selection — `go.work` says why) | slice 7 |
 
 Rule 6.1 is enforced by zh's per-package purity tests and its empty
 third-party `require`; rule 6.2 is **enforced** for every shard in
 `ENFORCED_SHARDS` (the gate runs `go vet` standalone and walks the full
 `-test` closure; both lines plant-falsified); rule 6.4 by the gate's
-daemon checks; rule 6.3 (08) for the product — nothing below it reaches it.
+daemon checks; rule 6.3 (08) for the product — nothing below it reaches it;
+rule 6.6 (18) for every engine in `ENFORCED_ENGINES` and rule 5.1's path
+(`^engines/`), each plant-falsified.
 
 ## Why `backend/` goes — and when
 

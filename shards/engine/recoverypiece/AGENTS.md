@@ -18,7 +18,8 @@ bounded by a 5s grace, with a `Log` seam for a worker that did not drain.
 
 **The recipe applies the engine's recovery-facing setters** — history
 admission, evidence reviewer, local-model fallback, restricted admission.
-Three of those are the engine's post-publication setters the enginepiece
+Three of those are the engine's post-publication setters the engine's
+piece (`engines/eino/piece`)
 review flagged; applying them inside a piece that `Needs` the engine is
 exactly the ordered wiring that forward condition asked for.
 

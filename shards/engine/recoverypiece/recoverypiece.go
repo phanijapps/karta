@@ -13,7 +13,7 @@
 // engine's recovery-facing setters (history admission, evidence reviewer,
 // local-model fallback, restricted admission) and builds the service. That
 // is wiring over a dozen dependencies the root resolves; this file owns
-// the lifecycle. See enginepiece / intentpiece for the same seam.
+// the lifecycle. See engines/eino/piece / intentpiece for the same seam.
 //
 // The piece publishes the *synthesis.Service on the "recovery" slot. It
 // deliberately does NOT take the HTTP server: the server is wired to the

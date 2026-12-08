@@ -3,8 +3,8 @@
 The agent engine (the Eino adapter) as a compose piece — the third brick
 on the plate, and the first that is a **hub**, not a leaf.
 
-- **On**: `einoengine.New(deps)` → `Configure(eng)` → publish the live
-  `*einoengine.Adapter` on the slot. Configure is the **fallible, ordered
+- **On**: `einoengine.New(deps)` → `Configure(eng)` → publish the engine
+  on the seam-typed slot (`*compose.Slot[domain.AgentEngine]`). Configure is the **fallible, ordered
   prefix** (SetLoop; the catalog and budget the root needs back). The root
   applies seven more non-fallible setters after publication and before the
   listener starts, so the only slot reader today — the root — never sees a

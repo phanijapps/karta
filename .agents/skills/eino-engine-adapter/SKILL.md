@@ -49,8 +49,9 @@ the `Skill` middleware — all behind `domain.AgentEngine`:
 
 Swapping Eino for another framework (Google ADK Go, custom ReAct loop, …):
 
-1. Create `shards/engine/engine/<new-engine>/` implementing
-   `domain.AgentEngine` from scratch — do not copy eino internals.
+1. Create `engines/<new-engine>/` (its own module, `zbot/engine/<name>`)
+   implementing `domain.AgentEngine` from scratch — do not copy eino
+   internals; its closure is zh + the shards + itself (rule 6.6).
 2. Wire it into the same engine registry/factory the server uses.
 3. Flip `engine: <new-engine>` in `~/.zbot/config.yaml`.
 4. Memory, compaction, hooks, wards, Timeline Tree, server, and all clients

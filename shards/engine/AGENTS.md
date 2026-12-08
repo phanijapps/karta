@@ -13,8 +13,9 @@ standalone (`CGO_ENABLED=1 GOWORK=off`).
 
 ## Boundary (rule 6.2, enforced)
 
-Imports `zbot/zh/...` and itself — never another shard, never the product
-(`agent-jk/`). The gate runs `go vet` + a `go list -deps -test` closure
+Imports `zbot/zh/...` and itself — never another shard, never an engine
+(`zbot/engine/…`; the engine left for `engines/eino` in 18), never the
+product (`agent-jk/`). The gate runs `go vet` + a `go list -deps -test` closure
 check for every shard in `ENFORCED_SHARDS`; this shard is on that list.
 
 What that forces, in practice:
@@ -53,10 +54,11 @@ promise: the ten names recorded then (`BindRoutingModel`,
 `modelrouting.NewWardGuard` (the chat plane's ward-tool guard) reachable
 through the product's chat ward plane. Measured from the workspace root
 since 10, the tree's unreachable names are exactly **one**: the `.Def`
-method that satisfies `domain.Tool` by delegation (`readFileTool.Def`) —
-deadcode cannot see dispatch — and that is the whole allowlist
-(`scripts/hygiene-gates.sh`, which also fails if the line ever stops
-appearing). A name nothing calls and no root will call is deleted, never
+method that satisfies `domain.Tool` by delegation (`readFileTool.Def`, in
+`engines/eino/contextbudget.go` since 18 — the record lives with it, in
+`engines/eino/AGENTS.md`) — deadcode cannot see dispatch — and that is
+the whole allowlist (`scripts/hygiene-gates.sh`, which also fails if the
+line ever stops appearing). A name nothing calls and no root will call is deleted, never
 listed (05 deleted `CompactTrigger` that way).
 
 ## Layout
