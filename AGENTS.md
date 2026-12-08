@@ -90,16 +90,24 @@ zh/                      # THE HARNESS — module zbot/zh, stdlib-only by consti
 shards/                  # CAPABILITIES — each its own module, imports zh + itself (rule 6.2, ENFORCED). A package that needs a third-party import lives HERE, in the shard that names it — never in zh.
   tools/                 #   builtins + MCP executor (child processes owned, killed at Off)
   memory/                #   alaya + pieces + distiller + textutil/typeref (they need golang.org/x/text — so NOT zh)
-  engine/                #   eino adapter, intent, synthesis, hooks, compaction, modelrouting, resourceindex, retrieval, sysprompt + pieces
+  engine/                #   what an engine runs on and what wraps it (the engine itself left for engines/ in 18): intent, synthesis, hooks,
+                         #   compaction, modelrouting, resourceindex, retrieval, sysprompt + the consumer pieces
                          #   modelsdev (16) — WHAT A MODEL IS: the pinned models.dev snapshot (stdlib-only; bundle/, its generator,
                          #   a configured provider's binding to catalog vendors, lookup, the one explicit refresh)
                          #   + THE KERNEL it dragged in (05): store (SQLite: sessions, messages, events, approved-source provenance — the Timeline Tree's spine), registry, providers, config, noclobber — fsnotify/keyring/x-sys/yaml/uuid/sqlite, so NOT zh
+engines/                # ENGINES, NOT CAPABILITIES — each its own module zbot/engine/<name> (rule 6.6, ENFORCED). An engine imports zh + every
+                         #   shard + itself — never the daemon, a product, or another engine — and is the ONLY code that imports Eino. Chess
+                         #   engines behind one protocol (the zh/domain.AgentEngine seam): different inner workings, same moves. The composition
+                         #   root publishes an engine on the plate's domain.AgentEngine slot; no shard names an engine.
+  eino/                  #   THE FIRST ENGINE — the CloudWeGo Eino adapter (ADK + legacy loops, the tool seam, delegation, history policy) +
+                         #   piece/ (the one caller of its constructor; engines/eino/piece)
 daemon/                  # THE DAEMON — module zbot/daemon (rule 6.4): the contract's HTTP/SSE handlers (chi + oapi-codegen),
                          #   the harness services they name (chat, scheduler, skillhub, mcpimport, uiprefs), the MCP probe,
                          #   boot/ — THE COMPOSITION RECIPE as a library (08): boot.Run(ctx, Config{Home, Wards, UI});
                          #   cmd/zbotd is a ~10-line main with no vault (07's headless daemon). server.MountUI serves the
                          #   product's embedded SPA after the API routes (09). apiclient + apiconformance
-                         #   (drives the REAL binary; `task test:conformance`) live beside it. Nothing imports daemon but
+                         #   (drives the REAL binary; `task test:conformance`) live beside it. boot/ is the one code outside engines/
+                         #   that names an engine's concrete type (asserted once per recipe). Nothing imports daemon but
                          #   a product's main. Ward routes mount only when a domain.WardVault is bound.
 agent-jk/                 # THE PRODUCT — module zbot/agent-jk (rule 6.3): the ward vault (wards/) + the ward host/tools
                          #   (wardtools/) — the seam's (05/06) first real implementation; ui/ (the Svelte SPA, embedded
@@ -260,7 +268,7 @@ A task is **not** done until every applicable box is true:
 1. **Spec & Constitution Aligned:** Implementation matches the active `openspec/changes/` spec. If any architectural rule changed, the corresponding `AGENTS.md` was updated in the same change.
 2. **Contract Synced:** Any API/SSE change started in `contracts/openapi.yaml`, regenerated via `task codegen`, and has matching handler + client usage.
 3. **Observable:** New agent steps, tool calls, delegations, hook decisions, or compaction runs emit structured events to `zh/eventbus` and have test coverage proving emission.
-4. **Package Docs Updated:** Every new Go package under zh/, shards/, daemon/ or agent-jk/ has a short, plain-English `AGENTS.md` explaining its responsibility, boundaries, and key entrypoints.
+4. **Package Docs Updated:** Every new Go package under zh/, shards/, engines/, daemon/ or agent-jk/ has a short, plain-English `AGENTS.md` explaining its responsibility, boundaries, and key entrypoints.
 5. **Verified Locally:** All relevant Verification commands ran and passed **after** the final edit—no skipped tests, no `TODO` stubs left in critical paths, no live network calls in unit tests.
 6. **Clean Diff:** No unrelated refactors, debug logs, or leftover generated junk. Ready for the next agent to read cold.
 7. **Reviewed:** The `zbot-reviewer` subagent ran read-only over the change; every P0/P1 finding is fixed; `task verify` is green after the final edit. P2s are fixed or the reason is recorded in the change summary.

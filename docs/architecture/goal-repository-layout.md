@@ -13,7 +13,8 @@ the slice plan that got here is `research-zh-shards.md`.
 ```
 karta/
 ├── zh/              ← module zbot/zh          — the harness (stdlib-only: compose, domain, eventbus, progress)
-├── shards/          ← module zbot/shard/{engine,memory,tools} — capabilities
+├── shards/          ← module zbot/shard/{engine,memory,tools} — capabilities (an engine is NOT one: it left shards/engine for engines/ in 18)
+├── engines/         ← module zbot/engine/<name> — the engines: chess engines behind one protocol (the AgentEngine seam); only they import Eino (rule 6.6)
 ├── daemon/          ← module zbot/daemon      — the daemon: the contract's HTTP/SSE surface + the
 │                                                        services it names + the headless main (rule 6.4)
 ├── agent-jk/        ← module zbot/agent-jk    — a product; composes the daemon with the embedded UI
@@ -40,10 +41,11 @@ No `backend/`. No top-level `internal/`. No top-level `frontend/` — it retired
 | Rule | Meaning | Enforced by |
 |---|---|---|
 | **zh imports nothing outside zh** | the harness knows no product and no shard | gates rule 6.1 |
-| **a shard imports zh and itself** | never another shard, never agent-jk; cross-shard needs are slots and `Wire` topics | rule 6.2 |
+| **a shard imports zh and itself** | never another shard, never agent-jk, never an engine; cross-shard needs are slots and `Wire` topics | rule 6.2 |
+| **an engine imports zh + shards + itself; only engines import Eino; no shard imports an engine** | engines are chess engines behind one protocol (`zh/domain.AgentEngine`): different inner workings, same moves — each its own module under `engines/`, mounted by the composition root on the seam-typed slot | rule 6.6 (+6.2) |
 | **nothing imports agent-jk** | a product composes; it is never composed | rule 6.3 |
 | **the window is a client** | `desktop/` launches the product and reaches the daemon only through the generated client; nothing imports it | rule 6.5 |
-| **the daemon imports zh + shards; nothing imports the daemon but a product's main** | the daemon is a composer without a product: no UI, no wards of its own | rule 6.4 |
+| **the daemon imports zh + shards + engines; nothing imports the daemon but a product's main** | the daemon is a composer without a product: no UI, no wards of its own | rule 6.4 |
 | **one `go.mod` per unit** | zh, each shard, daemon, agent-jk — `go.work` ties them for dev; the window is the one unit outside `go.work` (its Wails graph breaks the workspace's version selection — `go.work` says why) | slice 7 |
 
 Rule 6.1 is enforced by zh's per-package purity tests and its empty

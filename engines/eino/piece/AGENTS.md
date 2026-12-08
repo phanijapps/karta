@@ -1,4 +1,4 @@
-# enginepiece
+# piece (engines/eino/piece)
 
 The agent engine (the Eino adapter) as a compose piece — the third brick
 on the plate, and the first that is a **hub**, not a leaf.
@@ -36,3 +36,10 @@ Never other pieces, never `cmd/zbotd`. The engine package is untouched.
 Tests build real dependencies (providers store, SQLite store, eventbus);
 nothing dials a model, because construction and the setters never make a
 network call.
+
+Since 18 this package lives with its engine (`engines/eino/piece`, package
+`piece`): it is the one code that calls the adapter's constructor, so it
+belongs to the engine, not to a capability shard. It publishes the engine
+on a `*compose.Slot[domain.AgentEngine]` — the seam — and the consumer
+pieces (`shards/engine/intentpiece`, `recoverypiece`) read the seam without
+naming the engine.

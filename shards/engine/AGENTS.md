@@ -1,8 +1,7 @@
 # shard/engine
 
-The agent-engine shard: everything that turns a goal into a bounded,
-observable run — the Eino adapter (the ONLY code that imports eino,
-constitution: engine isolation), intent analysis and recovery, synthesis,
+The engine-capability shard: what an engine runs on and what wraps it —
+intent analysis and recovery, synthesis,
 hooks, compaction, model routing, the resource index, the system prompt —
 AND the kernel it dragged in (`store`, `registry`, `providers`, `config`,
 `noclobber`), which live here rather than in zh because they need
@@ -64,7 +63,7 @@ listed (05 deleted `CompactTrigger` that way).
 
 | package | responsibility |
 |---|---|
-| `eino` | the adapter: ADK + legacy loops, tool seam (PreToolUse → call → row → PostToolUse), approved-projection persistence, delegation + handoff, history policy and re-authorization, ward bridge |
+| ~~`eino`~~ | moved to `engines/eino` (18): an engine is not a capability; no shard imports an engine (rules 6.2/6.6). The adapter — ADK + legacy loops, tool seam (PreToolUse → call → row → PostToolUse), approved-projection persistence, delegation + handoff, history policy and re-authorization, ward bridge |
 | `intent`, `synthesis`, `hooks`, `compaction`, `sysprompt` | the engine's own capabilities |
 | `modelrouting` | cloud/local/ward policy over `providers` + `registry` |
 | `modelsdev` | WHAT A MODEL IS: the pinned models.dev snapshot (stdlib-only) — its trimmed bundle and generator, a configured provider's binding to catalog vendors, lookup (bound / cross / unknown), the one explicit refresh and its cache |
@@ -72,19 +71,20 @@ listed (05 deleted `CompactTrigger` that way).
 | `store` | SQLite: sessions, messages, events, approved-source provenance — the Timeline Tree's spine (the largest kernel package; every approved-projection path names it) |
 | `registry`, `providers`, `config`, `noclobber` | the config registry (fsnotify + yaml), the provider store + keyring, the seed prompts/config schema, no-clobber file writes (x/sys) |
 | `retrieval` | `karta_fetch_url`: bounded GET + per-session `SourceIndex` |
-| `enginepiece`, `intentpiece`, `recoverypiece` | `zh/compose` pieces that mount the above |
+| `intentpiece`, `recoverypiece` | `zh/compose` pieces that mount the above; they consume the engine through the `domain.AgentEngine` slot and name no engine (the engine's own piece lives at `engines/eino/piece`) |
 | `seams` | cross-piece contract tests + the `contracttest` suite |
 | `wardtest`, `memtest` | reference fakes for `WardProvider`/`MemoryStore` — non-test `.go` because other packages' tests import them |
 
 ## Verification
 
 `cd shards/engine && CGO_ENABLED=1 GOWORK=off go vet ./... && go test -race -count=1 ./...`
-(cgo: the Eino JSON library). The full `-race` suite is ~3.5 minutes.
+(cgo: SQLite). The full `-race` suite is a few minutes; the store's tests
+dominate. The engine's own suite is `task test:engines` (`engines/eino`).
 `boundary_test.go` (package `engine_test`) walks the full `-test` closure
 standalone — the same check as the gate, inside `task test:shards`.
 
 **Rosters and prompts derive from the capability registry (15).** With
-`SetCapabilities`, the eino inventory's base is the registry's research
+`SetCapabilities`, the engine's inventory (`engines/eino`) has as its base the registry's research
 plane — minus plane-owned capabilities, whose tools the run's own host
 supplies (the ward seam; 15's review: the declaration's throwaway tools
 once shadowed the guarded plane) — and the MCP capability arrives through

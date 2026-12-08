@@ -1,7 +1,12 @@
 # engine/eino
 
-The CloudWeGo Eino adapter — the ONLY package that imports
-eino/eino-ext (constitution: engine isolation). A bounded loop over
+The CloudWeGo Eino adapter — the first engine, under `engines/eino` (18;
+module `zbot/engine/eino`). Only engines import Eino (go-rules 6.6); this
+module's closure is `zbot/zh`, the capability shards and itself — never the
+daemon, a product, or another engine (`boundary_test.go` enforces it). The
+composition root publishes the adapter on the plate's `domain.AgentEngine`
+slot through `piece/` (`engines/eino/piece`), the one caller of `New`;
+no shard names this package. A bounded loop over
 Generate + WithTools with direct control of step counting, cancellation
 checks, and durable-first event emission.
 
