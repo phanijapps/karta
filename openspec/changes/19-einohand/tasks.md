@@ -9,7 +9,7 @@ plant-falsified (make it fail by breaking the rule it guards, restore — one
 
 ## 1. The module and the schema
 
-- [ ] 19.1 Worktree `factory/19-einohand` from `main`; the superseded
+- [x] 19.1 **2026-12-07:** `engines/einohand` (module `zbot/engine/einohand`; replaces to `../../zh`, `../../shards/engine`), `go.work`, `AGENTS.md`; the `bash` schema; the lean driver's round over a scripted fake. `TestEinohandEngineSeam` — 8 cases. Planted: a second schema mounted (fails). With 19.2 in `a926011`. The superseded branch is gone.Worktree `factory/19-einohand` from `main`; the superseded
   `factory/18-einohand` branch and worktree removed (its plan lives on here,
   amended). `engines/einohand` as
   its own module (`zbot/engine/einohand`; replaces to `../../zh` and
@@ -20,7 +20,7 @@ plant-falsified (make it fail by breaking the rule it guards, restore — one
   fake Eino model. Measures: `TestEinohandEngineSeam` — the seam answers,
   cancellation is idempotent, exactly one definition on every request.
   Planted: a second schema mounted.
-- [ ] 19.2 Durable-first records (`run_records.go`): the intent row before
+- [x] 19.2 **2026-12-07:** `run_records.go`: append → publish → stream through two seams; a failed durable write is counted, named in a step and fails the run (no nolint marker: the ratchet caught +5 and was right). `TestEinohandDurableEvents` + the loss subtest. Planted: publish before append — the seam check names 2 events (`a926011`).Durable-first records (`run_records.go`): the intent row before
   execution, the result row after, `agent_step` / `tool_call` /
   `hook_decision` / `session` appended before publication, the run's
   attribution, usage, safe call descriptors. Measures:
@@ -29,14 +29,14 @@ plant-falsified (make it fail by breaking the rule it guards, restore — one
 
 ## 2. The command and the seam
 
-- [ ] 19.3 `karta_command.go`: the exact-token rule, one strict parse (fixed
+- [x] 19.3 **2026-12-07:** `karta_command.go`; `TestEinohandCommandRouting` — the token rule (9 mediated, 16 shell), the strict parse (6 good, 8 refused), per call id through the engine. Five parser defects the first run of the test found: two-word verbs, JSON captured verbatim, option-like verbs, arity at parse time. Planted: both control-character checks removed → call a reads not_available (`2ce3410`).`karta_command.go`: the exact-token rule, one strict parse (fixed
   words, quoted atoms, `--json` objects, `--` task text, the 16 KiB command
   cap, the 48 KiB result cap), the verb registry and `help`. Measures:
   `TestEinohandCommandRouting` — mediated, invalid-after-`karta` refuses and
   never falls back, pipes / `sudo` / `$(…)` / `env` / `nohup` / `exec` /
   backticks / quoted `karta` / `kartax` are not mediated. Planted: an invalid
   leading `karta` routed to the shell path.
-- [ ] 19.4 `capability_dispatch.go`: the per-run inventory, inner-name
+- [x] 19.4 **2026-12-07:** `capability_dispatch.go`; `TestEinohandInnerPolicy` — 4 cases. Planted: hooks under the wire name; a denied approval run (`6ca1cb8`).`capability_dispatch.go`: the per-run inventory, inner-name
   execution with PreToolUse / PostToolUse, the allowlist, local-only and
   depth rules, typed approvals, the stable result codes. Measures:
   `TestEinohandInnerPolicy` — a hook blocks under the inner name, an
@@ -46,11 +46,11 @@ plant-falsified (make it fail by breaking the rule it guards, restore — one
 
 ## 3. Proof and close
 
-- [ ] 19.5 The engine-contract suite against einohand: `TestEinohandContractSuite`
+- [x] 19.5 **2026-12-07:** `TestEinohandContractSuite`: ten groups pass under `-race`. Planted: the completion frame dropped (`0acb97c`).The engine-contract suite against einohand: `TestEinohandContractSuite`
   runs `contracttest.Suite` with the first engine's fixture shape
   (`engines/eino/adapter_test.go:273`). Planted: a frame the suite checks,
   dropped from the driver.
-- [ ] 19.6 `engines/einohand/boundary_test.go` (the first engine's pattern):
+- [x] 19.6 **2026-12-07:** `boundary_test.go`; `ENFORCED_ENGINES="eino einohand"`; the hygiene `MODULES` (its closed-set assertion refused until then); the map and the package document. `task gates` OK, `task hygiene` OK (deadcode 0, nolint 110 = baseline). Planted: the shard allowance removed (`9a055e4`).`engines/einohand/boundary_test.go` (the first engine's pattern):
   the module's closure, standalone, is `zbot/zh`, `zbot/shard/*` and itself.
   Measures: `TestBoundary`; `task gates` with `einohand` in
   `ENFORCED_ENGINES`. Planted: the shard allowance removed (names the shard

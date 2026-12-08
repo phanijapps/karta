@@ -24,28 +24,28 @@ pass() (
   persists before it publishes.
 
 ```bash
-pass engines ./einohand TestEinohandEngineSeam TestEinohandDurableEvents && echo "AC1 MET"
+pass engines/einohand . TestEinohandEngineSeam TestEinohandDurableEvents && echo "AC1 MET"
 ```
 
 - [ ] **AC2 — Mediation and policy parity.** The exact-token rule, refusals
   that never fall back, inner names on the seam.
 
 ```bash
-pass engines ./einohand TestEinohandCommandRouting TestEinohandInnerPolicy && echo "AC2 MET"
+pass engines/einohand . TestEinohandCommandRouting TestEinohandInnerPolicy && echo "AC2 MET"
 ```
 
 - [ ] **AC3 — The engine-contract suite.** The same contract the first
   engine passes.
 
 ```bash
-pass engines ./einohand TestEinohandContractSuite && echo "AC3 MET"
+pass engines/einohand . TestEinohandContractSuite && echo "AC3 MET"
 ```
 
 - [ ] **AC4 — An engine under `engines/`, measured like the first.** Its own
   module, in the workspace, in the gate's list, its closure clean.
 
 ```bash
-test -f engines/einohand/go.mod && grep -q '^module zbot/engine/einohand' engines/einohand/go.mod && grep -q './engines/einohand' go.work && grep -q 'ENFORCED_ENGINES="eino einohand"\|ENFORCED_ENGINES:-eino einohand' scripts/gates.sh && pass engines ./einohand TestBoundary && echo "AC4 MET"
+test -f engines/einohand/go.mod && grep -q '^module zbot/engine/einohand' engines/einohand/go.mod && grep -q './engines/einohand' go.work && grep -q 'ENFORCED_ENGINES="eino einohand"\|ENFORCED_ENGINES:-eino einohand' scripts/gates.sh && pass engines/einohand . TestBoundary && echo "AC4 MET"
 ```
 
 - [ ] **AC5 — The record and the boundary to the first engine.** The engine's
@@ -58,17 +58,37 @@ test -f engines/einohand/AGENTS.md && ! grep -l '"zbot/engine/eino"' engines/ein
 
 ## Each one FAILED on `main` first
 
-| AC | On `main` `3621f86` | Exit |
+Run against `main` `3621f86` (the main checkout), each command exactly as
+written (the `pass` directory is the module, `engines/einohand`, with `.`):
+
+| AC | On `main` | Exit |
 |---|---|---|
-| AC1 | | |
-| AC2 | | |
-| AC3 | | |
-| AC4 | | |
-| AC5 | | |
+| AC1 | `cd: engines/einohand: No such file or directory` — no PASS line | 1 |
+| AC2 | same | 1 |
+| AC3 | same | 1 |
+| AC4 | `test -f engines/einohand/go.mod` false; nothing printed | 1 |
+| AC5 | `test -f engines/einohand/AGENTS.md` false; nothing printed | 1 |
 
-(Filled with the exact output at implementation start, task 19.1.)
+Corrected during implementation: the ACs first named `engines` as the
+`pass` directory, but `engines/` is not a module — `engines/einohand` is
+(the 18 commands used the module directory); and AC5's map check needed the
+map to say the path, which it now does.
 
-## Spike S1's numbers
+## Spike S1's numbers (task 19.7)
 
-Filled by task 19.7: K1 hits per case (must be 0); the schema count on
-every root and child attempt, including fallback and nudge (K2).
+The seam, without a provider — every name-keyed check that exists in
+change 19, driven THROUGH the command, each also plant-falsified:
+
+| Case | Result | Plant |
+|---|---|---|
+| A PreToolUse hook blocks under the inner name; the tool never runs | 0 wrong identities (`TestEinohandInnerPolicy`) | hooks under `bash` → fails; a denied approval run → fails |
+| An allowlisted-out verb is refused; no hook sees a lacking capability | 0 | — |
+| Local-only drops shared-memory writes before any hook | 0 | — |
+| A hallucinated tool is refused by name and recorded under it | 0 | — |
+| Durable-first: append → publish → stream, asserted at the publishing seam | 0 events published before append | publish before append → 2 events named |
+| A failed durable write fails the run, the loss named | 1 test | — |
+| Typed `Delegation` / `AfterApproval` results through the seam | **not exercised in 19** — they arrive with threads and feeds (22); the seam passes `domain.Result` through unchanged and has no string wrapper | — |
+| **K2** — the schema count on every request (root; no child runs, no fallback and no nudge exist in 19) | exactly 1, every request (`TestEinohandEngineSeam`) | a second schema mounted → fails |
+
+**K1: 0 hits. K2: 1 schema.** The engine-contract suite (`contracttest`)
+passes whole: ten groups, including goroutine hygiene and concurrent runs.
