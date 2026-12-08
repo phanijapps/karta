@@ -782,7 +782,7 @@ alaya:
 <!-- 26 -->
 <section class="slide">
   <h2>Engine seam & compaction</h2>
-  <p class="sub">The orchestration framework (default CloudWeGo Eino ADK + DeepAgents) is isolated behind <code>domain.AgentEngine</code>; the only package allowed to import Eino is <code>shards/engine/eino/</code> (a gate enforces it).</p>
+  <p class="sub">The orchestration framework (default CloudWeGo Eino ADK + DeepAgents) is isolated behind <code>domain.AgentEngine</code>; only engines under <code>engines/</code> may import Eino, and no shard imports an engine (a gate enforces it).</p>
   <div class="cols">
     <div>
       <ul>
