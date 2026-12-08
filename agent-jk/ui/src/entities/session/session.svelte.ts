@@ -174,6 +174,14 @@ export function createSessions() {
   // one fetch per quiet moment is enough.
   let refreshTimer: ReturnType<typeof setTimeout> | null = null;
   let refreshPending = false;
+  // The daemon's contract: a sync answers rows strictly after the cursor
+  // it was asked for. A replay, a proxy or a mock may re-send what we
+  // already hold; a re-sent row must not land twice — a duplicated user
+  // row doubles its turn and the transcript's keyed each collides (17; a
+  // row without a seq is kept, never guessed away).
+  function afterCursor(rows: ChatMessage[], cursor: number): ChatMessage[] {
+    return rows.filter((m) => (m.seq ?? Number.MAX_SAFE_INTEGER) > cursor);
+  }
   async function refreshTranscript() {
     refreshPending = false;
     const id = activeId;
@@ -186,9 +194,10 @@ export function createSessions() {
       for (;;) {
         const page = await syncChatMessages(after, 200, id);
         if (id !== activeId || deletedAt.has(id)) return; // switched or deleted mid-fetch
-        if (page.messages.length) {
-          transcripts = { ...transcripts, [id]: [...(transcripts[id] ?? []), ...page.messages] };
-          added += page.messages.length;
+        const fresh = afterCursor(page.messages, after);
+        if (fresh.length) {
+          transcripts = { ...transcripts, [id]: [...(transcripts[id] ?? []), ...fresh] };
+          added += fresh.length;
         }
         after = page.nextCursor;
         if (!page.truncated) break;
@@ -480,8 +489,9 @@ export function createSessions() {
       const seen = new Set(transcripts[sessionId] ?? []);
       let cursor = cursors[sessionId] ?? 0;
       for (;;) {
-        const page = await syncChatMessages(cursor, 200, sessionId);
-        for (const m of page.messages) if (!seen.has(m)) seen.add(m);
+        const asked = cursor;
+        const page = await syncChatMessages(asked, 200, sessionId);
+        for (const m of afterCursor(page.messages, asked)) if (!seen.has(m)) seen.add(m);
         cursor = page.nextCursor;
         if (!page.truncated) break;
       }
