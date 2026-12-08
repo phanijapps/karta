@@ -9,7 +9,26 @@ import { test as base, expect } from '@playwright/test';
 // its own route for the path (routes registered later win).
 export type PreferencesDaemon = { stored: Record<string, unknown> | null; puts: Record<string, any>[] };
 
-export const test = base.extend<{ preferencesDaemon: PreferencesDaemon }>({
+// The page-error guard (17): every uncaught exception every page of a test
+// raises is recorded, and afterEach fails that test naming the first —
+// whatever its own assertions said. The suite's pass therefore means zero
+// unhandled page errors. Vite 8 forwards browser errors to the dev
+// server's terminal (Vite 6 did not); that log line is a convenience, never
+// the check — the guard is the suite's own. Console errors are not page
+// errors and are not counted.
+export type PageErrors = { messages: string[] };
+
+export const test = base.extend<{ preferencesDaemon: PreferencesDaemon; pageErrors: PageErrors }>({
+  pageErrors: [async ({ context }, use) => {
+    const state: PageErrors = { messages: [] };
+    const listen = (page: import('@playwright/test').Page) => {
+      page.on('pageerror', (err) => state.messages.push(String(err.message).split('\n')[0]));
+    };
+    // Pages the fixture order may already have created, and every later one.
+    context.pages().forEach(listen);
+    context.on('page', listen);
+    await use(state);
+  }, { auto: true }],
   preferencesDaemon: [async ({ context }, use) => {
     const state: PreferencesDaemon = { stored: null, puts: [] };
     // Every preference PUT is stubbed INSIDE the page by default, counted
@@ -58,5 +77,12 @@ export const test = base.extend<{ preferencesDaemon: PreferencesDaemon }>({
     await use(state);
   }, { auto: true }],
 });
+
+test.afterEach(async ({ pageErrors }, testInfo) => {
+  if (pageErrors.messages.length === 0) return;
+  const first = pageErrors.messages[0];
+  throw new Error(`page error guard: ${pageErrors.messages.length} uncaught exception(s) in this test's page(s) — first: ${first} (${testInfo.file}:${testInfo.line})`);
+});
+
 export { expect };
 export type { Page, Locator, JSHandle, BrowserContext } from '@playwright/test';
