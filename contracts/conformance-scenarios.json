@@ -171,6 +171,18 @@
       ]
     },
     {
+      "id": "research.one-schema-run",
+      "title": "A research session's goal run against a scripted model: on the einohand build the model is offered exactly one tool definition (bash) and its karta help round is a tool row; on the eino build the same run completes",
+      "endpoints": [
+        "POST /api/chat/messages",
+        "POST /api/sessions"
+      ],
+      "clients": [
+        "cli",
+        "web"
+      ]
+    },
+    {
       "id": "events.opens",
       "title": "GET /api/sessions/{id}/events opens a text/event-stream: the durable replay, then ONE replay_done control frame (count, last_event_id), then live frames; the stream stays open until cancelled",
       "endpoints": [

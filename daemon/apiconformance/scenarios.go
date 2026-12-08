@@ -61,6 +61,7 @@ var Scenarios = []Scenario{
 	{ID: "events.unknown-session", Run: scenarioEventsUnknownSession},
 	{ID: "session.warden-marker", Run: scenarioSessionWardenMarker, NeedsVault: true},
 	{ID: "sessions.cursor", Run: scenarioSessionsCursor},
+	{ID: "research.one-schema-run", Run: scenarioResearchOneSchema},
 }
 
 // RunAll runs every scenario as a subtest named by id.

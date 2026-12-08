@@ -53,8 +53,9 @@ func optIn() bool { return os.Getenv("ZBOT_CONFORMANCE") == "1" }
 // Target is which binary the suite drives: "daemon" (default — zbotd, no
 // vault) or "product" (agent-jk, the vault bound). Set ZBOT_CONFORMANCE_TARGET.
 func Target() string {
-	if t := os.Getenv("ZBOT_CONFORMANCE_TARGET"); t == "product" {
-		return "product"
+	switch t := os.Getenv("ZBOT_CONFORMANCE_TARGET"); t {
+	case "product", "product-hand":
+		return t // the product with the eino engine, or with einohand (23)
 	}
 	return "daemon"
 }
@@ -100,7 +101,11 @@ func buildDaemon(ctx context.Context, tb testing.TB) (string, error) {
 		// vault bound, so the ward scenarios run).
 		cmd := exec.CommandContext(ctx, "go", "build", "-o", binary, "./cmd/zbotd")
 		cmd.Dir = daemonDir
-		if Target() == "product" {
+		if Target() == "product" || Target() == "product-hand" {
+			tags := []string{}
+			if Target() == "product-hand" {
+				tags = append(tags, "einohand") // one engine per binary (23): no eino code in it
+			}
 			cmd = exec.CommandContext(ctx, "go", "build", "-o", binary, ".")
 			cmd.Dir = filepath.Join(daemonDir, "..", "agent-jk")
 			// With the UI built (task build:ui ran), drive the product AS
@@ -109,10 +114,13 @@ func buildDaemon(ctx context.Context, tb testing.TB) (string, error) {
 			// a dist, untagged (the headless product): both are honest
 			// configurations; which one ran is in the suite's log line.
 			if _, err := os.Stat(filepath.Join(cmd.Dir, "ui", "dist", "index.html")); err == nil {
-				cmd.Args = append(cmd.Args[:4], append([]string{"-tags", "embedui"}, cmd.Args[4:]...)...)
-				tb.Logf("apiconformance: product target built WITH its UI (-tags embedui)")
+				tags = append(tags, "embedui")
 			} else {
-				tb.Logf("apiconformance: product target built WITHOUT a UI (no ui/dist — run task build:ui for the shipped shape)")
+				tb.Logf("apiconformance: %s target built WITHOUT a UI (no ui/dist — run task build:ui for the shipped shape)", Target())
+			}
+			if len(tags) > 0 {
+				cmd.Args = append(cmd.Args[:4], append([]string{"-tags", strings.Join(tags, ",")}, cmd.Args[4:]...)...)
+				tb.Logf("apiconformance: %s target built with -tags %s", Target(), strings.Join(tags, ","))
 			}
 		}
 		cmd.Env = append(os.Environ(), "CGO_ENABLED=1", "GOWORK=off")
