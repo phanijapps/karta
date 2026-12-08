@@ -1,3 +1,5 @@
+//go:build !einohand
+
 package boot
 
 import (
@@ -54,7 +56,7 @@ func TestMountToolsWiresTheEngineAndShutdownKillsTheChildren(t *testing.T) {
 		t.Fatalf("mountAll: %v", err)
 	}
 	eng := einoengine.New(nil, nil, nil, core.BuiltinProvider{}, nil)
-	mounted.mountTools(ctx, eng, func(string, ...any) {})
+	mounted.mountTools(ctx, &engineKit{afterToolsMounted: adoptMCPTools(eng)}, func(string, ...any) {})
 
 	// (1) The engine offers the executor's tools.
 	names := eng.MCPToolNames()

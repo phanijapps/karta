@@ -1,9 +1,12 @@
+//go:build !einohand
+
 package boot
 
 import (
 	"context"
 	"errors"
 	"fmt"
+
 	einoengine "zbot/engine/eino"
 	"zbot/shard/engine/modelrouting"
 	"zbot/shard/engine/providers"
@@ -11,21 +14,10 @@ import (
 	"zbot/shard/engine/registry"
 	"zbot/shard/engine/store"
 	"zbot/shard/engine/synthesis"
-	"zbot/zh/domain"
-	"zbot/zh/eventbus"
 )
 
 // recoveryDeps is what the recovery recipe needs that is not a piece.
 // The engine, memory and registry arrive as live values through the plate.
-type recoveryDeps struct {
-	db                *store.Store
-	providerStore     *providers.Store
-	catalog           *providers.Catalog
-	vault             domain.WardVault // nil: no wards in this daemon
-	bus               *eventbus.Bus
-	budget            func(string, string) (int, error)
-	slowObservationMS int
-}
 
 // recoveryRecipe is the recovery piece's Configure: it applies the engine's
 // recovery-facing setters — history admission, the independent evidence

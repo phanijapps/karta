@@ -45,7 +45,7 @@ func TestNoSnapshotRequestThroughBootListProviderRefreshAndRun(t *testing.T) {
 	oldFactory := providers.NewCatalogClient
 	providers.NewCatalogClient = func() *http.Client { return &http.Client{Transport: trip} }
 	t.Cleanup(func() { providers.NewCatalogClient = oldFactory })
-	mounted, _ := mountForTest(t, ctx, home, filepath.Join(home, "config", "mcps"))
+	mounted, _ := mountForTest(t, ctx, home, filepath.Join(home, "config", "mcps"), nil)
 	url := "https://catalog.invalid/api.json"
 	paths := config.NewPaths(home)
 	if err := mkdirAll(paths.ProvidersDir); err != nil {

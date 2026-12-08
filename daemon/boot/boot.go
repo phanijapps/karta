@@ -6,9 +6,11 @@
 package boot
 
 import (
-	"github.com/google/uuid"
 	"io/fs"
 	"path/filepath"
+
+	"github.com/google/uuid"
+
 	"zbot/daemon/warddelete"
 
 	"context"
@@ -22,23 +24,21 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+
 	"zbot/shard/memory/distiller"
 	"zbot/zh/domain"
-
-	einoengine "zbot/engine/eino"
 
 	"zbot/daemon/chat"
 	"zbot/daemon/mcpprobe"
 	"zbot/daemon/scheduler"
 	"zbot/daemon/server"
 	"zbot/daemon/skillhub"
-	enginepiece "zbot/engine/eino/piece"
 	"zbot/shard/engine/config"
-	"zbot/shard/engine/hooks"
 	"zbot/shard/engine/modelrouting"
 	"zbot/shard/engine/providers"
 	"zbot/shard/engine/registry"
 	zbotstore "zbot/shard/engine/store"
+	"zbot/shard/engine/synthesis"
 	"zbot/zh/eventbus"
 
 	"zbot/shard/engine/intent"
@@ -273,65 +273,12 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// mid-way — is WIRING and stays here, in the composition root; the
 	// piece owns the engine's lifecycle. catalog and budget come back out
 	// of the recipe for the consumers further down.
-	var catalog *providers.Catalog
-	var budget func(provider, model string) (int, error)
-	if err := mounted.mountEngine(ctx, enginepiece.Deps{
-		ProviderStore: provStore, Store: db, Bus: bus, Tools: mounted.caps.ProviderFor(domain.PlaneResearch), Snapshot: reg.Snapshot,
-	}, func(eng *einoengine.Adapter) error {
-		// The planes derive from the registry (15): rosters and the prompt's
-		// roster section come from the same source, so they cannot disagree.
-		eng.SetCapabilities(mounted.caps)
-		// Ward hosting: bound only when a product gave the recipe a ward
-		// provider (08); with none, the engine's "wards" slot stays
-		// unbound and its ward tool plane never mounts (05).
-		if wardProvider != nil {
-			eng.SetWardProvider(wardProvider)
-		}
-		eng.SetDepthCap(cfg.Delegation.MaxDepth) // operator's hold on nesting; default 1: root delegates, children never
-		eng.SetParallelLimit(cfg.Delegation.MaxParallelChildren)
-		// The run path (engine_loop: legacy during the transition, adk after
-		// the delegation slice). Unknown values never reach here: Load is strict.
-		if err := eng.SetLoop(cfg.EngineLoop); err != nil {
-			return fmt.Errorf("engine loop: %w", err)
-		}
-		// Exact-evidence policy: retain the approved tool result in the model
-		// request, then use the context guard rather than silently offloading it.
-		// Compaction and skill provisioning stay behind their existing seams.
-		catalog = restoreCatalogAndRouting(db, eng, provStore)
-		logf := func(format string, args ...any) { log.Printf(prod.Name+": "+format, args...) }
-		reportEfforts := watchAgentEffort(reg, analysisEffortLevels(catalog), logf)
-		reportBindings := reportCatalogBindings(provStore, logf)
-		reportBindings()
-		// A refreshed snapshot can bring (or take away) a vendor or a level:
-		// both warnings are decided again when it changes. The pin's own
-		// health is never silent either.
-		provStore.SetOnSnapshotChange(func() { reportBindings(); reportEfforts() })
-		if err := provStore.CatalogError(); err != nil {
-			log.Printf("%s: %v", prod.Name, err)
-		}
-		budget = modelrouting.ModelInputBudget(provStore, catalog)
-		eng.SetRunOptions(einoengine.RunOptions{
-			InputBudget:   budget,
-			ToolResultCap: 0, // exact-evidence policy: legacy cap remains readable
-			// No SummarizeAt from config: the reclaim target is derived from the
-			// resolved budget (70% of it) so one number drives compaction and the
-			// send guard alike.
-			ProgressiveSkills: cfg.Skills.Injection == config.SkillsProgressive,
-		})
-		// In-run compaction: the kernel policy (shards/engine/compaction behind
-		// domain.Compactor — the Compaction Rule) bound per run to the run's
-		// model for the summary; `compaction.summarizer` overrides it with a
-		// cheap model (decision D4). The adapter only bridges it.
-		eng.SetHookRunner(&hooks.Runner{Snapshot: reg.Snapshot})
-		// The policy's own Hooks stays nil: the engine's compaction bridge raises
-		// PreCompact through runHook so the decision is emitted with attribution.
-		configureCompactors(eng, provStore, budget, paths, cfg.Compaction.Summarizer)
-		wireSessionState(eng, db)
-		return nil
-	}); err != nil {
+	kit := &engineKit{}
+	if err := mounted.mountEngine(ctx, engineMountInputs{cfg: cfg, reg: reg, provStore: provStore, db: db, bus: bus, caps: mounted.caps, wardProvider: wardProvider, paths: paths}, kit); err != nil {
 		return err
 	}
-	eng := mounted.getEngine()
+	catalog, budget := kit.catalog, kit.budget
+	wireCatalogReports(reg, provStore, catalog, prod.Name)
 
 	// Resource index: registry snapshot + probed MCP tools → alaya
 	// reserved kinds; reconciled on boot (the coalescing worker's
@@ -346,7 +293,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// recipe is wiring and stays here; intentpiece owns the lifecycle.
 	intentOut, err := mounted.mountIntent(ctx, intentDeps{
 		cfg: cfg, db: db, bus: bus, provStore: provStore, catalog: catalog,
-		wardVault: wardVault, resIndex: resIndex, composePersona: composePersona,
+		wardVault: wardVault, resIndex: resIndex, composePersona: composePersona, kit: kit,
 		configDir: paths.ConfigDir(""), ctx: ctx,
 	}, intentRecipe)
 	if err != nil {
@@ -354,7 +301,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	}
 	runEngine := domain.AgentEngine(mounted.getIntent(intentOut))
 	// The MCP retrieval plane is a compose piece; Off kills its server processes.
-	mcpExec := mounted.mountTools(ctx, eng, log.Printf)
+	mcpExec := mounted.mountTools(ctx, kit, log.Printf)
 
 	// Quick chat's tool plane (operator direction): ward read/write/
 	// shell + the live MCP tools — no clock/echo/alaya tools.
@@ -364,7 +311,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// The session model (add-chat-modes): research sessions run the
 	// engine pipeline in their own transcript, and ward enters update
 	// the session-row binding.
-	wireSessionModel(chatSvc, eng, runEngine, db, wardVault != nil)
+	wireSessionModel(chatSvc, kit, runEngine, db, wardVault != nil)
 
 	// An operator-selected non-loopback bind adapts the request guard
 	// (Host enforcement is a loopback-posture defense; see guard.go).
@@ -396,18 +343,29 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// Off: the synthesis service's Shutdown drains its workers). The recipe
 	// applies the engine's recovery-facing setters and builds the service;
 	// the server is wired to it here, after mount.
-	recoveryOut, err := mounted.mountRecovery(ctx, recoveryDeps{
-		db: db, providerStore: provStore, catalog: catalog, vault: wardVault, bus: bus,
-		budget: budget, slowObservationMS: cfg.Execution.SlowObservationMS,
-	}, recoveryRecipe, func(err error) { log.Printf("%s: %v", prod.Name, err) })
-	if err != nil {
-		return err
+	var recovery *synthesis.Service
+	if kit.recovery != nil {
+		recoveryOut, err := mounted.mountRecovery(ctx, recoveryDeps{
+			db: db, providerStore: provStore, catalog: catalog, vault: wardVault, bus: bus,
+			budget: budget, slowObservationMS: cfg.Execution.SlowObservationMS,
+		}, kit.recovery, func(err error) { log.Printf("%s: %v", prod.Name, err) })
+		if err != nil {
+			return err
+		}
+		recovery = mounted.getRecovery(recoveryOut)
 	}
-	recovery := mounted.getRecovery(recoveryOut)
-	daemonSrv.SetWardDropper(eng.DropWard)
-	daemonSrv.SetSourceIndexDropper(eng.DropSourceIndex)
-	daemonSrv.SetSynthesisService(recovery)
-	daemonSrv.SetWardEvictor(eng.EvictWard)
+	if kit.dropWard != nil {
+		daemonSrv.SetWardDropper(kit.dropWard)
+	}
+	if kit.dropSourceIndex != nil {
+		daemonSrv.SetSourceIndexDropper(kit.dropSourceIndex)
+	}
+	if recovery != nil {
+		daemonSrv.SetSynthesisService(recovery)
+	}
+	if kit.evictWard != nil {
+		daemonSrv.SetWardEvictor(kit.evictWard)
+	}
 	daemonSrv.SetSkillHub(skillhub.NewHTTPIndexClient(), skillhub.NewGitHubRepoFetcher(), skillStore)
 	// The Intent Analysis card: the wrapped engine is the probe, the
 	// config dir locates the settings file, config.yaml's kill-switch
@@ -444,7 +402,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// Distiller: sessions → alaya (trusted seam, source: distiller).
 	// Settings re-read each pass from the daemon-managed
 	// distillation.json (Settings → Advanced); ticker-only in v1.
-	go distiller.New(alayaSys, storeSource{db: db, localPolicy: modelrouting.WardLocalOnly(wardVault, db, eng.ActiveWardName)}, llmCaller{provStore, providers.NewChatClient()},
+	go distiller.New(alayaSys, storeSource{db: db, localPolicy: modelrouting.WardLocalOnly(wardVault, db, kit.activeWardName)}, llmCaller{provStore, providers.NewChatClient()},
 		&distiller.FileSettings{Dir: paths.ConfigDir("")},
 		func(format string, args ...any) { log.Printf("%s: "+format, append([]any{prod.Name}, args...)...) }).
 		Run(ctx)

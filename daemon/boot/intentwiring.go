@@ -13,7 +13,6 @@ import (
 	"fmt"
 	"log"
 
-	einoengine "zbot/engine/eino"
 	"zbot/shard/engine/compaction"
 	"zbot/shard/engine/config"
 	"zbot/shard/engine/intent"
@@ -32,6 +31,7 @@ import (
 // that is not itself a piece. The registry, memory and engine arrive as
 // live values read through the plate (intentpiece.Live), not from here.
 type intentDeps struct {
+	kit            *engineKit
 	cfg            config.Config
 	db             *zbotstore.Store
 	bus            *eventbus.Bus
@@ -55,12 +55,10 @@ func intentRecipe(live intentpiece.Live, d intentDeps) (*intent.Wrapper, func(),
 		d.cfg, live.Registry, d.db, d.bus, live.Engine, live.Memory, d.provStore, d.catalog, d.wardVault, d.composePersona, d.configDir, d.ctx
 	// The slot carries the seam; the concrete engine is the composition
 	// root's business, asserted here once (18). The wrapper takes the seam.
-	adapter, ok := eng.(*einoengine.Adapter)
-	if !ok {
-		return nil, nil, fmt.Errorf("intent recipe: the engine slot holds %T, not the eino adapter", eng)
-	}
 	validateModel := modelrouting.PreferredModelValidator(catalog, provStore, cfg.Providers)
-	adapter.SetModelProposalValidator(validateModel)
+	if d.kit.setModelValidator != nil {
+		d.kit.setModelValidator(validateModel)
+	}
 	wrapper := &intent.Wrapper{
 		Engine: eng,
 		Analyzer: &intent.Analyzer{
@@ -71,7 +69,7 @@ func intentRecipe(live intentpiece.Live, d intentDeps) (*intent.Wrapper, func(),
 		// Skills on demand (engine-adk-spine D3): names in the prompt and
 		// bodies through the engine's skill tool — only on the ADK spine;
 		// the legacy loop (and skills.injection: bodies) keeps full bodies.
-		ProgressiveSkills: cfg.Skills.Injection == config.SkillsProgressive && cfg.EngineLoop == einoengine.LoopADK,
+		ProgressiveSkills: d.kit.progressiveSkills,
 		Wards:             wardIndex(ctx, wardVault),
 		RecallFn: func(ctx context.Context, goal string) ([]string, []string) {
 			// Memory: fused recall minus resource-index records.
@@ -120,7 +118,7 @@ func intentRecipe(live intentpiece.Live, d intentDeps) (*intent.Wrapper, func(),
 				return modelrouting.IntentModelCatalog(catalog, provStore, cfg.Providers)
 			},
 			ValidateModelProposal: validateModel,
-			LocalOnly:             modelrouting.WardLocalOnly(wardVault, db, adapter.ActiveWardName),
+			LocalOnly:             modelrouting.WardLocalOnly(wardVault, db, d.kit.activeWardName),
 			ModelIsLocal:          modelrouting.ModelIsLocal(catalog, provStore),
 			BindModel:             modelrouting.BindRoutingModel(catalog, provStore),
 			ExecutionBudget:       modelrouting.ExecutionDefaults(cfg.Execution),

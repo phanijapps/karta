@@ -1,3 +1,5 @@
+//go:build !einohand
+
 package boot
 
 import (

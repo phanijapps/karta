@@ -14,11 +14,10 @@ import (
 	"context"
 	"fmt"
 	"log"
+
 	toolspiece "zbot/shard/tools"
 	"zbot/shard/tools/mcp"
 
-	einoengine "zbot/engine/eino"
-	enginepiece "zbot/engine/eino/piece"
 	"zbot/shard/engine/config"
 	"zbot/shard/engine/intent"
 	"zbot/shard/engine/intentpiece"
@@ -157,37 +156,6 @@ func (m *mounts) getRegistry() *registry.Registry {
 func (m *mounts) getMemory() *alaya.System {
 	sys, _, _ := m.memory.Get()
 	return sys
-}
-
-// mountEngine mounts the engine piece once its dependencies exist, running
-// the root's Configure recipe inside On, and waits for it to be live.
-func (m *mounts) mountEngine(ctx context.Context, deps enginepiece.Deps, configure func(*einoengine.Adapter) error) error {
-	ps := m.plate.Mount(&enginepiece.Engine{Deps: deps, Configure: configure, Slot: m.engine})
-	switch err := ps.Wait(ctx); {
-	case err == nil:
-		return nil
-	case ctx.Err() != nil:
-		return ctx.Err()
-	default:
-		return fmt.Errorf("mount engine: %w", err)
-	}
-}
-
-// getEngine returns the live engine through its slot. The slot carries the
-// seam (zh/domain.AgentEngine); the composition root is the one place
-// outside engines/ that may name the concrete type, so it asserts it here,
-// once. When a second engine is mounted behind a build tag this is the
-// function its wiring file replaces.
-func (m *mounts) getEngine() *einoengine.Adapter {
-	eng, _, ok := m.engine.Get()
-	if !ok {
-		panic("mounts: engine slot is unbound")
-	}
-	adapter, ok := eng.(*einoengine.Adapter)
-	if !ok {
-		panic(fmt.Sprintf("mounts: engine slot holds %T, not the eino adapter", eng))
-	}
-	return adapter
 }
 
 // Shutdown unmounts every piece in reverse mount order and waits for each
@@ -351,37 +319,4 @@ func (m *mounts) getEmbeddings(out *compose.Slot[alaya.EmbeddingStatus]) alaya.E
 		panic("mounts: embeddings slot is unbound")
 	}
 	return st
-}
-
-// mountTools mounts the tools piece (builtins + the live MCP sub-provider,
-// 03) and binds the engine to the executor's capabilities: model requests
-// are admitted only against live source capabilities. Returns the executor
-// for the chat plane (MCP tools only). The piece's Off stops every MCP
-// server child.
-func (m *mounts) mountTools(ctx context.Context, eng *einoengine.Adapter, logf func(string, ...any)) *mcp.Executor {
-	reg, _, _ := m.registry.Get() // live: mounted and waited in mountAll
-	ps := m.plate.Mount(&toolspiece.Piece{
-		Slot: m.tools, Registry: m.mcpSpecs, ExecutorSlot: m.mcp, Log: logf, Capabilities: m.caps,
-		// The roster is read on every refresh, so a server added or
-		// removed through Settings reaches the executor (the registry's
-		// subscribe hook calls Refresh). A map captured at mount would
-		// freeze it.
-		Specs: func() map[string]domain.MCPSpec { return reg.Snapshot().MCPs },
-	})
-	// Refresh is best-effort per server (an unreachable server is logged,
-	// not fatal), so the piece is live once it has evaluated the manifests.
-	if err := m.wait(ctx, toolspiece.SlotName, ps); err != nil {
-		panic(err) // mountAll-style: the daemon cannot serve a tool plane it could not evaluate
-	}
-	x, _, _ := m.mcp.Get()
-	// The engine's base plane is the registry's research plane (15), which
-	// carries the MCP capability (this executor) live; this seam still
-	// feeds MCPToolNames and the admission (07, reviewer P0: dropping it
-	// offered no MCP tools on goal runs; the conformance manifest has no
-	// MCP scenario). With a registry set, the inventory does not consult it.
-	eng.SetMCPTools(x.Tools)
-	eng.SetMCPAdmission(func(snap registry.Snapshot, origins []domain.MCPOrigin, bind func() error) error {
-		return x.WithCapabilities(snap.MCPs, origins, bind)
-	})
-	return x
 }

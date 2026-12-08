@@ -6,30 +6,12 @@ package boot
 
 import (
 	"fmt"
+	"log"
 
-	einoengine "zbot/engine/eino"
-	"zbot/shard/engine/modelrouting"
 	"zbot/shard/engine/modelsdev"
 	"zbot/shard/engine/providers"
-	zbotstore "zbot/shard/engine/store"
+	"zbot/shard/engine/registry"
 )
-
-func restoreCatalogAndRouting(db *zbotstore.Store, engine *einoengine.Adapter, store *providers.Store) *providers.Catalog {
-	catalog := modelrouting.RestoreCatalog(db)
-	wireCatalogFacts(catalog, store)
-	engine.SetModelProposalValidator(modelrouting.ModelProposalValidator(catalog, store))
-	engine.SetPinnedModelPolicy(modelrouting.PinnedModelPolicy(catalog, store))
-	engine.SetResolvedLocalModel(modelrouting.ResolvedLocalModel(catalog))
-	engine.SetResolvedCloudModel(modelrouting.ResolvedCloudModel(catalog))
-	engine.SetResolvedModelTier(func(provider providers.Provider, model string) string {
-		tier := modelrouting.ResolvedModelTier(catalog, provider, model)
-		if tier != "local" && tier != "cloud" {
-			return "unknown"
-		}
-		return tier
-	})
-	return catalog
-}
 
 // wireCatalogFacts lends every catalogued model the facts the active
 // model-metadata snapshot declares for it, derived at every read through
@@ -66,4 +48,18 @@ func catalogBindingWarnings(list []providers.Provider, ix *modelsdev.Index) []st
 		}
 	}
 	return out
+}
+
+// wireCatalogReports logs the catalog's binding warnings and the agents'
+// effort settings at boot and on every provider snapshot change — for
+// every build: they describe providers and agents, not an engine.
+func wireCatalogReports(reg *registry.Registry, provStore *providers.Store, catalog *providers.Catalog, name string) {
+	logf := func(format string, args ...any) { log.Printf(name+": "+format, args...) }
+	reportEfforts := watchAgentEffort(reg, analysisEffortLevels(catalog), logf)
+	reportBindings := reportCatalogBindings(provStore, logf)
+	reportBindings()
+	provStore.SetOnSnapshotChange(func() { reportBindings(); reportEfforts() })
+	if err := provStore.CatalogError(); err != nil {
+		log.Printf("%s: %v", name, err)
+	}
 }
