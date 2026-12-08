@@ -96,3 +96,20 @@ change 19, driven THROUGH the command, each also plant-falsified:
 
 **K1: 0 hits. K2: 1 schema.** The engine-contract suite (`contracttest`)
 passes whole: ten groups, including goroutine hygiene and concurrent runs.
+
+## The one-shot (2026-12-07, `8ac8558`)
+
+**`ALL ACS MET`, exit 0.** The verify before it on the same commit:
+`VERIFY_EXIT=0` — 271 Playwright tests, both WebKitGTK parity tests,
+`gates: OK`, `hygiene gates: OK` (deadcode 0 = baseline, nolint 110 =
+baseline), `bundle: OK`; the engine's suite under `-race`: 7 top-level
+tests (steering 8 cases, the contract suite's 10 groups).
+
+## Review
+
+Two read-only rounds (`tasks.md` 19.7): round 1 found the steering P0 —
+the code was written against the real store's receipt invariants without a
+test; the test was written first and failed on every `Steer`. Round 2
+found that the fix round's exit context started at run start, and two
+steering defects masked by the tests' own timing. Each was fixed with the
+test that catches it, and each plant now fails.
