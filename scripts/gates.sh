@@ -123,7 +123,7 @@ done < <(for m in $(newtree_dirs); do (cd "$m" && go list -f '{{.Dir}}' ./... 2>
 # not hide an un-raced one (15: the WebKitGTK parity command). An exemption
 # is explicit — a `race-exempt: <reason>` comment on the line above the
 # command — so the gate reads the reason, not the absence.
-for t in test:zh test:shards test:daemon test:agent-jk test:cli test:desktop; do
+for t in test:zh test:shards test:engines test:daemon test:agent-jk test:cli test:desktop; do
   # Collected first, reported in THIS shell: a `while` on a pipeline runs
   # in a subshell, where note's fail=1 never reached the verdict — the
   # rule was fail-open until 16 planted a violation and saw "gates: OK".

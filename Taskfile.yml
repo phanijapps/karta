@@ -26,7 +26,7 @@ tasks:
     cmds:
       - cd zh && GOWORK=off go build ./...
       - |
-        for d in shards/*/; do [ -f "$d/go.mod" ] || continue; (cd "$d" && CGO_ENABLED=1 GOWORK=off go build ./...) || exit 1; done
+        for d in shards/*/ engines/*/; do [ -f "$d/go.mod" ] || continue; (cd "$d" && CGO_ENABLED=1 GOWORK=off go build ./...) || exit 1; done
       - cd daemon && CGO_ENABLED=1 GOWORK=off go build ./...
       - cd agent-jk && CGO_ENABLED=1 GOWORK=off go build ./...
       - cd desktop && CGO_ENABLED=1 GOWORK=off go build -tags {{.DESKTOP_TAGS}} ./...
@@ -44,9 +44,10 @@ tasks:
   lint:
     desc: gofmt over the whole tree, then golangci-lint over every module (zero findings since 10 — lint:zh / lint:shards / lint:daemon / lint:agent-jk / lint:desktop)
     cmds:
-      - test -z "$(gofmt -l zh shards daemon agent-jk desktop)" || { gofmt -l zh shards daemon agent-jk desktop; echo 'gofmt needed - run task fmt'; exit 1; }
+      - test -z "$(gofmt -l zh shards engines daemon agent-jk desktop)" || { gofmt -l zh shards engines daemon agent-jk desktop; echo 'gofmt needed - run task fmt'; exit 1; }
       - task: lint:zh
       - task: lint:shards
+      - task: lint:engines
       - task: lint:daemon
       - task: lint:agent-jk
       - task: lint:desktop
@@ -129,6 +130,16 @@ tasks:
           (cd shards/memory && ALAYA_DRIVER=ladybug CGO_ENABLED=1 GOWORK=off go test -race -count=1 -timeout 600s ./alaya/ ./alaya/internal/ladybug/) || exit 1
         fi
 
+  test:engines:
+    desc: The engines — each its own module under engines/ (18), standalone (GOWORK=off), race on; every dir under engines/ with a go.mod
+    cmds:
+      - |
+        for d in engines/*/; do
+          [ -f "$d/go.mod" ] || continue
+          echo "== $d"
+          (cd "$d" && CGO_ENABLED=1 GOWORK=off go vet ./... && CGO_ENABLED=1 GOWORK=off go test -race -count=1 -timeout 600s ./...) || exit 1
+        done
+
   lint:zh:
     desc: golangci-lint over zbot/zh with the repo's config, standalone (GOWORK=off)
     cmds:
@@ -139,6 +150,16 @@ tasks:
     cmds:
       - |
         for d in shards/*/; do
+          [ -f "$d/go.mod" ] || continue
+          echo "== $d"
+          (cd "$d" && CGO_ENABLED=1 GOWORK=off golangci-lint run --config ../../golangci.yml ./...) || exit 1
+        done
+
+  lint:engines:
+    desc: golangci-lint over every engine (each its own module under engines/) with the repo's config, standalone (GOWORK=off)
+    cmds:
+      - |
+        for d in engines/*/; do
           [ -f "$d/go.mod" ] || continue
           echo "== $d"
           (cd "$d" && CGO_ENABLED=1 GOWORK=off golangci-lint run --config ../../golangci.yml ./...) || exit 1
@@ -314,6 +335,7 @@ tasks:
       - task: lint
       - task: test:zh
       - task: test:shards
+      - task: test:engines
       - task: test:daemon
       - task: test:agent-jk
       - task: build:desktop

@@ -195,7 +195,10 @@ func (t standInTool) Exec(_ context.Context, _ string) domain.Result { return do
 // carried as the seam — the consumer pieces read a seam value, the
 // composition root asserts the concrete type once (18).
 func TestPiecePublishesTheSeam(t *testing.T) {
-	var _ *compose.Slot[domain.AgentEngine] = (&Engine{}).Slot
+	// compile-time: the field must be assignable to a *compose.Slot[domain.AgentEngine]
+	// parameter — the assertion the linter lets stand.
+	var wantsSeam = func(*compose.Slot[domain.AgentEngine]) {}
+	wantsSeam((&Engine{}).Slot)
 	d := deps(t)
 	p := compose.New()
 	slot := compose.NewSlot[domain.AgentEngine](p)

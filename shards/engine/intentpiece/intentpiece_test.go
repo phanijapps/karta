@@ -208,7 +208,10 @@ func (fakeEngine) Steer(context.Context, string, string) (int, error) { return 0
 // engine by its import path). Behaviour — the value read through the slot is
 // the seam value that was provided.
 func TestEngineSlotIsTheSeam(t *testing.T) {
-	var _ *compose.Slot[domain.AgentEngine] = (&Slots{}).Engine
+	// compile-time: the field must be assignable to a *compose.Slot[domain.AgentEngine]
+	// parameter — the assertion the linter lets stand.
+	var wantsSeam = func(*compose.Slot[domain.AgentEngine]) {}
+	wantsSeam((&Slots{}).Engine)
 	const engineImportPrefix = "zbot/" + "engine/"
 	files, err := filepath.Glob("*.go")
 	if err != nil || len(files) == 0 {
