@@ -588,9 +588,9 @@ type slowTool struct {
 }
 
 func (t *slowTool) Exec(ctx context.Context, argsJSON string) domain.Result {
-	t.fakeTool.mu.Lock()
-	t.fakeTool.args = append(t.fakeTool.args, argsJSON) // recorded at entry: the tool started
-	t.fakeTool.mu.Unlock()
+	t.mu.Lock()
+	t.args = append(t.args, argsJSON) // recorded at entry: the tool started
+	t.mu.Unlock()
 	select {
 	case <-time.After(t.delay):
 		return domain.Result{Output: "ok:" + t.name}
