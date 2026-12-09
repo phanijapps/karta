@@ -34,7 +34,7 @@ the memory verbs and says a shell command cannot run yet).
 ### D1. A facade tool, not a second engine path for chat
 
 `einohand.NewCommandTool(CommandToolOptions{Tools, Hooks, Store, Bus,
-SessionID})` returns a `domain.Tool` named `bash` whose `Exec` runs the
+SessionID, Description})` returns a `domain.Tool` named `bash` whose `Exec` runs the
 engine's own parse → dispatch path against the plane's provider. The
 chat loop needs no new concept: it executes a tool by name like any
 other. The facade reports the capability it dispatched to on
@@ -55,7 +55,13 @@ A refusal (`not_offered`, `ward_required`, `invalid_input`,
 no error, so the chat exchange shows it as-is; a real failure of the
 inner tool is an error (`error: …`), named. Hooks see the inner name;
 hook decisions are durable-first on the chat's session (the engine's
-`emitEvent` with no run channel).
+`emitEvent` with no run channel); they carry no execution id — the
+chat's root execution is per send and `extraToolsForModel` does not
+receive it — a known limit (the session attribution is right; the
+execution grouping differs from the chat's own rows). The replay's
+wire-name map is last-writer-wins on a duplicate call id: benign under
+one build per binary, where every facade call is `bash` and a typed
+call's wire name equals its row name.
 
 ### D3. Wired by the build, through the kit
 

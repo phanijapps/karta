@@ -202,7 +202,7 @@ func (e *Engine) executeCall(ctx context.Context, rc runScope, in driveInput, tc
 	case name != ToolName:
 		res = refusalResult(name, CodeNotOffered, fmt.Sprintf("%q is not offered — the one tool is bash", boundTo(name, 120)))
 	default:
-		res = e.runBash(ctx, rc, in, tc, started)
+		res = e.runBash(ctx, rc, in, tc)
 	}
 	res.started = started
 	if e.deps.Store != nil {
@@ -216,7 +216,7 @@ func (e *Engine) executeCall(ctx context.Context, rc runScope, in driveInput, tc
 }
 
 // runBash parses the one tool's arguments and resolves the command.
-func (e *Engine) runBash(ctx context.Context, rc runScope, in driveInput, tc schema.ToolCall, started time.Time) toolResult {
+func (e *Engine) runBash(ctx context.Context, rc runScope, in driveInput, tc schema.ToolCall) toolResult {
 	return e.resolveBash(ctx, rc, in.tools, e.deps.Hooks, tc.Function.Arguments)
 }
 

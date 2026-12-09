@@ -6,6 +6,7 @@ import (
 	"io"
 	"log"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"zbot/daemon/chat"
@@ -51,8 +52,16 @@ func TestHandChatPlaneOffersTheCommandTool(t *testing.T) {
 		t.Fatal("the hand build sets the chat tools hook")
 	}
 	svc, fc, _ := chatForTest(t, ctx, home, filepath.Join(home, "config", "mcps"), func(k *engineKit) { k.chatTools = kit.chatTools })
-	fc.responses = []providers.ChatResponse{{Message: providers.ChatMessage{Role: "assistant", Content: "done"}}}
-	if out := svc.SendIn(ctx, chat.DefaultSessionID, "hello", "fake", "model"); out.Err != nil {
+	// a karta memory recall round through the REAL plane: the facade
+	// dispatches to the guarded memory capability under its inner name
+	call := providers.ChatResponse{FinishReason: "tool_calls"}
+	call.Message.Role = "assistant"
+	call.Message.ToolCalls = []providers.ChatToolCall{{ID: "c1", Type: "function"}}
+	call.Message.ToolCalls[0].Function.Name = "bash"
+	call.Message.ToolCalls[0].Function.Arguments = `{"command":"karta memory recall \"the auth decision\"","description":"recall"}`
+	fc.responses = []providers.ChatResponse{call, {Message: providers.ChatMessage{Role: "assistant", Content: "done"}}}
+	out := svc.SendIn(ctx, chat.DefaultSessionID, "hello", "fake", "model")
+	if out.Err != nil {
 		t.Fatalf("send: %v", out.Err)
 	}
 	defs := fc.defs()
@@ -62,5 +71,13 @@ func TestHandChatPlaneOffersTheCommandTool(t *testing.T) {
 			names = append(names, d.Function.Name)
 		}
 		t.Fatalf("the hand build's chat exchange offered %v, want exactly one bash", names)
+	}
+	// the transcript: intent row under the wire name, tool row under the
+	// capability that ran
+	if len(out.Rows) != 4 || out.Rows[2].Role != "tool" || out.Rows[2].ToolName != "memory_recall" {
+		t.Fatalf("rows: %+v", out.Rows)
+	}
+	if !strings.Contains(out.Rows[1].ToolCalls, `"name":"bash"`) {
+		t.Fatalf("intent row: %s", out.Rows[1].ToolCalls)
 	}
 }
