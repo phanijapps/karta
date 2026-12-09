@@ -109,6 +109,7 @@ tool** (`--help` was an argument) — the new test refuses it.
 | 26.2 a bound never splits a rune (round 2) | `boundTo` without `runeStart` | `a bound split a rune: "日日日\xe6…[140 bytes truncated]"` |
 | 26.2 one normalised verb (round 2) | `helpForVerb` looks up the raw verb | ``a padded family name = {…[not_available] `karta  memory` is not a Karta command…}`` |
 | 26.2 the description is said once | the top-level `description` left inside the schema block | `karta help memory remember: the description is repeated:` |
+| 26.2 a bound never splits a rune, and counts (round 3) | `boundOutput` on byte boundaries again | `a bound split a rune or miscounted (want [10854 bytes truncated])` |
 | 26.3 every argument refusal names the help (round 2) | a `mapArg` refusal without the pointer | `karta memory history foo = {…takes no arguments err:invalid_input…}` |
 
 Each plant restored byte-identical (`cmp`) and the engine module green

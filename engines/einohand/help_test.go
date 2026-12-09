@@ -221,10 +221,16 @@ func TestHelpCarriesTheArguments(t *testing.T) {
 		if !utf8.ValidString(got) || !strings.HasSuffix(got, "…") || len(got) > maxSummary+len("…") {
 			t.Fatalf("summary = %q (%d bytes)", got, len(got))
 		}
-		// the bounds the refusals echo through never split a rune either
-		for _, b := range []string{boundTo(strings.Repeat("日", 50), 10), boundOutput(strings.Repeat("日", 20000))} {
-			if !utf8.ValidString(b) {
-				t.Fatalf("a bound split a rune: %q", b)
+		// the bounds the refusals echo through never split a rune either;
+		// the offsets are misaligned on purpose (an x on each side), and the
+		// count says what was removed
+		for b, want := range map[string]string{
+			boundTo("x"+strings.Repeat("日", 50), 10):            "…[141 bytes truncated]",
+			boundOutput("x" + strings.Repeat("日", 20000) + "x"): "[10854 bytes truncated]",
+			boundOutput("x" + strings.Repeat("日", 16385)):       "[6 bytes truncated]",
+		} {
+			if !utf8.ValidString(b) || !strings.Contains(b, want) {
+				t.Fatalf("a bound split a rune or miscounted (want %s): %q", want, b)
 			}
 		}
 		if got := summary("One sentence. Two sentence."); got != "One sentence." {
