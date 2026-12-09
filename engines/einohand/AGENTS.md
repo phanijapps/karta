@@ -78,3 +78,13 @@ product built with `task build:agent-jk-hand` carries it and no eino.
 `TestEinohandCommandRouting`, `TestEinohandInnerPolicy`,
 `TestEinohandSteering`, `TestEinohandContractSuite`, `TestBoundary`. Every guard was
 plant-falsified (tasks.md of change 19).
+
+## The command surface as a tool (24)
+
+`NewCommandTool(CommandToolOptions)` returns the model-facing surface as
+one `domain.Tool` any plane can mount: `bash`, FreeHand's schema; `Exec`
+runs the engine's own parse → dispatch path against the plane's
+capability provider — hooks match the inner name — and sets
+`Result.ExecutedAs` so the mounting plane records what ran. A plain
+shell command is refused `ward_required` (the ward shell is 20). The
+einohand build's chat exchange mounts it (Quick Chat offers one tool).

@@ -92,6 +92,7 @@ func (p fakeProvider) Tools() []domain.Tool { return p.tools }
 type fakeTool struct {
 	name string
 	out  string
+	fail bool // answer with an error
 	mu   sync.Mutex
 	args []string
 }
@@ -104,6 +105,9 @@ func (t *fakeTool) Exec(_ context.Context, argsJSON string) domain.Result {
 	t.mu.Lock()
 	t.args = append(t.args, argsJSON)
 	t.mu.Unlock()
+	if t.fail {
+		return domain.Result{Err: errors.New("inner tool broke")}
+	}
 	if t.out == "" {
 		return domain.Result{Output: "ok:" + t.name}
 	}
