@@ -11,6 +11,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"reflect"
+	"strings"
 	"time"
 )
 
@@ -526,14 +528,41 @@ const (
 )
 
 // DecodeAlayaWrite decodes a write payload strictly: an unknown or
-// malformed field is an invalid_input error.
+// malformed field is an invalid_input error that names the fields the
+// payload takes (the struct's own JSON names, so no schema is copied).
 func DecodeAlayaWrite(data []byte, v any) error {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
+		if strings.Contains(err.Error(), "unknown field") {
+			return NewAlayaError(ErrInvalidInput, "unknown or malformed field: %v — this payload takes: %s", err, acceptedFields(v))
+		}
 		return NewAlayaError(ErrInvalidInput, "unknown or malformed field: %v", err)
 	}
 	return nil
+}
+
+// acceptedFields lists the JSON field names of v's struct (v or a pointer
+// to it), in order; untagged and `-` fields are not payload fields.
+func acceptedFields(v any) string {
+	t := reflect.TypeOf(v)
+	for t != nil && t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if t == nil || t.Kind() != reflect.Struct {
+		return "(none)"
+	}
+	var names []string
+	for i := 0; i < t.NumField(); i++ {
+		name, _, _ := strings.Cut(t.Field(i).Tag.Get("json"), ",")
+		if name != "" && name != "-" {
+			names = append(names, name)
+		}
+	}
+	if len(names) == 0 {
+		return "(none)"
+	}
+	return strings.Join(names, ", ")
 }
 
 // NewAlayaError builds a typed memory error with a formatted message.

@@ -1106,3 +1106,34 @@ func edgeIDs(edges []domain.Relationship) []string {
 	}
 	return ids
 }
+
+// TestRememberErrorsNameTheAcceptedShape (26): the owner's session
+// (research-1796775990105127492-1) sent a flat {kind, content} object and
+// an empty object and got "pass an ARRAY" — then the array was refused one
+// layer up. The errors now name the key and the array under it.
+func TestRememberErrorsNameTheAcceptedShape(t *testing.T) {
+	sys := newTestSystem(t)
+	host := hostInSession("shape-test")
+	exec := func(args string) string {
+		out, err := sys.Dispatch(context.Background(), ToolRemember, json.RawMessage(args), host)
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		return string(out)
+	}
+	// The first attempt: an unknown top-level field names the payload's fields.
+	out := exec(`{"kind":"observation","subject":"user","content":"x"}`)
+	if !strings.Contains(out, "invalid_input") || !strings.Contains(out, `unknown field "kind"`) || !strings.Contains(out, "this payload takes: observations") {
+		t.Fatalf("a flat object must name the payload's fields: %s", out)
+	}
+	// The empty object: the key AND the array under it — never "pass an ARRAY" alone.
+	out = exec(`{}`)
+	if !strings.Contains(out, "invalid_input") || !strings.Contains(out, `{"observations":[{"kind":"fact","content":"…"}]}`) || !strings.Contains(out, "under observations") || strings.Contains(out, "pass an ARRAY") {
+		t.Fatalf("an empty batch must name the key and the array: %s", out)
+	}
+	// The documented shape is accepted on its first use.
+	out = exec(`{"observations":[{"kind":"observation","content":"the documented shape"}]}`)
+	if strings.Contains(out, "invalid_input") {
+		t.Fatalf("the documented shape: %s", out)
+	}
+}

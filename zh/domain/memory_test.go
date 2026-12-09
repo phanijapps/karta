@@ -169,3 +169,36 @@ func TestAlayaErrorShape(t *testing.T) {
 		t.Errorf("error envelope wrong: %s", data)
 	}
 }
+
+// TestDecodeAlayaWriteNamesAcceptedFields (26): the owner's session probed
+// seven field names blind because the error named the culprit and not the
+// payload. The listing is the struct's own JSON fields, in order.
+func TestDecodeAlayaWriteNamesAcceptedFields(t *testing.T) {
+	var in struct {
+		Observations json.RawMessage `json:"observations"`
+	}
+	err := DecodeAlayaWrite([]byte(`{"kind":"observation","subject":"user"}`), &in)
+	if err == nil || !strings.Contains(err.Error(), `unknown field "kind"`) || !strings.Contains(err.Error(), "this payload takes: observations") {
+		t.Fatalf("the error must name the payload's fields: %v", err)
+	}
+	type req struct {
+		Query  string   `json:"query"`
+		Kinds  []string `json:"kinds"`
+		ignore string
+		Tags   []string `json:"tags"`
+		hidden string   `json:"-"`
+	}
+	var probe req
+	probe.ignore, probe.hidden = "", "" // present on the struct, not in the payload
+	err = DecodeAlayaWrite([]byte(`{"zzz":1}`), &probe)
+	if err == nil || !strings.Contains(err.Error(), "this payload takes: query, kinds, tags") {
+		t.Fatalf("several fields, struct order, untagged skipped: %v", err)
+	}
+	// a malformed value keeps its message; a valid payload decodes
+	if err := DecodeAlayaWrite([]byte(`{"observations":[]}`), &in); err != nil {
+		t.Fatalf("valid payload: %v", err)
+	}
+	if err := DecodeAlayaWrite([]byte(`{"observations":nope}`), &in); err == nil {
+		t.Fatal("a malformed value is still refused")
+	}
+}
