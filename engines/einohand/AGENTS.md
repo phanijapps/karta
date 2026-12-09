@@ -32,7 +32,7 @@ product built with `task build:agent-jk-hand` carries it and no eino.
   verb the run may use with a one-line summary; `karta help VERB` and
   `karta VERB --help` answer with the capability's description, its schema
   (`Def().ParamsJSON`, rendered) and an example derived from it — all from
-  the live inventory, nothing executed. `--help` alone is recognised before
+  the live inventory, nothing executed and no hook run. `--help` alone is recognised before
   a verb's arguments are validated, so asking is never a parse error; a
   family (`karta help memory`) lists its verbs; a later, unoffered or
   unknown verb answers typed. Every parse-time refusal about arguments

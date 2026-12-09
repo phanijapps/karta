@@ -65,10 +65,11 @@ that `karta help VERB` shows a verb's arguments.
 
 #### Scenario: A refusal says where the arguments are
 
-- **WHEN** the model sends `karta memory remember` without `--json`, or
-  `karta memory remember --json [1]`
-- **THEN** each typed `invalid_input` refusal names
-  `karta help memory remember`
+- **WHEN** the model sends `karta memory remember` without `--json`,
+  `karta memory remember --json [1]`, `karta memory history foo`, or
+  `karta memory recall` without its word
+- **THEN** each typed `invalid_input` refusal names the verb's
+  `karta help VERB`
 
 #### Scenario: The replay of the owner's session
 
