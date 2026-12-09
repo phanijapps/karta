@@ -28,6 +28,16 @@ product built with `task build:agent-jk-hand` carries it and no eino.
   are typed codes the model can read: `invalid_input`, `not_available`
   (the capability arrives in a later change), `not_offered`, `denied`,
   `ward_required`.
+- **Discovery carries the arguments** (`help.go`): `karta help` lists every
+  verb the run may use with a one-line summary; `karta help VERB` and
+  `karta VERB --help` answer with the capability's description, its schema
+  (`Def().ParamsJSON`, rendered) and an example derived from it — all from
+  the live inventory, nothing executed. `--help` alone is recognised before
+  a verb's arguments are validated, so asking is never a parse error; a
+  family (`karta help memory`) lists its verbs; a later, unoffered or
+  unknown verb answers typed. Every parse-time refusal about arguments
+  names `karta help VERB`. (26: the owner's session spent 9 of 12 requests
+  discovering a schema the engine held.)
 - **The lean driver** (`goal_driver.go`, `goal_engine.go`): over Eino's
   model and message types, not the first engine's ADK middleware stack —
   steering → request → model → rows → the tool's calls on the seam →
