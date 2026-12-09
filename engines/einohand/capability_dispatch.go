@@ -317,6 +317,10 @@ func (e *Engine) execInner(ctx context.Context, rc runScope, inv []domain.Tool, 
 			return refusalResult(inner, CodeDenied, "blocked by a pre-tool hook"+reasonSuffix(boundTo(d.Reason, 1024)))
 		}
 	}
+	if ctx.Err() != nil {
+		// the run ended between the pre-hook and the tool: nothing starts
+		return toolResult{inner: inner, output: refusal(CodeToolFailed, "the run ended before the call ran"), err: CodeToolFailed, code: CodeToolFailed, started: started}
+	}
 	res := tool.Exec(ctx, string(args))
 	result := toolResult{inner: inner, output: boundOutput(res.Output), started: started}
 	switch {
@@ -331,7 +335,7 @@ func (e *Engine) execInner(ctx context.Context, rc runScope, inv []domain.Tool, 
 			result.output = refusal(CodeToolFailed, "tool operation did not succeed")
 		}
 	}
-	if hooks != nil {
+	if hooks != nil && ctx.Err() == nil { // no post-hook frame after the run ended
 		post := domain.HookEvent{Event: domain.HookPostToolUse, SessionID: rc.sessionID, ToolName: inner, ToolInput: toolInput(args),
 			Payload: map[string]any{"output": boundTo(res.Output, hookReviewBytes), "failed": res.Failed || res.Err != nil, "error": boundTo(errText(res), 1024)}}
 		d, err := hooks.Run(ctx, post)

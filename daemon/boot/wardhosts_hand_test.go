@@ -58,7 +58,7 @@ func handWardWorld(t *testing.T) (*wardHosts, *store.Store, *domain.CapabilityRe
 
 // TestHandBuildOffersShellAndWardTools (20): a research run's capabilities
 // on the hand build are the research plane's plus the session host's — the
-// shell and the ward tools, never the chat-only index.
+// shell, the ward tools and the ward index.
 func TestHandBuildOffersShellAndWardTools(t *testing.T) {
 	hosts, _, caps, home := handWardWorld(t)
 	var names []string

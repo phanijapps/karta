@@ -44,10 +44,16 @@ product built with `task build:agent-jk-hand` carries it and no eino.
   `ParentID`), and never replays to the model (`compose` skips those
   rows). Exit codes: 0 result, 1 the tool failed, 3 a refusal, 4 the run
   ended (the bridge closes before the terminal frame).
-- **Ward and MCP verbs** (20): `karta ward list/use/create/read/write` →
-  the ward tools (`ward write PATH --json {…}` merges the path into the
-  object); `karta mcp call SERVER TOOL --json {…}` → the typed
-  `mcp_<server>_<tool>` when offered, `karta mcp tools SERVER` lists them.
+- **Ward and MCP verbs** (20): `karta ward list` → the ward index `wards`,
+  `karta ward ls PATH` → `ward_list`, `karta ward use/create` →
+  `ward_use`/`ward_create`, `karta ward read/write PATH` → `read`/`write`
+  (the product's names; `ward write PATH --json {…}` merges the path);
+  `karta mcp call SERVER TOOL --json {…}` → the typed `mcp_<server>_<tool>`
+  when offered, `karta mcp tools SERVER` lists them. `ward_use` and
+  `ward_create` carry the local-only policy through
+  `modelrouting.NewWardGuard` against `Deps.WardHost` — a run that did not
+  start local-only may not enter a local-only ward (the first engine's and
+  the chat plane's rule, inside the hooks around the tool).
 - **Discovery carries the arguments** (`help.go`): `karta help` lists every
   verb the run may use with a one-line summary; `karta help VERB` and
   `karta VERB --help` answer with the capability's description, its schema

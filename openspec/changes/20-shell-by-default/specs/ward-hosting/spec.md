@@ -18,3 +18,9 @@ SHALL bind the session row (a restart re-enters the bound ward) and emit
 #### Scenario: The hand build re-enters on restart
 - **WHEN** a session bound to a ward starts a new run on the einohand build
 - **THEN** the session's host holds that ward and a plain command runs in it
+
+#### Scenario: The local-only policy under the hand build
+- **WHEN** a run that did not start local-only calls `karta ward use` for a
+  local-only ward
+- **THEN** the session host's guard refuses it — as under the first engine
+  and the chat plane — and the session stays unbound

@@ -105,6 +105,20 @@ be the typed `not_offered` refusal.
 - **THEN** each answers with the verb's arguments or the MCP call's shape —
   never "not available in this build"
 
+#### Scenario: The local-only policy holds
+
+- **WHEN** a run that did not start local-only sends `karta ward use` or
+  `karta ward create` for a local-only ward or archetype
+- **THEN** the enter is refused inside the hooks around the tool (the first
+  engine's and the chat plane's rule), the ward tool does not run, and a
+  local-only run enters
+
+#### Scenario: No run directory, no shell
+
+- **WHEN** a run has no run directory (a product wired none)
+- **THEN** its plain commands fail with the error naming the run directory
+  and no bridge opens
+
 #### Scenario: Entering a ward
 
 - **WHEN** the model sends `karta ward use homework` in a run offered

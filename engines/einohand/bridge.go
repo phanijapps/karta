@@ -89,7 +89,9 @@ func (e *Engine) bridgeFor(ctx context.Context, rc runScope, inv []domain.Tool, 
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
-	sock := filepath.Join(dir, "karta.sock")
+	// the socket's name is this bridge's own: two calls racing to open a
+	// run's bridge never unlink each other's (the loser closes its own)
+	sock := filepath.Join(dir, fmt.Sprintf("karta-%d.sock", time.Now().UnixNano()))
 	shortDir := ""
 	if len(sock) > maxSocketPath { // a Unix socket path is bounded (104 on Linux): a long session id gets a short home
 		var err error
@@ -98,7 +100,6 @@ func (e *Engine) bridgeFor(ctx context.Context, rc runScope, inv []domain.Tool, 
 		}
 		sock = filepath.Join(shortDir, "karta.sock")
 	}
-	_ = os.Remove(sock) // a stale socket from a crashed run
 	ln, err := net.Listen("unix", sock)
 	if err != nil {
 		_ = os.Remove(shortDir)
@@ -122,7 +123,9 @@ func (e *Engine) bridgeFor(ctx context.Context, rc runScope, inv []domain.Tool, 
 		e.mu.Unlock()
 		cancel()
 		_ = ln.Close()
-		_ = os.Remove(sock)
+		if other.sock != sock {
+			_ = os.Remove(sock)
+		}
 		_ = os.Remove(shortDir)
 		return other, nil
 	}
@@ -220,8 +223,8 @@ func (b *bridge) answer(c net.Conn) {
 	// script reads exit 4 and the call is not recorded.
 	res.eventID = newEventID()
 	b.mu.Lock()
-	defer b.mu.Unlock()
 	if b.closed {
+		b.mu.Unlock()
 		_ = json.NewEncoder(c).Encode(bridgeReply{Stderr: "[run_ended] the run has ended", Code: bridgeExitEnded})
 		return
 	}
@@ -231,6 +234,7 @@ func (b *bridge) answer(c net.Conn) {
 		}
 	}
 	b.engine.emitScriptCall(ctx, rc, res, step, call.Cwd)
+	b.mu.Unlock() // the reply goes to the script outside the lock: a stalled reader never holds the run's exit
 	if n := rc.losses.count(); n > 0 {
 		log.Printf("einohand: bridge: %d durable write(s) failed; first: %s", n, rc.losses.first())
 	}

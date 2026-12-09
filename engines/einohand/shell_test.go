@@ -123,7 +123,14 @@ func shellRun(t *testing.T, sh *scriptShell, tools []domain.Tool, hooks *fakeHoo
 		scriptStep{text: "done"})
 	h.tools = append([]domain.Tool{sh}, tools...)
 	h.hooks = hooks
-	base := t.TempDir()
+	// a short base: a Unix socket path is bounded, and these session ids
+	// are long (the product's run dirs fit; the engine's fallback covers
+	// the rest)
+	base, err := os.MkdirTemp("", "kd-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(base) })
 	h.runDir = func(sessionID string) string { return filepath.Join(base, "runs", sessionID) }
 	ch, err := h.run(context.Background(), "do it")
 	if err != nil {
@@ -233,8 +240,9 @@ karta memory remember --json @payload.json 2>/dev/null || echo "remember via fil
 		t.Fatalf("hooks did not see the inner names: %+v", hooks.events())
 	}
 	// the bridge is closed with the run
-	if _, err := os.Stat(filepath.Join(filepath.Dir(h.runDir("x")), "s-"+t.Name(), "karta.sock")); !os.IsNotExist(err) {
-		t.Fatalf("the run's socket survived the run: %v", err)
+	runDir := filepath.Join(filepath.Dir(h.runDir("x")), "s-"+t.Name())
+	if leftovers, _ := filepath.Glob(filepath.Join(runDir, "karta-*.sock")); len(leftovers) != 0 {
+		t.Fatalf("the run's socket survived the run: %v", leftovers)
 	}
 }
 
@@ -580,9 +588,12 @@ type slowTool struct {
 }
 
 func (t *slowTool) Exec(ctx context.Context, argsJSON string) domain.Result {
+	t.fakeTool.mu.Lock()
+	t.fakeTool.args = append(t.fakeTool.args, argsJSON) // recorded at entry: the tool started
+	t.fakeTool.mu.Unlock()
 	select {
 	case <-time.After(t.delay):
-		return t.fakeTool.Exec(ctx, argsJSON)
+		return domain.Result{Output: "ok:" + t.name}
 	case <-ctx.Done():
 		return domain.Result{Err: ctx.Err()}
 	}
@@ -602,7 +613,12 @@ func TestInFlightKartaCallWhenTheRunEnds(t *testing.T) {
 		scriptStep{calls: []schema.ToolCall{{ID: "sh1", Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs(`true; karta memory recall "slow" >/dev/null 2>&1 & sleep 0.2; echo started`)}}}},
 		scriptStep{text: "done"})
 	h.tools = []domain.Tool{sh, slow}
-	h.runDir = func(sessionID string) string { return filepath.Join(t.TempDir(), "runs", sessionID) }
+	base, err := os.MkdirTemp("", "kd-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(base) })
+	h.runDir = func(sessionID string) string { return filepath.Join(base, "runs", sessionID) }
 	ch, err := h.run(context.Background(), "do it")
 	if err != nil {
 		t.Fatal(err)
@@ -628,6 +644,12 @@ func TestInFlightKartaCallWhenTheRunEnds(t *testing.T) {
 	if afterTerminal != 0 {
 		t.Fatalf("%d script row(s) landed after the run ended", afterTerminal)
 	}
+	// the call may have started while the run was live (it did: the script
+	// backgrounded it); what must hold is that nothing of it lands after the
+	// run — not its row, not its frame. A call arriving after the cancel
+	// never starts its tool (execInner's early return): a window no test
+	// can hit deterministically; the post-hook skip is recorded as defence.
+	_ = slow
 }
 
 // TestKartaWithNoWordsIsRefused (20, review P2): `karta` alone is a typed
@@ -664,10 +686,6 @@ func TestWardEnterGuardedByLocalOnlyPolicy(t *testing.T) {
 		t.Helper()
 		steps := []scriptStep{}
 		var calls []schema.ToolCall
-		for i, c := range calls {
-			_ = i
-			_ = c
-		}
 		for i, c := range commands {
 			calls = append(calls, schema.ToolCall{ID: fmt.Sprintf("g%d", i+1), Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs(c)}})
 		}
@@ -689,6 +707,9 @@ func TestWardEnterGuardedByLocalOnlyPolicy(t *testing.T) {
 		return outs
 	}
 	outs := run(false, `karta ward use vault`, `karta ward create fresh --json {"archetype":"research"}`)
+	if len(outs) != 2 {
+		t.Fatalf("frames = %d, want the two calls' (the run must record both refusals)", len(outs))
+	}
 	for i, o := range outs {
 		if !strings.HasPrefix(o, "[tool_failed] local-only ward") {
 			t.Fatalf("call %d on a non-local run = %q", i+1, o)

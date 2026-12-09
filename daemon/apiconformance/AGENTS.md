@@ -10,7 +10,9 @@
 > asserts the hand build offered exactly one tool definition; 24:
 > `chat.one-schema-run` proves the same on a Quick Chat exchange; 20:
 > `research.shell-by-default` runs a plain command, `karta ward list` and a
-> script calling `karta` through the real client, bridge and engine. Scenarios declare capabilities: `NeedsVault` /
+> script calling `karta` through the real client, bridge and engine;
+> `chat.shell-by-default` runs a plain command in Quick Chat (the chat's run
+> directory, no bridge). Scenarios declare capabilities: `NeedsVault` /
 > `NeedsNoVault`; `RunAll` probes `GET /api/wards` once and knows THREE
 > states — 404 wards-less, 200 vaulted, anything else a BROKEN gate (a
 > failure, never a skip). `wards.unwired` proves the wards-less daemon.

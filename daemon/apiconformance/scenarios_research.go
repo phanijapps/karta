@@ -128,8 +128,8 @@ func scenarioResearchShellByDefault(ctx context.Context, d *Driver) error {
 			writeCompletion(w, "", []map[string]any{{"id": "call_wards", "type": "function", "function": map[string]any{"name": "bash",
 				"arguments": mustJSON(map[string]string{"command": "karta ward list", "description": "List the wards"})}}}, "tool_calls")
 		case 3:
-			// a script that calls karta: the real shim, the product's __karta
-			// client, the run's bridge, the engine's help — end to end
+			// a script that calls karta: the real shim, the `karta` client
+			// beside the product, the run's bridge, the engine's help — end to end
 			writeCompletion(w, "", []map[string]any{{"id": "call_script", "type": "function", "function": map[string]any{"name": "bash",
 				"arguments": mustJSON(map[string]string{"command": "echo \"$(karta help | head -c 24)\"", "description": "A script calling karta"})}}}, "tool_calls")
 		default:
@@ -203,6 +203,7 @@ func scenarioResearchShellByDefault(ctx context.Context, d *Driver) error {
 func scenarioChatShellByDefault(ctx context.Context, d *Driver) error {
 	defer func() { _ = os.Remove(filepath.Join(d.daemon.home, "config", "providers", "fake.yaml")) }()
 	step := 0
+	var mu sync.Mutex
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasSuffix(r.URL.Path, "/chat/completions") {
 			http.Error(w, "not a chat completion", http.StatusNotFound)
@@ -223,6 +224,8 @@ func scenarioChatShellByDefault(ctx context.Context, d *Driver) error {
 				hasBash = true
 			}
 		}
+		mu.Lock()
+		defer mu.Unlock()
 		if !hasBash {
 			writeCompletion(w, "done", nil, "stop")
 			return

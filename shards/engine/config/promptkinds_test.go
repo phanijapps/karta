@@ -218,6 +218,9 @@ func TestWardStepLineMigrates(t *testing.T) {
 	if string(got) != string(seeded) {
 		t.Fatalf("the unprefixed line was not carried:\n%s", got)
 	}
+	if info, _ := os.Stat(rp); info.Mode().Perm() != 0o600 {
+		t.Fatalf("the rewrite changed the mode to %v", info.Mode().Perm())
+	}
 	// an owner's own ward_step line is never touched
 	mine := strings.Replace(old, "- ward_step: $ward_step", "- ward_step: $my_step", 1)
 	if err := os.WriteFile(rp, []byte(mine), 0o644); err != nil {

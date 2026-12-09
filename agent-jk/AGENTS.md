@@ -40,6 +40,16 @@ Since 09 the product has both faces: the UI embedded (with the tag) and
 the CLI beside it. Without the tag the binary is the daemon with wards and
 no face — still a complete product.
 
+## The hand build's extras (20)
+
+- `cmd/karta`: the run bridge's client binary, built beside the product
+  (`task build:agent-jk-hand`); a script's `karta` call runs it — nothing
+  of the daemon's or an engine's.
+- `wardtools`: each session gets a run directory under the home
+  (`wardtools.Host.SetRunDir`), the shell's working directory when no ward is
+  entered; with a run bridge on the context the shell writes a `karta` shim
+  and a `BASH_ENV` function under `<rundir>/.karta/` — never in a ward.
+
 ## Run it
 
 `task build:agent-jk` → `agent-jk/bin/agent-jk` (UI embedded);

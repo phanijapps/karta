@@ -217,6 +217,11 @@ func migrateWardStep(kinds string) error {
 		return nil // absent, or already carried, or the owner's own line
 	}
 	out := strings.Replace(string(raw), "\n- ward_step: $ward_step\n", "\n- eino.ward_step: $ward_step\n- einohand.ward_step: $karta_ward_step\n", 1)
+	info, err := os.Stat(path) // the rewritten file keeps the owner's mode
+	if err != nil {
+		return nil
+	}
+	mode := info.Mode().Perm()
 	tmp, err := os.CreateTemp(kinds, ".wardstep-*.tmp")
 	if err != nil {
 		return fmt.Errorf("config: %s: %w", path, err)
@@ -230,7 +235,7 @@ func migrateWardStep(kinds string) error {
 	if err := tmp.Close(); err != nil {
 		return fmt.Errorf("config: %s: %w", path, err)
 	}
-	if err := os.Chmod(tmpName, 0o644); err != nil {
+	if err := os.Chmod(tmpName, mode); err != nil {
 		return fmt.Errorf("config: %s: %w", path, err)
 	}
 	if err := os.Rename(tmpName, path); err != nil {

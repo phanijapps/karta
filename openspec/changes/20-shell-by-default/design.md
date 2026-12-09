@@ -26,9 +26,9 @@ On the first `shell` call of a run the engine opens
 `<rundir>/karta.sock` (0600; `Deps.RunDir(sessionID)` — required, a run
 without one fails the shell call) and
 puts the socket path on the call's context (`zh/domain.RunBridge`); the
-shell tool reads it, writes `<rundir>/bin/karta` (`exec "$KARTA_BIN" __karta
-"$@"`), prepends that directory to `PATH` and sets `KARTA_SOCKET`,
-`KARTA_BIN`. The product binary's `__karta` mode connects, sends
+shell tool reads it, writes `<rundir>/.karta/bin/karta` (`exec "$KARTA_BIN"
+"$@"` — the `karta` client beside the product, else `__karta "$@"`), prepends
+that directory to `PATH` and sets `KARTA_SOCKET`, `KARTA_BIN`. The product binary's `__karta` mode connects, sends
 `{argv, cwd}` (resolving `--json -` from stdin and `--json @file` first),
 prints the reply's stdout/stderr and exits with its code. The client is
 `agent-jk/bin/karta` (`daemon/kartaclient`, stdlib only) when the product
@@ -43,7 +43,11 @@ uncancelled by any one step; `closeBridge` cancels it, and a call still in
 flight answers exit 4 and records nothing. The engine serves
 each connection in a goroutine: argv → one `Parse` (re-quoted) → the one
 dispatch path under the run's scope. The bridge closes before the run's
-terminal frame (a call after that exits 4).
+terminal frame (a call after that exits 4; a call still in flight stops —
+the tool never starts after the cancel, no post-hook frame follows, and
+its record sits under the bridge's lock so `closeBridge` orders behind
+it). The socket's name is the bridge's own (`karta-<nanos>.sock`): two
+calls racing to open a run's bridge never unlink each other's.
 
 ## D4 — The record
 Every inner call is one tool row (`tool_call_id` = `script:<n>`) and one
@@ -92,6 +96,11 @@ recipe expects are set.
   change 25's territory.
 - The shell is unsandboxed (the recorded trust decision); the bridge
   socket is 0600 under the home or a private temp dir.
+- A `--json` payload is bounded by the parser's argument size (4 KiB), so
+  `--json @file` spares the quoting, not the size: a real document goes
+  through the shell (`cat > file <<EOF`), not through a verb.
+- `daemon/apiconformance/scenarios.go` sits at the 500-line budget; split
+  it when next touched.
 
 ## Risks
 
