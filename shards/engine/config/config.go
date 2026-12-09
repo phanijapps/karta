@@ -24,7 +24,7 @@ type Config struct {
 	Wards        WardsConfig        `yaml:"wards"`
 	Providers    []ProviderConfig   `yaml:"providers"`
 	Alaya        AlayaConfig        `yaml:"alaya"`
-	SystemPrompt SystemPromptConfig `yaml:"system_prompt"`
+	SystemPrompt SystemPromptConfig `yaml:"system_prompt,omitempty"`
 	Intent       IntentConfig       `yaml:"intent_analysis"`
 	Delegation   DelegationConfig   `yaml:"delegation"`
 	Execution    ExecutionConfig    `yaml:"execution"`
@@ -208,7 +208,7 @@ func Bootstrap(ctx context.Context, paths Paths) error {
 // or key = the zero selection.
 func readRetiredSystemPrompt(file string) (SystemPromptConfig, error) {
 	var out struct {
-		SystemPrompt SystemPromptConfig `yaml:"system_prompt"`
+		SystemPrompt SystemPromptConfig `yaml:"system_prompt,omitempty"`
 	}
 	if _, err := os.Stat(file); err != nil {
 		return out.SystemPrompt, nil

@@ -153,8 +153,9 @@ offered; the chat exchange reads the chat plane the same way (the ward
 tools bound to its sticky host, the guards applied as today). `boot.go`
 names no tool provider; the prompt seed file (`tools.md`) carries discipline
 only — the roster is rendered per exchange. A prompt composed with
-`sysprompt.WithToolRoster()` carries the marker a plane fills; one without
-it (a child's agent body) is left alone — delegation is follow-up B.
+The `research` and `quick_chat` kinds' `eino.roster` section carries the
+marker a plane fills (27); a prompt without it (a child's agent body) is
+left alone — delegation is follow-up B.
 
 ## The engine switch (23): one wiring file per engine, chosen at build time
 

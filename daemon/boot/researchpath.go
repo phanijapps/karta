@@ -122,6 +122,6 @@ func wireLeanChat(chatSvc *chat.Service, alayaSys *alaya.System, renderer *syspr
 			hits = append(hits, h.Record.Content)
 		}
 		inputs := sysprompt.Inputs{"recall": func() (string, error) { return sysprompt.RecallBody(hits), nil }}
-		return renderer.Render("quick_chat", inputs, false)
+		return renderer.Render(sysprompt.KindQuickChat, inputs, false)
 	})
 }

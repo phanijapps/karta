@@ -36,7 +36,8 @@ func TestPromptKindsSeed(t *testing.T) {
 		t.Fatalf("seeded kinds do not validate: %v", err)
 	}
 	research, _ := os.ReadFile(filepath.Join(kinds, "research.yaml"))
-	for _, want := range []string{"- role!: role.md\n", "- soul: soul.md\n", "- os: " + osSectionFor("auto", "linux") + ".md\n", "- method: method.md\n", "- protocol: research-protocol.md\n", "- context: $recall\n", "- task_analysis: $task_analysis\n", "- ward_step: $ward_step\n", "- skills: $skills\n", "- eino.tools: tools.md\n", "- eino.roster: $roster\n"} {
+	osName, _ := osSectionFor("auto", "linux")
+	for _, want := range []string{"- role!: role.md\n", "- soul: soul.md\n", "- os: " + osName + ".md\n", "- method: method.md\n", "- protocol: research-protocol.md\n", "- context: $recall\n", "- task_analysis: $task_analysis\n", "- ward_step: $ward_step\n", "- skills: $skills\n", "- eino.tools: tools.md\n", "- eino.roster: $roster\n"} {
 		if !strings.Contains(string(research), want) {
 			t.Fatalf("research.yaml lacks %q:\n%s", want, research)
 		}
@@ -45,7 +46,14 @@ func TestPromptKindsSeed(t *testing.T) {
 		t.Fatalf("the static sections come before the dynamic ones:\n%s", research)
 	}
 	quick, _ := os.ReadFile(filepath.Join(kinds, "quick_chat.yaml"))
-	for _, no := range []string{"protocol", "task_analysis", "roster", "eino.tools"} {
+	// Quick Chat advertises the chat plane's tools on eino (15): the
+	// roster input is the marker the exchange fills; the hand build skips it
+	for _, want := range []string{"- context: $recall\n", "- eino.roster: $roster\n"} {
+		if !strings.Contains(string(quick), want) {
+			t.Fatalf("quick_chat.yaml lacks %q:\n%s", want, quick)
+		}
+	}
+	for _, no := range []string{"protocol", "task_analysis", "eino.tools"} {
 		if strings.Contains(string(quick), no) {
 			t.Fatalf("quick_chat.yaml carries %q:\n%s", no, quick)
 		}
@@ -113,9 +121,10 @@ func TestRetiredSystemPromptKeyTranslated(t *testing.T) {
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := doc["system_prompt"]; !ok {
-		t.Fatalf("the default config.yaml should still carry the key for this test:\n%s", raw)
+	if _, ok := doc["system_prompt"]; ok {
+		t.Fatalf("a fresh config.yaml must not carry the retired key:\n%s", raw)
 	}
+	// a pre-27 home carried it: put an operator's selection back
 	doc["system_prompt"] = map[string]any{"role": "my-role", "soul": "", "os": "none", "tools": "", "custom": []string{"alpha", "beta"}}
 	edited, err := yaml.Marshal(doc)
 	if err != nil {
@@ -155,5 +164,44 @@ func TestRetiredSystemPromptKeyTranslated(t *testing.T) {
 	}
 	if cfg.SystemPromptIsDefault() {
 		t.Fatal("a non-default retired selection must be reported as such")
+	}
+}
+
+// TestRetiredSelectionIsTranslatedValidated (27, review P2-9): a retired
+// selection that would translate into a kind the grammar rejects fails
+// by name — before the marker drops — and an unknown os mode is an
+// error, not a silently dropped section; an absent key is the default
+// selection (no notice), and a fresh config.yaml no longer carries it.
+func TestRetiredSelectionIsTranslatedValidated(t *testing.T) {
+	for name, sp := range map[string]SystemPromptConfig{
+		"odd stem":   {Role: "role", Custom: []string{"House Rules"}},
+		"clash":      {Role: "role", Custom: []string{"method"}},
+		"unknown os": {Role: "role", OS: "plan9"},
+		"odd role":   {Role: "Role"},
+		"input stem": {Role: "$role"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			paths := NewPaths(t.TempDir())
+			if err := os.MkdirAll(paths.ConfigDir(""), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			err := seedPromptKinds(context.Background(), paths, sp)
+			if err == nil || !strings.Contains(err.Error(), "system_prompt") {
+				t.Fatalf("a retired selection that cannot translate must fail naming system_prompt: %v", err)
+			}
+			if markerExists(paths.Home, promptKindsSeedMarker) {
+				t.Fatal("the marker must not drop on a failed translation")
+			}
+		})
+	}
+	if !(Config{}).SystemPromptIsDefault() {
+		t.Fatal("an absent key is the default selection")
+	}
+	raw, err := yaml.Marshal(Default())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "system_prompt") {
+		t.Fatalf("a fresh config.yaml must not carry the retired key:\n%s", raw)
 	}
 }

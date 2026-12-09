@@ -153,7 +153,7 @@ func (w *Wrapper) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan d
 	if w.Cfg.RenderResearch == nil {
 		return nil, fmt.Errorf("intent: no prompt renderer wired")
 	}
-	if _, err := w.Cfg.RenderResearch(w.emptyInputs(), false); err != nil {
+	if _, err := w.Cfg.RenderResearch(w.emptyInputs(), req.Agent != ""); err != nil {
 		return nil, fmt.Errorf("intent: %w", err)
 	}
 
@@ -267,7 +267,6 @@ func (w *Wrapper) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan d
 	if err != nil {
 		return nil, fmt.Errorf("intent: %w", err)
 	}
-	_ = budget
 	if req.ResearchContinuation {
 		if req.ResearchOriginalGoal == "" {
 			systemPrompt += "\n\nThe original research session purpose is unavailable. Do not infer it from a later follow-up. Honor the current follow-up and explicit revisions. Do not replay completed work."

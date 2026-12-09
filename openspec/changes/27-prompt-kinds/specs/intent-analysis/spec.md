@@ -30,9 +30,11 @@ the middleware never enters a ward on its own.
 The analyst's system prompt SHALL be composed from the `intent_analysis`
 kind: `rubric: $rubric` — the analyst's candidate chain (inline body →
 the agent's prompt → `intent-analysis` → the embedded default) supplies the
-rubric body, unchanged — and `plan_protocol: intent-plan.md`, a seeded,
-editable prompt file; when the file is absent or empty the embedded
-paragraph SHALL be used, so a broken or deleted file never blocks analysis.
+rubric body, unchanged — and `plan_protocol: $plan_protocol`, which the
+analyst supplies from the seeded, editable `intent-plan.md`; when the file
+is absent or empty the embedded paragraph SHALL be used. A kind that
+cannot be rendered SHALL degrade to the same two tags, so neither a
+broken kind nor a deleted file ever blocks analysis.
 
 #### Scenario: The plan protocol is a file
 
@@ -46,3 +48,9 @@ paragraph SHALL be used, so a broken or deleted file never blocks analysis.
 - **WHEN** `intent-plan.md` is deleted
 - **THEN** the analyst's prompt carries the embedded plan protocol and the
   analysis proceeds
+
+#### Scenario: The kind is broken
+
+- **WHEN** `intent_analysis.yaml` cannot be rendered
+- **THEN** the analyst's prompt is `<rubric>` + `<plan_protocol>` composed
+  directly and the analysis proceeds

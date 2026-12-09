@@ -59,8 +59,17 @@ var (
 	fileStemRe = regexp.MustCompile(`^[a-z0-9_-]+(?:\.md)?$`)
 )
 
+// The kinds directory under a prompts directory, and the three kinds the
+// product composes (boot requires them; a home may add more).
+const (
+	KindDirName        = "kinds"
+	KindQuickChat      = "quick_chat"
+	KindResearch       = "research"
+	KindIntentAnalysis = "intent_analysis"
+)
+
 // KindsDir is the kinds directory under a prompts directory.
-func KindsDir(promptsDir string) string { return filepath.Join(promptsDir, "kinds") }
+func KindsDir(promptsDir string) string { return filepath.Join(promptsDir, KindDirName) }
 
 // LoadKinds reads every `<kind>.yaml` in dir (none when the directory is
 // absent). A malformed file is a typed error.
@@ -97,12 +106,18 @@ func LoadKind(dir, name string) (Kind, error) {
 	if err != nil {
 		return Kind{}, &KindError{Kind: name, Detail: "cannot read " + path + ": " + err.Error()}
 	}
+	return ParseKind(name, raw)
+}
+
+// ParseKind validates a kind's YAML: an array of `key: value` entries
+// (the translator of a retired selection checks what it writes with it).
+func ParseKind(name string, raw []byte) (Kind, error) {
+	path := name + ".yaml"
 	var items []map[string]string
 	if err := yaml.Unmarshal(raw, &items); err != nil {
 		return Kind{}, &KindError{Kind: name, Detail: path + ": " + err.Error()}
 	}
 	k := Kind{Name: name}
-	seen := map[string]bool{}
 	for i, item := range items {
 		if len(item) != 1 {
 			return Kind{}, &KindError{Kind: name, Detail: fmt.Sprintf("%s: entry %d must be exactly one `key: value`", path, i+1)}
@@ -112,10 +127,14 @@ func LoadKind(dir, name string) (Kind, error) {
 			if err != nil {
 				return Kind{}, err
 			}
-			if seen[s.Name] {
-				return Kind{}, &KindError{Kind: name, Section: s.Name, Detail: "the key repeats in " + path}
+			// a tag renders once per engine: two engines may share a name,
+			// a bare key and a namespaced one may not (both would render
+			// for that engine)
+			for _, prev := range k.Sections {
+				if prev.Name == s.Name && (prev.Engine == s.Engine || prev.Engine == "" || s.Engine == "") {
+					return Kind{}, &KindError{Kind: name, Section: s.Name, Detail: "the key repeats in " + path}
+				}
 			}
-			seen[s.Name] = true
 			k.Sections = append(k.Sections, s)
 		}
 	}
@@ -140,7 +159,14 @@ func parseSection(kind, key, value, path string) (Section, error) {
 		if !kindNameRe.MatchString(s.Input) {
 			return Section{}, &KindError{Kind: kind, Section: key, Detail: "an input name is `$lowercase_name` (" + path + ")"}
 		}
-	case fileStemRe.MatchString(value) && !strings.ContainsAny(value, " \n"):
+		if s.Required {
+			return Section{}, &KindError{Kind: kind, Section: key, Detail: "a required (`!`) section must name a prompt file, not an input (" + path + ")"}
+		}
+	case !strings.ContainsAny(value, " \n\t"):
+		// one word: a prompt file stem — never text (text is written after `|`)
+		if !fileStemRe.MatchString(value) {
+			return Section{}, &KindError{Kind: kind, Section: key, Detail: fmt.Sprintf("%q is not a prompt file stem (lowercase letters, digits, _ and -, one optional .md; an input is `$name`; text after `|`) (%s)", value, path)}
+		}
 		s.File = strings.TrimSuffix(value, ".md")
 	default:
 		s.Text = value
@@ -204,6 +230,7 @@ func (k Kind) Render(engine string, snap registry.Snapshot, inputs Inputs, opts 
 			}
 			continue
 		}
+		_ = s
 		out = append(out, "<"+s.Name+">\n"+body+"\n</"+s.Name+">")
 	}
 	if len(out) == 0 && !o.dynamicOnly {
@@ -251,30 +278,18 @@ func (r *Renderer) Render(kind string, inputs Inputs, dynamicOnly bool) (string,
 	return k.Render(r.Engine, r.Snap(), merged, opts...)
 }
 
-// Validate checks every kind's shape — a parseable array whose file
-// values are prompt stems and whose required sections name a file: boot
-// calls it once so a broken install never starts. Files themselves
-// resolve against a snapshot at render time; a kind may be all dynamic
-// (the analyst's rubric).
-func Validate(dir string) error {
+// Validate loads every kind under dir (each must parse — the grammar is
+// enforced at parse) and requires the named kinds to exist: boot calls
+// it once so a broken install never starts. Files themselves resolve
+// against a snapshot at render time.
+func Validate(dir string, required ...string) error {
 	kinds, err := LoadKinds(dir)
 	if err != nil {
 		return err
 	}
-	if len(kinds) == 0 {
-		return &KindError{Detail: "no kinds under " + dir}
-	}
-	for name, k := range kinds {
-		for _, s := range k.Sections {
-			if s.Required && s.File == "" {
-				return &KindError{Kind: name, Section: s.Name, Detail: "a required (`!`) section must name a prompt file"}
-			}
-			if s.Input != "" {
-				continue
-			}
-			if s.File != "" && !fileStemRe.MatchString(s.File) {
-				return &KindError{Kind: name, Section: s.Name, Detail: "file " + s.File + " is not a prompt file stem"}
-			}
+	for _, name := range required {
+		if _, ok := kinds[name]; !ok {
+			return &KindError{Kind: name, Detail: "kind " + filepath.Join(dir, name+".yaml") + " is missing"}
 		}
 	}
 	return nil

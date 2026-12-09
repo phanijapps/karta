@@ -97,6 +97,22 @@ func TestRosterSectionFills(t *testing.T) {
 	if err != nil || hand != "<role>\nYou are Karta.\n</role>" {
 		t.Fatalf("hand render = %q, %v", hand, err)
 	}
+	// Quick Chat on eino: the seeded kind lists eino.roster; the base input
+	// (the marker) renders it and WithRoster fills it with the chat plane's
+	// tools — 15's advertisement holds on the chat plane too.
+	chat := writeKinds(t, map[string]string{"quick_chat.yaml": "- role!: role.md\n- context: $recall\n- eino.roster: $roster\n"})
+	r := NewRenderer(chat, "eino", func() registry.Snapshot { return snap }, Inputs{"roster": func() (string, error) { return domain.ToolRosterMarker, nil }})
+	out, err := r.Render("quick_chat", Inputs{"recall": func() (string, error) { return "", nil }}, false)
+	if err != nil || !strings.Contains(out, "<roster>\n"+domain.ToolRosterMarker+"\n</roster>") {
+		t.Fatalf("quick_chat on eino = %q, %v", out, err)
+	}
+	if filled := domain.WithRoster(out, tools, nil); strings.Contains(filled, domain.ToolRosterMarker) || len(domain.RosterNames(filled)) != 1 {
+		t.Fatalf("the chat plane's roster is advertised: %q", filled)
+	}
+	rh := NewRenderer(chat, "einohand", func() registry.Snapshot { return snap }, nil)
+	if out, err := rh.Render("quick_chat", Inputs{"recall": func() (string, error) { return "", nil }}, false); err != nil || strings.Contains(out, "roster") {
+		t.Fatalf("quick_chat on the hand build = %q, %v", out, err)
+	}
 }
 
 type fakeNamedTool string

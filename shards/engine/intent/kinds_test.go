@@ -64,6 +64,31 @@ func TestResearchKindThroughTheWrapper(t *testing.T) {
 	})
 }
 
+// TestAllDynamicResearchKindServesAgentRuns (27, review P2-5): a research
+// kind with no static section is valid for agent-named runs (dynamic
+// only) — the pre-analysis check must not fail it.
+func TestAllDynamicResearchKindServesAgentRuns(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "research.yaml"), []byte("- context: $recall\n- task_analysis: $task_analysis\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	fc := &fakeCompleter{responses: []string{wrapperContract}}
+	w := newWrapper(fc, wrapSnap(), nil)
+	r := sysprompt.NewRenderer(dir, "eino", snapFn(wrapSnap()), nil)
+	w.Cfg.RenderResearch = func(inputs sysprompt.Inputs, dynamicOnly bool) (string, error) {
+		return r.Render("research", inputs, dynamicOnly)
+	}
+	evs, err := w.RunGoal(context.Background(), domain.GoalRequest{SessionID: "s1", Goal: "research amd vs intel", Agent: "research-agent"})
+	if err != nil {
+		t.Fatalf("an all-dynamic kind must serve an agent run: %v", err)
+	}
+	for range evs {
+	}
+	if _, err := w.RunGoal(context.Background(), domain.GoalRequest{SessionID: "s1", Goal: "research amd vs intel"}); err == nil {
+		t.Fatal("a root run on an all-dynamic kind renders nothing and must fail")
+	}
+}
+
 // TestAgentRunGetsDynamicSectionsOnly (27): an agent-named run receives
 // the research kind's dynamic sections alone — the engine appends them to
 // the agent's own body, the agent's identity is never replaced.
@@ -122,6 +147,14 @@ func TestAnalystKindPlanProtocol(t *testing.T) {
 		got := systemOf(t, &Analyzer{Snapshot: func() registry.Snapshot { return registry.Snapshot{} }})
 		if !strings.Contains(got, "<plan_protocol>\n"+PlanProtocol+"\n</plan_protocol>") {
 			t.Fatalf("system =\n%s", got)
+		}
+	})
+	t.Run("a broken kind falls back to the two tags (the analyst degrades, never blocks)", func(t *testing.T) {
+		got := systemOf(t, &Analyzer{Snapshot: func() registry.Snapshot { return registry.Snapshot{} }, RenderPrompt: func(sysprompt.Inputs) (string, error) {
+			return "", errors.New("kind intent_analysis: broken")
+		}})
+		if !strings.HasPrefix(got, "<rubric>") || !strings.Contains(got, "<plan_protocol>\n"+PlanProtocol+"\n</plan_protocol>") {
+			t.Fatalf("fallback = %s", got)
 		}
 	})
 	t.Run("the kind decides the shape and order", func(t *testing.T) {

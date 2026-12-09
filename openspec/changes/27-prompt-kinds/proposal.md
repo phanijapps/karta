@@ -30,12 +30,17 @@ tools and skill injection are immaterial; the arrays make that visible.
   else.** Quick Chat: role, soul, os, method, `context: $recall`. Research:
   the same plus protocol, `context`, `task_analysis`, `ward_step`, `skills`
   (the wrapper's builders), and — eino only — `eino.tools`, `eino.roster`
-  (`$roster` = the marker the engine fills with the live inventory).
+  (`$roster` = the marker the engine fills with the live inventory;
+  Quick Chat lists `eino.roster` too, so 15's advertisement holds on the
+  chat plane).
   Agent-named runs render the research kind's dynamic sections only (the
-  agent's own body stays the identity). Intent analysis: `rubric: $rubric`
-  (the analyst's candidate chain, unchanged) and `plan_protocol:
-  intent-plan.md` — the paragraph leaves `analyzer.go` and becomes an
-  editable, seeded file (the embedded default stays the fallback).
+  agent's own body stays the identity); Quick Chat lists `eino.roster` too,
+  so 15's advertisement holds on the chat plane. Intent analysis:
+  `rubric: $rubric` (the analyst's candidate chain, unchanged) and
+  `plan_protocol: $plan_protocol` — the analyst supplies the seeded,
+  editable `intent-plan.md` (the paragraph leaves `analyzer.go`), the
+  embedded paragraph when the file is absent; a kind that cannot be
+  rendered degrades to the same two tags.
 - **Fail closed, loud, typed.** A malformed kind, a duplicate key, a required
   section that does not resolve, or a listed `$input` nobody supplies is a
   typed error naming the kind, the section and the file; boot fails on it,
@@ -44,8 +49,9 @@ tools and skill injection are immaterial; the arrays make that visible.
   empty dynamic result skips the section (today's optional-missing rule).
 - **One-time migration, no dual support.** The kinds seed write-once. An
   install with a non-default `system_prompt:` key gets it translated into the
-  two YAMLs before they are written; afterwards the key is ignored with a
-  boot notice. `Compose`'s struct, the `Option` type and the `## ` headings
+  two YAMLs before they are written — a selection that cannot be translated
+  fails bootstrap by name; afterwards the key is ignored with a notice at
+  every boot while it remains (an absent key is the shipped selection). `Compose`'s struct, the `Option` type and the `## ` headings
   go.
 - **Pruning made visible.** The seeded arrays carry only what both builds
   need; `tools.md` (typed-era delegation guidance) becomes `eino.tools`, so
@@ -84,5 +90,5 @@ None.
 `shards/engine/intent` (the wrapper renders the research kind; the analyst
 renders its kind), `daemon/boot` (wiring: kinds dir, engine name, inputs),
 `daemon/chat` (the quick-chat kind, one system message), `zh/domain`
-(`RosterNames` ends at `</tools>`), `engines/eino` (unchanged behaviour).
+(`RosterNames` ends at `</roster>`), `engines/eino` (unchanged behaviour).
 No contract change, no UI change.

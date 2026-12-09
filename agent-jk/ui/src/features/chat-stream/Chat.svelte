@@ -623,7 +623,7 @@
               <h4>Resources</h4>
               <div class="skills-row">
                 {#each ia.recommended_skills ?? [] as s}
-                  <span class="skill-chip" title="Provisioned for the run (the ## Skills section)">{s}</span>
+                  <span class="skill-chip" title="Provisioned for the run (the skills section)">{s}</span>
                 {/each}
                 {#each ia.recommended_agents ?? [] as s}
                   <span class="skill-chip agent" title="Recommended for delegation">{s}</span>

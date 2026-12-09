@@ -121,11 +121,17 @@ func TestKindRender(t *testing.T) {
 		if err := Validate(dir); err != nil {
 			t.Fatalf("validate: %v", err)
 		}
-		bad := writeKinds(t, map[string]string{"x.yaml": "- role!: $role\n"})
-		if err := Validate(bad); err == nil || !strings.Contains(err.Error(), "must name a prompt file") {
-			t.Fatalf("a required section naming an input = %v", err)
+		if err := Validate(dir, "quick_chat", "research"); err != nil {
+			t.Fatalf("validate: %v", err)
 		}
-		if err := Validate(filepath.Join(dir, "none")); err == nil {
+		if err := Validate(dir, "quick_chat", "research", "intent_analysis"); err == nil || !strings.Contains(err.Error(), "intent_analysis") {
+			t.Fatalf("a missing required kind = %v", err)
+		}
+		bad := writeKinds(t, map[string]string{"x.yaml": "- role!: $role\n"})
+		if err := Validate(bad, "x"); err == nil {
+			t.Fatal("a required section naming an input must fail (at parse)")
+		}
+		if err := Validate(filepath.Join(dir, "none"), "quick_chat"); err == nil {
 			t.Fatal("an empty kinds directory must fail boot")
 		}
 	})
@@ -144,6 +150,11 @@ func TestKindErrors(t *testing.T) {
 		"bad key":                  {file: "- Role!: role.md\n", wantErr: `section "Role!"`},
 		"empty value":              {file: "- role:\n", wantErr: "needs a value"},
 		"bad input name":           {file: "- role!: role.md\n- context: $Recall\n", wantErr: "an input name is"},
+		"near-stem uppercase":      {file: "- role!: Role.md\n", wantErr: "not a prompt file stem"},
+		"near-stem two dots":       {file: "- role!: notes.v2.md\n", wantErr: "not a prompt file stem"},
+		"required on an input":     {file: "- role!: role.md\n- context!: $recall\n", wantErr: "must name a prompt file, not an input"},
+		"bare and namespaced dup":  {file: "- role!: role.md\n- eino.roster: $roster\n- roster: $other\n", wantErr: "the key repeats"},
+		"same tag, two engines":    {file: "- role!: role.md\n- eino.tools: tools.md\n- einohand.tools: tools.md\n", wantErr: ""},
 		"duplicate key":            {file: "- role!: role.md\n- role: soul.md\n", wantErr: "the key repeats"},
 		"no sections":              {file: "[]\n", wantErr: "lists no sections"},
 		"required file missing":    {file: "- role!: nosuch.md\n", wantErr: "required file config/prompts/nosuch.md is missing"},
@@ -162,6 +173,12 @@ func TestKindErrors(t *testing.T) {
 				err = loadErr
 			} else {
 				_, err = k.Render("eino", empty, c.inputs)
+			}
+			if c.wantErr == "" {
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				return
 			}
 			if err == nil || !strings.Contains(err.Error(), c.wantErr) {
 				t.Fatalf("err = %v, want it to contain %q", err, c.wantErr)

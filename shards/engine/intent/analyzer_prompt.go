@@ -18,7 +18,7 @@ import (
 
 // planProtocolName is the seeded prompt file holding the plan protocol
 // (config/prompts/intent-plan.md).
-const planProtocolName = "intent-plan"
+var planProtocolName = strings.TrimSuffix(config.PlanProtocolPromptName, ".md")
 
 // PlanProtocol is the embedded plan protocol (27): what the analyst must
 // add to its contract for goal execution. The seeded intent-plan.md
@@ -31,6 +31,7 @@ const PlanProtocol = config.PlanProtocolBody // the embedded fallback; the seede
 // selected only when it parses, carries every required slot, and
 // renders successfully; ANY failure falls back to the embedded default
 // (a broken user file degrades analysis to the shipped behavior — it
+// never blocks the run).
 func (a *Analyzer) render(data promptData) (string, error) {
 	render := func(text string) (string, error) {
 		tmpl, err := template.New("intent").Parse(text)
@@ -69,7 +70,12 @@ func (a *Analyzer) render(data promptData) (string, error) {
 		"plan_protocol": func() (string, error) { return plan, nil },
 	}
 	if a.RenderPrompt != nil {
-		return a.RenderPrompt(inputs)
+		if out, err := a.RenderPrompt(inputs); err == nil {
+			return out, nil
+		}
+		// a broken kind degrades to the shipped shape — the analyst never
+		// blocks the run (the spec's degrade rule); the error is the
+		// exchange's to log, not the run's to carry
 	}
 	return "<rubric>\n" + rubric + "\n</rubric>\n\n<plan_protocol>\n" + plan + "\n</plan_protocol>", nil
 }
@@ -109,7 +115,3 @@ func hasAllSlots(text string) bool {
 	}
 	return true
 }
-
-// extractJSON pulls the first complete top-level JSON object out of a
-// model response, wherever it sits (prose before/after, code fences,
-// same-line fences). Brace matching is string-literal aware so braces

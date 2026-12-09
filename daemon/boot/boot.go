@@ -110,6 +110,11 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	if err != nil {
 		return err // Load errors already name config.yaml and the detail.
 	}
+	// The prompt kinds are validated before anything else is wired: a
+	// broken kind must keep a broken install from starting (27).
+	if err := sysprompt.Validate(sysprompt.KindsDir(paths.ConfigDir("prompts")), sysprompt.KindQuickChat, sysprompt.KindResearch, sysprompt.KindIntentAnalysis); err != nil {
+		return err
+	}
 
 	// The provider store merges config.yaml entries with the managed
 	// config/providers/ directory and watches it for external changes.
@@ -215,8 +220,8 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// wireChatToolPlane below, from the capability registry — the memory
 	// and knowledge tools (15: a model told it can remember can) and MCP;
 	// the builtins stay off the lean surface (operator direction, now the
-	// builtin capability's own declaration); recall also rides the ##
-	// Context section.
+	// builtin capability's own declaration); recall rides the quick_chat
+	// kind's <context> section (27).
 	chatSvc := chat.NewStoreBacked(db, provStore, providers.NewChatClient(), emptyProvider{}, bus, nil)
 
 	// Wards are a PRODUCT concern (06, Decision 3): the vault lives in
@@ -267,15 +272,11 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	}
 	catalog, budget := kit.catalog, kit.budget
 	wireCatalogReports(reg, provStore, catalog, prod.Name)
-	// Prompt kinds (27): one YAML array per prompt kind under
-	// config/prompts/kinds/, validated once here so a broken install never
-	// starts; every surface renders its kind live (an edit applies to the
-	// next request, a broken edit fails that request). The eino build
+	// Prompt kinds (27): every surface renders its kind live (an edit
+	// applies to the next request, a broken edit fails that request; the
+	// kinds were validated right after the config loaded). The eino build
 	// supplies the roster input — the marker the engine fills with the
 	// inventory it offers; einohand supplies nothing it cannot fill.
-	if err := sysprompt.Validate(sysprompt.KindsDir(paths.ConfigDir("prompts"))); err != nil {
-		return err
-	}
 	if !cfg.SystemPromptIsDefault() {
 		log.Printf("zbotd: config.yaml: system_prompt: is retired — the selection was translated into %s once; edit the kinds", sysprompt.KindsDir(paths.ConfigDir("prompts")))
 	}
@@ -285,10 +286,10 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	}
 	renderer := sysprompt.NewRenderer(sysprompt.KindsDir(paths.ConfigDir("prompts")), kit.engineName, reg.Snapshot, base)
 	renderResearch := func(inputs sysprompt.Inputs, dynamicOnly bool) (string, error) {
-		return renderer.Render("research", inputs, dynamicOnly)
+		return renderer.Render(sysprompt.KindResearch, inputs, dynamicOnly)
 	}
 	renderAnalysis := func(inputs sysprompt.Inputs) (string, error) {
-		return renderer.Render("intent_analysis", inputs, false)
+		return renderer.Render(sysprompt.KindIntentAnalysis, inputs, false)
 	}
 	// Quick Chat: its kind is the exchange's one system message (the
 	// recall rides inside as the context section).

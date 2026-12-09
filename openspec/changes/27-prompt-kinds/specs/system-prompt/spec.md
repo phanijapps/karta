@@ -15,7 +15,9 @@ time; an empty result skips the section), or inline text after `|`. Each
 section SHALL render as `<name>` + body + `</name>`, in array order. The
 research kind's role section is REQUIRED. An install whose config.yaml
 carries the retired `system_prompt:` key SHALL have it translated once
-into the kinds and then ignored, with a boot notice. An engine-namespaced
+into the kinds (a selection that cannot be translated SHALL fail
+bootstrap by name, before anything is written) and then ignored, with a
+notice at every boot while the key remains. An engine-namespaced
 section SHALL be skipped without a word when another engine runs.
 
 #### Scenario: Chat run composes the static sections
@@ -34,7 +36,7 @@ section SHALL be skipped without a word when another engine runs.
 
 - **WHEN** the research kind lists `eino.roster: $roster` and the einohand
   build composes it
-- **THEN** the prompt carries no `<tools>` section and no error
+- **THEN** the prompt carries no `<roster>` section and no error
 
 ### Requirement: Section failures are loud and typed
 
@@ -62,7 +64,7 @@ accidentally empty system prompt; it SHALL validate the kinds once at boot.
 - **THEN** the exchange fails with an error naming the kind, the section
   and the input
 
-### Requirement: Dynamic sections are declared per kind
+### Requirement: Dynamic sections are appended per surface
 
 The dynamic sections SHALL be named inputs a kind lists in its chosen
 order: research carries `context` (recall from BOTH alaya domains),
@@ -93,7 +95,7 @@ agent's own body. A section whose input renders empty SHALL be omitted.
 - **THEN** the engine receives only the research kind's dynamic sections,
   appended to the agent's own body
 
-### Requirement: A fresh home seeds the default persona and the kinds
+### Requirement: A fresh home seeds the default persona
 
 Bootstrap SHALL seed the default persona files into the prompt registry
 (`role`, `soul`, `os-linux`, `os-windows`, `os-darwin`, `tools`, `method`,
@@ -119,6 +121,26 @@ overwritten and deletions after the first seeding do not resurrect.
   kinds are seeded yet
 - **THEN** bootstrap writes the kinds with that selection translated and
   says once that the key is retired
+
+### Requirement: Skills are provisioned, not fetched
+
+Skills SHALL reach goal-run context only through runtime provisioning:
+the middleware validates recommended names against the registry and
+inlines each validated skill's body into the `<skills>` section before
+the run starts. There SHALL be no load_skill tool; the agent does not
+fetch skills. An invalid recommendation SHALL be dropped with a warning
+event.
+
+#### Scenario: Validated skills are inlined
+
+- **WHEN** the analysis recommends two skills that exist in the registry
+- **THEN** both bodies appear in `<skills>` and the run starts
+
+#### Scenario: Hallucinated name is dropped
+
+- **WHEN** the analysis recommends a skill absent from the registry
+- **THEN** the skill is not provisioned and a warning event records the
+  drop
 
 ### Requirement: The persona
 

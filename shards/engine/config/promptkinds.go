@@ -9,6 +9,8 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+
+	"zbot/shard/engine/sysprompt"
 )
 
 // Prompt kinds (27): one YAML array per prompt kind under
@@ -22,7 +24,7 @@ import (
 const promptKindsSeedMarker = ".prompt-kinds-seeded"
 
 // PromptKindsDirName is the kinds directory under config/prompts/.
-const PromptKindsDirName = "kinds"
+const PromptKindsDirName = sysprompt.KindDirName
 
 // PlanProtocolPromptName is the seeded plan protocol under config/prompts/
 // (the analyst appends it to its rubric; the embedded PlanProtocolBody is
@@ -39,10 +41,15 @@ const kindsHeader = `# Each line is one section, top to bottom: ` + "`key: file`
 # section); ` + "`engine.key:`" + ` only when that engine runs; ` + "`key!`" + ` must resolve or the run fails.
 # Delete a line to drop the section. Edits apply to the next request.`
 
-// SystemPromptIsDefault reports whether the retired system_prompt key carries
-// the shipped selection (or nothing): such a home seeds the kinds as shipped.
+// shippedSelection is the selection the kinds are seeded with: the
+// retired key's shipped values (Default no longer writes the key).
+var shippedSelection = SystemPromptConfig{Role: "role", Soul: "soul", OS: "auto", Tools: "tools", Custom: []string{"research-protocol"}}
+
+// SystemPromptIsDefault reports whether the retired system_prompt key is
+// absent or carries the shipped selection: such a home seeds the kinds as
+// shipped and hears nothing at boot.
 func (c Config) SystemPromptIsDefault() bool {
-	return sameSelection(c.SystemPrompt, Default().SystemPrompt)
+	return sameSelection(c.SystemPrompt, SystemPromptConfig{}) || sameSelection(c.SystemPrompt, shippedSelection)
 }
 
 // sameSelection compares two retired selections field by field (the struct
@@ -59,14 +66,25 @@ func seedPromptKinds(ctx context.Context, paths Paths, sp SystemPromptConfig) er
 	if prompts == "" || markerExists(paths.Home, promptKindsSeedMarker) {
 		return nil
 	}
-	quick, research := seededKinds(sp, runtime.GOOS)
-	kinds := filepath.Join(prompts, PromptKindsDirName)
+	quick, research, err := seededKinds(sp, runtime.GOOS)
+	if err != nil {
+		return fmt.Errorf("config: %s: system_prompt: %w", paths.ConfigFile, err)
+	}
+	kinds := sysprompt.KindsDir(prompts)
 	for file, body := range map[string][]byte{
 		filepath.Join(kinds, "quick_chat.yaml"):        quick,
 		filepath.Join(kinds, "research.yaml"):          research,
 		filepath.Join(kinds, "intent_analysis.yaml"):   intentAnalysisKind(),
 		filepath.Join(prompts, PlanProtocolPromptName): []byte("# Plan protocol\n\n" + PlanProtocolBody + "\n"),
 	} {
+		// a translated selection must produce a kind the grammar accepts:
+		// checked before anything is written, so a failure never leaves
+		// the marker behind
+		if strings.HasSuffix(file, ".yaml") {
+			if _, err := sysprompt.ParseKind(strings.TrimSuffix(filepath.Base(file), ".yaml"), body); err != nil {
+				return fmt.Errorf("config: %s: system_prompt: %w", paths.ConfigFile, err)
+			}
+		}
 		if err := seedBytes(ctx, file, body); err != nil {
 			return err
 		}
@@ -78,11 +96,14 @@ func seedPromptKinds(ctx context.Context, paths Paths, sp SystemPromptConfig) er
 // absent) selection; a non-default retired selection translated faithfully
 // (role, soul, os, custom in the old order, tools as eino-only, then the
 // method and the dynamic sections).
-func seededKinds(sp SystemPromptConfig, goos string) (quick, research []byte) {
-	if sp.Role == "" && sp.Soul == "" && sp.OS == "" && sp.Tools == "" && len(sp.Custom) == 0 {
-		sp = Default().SystemPrompt // a home that never set the key
+func seededKinds(sp SystemPromptConfig, goos string) (quick, research []byte, err error) {
+	if len(sp.Custom) == 0 && sp.Role == "" && sp.Soul == "" && sp.OS == "" && sp.Tools == "" {
+		sp = shippedSelection // a home that never set the key
 	}
-	osName := osSectionFor(sp.OS, goos)
+	osName, err := osSectionFor(sp.OS, goos)
+	if err != nil {
+		return nil, nil, err
+	}
 	var q, r []string
 	add := func(key, value string) { q = append(q, "- "+key+": "+value); r = append(r, "- "+key+": "+value) }
 	add("role!", file(sp.Role, "role"))
@@ -103,26 +124,28 @@ func seededKinds(sp SystemPromptConfig, goos string) (quick, research []byte) {
 		}
 		r = append(r, "- "+key+": "+file(c, c))
 	}
-	q = append(q, "- method: method.md", "- context: $recall")
+	q = append(q, "- method: method.md", "- context: $recall", "- eino.roster: $roster")
 	r = append(r, "- context: $recall", "- task_analysis: $task_analysis", "- ward_step: $ward_step", "- skills: $skills", "- eino.roster: $roster")
 	quick = []byte("# Quick Chat's system prompt.\n" + kindsHeader + "\n" + strings.Join(q, "\n") + "\n")
 	research = []byte("# A root goal run's system prompt (agent-named runs get the $ sections alone).\n" + kindsHeader + "\n" + strings.Join(r, "\n") + "\n")
-	return quick, research
+	return quick, research, nil
 }
 
-// osSectionFor resolves the retired os mode to a section file ("" = none).
-func osSectionFor(mode, goos string) string {
+// osSectionFor resolves the retired os mode to a section file ("" = none);
+// an unknown mode is an error, as the retired validation made it.
+func osSectionFor(mode, goos string) (string, error) {
 	switch mode {
 	case "", "auto":
 		if goos == "linux" || goos == "windows" || goos == "darwin" {
-			return "os-" + goos
+			return "os-" + goos, nil
 		}
-		return ""
+		return "", nil
 	case "none":
-		return ""
-	default:
-		return "os-" + mode
+		return "", nil
+	case "linux", "windows", "darwin":
+		return "os-" + mode, nil
 	}
+	return "", fmt.Errorf("os must be auto, none, linux, windows, or darwin (got %q)", mode)
 }
 
 func file(name, fallback string) string {

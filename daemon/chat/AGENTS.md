@@ -16,8 +16,8 @@ engine layer generalizes.
   its immutable type. There is no mode field anywhere.
 - Lean composition: the `quick_chat` prompt kind (`SetPromptComposer`,
   27) — ONE system message: the persona's sections as tags and the memory
-  recall inside it as `<context>` (`sysprompt.RecallBody`) — the type
-  gates the pipeline, never the knowledge) + the daemon-mounted EXTRA
+  recall inside it as `<context>` (`sysprompt.RecallBody`; the type gates
+  the pipeline, never the knowledge) + the daemon-mounted EXTRA
   tool plane per exchange (`SetExtraTools` — quick chat's ward + MCP
   tools) + the `## Active Ward` section when the sticky host carries a
   ward (`SetActiveWard`).
