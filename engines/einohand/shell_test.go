@@ -579,7 +579,10 @@ func TestInFlightKartaCallWhenTheRunEnds(t *testing.T) {
 	slow := &slowTool{fakeTool: fakeTool{name: "memory_recall"}, delay: 1500 * time.Millisecond}
 	sh := &scriptShell{}
 	h := newHarness(t,
-		scriptStep{calls: []schema.ToolCall{{ID: "sh1", Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs(`karta memory recall "slow" & sleep 0.2; echo started`)}}}},
+		// a script (not a mediated first token); the backgrounded call's stdio
+		// is redirected so the step does not wait for it — the run ends while
+		// the call is still in flight
+		scriptStep{calls: []schema.ToolCall{{ID: "sh1", Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs(`true; karta memory recall "slow" >/dev/null 2>&1 & sleep 0.2; echo started`)}}}},
 		scriptStep{text: "done"})
 	h.tools = []domain.Tool{sh, slow}
 	h.runDir = func(sessionID string) string { return filepath.Join(t.TempDir(), "runs", sessionID) }

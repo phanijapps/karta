@@ -87,4 +87,13 @@ test files copied in; each command exactly as written:
 | 20.6 the shell works without a ward | the run-directory fallback disabled | `shell: no active ward and no run directory` |
 | 20.3 the bridge closes with the run | `closeBridge` not called | `the run's socket survived the run` |
 
+| 20.4 the verbs are the product's names (round 1, P0) | `ward read` → `ward_read` again | `[not_offered] `ward_read` is not offered to this run` |
+| 20.4 help reaches the ward verbs (round 1, P1) | the ward family back among the later ones | `karta help ward = [not_available] `karta ward` is not available in this build` |
+| 20.3 distinct `script:<n>` ids under fan-out (round 1, P1) | the id read outside the lock | `WARNING: DATA RACE` at bridge.go |
+| 20.3 a plane opens no bridge (round 1, P1) | the `events == nil` guard off | `chat shell = [tool_failed] the karta bridge did not start` |
+| 20.6 the shim stays in the run directory (round 1, P1) | the shim written into the ward | `the shim was written into the ward …/wards/stock-analysis` |
+| 20.7 an existing home's ward step (round 1, P1) | the migration skipped | `the unprefixed line was not carried` |
+| 20.6 the chat model never sees a script row (round 1, P1) | the window's skip removed | `a script row reached the chat model: {Role:tool Content:{"items":[{"record":{"content":"INNER-SECRET"}}]}` |
+| 20.3 in flight when the run ends (round 1, P1) | the post-dispatch re-check removed | `1 script row(s) landed after the run ended`; with the nil channel and the cancel removed too: `panic: send on closed channel` |
+
 Each restored byte-identical (`cmp`); the touched packages green after.
