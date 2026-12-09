@@ -118,14 +118,14 @@ func Parse(line string) (Command, error) {
 			c.Args = append(c.Args, t)
 		}
 	}
+	if c.Verb == "" || strings.TrimSpace(c.Verb) == "" || strings.HasPrefix(c.Verb, "-") || strings.ContainsAny(c.Verb, shellControl) {
+		return Command{}, fmt.Errorf("%w: bad verb %q", ErrInvalidInput, strings.TrimSpace(c.Verb))
+	}
 	if c.JSON != "" {
 		var obj map[string]any
 		if err := json.Unmarshal([]byte(c.JSON), &obj); err != nil || obj == nil {
-			return Command{}, fmt.Errorf("%w: --json payload is not a JSON object — it must be one object; run `karta help %s` for what it takes", ErrInvalidInput, c.Verb)
+			return Command{}, fmt.Errorf("%w: --json payload is not a JSON object — it must be one object; run `karta help %s` for what it takes", ErrInvalidInput, printable(c.Verb, 60))
 		}
-	}
-	if c.Verb == "" || strings.HasPrefix(c.Verb, "-") || strings.ContainsAny(c.Verb, shellControl) {
-		return Command{}, fmt.Errorf("%w: bad verb %q", ErrInvalidInput, c.Verb)
 	}
 	if err := validateVerb(c); err != nil {
 		return Command{}, err
