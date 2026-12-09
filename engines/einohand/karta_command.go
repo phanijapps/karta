@@ -84,6 +84,9 @@ func Parse(line string) (Command, error) {
 	}
 	c.Verb = tokens[0]
 	rest := tokens[1:]
+	if c.Verb == helpFlag {
+		c.Verb = "help" // `karta --help` is `karta help`
+	}
 	// A family verb is two words (memory recall, ward use); the second word
 	// is part of the verb, never an argument.
 	if _, family := verbFamilies[c.Verb]; family && len(rest) > 0 && rest[0] != "--" && rest[0] != "--json" && rest[0] != helpFlag {
@@ -91,7 +94,7 @@ func Parse(line string) (Command, error) {
 		rest = rest[1:]
 	}
 	if len(rest) == 1 && rest[0] == helpFlag {
-		c.Help = true
+		c.Help = c.Verb != "help" // `karta help --help` is `karta help`
 		rest = nil
 	}
 	for i := 0; i < len(rest); i++ {

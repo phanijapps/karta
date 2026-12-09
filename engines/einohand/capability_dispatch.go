@@ -147,6 +147,9 @@ func (e *Engine) dispatch(ctx context.Context, rc runScope, inv []domain.Tool, h
 	if change, ok := laterVerbs[strings.Fields(cmd.Verb)[0]]; ok {
 		return refusalResult(ToolName, CodeNotAvailable, fmt.Sprintf("`karta %s` arrives in change %s", verb, change))
 	}
+	if verbFamilies[cmd.Verb] {
+		return refusalResult(ToolName, CodeNotAvailable, fmt.Sprintf("`karta %s` needs a verb — run `karta help %s`", verb, verb))
+	}
 	return refusalResult(ToolName, CodeNotAvailable, fmt.Sprintf("`karta %s` is not a Karta command; run `karta help`", verb))
 }
 

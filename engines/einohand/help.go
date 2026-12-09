@@ -82,7 +82,7 @@ func summary(desc string) string {
 // live inventory: the capability's description, its schema and an example
 // derived from it; a family lists its verbs. Nothing runs.
 func helpForVerb(inv []domain.Tool, verb string) toolResult {
-	if verb == "" {
+	if verb == "" || verb == helpFlag {
 		return toolResult{inner: ToolName, output: helpText(inv), started: time.Now()}
 	}
 	shown := printable(verb, 60)
