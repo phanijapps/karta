@@ -133,8 +133,10 @@ type Analyzer struct {
 	// RenderPrompt composes the analyst's prompt from the intent_analysis
 	// kind (27): the analyst supplies the rubric body and the plan
 	// protocol (the seeded intent-plan.md, else the embedded paragraph).
-	// Nil composes the same two tags directly.
-	RenderPrompt func(inputs sysprompt.Inputs) (string, error)
+	// Nil composes the same two tags directly; an error degrades to them
+	// and is reported through OnPromptDegraded (nil = silent).
+	RenderPrompt     func(inputs sysprompt.Inputs) (string, error)
+	OnPromptDegraded func(err error)
 	// Deadline is an explicit optional decision limit (0 means no deadline).
 	// MaxAttempts defaults to three validation attempts.
 	Deadline    time.Duration

@@ -25,7 +25,8 @@ section SHALL be skipped without a word when another engine runs.
 - **WHEN** a chat run starts with the seeded `quick_chat.yaml` and recall
   finds remembered facts
 - **THEN** the run's system message carries `<role>`, `<soul>`, `<os>`,
-  `<method>` and `<context>` in that order, as one message
+  `<method>`, `<context>` and (on eino) `<roster>` in that order, as one
+  message
 
 #### Scenario: Backward-compatible install
 
@@ -71,8 +72,9 @@ order: research carries `context` (recall from BOTH alaya domains),
 `task_analysis` (the intent middleware), `ward_step` and `skills`
 (provisioned skill bodies), supplied by the goal-run wrapper; Quick Chat
 carries `context` supplied by the chat service, in the same system message
-as its static sections; the research kind's `eino.roster` is the marker the
-eino engine fills with its live inventory. Agent-named runs SHALL render
+as its static sections; the `eino.roster` section of both kinds is the
+marker the eino engine (and the chat exchange) fills with the tools it
+offers. Agent-named runs SHALL render
 the research kind's dynamic sections only — the engine appends them to the
 agent's own body. A section whose input renders empty SHALL be omitted.
 

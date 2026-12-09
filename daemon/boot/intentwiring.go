@@ -69,6 +69,9 @@ func intentRecipe(live intentpiece.Live, d intentDeps) (*intent.Wrapper, func(),
 			Completer:    llmCaller{provStore, providers.NewChatClient()},
 			Snapshot:     reg.Snapshot,
 			RenderPrompt: d.renderAnalysis,
+			OnPromptDegraded: func(err error) {
+				log.Printf("zbotd: intent analysis: prompt kind degraded to the shipped shape: %v", err)
+			},
 		},
 		Snapshot: reg.Snapshot,
 		// Skills on demand (engine-adk-spine D3): names in the prompt and

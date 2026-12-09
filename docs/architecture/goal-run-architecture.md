@@ -102,11 +102,11 @@ The daemon composes the system prompt for the run:
 # Active Ward   the constitution of the ward (slice 3)
 ```
 
-The `## Skills` section is the only way a skill enters the run. There
-is no load_skill tool. The runtime provides the skills; the agent does
-not fetch them.
+The `<skills>` section (the research kind's `skills` input, 27) is the
+only way a skill enters the run. There is no load_skill tool. The
+runtime provides the skills; the agent does not fetch them.
 
-The `## Context` section uses both chitta domains. The recall seam
+The `<context>` section uses both chitta domains. The recall seam
 fuses keyword, vector, and graph results. The simple run recalls
 memory only. The goal run recalls memory and knowledge.
 
@@ -219,11 +219,12 @@ never changes user files, except the one-time template seeding.
  |                     v                           |
  |  [2] CONTEXT ASSEMBLY                           |
  |  +-------------------------------------------+  |
- |  | static: Role Soul OS Tools Custom         |  |
- |  | ## Context   chitta: memory + graph       |  |
- |  | ## Task Analysis                           |  |
- |  | ## Skills     provisioned bodies           |  |
- |  | ## Active Ward . . . . . . . (slice 3)    |  |
+ |  | the research kind (27): <role> <soul> <os> |  |
+ |  |   <method> <protocol> . . . . . . . . . . |  |
+ |  | <context>    chitta: memory + graph       |  |
+ |  | <task_analysis>  <ward_step>               |  |
+ |  | <skills>     provisioned bodies           |  |
+ |  | Active Ward . . . . . . . . . . (slice 3) |  |
  |  +-------------------------------------------+  |
  |                     |                           |
  |                     v                           |

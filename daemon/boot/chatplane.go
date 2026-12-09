@@ -4,8 +4,8 @@ package boot
 // chat plane — the memory and knowledge tools (so a model told it can
 // remember can), the live MCP tools, shared-memory writes guarded; the
 // builtins stay OFF this surface (operator direction, now the builtin
-// capability's own declaration); recall also rides the ## Context
-// section. The donor also offered the
+// capability's own declaration); recall also rides the quick_chat
+// kind's <context> section (27). The donor also offered the
 // WARD plane here (a sticky host, ward tools, ward events, the active-
 // ward section); wards are a product concern and this daemon binds no
 // vault, so there is no host to wire; a product that binds one (08)

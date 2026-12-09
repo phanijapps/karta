@@ -30,9 +30,7 @@ tools and skill injection are immaterial; the arrays make that visible.
   else.** Quick Chat: role, soul, os, method, `context: $recall`. Research:
   the same plus protocol, `context`, `task_analysis`, `ward_step`, `skills`
   (the wrapper's builders), and — eino only — `eino.tools`, `eino.roster`
-  (`$roster` = the marker the engine fills with the live inventory;
-  Quick Chat lists `eino.roster` too, so 15's advertisement holds on the
-  chat plane).
+  (`$roster` = the marker the engine fills with the live inventory).
   Agent-named runs render the research kind's dynamic sections only (the
   agent's own body stays the identity); Quick Chat lists `eino.roster` too,
   so 15's advertisement holds on the chat plane. Intent analysis:

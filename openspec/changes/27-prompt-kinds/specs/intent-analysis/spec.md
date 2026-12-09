@@ -32,9 +32,10 @@ kind: `rubric: $rubric` — the analyst's candidate chain (inline body →
 the agent's prompt → `intent-analysis` → the embedded default) supplies the
 rubric body, unchanged — and `plan_protocol: $plan_protocol`, which the
 analyst supplies from the seeded, editable `intent-plan.md`; when the file
-is absent or empty the embedded paragraph SHALL be used. A kind that
-cannot be rendered SHALL degrade to the same two tags, so neither a
-broken kind nor a deleted file ever blocks analysis.
+is absent or empty the embedded paragraph SHALL be used. At run time a
+kind that cannot be rendered SHALL degrade to the same two tags and say
+so through the composition root's log; a kind missing or unparseable at
+boot fails startup (the system-prompt spec's boot validation).
 
 #### Scenario: The plan protocol is a file
 

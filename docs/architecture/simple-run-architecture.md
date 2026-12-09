@@ -51,6 +51,7 @@ prompt kind under `~/.zbot/config/prompts/kinds/` — `quick_chat.yaml`,
 - os: os-linux.md
 - method: method.md
 - context: $recall   # a section the daemon fills per request; empty = no section
+- eino.roster: $roster   # only when the eino engine runs: the tools it offers
 ```
 
 A key may carry an engine prefix (`eino.roster: $roster` — only when the
@@ -70,8 +71,8 @@ run on an empty prompt by accident, and it validates the kinds at boot.
 
 1. The client sends the message to `POST /api/chat/send`.
 2. The chat service loads the session history from `zbot.db`.
-3. The chat service composes the system prompt (static sections plus
-   `## Context`).
+3. The chat service composes the system prompt from the `quick_chat`
+   kind (the recall inside it as `<context>`).
 4. The chat service sends the prompt and the history to the provider.
 5. The provider returns the answer as a stream of tokens.
 6. The chat service writes each message to `zbot.db`.
@@ -96,9 +97,9 @@ run on an empty prompt by accident, and it validates the kinds at boot.
             |  +----------------+      +-------------------+  |
             |  |  chat service  |----->|   system prompt   |  |
             |  |                |      |  ----------------  |  |
-            |  |                |      |  Role  Soul  OS    |  |
-            |  |                |      |  Tools  Custom     |  |
-            |  |                |      |  ## Context (mem)  |  |
+            |  |                |      |  <role> <soul> <os> |  |
+            |  |                |      |  <method>           |  |
+            |  |                |      |  <context> (mem)    |  |
             |  |                |      +-------------------+  |
             |  |        |       |                             |
             |  |        v       |        tools                |
@@ -131,7 +132,7 @@ message, each tool call, and each error.
 - The daemon database holds the session, the messages, and the
   Timeline. This is conversation data only.
 - chitta holds memory records and the knowledge graph. The run recalls
-  memory for `## Context`.
+  memory for `<context>`.
 - The distiller reads closed sessions and writes durable facts into
   chitta memory. This work happens after the run.
 - The simple run reads the knowledge graph only when the recall fusion
@@ -163,8 +164,8 @@ goal run. See `goal-run-architecture.md`.
 |---|---|
 | Chat service, session, streaming, Timeline, SSE | In the code |
 | Tools (builtin + chitta) in chat | In the code |
-| Composed system prompt (Role/Soul/OS/Tools/Custom) | Planned, change `add-intent-analysis` |
-| `## Context` memory recall in chat | Planned, change `add-intent-analysis` |
+| Composed system prompt (the `quick_chat` kind) | In the code (27) |
+| `<context>` memory recall in chat | In the code (27) |
 
 ## Related documents
 

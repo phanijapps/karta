@@ -113,17 +113,22 @@ func LoadKind(dir, name string) (Kind, error) {
 // (the translator of a retired selection checks what it writes with it).
 func ParseKind(name string, raw []byte) (Kind, error) {
 	path := name + ".yaml"
-	var items []map[string]string
-	if err := yaml.Unmarshal(raw, &items); err != nil {
+	var doc yaml.Node
+	if err := yaml.Unmarshal(raw, &doc); err != nil {
 		return Kind{}, &KindError{Kind: name, Detail: path + ": " + err.Error()}
 	}
+	if doc.Kind != yaml.DocumentNode || len(doc.Content) != 1 || doc.Content[0].Kind != yaml.SequenceNode {
+		return Kind{}, &KindError{Kind: name, Detail: path + ": a kind is a YAML array of `key: value` entries"}
+	}
 	k := Kind{Name: name}
-	for i, item := range items {
-		if len(item) != 1 {
+	for i, item := range doc.Content[0].Content {
+		if item.Kind != yaml.MappingNode || len(item.Content) != 2 {
 			return Kind{}, &KindError{Kind: name, Detail: fmt.Sprintf("%s: entry %d must be exactly one `key: value`", path, i+1)}
 		}
-		for key, value := range item {
-			s, err := parseSection(name, key, strings.TrimSpace(value), path)
+		{
+			key, value := item.Content[0].Value, item.Content[1]
+			literal := value.Style == yaml.LiteralStyle || value.Style == yaml.FoldedStyle
+			s, err := parseSection(name, key, strings.TrimSpace(value.Value), path, literal)
 			if err != nil {
 				return Kind{}, err
 			}
@@ -144,7 +149,7 @@ func ParseKind(name string, raw []byte) (Kind, error) {
 	return k, nil
 }
 
-func parseSection(kind, key, value, path string) (Section, error) {
+func parseSection(kind, key, value, path string, literal bool) (Section, error) {
 	m := keyRe.FindStringSubmatch(key)
 	if m == nil {
 		return Section{}, &KindError{Kind: kind, Section: key, Detail: "a key is `[engine.]name[!]` (lowercase; `!` = required) in " + path}
@@ -165,11 +170,13 @@ func parseSection(kind, key, value, path string) (Section, error) {
 	case !strings.ContainsAny(value, " \n\t"):
 		// one word: a prompt file stem — never text (text is written after `|`)
 		if !fileStemRe.MatchString(value) {
-			return Section{}, &KindError{Kind: kind, Section: key, Detail: fmt.Sprintf("%q is not a prompt file stem (lowercase letters, digits, _ and -, one optional .md; an input is `$name`; text after `|`) (%s)", value, path)}
+			return Section{}, &KindError{Kind: kind, Section: key, Detail: fmt.Sprintf("%q is not a prompt file stem (lowercase letters, digits, _ and -, one optional .md; an input is `$name`; text goes after `|`) (%s)", value, path)}
 		}
 		s.File = strings.TrimSuffix(value, ".md")
+	case literal:
+		s.Text = value // inline text, written after `|`
 	default:
-		s.Text = value
+		return Section{}, &KindError{Kind: kind, Section: key, Detail: fmt.Sprintf("%q is neither a prompt file stem nor `$input`; text goes after `|` (%s)", value, path)}
 	}
 	return s, nil
 }
@@ -230,7 +237,6 @@ func (k Kind) Render(engine string, snap registry.Snapshot, inputs Inputs, opts 
 			}
 			continue
 		}
-		_ = s
 		out = append(out, "<"+s.Name+">\n"+body+"\n</"+s.Name+">")
 	}
 	if len(out) == 0 && !o.dynamicOnly {

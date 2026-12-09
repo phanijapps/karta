@@ -54,7 +54,7 @@ text, the plan instructions and the retrieval hint.
 |---|---|---|
 | `recall` | the chat service (chat) / the wrapper (research) | both kinds |
 | `task_analysis`, `ward_step`, `skills` | the wrapper | research |
-| `roster` | the eino kit (returns `domain.ToolRosterMarker`; the engine fills it at model time) | research, `eino.roster` |
+| `roster` | the eino kit (returns `domain.ToolRosterMarker`; the engine or the chat exchange fills it) | research and quick_chat, `eino.roster` |
 | `rubric` | the analyst (its candidate chain renders it) | intent_analysis |
 
 A listed `$input` with no supplier is a typed error (fail closed); the
@@ -87,11 +87,13 @@ non-editable by spec.
 Bootstrap seeds `kinds/{quick_chat,research,intent_analysis}.yaml` and
 `prompts/intent-plan.md` write-once under `.prompt-kinds-seeded`. Before
 writing, a non-default `system_prompt:` key is translated: role/soul/os/
-tools/custom become the entries of both kinds (research gets `custom`
-too; chat does not; an unknown `os` mode is an error), then the method
-and the dynamic entries; the generated kinds are parsed with the kind
-grammar before anything is written, so a selection that cannot translate
-fails bootstrap by name with no marker left. The key is then ignored; boot
+tools/custom become the entries of both kinds in the retired order
+(research gets `custom` too; chat does not; an unknown `os` mode is an
+error; `tools` is `eino.tools`), then the method and the dynamic
+entries; both translated kinds are parsed with the kind grammar before
+anything is written; the generated kinds are parsed with the kind
+so a selection that cannot translate fails bootstrap by name with no
+file written and no marker left. The key is then ignored; boot
 says so at every boot while it is non-default. `Default()` no longer
 writes the key; an absent key is the shipped selection.
 `Compose`, `Option`, `WithToolRoster` and `SystemPromptConfig`'s use are
@@ -104,17 +106,17 @@ removed (the struct stays only to read the key for the notice).
 - role!: role.md
 - soul: soul.md
 - os: os-linux.md            # written for the daemon's GOOS
-- method: method.md
+- eino.tools: tools.md       # typed-era delegation guidance: eino only
 - protocol: research-protocol.md
+- method: method.md          # last of the static sections, as before
 - context: $recall
 - task_analysis: $task_analysis
 - ward_step: $ward_step
 - skills: $skills
-- eino.tools: tools.md       # typed-era delegation guidance: eino only
 - eino.roster: $roster
 ```
 
-`quick_chat.yaml`: role!, soul, os, method, context. Under the hand build
+`quick_chat.yaml`: role!, soul, os, method, context, `eino.roster`. Under the hand build
 the research prompt is role, soul, os, method, protocol and the dynamic
 sections the wrapper fills — `tools.md` is gone from it, which is the
 agreed pruning. Deleting a line is the whole edit — except on eino's ADK

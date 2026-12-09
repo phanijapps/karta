@@ -17,7 +17,9 @@ engine layer generalizes.
 - Lean composition: the `quick_chat` prompt kind (`SetPromptComposer`,
   27) — ONE system message: the persona's sections as tags and the memory
   recall inside it as `<context>` (`sysprompt.RecallBody`; the type gates
-  the pipeline, never the knowledge) + the daemon-mounted EXTRA
+  the pipeline, never the knowledge) and, on eino, `<roster>` (the
+  exchange fills the marker with the chat plane's tools, 15) + the
+  daemon-mounted EXTRA
   tool plane per exchange (`SetExtraTools` — quick chat's ward + MCP
   tools) + the `## Active Ward` section when the sticky host carries a
   ward (`SetActiveWard`).

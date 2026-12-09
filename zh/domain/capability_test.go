@@ -152,3 +152,14 @@ func TestSharedProviderToolsGroupByDescription(t *testing.T) {
 		t.Errorf("a tool landed under the wrong group:\n%s", out)
 	}
 }
+
+// TestWithRosterRemovesAnEmptySection (27): a kind renders the roster
+// marker inside <roster>…</roster>; with nothing offered the whole
+// section goes, not just the marker.
+func TestWithRosterRemovesAnEmptySection(t *testing.T) {
+	prompt := "<role>\nKarta.\n</role>\n\n<roster>\n" + ToolRosterMarker + "\n</roster>\n\n<context>\nfact\n</context>"
+	got := WithRoster(prompt, nil, nil)
+	if strings.Contains(got, "roster") || got != "<role>\nKarta.\n</role>\n\n<context>\nfact\n</context>" {
+		t.Fatalf("an empty roster must leave no empty section: %q", got)
+	}
+}

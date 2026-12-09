@@ -95,9 +95,9 @@ Not composed here any more (15 — see the paragraph at the end of this file): t
 `researchpath.go` holds the add-chat-modes wiring: the ward binder
 (every engine ward enter updates the session row), the research path
 (research sessions run the wrapped engine pipeline in their own
-transcript, completing as units), and the lean-chat composition (the
-quick_chat kind — see **Prompt kinds (27)** at the end; persona
-without custom sections + alaya recall as ## Context). Quick chat is
+transcript, completing as units), and the lean-chat composition — the
+`quick_chat` kind (27; alaya recall inside it as `<context>`; see
+**Prompt kinds (27)** at the end). Quick chat is
 lean (no intent pipeline, no delegation) but carries the WARD plane —
 `chatplane.go` mounts `ward_use/ward_create/read/write/list/shell` +
 the live MCP tools on one sticky host for the default session, composes
@@ -152,10 +152,12 @@ relay. The planes derive from it: the engine's research inventory reads
 offered; the chat exchange reads the chat plane the same way (the ward
 tools bound to its sticky host, the guards applied as today). `boot.go`
 names no tool provider; the prompt seed file (`tools.md`) carries discipline
-only — the roster is rendered per exchange. A prompt composed with
-The `research` and `quick_chat` kinds' `eino.roster` section carries the
-marker a plane fills (27); a prompt without it (a child's agent body) is
-left alone — delegation is follow-up B.
+only — the roster is rendered per exchange. The `research` and
+`quick_chat` kinds' `eino.roster` section carries the marker a plane fills
+(27); a kind edited to drop the line, or the hand build, is left alone.
+Agent-named runs receive it inside the research kind's dynamic block
+(eino's ADK spine appends one for children regardless) — delegation is
+follow-up B.
 
 ## The engine switch (23): one wiring file per engine, chosen at build time
 

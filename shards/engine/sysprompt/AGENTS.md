@@ -12,9 +12,13 @@ Each entry is `key: value`, in array order:
 - the key names the tag: `[engine.]name[!]` — `eino.roster` only when the
   eino engine runs; `role!` must resolve or the exchange fails;
 - the value is a prompt file stem (`role.md` → `config/prompts/role.md`,
-  read through the registry snapshot), `$input` (a section the caller
-  fills at request time; empty → no section; `$` needs no YAML quotes),
-  or inline text after `|`.
+  read through the registry snapshot; a single word is always a stem —
+  anything else is a typed error), `$input` (a section the caller fills
+  at request time; empty → no section; `$` needs no YAML quotes), or
+  inline text written after `|` (a literal block — a plain multi-word
+  value is an error, never text).
+- a tag renders once per engine: two engines may share a name, a bare
+  key and a namespaced one may not; `!` on an input is a parse error.
 
 ## Responsibility
 
@@ -43,5 +47,6 @@ Each entry is `key: value`, in array order:
 
 ## Key entrypoints
 
-`LoadKinds`, `Kind.Render`, `NewRenderer`, `Validate`, `TaskAnalysis`,
+`LoadKinds`, `LoadKind`, `ParseKind` (the config translator's check too),
+`Kind.Render`, `DynamicOnly`, `NewRenderer`, `Validate`, `TaskAnalysis`,
 `Skills`, `Context`, `RecallBody`, `WardStep`.

@@ -70,6 +70,13 @@ func seedPromptKinds(ctx context.Context, paths Paths, sp SystemPromptConfig) er
 	if err != nil {
 		return fmt.Errorf("config: %s: system_prompt: %w", paths.ConfigFile, err)
 	}
+	// both translated kinds must parse before anything is written: a
+	// selection that cannot translate leaves no hybrid home behind
+	for name, body := range map[string][]byte{sysprompt.KindQuickChat: quick, sysprompt.KindResearch: research} {
+		if _, err := sysprompt.ParseKind(name, body); err != nil {
+			return fmt.Errorf("config: %s: system_prompt: %w", paths.ConfigFile, err)
+		}
+	}
 	kinds := sysprompt.KindsDir(prompts)
 	for file, body := range map[string][]byte{
 		filepath.Join(kinds, "quick_chat.yaml"):        quick,
@@ -77,14 +84,6 @@ func seedPromptKinds(ctx context.Context, paths Paths, sp SystemPromptConfig) er
 		filepath.Join(kinds, "intent_analysis.yaml"):   intentAnalysisKind(),
 		filepath.Join(prompts, PlanProtocolPromptName): []byte("# Plan protocol\n\n" + PlanProtocolBody + "\n"),
 	} {
-		// a translated selection must produce a kind the grammar accepts:
-		// checked before anything is written, so a failure never leaves
-		// the marker behind
-		if strings.HasSuffix(file, ".yaml") {
-			if _, err := sysprompt.ParseKind(strings.TrimSuffix(filepath.Base(file), ".yaml"), body); err != nil {
-				return fmt.Errorf("config: %s: system_prompt: %w", paths.ConfigFile, err)
-			}
-		}
 		if err := seedBytes(ctx, file, body); err != nil {
 			return err
 		}
@@ -93,9 +92,9 @@ func seedPromptKinds(ctx context.Context, paths Paths, sp SystemPromptConfig) er
 }
 
 // seededKinds builds the two kinds: the shipped arrays for a default (or
-// absent) selection; a non-default retired selection translated faithfully
-// (role, soul, os, custom in the old order, tools as eino-only, then the
-// method and the dynamic sections).
+// absent) selection; a non-default retired selection translated in the
+// retired order — role, soul, os, tools (eino-only), custom — then the
+// method and the dynamic sections.
 func seededKinds(sp SystemPromptConfig, goos string) (quick, research []byte, err error) {
 	if len(sp.Custom) == 0 && sp.Role == "" && sp.Soul == "" && sp.OS == "" && sp.Tools == "" {
 		sp = shippedSelection // a home that never set the key
@@ -116,7 +115,6 @@ func seededKinds(sp SystemPromptConfig, goos string) (quick, research []byte, er
 	if sp.Tools != "" {
 		r = append(r, "- eino.tools: "+file(sp.Tools, "tools"))
 	}
-	r = append(r, "- method: method.md")
 	for _, c := range sp.Custom {
 		key := stem(c)
 		if key == "research-protocol" {
@@ -124,6 +122,7 @@ func seededKinds(sp SystemPromptConfig, goos string) (quick, research []byte, er
 		}
 		r = append(r, "- "+key+": "+file(c, c))
 	}
+	r = append(r, "- method: method.md") // the working method, last of the static sections, as before
 	q = append(q, "- method: method.md", "- context: $recall", "- eino.roster: $roster")
 	r = append(r, "- context: $recall", "- task_analysis: $task_analysis", "- ward_step: $ward_step", "- skills: $skills", "- eino.roster: $roster")
 	quick = []byte("# Quick Chat's system prompt.\n" + kindsHeader + "\n" + strings.Join(q, "\n") + "\n")

@@ -340,6 +340,12 @@ func RosterNames(prompt string) []string {
 func WithRoster(prompt string, offered []Tool, caps []Capability) string {
 	roster := RenderRoster(offered, caps)
 	if roster == "" {
+		// nothing offered: the whole section goes (a kind renders the marker
+		// inside <roster>…</roster>, 27), then any bare marker
+		section := "<roster>\n" + ToolRosterMarker + "\n</roster>"
+		prompt = strings.Replace(prompt, "\n\n"+section, "", 1) // the section and its separator
+		prompt = strings.Replace(prompt, section+"\n\n", "", 1)
+		prompt = strings.ReplaceAll(prompt, section, "")
 		return strings.ReplaceAll(prompt, ToolRosterMarker, "")
 	}
 	return strings.Replace(prompt, ToolRosterMarker, roster, 1)

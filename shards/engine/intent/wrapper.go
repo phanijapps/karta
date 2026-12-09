@@ -21,7 +21,7 @@ type WardInfo struct {
 // WardIndex supplies the live ward listing (nil = no vault).
 type WardIndex func() []WardInfo
 
-// Recall supplies recalled memory and knowledge lines for ## Context
+// Recall supplies recalled memory and knowledge lines for <context>
 // (the daemon wires alaya; nil = no context section).
 type Recall func(ctx context.Context, goal string) (memory, knowledge []string)
 

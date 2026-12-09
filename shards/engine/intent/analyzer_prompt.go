@@ -70,12 +70,16 @@ func (a *Analyzer) render(data promptData) (string, error) {
 		"plan_protocol": func() (string, error) { return plan, nil },
 	}
 	if a.RenderPrompt != nil {
-		if out, err := a.RenderPrompt(inputs); err == nil {
+		out, err := a.RenderPrompt(inputs)
+		if err == nil {
 			return out, nil
 		}
 		// a broken kind degrades to the shipped shape — the analyst never
-		// blocks the run (the spec's degrade rule); the error is the
-		// exchange's to log, not the run's to carry
+		// blocks the run (the spec's degrade rule) — and says so through
+		// the hook the composition root wires to its log
+		if a.OnPromptDegraded != nil {
+			a.OnPromptDegraded(err)
+		}
 	}
 	return "<rubric>\n" + rubric + "\n</rubric>\n\n<plan_protocol>\n" + plan + "\n</plan_protocol>", nil
 }

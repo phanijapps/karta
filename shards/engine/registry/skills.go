@@ -13,7 +13,7 @@ type SkillSpec struct {
 	Name        string
 	Description string
 	// Body is the SKILL.md content after the frontmatter — what runtime
-	// provisioning inlines into ## Skills (intent middleware).
+	// provisioning inlines into the <skills> section (intent middleware).
 	Body string
 	Path string // the skill directory
 	// Origin is derived at load: `marketplace`/`import` when a valid

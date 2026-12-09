@@ -97,5 +97,18 @@ success, blind voice ratings, total input tokens and p95 latency.
 | 27.3 every input supplied, analysis or not | `promptInputs` without the empty base | `RunGoal: … input $task_analysis has no supplier` on a bypassed run (two tests that ranged a nil channel hung first — they now fail at once) |
 | 27.5 the plan protocol is a file | the snapshot read disabled | `system =` without the owner's text |
 | 27.6 write-once | an existing file replaced on publish | `without the marker an edited kind was overwritten` |
+| 27.2 Quick Chat advertises on eino (round 1, P1) | the seeded quick_chat without `eino.roster` | `quick_chat.yaml lacks "- eino.roster: $roster"` |
+| 27.2 a value that is not a stem is an error (round 1, P2-1) | the stem check disabled | `required file config/prompts/Role.md is missing` — a near-stem read as a file |
+| 27.2 `!` on an input (round 1, P2-3) | the parse-time rule removed | `input $recall has no supplier` instead of the parse error |
+| 27.3 an all-dynamic kind serves agent runs (round 1, P2-5) | the pre-check without `DynamicOnly` | `rendered nothing` on an agent run |
+| 27.5 a broken kind degrades (round 1, P2-7) | the fallback removed | `Analyze: kind intent_analysis: broken` |
+| 27.6 an untranslatable selection fails by name (round 1, P2-9) | the generated-kind parse skipped | `… must fail naming system_prompt: <nil>` |
+| 27.6 an absent key is the default (round 1, P2-10) | zero ≠ default | `an absent key is the default selection` |
+
+| 27.2 text only after `|` (round 2, P2-10) | a plain multi-word value accepted as text | `err = <nil>` where "text goes after" was owed |
+| 27.5 the degrade is reported (round 2, P2-2) | the hook not called | `the degrade must be reported, got []` |
+| 27.6 both kinds parsed before anything is written (round 2, P2-1) | the pre-write check removed | `… must fail naming system_prompt: <nil>` (files written) |
+| 27.6 the retired order (round 2, P2-4) | — | pinned: protocol precedes method, as before |
+| 27.4 an empty roster leaves no empty tag (round 2, P2-11) | the whole section kept | `"<roster>\n\n</roster>"` left in the prompt |
 
 Each restored byte-identical (`cmp`); the touched packages green after.

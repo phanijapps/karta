@@ -149,12 +149,16 @@ func TestAnalystKindPlanProtocol(t *testing.T) {
 			t.Fatalf("system =\n%s", got)
 		}
 	})
-	t.Run("a broken kind falls back to the two tags (the analyst degrades, never blocks)", func(t *testing.T) {
-		got := systemOf(t, &Analyzer{Snapshot: func() registry.Snapshot { return registry.Snapshot{} }, RenderPrompt: func(sysprompt.Inputs) (string, error) {
-			return "", errors.New("kind intent_analysis: broken")
-		}})
+	t.Run("a broken kind falls back to the two tags and says so", func(t *testing.T) {
+		var degraded []string
+		got := systemOf(t, &Analyzer{Snapshot: func() registry.Snapshot { return registry.Snapshot{} },
+			OnPromptDegraded: func(err error) { degraded = append(degraded, err.Error()) },
+			RenderPrompt:     func(sysprompt.Inputs) (string, error) { return "", errors.New("kind intent_analysis: broken") }})
 		if !strings.HasPrefix(got, "<rubric>") || !strings.Contains(got, "<plan_protocol>\n"+PlanProtocol+"\n</plan_protocol>") {
 			t.Fatalf("fallback = %s", got)
+		}
+		if len(degraded) != 1 || !strings.Contains(degraded[0], "intent_analysis: broken") {
+			t.Fatalf("the degrade must be reported, got %v", degraded)
 		}
 	})
 	t.Run("the kind decides the shape and order", func(t *testing.T) {

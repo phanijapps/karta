@@ -45,6 +45,10 @@ func TestPromptKindsSeed(t *testing.T) {
 	if strings.Index(string(research), "- protocol: research-protocol.md") > strings.Index(string(research), "- context: $recall") {
 		t.Fatalf("the static sections come before the dynamic ones:\n%s", research)
 	}
+	// the retired order: custom sections, then the method last of the statics
+	if strings.Index(string(research), "- protocol: research-protocol.md") > strings.Index(string(research), "- method: method.md") {
+		t.Fatalf("the method follows the custom sections, as before:\n%s", research)
+	}
 	quick, _ := os.ReadFile(filepath.Join(kinds, "quick_chat.yaml"))
 	// Quick Chat advertises the chat plane's tools on eino (15): the
 	// roster input is the marker the exchange fills; the hand build skips it
@@ -191,6 +195,11 @@ func TestRetiredSelectionIsTranslatedValidated(t *testing.T) {
 			}
 			if markerExists(paths.Home, promptKindsSeedMarker) {
 				t.Fatal("the marker must not drop on a failed translation")
+			}
+			// nothing is written on a failed translation: the next boot must
+			// not find a hybrid home (a translated chat kind, a shipped research)
+			if entries, err := os.ReadDir(sysprompt.KindsDir(paths.ConfigDir("prompts"))); err == nil && len(entries) != 0 {
+				t.Fatalf("files written before the failure: %v", entries)
 			}
 		})
 	}
