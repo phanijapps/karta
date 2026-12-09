@@ -67,6 +67,11 @@ type Config struct {
 // root, the one-time setup, then Run. A product's main is one line:
 // boot.Main(boot.Config{Name: "zbotd"}) — or with a vault and a UI.
 func Main(cfg Config) {
+	// The run bridge's client (20): a script's `karta` call is `exec
+	// "$KARTA_BIN" __karta "$@"` — answered here, before any flag parses.
+	if len(os.Args) > 1 && os.Args[1] == "__karta" {
+		os.Exit(kartaClient(os.Args[2:]))
+	}
 	homeFlag := flag.String("home", cfg.Home, "z-Bot home root (default ~/.zbot; ZBOT_HOME also honored)")
 	seedFlag := flag.String("seed-memory", "", "write a fixture seed (JSON: sessions with observations, entities, relationships) through the real distillation path into a FRESH home's alaya and exit — conformance fixtures only")
 	setupFlag := flag.Bool("setup", false, "run the one-time setup (the embedding runtime and model under the home) and exit — the daemon itself never downloads")

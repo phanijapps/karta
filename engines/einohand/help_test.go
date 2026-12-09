@@ -177,7 +177,7 @@ func TestHelpCarriesTheArguments(t *testing.T) {
 	})
 
 	t.Run("later, unoffered and unknown verbs answer typed", func(t *testing.T) {
-		if res := run(t, inv, "karta help skill"); res.code != CodeNotAvailable || !strings.Contains(res.output, "change 20") {
+		if res := run(t, inv, "karta help skill"); res.code != CodeNotAvailable || !strings.Contains(res.output, "not available in this build") {
 			t.Fatalf("later verb = %+v", res)
 		}
 		if res := run(t, inv, "karta help memory revise"); res.code != CodeNotOffered || !strings.Contains(res.output, "memory revise") || !strings.Contains(res.output, "karta help") {
@@ -262,9 +262,9 @@ func TestDiscoveryReplayOfTheQuizSession(t *testing.T) {
 		// then and now: a plain command needs a ward
 		{`ls -la "/home/videogamer/Downloads/ES UA2 Plate Tectonics Review.pptx"`, CodeWardRequired, nil},
 		// then and now
-		{"karta ward use homework", CodeNotAvailable, []string{"change 20"}},
+		{"karta ward use homework", CodeNotOffered, []string{"ward_use", "karta help"}}, // the verb exists now (20); this run offers no ward tools
 		// then and now
-		{"karta delegate scout -- echo delegate-test", CodeNotAvailable, []string{"change 22"}},
+		{"karta delegate scout -- echo delegate-test", CodeNotAvailable, []string{"not available in this build"}},
 		// then and now: recall works
 		{`karta memory recall "plate tectonics study guide"`, "", []string{"ok:memory_recall"}},
 		// then and now

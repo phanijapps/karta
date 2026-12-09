@@ -179,7 +179,17 @@ package lives in files that only that engine's build compiles:
   publishes it on the slot from the root scope (no piece: nothing to
   withdraw), and leaves the eino-only members nil; the routes that depend on
   them (evidence review, synthesis retry) answer the contract's
-  `unavailable`; a session's ward stays bound while its runs proceed
+  `unavailable`. **Session hosts (20, `wardhosts.go`):** one sticky ward
+  host per session over the product's ward provider, created lazily with
+  the run-directory policy (`~/.zbot/runs/<session>`); an enter binds the
+  session row and emits `ward_entered`/`ward_created` durable-first;
+  `ensureWard` re-enters the bound ward at run start; a run's capabilities
+  are the research plane's plus the host's tools (the shell and the ward
+  tools, never the chat-only `wards` index) through `ToolsForSession`. The
+  `__karta` client mode (`karta_client.go`, routed before the flags) is the
+  run bridge's transport: a script's `karta` call dials the engine's socket
+  and exits with the reply's code (`--json -` and `--json @file` resolved
+  there); a session's ward stays bound while its runs proceed
   unhosted (ward hosting arrives with change 20), ward deletion and
   eviction answer `unavailable`, the intent prompt carries no ward step,
   `engine_loop` and `skills.injection` are ignored, and an unresolvable

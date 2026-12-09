@@ -124,7 +124,7 @@ func seededKinds(sp SystemPromptConfig, goos string) (quick, research []byte, er
 	}
 	r = append(r, "- method: method.md") // the working method, last of the static sections, as before
 	q = append(q, "- method: method.md", "- context: $recall", "- eino.roster: $roster")
-	r = append(r, "- context: $recall", "- task_analysis: $task_analysis", "- ward_step: $ward_step", "- skills: $skills", "- eino.roster: $roster")
+	r = append(r, "- context: $recall", "- task_analysis: $task_analysis", "- eino.ward_step: $ward_step", "- einohand.ward_step: $karta_ward_step", "- skills: $skills", "- eino.roster: $roster")
 	quick = []byte("# Quick Chat's system prompt.\n" + kindsHeader + "\n" + strings.Join(q, "\n") + "\n")
 	research = []byte("# A root goal run's system prompt (agent-named runs get the $ sections alone).\n" + kindsHeader + "\n" + strings.Join(r, "\n") + "\n")
 	return quick, research, nil

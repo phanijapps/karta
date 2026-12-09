@@ -3,8 +3,10 @@ package einohand
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -35,6 +37,10 @@ type verbSpec struct {
 	// usage is the positional word a help text states ("QUERY"); empty =
 	// no arguments.
 	usage string
+	// mergeField lets a verb take one positional word AND --json: the word
+	// is merged into the object under this key (`ward write PATH --json
+	// {"content":…}` → {"path":PATH,"content":…}); "" = --json takes no words.
+	mergeField string
 }
 
 func positional(field, usage string) func([]string) (map[string]any, error) {
@@ -55,11 +61,72 @@ func noArgs(args []string) (map[string]any, error) {
 }
 
 var verbTable = map[string]verbSpec{
-	"memory recall":           {"memory_recall", positional("query", "QUERY"), "QUERY"},
-	"memory history":          {"memory_history", noArgs, ""},
-	"knowledge about":         {"knowledge_about", positional("target", "TARGET"), "TARGET"},
-	"knowledge find-entities": {"knowledge_find_entities", positional("prefix", "PREFIX"), "PREFIX"},
-	"knowledge schema":        {"knowledge_schema", noArgs, ""},
+	"memory recall":           {"memory_recall", positional("query", "QUERY"), "QUERY", ""},
+	"memory history":          {"memory_history", noArgs, "", ""},
+	"knowledge about":         {"knowledge_about", positional("target", "TARGET"), "TARGET", ""},
+	"knowledge find-entities": {"knowledge_find_entities", positional("prefix", "PREFIX"), "PREFIX", ""},
+	"knowledge schema":        {"knowledge_schema", noArgs, "", ""},
+	"ward list":               {"ward_list", noArgs, "", ""},
+	"ward use":                {"ward_use", positional("name", "NAME"), "NAME", ""},
+	"ward create":             {"ward_create", positional("name", "NAME"), "NAME", "name"},
+	"ward read":               {"ward_read", positional("path", "PATH"), "PATH", ""},
+	"ward write":              {"ward_write", positional("path", "PATH"), "PATH", "path"},
+}
+
+// ShellInner is the inner capability a plain command runs as (20): the
+// product's ward shell, dispatched like any verb — hooks under that name,
+// the row and the frame carrying it.
+const ShellInner = "shell"
+
+// dynamicVerbs resolve their inner capability from the words: `mcp call
+// SERVER TOOL` → the typed MCP tool mcp_<server>_<tool> when the run offers
+// it (the daemon's live executor, 20).
+var dynamicVerbs = map[string]func(cmd Command, inv []domain.Tool) (inner string, args json.RawMessage, err error){
+	"mcp call": func(cmd Command, inv []domain.Tool) (string, json.RawMessage, error) {
+		if len(cmd.Args) != 2 {
+			return "", nil, fmt.Errorf("%w: `karta mcp call SERVER TOOL` takes exactly the server and the tool", ErrInvalidInput)
+		}
+		inner := "mcp_" + cmd.Args[0] + "_" + cmd.Args[1]
+		if !offered(inv, inner) {
+			return "", nil, fmt.Errorf("%w: `%s` is not offered to this run; run `karta help` or `karta mcp tools %s`", errNotOffered, inner, cmd.Args[0])
+		}
+		payload := json.RawMessage(cmd.JSON)
+		if len(payload) == 0 {
+			payload = json.RawMessage("{}")
+		}
+		return inner, payload, nil
+	},
+}
+
+// errNotOffered marks a dynamic verb's not-offered refusal (its code).
+var errNotOffered = errors.New("not offered")
+
+func offered(inv []domain.Tool, inner string) bool {
+	for _, t := range inv {
+		if t.Def().Name == inner {
+			return true
+		}
+	}
+	return false
+}
+
+// mcpToolsText lists a server's tools the run may use: the tool name
+// without its prefix, and the description's first sentence — help's shape.
+func mcpToolsText(inv []domain.Tool, server string) string {
+	prefix := "mcp_" + server + "_"
+	var lines []string
+	for _, t := range inv {
+		name := t.Def().Name
+		if strings.HasPrefix(name, prefix) {
+			lines = append(lines, "karta mcp call "+server+" "+strings.TrimPrefix(name, prefix)+" — "+summary(t.Def().Description))
+		}
+	}
+	sort.Strings(lines)
+	head := []string{"Tools the " + server + " MCP server offers this run:"}
+	if len(lines) == 0 {
+		head = append(head, "  (none — the server is not configured, or not offered to this run)")
+	}
+	return strings.Join(append(head, lines...), "\n")
 }
 
 // jsonOnly verbs: a JSON object is required; the words are ignored.
@@ -106,6 +173,9 @@ type toolResult struct {
 	err     string
 	code    string
 	started time.Time
+	// eventID, when set, is the frame's id: the shell step's, so the calls
+	// a script made nest under it (20).
+	eventID string
 }
 
 // refusalResult is a typed refusal the model can read and the record can
@@ -132,10 +202,20 @@ func (e *Engine) dispatch(ctx context.Context, rc runScope, inv []domain.Tool, h
 	verb := printable(cmd.Verb, 120)
 	if spec, ok := verbTable[cmd.Verb]; ok {
 		if cmd.JSON != "" {
-			if len(cmd.Args) != 0 {
+			payload := json.RawMessage(cmd.JSON)
+			switch {
+			case len(cmd.Args) == 1 && spec.mergeField != "":
+				// one positional word joins the object (`ward write PATH --json {…}`)
+				var obj map[string]any
+				if json.Unmarshal(payload, &obj) != nil || obj == nil {
+					return refusalResult(ToolName, CodeInvalidInput, fmt.Sprintf("`karta %s --json {…}` takes one JSON object", verb))
+				}
+				obj[spec.mergeField] = cmd.Args[0]
+				payload = mustJSON(obj)
+			case len(cmd.Args) != 0:
 				return refusalResult(ToolName, CodeInvalidInput, fmt.Sprintf("`karta %s --json {…}` takes no positional words; received %d", verb, len(cmd.Args)))
 			}
-			return e.runInner(ctx, rc, inv, hooks, spec.inner, json.RawMessage(cmd.JSON), started)
+			return e.runInner(ctx, rc, inv, hooks, spec.inner, payload, started)
 		}
 		args, err := spec.mapArg(cmd.Args)
 		if err != nil {
@@ -149,8 +229,24 @@ func (e *Engine) dispatch(ctx context.Context, rc runScope, inv []domain.Tool, h
 		}
 		return e.runInner(ctx, rc, inv, hooks, inner, json.RawMessage(cmd.JSON), started)
 	}
-	if change, ok := laterVerbs[firstWord(verb)]; ok {
-		return refusalResult(ToolName, CodeNotAvailable, fmt.Sprintf("`karta %s` arrives in change %s", verb, change))
+	if resolve, ok := dynamicVerbs[cmd.Verb]; ok {
+		inner, payload, err := resolve(cmd, inv)
+		if err != nil {
+			if errors.Is(err, errNotOffered) {
+				return refusalResult(ToolName, CodeNotOffered, boundTo(strings.TrimPrefix(err.Error(), errNotOffered.Error()+": "), 512))
+			}
+			return refusalResult(ToolName, CodeInvalidInput, boundTo(err.Error(), 512))
+		}
+		return e.runInner(ctx, rc, inv, hooks, inner, payload, started)
+	}
+	if cmd.Verb == "mcp tools" {
+		if len(cmd.Args) != 1 {
+			return refusalResult(ToolName, CodeInvalidInput, "`karta mcp tools SERVER` takes exactly the server")
+		}
+		return toolResult{inner: ToolName, output: mcpToolsText(inv, printable(cmd.Args[0], 60)), started: started}
+	}
+	if _, ok := laterVerbs[firstWord(verb)]; ok {
+		return refusalResult(ToolName, CodeNotAvailable, fmt.Sprintf("`karta %s` is not available in this build; run `karta help`", verb))
 	}
 	if verbFamilies[cmd.Verb] {
 		return refusalResult(ToolName, CodeNotAvailable, fmt.Sprintf("`karta %s` needs a verb — run `karta help %s`", verb, verb))
@@ -172,6 +268,30 @@ func (e *Engine) runInner(ctx context.Context, rc runScope, inv []domain.Tool, h
 	if tool == nil {
 		return refusalResult(ToolName, CodeNotOffered, fmt.Sprintf("`%s` is not offered to this run; run `karta help`", inner))
 	}
+	if inner == ShellInner {
+		// the shell step: the run's bridge opens (lazily), its id becomes
+		// the step's frame id, and the call's context tells the shell tool
+		// which run and which socket (20)
+		b, err := e.bridgeFor(ctx, rc, inv, hooks)
+		if err != nil {
+			return toolResult{inner: inner, output: refusal(CodeToolFailed, "the karta bridge did not start: "+boundTo(err.Error(), 512)), err: CodeToolFailed, code: CodeToolFailed, started: started}
+		}
+		step := newEventID()
+		b.setStep(step)
+		defer b.setStep("")
+		sctx := domain.WithRunScope(ctx, domain.RunScope{SessionID: rc.sessionID, ExecutionID: rc.execID, Agent: rc.agent})
+		sctx = domain.WithRunBridge(sctx, domain.RunBridge{Socket: b.sock})
+		res := e.execInner(sctx, rc, inv, hooks, inner, tool, args, started)
+		res.eventID = step
+		return res
+	}
+	return e.execInner(ctx, rc, inv, hooks, inner, tool, args, started)
+}
+
+// execInner is the seam under an inner name: hooks before and after, the
+// typed result (every hook decision emitted; a runner error is a visible
+// warn and refuses the call).
+func (e *Engine) execInner(ctx context.Context, rc runScope, inv []domain.Tool, hooks domain.HookRunner, inner string, tool domain.Tool, args json.RawMessage, started time.Time) toolResult {
 	hookEvent := domain.HookEvent{Event: domain.HookPreToolUse, SessionID: rc.sessionID, ToolName: inner, ToolInput: toolInput(args)}
 	if hooks != nil {
 		d, err := hooks.Run(ctx, hookEvent)

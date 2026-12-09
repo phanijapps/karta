@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+
 	"zbot/zh/domain"
 
 	"zbot/agent-jk/wards"
@@ -40,6 +41,10 @@ type Host struct {
 	constitution string
 	// digest covers conf + constitution (concurrent-edit detection).
 	digest string
+	// runDir resolves a session's run directory (20): where the shell
+	// works when no ward is entered, and where the run's `karta` shim
+	// lives. nil = no ward, no shell (the first engine's rule).
+	runDir func(sessionID string) string
 	// onEnter fires (best-effort, outside the lock) after a successful
 	// enter: the engine adapter binds it to the session-row ward
 	// binding (the sidebar re-groups; the next run pre-loads).
@@ -65,6 +70,10 @@ func (h *Host) SetOnTransition(fn func(domain.WardTransition)) { h.onTransition 
 
 // NewHost builds an unhosted session host over a vault.
 func NewHost(vault *wards.Vault) *Host { return &Host{vault: vault} }
+
+// SetRunDir gives the host the product's run-directory policy (20): a
+// session without a ward works in that directory instead of being refused.
+func (h *Host) SetRunDir(fn func(sessionID string) string) { h.runDir = fn }
 
 // Active is the engine's name-only view of the hosted ward (the seam's
 // WardView); the rich read (dir, conf, constitution, digest) stays the

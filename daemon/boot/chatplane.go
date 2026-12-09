@@ -50,6 +50,11 @@ func wireChatToolPlane(chatSvc *chat.Service, wards domain.WardProvider, caps *d
 	var host domain.WardHost
 	if wards != nil {
 		host = wards.NewHost()
+		if kit.runDir != nil { // 20: the chat's shell works in the chat's run directory when no ward is entered
+			if rh, ok := host.(interface{ SetRunDir(func(string) string) }); ok {
+				rh.SetRunDir(kit.runDir)
+			}
+		}
 		chatSvc.SetWardEvictor(func(name string) {
 			if view := host.Active(); view != nil && view.Name == name {
 				host.Leave()

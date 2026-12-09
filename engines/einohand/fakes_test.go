@@ -195,6 +195,7 @@ type harness struct {
 	agent  *registry.AgentSpec
 	budget func(string, string) int
 	perRun *scriptQueue
+	runDir func(string) string // the run directory per session (20); nil = none
 }
 
 func newHarness(t *testing.T, script ...scriptStep) *harness {
@@ -216,7 +217,7 @@ func (h *harness) start() *Engine {
 	}
 	d := Deps{
 		Providers: fakeProviders{}, Store: h.st, Bus: busOr(h.bus), Tools: fakeProvider{tools: h.tools},
-		InputBudget: h.budget,
+		InputBudget: h.budget, RunDir: h.runDir,
 		NewModel: func(context.Context, providers.Provider, string, string) (model.ToolCallingChatModel, error) {
 			if h.perRun != nil {
 				// the contract fixture: one fresh scripted model per run, so

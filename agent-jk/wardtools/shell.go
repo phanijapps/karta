@@ -13,8 +13,11 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
+
+	"zbot/zh/domain"
 )
 
 // Shell execution bounds (recorded trust decision: unsandboxed,
@@ -64,6 +67,25 @@ func (t ShellTool) Def() Def {
 	}
 }
 
+// writeKartaShim publishes the run's `karta` shim under <dir>/.karta/bin
+// (create-if-absent) and returns that directory: one line, `exec
+// "$KARTA_BIN" __karta "$@"` — the product binary answers in its client
+// mode over the socket the environment names.
+func writeKartaShim(dir string) (string, error) {
+	bin := filepath.Join(dir, ".karta", "bin")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		return "", err
+	}
+	shim := filepath.Join(bin, "karta")
+	if _, err := os.Stat(shim); err == nil {
+		return bin, nil
+	}
+	if err := os.WriteFile(shim, []byte("#!/bin/sh\nexec \"$KARTA_BIN\" __karta \"$@\"\n"), 0o755); err != nil {
+		return "", err
+	}
+	return bin, nil
+}
+
 // limitWriter caps accumulated output and records truncation.
 type limitWriter struct {
 	buf       strings.Builder
@@ -101,7 +123,18 @@ func (t ShellTool) Exec(ctx context.Context, args string) Result {
 	}
 	view := t.Host.state()
 	if view == nil {
-		return Result{Err: fmt.Errorf("shell: no active ward — call ward_use(name=...) first")}
+		// no ward entered: the run's own directory (20) — the shell is the
+		// default path, a ward is a place; without a run (no scope on the
+		// context) or a policy, the first engine's rule holds
+		scope, inRun := domain.RunScopeFrom(ctx)
+		if !inRun || t.Host.runDir == nil {
+			return Result{Err: fmt.Errorf("shell: no active ward and no run directory — call ward_use(name=...) first")}
+		}
+		dir := t.Host.runDir(scope.SessionID)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return Result{Err: fmt.Errorf("shell: run directory: %w", err)}
+		}
+		view = &wardState{Name: "run directory", Dir: dir}
 	}
 	timeout := shellDefaultTimeout
 	if parsed.TimeoutSeconds != nil {
@@ -124,6 +157,20 @@ func (t ShellTool) Exec(ctx context.Context, args string) Result {
 	for _, k := range shellEnvAllow {
 		if v, ok := os.LookupEnv(k); ok {
 			env = append(env, k+"="+v)
+		}
+	}
+	// The run's `karta` bridge (20): a shim first on PATH that dials the
+	// engine's socket in this binary's `__karta` mode — a script can call
+	// Karta's own capabilities, and nothing is a CLI process.
+	if bridge, ok := domain.RunBridgeFrom(ctx); ok && bridge.Socket != "" {
+		if bin, err := writeKartaShim(view.Dir); err == nil {
+			self, err := os.Executable()
+			if err != nil {
+				return Result{Err: fmt.Errorf("shell: karta shim: this binary: %w", err)}
+			}
+			env = append(env, "PATH="+bin+":"+os.Getenv("PATH"), "KARTA_SOCKET="+bridge.Socket, "KARTA_BIN="+self)
+		} else {
+			return Result{Err: fmt.Errorf("shell: karta shim: %w", err)}
 		}
 	}
 	cmd.Env = env

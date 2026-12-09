@@ -31,6 +31,9 @@ the rebrand does not authorize an API or data migration.
    links), plus the configuration tree `~/.zbot/{agents,skills,hooks}/**`
    (skills and hooks are TOP-LEVEL user content, relocated from
    config/ — migrateLegacySkillsHooks moves classic installs once),
+   `~/.zbot/runs/<session>/` (per-session run directories: the shell's
+   working directory when no ward is entered, the `karta` bridge's socket
+   and shim — disposable, 20),
    `~/.zbot/config/{prompts,mcps,providers,schedules}/**` — the system
    prompts are **prompt kinds**: one YAML array per kind under
    `config/prompts/kinds/`, each entry rendered as a tag (27) — and the

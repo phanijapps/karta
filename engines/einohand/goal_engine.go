@@ -43,6 +43,14 @@ type Deps struct {
 	Bus       *eventbus.Bus
 	// Tools is the capability provider (nil = no capabilities: only help).
 	Tools domain.Provider
+	// ToolsForSession resolves a run's capabilities for its session (the
+	// product binds the session's ward host's tools per session, 20); nil
+	// or a nil result = Tools.
+	ToolsForSession func(sessionID string) domain.Provider
+	// RunDir is the run's directory for a session (the bridge's socket and
+	// the shim live there; the shell tool's scratch directory is the
+	// product's). nil = a temp directory.
+	RunDir func(sessionID string) string
 	// Snapshot reads the agent roster (nil = no agents).
 	Snapshot func() registry.Snapshot
 	// Hooks is the hook runner (nil = no hooks).
@@ -58,9 +66,10 @@ type Deps struct {
 
 // Engine implements zh/domain.AgentEngine.
 type Engine struct {
-	deps Deps
-	mu   sync.Mutex
-	runs map[string]*liveRun
+	deps    Deps
+	mu      sync.Mutex
+	bridges map[string]*bridge // by execution id: a run's `karta` bridge (20)
+	runs    map[string]*liveRun
 	// appendEvent and publish are the durable-first seams (rule 4): every
 	// frame is appended, then published, then streamed. Tests wrap them to
 	// observe the order; production wires the store and the bus.
@@ -261,10 +270,24 @@ func (e *Engine) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan do
 	in := driveInput{
 		scope: runScope{sessionID: r.sessionID, execID: execID, agent: r.agent, events: events, losses: run.losses},
 		req:   r, chat: bound, provider: prov,
-		tools: inventory(toolList(e.deps.Tools), r.allow, r.localOnly),
+		tools: inventory(toolList(e.toolsFor(r.sessionID)), r.allow, r.localOnly),
+	}
+	if e.deps.RunDir != nil {
+		in.scope.rundir = e.deps.RunDir(r.sessionID)
 	}
 	go e.drive(runCtx, in, run)
 	return events, nil
+}
+
+// toolsFor is the run's capability provider: the session's when the product
+// resolves one, else the static provider.
+func (e *Engine) toolsFor(sessionID string) domain.Provider {
+	if e.deps.ToolsForSession != nil {
+		if p := e.deps.ToolsForSession(sessionID); p != nil {
+			return p
+		}
+	}
+	return e.deps.Tools
 }
 
 // toolList is the capability provider's tools (nil provider = none).

@@ -53,7 +53,9 @@ func TestHandBuildMountsEinohand(t *testing.T) {
 	if kit.catalog == nil || kit.budget == nil || kit.activeWardName == nil {
 		t.Fatalf("the kit is incomplete: %+v", kit)
 	}
-	for name, fn := range map[string]bool{"recovery": kit.recovery != nil, "ensureWard": kit.ensureWard != nil, "bindWards": kit.bindWards != nil,
+	// 20: the hand build keeps session hosts, so ensureWard, bindWards and
+	// runDir are set; the eino-only machinery stays off
+	for name, fn := range map[string]bool{"recovery": kit.recovery != nil,
 		"setModelValidator": kit.setModelValidator != nil, "afterToolsMounted": kit.afterToolsMounted != nil, "dropWard": kit.dropWard != nil,
 		"evictWard": kit.evictWard != nil, "dropSourceIndex": kit.dropSourceIndex != nil} {
 		if fn {

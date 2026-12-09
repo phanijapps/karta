@@ -32,6 +32,8 @@ type runScope struct {
 	agent     string
 	events    chan domain.TimelineEvent
 	losses    *lossLog
+	// rundir is the run's directory (the bridge's socket lives there; 20).
+	rundir string
 }
 
 // lossLog is thread-safe: Steer's caller and the driver both write to it.
@@ -92,7 +94,10 @@ func (e *Engine) emitEvent(ctx context.Context, rc runScope, kind domain.Timelin
 	if evt == nil {
 		evt = &domain.TimelineEvent{Kind: kind}
 	}
-	evt.ID, evt.SessionID, evt.ExecutionID, evt.Agent, evt.Kind = newEventID(), rc.sessionID, rc.execID, rc.agent, kind
+	if evt.ID == "" {
+		evt.ID = newEventID() // a preset id (a shell step's) is kept: nested frames point at it
+	}
+	evt.SessionID, evt.ExecutionID, evt.Agent, evt.Kind = rc.sessionID, rc.execID, rc.agent, kind
 	if evt.Text == "" {
 		evt.Text = text
 	}
@@ -102,7 +107,7 @@ func (e *Engine) emitEvent(ctx context.Context, rc runScope, kind domain.Timelin
 	}
 	raw, _ := json.Marshal(payload)
 	if e.deps.Store != nil {
-		rc.losses.add("append "+string(kind), e.appendEvent(store.Event{ID: evt.ID, SessionID: rc.sessionID, ExecutionID: rc.execID, Kind: string(kind), Payload: string(raw)}))
+		rc.losses.add("append "+string(kind), e.appendEvent(store.Event{ID: evt.ID, SessionID: rc.sessionID, ExecutionID: rc.execID, ParentID: evt.ParentID, Kind: string(kind), Payload: string(raw)}))
 	}
 	rc.losses.add("publish "+string(kind), e.publish(context.WithoutCancel(ctx), *evt)) // ctx-ok: fire-and-forget after the durable append
 	if rc.events == nil {
@@ -120,12 +125,28 @@ func (e *Engine) emitEvent(ctx context.Context, rc runScope, kind domain.Timelin
 // arguments (design D5/D6). The text is the name, as the first engine's
 // frames read (the UI shows it as the tool).
 func (e *Engine) emitToolCall(ctx context.Context, rc runScope, res toolResult) {
+	evt := e.toolCallEvent(res)
+	e.emitEvent(ctx, rc, domain.EventToolCall, res.inner, evt, map[string]any{"text": res.inner, "agent": rc.agent, "tool": evt.ToolCall})
+}
+
+// toolCallEvent is the frame of one tool attempt: the inner name, the
+// bounded output, the refusal code or error as the frame's error, never
+// the raw arguments; a preset id (the shell step's) is kept.
+func (e *Engine) toolCallEvent(res toolResult) *domain.TimelineEvent {
 	tc := &domain.ToolCallPayload{Tool: res.inner, Output: res.output, DurationMS: time.Since(res.started).Milliseconds()}
 	if res.err != "" {
 		tc.Error = res.err
 	}
-	evt := &domain.TimelineEvent{Kind: domain.EventToolCall, ToolCall: tc}
-	e.emitEvent(ctx, rc, domain.EventToolCall, res.inner, evt, map[string]any{"text": res.inner, "agent": rc.agent, "tool": tc})
+	return &domain.TimelineEvent{Kind: domain.EventToolCall, ToolCall: tc, ID: res.eventID}
+}
+
+// emitScriptCall publishes one inner call made from a script: the frame
+// is nested under the shell step (its ParentID) and carries where the
+// script ran from and that it came through the bridge.
+func (e *Engine) emitScriptCall(ctx context.Context, rc runScope, res toolResult, stepID, cwd string) {
+	evt := e.toolCallEvent(res)
+	evt.ParentID = stepID
+	e.emitEvent(ctx, rc, domain.EventToolCall, res.inner, evt, map[string]any{"text": res.inner, "agent": rc.agent, "tool": evt.ToolCall, "script_cwd": cwd, "via": "script"})
 }
 
 // emitHookDecision publishes a hook's decision in the first engine's text

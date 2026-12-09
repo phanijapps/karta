@@ -91,12 +91,13 @@ func parseBashArgs(argsJSON string) (bashArgs, error) {
 	return a, nil
 }
 
-const toolDescription = "Run a bash command (bash -lc) in the active ward's directory; without an active ward a " +
-	"plain command is refused — enter one with `karta ward use NAME` first. Karta's own capabilities are " +
-	"commands whose FIRST word is `karta` (and only that first word: `ls | karta …`, `sudo karta`, `$(karta …)` " +
-	"are plain shell): run `karta help` to list what this run may use and `karta help VERB` (or `karta VERB " +
-	"--help`) for a verb's arguments — for example `karta memory recall \"the auth decision\"`, `karta skill show " +
-	"NAME`, `karta delegate scout -- map the flow`. Returns combined " +
+const toolDescription = "Run a bash command (bash -lc) in the working directory — the active ward's, or the run's own " +
+	"directory when no ward is entered (`karta ward list` / `karta ward use NAME` to work inside one). Output is " +
+	"bounded and the full text is kept: print what you need (wc -l, head -c 300, a summary), never a whole file. " +
+	"A command may be a script; inside it `karta …` reaches Karta's own capabilities (every call recorded; only " +
+	"what the script prints returns), and `karta help` lists them, `karta help VERB` (or `karta VERB --help`) a verb's arguments. " +
+	"`karta` is Karta's only when it is the FIRST word — `ls | karta …`, `sudo karta`, `$(karta …)` are plain shell. " +
+	"Returns combined " +
 	"stdout+stderr (or the command's result) and an exit status; the process group is killed after timeout_s " +
 	"seconds (default 120). Detached jobs are not supported: a command ends when its process group ends."
 

@@ -37,7 +37,7 @@ func TestPromptKindsSeed(t *testing.T) {
 	}
 	research, _ := os.ReadFile(filepath.Join(kinds, "research.yaml"))
 	osName, _ := osSectionFor("auto", "linux")
-	for _, want := range []string{"- role!: role.md\n", "- soul: soul.md\n", "- os: " + osName + ".md\n", "- method: method.md\n", "- protocol: research-protocol.md\n", "- context: $recall\n", "- task_analysis: $task_analysis\n", "- ward_step: $ward_step\n", "- skills: $skills\n", "- eino.tools: tools.md\n", "- eino.roster: $roster\n"} {
+	for _, want := range []string{"- role!: role.md\n", "- soul: soul.md\n", "- os: " + osName + ".md\n", "- method: method.md\n", "- protocol: research-protocol.md\n", "- context: $recall\n", "- task_analysis: $task_analysis\n", "- eino.ward_step: $ward_step\n", "- einohand.ward_step: $karta_ward_step\n", "- skills: $skills\n", "- eino.tools: tools.md\n", "- eino.roster: $roster\n"} {
 		if !strings.Contains(string(research), want) {
 			t.Fatalf("research.yaml lacks %q:\n%s", want, research)
 		}
@@ -46,7 +46,7 @@ func TestPromptKindsSeed(t *testing.T) {
 		t.Fatalf("the static sections come before the dynamic ones:\n%s", research)
 	}
 	// the shipped order, pinned whole
-	order := []string{"- role!: role.md\n", "- soul: soul.md\n", "- os: " + osName + ".md\n", "- eino.tools: tools.md\n", "- protocol: research-protocol.md\n", "- method: method.md\n", "- context: $recall\n", "- task_analysis: $task_analysis\n", "- ward_step: $ward_step\n", "- skills: $skills\n", "- eino.roster: $roster\n"}
+	order := []string{"- role!: role.md\n", "- soul: soul.md\n", "- os: " + osName + ".md\n", "- eino.tools: tools.md\n", "- protocol: research-protocol.md\n", "- method: method.md\n", "- context: $recall\n", "- task_analysis: $task_analysis\n", "- eino.ward_step: $ward_step\n", "- einohand.ward_step: $karta_ward_step\n", "- skills: $skills\n", "- eino.roster: $roster\n"}
 	last := -1
 	for _, line := range order {
 		i := strings.Index(string(research), line)

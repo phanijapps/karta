@@ -17,6 +17,7 @@ import (
 	"zbot/engine/einohand"
 	"zbot/shard/engine/hooks"
 	"zbot/shard/engine/modelrouting"
+	zbotstore "zbot/shard/engine/store"
 	"zbot/zh/domain"
 )
 
@@ -29,6 +30,16 @@ func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *eng
 	}
 	kit.catalog = restoreCatalog(in.db, in.provStore)
 	kit.budget = modelrouting.ModelInputBudget(in.provStore, kit.catalog)
+	// Session hosts (20): the shell is the default path — a plain command
+	// runs in the session's run directory, a ward is a place entered with
+	// `karta ward use`; each run's capabilities are the research plane's
+	// plus the session host's (the ward tools and the shell). The hosts
+	// bind the session on every enter, so the shared binder has nothing to add.
+	hosts := newWardHosts(in.wardProvider, in.db, in.bus, in.paths.Home)
+	kit.bindWards = func(*zbotstore.Store) {}
+	kit.ensureWard = hosts.ensure
+	kit.activeWardName = hosts.active
+	kit.runDir = hosts.runDir
 	// A budget the router cannot resolve must not become "no guard" (the
 	// router's own rule: never a silent clamp): einohand gets a ceiling no
 	// request fits, so the run fails before the model is called — said once.
@@ -45,9 +56,11 @@ func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *eng
 		// the research plane, read per run: builtins never (einohand's
 		// rule), memory and knowledge through it, the live MCP executor's
 		// tools once the tool plane has mounted
-		Tools:    in.caps.ProviderFor(domain.PlaneResearch),
-		Snapshot: in.reg.Snapshot,
-		Hooks:    &hooks.Runner{Snapshot: in.reg.Snapshot},
+		Tools:           in.caps.ProviderFor(domain.PlaneResearch),
+		ToolsForSession: hosts.toolsFor(in.caps),
+		RunDir:          hosts.runDir,
+		Snapshot:        in.reg.Snapshot,
+		Hooks:           &hooks.Runner{Snapshot: in.reg.Snapshot},
 		InputBudget: func(providerName, modelID string) int {
 			n, err := kit.budget(providerName, modelID)
 			if err != nil {
@@ -69,13 +82,14 @@ func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *eng
 		return []domain.Tool{einohand.NewCommandTool(einohand.CommandToolOptions{
 			Tools: staticProvider{typed}, Hooks: &hooks.Runner{Snapshot: in.reg.Snapshot},
 			Store: in.db, Bus: in.bus, SessionID: sessionID,
-			Description: "Karta's own capabilities are commands whose FIRST word is karta (and only that first word — " +
-				"ls | karta … or sudo karta is a plain command): run `karta help` to list what this chat may use, " +
-				"for example `karta memory recall \"the auth decision\"` or `karta memory remember --json {\"kind\":\"fact\",\"content\":\"…\"}`. " +
-				"Anything else is a shell command, which this chat cannot run yet (no active ward).",
+			Description: "Run a bash command (bash -lc) in this chat's working directory (its ward's, or the chat's run " +
+				"directory when no ward is entered — `karta ward list` / `karta ward use NAME`); output is bounded and the " +
+				"full text is kept: print what you need. Karta's own capabilities are commands whose FIRST word is karta: " +
+				"`karta help` lists what this chat may use and `karta help VERB` a verb's arguments — for example " +
+				"`karta memory recall \"the auth decision\"` or `karta memory remember --json {\"observations\":[{\"kind\":\"fact\",\"content\":\"…\"}]}`. " +
+				"(Inside a script, `karta` is not reachable from this chat yet.)",
 		})}
 	}
-	kit.activeWardName = func(string) string { return "" }
 	return nil
 }
 

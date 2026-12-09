@@ -1,0 +1,455 @@
+package einohand
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/cloudwego/eino/schema"
+
+	"zbot/shard/engine/store"
+	"zbot/zh/domain"
+)
+
+// scriptShell stands in for the product's ward shell in the engine's tests
+// (the engine may not import the product): it reads the run's identity and
+// bridge from the call's context, writes a `karta` shim first on PATH, and
+// runs the command with bash — the product's ShellTool does the same with
+// its scrubbed env and bounds (tested in agent-jk/wardtools).
+type scriptShell struct {
+	mu     sync.Mutex
+	cwds   []string
+	envs   []string
+	calls  int
+	prefix string // echoed before the command's output
+}
+
+func (s *scriptShell) Name() string { return ShellInner }
+
+func (s *scriptShell) Def() domain.Def {
+	return domain.Def{Name: ShellInner, Description: "run a bash command", ParamsJSON: `{"type":"object","properties":{"command":{"type":"string"},"timeout_seconds":{"type":"integer"}},"required":["command"]}`}
+}
+func (s *scriptShell) Exec(ctx context.Context, argsJSON string) domain.Result {
+	var args struct {
+		Command        string `json:"command"`
+		TimeoutSeconds *int   `json:"timeout_seconds"`
+	}
+	if err := json.Unmarshal([]byte(argsJSON), &args); err != nil || strings.TrimSpace(args.Command) == "" {
+		return domain.Result{Err: fmt.Errorf("shell: bad arguments")}
+	}
+	scope, _ := domain.RunScopeFrom(ctx)
+	bridge, ok := domain.RunBridgeFrom(ctx)
+	if !ok {
+		return domain.Result{Err: fmt.Errorf("shell: no karta bridge on the call")}
+	}
+	dir := filepath.Dir(bridge.Socket)
+	bin := filepath.Join(dir, "bin")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		return domain.Result{Err: err}
+	}
+	shim := filepath.Join(bin, "karta")
+	if _, err := os.Stat(shim); err != nil {
+		if err := os.WriteFile(shim, []byte(testShim), 0o755); err != nil {
+			return domain.Result{Err: err}
+		}
+	}
+	runCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(runCtx, "bash", "-lc", args.Command)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"), "KARTA_SOCKET="+bridge.Socket, "KARTA_SESSION="+scope.SessionID)
+	out, err := cmd.CombinedOutput()
+	status := 0
+	var ee *exec.ExitError
+	if errors.As(err, &ee) {
+		status = ee.ExitCode()
+	} else if err != nil {
+		return domain.Result{Err: err}
+	}
+	s.mu.Lock()
+	s.calls++
+	s.cwds = append(s.cwds, scope.SessionID)
+	s.envs = append(s.envs, "KARTA_SOCKET="+bridge.Socket)
+	s.mu.Unlock()
+	return domain.Result{Output: s.prefix + fmt.Sprintf("exit status %d\n", status) + string(out)}
+}
+
+// testShim is the stand-in for the product binary's `__karta` mode: dial the
+// run's socket, send the words (resolving `--json -` and `--json @file`
+// first), print the reply, exit with its code.
+const testShim = `#!/usr/bin/env python3
+import json, os, socket, sys
+args, i = [], 0
+while i < len(sys.argv) - 1:
+    a = sys.argv[i + 1]
+    if a == "--json" and i + 2 <= len(sys.argv) - 1:
+        v = sys.argv[i + 2]; i += 2
+        if v == "-":
+            v = sys.stdin.read()
+        elif v.startswith("@"):
+            v = open(v[1:]).read()
+        args += ["--json", v]; continue
+    args.append(a); i += 1
+try:
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); s.connect(os.environ["KARTA_SOCKET"])
+    s.sendall(json.dumps({"argv": args, "cwd": os.getcwd()}).encode())
+    r = json.loads(s.makefile().read())
+except OSError:
+    sys.stderr.write("[run_ended] the run has ended"); sys.exit(4)
+sys.stdout.write(r["stdout"]); sys.stderr.write(r["stderr"]); sys.exit(r["code"])
+`
+
+func shellRun(t *testing.T, sh *scriptShell, tools []domain.Tool, hooks *fakeHooks, script string) (*harness, string) {
+	t.Helper()
+	h := newHarness(t,
+		scriptStep{calls: []schema.ToolCall{{ID: "sh1", Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs(script)}}}},
+		scriptStep{text: "done"})
+	h.tools = append([]domain.Tool{sh}, tools...)
+	h.hooks = hooks
+	base := t.TempDir()
+	h.runDir = func(sessionID string) string { return filepath.Join(base, "runs", sessionID) }
+	ch, err := h.run(context.Background(), "do it")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out string
+	for ev := range ch {
+		if ev.Kind == domain.EventToolCall && ev.ToolCall != nil && ev.ToolCall.Tool == ShellInner {
+			out = ev.ToolCall.Output
+		}
+	}
+	return h, out
+}
+
+// TestPlainCommandRuns (20): a plain command is the `shell` capability's
+// call — it runs in the run's directory (no ward entered), the row and the
+// frame carry `shell`, and no ward_required refusal exists.
+func TestPlainCommandRuns(t *testing.T) {
+	sh := &scriptShell{}
+	h, out := shellRun(t, sh, nil, &fakeHooks{}, "pwd > where.txt; cat where.txt; echo made-it > note.txt; ls note.txt")
+	if !strings.Contains(out, "note.txt") || !strings.Contains(out, "exit status 0") {
+		t.Fatalf("the plain command did not run:\n%s", out)
+	}
+	rows, _ := h.st.Replay("s-"+t.Name(), 0, 50)
+	var toolRow *store.Message
+	for i := range rows {
+		if rows[i].Role == "tool" {
+			toolRow = &rows[i]
+		}
+	}
+	if toolRow == nil || toolRow.ToolName != ShellInner || strings.Contains(toolRow.Content, "ward_required") {
+		t.Fatalf("tool row = %+v", toolRow)
+	}
+	if len(sh.cwds) != 1 {
+		t.Fatalf("shell calls = %d", len(sh.cwds))
+	}
+	// the run's directory is the session's own
+	want := filepath.Join(filepath.Dir(h.runDir("x")), "s-"+t.Name())
+	if b, err := os.ReadFile(filepath.Join(want, "note.txt")); err != nil || strings.TrimSpace(string(b)) != "made-it" {
+		t.Fatalf("the command did not run in the run's directory %s: %v %q", want, err, b)
+	}
+}
+
+// TestPlainCommandWithoutTheCapability (20): a product without a shell
+// refuses a plain command as not_offered naming `shell` — never ward_required.
+func TestPlainCommandWithoutTheCapability(t *testing.T) {
+	h := newHarness(t,
+		scriptStep{calls: []schema.ToolCall{{ID: "p", Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs("ls -la")}}}},
+		scriptStep{text: "done"})
+	h.tools = []domain.Tool{&fakeTool{name: "memory_recall"}}
+	ch, _ := h.run(context.Background(), "try")
+	var out string
+	for ev := range ch {
+		if ev.Kind == domain.EventToolCall && ev.ToolCall != nil {
+			out = ev.ToolCall.Output
+		}
+	}
+	if !strings.HasPrefix(out, "["+CodeNotOffered+"]") || !strings.Contains(out, "`shell`") || strings.Contains(out, "ward_required") {
+		t.Fatalf("plain command without the capability = %q", out)
+	}
+}
+
+// TestKartaCallableFromScripts (20): through the real bridge — a script's
+// `karta` calls go through the one dispatch path under the run's scope:
+// the inner name, the hooks' block, the allowlist; the exit codes; only
+// what the script prints returns.
+func TestKartaCallableFromScripts(t *testing.T) {
+	recall := &fakeTool{name: "memory_recall", out: `{"items":[{"record":{"content":"the auth decision: signed tokens"}}]}`}
+	remember := &fakeTool{name: "memory_remember"}
+	history := &fakeTool{name: "memory_history"}
+	hooks := &fakeHooks{decisions: map[string]domain.HookDecision{"memory_remember": {Action: domain.HookBlock, Reason: "no writes from scripts"}}}
+	sh := &scriptShell{}
+	script := `
+set -e
+r="$(karta memory recall "auth decision")"
+printf 'picked: %s\n' "$(printf '%s' "$r" | python3 -c 'import json,sys; print(json.load(sys.stdin)["items"][0]["record"]["content"][:16])')"
+if karta memory remember --json '{"kind":"fact","content":"x"}' 2>/dev/null; then echo "remember ran"; else echo "remember refused ($?)"; fi
+karta memory history 2>&1 | head -c 60; echo " (exit ${PIPESTATUS[0]})"
+printf '%s' '{"kind":"fact","content":"from stdin"}' > payload.json
+karta memory remember --json @payload.json 2>/dev/null || echo "remember via file refused ($?)"
+`
+	h, out := shellRun(t, sh, []domain.Tool{recall, remember}, hooks, script) // history is NOT offered
+	for _, want := range []string{"picked: the auth decisio", "remember refused (3)", "[not_offered] `memory_history`", "(exit 3)", "remember via file refused (3)", "exit status 0"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("script output lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "signed tokens") && strings.Count(out, "signed tokens") != 0 {
+		t.Fatalf("the whole recall answer leaked to the model:\n%s", out)
+	}
+	if got := recall.calls(); len(got) != 1 || !strings.Contains(got[0], `"query":"auth decision"`) {
+		t.Fatalf("recall calls = %v", got)
+	}
+	if len(remember.calls()) != 0 || len(history.calls()) != 0 {
+		t.Fatalf("a blocked or unoffered call ran: %v %v", remember.calls(), history.calls())
+	}
+	var sawRecall, sawRememberBlock bool
+	for _, ev := range hooks.events() {
+		if ev.ToolName == "memory_recall" {
+			sawRecall = true
+		}
+		if ev.ToolName == "memory_remember" && ev.Event == domain.HookPreToolUse {
+			sawRememberBlock = true
+		}
+	}
+	if !sawRecall || !sawRememberBlock {
+		t.Fatalf("hooks did not see the inner names: %+v", hooks.events())
+	}
+	// the bridge is closed with the run
+	if _, err := os.Stat(filepath.Join(filepath.Dir(h.runDir("x")), "s-"+t.Name(), "karta.sock")); !os.IsNotExist(err) {
+		t.Fatalf("the run's socket survived the run: %v", err)
+	}
+}
+
+// TestScriptCallsAreRecordedNotReplayed (20): each inner call is a
+// `script:` row and a frame nested under the shell step; the model's next
+// request carries the script's output once and none of the inner rows.
+func TestScriptCallsAreRecordedNotReplayed(t *testing.T) {
+	recall := &fakeTool{name: "memory_recall", out: `{"items":[{"record":{"content":"SECRET-BODY-OF-THE-RECALL"}}]}`}
+	sh := &scriptShell{}
+	// a script (plain command) that calls karta and prints only five bytes
+	h, _ := shellRun(t, sh, []domain.Tool{recall}, &fakeHooks{}, `r="$(karta memory recall "x")"; printf '%s' "$r" | head -c 5; echo`)
+	rows, _ := h.st.Replay("s-"+t.Name(), 0, 50)
+	var scriptRows int
+	var stepID string
+	for _, r := range rows {
+		if r.Role == "tool" && r.ExecutionID != "" && strings.HasPrefix(r.ToolCallID, "script:") {
+			scriptRows++
+			if r.ToolName != "memory_recall" || !strings.Contains(r.Content, "SECRET-BODY") {
+				t.Fatalf("script row = %+v", r)
+			}
+		}
+	}
+	if scriptRows != 1 {
+		for _, r := range rows {
+			t.Logf("row %+v", r)
+		}
+		t.Fatalf("script rows = %d, want 1", scriptRows)
+	}
+	var nested int
+	frames := drainAll(t, h)
+	for _, ev := range frames { // the shell step's frame lands after the script's calls
+		if ev.Kind == domain.EventToolCall && ev.ToolCall != nil && ev.ToolCall.Tool == ShellInner {
+			stepID = ev.ID
+		}
+	}
+	for _, ev := range frames {
+		if ev.Kind == domain.EventToolCall && ev.ToolCall != nil && ev.ToolCall.Tool != ShellInner {
+			nested++
+			if ev.ParentID == "" || ev.ParentID != stepID {
+				t.Fatalf("inner frame not nested under the shell step: %+v (step %s)", ev, stepID)
+			}
+		}
+	}
+	if nested != 1 {
+		t.Fatalf("nested frames = %d", nested)
+	}
+	// the model's second request: the script's output, once, and no inner row
+	h.model.mu.Lock()
+	last := h.model.requests[len(h.model.requests)-1]
+	h.model.mu.Unlock()
+	var toolMsgs int
+	for _, m := range last {
+		if m.Role == schema.Tool {
+			toolMsgs++
+			if strings.Contains(m.Content, "SECRET-BODY") {
+				t.Fatalf("the inner row reached the model:\n%s", m.Content)
+			}
+		}
+	}
+	if toolMsgs != 1 {
+		t.Fatalf("tool messages in the model's request = %d, want the shell step's alone", toolMsgs)
+	}
+	// and a later compose over the session's history skips them too
+	msgs := compose("", rows, "", nil)
+	for _, m := range msgs {
+		if m.Role == schema.Tool && strings.Contains(m.Content, "SECRET-BODY") {
+			t.Fatal("compose replayed a script row")
+		}
+	}
+}
+
+func drainAll(t *testing.T, h *harness) []domain.TimelineEvent {
+	t.Helper()
+	// the harness's run already drained the channel for shellRun; the
+	// events are read back from the store instead
+	evs, err := h.st.Events("s-"+t.Name(), "", 200)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []domain.TimelineEvent
+	for _, e := range evs {
+		out = append(out, domain.TimelineEvent{ID: e.ID, ParentID: e.ParentID, Kind: domain.TimelineEventKind(e.Kind),
+			ToolCall: toolCallFromPayload(e.Payload)})
+	}
+	return out
+}
+
+func toolCallFromPayload(payload string) *domain.ToolCallPayload {
+	var p struct {
+		Tool *domain.ToolCallPayload `json:"tool"`
+	}
+	_ = json.Unmarshal([]byte(payload), &p)
+	return p.Tool
+}
+
+// TestWardVerbs (20): the ward verbs resolve to the ward tools with the
+// positional word as the argument; `ward write PATH --json {…}` merges.
+func TestWardVerbs(t *testing.T) {
+	list, use, create, read, write := &fakeTool{name: "ward_list"}, &fakeTool{name: "ward_use"}, &fakeTool{name: "ward_create"}, &fakeTool{name: "ward_read"}, &fakeTool{name: "ward_write"}
+	h := newHarness(t,
+		scriptStep{calls: []schema.ToolCall{
+			{ID: "w1", Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs(`karta ward list`)}},
+			{ID: "w2", Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs(`karta ward use homework`)}},
+			{ID: "w3", Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs(`karta ward create fresh --json {"archetype":"research"}`)}},
+			{ID: "w4", Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs(`karta ward read notes/a.md`)}},
+			{ID: "w5", Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs(`karta ward write notes/a.md --json '{"content":"x"}'`)}},
+		}},
+		scriptStep{text: "done"})
+	h.tools = []domain.Tool{list, use, create, read, write}
+	ch, _ := h.run(context.Background(), "wards")
+	var refused []string
+	for ev := range ch {
+		if ev.Kind == domain.EventToolCall && ev.ToolCall != nil && strings.HasPrefix(ev.ToolCall.Output, "[") {
+			refused = append(refused, ev.ToolCall.Output)
+		}
+	}
+	if len(refused) != 0 {
+		t.Fatalf("refusals: %v", refused)
+	}
+	for tool, want := range map[string][]string{
+		list.calls()[0]: {}, use.calls()[0]: {`"name":"homework"`}, create.calls()[0]: {`"name":"fresh"`, `"archetype":"research"`},
+		read.calls()[0]: {`"path":"notes/a.md"`}, write.calls()[0]: {`"path":"notes/a.md"`, `"content":"x"`},
+	} {
+		for _, w := range want {
+			if !strings.Contains(tool, w) {
+				t.Fatalf("args %q lack %q", tool, w)
+			}
+		}
+	}
+	// help lists them
+	h2 := newHarness(t, scriptStep{calls: []schema.ToolCall{{ID: "h", Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs("karta help")}}}}, scriptStep{text: "done"})
+	h2.tools = []domain.Tool{list, use}
+	ch2, _ := h2.run(context.Background(), "help")
+	var help string
+	for ev := range ch2 {
+		if ev.Kind == domain.EventToolCall && ev.ToolCall != nil && strings.HasPrefix(ev.ToolCall.Output, "Karta capabilities") {
+			help = ev.ToolCall.Output
+		}
+	}
+	if !strings.Contains(help, "karta ward list") || !strings.Contains(help, "karta ward use NAME") || strings.Contains(help, "arrives in change") {
+		t.Fatalf("help = %s", help)
+	}
+}
+
+// TestMCPVerbs (20): `mcp call SERVER TOOL` resolves to the typed MCP tool
+// when the run offers it; `mcp tools SERVER` lists them; an unoffered server
+// is not_offered; the arity is enforced.
+func TestMCPVerbs(t *testing.T) {
+	search := &fakeTool{name: "mcp_brave-mcp_brave_web_search", out: `{"web":{"results":[]}}`}
+	h := newHarness(t,
+		scriptStep{calls: []schema.ToolCall{
+			{ID: "m1", Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs(`karta mcp call brave-mcp brave_web_search --json '{"query":"ecb"}'`)}},
+			{ID: "m2", Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs(`karta mcp tools brave-mcp`)}},
+			{ID: "m3", Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs(`karta mcp call files read_file --json '{"path":"x"}'`)}},
+			{ID: "m4", Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs(`karta mcp call brave-mcp`)}},
+		}},
+		scriptStep{text: "done"})
+	h.tools = []domain.Tool{search}
+	ch, _ := h.run(context.Background(), "mcp")
+	var outs []string
+	for ev := range ch {
+		if ev.Kind == domain.EventToolCall && ev.ToolCall != nil {
+			outs = append(outs, ev.ToolCall.Tool+" "+ev.ToolCall.Output)
+		}
+	}
+	if got := search.calls(); len(got) != 1 || !strings.Contains(got[0], `"query":"ecb"`) {
+		t.Fatalf("mcp calls = %v", got)
+	}
+	if len(outs) != 4 || !strings.Contains(outs[1], "karta mcp call brave-mcp brave_web_search — fake") ||
+		!strings.HasPrefix(outs[2], "bash ["+CodeNotOffered+"]") || !strings.Contains(outs[2], "mcp tools files") ||
+		!strings.HasPrefix(outs[3], "bash ["+CodeInvalidInput+"]") {
+		t.Fatalf("outs = %q", outs)
+	}
+	// help lists the server when its tools are offered
+	h2 := newHarness(t, scriptStep{calls: []schema.ToolCall{{ID: "h", Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs("karta help")}}}}, scriptStep{text: "done"})
+	h2.tools = []domain.Tool{search}
+	ch2, _ := h2.run(context.Background(), "help")
+	for ev := range ch2 {
+		if ev.Kind == domain.EventToolCall && ev.ToolCall != nil && strings.HasPrefix(ev.ToolCall.Output, "Karta capabilities") && !strings.Contains(ev.ToolCall.Output, "karta mcp call brave-mcp TOOL") {
+			t.Fatalf("help lacks the mcp verbs:\n%s", ev.ToolCall.Output)
+		}
+	}
+}
+
+// TestRefusalsNameThePresent (20): a verb this build does not offer says so
+// and points at help — no change number reaches the model.
+func TestRefusalsNameThePresent(t *testing.T) {
+	h := newHarness(t,
+		scriptStep{calls: []schema.ToolCall{
+			{ID: "r1", Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs(`karta delegate scout -- x`)}},
+			{ID: "r2", Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs(`karta skill show x`)}},
+			{ID: "r3", Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs(`karta nosuch`)}},
+			{ID: "r4", Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs(`karta help skill`)}},
+		}},
+		scriptStep{text: "done"})
+	ch, _ := h.run(context.Background(), "refuse")
+	var outs []string
+	for ev := range ch {
+		if ev.Kind == domain.EventToolCall && ev.ToolCall != nil {
+			outs = append(outs, ev.ToolCall.Output)
+		}
+	}
+	for i, want := range []string{"not available in this build", "not available in this build", "not a Karta command", "not available in this build"} {
+		if !strings.Contains(outs[i], want) || !strings.Contains(outs[i], "karta help") || strings.Contains(outs[i], "change ") {
+			t.Fatalf("refusal %d = %q, want %q + karta help, no change number", i, outs[i], want)
+		}
+	}
+}
+
+// TestBashDescriptionLeadsWithTheShell (20): the description is about
+// running commands; discovery is a side door; no refusal is advertised.
+func TestBashDescriptionLeadsWithTheShell(t *testing.T) {
+	head := toolDescription[:60]
+	if !strings.HasPrefix(toolDescription, "Run a bash command (bash -lc) in the working directory") {
+		t.Fatalf("description leads with %q", head)
+	}
+	for _, want := range []string{"print what you need", "inside it `karta …` reaches Karta's own capabilities", "`karta help` lists them", "`karta help VERB`", "--help", "`karta ward use NAME`"} {
+		if !strings.Contains(toolDescription, want) {
+			t.Fatalf("description lacks %q:\n%s", want, toolDescription)
+		}
+	}
+	for _, no := range []string{"ward_required", "is refused", "arrives in change"} {
+		if strings.Contains(toolDescription, no) {
+			t.Fatalf("description advertises a refusal: %q", no)
+		}
+	}
+}

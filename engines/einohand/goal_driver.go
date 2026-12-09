@@ -60,6 +60,9 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 		for _, en := range leftover {
 			e.steeringOutcome(termCtx, quiet, en, "undelivered")
 		}
+		// the run's `karta` bridge closes before the terminal frame: a
+		// script still holding a `karta` call gets exit 4, nothing runs late
+		e.closeBridge(rc.execID)
 		if n := rc.losses.count(); n > 0 {
 			status, terminal = "failed", ""
 			errText = fmt.Sprintf("%d durable write(s) failed; first: %s", n, rc.losses.first())
@@ -230,7 +233,10 @@ func (e *Engine) resolveBash(ctx context.Context, rc runScope, inv []domain.Tool
 		return refusalResult(ToolName, CodeInvalidInput, boundTo(err.Error(), 512))
 	}
 	if !Mediated(args.Command) {
-		return refusalResult(ToolName, CodeWardRequired, "a plain shell command needs an active ward — `karta ward use NAME` (arrives in change 20); nothing ran")
+		// a plain command is the `shell` capability's call (20): the product's
+		// ward shell, in the run's working directory — no ward required
+		payload, _ := json.Marshal(map[string]any{"command": args.Command, "timeout_seconds": args.TimeoutS})
+		return e.runInner(ctx, rc, inv, hooks, ShellInner, payload, started)
 	}
 	cmd, err := Parse(args.Command)
 	if err != nil {

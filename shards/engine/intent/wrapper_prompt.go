@@ -33,6 +33,8 @@ func (w *Wrapper) promptInputs(ctx context.Context, goal string, a domain.Intent
 			// the step is omitted — commanding an unoffered tool only
 			// earns the model a not-offered refusal (reviewer P2-11).
 			inputs["ward_step"] = func() (string, error) { return sysprompt.WardStep(analysis.WardRecommendation), nil }
+			// the hand build's kind names its own verb (`einohand.ward_step`)
+			inputs["karta_ward_step"] = func() (string, error) { return sysprompt.KartaWardStep(analysis.WardRecommendation), nil }
 		}
 		var skills string
 		if w.ProgressiveSkills {
@@ -49,7 +51,7 @@ func (w *Wrapper) promptInputs(ctx context.Context, goal string, a domain.Intent
 // files are checked, no dynamic section renders.
 func (w *Wrapper) emptyInputs() sysprompt.Inputs {
 	empty := func() (string, error) { return "", nil }
-	return sysprompt.Inputs{"recall": empty, "task_analysis": empty, "ward_step": empty, "skills": empty}
+	return sysprompt.Inputs{"recall": empty, "task_analysis": empty, "ward_step": empty, "karta_ward_step": empty, "skills": empty}
 }
 
 // skillBodies loads the validated recommended skills' bodies from the

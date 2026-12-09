@@ -38,7 +38,7 @@ func TestCommandToolDispatchesUnderInnerName(t *testing.T) {
 	}
 	// refusals the model reads as text, never an error, still named
 	for _, tc := range []struct{ cmd, code string }{
-		{`karta memory history`, CodeNotOffered}, {`ls -la`, CodeWardRequired}, {`karta; date`, CodeInvalidInput},
+		{`karta memory history`, CodeNotOffered}, {`ls -la`, CodeNotOffered}, {`karta; date`, CodeInvalidInput},
 		{`karta skill show x`, CodeNotAvailable},
 	} {
 		r := tool.Exec(context.Background(), toolArgs(tc.cmd))

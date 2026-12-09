@@ -26,8 +26,28 @@ product built with `task build:agent-jk-hand` carries it and no eino.
   filter gate it, the durable tool row and the `tool_call` event carry it,
   while the assistant row's tool call keeps the wire name `bash`. Refusals
   are typed codes the model can read: `invalid_input`, `not_available`
-  (the capability arrives in a later change), `not_offered`, `denied`,
-  `ward_required`.
+  (not a command, or one this build does not offer — never a change
+  number), `not_offered`, `denied`. (`ward_required` is retired: 20 made
+  the shell the default path.)
+- **The shell is the default** (`goal_driver.go` `resolveBash`, 20): a
+  command whose first token is not `karta` is the `shell` capability's
+  call — dispatched like any verb under that inner name, in the run's
+  working directory (the active ward's, else the session's run directory
+  under `~/.zbot/runs/`). A product without `shell` refuses `not_offered`.
+- **`karta` from scripts** (`bridge.go`, 20): on the first `shell` call the
+  engine opens `<rundir>/karta.sock` (a short temp home when the path
+  would be too long) and puts it on the call's context
+  (`zh/domain.RunBridge`); the product's shell tool writes a `karta` shim
+  first on `PATH` that dials it in the binary's `__karta` mode. Every call
+  takes the ONE dispatch path under the run's scope, is recorded as a
+  `script:<n>` row and a frame nested under the shell step (its
+  `ParentID`), and never replays to the model (`compose` skips those
+  rows). Exit codes: 0 result, 1 the tool failed, 3 a refusal, 4 the run
+  ended (the bridge closes before the terminal frame).
+- **Ward and MCP verbs** (20): `karta ward list/use/create/read/write` →
+  the ward tools (`ward write PATH --json {…}` merges the path into the
+  object); `karta mcp call SERVER TOOL --json {…}` → the typed
+  `mcp_<server>_<tool>` when offered, `karta mcp tools SERVER` lists them.
 - **Discovery carries the arguments** (`help.go`): `karta help` lists every
   verb the run may use with a one-line summary; `karta help VERB` and
   `karta VERB --help` answer with the capability's description, its schema
@@ -99,5 +119,7 @@ one `domain.Tool` any plane can mount: `bash`, FreeHand's schema; `Exec`
 runs the engine's own parse → dispatch path against the plane's
 capability provider — hooks match the inner name — and sets
 `Result.ExecutedAs` so the mounting plane records what ran. A plain
-shell command is refused `ward_required` (the ward shell is 20). The
-einohand build's chat exchange mounts it (Quick Chat offers one tool).
+command runs as `shell` in the plane's working directory (the run scope
+rides the call's context; a chat exchange has no bridge, so `karta` is not
+reachable from a script there — its description says so). The einohand
+build's chat exchange mounts it (Quick Chat offers one tool).

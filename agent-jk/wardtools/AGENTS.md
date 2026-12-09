@@ -56,8 +56,16 @@ layout template + digest.
 `CreateTool`, `Packet`.
 
 - `Host.Leave` clears the active ward (leave-ward): `Active()` is nil
-  and the file/shell tools refuse until re-entered. The binding
+  and the file tools refuse until re-entered. The binding
   observer is the daemon's to update (it wires Leave on the endpoint).
+- **The shell without a ward (20):** `SetRunDir` gives the host the
+  product's run-directory policy; `ShellTool` then works in
+  `<rundir>/<session>` when no ward is entered (no policy, or no run on
+  the context — the first engine's rule: refuse). With a run bridge on
+  the context (`zh/domain.RunBridge`) it writes a `karta` shim under
+  `<dir>/.karta/bin` first on `PATH` (`exec "$KARTA_BIN" __karta "$@"`)
+  and sets `KARTA_SOCKET`/`KARTA_BIN`: a script can call Karta's own
+  capabilities, and nothing is a CLI process.
 
 ## Containment + digest (add-ward-hosting close-out)
 

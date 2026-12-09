@@ -1,0 +1,130 @@
+//go:build einohand
+
+package boot
+
+import (
+	"io"
+	"log"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"zbot/shard/engine/config"
+	"zbot/shard/engine/providers"
+	"zbot/shard/engine/registry"
+	"zbot/shard/engine/store"
+	"zbot/shard/engine/wardtest"
+	"zbot/zh/domain"
+	"zbot/zh/eventbus"
+)
+
+func handWardWorld(t *testing.T) (*wardHosts, *store.Store, *domain.CapabilityRegistry, string) {
+	t.Helper()
+	ctx := t.Context()
+	home := t.TempDir()
+	if err := mkdirAll(home); err != nil {
+		t.Fatal(err)
+	}
+	mounted, err := mountAll(ctx, registry.Dirs{}, log.New(io.Discard, "", 0))
+	if err != nil {
+		t.Fatalf("mountAll: %v", err)
+	}
+	t.Cleanup(func() { _ = mounted.Shutdown(ctx) })
+	db, err := store.Open(filepath.Join(home, "db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	paths := config.NewPaths(home)
+	if err := mkdirAll(paths.ProvidersDir); err != nil {
+		t.Fatal(err)
+	}
+	ps, err := providers.NewStore(paths, config.Config{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(ps.Close)
+	if err := mkdirAll(filepath.Join(home, "wards")); err != nil {
+		t.Fatal(err)
+	}
+	wards, err := wardtest.New(filepath.Join(home, "wards"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bus := eventbus.New()
+	t.Cleanup(bus.Close)
+	return newWardHosts(wards, db, bus, home), db, mounted.caps, home
+}
+
+// TestHandBuildOffersShellAndWardTools (20): a research run's capabilities
+// on the hand build are the research plane's plus the session host's — the
+// shell and the ward tools, never the chat-only index.
+func TestHandBuildOffersShellAndWardTools(t *testing.T) {
+	hosts, _, caps, home := handWardWorld(t)
+	var names []string
+	for _, tl := range hosts.toolsFor(caps)("s1").Tools() {
+		names = append(names, tl.Def().Name)
+	}
+	joined := strings.Join(names, " ")
+	for _, want := range []string{"shell", "ward_use", "ward_create", "ward_list", "read", "write"} {
+		if !strings.Contains(" "+joined+" ", " "+want+" ") {
+			t.Fatalf("the run's capabilities lack %q: %v (the test host names its file tools read/write)", want, names)
+		}
+	}
+	if strings.Contains(" "+joined+" ", " wards ") {
+		t.Fatalf("the chat-only index rode the research run: %v", names)
+	}
+	if got := hosts.runDir("s1"); got != filepath.Join(home, "runs", "s1") {
+		t.Fatalf("run dir = %q", got)
+	}
+}
+
+// TestHandWardUseBindsTheSession (20): an enter through the session host
+// — what `karta ward use` dispatches to — binds the session row and emits
+// the ward event; a new process re-enters the bound ward from the row.
+func TestHandWardUseBindsTheSession(t *testing.T) {
+	ctx := t.Context()
+	hosts, db, _, _ := handWardWorld(t)
+	const sid = "s-bind"
+	if _, err := db.EnsureSession(sid, "research"); err != nil {
+		t.Fatal(err)
+	}
+	// `karta ward create homework` then `karta ward use homework`: the
+	// session host's tools, which is what the verbs dispatch to
+	h := hosts.host(sid)
+	if res := h.Tools().Create.Exec(ctx, `{"name":"homework","archetype":"generic"}`); res.Err != nil {
+		t.Fatalf("ward_create: %v", res.Err)
+	}
+	h.Leave()
+	if res := h.Tools().Use.Exec(ctx, `{"name":"homework"}`); res.Err != nil {
+		t.Fatalf("ward_use: %v", res.Err)
+	}
+	sess, err := db.Session(sid)
+	if err != nil || sess == nil || sess.Ward != "homework" {
+		t.Fatalf("the session is not bound to the ward: %+v %v", sess, err)
+	}
+	evs, _ := db.Events(sid, "", 20)
+	var entered bool
+	for _, e := range evs {
+		if e.Kind == string(domain.EventWardEntered) {
+			entered = true
+		}
+	}
+	if !entered {
+		t.Fatalf("no ward_entered event: %+v", evs)
+	}
+	if hosts.active(sid) != "homework" {
+		t.Fatalf("active = %q", hosts.active(sid))
+	}
+	// a restart: a fresh manager re-enters from the binding
+	hosts2 := newWardHosts(hosts.provider, db, hosts.bus, hosts.home)
+	if hosts2.active(sid) != "" {
+		t.Fatal("a fresh host starts unhosted")
+	}
+	if err := hosts2.ensure(ctx, sid, sess.Ward); err != nil {
+		t.Fatal(err)
+	}
+	if hosts2.active(sid) != "homework" {
+		t.Fatalf("after the restart active = %q", hosts2.active(sid))
+	}
+}

@@ -51,6 +51,10 @@ func (c *commandTool) Def() domain.Def {
 func (c *commandTool) Exec(ctx context.Context, argsJSON string) domain.Result {
 	inv := inventory(toolList(c.opts.Tools), nil, false)
 	rc := runScope{sessionID: c.opts.SessionID, agent: "root", events: nil, losses: &lossLog{}}
+	// the shell needs the session (its run directory when no ward is
+	// entered); a chat exchange has no bridge, so `karta` is not reachable
+	// from a script here — the description says so
+	ctx = domain.WithRunScope(ctx, domain.RunScope{SessionID: c.opts.SessionID, Agent: "root"})
 	res := c.e.resolveBash(ctx, rc, inv, c.opts.Hooks, argsJSON)
 	// a plane has no run to fail on a lost durable write (the engine's
 	// rule): the loss is said, never silent

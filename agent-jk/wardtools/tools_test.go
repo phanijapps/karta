@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"zbot/agent-jk/wards"
+	"zbot/zh/domain"
 )
 
 // newTestHost bootstraps a temp vault with the seeded templates.
@@ -644,4 +645,45 @@ func TestShellToolTimeoutReturnsEvenWithPipeHoldingDescendant(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("shell tool did not return within 10s of a 1s timeout — the hang regressed")
 	}
+}
+
+// TestShellWithoutAWardRunsInTheRunDirectory (20): the shell is the default
+// path — with the run-directory policy and a run on the context, a plain
+// command works in the session's run directory; the run bridge's `karta`
+// shim lands first on PATH; without either, the first engine's refusal.
+func TestShellWithoutAWardRunsInTheRunDirectory(t *testing.T) {
+	t.Parallel()
+	host, _ := newTestHost(t)
+	base := t.TempDir()
+	host.SetRunDir(func(sessionID string) string { return filepath.Join(base, "runs", sessionID) })
+	sh := ShellTool{Host: host}
+	ctx := context.Background()
+
+	t.Run("no run on the context: the first engine's refusal", func(t *testing.T) {
+		if res := sh.Exec(ctx, `{"command":"pwd"}`); res.Err == nil || !strings.Contains(res.Err.Error(), "ward_use") {
+			t.Fatalf("want the refusal naming ward_use, got %v", res.Err)
+		}
+	})
+	runCtx := domain.WithRunScope(ctx, domain.RunScope{SessionID: "s-20", ExecutionID: "exec-root-s-20"})
+	t.Run("a plain command runs in the run directory", func(t *testing.T) {
+		res := sh.Exec(runCtx, `{"command":"pwd; echo hi > note.txt"}`)
+		if res.Err != nil || !strings.Contains(res.Output, filepath.Join(base, "runs", "s-20")) || !strings.Contains(res.Output, "run directory") {
+			t.Fatalf("res = %+v", res)
+		}
+		if _, err := os.Stat(filepath.Join(base, "runs", "s-20", "note.txt")); err != nil {
+			t.Fatalf("the command did not run in the run directory: %v", err)
+		}
+	})
+	t.Run("the run bridge puts the karta shim first on PATH", func(t *testing.T) {
+		sock := filepath.Join(base, "runs", "s-20", "karta.sock")
+		bctx := domain.WithRunBridge(runCtx, domain.RunBridge{Socket: sock})
+		res := sh.Exec(bctx, `{"command":"command -v karta; echo $KARTA_SOCKET; head -c 40 $(command -v karta)"}`)
+		if res.Err != nil {
+			t.Fatalf("exec: %v", res.Err)
+		}
+		shim := filepath.Join(base, "runs", "s-20", ".karta", "bin", "karta")
+		if !strings.Contains(res.Output, shim) || !strings.Contains(res.Output, sock) || !strings.Contains(res.Output, "__karta") {
+			t.Fatalf("the shim is not on PATH or the socket is not named:\n%s", res.Output)
+		}
+	})
 }

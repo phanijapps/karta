@@ -99,6 +99,11 @@ type engineKit struct {
 	// engineName is the mounted engine's name (the kind's `engine.`
 	// sections include themselves only for it).
 	engineName string
+
+	// runDir is the build's run-directory policy per session (20): the
+	// chat plane's sticky host gets it so a chat's shell works without a
+	// ward; nil = none (the first engine's rule: a ward first).
+	runDir func(sessionID string) string
 }
 
 // restoreCatalog builds the model catalog from the store and the provider

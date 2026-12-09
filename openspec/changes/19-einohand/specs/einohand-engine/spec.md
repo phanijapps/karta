@@ -89,9 +89,10 @@ whitespace, unquoted and unescaped — is the literal word `karta` as a
 Karta command: parsed once into a verb and its arguments, never passed to a
 shell. Once classified, a command that does not parse SHALL return a typed
 `invalid_input` result and execute nothing. A command of any other shape
-SHALL NOT be mediated; in this change it SHALL return a typed
-`ward_required` result naming the follow-up (`karta ward use NAME`, which
-arrives with change 20), and no process SHALL start.
+SHALL NOT be mediated; in this change it returned a typed `ward_required`
+result naming the follow-up (`karta ward use NAME`) and no process started
+— **replaced by 20 (`20-shell-by-default`)**: a plain command now runs as
+the `shell` capability in the run's working directory.
 
 #### Scenario: Mediated
 
@@ -108,8 +109,8 @@ arrives with change 20), and no process SHALL start.
 
 - **WHEN** the model sends `ls | karta help`, `sudo karta help` or
   `$(karta help)`
-- **THEN** the command is not mediated and returns the typed
-  `ward_required` refusal
+- **THEN** the command is not mediated (and, since 20, runs as `shell`
+  instead of the retired `ward_required` refusal)
 
 ### Requirement: A verb executes under its inner name with policy parity
 

@@ -53,6 +53,9 @@ func compose(system string, history []store.Message, goal string, live []*schema
 		out = append(out, schema.SystemMessage(system))
 	}
 	for _, r := range history {
+		if r.Role == "tool" && strings.HasPrefix(r.ToolCallID, "script:") {
+			continue // a call a script made: the person's record, never the model's message (20)
+		}
 		if m := rowToMessage(r); m != nil {
 			out = append(out, m)
 		}

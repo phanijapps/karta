@@ -79,6 +79,98 @@ func scenarioResearchOneSchema(ctx context.Context, d *Driver) error {
 	return nil
 }
 
+// scenarioResearchShellByDefault (20): a research run on the hand build
+// whose scripted model runs a PLAIN command and then a ward verb. The
+// plain command executes as the `shell` capability (no ward_required
+// refusal); `karta ward list` executes as `ward_list`. On the eino build
+// the same run completes (no bash offered there).
+func scenarioResearchShellByDefault(ctx context.Context, d *Driver) error {
+	defer func() { _ = os.Remove(filepath.Join(d.daemon.home, "config", "providers", "fake.yaml")) }()
+	step := 0
+	var mu sync.Mutex
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasSuffix(r.URL.Path, "/chat/completions") {
+			http.Error(w, "not a chat completion", http.StatusNotFound)
+			return
+		}
+		var req struct {
+			Tools []struct {
+				Function struct{ Name string } `json:"function"`
+			} `json:"tools"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		hasBash := false
+		for _, t := range req.Tools {
+			if t.Function.Name == "bash" {
+				hasBash = true
+			}
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		if !hasBash {
+			// eino's run, or the intent analysis (no tools): finish plainly / fail the analysis
+			if len(req.Tools) == 0 {
+				http.Error(w, "analysis unavailable in this scenario", http.StatusInternalServerError)
+				return
+			}
+			writeCompletion(w, "done", nil, "stop")
+			return
+		}
+		step++
+		switch step {
+		case 1:
+			writeCompletion(w, "", []map[string]any{{"id": "call_ls", "type": "function", "function": map[string]any{"name": "bash",
+				"arguments": mustJSON(map[string]string{"command": "echo shell-by-default > marker.txt && cat marker.txt", "description": "A plain command, no ward"})}}}, "tool_calls")
+		case 2:
+			writeCompletion(w, "", []map[string]any{{"id": "call_wards", "type": "function", "function": map[string]any{"name": "bash",
+				"arguments": mustJSON(map[string]string{"command": "karta ward list", "description": "List the wards"})}}}, "tool_calls")
+		default:
+			writeCompletion(w, "done: the shell is the default", nil, "stop")
+		}
+	}))
+	defer srv.Close()
+	if err := os.MkdirAll(filepath.Join(d.daemon.home, "config", "providers"), 0o755); err != nil {
+		return err
+	}
+	yaml := "name: fake\ntype: openai-compatible\nbase_url: " + srv.URL + "/v1\napi_key: \"\"\n"
+	if err := os.WriteFile(filepath.Join(d.daemon.home, "config", "providers", "fake.yaml"), []byte(yaml), 0o644); err != nil {
+		return err
+	}
+	if err := waitForProvider(ctx, d, "fake", srv.URL); err != nil {
+		return err
+	}
+	title := "shell by default"
+	created, err := d.Client.CreateSessionWithResponse(ctx, c.CreateSessionJSONRequestBody{Title: &title})
+	if err != nil || created.JSON201 == nil {
+		return fmt.Errorf("create session: %v %v", err, created.HTTPResponse)
+	}
+	r, err := d.Client.SendChatMessageWithResponse(ctx, c.SendChatMessageJSONRequestBody{Model: "fake/m", Text: "show me the shell works", SessionId: &created.JSON201.Id})
+	if err != nil || r.JSON200 == nil {
+		return fmt.Errorf("send: %v (json200=%v)", err, r.JSON200 != nil)
+	}
+	var shellRow, wardRow int
+	for _, m := range r.JSON200.Messages {
+		if m.Role == "tool" && m.ToolName != nil {
+			if *m.ToolName == "shell" {
+				shellRow++
+				if strings.Contains(m.Content, "ward_required") || !strings.Contains(m.Content, "shell-by-default") {
+					return fmt.Errorf("the plain command did not run: %q", m.Content)
+				}
+			}
+			if *m.ToolName == "ward_list" {
+				wardRow++
+			}
+		}
+	}
+	if Target() == "product-hand" && (shellRow != 1 || wardRow != 1) {
+		return fmt.Errorf("the hand build's run: shell rows %d, ward_list rows %d, want 1 and 1", shellRow, wardRow)
+	}
+	return nil
+}
+
 func writeCompletion(w http.ResponseWriter, content string, calls []map[string]any, finish string) {
 	msg := map[string]any{"role": "assistant", "content": content}
 	if len(calls) > 0 {

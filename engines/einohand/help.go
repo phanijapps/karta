@@ -57,8 +57,33 @@ func verbLines(inv []domain.Tool, family string) []string {
 			lines = append(lines, "karta "+verb+" --json {…} — "+summary(t.Def().Description))
 		}
 	}
+	// the MCP verbs are listed when any of a server's tools is offered
+	if servers := mcpServers(inv); len(servers) > 0 && inFamily("mcp", family) {
+		for _, s := range servers {
+			lines = append(lines, "karta mcp call "+s+" TOOL --json {…} — call a tool of the "+s+" MCP server (`karta mcp tools "+s+"` lists them)")
+		}
+	}
 	sort.Strings(lines)
 	return lines
+}
+
+// mcpServers names the MCP servers whose tools the inventory offers, sorted.
+func mcpServers(inv []domain.Tool) []string {
+	seen := map[string]bool{}
+	for _, t := range inv {
+		name := t.Def().Name
+		if rest, ok := strings.CutPrefix(name, "mcp_"); ok {
+			if i := strings.IndexByte(rest, '_'); i > 0 {
+				seen[rest[:i]] = true
+			}
+		}
+	}
+	out := make([]string, 0, len(seen))
+	for s := range seen {
+		out = append(out, s)
+	}
+	sort.Strings(out)
+	return out
 }
 
 func inFamily(verb, family string) bool {
@@ -94,8 +119,8 @@ func helpForVerb(inv []domain.Tool, verb string) toolResult {
 	shown := verb
 	// a later verb says so before a family lists it: every `skill` verb
 	// arrives with its change
-	if change, ok := laterVerbs[firstWord(shown)]; ok {
-		return refusalResult(ToolName, CodeNotAvailable, fmt.Sprintf("`karta %s` arrives in change %s", shown, change))
+	if _, ok := laterVerbs[firstWord(shown)]; ok {
+		return refusalResult(ToolName, CodeNotAvailable, fmt.Sprintf("`karta %s` is not available in this build; run `karta help`", shown))
 	}
 	if verbFamilies[verb] {
 		lines := verbLines(inv, verb)

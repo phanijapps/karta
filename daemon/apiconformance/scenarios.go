@@ -63,6 +63,7 @@ var Scenarios = []Scenario{
 	{ID: "sessions.cursor", Run: scenarioSessionsCursor},
 	// a build-configuration scenario (23): no client half in the manifest, like wards.unwired
 	{ID: "research.one-schema-run", Run: scenarioResearchOneSchema, DaemonOnly: true},
+	{ID: "research.shell-by-default", Run: scenarioResearchShellByDefault, DaemonOnly: true},
 	{ID: "chat.one-schema-run", Run: scenarioChatOneSchema, DaemonOnly: true},
 }
 
