@@ -83,6 +83,7 @@ tool** (`--help` was an argument) — the new test refuses it.
 |---|---|---|
 | 26.2 a verb's help is its schema | `verbHelp` without the schema line | `karta help memory remember: help lacks "\"observations\": {"` |
 | 26.2 asking is never a parse error | the lone `--help` not recognised | replay step 8: `code "invalid_input", want ""` |
+| 26.2 help about help | `karta help --help` as a verb lookup | `karta help --help = {…[not_available] `karta help` is not a Karta command…}` (during development) |
 | 26.2 a later verb before a family | the family branch first | `later verb = {… karta skill commands this run may use:}` (during development) |
 | 26.3 a refusal says where the arguments are | `takes --json {…}` without the pointer | `no --json = {…[invalid_input] … takes --json {…} err:invalid_input…}` |
 | 26.3 the array refusal teaches | `not a JSON object` without the pointer | replay step 9: `output lacks "karta help memory remember"` |

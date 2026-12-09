@@ -118,6 +118,14 @@ func TestHelpCarriesTheArguments(t *testing.T) {
 		}
 	})
 
+	t.Run("help about help is help", func(t *testing.T) {
+		for _, command := range []string{"karta help --help", "karta --help"} {
+			if res := run(t, inv, command); res.code != "" || !strings.HasPrefix(res.output, "Karta capabilities") {
+				t.Fatalf("%s = %+v", command, res)
+			}
+		}
+	})
+
 	t.Run("a positional verb's help states its word", func(t *testing.T) {
 		res := run(t, inv, "karta help memory recall")
 		if res.code != "" || !strings.Contains(res.output, "QUERY") || !strings.Contains(res.output, `{"query": QUERY}`) ||
@@ -144,6 +152,9 @@ func TestHelpCarriesTheArguments(t *testing.T) {
 		}
 		if res := run(t, inv, "karta help nosuch"); res.code != CodeNotAvailable || !strings.Contains(res.output, "not a Karta command") {
 			t.Fatalf("unknown verb = %+v", res)
+		}
+		if res := run(t, inv, "karta memory"); res.code != CodeNotAvailable || !strings.Contains(res.output, "`karta help memory`") {
+			t.Fatalf("a family alone = %+v", res)
 		}
 	})
 
