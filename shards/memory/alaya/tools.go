@@ -449,4 +449,4 @@ func coerceObservations(raw json.RawMessage) ([]domain.Observation, error) {
 
 // errUnrecognizedObservations is the typed guidance when the batch
 // shape cannot be repaired.
-var errUnrecognizedObservations = domain.NewAlayaError(domain.ErrInvalidInput, "observations: unrecognized shape — pass an ARRAY of {kind, content} objects")
+var errUnrecognizedObservations = domain.NewAlayaError(domain.ErrInvalidInput, `observations: unrecognized shape — pass {"observations":[{"kind":"fact","content":"…"}]} — an array of {kind, content} objects under observations`)

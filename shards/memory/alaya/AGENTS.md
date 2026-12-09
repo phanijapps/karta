@@ -17,6 +17,11 @@ alaya never reads or writes it).
   `knowledge_find_entities`, `knowledge_about`, `knowledge_schema`) through one
   `Dispatch(ctx, tool, args, hostctx)` — transport-neutral (identical
   schemas in-process and over MCP later).
+- A rejected write names the accepted shape (26): an unknown top-level
+  field error lists the payload's fields (`DecodeAlayaWrite`), and a
+  missing or mis-shaped `observations` names the key and the array of
+  `{kind, content}` objects under it — never "pass an ARRAY" alone, which
+  the layer above refuses.
 - Evidence-aware writes: contribution-identity idempotency, converging
   confidence `c' = c + (1−c)·α`, `ignored_superseded` (corrections are
   never resurrected), revisions inherit kind, agents never delete.
