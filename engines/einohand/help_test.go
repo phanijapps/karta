@@ -127,6 +127,10 @@ func TestHelpCarriesTheArguments(t *testing.T) {
 			if a < 0 || b < 0 || json.Unmarshal([]byte(strings.Join(lines[a:b], "\n")), &schema) != nil || schema["properties"] == nil {
 				t.Fatalf("%s: the schema block is not one JSON object:\n%s", command, res.output)
 			}
+			// the description is said once, above the schema — not repeated inside it
+			if _, repeated := schema["description"]; repeated || strings.Count(res.output, "Remember a bounded batch") != 1 {
+				t.Fatalf("%s: the description is repeated:\n%s", command, res.output)
+			}
 			for _, want := range []string{"karta memory remember --json {…}", "Remember a bounded batch of observations",
 				`"observations": {`, `"kind": {"enum":["fact","preference","correction","observation","procedure"],"type":"string"}`, `"content": {"description":"the distilled statement","type":"string"}`,
 				`"required": ["kind","content"]`,
