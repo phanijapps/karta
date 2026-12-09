@@ -24,62 +24,13 @@ import (
 // its failure is a valid run state, so the engine runs either way.
 func scenarioResearchOneSchema(ctx context.Context, d *Driver) error {
 	defer func() { _ = os.Remove(filepath.Join(d.daemon.home, "config", "providers", "fake.yaml")) }()
-	var mu sync.Mutex
-	var bashRequests int
-	var toolCounts []int
-	help := map[string]any{"command": "karta help", "description": "List the verbs this run may use"}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !strings.HasSuffix(r.URL.Path, "/chat/completions") {
-			http.Error(w, "not a chat completion", http.StatusNotFound)
-			return
-		}
-		var req struct {
-			Tools []struct {
-				Function struct {
-					Name string `json:"name"`
-				} `json:"function"`
-			} `json:"tools"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			http.Error(w, "bad request", http.StatusBadRequest)
-			return
-		}
-		hasBash := false
-		for _, t := range req.Tools {
-			if t.Function.Name == "bash" {
-				hasBash = true
-			}
-		}
-		mu.Lock()
-		defer mu.Unlock()
-		switch {
-		case hasBash:
-			toolCounts = append(toolCounts, len(req.Tools))
-			bashRequests++
-			if bashRequests == 1 {
-				writeCompletion(w, "", []map[string]any{{"id": "call_help", "type": "function", "function": map[string]any{"name": "bash", "arguments": mustJSON(help)}}}, "tool_calls")
-				return
-			}
-			writeCompletion(w, "done: listed what I can use", nil, "stop")
-		case len(req.Tools) > 0:
-			// the eino build's run: typed tools, no bash — finish plainly
-			writeCompletion(w, "done", nil, "stop")
-		default:
-			// the intent analysis (no tools): fail it; the run proceeds
-			http.Error(w, "analysis unavailable in this scenario", http.StatusInternalServerError)
-		}
-	}))
+	srv, seen := startOneSchemaModel()
 	defer srv.Close()
-
 	// a provider the product can reach: the fake model over loopback
-	if err := os.MkdirAll(filepath.Join(d.daemon.home, "config", "providers"), 0o755); err != nil {
+	if err := oneSchemaProvider(d, srv.URL); err != nil {
 		return err
 	}
-	yaml := "name: fake\ntype: openai-compatible\nbase_url: " + srv.URL + "/v1\napi_key: \"\"\n"
-	if err := os.WriteFile(filepath.Join(d.daemon.home, "config", "providers", "fake.yaml"), []byte(yaml), 0o644); err != nil {
-		return err
-	}
-	if err := waitForProvider(ctx, d, "fake"); err != nil {
+	if err := waitForProvider(ctx, d, "fake", srv.URL); err != nil {
 		return err
 	}
 
@@ -102,9 +53,7 @@ func scenarioResearchOneSchema(ctx context.Context, d *Driver) error {
 		}
 		return fmt.Errorf("status %s", status(r.HTTPResponse))
 	}
-	mu.Lock()
-	counts, bashCalls := append([]int(nil), toolCounts...), bashRequests
-	mu.Unlock()
+	counts, bashCalls := seen.snapshot()
 	var toolRows int
 	for _, m := range r.JSON200.Messages {
 		if m.Role == "tool" && m.ToolName != nil && *m.ToolName == "bash" {
@@ -143,20 +92,23 @@ func writeCompletion(w http.ResponseWriter, content string, calls []map[string]a
 	})
 }
 
-// waitForProvider waits for the provider file to be loaded and listed.
-func waitForProvider(ctx context.Context, d *Driver, provider string) error {
+// waitForProvider waits for the provider to be listed AT the given base
+// URL: a listing of the same name from an earlier scenario (a dead fake
+// model's port) is stale, not loaded.
+func waitForProvider(ctx context.Context, d *Driver, provider, baseURL string) error {
 	deadline := time.Now().Add(15 * time.Second)
 	for time.Now().Before(deadline) {
 		r, err := d.Raw.ListProviders(ctx)
 		if err == nil && r.StatusCode == http.StatusOK {
 			var body struct {
 				Providers []struct {
-					Name string `json:"name"`
+					Name    string `json:"name"`
+					BaseURL string `json:"base_url"`
 				} `json:"providers"`
 			}
 			if json.NewDecoder(r.Body).Decode(&body) == nil {
 				for _, p := range body.Providers {
-					if p.Name == provider {
+					if p.Name == provider && strings.HasPrefix(baseURL+"/", p.BaseURL) || (p.Name == provider && p.BaseURL == baseURL+"/v1") {
 						return nil
 					}
 				}
@@ -169,10 +121,136 @@ func waitForProvider(ctx context.Context, d *Driver, provider string) error {
 		case <-time.After(200 * time.Millisecond):
 		}
 	}
-	return fmt.Errorf("provider %q was not listed within 15s", provider)
+	return fmt.Errorf("provider %q at %q was not listed within 15s", provider, baseURL)
 }
 
 func mustJSON(v any) string {
 	b, _ := json.Marshal(v)
 	return string(b)
+}
+
+// oneSchemaModel answers a request carrying a bash tool with a karta help
+// call once, then a final answer; a request with typed tools (the eino
+// build) with a plain answer; a request with no tools (the intent
+// analysis) with 500 — its failure is a valid run state. It records every
+// request's tool count and bash-tool request count.
+type oneSchemaModel struct {
+	mu         sync.Mutex
+	toolCounts []int
+	bashCalls  int
+}
+
+func (m *oneSchemaModel) snapshot() ([]int, int) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]int(nil), m.toolCounts...), m.bashCalls
+}
+
+func startOneSchemaModel() (*httptest.Server, *oneSchemaModel) {
+	m := &oneSchemaModel{}
+	help := map[string]any{"command": "karta help", "description": "List the verbs this run may use"}
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasSuffix(r.URL.Path, "/chat/completions") {
+			if strings.HasSuffix(r.URL.Path, "/models") {
+				w.Header().Set("Content-Type", "application/json")
+				if _, err := w.Write([]byte(`{"object":"list","data":[{"id":"m","object":"model"}]}`)); err != nil {
+					return
+				}
+				return
+			}
+			http.Error(w, "not a chat completion", http.StatusNotFound)
+			return
+		}
+		var req struct {
+			Tools []struct {
+				Function struct {
+					Name string `json:"name"`
+				} `json:"function"`
+			} `json:"tools"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		hasBash := false
+		for _, t := range req.Tools {
+			if t.Function.Name == "bash" {
+				hasBash = true
+			}
+		}
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		switch {
+		case hasBash:
+			m.toolCounts = append(m.toolCounts, len(req.Tools))
+			m.bashCalls++
+			if m.bashCalls == 1 {
+				writeCompletion(w, "", []map[string]any{{"id": "call_help", "type": "function", "function": map[string]any{"name": "bash", "arguments": mustJSON(help)}}}, "tool_calls")
+				return
+			}
+			writeCompletion(w, "done: listed what I can use", nil, "stop")
+		case len(req.Tools) > 0:
+			writeCompletion(w, "done", nil, "stop")
+		default:
+			http.Error(w, "analysis unavailable in this scenario", http.StatusInternalServerError)
+		}
+	})), m
+}
+
+// oneSchemaProvider writes a provider file the product loads (loopback).
+func oneSchemaProvider(d *Driver, url string) error {
+	if err := os.MkdirAll(filepath.Join(d.daemon.home, "config", "providers"), 0o755); err != nil {
+		return err
+	}
+	yaml := "name: fake\ntype: openai-compatible\nbase_url: " + url + "/v1\napi_key: \"\"\n"
+	return os.WriteFile(filepath.Join(d.daemon.home, "config", "providers", "fake.yaml"), []byte(yaml), 0o644)
+}
+
+// scenarioChatOneSchema (24): the same proof on Quick Chat — under the hand
+// build the lean exchange offers exactly one tool definition and its
+// karta help round is a tool row; under eino the exchange completes.
+func scenarioChatOneSchema(ctx context.Context, d *Driver) error {
+	defer func() { _ = os.Remove(filepath.Join(d.daemon.home, "config", "providers", "fake.yaml")) }()
+	srv, seen := startOneSchemaModel()
+	defer srv.Close()
+	if err := oneSchemaProvider(d, srv.URL); err != nil {
+		return err
+	}
+	if err := waitForProvider(ctx, d, "fake", srv.URL); err != nil {
+		return err
+	}
+	r, err := d.Client.SendChatMessageWithResponse(ctx, c.SendChatMessageJSONRequestBody{Model: "fake/m", Text: "list what you can do"})
+	if err != nil {
+		return fmt.Errorf("send: %w", err)
+	}
+	if r.JSON200 == nil {
+		if r.JSON502 != nil {
+			return fmt.Errorf("the chat exchange failed: %s", r.JSON502.Error.Message)
+		}
+		return fmt.Errorf("status %s", status(r.HTTPResponse))
+	}
+	counts, bashCalls := seen.snapshot()
+	if Target() == "product-hand" {
+		if len(counts) == 0 {
+			return fmt.Errorf("the hand build's chat exchange never reached the fake model with a bash tool")
+		}
+		for _, n := range counts {
+			if n != 1 {
+				return fmt.Errorf("the chat exchange offered %d tool definitions; the hand build must offer exactly one", n)
+			}
+		}
+		toolRows := 0
+		for _, m := range r.JSON200.Messages {
+			if m.Role == "tool" && m.ToolName != nil && *m.ToolName == "bash" {
+				toolRows++
+				if !strings.Contains(m.Content, "Karta capabilities") {
+					return fmt.Errorf("the bash tool row does not read as karta help's answer: %q", m.Content)
+				}
+			}
+		}
+		if bashCalls < 2 || toolRows < 1 {
+			return fmt.Errorf("the one-schema chat exchange did not complete its karta help round: %d bash requests, %d tool rows", bashCalls, toolRows)
+		}
+	}
+	return nil
 }
