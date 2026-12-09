@@ -144,7 +144,10 @@ func validateVerb(c Command) error {
 			return nil // --json passes through for every table verb
 		}
 		_, err := spec.mapArg(c.Args)
-		return err
+		if err != nil {
+			return fmt.Errorf("%w — run `karta help %s` for what it takes", err, c.Verb)
+		}
+		return nil
 	}
 	if _, ok := jsonOnly[c.Verb]; ok && c.JSON == "" {
 		return fmt.Errorf("%w: `karta %s` takes --json {…} — run `karta help %s` for what it takes", ErrInvalidInput, c.Verb, c.Verb)

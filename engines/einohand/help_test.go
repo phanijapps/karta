@@ -69,7 +69,7 @@ func run(t *testing.T, inv []domain.Tool, command string) toolResult {
 	}
 	c, err := Parse(command)
 	if err != nil {
-		return refusalResult(ToolName, CodeInvalidInput, err.Error())
+		return refusalResult(ToolName, CodeInvalidInput, boundTo(err.Error(), 512))
 	}
 	return (&Engine{}).dispatch(context.Background(), runScope{sessionID: "s"}, inv, nil, c, time.Now())
 }
@@ -161,6 +161,9 @@ func TestHelpCarriesTheArguments(t *testing.T) {
 	})
 
 	t.Run("a family lists its verbs", func(t *testing.T) {
+		if res := run(t, inv, "karta help ' memory'"); res.code != "" || !strings.Contains(res.output, "karta memory commands this run may use:") {
+			t.Fatalf("a padded family name = %+v", res)
+		}
 		for _, command := range []string{"karta help memory", "karta memory --help"} {
 			res := run(t, inv, command)
 			if res.code != "" || !strings.Contains(res.output, "karta memory recall QUERY —") || !strings.Contains(res.output, "karta memory remember --json {…} —") || !strings.Contains(res.output, footer) {
@@ -190,7 +193,7 @@ func TestHelpCarriesTheArguments(t *testing.T) {
 	})
 
 	t.Run("help with anything else is refused", func(t *testing.T) {
-		for _, command := range []string{"karta memory remember --help --json {}", "karta memory recall x --help", "karta help memory remember --json {}"} {
+		for _, command := range []string{"karta memory remember --help --json {}", "karta memory recall x --help", "karta help memory remember --json {}", "karta help -- x"} {
 			if res := run(t, inv, command); res.code != CodeInvalidInput || len(remember.calls()) != 0 {
 				t.Fatalf("%s = %+v", command, res)
 			}
@@ -198,8 +201,10 @@ func TestHelpCarriesTheArguments(t *testing.T) {
 	})
 
 	t.Run("a refusal says where the arguments are", func(t *testing.T) {
-		if res := run(t, inv, "karta memory remember"); res.code != CodeInvalidInput || !strings.Contains(res.output, "`karta help memory remember`") {
-			t.Fatalf("no --json = %+v", res)
+		for _, c := range [][2]string{{"karta memory remember", "karta help memory remember"}, {"karta memory history foo", "karta help memory history"}, {"karta memory recall", "karta help memory recall"}} {
+			if res := run(t, inv, c[0]); res.code != CodeInvalidInput || !strings.Contains(res.output, "`"+c[1]+"`") {
+				t.Fatalf("%s = %+v, want a refusal naming %s", c[0], res, c[1])
+			}
 		}
 		res := run(t, inv, "karta memory remember --json [1]")
 		if res.code != CodeInvalidInput || !strings.Contains(res.output, "not a JSON object") || !strings.Contains(res.output, "`karta help memory remember`") {
@@ -208,9 +213,15 @@ func TestHelpCarriesTheArguments(t *testing.T) {
 	})
 
 	t.Run("a summary is cut on a rune boundary", func(t *testing.T) {
-		got := summary(strings.Repeat("é", 200) + " tail")
+		got := summary(strings.Repeat("日", 200) + " tail") // 3-byte runes: byte 160 is a continuation byte
 		if !utf8.ValidString(got) || !strings.HasSuffix(got, "…") || len(got) > maxSummary+len("…") {
 			t.Fatalf("summary = %q (%d bytes)", got, len(got))
+		}
+		// the bounds the refusals echo through never split a rune either
+		for _, b := range []string{boundTo(strings.Repeat("日", 50), 10), boundOutput(strings.Repeat("日", 20000))} {
+			if !utf8.ValidString(b) {
+				t.Fatalf("a bound split a rune: %q", b)
+			}
 		}
 		if got := summary("One sentence. Two sentence."); got != "One sentence." {
 			t.Fatalf("summary = %q", got)
