@@ -106,6 +106,8 @@ func (e *Engine) bridgeFor(ctx context.Context, rc runScope, inv []domain.Tool, 
 	}
 	if err := os.Chmod(sock, 0o600); err != nil {
 		_ = ln.Close()
+		_ = os.Remove(sock)
+		_ = os.Remove(shortDir)
 		return nil, err
 	}
 	// the caller's context carries the run; no single step may cancel it —
@@ -118,8 +120,10 @@ func (e *Engine) bridgeFor(ctx context.Context, rc runScope, inv []domain.Tool, 
 	}
 	if other, ok := e.bridges[rc.execID]; ok { // two shell calls raced to open it: keep the first
 		e.mu.Unlock()
+		cancel()
 		_ = ln.Close()
 		_ = os.Remove(sock)
+		_ = os.Remove(shortDir)
 		return other, nil
 	}
 	e.bridges[rc.execID] = b
@@ -209,18 +213,18 @@ func (b *bridge) answer(c net.Conn) {
 	} else {
 		res = b.engine.dispatch(ctx, rc, b.inv, b.hooks, cmd, time.Now())
 	}
-	// the run ended while the call ran: nothing lands after the terminal
-	// frame — the script reads exit 4 and the call is not recorded
+	// the record: one row and one frame per inner call, nested under the
+	// shell step; the model never replays these rows (they are the person's).
+	// The re-check and the writes sit under the bridge's lock: closeBridge
+	// takes it too, so nothing lands after the run's bridge closed — the
+	// script reads exit 4 and the call is not recorded.
+	res.eventID = newEventID()
 	b.mu.Lock()
-	closed = b.closed
-	b.mu.Unlock()
-	if closed {
+	defer b.mu.Unlock()
+	if b.closed {
 		_ = json.NewEncoder(c).Encode(bridgeReply{Stderr: "[run_ended] the run has ended", Code: bridgeExitEnded})
 		return
 	}
-	// the record: one row and one frame per inner call, nested under the
-	// shell step; the model never replays these rows (they are the person's)
-	res.eventID = newEventID()
 	if b.engine.deps.Store != nil {
 		if _, err := b.engine.appendToolRow(rc, fmt.Sprintf("script:%d", n), res.inner, res.output); err != nil {
 			rc.losses.add("script row", err)

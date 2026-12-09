@@ -499,6 +499,15 @@ func TestHelpReachesTheWardAndMCPVerbs(t *testing.T) {
 		"karta mcp": func(r toolResult) bool {
 			return r.code == CodeNotAvailable && strings.Contains(r.output, "needs a verb")
 		},
+		"karta help mcp tools": func(r toolResult) bool {
+			return r.code == "" && strings.Contains(r.output, "karta mcp tools SERVER") && strings.Contains(r.output, "brave-mcp")
+		},
+		"karta help plan": func(r toolResult) bool {
+			return r.code == CodeNotAvailable && strings.Contains(r.output, "not available in this build")
+		},
+		"karta help goal": func(r toolResult) bool {
+			return r.code == CodeNotAvailable && strings.Contains(r.output, "not available in this build")
+		},
 	}
 	for cmd, ok := range cases {
 		if res := run(t, inv, cmd); !ok(res) {
@@ -545,13 +554,21 @@ func TestNoBridgeForAPlane(t *testing.T) {
 	if res.Err != nil || !strings.Contains(res.Output, "plain-in-chat") {
 		t.Fatalf("chat shell = %+v", res)
 	}
-	planeDir := filepath.Join(os.TempDir(), "karta-plane-default")
-	t.Cleanup(func() { _ = os.RemoveAll(planeDir) })
-	if _, err := os.Stat(filepath.Join(planeDir, "karta.sock")); !os.IsNotExist(err) {
+	// no bridge anywhere: not in the plane's run directory, not in the
+	// stand-in's; the engine's map is empty too
+	if _, err := os.Stat(filepath.Join(dir, "karta.sock")); !os.IsNotExist(err) {
 		t.Fatalf("a bridge was opened for a plane: %v", err)
 	}
+	planeDir := filepath.Join(os.TempDir(), "karta-plane-default")
+	t.Cleanup(func() { _ = os.RemoveAll(planeDir) })
 	if _, err := os.Stat(filepath.Join(planeDir, "bin")); !os.IsNotExist(err) {
 		t.Fatalf("a shim was written for a plane: %v", err)
+	}
+	tool.(*commandTool).e.mu.Lock()
+	n := len(tool.(*commandTool).e.bridges)
+	tool.(*commandTool).e.mu.Unlock()
+	if n != 0 {
+		t.Fatalf("the engine holds %d bridge(s) after a plane's call", n)
 	}
 }
 
@@ -622,5 +639,71 @@ func TestKartaWithNoWordsIsRefused(t *testing.T) {
 	_, out := shellRun(t, sh, []domain.Tool{recall}, &fakeHooks{}, `true; (karta) 2>/dev/null || echo "bare karta refused ($?)"`)
 	if !strings.Contains(out, "bare karta refused (3)") {
 		t.Fatalf("script output:\n%s", out)
+	}
+}
+
+// policyHost answers the local-only policy for a fake ward host: every
+// ward and template is local-only unless said otherwise; the rest of the
+// host is never asked by the guard.
+type policyHost struct {
+	domain.WardHost
+	local bool
+}
+
+func (h policyHost) LocalOnlyWard(string) (bool, error)     { return h.local, nil }
+func (h policyHost) LocalOnlyTemplate(string) (bool, error) { return h.local, nil }
+
+// TestWardEnterGuardedByLocalOnlyPolicy (20, review round 2 P1): a run
+// that did not start local-only may not enter a local-only ward or create
+// one from a local-only archetype — the first engine's and the chat
+// plane's rule, applied inside the hooks around ward_use / ward_create. A
+// local-only run enters.
+func TestWardEnterGuardedByLocalOnlyPolicy(t *testing.T) {
+	use, create := &fakeTool{name: "ward_use"}, &fakeTool{name: "ward_create"}
+	run := func(localOnly bool, commands ...string) []string {
+		t.Helper()
+		steps := []scriptStep{}
+		var calls []schema.ToolCall
+		for i, c := range calls {
+			_ = i
+			_ = c
+		}
+		for i, c := range commands {
+			calls = append(calls, schema.ToolCall{ID: fmt.Sprintf("g%d", i+1), Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs(c)}})
+		}
+		steps = append(steps, scriptStep{calls: calls}, scriptStep{text: "done"})
+		h := newHarness(t, steps...)
+		h.tools = []domain.Tool{use, create}
+		_ = h.start()
+		h.engine.deps.WardHost = func(string) domain.WardHost { return policyHost{local: true} }
+		ch, err := h.engine.RunGoal(context.Background(), domain.GoalRequest{SessionID: "s-" + t.Name(), Goal: "enter", Model: "fake/m", LocalOnly: localOnly})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var outs []string
+		for ev := range ch {
+			if ev.Kind == domain.EventToolCall && ev.ToolCall != nil {
+				outs = append(outs, ev.ToolCall.Output)
+			}
+		}
+		return outs
+	}
+	outs := run(false, `karta ward use vault`, `karta ward create fresh --json {"archetype":"research"}`)
+	for i, o := range outs {
+		if !strings.HasPrefix(o, "[tool_failed] local-only ward") {
+			t.Fatalf("call %d on a non-local run = %q", i+1, o)
+		}
+	}
+	if len(use.calls()) != 0 || len(create.calls()) != 0 {
+		t.Fatalf("a guarded enter ran: %v %v", use.calls(), create.calls())
+	}
+	outs = run(true, `karta ward use vault`, `karta ward create fresh --json {"archetype":"research"}`)
+	for i, o := range outs {
+		if strings.HasPrefix(o, "[") {
+			t.Fatalf("call %d on a local-only run = %q", i+1, o)
+		}
+	}
+	if len(use.calls()) != 1 || len(create.calls()) != 1 {
+		t.Fatalf("a local-only run's enters did not run: %v %v", use.calls(), create.calls())
 	}
 }

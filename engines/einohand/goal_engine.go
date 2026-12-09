@@ -51,6 +51,11 @@ type Deps struct {
 	// the shim live there; the shell tool's scratch directory is the
 	// product's). nil = a temp directory.
 	RunDir func(sessionID string) string
+	// WardHost resolves a session's ward host (the product's sticky host):
+	// ward_use and ward_create are wrapped with the local-only policy
+	// against it — a run that did not start local-only may not enter a
+	// local-only ward (20). nil = no guard (a product without wards).
+	WardHost func(sessionID string) domain.WardHost
 	// Snapshot reads the agent roster (nil = no agents).
 	Snapshot func() registry.Snapshot
 	// Hooks is the hook runner (nil = no hooks).
@@ -268,7 +273,7 @@ func (e *Engine) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan do
 	run := &liveRun{cancel: cancel, steers: newSteerQueue(), agent: r.agent, execID: execID, sessionID: r.sessionID, losses: &lossLog{}}
 	e.register(r.sessionID, run)
 	in := driveInput{
-		scope: runScope{sessionID: r.sessionID, execID: execID, agent: r.agent, events: events, losses: run.losses},
+		scope: runScope{sessionID: r.sessionID, execID: execID, agent: r.agent, events: events, losses: run.losses, localOnly: r.localOnly},
 		req:   r, chat: bound, provider: prov,
 		tools: inventory(toolList(e.toolsFor(r.sessionID)), r.allow, r.localOnly),
 	}

@@ -133,6 +133,9 @@ func helpForVerb(inv []domain.Tool, verb string) toolResult {
 	shown := verb
 	// a later verb says so before a family lists it: every `skill` verb
 	// arrives with its change
+	if verb == "mcp tools" {
+		return toolResult{inner: ToolName, output: "karta mcp tools SERVER — list a server's tools this run may use, with their descriptions (the servers: " + strings.Join(mcpServers(inv), ", ") + ")", started: time.Now()}
+	}
 	if dynamicVerbs[verb] != nil {
 		servers := mcpServers(inv)
 		lines := []string{"karta mcp call SERVER TOOL --json {…} — call a tool of an MCP server this run offers; `karta mcp tools SERVER` lists a server's tools with their descriptions"}

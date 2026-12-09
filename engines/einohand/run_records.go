@@ -34,6 +34,9 @@ type runScope struct {
 	losses    *lossLog
 	// rundir is the run's directory (the bridge's socket lives there; 20).
 	rundir string
+	// localOnly: the run started local-only — the one state under which a
+	// local-only ward may be entered (20).
+	localOnly bool
 }
 
 // lossLog is thread-safe: Steer's caller and the driver both write to it.

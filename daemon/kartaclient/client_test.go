@@ -81,6 +81,25 @@ func TestKartaClient(t *testing.T) {
 		if code := Run([]string{"memory", "remember", "blocked"}); code != 3 {
 			t.Fatalf("a refusal's code = %d, want 3", code)
 		}
+		// a connection closed without a reply is the run ending, never success
+		ln2, err := net.Listen("unix", filepath.Join(dir, "silent.sock"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		go func() {
+			for {
+				c, err := ln2.Accept()
+				if err != nil {
+					return
+				}
+				_ = c.Close()
+			}
+		}()
+		defer ln2.Close()
+		t.Setenv("KARTA_SOCKET", filepath.Join(dir, "silent.sock"))
+		if code := Run([]string{"memory", "recall"}); code != 4 {
+			t.Fatalf("a lost reply = %d, want 4", code)
+		}
 		t.Setenv("KARTA_SOCKET", filepath.Join(dir, "gone.sock"))
 		if code := Run([]string{"memory", "recall"}); code != 4 {
 			t.Fatalf("no run = %d, want 4", code)

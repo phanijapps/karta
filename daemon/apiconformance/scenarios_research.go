@@ -196,6 +196,80 @@ func scenarioResearchShellByDefault(ctx context.Context, d *Driver) error {
 	return nil
 }
 
+// scenarioChatShellByDefault (20): a Quick Chat exchange on the hand
+// build whose scripted model runs a PLAIN command — it executes as the
+// `shell` capability in the chat's run directory (no ward, no bridge),
+// the tool row carries the command's output and no ward_use refusal.
+func scenarioChatShellByDefault(ctx context.Context, d *Driver) error {
+	defer func() { _ = os.Remove(filepath.Join(d.daemon.home, "config", "providers", "fake.yaml")) }()
+	step := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasSuffix(r.URL.Path, "/chat/completions") {
+			http.Error(w, "not a chat completion", http.StatusNotFound)
+			return
+		}
+		var req struct {
+			Tools []struct {
+				Function struct{ Name string } `json:"function"`
+			} `json:"tools"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		hasBash := false
+		for _, t := range req.Tools {
+			if t.Function.Name == "bash" {
+				hasBash = true
+			}
+		}
+		if !hasBash {
+			writeCompletion(w, "done", nil, "stop")
+			return
+		}
+		step++
+		if step == 1 {
+			writeCompletion(w, "", []map[string]any{{"id": "call_echo", "type": "function", "function": map[string]any{"name": "bash",
+				"arguments": mustJSON(map[string]string{"command": "echo plain-in-chat", "description": "a plain command in chat"})}}}, "tool_calls")
+			return
+		}
+		writeCompletion(w, "ran it", nil, "stop")
+	}))
+	defer srv.Close()
+	if err := oneSchemaProvider(d, srv.URL); err != nil {
+		return err
+	}
+	if err := waitForProvider(ctx, d, "fake", srv.URL); err != nil {
+		return err
+	}
+	r, err := d.Client.SendChatMessageWithResponse(ctx, c.SendChatMessageJSONRequestBody{Model: "fake/m", Text: "run a plain command"})
+	if err != nil {
+		return fmt.Errorf("send: %w", err)
+	}
+	if r.JSON200 == nil {
+		if r.JSON502 != nil {
+			return fmt.Errorf("the chat exchange failed: %s", r.JSON502.Error.Message)
+		}
+		return fmt.Errorf("status %s", status(r.HTTPResponse))
+	}
+	if Target() != "product-hand" {
+		return nil
+	}
+	shellRow := 0
+	for _, m := range r.JSON200.Messages {
+		if m.Role == "tool" && m.ToolName != nil && *m.ToolName == "shell" {
+			shellRow++
+			if !strings.Contains(m.Content, "plain-in-chat") || strings.Contains(m.Content, "ward_use") {
+				return fmt.Errorf("the chat's plain command did not run: %q", m.Content)
+			}
+		}
+	}
+	if shellRow != 1 {
+		return fmt.Errorf("the hand build's chat exchange: shell rows %d, want 1", shellRow)
+	}
+	return nil
+}
+
 func writeCompletion(w http.ResponseWriter, content string, calls []map[string]any, finish string) {
 	msg := map[string]any{"role": "assistant", "content": content}
 	if len(calls) > 0 {

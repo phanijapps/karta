@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"zbot/shard/engine/modelrouting"
 	"zbot/zh/domain"
 )
 
@@ -139,7 +140,7 @@ var jsonOnly = map[string]string{
 // context view, delegation and threads): known words, refused in the
 // present tense — never a change number (20).
 var laterVerbs = map[string]bool{
-	"skill": true, "context": true,
+	"skill": true, "context": true, "plan": true, "goal": true, "status": true,
 	"delegate": true, "session": true, "post": true, "repost": true, "read-feed": true, "grant-follow": true, "pin": true, "close": true,
 }
 
@@ -268,6 +269,12 @@ func (e *Engine) runInner(ctx context.Context, rc runScope, inv []domain.Tool, h
 	}
 	if tool == nil {
 		return refusalResult(ToolName, CodeNotOffered, fmt.Sprintf("`%s` is not offered to this run; run `karta help`", inner))
+	}
+	if (inner == "ward_use" || inner == "ward_create") && e.deps.WardHost != nil && e.deps.Store != nil {
+		// the local-only policy, as the first engine and the chat plane apply
+		// it: a run that did not start local-only may not enter a local-only
+		// ward — the guard runs inside the hooks, around the tool (20)
+		tool = modelrouting.NewWardGuard(tool, e.deps.WardHost(rc.sessionID), e.deps.Store, rc.sessionID, rc.localOnly, inner == "ward_create")
 	}
 	if inner == ShellInner {
 		// the shell step: the run's bridge opens (lazily), its id becomes

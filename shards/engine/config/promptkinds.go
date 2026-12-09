@@ -217,11 +217,26 @@ func migrateWardStep(kinds string) error {
 		return nil // absent, or already carried, or the owner's own line
 	}
 	out := strings.Replace(string(raw), "\n- ward_step: $ward_step\n", "\n- eino.ward_step: $ward_step\n- einohand.ward_step: $karta_ward_step\n", 1)
-	tmp := path + ".upgrade-tmp"
-	if err := os.WriteFile(tmp, []byte(out), 0o644); err != nil {
+	tmp, err := os.CreateTemp(kinds, ".wardstep-*.tmp")
+	if err != nil {
 		return fmt.Errorf("config: %s: %w", path, err)
 	}
-	return os.Rename(tmp, path)
+	tmpName := tmp.Name()
+	defer func() { _ = os.Remove(tmpName) }() // ours; inert after a crash
+	if _, err := tmp.Write([]byte(out)); err != nil {
+		tmp.Close()
+		return fmt.Errorf("config: %s: %w", path, err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("config: %s: %w", path, err)
+	}
+	if err := os.Chmod(tmpName, 0o644); err != nil {
+		return fmt.Errorf("config: %s: %w", path, err)
+	}
+	if err := os.Rename(tmpName, path); err != nil {
+		return fmt.Errorf("config: %s: %w", path, err)
+	}
+	return nil
 }
 
 // intentAnalysisKind is the analyst's kind: the rubric it renders, then

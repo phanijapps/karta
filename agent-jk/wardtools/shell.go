@@ -79,17 +79,14 @@ func writeKartaShim(dir, mode string) (string, string, error) {
 		return "", "", err
 	}
 	call := strings.TrimSpace("\"$KARTA_BIN\" " + mode + " \"$@\"")
-	shim := filepath.Join(bin, "karta")
-	if _, err := os.Stat(shim); err != nil {
-		if err := os.WriteFile(shim, []byte("#!/bin/sh\nexec "+call+"\n"), 0o755); err != nil {
-			return "", "", err
-		}
-	}
 	fn := filepath.Join(root, "karta.env")
-	if _, err := os.Stat(fn); err != nil {
-		if err := os.WriteFile(fn, []byte("# karta (20): the run bridge's client, as a shell function\nkarta() { "+call+"; }\n"), 0o644); err != nil {
-			return "", "", err
-		}
+	// rewritten every call: daemon-owned, disposable, and the client mode
+	// may change when the `karta` binary appears beside the product
+	if err := os.WriteFile(filepath.Join(bin, "karta"), []byte("#!/bin/sh\nexec "+call+"\n"), 0o755); err != nil {
+		return "", "", err
+	}
+	if err := os.WriteFile(filepath.Join(root, "karta.env"), []byte("# karta (20): the run bridge's client, as a shell function\nkarta() { "+call+"; }\n"), 0o644); err != nil {
+		return "", "", err
 	}
 	return bin, fn, nil
 }
@@ -180,10 +177,10 @@ func (t ShellTool) Exec(ctx context.Context, args string) Result {
 	// through BASH_ENV as well.
 	if bridge, ok := domain.RunBridgeFrom(ctx); ok && bridge.Socket != "" {
 		scope, _ := domain.RunScopeFrom(ctx)
-		shimDir := view.Dir
-		if t.Host.runDir != nil && scope.SessionID != "" {
-			shimDir = t.Host.runDir(scope.SessionID)
+		if t.Host.runDir == nil || scope.SessionID == "" {
+			return Result{Err: fmt.Errorf("shell: karta shim: no run directory for the shim (never the ward)")}
 		}
+		shimDir := t.Host.runDir(scope.SessionID)
 		if err := os.MkdirAll(shimDir, 0o755); err != nil {
 			return Result{Err: fmt.Errorf("shell: karta shim: %w", err)}
 		}

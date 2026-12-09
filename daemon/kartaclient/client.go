@@ -34,7 +34,10 @@ func Run(args []string) int {
 		fmt.Fprintln(os.Stderr, "[invalid_input] "+err.Error())
 		return 3
 	}
-	cwd, _ := os.Getwd() //nolint:errcheck // the record's "where from"; an unknown cwd is empty
+	cwd, err := os.Getwd() // the record's "where from"; an unknown cwd is empty
+	if err != nil {
+		cwd = ""
+	}
 	conn, err := net.DialTimeout("unix", sock, 5*time.Second)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "[run_ended] the run has ended")
@@ -51,7 +54,9 @@ func Run(args []string) int {
 		Stderr string `json:"stderr"`
 		Code   int    `json:"code"`
 	}
-	if err := json.NewDecoder(bufio.NewReader(conn)).Decode(&reply); err != nil && err != io.EOF {
+	if err := json.NewDecoder(bufio.NewReader(conn)).Decode(&reply); err != nil {
+		// a reply is one JSON value: a connection that closes without one is
+		// the run ending, never a success
 		fmt.Fprintln(os.Stderr, "[run_ended] the run has ended: "+err.Error())
 		return 4
 	}

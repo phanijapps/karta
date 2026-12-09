@@ -57,7 +57,7 @@ pass engines/einohand . TestWardVerbs TestMCPVerbs TestRefusalsNameThePresent Te
   the change validates.
 
 ```bash
-( cd daemon && GOWORK=off CGO_ENABLED=1 go test -race -count=1 -tags einohand -v -run '^TestHandBuildOffersShellAndWardTools$|^TestHandWardUseBindsTheSession$' ./boot/ 2>&1 | grep -q '^--- PASS: TestHandBuildOffersShellAndWardTools' && grep -q '^--- PASS: TestHandWardUseBindsTheSession' ) && pass shards/engine ./intent TestWardStepPerEngine && grep -q 'shell is the default' engines/einohand/AGENTS.md && grep -q '__karta' daemon/boot/AGENTS.md && ( export PATH="$HOME/go/bin:$PATH"; openspec validate 20-shell-by-default ) && echo "AC5 MET"
+( cd daemon && GOWORK=off CGO_ENABLED=1 go test -race -count=1 -tags einohand -v -run '^TestHandBuildOffersShellAndWardTools$|^TestHandWardUseBindsTheSession$' ./boot/ > /tmp/ac20-5.log 2>&1 && grep -q '^--- PASS: TestHandBuildOffersShellAndWardTools' /tmp/ac20-5.log && grep -q '^--- PASS: TestHandWardUseBindsTheSession' /tmp/ac20-5.log ) && pass shards/engine ./intent TestWardStepPerEngine && grep -q 'shell is the default' engines/einohand/AGENTS.md && grep -q '__karta' daemon/boot/AGENTS.md && ( export PATH="$HOME/go/bin:$PATH"; openspec validate 20-shell-by-default ) && echo "AC5 MET"
 ```
 
 ## Each one FAILED on `main` first

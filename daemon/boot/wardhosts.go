@@ -76,11 +76,17 @@ func (w *wardHosts) transition(sessionID string, tr domain.WardTransition) {
 	id := fmt.Sprintf("evt-ward-%d", time.Now().UnixNano())
 	execID := "exec-root-" + sessionID
 	raw, _ := json.Marshal(map[string]any{"text": text, "agent": domain.AgentRoot, "ward": payload})
-	_ = w.db.AppendEvent(zbotstore.Event{ID: id, SessionID: sessionID, ExecutionID: execID, Kind: string(kind), Payload: string(raw)}) //nolint:errcheck // best-effort durable-first, like the chat plane's
+	// durable first, then published — a failed append is said, never silent
+	if err := w.db.AppendEvent(zbotstore.Event{ID: id, SessionID: sessionID, ExecutionID: execID, Kind: string(kind), Payload: string(raw)}); err != nil {
+		log.Printf("einohand: session %s ward %s event not recorded: %v", sessionID, tr.Ward, err)
+		return
+	}
 	if w.bus != nil {
-		_ = w.bus.Publish(context.Background(), domain.TimelineEvent{ //nolint:errcheck // fire-and-forget after the durable append // ctx-ok: fire-and-forget
+		if err := w.bus.Publish(context.Background(), domain.TimelineEvent{ // ctx-ok: fire-and-forget after the durable append (no request to thread)
 			ID: id, SessionID: sessionID, ExecutionID: execID, Agent: domain.AgentRoot, Kind: kind, Text: text, Ward: payload, Timestamp: time.Now().UTC(),
-		})
+		}); err != nil {
+			log.Printf("einohand: session %s ward %s event not published: %v", sessionID, tr.Ward, err)
+		}
 	}
 }
 

@@ -59,6 +59,7 @@ func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *eng
 		Tools:           in.caps.ProviderFor(domain.PlaneResearch),
 		ToolsForSession: hosts.toolsFor(in.caps),
 		RunDir:          hosts.runDir,
+		WardHost:        hosts.host,
 		Snapshot:        in.reg.Snapshot,
 		Hooks:           &hooks.Runner{Snapshot: in.reg.Snapshot},
 		InputBudget: func(providerName, modelID string) int {

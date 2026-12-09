@@ -65,6 +65,7 @@ var Scenarios = []Scenario{
 	{ID: "research.one-schema-run", Run: scenarioResearchOneSchema, DaemonOnly: true},
 	{ID: "research.shell-by-default", Run: scenarioResearchShellByDefault, DaemonOnly: true},
 	{ID: "chat.one-schema-run", Run: scenarioChatOneSchema, DaemonOnly: true},
+	{ID: "chat.shell-by-default", Run: scenarioChatShellByDefault, DaemonOnly: true},
 }
 
 // RunAll runs every scenario as a subtest named by id.
