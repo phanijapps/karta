@@ -220,9 +220,10 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     code (23; the task checks the binary's strings).
   - `task test:conformance:product` — the suite against the PRODUCT binary: the vault scenarios run and pass; `wards.unwired` skips (the inverse of the daemon's run).
   - `task test:conformance:product-hand` — the same suite against the hand
-    product (23), `research.one-schema-run` included: a scripted loopback
-    model is offered exactly one tool definition and its `karta help` round
-    is a tool row. `task check:daemon-hand` vets, lints and tests the daemon
+    product (23), `research.one-schema-run` and `chat.one-schema-run`
+    (24) included: a scripted loopback model is offered exactly one tool
+    definition and its `karta help` round is a tool row — on a research
+    run and on a Quick Chat exchange. `task check:daemon-hand` vets, lints and tests the daemon
     under the tag.
   - `task test:conformance` — THE ORACLE: builds `daemon/cmd/zbotd` FRESH,
     starts it in a throwaway home, drives every scenario in

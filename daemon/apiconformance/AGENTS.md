@@ -7,7 +7,8 @@
 > test:conformance:product-hand`; `research.one-schema-run` (a
 > `DaemonOnly` scenario with no client half in the manifest, like
 > `wards.unwired`) drives a goal run against a scripted loopback model and
-> asserts the hand build offered exactly one tool definition. Scenarios declare capabilities: `NeedsVault` /
+> asserts the hand build offered exactly one tool definition; 24:
+> `chat.one-schema-run` proves the same on a Quick Chat exchange. Scenarios declare capabilities: `NeedsVault` /
 > `NeedsNoVault`; `RunAll` probes `GET /api/wards` once and knows THREE
 > states — 404 wards-less, 200 vaulted, anything else a BROKEN gate (a
 > failure, never a skip). `wards.unwired` proves the wards-less daemon.

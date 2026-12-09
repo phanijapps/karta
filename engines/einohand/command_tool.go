@@ -3,7 +3,7 @@ package einohand
 import (
 	"context"
 	"errors"
-	"time"
+	"log"
 
 	"zbot/shard/engine/store"
 	"zbot/zh/domain"
@@ -13,13 +13,15 @@ import (
 // CommandToolOptions is what a plane hands the command tool: the
 // capabilities it may dispatch to (already guarded by the plane), the hook
 // runner, the store and bus for durable-first hook decisions, and the
-// session the decisions belong to.
+// session the decisions belong to. Description overrides the tool's
+// description — a plane whose verbs differ from research's says so.
 type CommandToolOptions struct {
-	Tools     domain.Provider
-	Hooks     domain.HookRunner
-	Store     *store.Store
-	Bus       *eventbus.Bus
-	SessionID string
+	Tools       domain.Provider
+	Hooks       domain.HookRunner
+	Store       *store.Store
+	Bus         *eventbus.Bus
+	SessionID   string
+	Description string
 }
 
 // NewCommandTool returns einohand's model-facing surface as one tool any
@@ -39,41 +41,29 @@ type commandTool struct {
 }
 
 func (c *commandTool) Def() domain.Def {
-	return domain.Def{Name: ToolName, Description: toolDescription, ParamsJSON: bashSchema}
+	desc := c.opts.Description
+	if desc == "" {
+		desc = toolDescription
+	}
+	return domain.Def{Name: ToolName, Description: desc, ParamsJSON: bashSchema}
 }
 
 func (c *commandTool) Exec(ctx context.Context, argsJSON string) domain.Result {
-	args, err := parseBashArgs(argsJSON)
-	if err != nil {
-		return facadeResult(ToolName, refusal(CodeInvalidInput, boundTo(err.Error(), 512)), "", "")
-	}
-	if !Mediated(args.Command) {
-		return facadeResult(ToolName, refusal(CodeWardRequired, "a plain shell command needs an active ward — `karta ward use NAME` (arrives in change 20); nothing ran"), "", "")
-	}
-	cmd, err := Parse(args.Command)
-	if err != nil {
-		return facadeResult(ToolName, refusal(CodeInvalidInput, boundTo(err.Error(), 512)), "", "")
-	}
-	if args.TimeoutS != nil {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, time.Duration(*args.TimeoutS)*time.Second)
-		defer cancel()
-	}
+	inv := inventory(toolList(c.opts.Tools), nil, false)
 	rc := runScope{sessionID: c.opts.SessionID, agent: "root", events: nil, losses: &lossLog{}}
-	res := c.e.dispatch(ctx, rc, inventory(toolList(c.opts.Tools), nil, false), c.opts.Hooks, cmd, time.Now())
+	res := c.e.resolveBash(ctx, rc, inv, c.opts.Hooks, argsJSON)
+	// a plane has no run to fail on a lost durable write (the engine's
+	// rule): the loss is said, never silent
+	if n := rc.losses.count(); n > 0 {
+		log.Printf("einohand: command tool: %d durable write(s) failed; first: %s", n, rc.losses.first())
+	}
 	if res.code != "" {
 		// a refusal the model reads as text — the plane shows it as-is
-		return facadeResult(res.inner, res.output, "", "")
+		return domain.Result{Output: res.output, ExecutedAs: res.inner}
 	}
-	return facadeResult(res.inner, res.output, res.err, "")
-}
-
-// facadeResult maps the engine's toolResult to a plane-facing result: the
-// inner name on ExecutedAs, an error only for a real failure.
-func facadeResult(inner, output, errText, _ string) domain.Result {
-	res := domain.Result{Output: output, ExecutedAs: inner}
-	if errText != "" {
-		res.Err = errors.New(errText)
+	res2 := domain.Result{Output: res.output, ExecutedAs: res.inner}
+	if res.err != "" {
+		res2.Err = errors.New(res.err)
 	}
-	return res
+	return res2
 }

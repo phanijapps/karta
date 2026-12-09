@@ -68,6 +68,10 @@ func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *eng
 		return []domain.Tool{einohand.NewCommandTool(einohand.CommandToolOptions{
 			Tools: staticProvider{typed}, Hooks: &hooks.Runner{Snapshot: in.reg.Snapshot},
 			Store: in.db, Bus: in.bus, SessionID: sessionID,
+			Description: "Karta's own capabilities are commands whose FIRST word is karta (and only that first word — " +
+				"ls | karta … or sudo karta is a plain command): run `karta help` to list what this chat may use, " +
+				"for example `karta memory recall \"the auth decision\"` or `karta memory remember --json {\"kind\":\"fact\",\"content\":\"…\"}`. " +
+				"Anything else is a shell command, which this chat cannot run yet (no active ward).",
 		})}
 	}
 	kit.activeWardName = func(string) string { return "" }

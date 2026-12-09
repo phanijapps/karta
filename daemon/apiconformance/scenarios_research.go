@@ -108,7 +108,8 @@ func waitForProvider(ctx context.Context, d *Driver, provider, baseURL string) e
 			}
 			if json.NewDecoder(r.Body).Decode(&body) == nil {
 				for _, p := range body.Providers {
-					if p.Name == provider && strings.HasPrefix(baseURL+"/", p.BaseURL) || (p.Name == provider && p.BaseURL == baseURL+"/v1") {
+					got := strings.TrimSuffix(p.BaseURL, "/")
+					if p.Name == provider && (got == baseURL || got == baseURL+"/v1") {
 						return nil
 					}
 				}

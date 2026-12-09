@@ -37,8 +37,11 @@ Under the eino build nothing changes.
   computes today (the ward and memory guards still apply, as inner tools);
   under `eino` the chat plane is untouched.
 
-**Not in this change.** The command text on the step card (25, a contract
-field); the ward shell, skills, MCP in chat (20); the context view (21);
+**Not in this change.** The command text on the step card and the
+verb mapping for a `bash` step (25, a contract field; the Work tab shows
+"Called bash" with raw JSON, and typed tools' recall-hits card is not
+drawn for a `bash` step — known); the ward shell, skills, MCP in chat
+(20; the chat tool's description says so); the context view (21);
 threads (22). Chat keeps its lean single-turn shape — it does not run the
 engine's loop; only its tool surface changes.
 

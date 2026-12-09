@@ -217,7 +217,15 @@ func (e *Engine) executeCall(ctx context.Context, rc runScope, in driveInput, tc
 
 // runBash parses the one tool's arguments and resolves the command.
 func (e *Engine) runBash(ctx context.Context, rc runScope, in driveInput, tc schema.ToolCall, started time.Time) toolResult {
-	args, err := parseBashArgs(tc.Function.Arguments)
+	return e.resolveBash(ctx, rc, in.tools, e.deps.Hooks, tc.Function.Arguments)
+}
+
+// resolveBash is the one path a bash call takes, for the engine's runs and
+// for a plane's command tool: strict arguments, the first-token rule, one
+// parse, the per-call timeout, then the dispatch under the inner name.
+func (e *Engine) resolveBash(ctx context.Context, rc runScope, inv []domain.Tool, hooks domain.HookRunner, argsJSON string) toolResult {
+	started := time.Now()
+	args, err := parseBashArgs(argsJSON)
 	if err != nil {
 		return refusalResult(ToolName, CodeInvalidInput, boundTo(err.Error(), 512))
 	}
@@ -233,7 +241,7 @@ func (e *Engine) runBash(ctx context.Context, rc runScope, in driveInput, tc sch
 		ctx, cancel = context.WithTimeout(ctx, time.Duration(*args.TimeoutS)*time.Second)
 		defer cancel()
 	}
-	return e.dispatch(ctx, rc, in.tools, e.deps.Hooks, cmd, started)
+	return e.dispatch(ctx, rc, inv, hooks, cmd, started)
 }
 
 // startRun opens the run: the session-start hook, the local-only notice,

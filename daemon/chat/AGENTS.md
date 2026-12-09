@@ -48,6 +48,10 @@ A tool may be a facade for others — einohand's `bash` dispatches a
 row and the `tool_call` event, while the assistant's intent row keeps the
 wire name the model called (`bash`). Under the einohand build the chat
 plane's typed tools are replaced by that one tool (the guards still
-apply, as inner tools); under eino nothing changes. The Quick Chat view
-draws no step cards for any tool — the transcript row is the record; a
-card for commands is change 25.
+apply, as inner tools); under eino nothing changes. The Quick Chat thread draws
+bubbles; the Work tab shows the step — "Called bash" with the raw JSON
+arguments — and typed tools' recall-hits card is not drawn for a `bash`
+step (as for research on the hand build); the command on the card and its
+verb mapping are change 25. A replayed tool message answers each call
+under the call's own name (`windowToChatMessages`), so the provider's
+pair never mismatches.

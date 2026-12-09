@@ -57,12 +57,22 @@ grep -q 'ExecutedAs' daemon/chat/AGENTS.md && grep -q 'NewCommandTool' engines/e
 
 ## Each one FAILED on `main` first
 
-| AC | On `main` `f7983ec` | Exit |
-|---|---|---|
-| AC1 | | |
-| AC2 | | |
-| AC3 | | |
-| AC4 | | |
-| AC5 | | |
+Run against a clean checkout of `main` `f7983ec`, each command exactly
+as written; nothing printed on failure:
 
-(Filled with the exact output at implementation start, task 24.1.)
+| AC | On `main` | Exit |
+|---|---|---|
+| AC1 | `TestSendFacadeToolRecordsInnerName` does not exist — no `--- PASS:` line | 1 |
+| AC2 | `TestCommandToolDispatchesUnderInnerName` does not exist | 1 |
+| AC3 | `grep -q 'chatTools' daemon/boot/engine_einohand.go` finds nothing | 1 |
+| AC4 | both conformance runs pass on `main`, but `/tmp/conformance-product-hand.log` has no `chat.one-schema-run` subtest | 1 |
+| AC5 | `grep -q 'ExecutedAs' daemon/chat/AGENTS.md` finds nothing | 1 |
+
+## Plants (each restored byte-identical)
+
+| Guard | Plant | What failed |
+|---|---|---|
+| 24.2 the exchange records what ran | back to the wire name on the row | "tool row names the capability that ran" |
+| 24.2 the replay answers the call under the call's name (round 2, P1) | `windowToChatMessages` maps no wire names | "the replayed tool message names \"memory_remember\"; the paired call is bash" |
+| 24.3 the facade runs the seam | the facade calling the inner tool's `Exec` directly | the result names `bash`, no hook ran |
+| 24.4 the plane follows the kit (round 2, P2) | `wireChatToolPlane` returning the typed set | `TestHandChatPlaneOffersTheCommandTool`: the chat exchange offered the eight typed tools |

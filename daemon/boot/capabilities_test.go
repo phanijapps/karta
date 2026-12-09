@@ -112,7 +112,11 @@ func contains(xs []string, x string) bool {
 // marker, the registry, and the chat plane's tools from it.
 func chatForTest(t *testing.T, ctx context.Context, home, mcps string, adopt func(*engineKit), wards ...domain.WardProvider) (*chat.Service, *capturingCompleter, *alaya.System) {
 	t.Helper()
-	mounted, sys := mountForTest(t, ctx, home, mcps, adopt)
+	kit := &engineKit{}
+	if adopt != nil {
+		adopt(kit)
+	}
+	mounted, sys := mountForTest(t, ctx, home, mcps, func(k *engineKit) { *k = *kit })
 	var wardProvider domain.WardProvider
 	if len(wards) > 0 {
 		wardProvider = wards[0]
@@ -146,6 +150,6 @@ func chatForTest(t *testing.T, ctx context.Context, home, mcps string, adopt fun
 		return "## Role\n\nYou are Karta.\n\n" + domain.ToolRosterMarker + "\n\n## Custom\n\nx", nil
 	})
 	svc.SetCapabilities(mounted.caps)
-	wireChatToolPlane(svc, wardProvider, mounted.caps, db, bus, &engineKit{}, providers.NewCatalog())
+	wireChatToolPlane(svc, wardProvider, mounted.caps, db, bus, kit, providers.NewCatalog())
 	return svc, fc, sys
 }

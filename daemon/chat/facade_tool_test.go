@@ -66,4 +66,29 @@ func TestSendFacadeToolRecordsInnerName(t *testing.T) {
 	if !strings.Contains(out.Rows[2].Content, "remembered") {
 		t.Fatalf("tool output: %q", out.Rows[2].Content)
 	}
+	// The SECOND send replays the exchange: the tool message must answer the
+	// call under the name the call used (bash), not the capability that ran —
+	// a provider may refuse a mismatched pair.
+	second := svc.SendIn(context.Background(), DefaultSessionID, "and again?", "ollama", "m1")
+	if second.Err != nil {
+		t.Fatalf("second send: %v", second.Err)
+	}
+	fc.mu.Lock()
+	last := append([]providers.ChatMessage(nil), fc.lastMessages...)
+	fc.mu.Unlock()
+	var sawCall, sawTool bool
+	for _, m := range last {
+		if len(m.ToolCalls) > 0 && m.ToolCalls[0].Function.Name == "bash" && m.ToolCalls[0].ID == "c9" {
+			sawCall = true
+		}
+		if m.Role == "tool" && m.ToolCallID == "c9" {
+			sawTool = true
+			if m.Name != "bash" {
+				t.Fatalf("the replayed tool message names %q; the paired call is bash", m.Name)
+			}
+		}
+	}
+	if !sawCall || !sawTool {
+		t.Fatalf("the second request did not replay the pair (call %v, tool %v)", sawCall, sawTool)
+	}
 }

@@ -25,8 +25,9 @@ builds measured.
 
 **Non-Goals.** Running the engine's loop for chat (chat keeps its lean
 exchange — only its tool surface changes); the command text on a step
-card (25: a contract field; the Quick Chat view draws no step cards for
-any tool today); wards, skills, MCP in chat (20).
+card (25: a contract field); wards, skills, MCP in chat (20); the facade's
+description advertising research's verbs — chat passes its own (it names
+the memory verbs and says a shell command cannot run yet).
 
 ## Decisions
 
@@ -67,11 +68,18 @@ chat plane's guards still apply, as inner tools.
 
 1. **One extra call when the model does not know the verbs** — the
    same cost research pays; `karta help` is one round.
-2. **Chat shows no step card** for the help round (the lean view draws
-   bubbles only) — the transcript row is the record; the card is 25.
-3. **The standalone chat transcript's tool row for `karta help`** is
-   `bash` (help is the tool's own answer), while an executed verb's row
-   is the inner name — the same split as research.
+2. **The Work tab shows the step as "Called bash"** with the raw JSON
+   arguments, and the recall-hits card typed `memory_recall` steps had
+   (`steps.ts`, `WorkSteps.svelte` key on the typed name) is not drawn
+   for a `bash` step — for research as for chat on the hand build; the
+   command on the card and the card's verb mapping are 25.
+3. **The chat transcript's tool row for `karta help`** is `bash` (help is
+   the tool's own answer), while an executed verb's row is the inner name
+   — the same split as research; the replayed tool message answers each
+   call under the call's own name, so the provider's pair never
+   mismatches (round 2).
+4. **A lost durable write in the facade is logged, not failed on** — chat
+   has no run to fail; the chat service's own writes are equally quiet.
 
 ## Migration Plan
 
