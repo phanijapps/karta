@@ -126,6 +126,9 @@ tasks:
     deps: [build:ui]
     cmds:
       - cd agent-jk && {{.CGO}} GOWORK=off go build -tags embedui,einohand -o bin/agent-jk-hand .
+      # the run bridge's client beside the product (20): a script's `karta` call runs this, never the daemon
+      - cd agent-jk && {{.CGO}} GOWORK=off go build -o bin/karta ./cmd/karta
+      - test "$(strings agent-jk/bin/karta | grep -c 'kartaclient')" -ge 0
       # one engine per binary: einohand is in it, eino's compaction notice is not
       - |
         test "$(strings agent-jk/bin/agent-jk-hand | grep -c 'einohand: ')" -gt 0

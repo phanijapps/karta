@@ -73,15 +73,16 @@ func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *eng
 	if err := m.publishEngine(eng); err != nil {
 		return err
 	}
-	// no ward hosting until change 20: a session's ward stays bound in the
-	// store and its runs proceed unhosted — a valid state (05)
+	// ward hosting is the session hosts' (20, above); with no ward
+	// provider (the bare daemon) a session's ward stays bound in the store
+	// and its runs proceed unhosted — a valid state (05)
 	// 24: Quick Chat gets the one tool too — the same parser, verb table and
 	// hooks as research, over the chat plane's guarded capabilities.
 	kit.engineName = "einohand"
 	kit.chatTools = func(typed []domain.Tool, sessionID string) []domain.Tool {
 		return []domain.Tool{einohand.NewCommandTool(einohand.CommandToolOptions{
 			Tools: staticProvider{typed}, Hooks: &hooks.Runner{Snapshot: in.reg.Snapshot},
-			Store: in.db, Bus: in.bus, SessionID: sessionID,
+			Store: in.db, Bus: in.bus, SessionID: sessionID, RunDir: hosts.runDir,
 			Description: "Run a bash command (bash -lc) in this chat's working directory (its ward's, or the chat's run " +
 				"directory when no ward is entered — `karta ward list` / `karta ward use NAME`); output is bounded and the " +
 				"full text is kept: print what you need. Karta's own capabilities are commands whose FIRST word is karta: " +

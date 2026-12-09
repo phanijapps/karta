@@ -37,8 +37,13 @@ session's host has one, else `~/.zbot/runs/<session>/`. (This replaces the
 
 On the first `shell` call of a run the engine SHALL open a per-run Unix
 socket and the shell tool SHALL put a generated `karta` shim first on the
-script's `PATH`; the product binary SHALL answer the shim in a hidden client
-mode over that socket — no capability is ever a CLI process. Every inner call
+script's `PATH` — in the run directory, never in the person's ward — and a
+`karta` shell function sourced through `BASH_ENV` (a login shell's profile
+cannot reset it away); the client is the little `karta` binary the product
+ships beside itself (no engine libraries: a script's output stays clean),
+else the product binary in a hidden client mode — no capability is ever a
+CLI process. A plane's call (Quick Chat's command tool, no run) SHALL open
+no bridge and write no shim. Every inner call
 SHALL go through the one dispatch path under the run's scope: hooks under the
 inner name, the allowlist, the local-only rule. Each inner call SHALL be one
 tool row (`tool_call_id` = `script:<n>`) and one `tool_call` frame whose
@@ -68,16 +73,37 @@ resolved before the parser sees it.
 - **WHEN** a `karta` call arrives after the run's terminal frame
 - **THEN** the shim exits 4 and nothing runs
 
+#### Scenario: In flight when the run ends
+
+- **WHEN** a `karta` call is still running when the run ends
+- **THEN** it stops, the daemon does not panic, and no row lands after the
+  terminal frame
+
+#### Scenario: A script fans out
+
+- **WHEN** a script runs six `karta` calls in parallel
+- **THEN** each is recorded under its own `script:<n>` id
+
 ### Requirement: Ward and MCP verbs
 
-`karta ward list`, `karta ward use NAME`, `karta ward create NAME`, `karta
-ward read PATH` and `karta ward write PATH --json {…}` SHALL resolve to the
-ward tools the product offers (`ward_list`, `ward_use`, `ward_create`,
-`ward_read`, `ward_write`). `karta mcp call SERVER TOOL --json {…}` SHALL
+`karta ward list` (the ward index), `karta ward use NAME`, `karta ward
+create NAME`, `karta ward ls PATH` (the active ward's files), `karta ward
+read PATH` and `karta ward write PATH --json {…}` SHALL resolve to the ward
+tools the product offers under their real names (`wards`, `ward_use`,
+`ward_create`, `ward_list`, `read`, `write`). Help SHALL know every verb
+this build offers, a family without a verb SHALL ask for one, and a family
+this build does not offer SHALL say so in the present tense. `karta mcp call SERVER TOOL --json {…}` SHALL
 resolve to the typed tool `mcp_<server>_<tool>` when the run offers it, and
 `karta mcp tools SERVER` SHALL list that server's tools the run may use with
 their descriptions, as help does. A verb for a capability the run lacks SHALL
 be the typed `not_offered` refusal.
+
+#### Scenario: Help reaches the verbs
+
+- **WHEN** the model sends `karta help ward use`, `karta ward list --help`
+  or `karta help mcp call`
+- **THEN** each answers with the verb's arguments or the MCP call's shape —
+  never "not available in this build"
 
 #### Scenario: Entering a ward
 

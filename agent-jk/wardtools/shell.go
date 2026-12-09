@@ -54,12 +54,13 @@ func (t ShellTool) Name() string { return "shell" }
 func (t ShellTool) Def() Def {
 	return Def{
 		Name: "shell",
-		Description: "Run a bash command INSIDE the active ward (its directory is the working directory for the whole command). " +
+		Description: "Run a bash command INSIDE the active ward (its directory is the working directory for the whole command; " +
+			"under einohand a run without a ward works in its run directory instead). " +
 			"Use it to execute the ward's apps/ scripts, install deps, transform data, and generate reports/. " +
 			"Output is summarized for you (50KB / 2000 lines / 2000 chars per line; head and tail kept) and the FULL output is saved to data/shell/ when cut — read that file by range if you need more. " +
 			"Never pipe through head/tail just to shorten output; the tool already does that and keeps the whole text. " +
 			"Env is scrubbed; default timeout 120s (max 300). " +
-			"Requires an active ward — enter one with ward_use first.",
+			"On the eino build an active ward is required — enter one with ward_use first.",
 		ParamsJSON: `{"type":"object","properties":{
 			"command":{"type":"string","description":"the bash command (runs with the ward root as cwd; prefer relative paths)"},
 			"timeout_seconds":{"type":"integer","description":"optional timeout (default 120, max 300)"}
@@ -68,22 +69,34 @@ func (t ShellTool) Def() Def {
 }
 
 // writeKartaShim publishes the run's `karta` shim under <dir>/.karta/bin
-// (create-if-absent) and returns that directory: one line, `exec
-// "$KARTA_BIN" __karta "$@"` — the product binary answers in its client
-// mode over the socket the environment names.
-func writeKartaShim(dir string) (string, error) {
-	bin := filepath.Join(dir, ".karta", "bin")
+// (create-if-absent) and the shell function a login shell sources
+// (<dir>/.karta/karta.env, named by BASH_ENV — a profile that resets PATH
+// cannot hide it). It returns the PATH entry and the function file.
+func writeKartaShim(dir, mode string) (string, string, error) {
+	root := filepath.Join(dir, ".karta")
+	bin := filepath.Join(root, "bin")
 	if err := os.MkdirAll(bin, 0o755); err != nil {
-		return "", err
+		return "", "", err
 	}
+	call := strings.TrimSpace("\"$KARTA_BIN\" " + mode + " \"$@\"")
 	shim := filepath.Join(bin, "karta")
-	if _, err := os.Stat(shim); err == nil {
-		return bin, nil
+	if _, err := os.Stat(shim); err != nil {
+		if err := os.WriteFile(shim, []byte("#!/bin/sh\nexec "+call+"\n"), 0o755); err != nil {
+			return "", "", err
+		}
 	}
-	if err := os.WriteFile(shim, []byte("#!/bin/sh\nexec \"$KARTA_BIN\" __karta \"$@\"\n"), 0o755); err != nil {
-		return "", err
+	fn := filepath.Join(root, "karta.env")
+	if _, err := os.Stat(fn); err != nil {
+		if err := os.WriteFile(fn, []byte("# karta (20): the run bridge's client, as a shell function\nkarta() { "+call+"; }\n"), 0o644); err != nil {
+			return "", "", err
+		}
 	}
-	return bin, nil
+	return bin, fn, nil
+}
+
+func fileExists(path string) bool {
+	st, err := os.Stat(path)
+	return err == nil && !st.IsDir()
 }
 
 // limitWriter caps accumulated output and records truncation.
@@ -161,17 +174,35 @@ func (t ShellTool) Exec(ctx context.Context, args string) Result {
 	}
 	// The run's `karta` bridge (20): a shim first on PATH that dials the
 	// engine's socket in this binary's `__karta` mode — a script can call
-	// Karta's own capabilities, and nothing is a CLI process.
+	// Karta's own capabilities, and nothing is a CLI process. The shim
+	// lives in the RUN directory (never in the person's ward); a login
+	// shell's profile may reset PATH, so a `karta` function is sourced
+	// through BASH_ENV as well.
 	if bridge, ok := domain.RunBridgeFrom(ctx); ok && bridge.Socket != "" {
-		if bin, err := writeKartaShim(view.Dir); err == nil {
-			self, err := os.Executable()
-			if err != nil {
-				return Result{Err: fmt.Errorf("shell: karta shim: this binary: %w", err)}
-			}
-			env = append(env, "PATH="+bin+":"+os.Getenv("PATH"), "KARTA_SOCKET="+bridge.Socket, "KARTA_BIN="+self)
-		} else {
+		scope, _ := domain.RunScopeFrom(ctx)
+		shimDir := view.Dir
+		if t.Host.runDir != nil && scope.SessionID != "" {
+			shimDir = t.Host.runDir(scope.SessionID)
+		}
+		if err := os.MkdirAll(shimDir, 0o755); err != nil {
 			return Result{Err: fmt.Errorf("shell: karta shim: %w", err)}
 		}
+		self, err := os.Executable()
+		if err != nil {
+			return Result{Err: fmt.Errorf("shell: karta shim: this binary: %w", err)}
+		}
+		// the client is the little `karta` binary beside this one when the
+		// product ships it (no engine libraries: a script's output stays
+		// clean); otherwise this binary in its `__karta` mode
+		client, mode := self, "__karta"
+		if beside := filepath.Join(filepath.Dir(self), "karta"); fileExists(beside) {
+			client, mode = beside, ""
+		}
+		bin, fn, err := writeKartaShim(shimDir, mode)
+		if err != nil {
+			return Result{Err: fmt.Errorf("shell: karta shim: %w", err)}
+		}
+		env = append(env, "PATH="+bin+":"+os.Getenv("PATH"), "KARTA_SOCKET="+bridge.Socket, "KARTA_BIN="+client, "BASH_ENV="+fn)
 	}
 	cmd.Env = env
 	// Process-group discipline (platform split): the command runs as

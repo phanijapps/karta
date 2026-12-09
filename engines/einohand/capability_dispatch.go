@@ -66,11 +66,12 @@ var verbTable = map[string]verbSpec{
 	"knowledge about":         {"knowledge_about", positional("target", "TARGET"), "TARGET", ""},
 	"knowledge find-entities": {"knowledge_find_entities", positional("prefix", "PREFIX"), "PREFIX", ""},
 	"knowledge schema":        {"knowledge_schema", noArgs, "", ""},
-	"ward list":               {"ward_list", noArgs, "", ""},
+	"ward list":               {"wards", noArgs, "", ""},
+	"ward ls":                 {"ward_list", positional("path", "PATH"), "PATH", ""},
 	"ward use":                {"ward_use", positional("name", "NAME"), "NAME", ""},
 	"ward create":             {"ward_create", positional("name", "NAME"), "NAME", "name"},
-	"ward read":               {"ward_read", positional("path", "PATH"), "PATH", ""},
-	"ward write":              {"ward_write", positional("path", "PATH"), "PATH", "path"},
+	"ward read":               {"read", positional("path", "PATH"), "PATH", ""},
+	"ward write":              {"write", positional("path", "PATH"), "PATH", "path"},
 }
 
 // ShellInner is the inner capability a plain command runs as (20): the
@@ -134,12 +135,12 @@ var jsonOnly = map[string]string{
 	"memory remember": "memory_remember", "memory revise": "memory_revise", "knowledge connect": "knowledge_connect",
 }
 
-// laterVerbs name the grammar whose capability lands in a later change
-// (plan.md §10): known, refused with the change that brings them.
-var laterVerbs = map[string]string{
-	"skill": "20", "mcp": "20", "ward": "20",
-	"context":  "21",
-	"delegate": "22", "session": "22", "post": "22", "repost": "22", "read-feed": "22", "grant-follow": "22", "pin": "22", "close": "22", "plan": "22",
+// laterVerbs are the families this build does not offer (skills, the
+// context view, delegation and threads): known words, refused in the
+// present tense — never a change number (20).
+var laterVerbs = map[string]bool{
+	"skill": true, "context": true,
+	"delegate": true, "session": true, "post": true, "repost": true, "read-feed": true, "grant-follow": true, "pin": true, "close": true,
 }
 
 // inventory is what this run may execute: the provider's tools through the
@@ -245,7 +246,7 @@ func (e *Engine) dispatch(ctx context.Context, rc runScope, inv []domain.Tool, h
 		}
 		return toolResult{inner: ToolName, output: mcpToolsText(inv, printable(cmd.Args[0], 60)), started: started}
 	}
-	if _, ok := laterVerbs[firstWord(verb)]; ok {
+	if _, later := laterVerbs[firstWord(verb)]; later {
 		return refusalResult(ToolName, CodeNotAvailable, fmt.Sprintf("`karta %s` is not available in this build; run `karta help`", verb))
 	}
 	if verbFamilies[cmd.Verb] {
@@ -272,6 +273,12 @@ func (e *Engine) runInner(ctx context.Context, rc runScope, inv []domain.Tool, h
 		// the shell step: the run's bridge opens (lazily), its id becomes
 		// the step's frame id, and the call's context tells the shell tool
 		// which run and which socket (20)
+		sctx := domain.WithRunScope(ctx, domain.RunScope{SessionID: rc.sessionID, ExecutionID: rc.execID, Agent: rc.agent})
+		if rc.events == nil {
+			// a plane's call (Quick Chat): no run, no bridge, no shim — the
+			// shell runs in the plane's working directory alone
+			return e.execInner(sctx, rc, inv, hooks, inner, tool, args, started)
+		}
 		b, err := e.bridgeFor(ctx, rc, inv, hooks)
 		if err != nil {
 			return toolResult{inner: inner, output: refusal(CodeToolFailed, "the karta bridge did not start: "+boundTo(err.Error(), 512)), err: CodeToolFailed, code: CodeToolFailed, started: started}
@@ -279,7 +286,6 @@ func (e *Engine) runInner(ctx context.Context, rc runScope, inv []domain.Tool, h
 		step := newEventID()
 		b.setStep(step)
 		defer b.setStep("")
-		sctx := domain.WithRunScope(ctx, domain.RunScope{SessionID: rc.sessionID, ExecutionID: rc.execID, Agent: rc.agent})
 		sctx = domain.WithRunBridge(sctx, domain.RunBridge{Socket: b.sock})
 		res := e.execInner(sctx, rc, inv, hooks, inner, tool, args, started)
 		res.eventID = step

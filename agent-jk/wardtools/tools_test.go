@@ -653,7 +653,7 @@ func TestShellToolTimeoutReturnsEvenWithPipeHoldingDescendant(t *testing.T) {
 // shim lands first on PATH; without either, the first engine's refusal.
 func TestShellWithoutAWardRunsInTheRunDirectory(t *testing.T) {
 	t.Parallel()
-	host, _ := newTestHost(t)
+	host, vault := newTestHost(t)
 	base := t.TempDir()
 	host.SetRunDir(func(sessionID string) string { return filepath.Join(base, "runs", sessionID) })
 	sh := ShellTool{Host: host}
@@ -674,16 +674,37 @@ func TestShellWithoutAWardRunsInTheRunDirectory(t *testing.T) {
 			t.Fatalf("the command did not run in the run directory: %v", err)
 		}
 	})
-	t.Run("the run bridge puts the karta shim first on PATH", func(t *testing.T) {
+	t.Run("the run bridge puts karta on PATH and in the shell, in the run directory", func(t *testing.T) {
 		sock := filepath.Join(base, "runs", "s-20", "karta.sock")
 		bctx := domain.WithRunBridge(runCtx, domain.RunBridge{Socket: sock})
-		res := sh.Exec(bctx, `{"command":"command -v karta; echo $KARTA_SOCKET; head -c 40 $(command -v karta)"}`)
+		// a login shell: the sourced function wins over PATH; the file is there too
+		res := sh.Exec(bctx, `{"command":"type -t karta; echo $KARTA_SOCKET; type karta | head -c 60"}`)
 		if res.Err != nil {
 			t.Fatalf("exec: %v", res.Err)
 		}
+		if !strings.Contains(res.Output, "function") || !strings.Contains(res.Output, sock) || !strings.Contains(res.Output, "KARTA_BIN") {
+			t.Fatalf("karta is not a shell function naming the socket:\n%s", res.Output)
+		}
 		shim := filepath.Join(base, "runs", "s-20", ".karta", "bin", "karta")
-		if !strings.Contains(res.Output, shim) || !strings.Contains(res.Output, sock) || !strings.Contains(res.Output, "__karta") {
-			t.Fatalf("the shim is not on PATH or the socket is not named:\n%s", res.Output)
+		if body, err := os.ReadFile(shim); err != nil || !strings.Contains(string(body), "exec \"$KARTA_BIN\" __karta \"$@\"") {
+			t.Fatalf("the shim file (no client beside the test binary: the __karta mode) = %v %q", err, body)
+		}
+	})
+	t.Run("inside a ward the shim stays in the run directory, never the ward", func(t *testing.T) {
+		if res := (UseTool{Host: host, Vault: vault}).Exec(context.Background(), `{"name":"stock-analysis"}`); res.Err != nil {
+			t.Fatalf("enter: %v", res.Err)
+		}
+		sock := filepath.Join(base, "runs", "s-20", "karta.sock")
+		bctx := domain.WithRunBridge(runCtx, domain.RunBridge{Socket: sock})
+		if res := sh.Exec(bctx, `{"command":"pwd > /dev/null"}`); res.Err != nil {
+			t.Fatalf("exec: %v", res.Err)
+		}
+		wardDir := filepath.Join(vault.Root(), "stock-analysis")
+		if _, err := os.Stat(filepath.Join(wardDir, ".karta")); !os.IsNotExist(err) {
+			t.Fatalf("the shim was written into the ward %s: %v", wardDir, err)
+		}
+		if _, err := os.Stat(filepath.Join(base, "runs", "s-20", ".karta", "bin", "karta")); err != nil {
+			t.Fatalf("the shim is not in the run directory: %v", err)
 		}
 	})
 }

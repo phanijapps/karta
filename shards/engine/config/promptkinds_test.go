@@ -187,6 +187,50 @@ func TestRetiredSystemPromptKeyTranslated(t *testing.T) {
 	}
 }
 
+// TestWardStepLineMigrates (20): a home seeded before 20 carries the
+// unprefixed ward_step line; bootstrap rewrites exactly that line to the
+// two engine-prefixed ones — once, and never an owner's own line.
+func TestWardStepLineMigrates(t *testing.T) {
+	paths := NewPaths(t.TempDir())
+	if err := os.MkdirAll(paths.ConfigDir(""), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := Bootstrap(context.Background(), paths); err != nil {
+		t.Fatal(err)
+	}
+	rp := filepath.Join(sysprompt.KindsDir(paths.ConfigDir("prompts")), sysprompt.KindResearch+".yaml")
+	seeded, _ := os.ReadFile(rp)
+	if !strings.Contains(string(seeded), "- einohand.ward_step: $karta_ward_step") {
+		t.Fatalf("a fresh home seeds the engine-prefixed lines:\n%s", seeded)
+	}
+	// a pre-20 home: the unprefixed line, as 27 shipped it
+	old := strings.Replace(string(seeded), "- eino.ward_step: $ward_step\n- einohand.ward_step: $karta_ward_step\n", "- ward_step: $ward_step\n", 1)
+	if old == string(seeded) {
+		t.Fatal("could not reconstruct the pre-20 line")
+	}
+	if err := os.WriteFile(rp, []byte(old), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Bootstrap(context.Background(), paths); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(rp)
+	if string(got) != string(seeded) {
+		t.Fatalf("the unprefixed line was not carried:\n%s", got)
+	}
+	// an owner's own ward_step line is never touched
+	mine := strings.Replace(old, "- ward_step: $ward_step", "- ward_step: $my_step", 1)
+	if err := os.WriteFile(rp, []byte(mine), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Bootstrap(context.Background(), paths); err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := os.ReadFile(rp); string(again) != mine {
+		t.Fatalf("an owner's line was rewritten:\n%s", again)
+	}
+}
+
 // TestRetiredSelectionIsTranslatedValidated (27, review P2-9): a retired
 // selection that would translate into a kind the grammar rejects fails
 // by name — before the marker drops — and an unknown os mode is an

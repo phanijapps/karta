@@ -108,6 +108,14 @@ func buildDaemon(ctx context.Context, tb testing.TB) (string, error) {
 			}
 			cmd = exec.CommandContext(ctx, "go", "build", "-o", binary, ".")
 			cmd.Dir = filepath.Join(daemonDir, "..", "agent-jk")
+			if Target() == "product-hand" { // the run bridge's client beside the product (20), as task build:agent-jk-hand ships it
+				client := exec.CommandContext(ctx, "go", "build", "-o", filepath.Join(filepath.Dir(binary), "karta"), "./cmd/karta") // beside the product, where the shell tool looks
+				client.Dir, client.Env = cmd.Dir, append(os.Environ(), "CGO_ENABLED=1", "GOWORK=off")
+				if out, err := client.CombinedOutput(); err != nil {
+					buildErr = fmt.Errorf("apiconformance: go build (karta client): %w\n%s", err, out)
+					return
+				}
+			}
 			// With the UI built (task build:ui ran), drive the product AS
 			// SHIPPED — the UI embedded — so the suite is the structural
 			// proof the SPA's catch-all shadows no contract route. Without

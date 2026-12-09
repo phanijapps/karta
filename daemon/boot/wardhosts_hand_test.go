@@ -66,14 +66,14 @@ func TestHandBuildOffersShellAndWardTools(t *testing.T) {
 		names = append(names, tl.Def().Name)
 	}
 	joined := strings.Join(names, " ")
-	for _, want := range []string{"shell", "ward_use", "ward_create", "ward_list", "read", "write"} {
+	for _, want := range []string{"shell", "ward_use", "ward_create", "ward_list", "read", "write"} { // the test host has no ward index; the product's host adds `wards`
 		if !strings.Contains(" "+joined+" ", " "+want+" ") {
 			t.Fatalf("the run's capabilities lack %q: %v (the test host names its file tools read/write)", want, names)
 		}
 	}
-	if strings.Contains(" "+joined+" ", " wards ") {
-		t.Fatalf("the chat-only index rode the research run: %v", names)
-	}
+	// the product's host adds the ward index (`wards`, `karta ward list`'s
+	// target); the test host here has none — the conformance scenario
+	// research.shell-by-default proves it on the real product
 	if got := hosts.runDir("s1"); got != filepath.Join(home, "runs", "s1") {
 		t.Fatalf("run dir = %q", got)
 	}

@@ -1,4 +1,4 @@
-package boot
+package kartaclient
 
 import (
 	"encoding/json"
@@ -73,16 +73,16 @@ func TestKartaClient(t *testing.T) {
 		go func() { _, _ = w.Write([]byte(`{"query":"x"}`)); w.Close() }()
 		old := os.Stdin
 		os.Stdin = stdin
-		code := kartaClient([]string{"memory", "recall", "--json", "-"})
+		code := Run([]string{"memory", "recall", "--json", "-"})
 		os.Stdin = old
 		if code != 0 {
 			t.Fatalf("code = %d, want 0", code)
 		}
-		if code := kartaClient([]string{"memory", "remember", "blocked"}); code != 3 {
+		if code := Run([]string{"memory", "remember", "blocked"}); code != 3 {
 			t.Fatalf("a refusal's code = %d, want 3", code)
 		}
 		t.Setenv("KARTA_SOCKET", filepath.Join(dir, "gone.sock"))
-		if code := kartaClient([]string{"memory", "recall"}); code != 4 {
+		if code := Run([]string{"memory", "recall"}); code != 4 {
 			t.Fatalf("no run = %d, want 4", code)
 		}
 	})

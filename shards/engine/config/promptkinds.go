@@ -63,7 +63,13 @@ func sameSelection(a, b SystemPromptConfig) bool {
 // system_prompt selection into the two kinds first.
 func seedPromptKinds(ctx context.Context, paths Paths, sp SystemPromptConfig) error {
 	prompts := paths.ConfigDir("prompts")
-	if prompts == "" || markerExists(paths.Home, promptKindsSeedMarker) {
+	if prompts == "" {
+		return nil
+	}
+	if err := migrateWardStep(sysprompt.KindsDir(prompts)); err != nil {
+		return err
+	}
+	if markerExists(paths.Home, promptKindsSeedMarker) {
 		return nil
 	}
 	quick, research, err := seededKinds(sp, runtime.GOOS)
@@ -197,6 +203,25 @@ func seedBytes(ctx context.Context, dest string, content []byte) error {
 	published = true
 	_ = os.Remove(tmpName) // the content lives at dest now
 	return nil
+}
+
+// migrateWardStep carries a seeded research kind forward (20): the
+// unprefixed `ward_step` line, which told the hand build to call eino's
+// `ward_use(...)`, becomes the two engine-prefixed lines — only while the
+// line is byte-identical to the shipped one (an owner's edit is never
+// touched). Runs on every bootstrap; a rewritten file is left alone after.
+func migrateWardStep(kinds string) error {
+	path := filepath.Join(kinds, sysprompt.KindResearch+".yaml")
+	raw, err := os.ReadFile(path)
+	if err != nil || !strings.Contains(string(raw), "\n- ward_step: $ward_step\n") {
+		return nil // absent, or already carried, or the owner's own line
+	}
+	out := strings.Replace(string(raw), "\n- ward_step: $ward_step\n", "\n- eino.ward_step: $ward_step\n- einohand.ward_step: $karta_ward_step\n", 1)
+	tmp := path + ".upgrade-tmp"
+	if err := os.WriteFile(tmp, []byte(out), 0o644); err != nil {
+		return fmt.Errorf("config: %s: %w", path, err)
+	}
+	return os.Rename(tmp, path)
 }
 
 // intentAnalysisKind is the analyst's kind: the rubric it renders, then

@@ -42,8 +42,9 @@ pass engines/einohand . TestWardVerbs TestMCPVerbs TestRefusalsNameThePresent Te
 ```
 
 - [ ] **AC4 — The real product.** A research run on the hand build whose
-  scripted model runs `ls` then `karta ward list`: tool rows `shell` and
-  `ward_list`, no `ward_required`.
+  scripted model runs a plain command, `karta ward list`, then a script
+  calling `karta help`: tool rows `shell` (×2) and `wards`, the help text
+  through the real client and bridge, no refusal, no startup noise.
 
 ```bash
 ( cd daemon && ZBOT_CONFORMANCE_TARGET=product-hand ZBOT_CONFORMANCE=1 go test -race -count=1 -v ./apiconformance/ 2>&1 | grep -q -- '--- PASS: TestScenarios/research.shell-by-default' ) && echo "AC4 MET"

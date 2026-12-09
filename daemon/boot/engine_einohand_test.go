@@ -63,7 +63,7 @@ func TestHandBuildMountsEinohand(t *testing.T) {
 		}
 	}
 	if kit.progressiveSkills {
-		t.Error("the hand build has no skill tool until change 20")
+		t.Error("the hand build has no skill tool (skills are a later change)")
 	}
 	if kit.rendersRoster {
 		t.Error("einohand does not fill the roster marker: the persona must be composed without it")
@@ -78,7 +78,7 @@ func TestHandBuildMountsEinohand(t *testing.T) {
 	}
 
 	if kit.activeWardName("s") != "" {
-		t.Error("the hand build hosts no wards until change 20")
+		t.Error("with no ward provider the hand build hosts no wards")
 	}
 }
 

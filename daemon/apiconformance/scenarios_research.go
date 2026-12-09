@@ -127,6 +127,11 @@ func scenarioResearchShellByDefault(ctx context.Context, d *Driver) error {
 		case 2:
 			writeCompletion(w, "", []map[string]any{{"id": "call_wards", "type": "function", "function": map[string]any{"name": "bash",
 				"arguments": mustJSON(map[string]string{"command": "karta ward list", "description": "List the wards"})}}}, "tool_calls")
+		case 3:
+			// a script that calls karta: the real shim, the product's __karta
+			// client, the run's bridge, the engine's help — end to end
+			writeCompletion(w, "", []map[string]any{{"id": "call_script", "type": "function", "function": map[string]any{"name": "bash",
+				"arguments": mustJSON(map[string]string{"command": "echo \"$(karta help | head -c 24)\"", "description": "A script calling karta"})}}}, "tool_calls")
 		default:
 			writeCompletion(w, "done: the shell is the default", nil, "stop")
 		}
@@ -157,22 +162,36 @@ func scenarioResearchShellByDefault(ctx context.Context, d *Driver) error {
 	if r.JSON200 == nil {
 		return fmt.Errorf("send: status %s", r.HTTPResponse.Status)
 	}
-	var shellRow, wardRow int
+	var shellRow, wardRow, scriptRow, markerRow int
 	for _, m := range r.JSON200.Messages {
 		if m.Role == "tool" && m.ToolName != nil {
 			if *m.ToolName == "shell" {
 				shellRow++
-				if strings.Contains(m.Content, "ward_required") || !strings.Contains(m.Content, "shell-by-default") {
-					return fmt.Errorf("the plain command did not run: %q", m.Content)
+				if strings.Contains(m.Content, "ward_required") || strings.Contains(m.Content, "WARNING: sonic") {
+					return fmt.Errorf("a shell row carries a refusal or startup noise: %q", m.Content)
 				}
 			}
-			if *m.ToolName == "ward_list" {
+			if *m.ToolName == "shell" && strings.Contains(m.Content, "shell-by-default") {
+				markerRow++
+			}
+			if *m.ToolName == "wards" { // `karta ward list` is the ward index (20)
 				wardRow++
 			}
 		}
 	}
-	if Target() == "product-hand" && (shellRow != 1 || wardRow != 1) {
-		return fmt.Errorf("the hand build's run: shell rows %d, ward_list rows %d, want 1 and 1", shellRow, wardRow)
+	var rowsDebug strings.Builder
+	for i, m := range r.JSON200.Messages {
+		fmt.Fprintf(&rowsDebug, "\n  row %d role=%s tool=%v content=%.200q", i, m.Role, m.ToolName, m.Content)
+	}
+	// the script's own step: a `shell` row whose output carries karta help's
+	// first words — the bridge answered through the real client
+	for _, m := range r.JSON200.Messages {
+		if m.Role == "tool" && m.ToolName != nil && *m.ToolName == "shell" && strings.Contains(m.Content, "Karta capabilities") {
+			scriptRow++
+		}
+	}
+	if Target() == "product-hand" && (shellRow != 2 || wardRow != 1 || scriptRow != 1 || markerRow != 1) {
+		return fmt.Errorf("the hand build's run: shell rows %d (want 2: the plain command and the script), marker rows %d, ward index rows %d, script rows %d%s", shellRow, markerRow, wardRow, scriptRow, rowsDebug.String())
 	}
 	return nil
 }

@@ -67,6 +67,20 @@ func verbLines(inv []domain.Tool, family string) []string {
 	return lines
 }
 
+// mcpToolNames lists a server's tool names (the typed name without its
+// prefix), sorted.
+func mcpToolNames(inv []domain.Tool, server string) []string {
+	prefix := "mcp_" + server + "_"
+	var out []string
+	for _, t := range inv {
+		if name, ok := strings.CutPrefix(t.Def().Name, prefix); ok {
+			out = append(out, name)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 // mcpServers names the MCP servers whose tools the inventory offers, sorted.
 func mcpServers(inv []domain.Tool) []string {
 	seen := map[string]bool{}
@@ -119,7 +133,22 @@ func helpForVerb(inv []domain.Tool, verb string) toolResult {
 	shown := verb
 	// a later verb says so before a family lists it: every `skill` verb
 	// arrives with its change
-	if _, ok := laterVerbs[firstWord(shown)]; ok {
+	if dynamicVerbs[verb] != nil {
+		servers := mcpServers(inv)
+		lines := []string{"karta mcp call SERVER TOOL --json {…} — call a tool of an MCP server this run offers; `karta mcp tools SERVER` lists a server's tools with their descriptions"}
+		for _, s := range servers {
+			lines = append(lines, "  "+s+": "+strings.Join(mcpToolNames(inv, s), ", "))
+		}
+		if len(servers) == 0 {
+			lines = append(lines, "  (no MCP server's tools are offered to this run)")
+		}
+		return toolResult{inner: ToolName, output: strings.Join(lines, "\n"), started: time.Now()}
+	}
+	// a family this build does not offer says so — unless the verb is one
+	// of its real verbs (ward and mcp are verbs now)
+	_, inTable := verbTable[verb]
+	_, dynamic := dynamicVerbs[verb]
+	if _, later := laterVerbs[firstWord(shown)]; later && !inTable && !dynamic {
 		return refusalResult(ToolName, CodeNotAvailable, fmt.Sprintf("`karta %s` is not available in this build; run `karta help`", shown))
 	}
 	if verbFamilies[verb] {

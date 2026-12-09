@@ -22,6 +22,9 @@ type CommandToolOptions struct {
 	Bus         *eventbus.Bus
 	SessionID   string
 	Description string
+	// RunDir is the chat session's run directory (20): where its shell
+	// works when no ward is entered. nil = the product's host policy alone.
+	RunDir func(sessionID string) string
 }
 
 // NewCommandTool returns einohand's model-facing surface as one tool any
@@ -51,6 +54,9 @@ func (c *commandTool) Def() domain.Def {
 func (c *commandTool) Exec(ctx context.Context, argsJSON string) domain.Result {
 	inv := inventory(toolList(c.opts.Tools), nil, false)
 	rc := runScope{sessionID: c.opts.SessionID, agent: "root", events: nil, losses: &lossLog{}}
+	if c.opts.RunDir != nil {
+		rc.rundir = c.opts.RunDir(c.opts.SessionID)
+	}
 	// the shell needs the session (its run directory when no ward is
 	// entered); a chat exchange has no bridge, so `karta` is not reachable
 	// from a script here — the description says so

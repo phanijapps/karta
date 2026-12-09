@@ -24,7 +24,17 @@ shell tool reads it, writes `<rundir>/bin/karta` (`exec "$KARTA_BIN" __karta
 "$@"`), prepends that directory to `PATH` and sets `KARTA_SOCKET`,
 `KARTA_BIN`. The product binary's `__karta` mode connects, sends
 `{argv, cwd}` (resolving `--json -` from stdin and `--json @file` first),
-prints the reply's stdout/stderr and exits with its code. The engine serves
+prints the reply's stdout/stderr and exits with its code. The client is
+`agent-jk/bin/karta` (`daemon/kartaclient`, stdlib only) when the product
+ships it beside itself — `task build:agent-jk-hand` builds it — else the
+product binary's `__karta` mode (which carries the engine libraries'
+startup banner into the script's output: the reason for the little binary).
+The shim and a `karta` shell function (`BASH_ENV`, so a login shell's
+profile cannot reset `PATH` past it) live under `<rundir>/.karta/`, never
+in the person's ward. A plane's call (Quick Chat's command tool: no run)
+opens no bridge and writes no shim. The bridge's context is the run's,
+uncancelled by any one step; `closeBridge` cancels it, and a call still in
+flight answers exit 4 and records nothing. The engine serves
 each connection in a goroutine: argv → one `Parse` (re-quoted) → the one
 dispatch path under the run's scope. The bridge closes before the run's
 terminal frame (a call after that exits 4).
@@ -39,9 +49,11 @@ script's output once. `zh/domain` gains the context keys only
 no socket code in the kernel.
 
 ## D5 — The verbs
-`ward list` → `ward_list`; `ward use NAME` → `ward_use`; `ward create
-NAME [--json {…}]` → `ward_create`; `ward read PATH` → `ward_read`;
-`ward write PATH --json {…}` → `ward_write`. `mcp call SERVER TOOL [--json
+`ward list` → `wards` (the ward index — the model picks its ward under
+einohand, so the research run offers it); `ward ls PATH` → `ward_list`
+(the active ward's files); `ward use NAME` → `ward_use`; `ward create NAME
+[--json {…}]` → `ward_create`; `ward read PATH` → `read`; `ward write PATH
+--json {…}` → `write` — the product's names (round 1, P0). `mcp call SERVER TOOL [--json
 {…}]` → the typed tool `mcp_<server>_<tool>` when it is in the inventory
 (else `not_offered`); `mcp tools SERVER` lists that server's tools the run
 may use — name and first sentence — as help does. A verb for a capability
@@ -61,6 +73,19 @@ ward provider, created lazily; transitions bind the session
 `ensureWard` re-enters the bound ward (the research path already calls it);
 `activeWardName` feeds the local-only policy. The kit hooks the shared
 recipe expects are set.
+
+## Known limits (round 1)
+
+- `mcp call` resolves `mcp_<server>_<tool>` against the inventory by
+  prefix; a server name containing `_` is split at the first one.
+- A script-heavy run writes many `script:` rows; the research exchange's
+  response replays 500 rows, so a long run's final row can fall outside
+  it (the Timeline carries everything).
+- The UI attaches tool rows to assistant call ids: `script:` rows and
+  their `parent_id` nesting show live over SSE but not after reload —
+  change 25's territory.
+- The shell is unsandboxed (the recorded trust decision); the bridge
+  socket is 0600 under the home or a private temp dir.
 
 ## Risks
 

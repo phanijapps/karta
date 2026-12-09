@@ -1,12 +1,15 @@
-package boot
+package kartaclient
 
-// The product binary's hidden `__karta` mode (20): the run bridge's client.
+// Package kartaclient is the run bridge's client (20): what a script's
+// `karta` call runs. It is its own tiny package — stdlib only, no engine
+// code — so the client binary never carries the model libraries' startup
+// noise into a script's output.
 // A script's `karta` call is `exec "$KARTA_BIN" __karta "$@"`; this dials
 // the run's socket (the engine listens), sends the words, prints the
 // engine's reply and exits with its code. `--json -` reads the object from
 // stdin and `--json @file` from a file, resolved here so the engine's
 // parser never sees them. No capability is ever a CLI process: this is a
-// transport, ~60 lines.
+// transport.
 
 import (
 	"bufio"
@@ -19,8 +22,8 @@ import (
 	"time"
 )
 
-// kartaClient runs the shim's side and returns the process's exit code.
-func kartaClient(args []string) int {
+// Run is the client's main: it returns the process's exit code.
+func Run(args []string) int {
 	sock := os.Getenv("KARTA_SOCKET")
 	if sock == "" {
 		fmt.Fprintln(os.Stderr, "[run_ended] no run to call: KARTA_SOCKET is not set")

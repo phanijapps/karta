@@ -14,6 +14,7 @@ package einohand
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -56,6 +57,7 @@ type bridge struct {
 	shortDir string // when the socket could not live in the run directory
 	ln       net.Listener
 	ctx      context.Context // the run's, uncancelled by any one step: inner calls end when the bridge closes
+	cancel   context.CancelFunc
 	mu       sync.Mutex
 	stepID   string
 	calls    int
@@ -69,48 +71,65 @@ type bridge struct {
 // bridgeFor returns the run's bridge, opening it on first use. The caller's
 // context bounds nothing here: the bridge lives as long as the run.
 func (e *Engine) bridgeFor(ctx context.Context, rc runScope, inv []domain.Tool, hooks domain.HookRunner) (*bridge, error) {
+	if rc.events == nil {
+		return nil, errNoBridge // a plane's call (Quick Chat): no run, no bridge, no shim
+	}
+	// the map is touched under the lock; the filesystem work is not (a slow
+	// disk must not stall Cancel/IsLive/Steer)
+	e.mu.Lock()
+	b, ok := e.bridges[rc.execID]
+	e.mu.Unlock()
+	if ok {
+		return b, nil
+	}
+	dir := rc.rundir
+	if dir == "" {
+		return nil, fmt.Errorf("einohand: run %s has no run directory for its karta bridge", rc.execID)
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, err
+	}
+	sock := filepath.Join(dir, "karta.sock")
+	shortDir := ""
+	if len(sock) > maxSocketPath { // a Unix socket path is bounded (104 on Linux): a long session id gets a short home
+		var err error
+		if shortDir, err = os.MkdirTemp("", "karta-"); err != nil {
+			return nil, err
+		}
+		sock = filepath.Join(shortDir, "karta.sock")
+	}
+	_ = os.Remove(sock) // a stale socket from a crashed run
+	ln, err := net.Listen("unix", sock)
+	if err != nil {
+		_ = os.Remove(shortDir)
+		return nil, err
+	}
+	if err := os.Chmod(sock, 0o600); err != nil {
+		_ = ln.Close()
+		return nil, err
+	}
+	// the caller's context carries the run; no single step may cancel it —
+	// only closeBridge does
+	bctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	b = &bridge{sock: sock, ln: ln, ctx: bctx, cancel: cancel, shortDir: shortDir, engine: e, rc: rc, inv: inv, hooks: hooks}
 	e.mu.Lock()
 	if e.bridges == nil {
 		e.bridges = map[string]*bridge{}
 	}
-	b, ok := e.bridges[rc.execID]
-	if !ok {
-		dir := rc.rundir
-		if dir == "" {
-			dir = filepath.Join(os.TempDir(), "karta-"+rc.sessionID)
-		}
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			e.mu.Unlock()
-			return nil, err
-		}
-		sock := filepath.Join(dir, "karta.sock")
-		shortDir := ""
-		if len(sock) > maxSocketPath { // a Unix socket path is bounded (104 on Linux): a long session id gets a short home
-			var err error
-			if shortDir, err = os.MkdirTemp("", "karta-"); err != nil {
-				e.mu.Unlock()
-				return nil, err
-			}
-			sock = filepath.Join(shortDir, "karta.sock")
-		}
-		_ = os.Remove(sock) // a stale socket from a crashed run
-		ln, err := net.Listen("unix", sock)
-		if err != nil {
-			e.mu.Unlock()
-			return nil, err
-		}
-		if err := os.Chmod(sock, 0o600); err != nil {
-			e.mu.Unlock()
-			return nil, err
-		}
-		// the caller's context carries the run; no single step may cancel it
-		b = &bridge{sock: sock, ln: ln, ctx: context.WithoutCancel(ctx), shortDir: shortDir, engine: e, rc: rc, inv: inv, hooks: hooks}
-		e.bridges[rc.execID] = b
-		go b.serve()
+	if other, ok := e.bridges[rc.execID]; ok { // two shell calls raced to open it: keep the first
+		e.mu.Unlock()
+		_ = ln.Close()
+		_ = os.Remove(sock)
+		return other, nil
 	}
+	e.bridges[rc.execID] = b
 	e.mu.Unlock()
+	go b.serve()
 	return b, nil
 }
+
+// errNoBridge: the caller is a plane, not a run — no bridge is opened.
+var errNoBridge = errors.New("einohand: no run, no bridge")
 
 // closeBridge ends the run's bridge: the listener closes (a script blocked
 // in a `karta` call gets exit 4), the socket file goes, the step is forgotten.
@@ -125,6 +144,9 @@ func (e *Engine) closeBridge(execID string) {
 	b.mu.Lock()
 	b.closed = true
 	b.mu.Unlock()
+	if b.cancel != nil {
+		b.cancel() // an in-flight call stops here
+	}
 	_ = b.ln.Close()
 	_ = os.Remove(b.sock)
 	if b.shortDir != "" {
@@ -156,12 +178,13 @@ func (b *bridge) serve() {
 func (b *bridge) answer(c net.Conn) {
 	defer c.Close()
 	var call bridgeCall
-	if json.NewDecoder(c).Decode(&call) != nil || len(call.Argv) == 0 {
+	if err := json.NewDecoder(c).Decode(&call); err != nil || len(call.Argv) == 0 {
+		_ = json.NewEncoder(c).Encode(bridgeReply{Stderr: "[invalid_input] karta takes a verb", Code: bridgeExitRefused})
 		return
 	}
 	b.mu.Lock()
-	closed, step := b.closed, b.stepID
-	b.calls++
+	closed, step, n := b.closed, b.stepID, b.calls+1
+	b.calls = n
 	b.mu.Unlock()
 	if closed {
 		_ = json.NewEncoder(c).Encode(bridgeReply{Stderr: "[run_ended] the run has ended", Code: bridgeExitEnded})
@@ -177,6 +200,7 @@ func (b *bridge) answer(c net.Conn) {
 	ctx, cancel := context.WithTimeout(b.ctx, bridgeCallTimeout)
 	defer cancel()
 	rc := b.rc
+	rc.events = nil        // persisted + published only: a closed run channel must never be sent to
 	rc.losses = &lossLog{} // a lost write here is logged, never fails the run
 	var res toolResult
 	cmd, err := Parse(strings.Join(words, " "))
@@ -185,11 +209,20 @@ func (b *bridge) answer(c net.Conn) {
 	} else {
 		res = b.engine.dispatch(ctx, rc, b.inv, b.hooks, cmd, time.Now())
 	}
+	// the run ended while the call ran: nothing lands after the terminal
+	// frame — the script reads exit 4 and the call is not recorded
+	b.mu.Lock()
+	closed = b.closed
+	b.mu.Unlock()
+	if closed {
+		_ = json.NewEncoder(c).Encode(bridgeReply{Stderr: "[run_ended] the run has ended", Code: bridgeExitEnded})
+		return
+	}
 	// the record: one row and one frame per inner call, nested under the
 	// shell step; the model never replays these rows (they are the person's)
 	res.eventID = newEventID()
 	if b.engine.deps.Store != nil {
-		if _, err := b.engine.appendToolRow(rc, fmt.Sprintf("script:%d", b.calls), res.inner, res.output); err != nil {
+		if _, err := b.engine.appendToolRow(rc, fmt.Sprintf("script:%d", n), res.inner, res.output); err != nil {
 			rc.losses.add("script row", err)
 		}
 	}

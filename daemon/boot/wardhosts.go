@@ -113,8 +113,9 @@ func (w *wardHosts) runDir(sessionID string) string {
 }
 
 // toolsFor is the run's capability provider for a session: the research
-// plane's capabilities plus the session host's tools (the ward tools and
-// the shell; never `wards`, the chat-only index).
+// plane's capabilities plus the session host's tools — the ward index
+// (`wards`: the model picks its ward under einohand, 20), the ward tools
+// and the shell.
 func (w *wardHosts) toolsFor(caps *domain.CapabilityRegistry) func(string) domain.Provider {
 	return func(sessionID string) domain.Provider {
 		var tools []domain.Tool
@@ -123,11 +124,7 @@ func (w *wardHosts) toolsFor(caps *domain.CapabilityRegistry) func(string) domai
 		if h == nil {
 			return staticProvider{tools}
 		}
-		for _, t := range h.Tools().Provider().Tools() {
-			if t.Def().Name != "wards" {
-				tools = append(tools, t)
-			}
-		}
+		tools = append(tools, h.Tools().Provider().Tools()...)
 		return staticProvider{domain.DedupeTools(tools)}
 	}
 }

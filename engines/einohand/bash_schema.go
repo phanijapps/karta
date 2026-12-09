@@ -29,7 +29,6 @@ const (
 	CodeNotAvailable = "not_available"
 	CodeNotOffered   = "not_offered"
 	CodeDenied       = "denied"
-	CodeWardRequired = "ward_required"
 	CodeTimeout      = "timeout"
 	CodeCancelled    = "cancelled"
 	CodeExitNonzero  = "exit_nonzero"

@@ -59,19 +59,14 @@ func rememberTools() (remember *alayaLikeRemember, recall *schemaTool) {
 	return remember, recall
 }
 
-const wardMessage = "a plain shell command needs an active ward — `karta ward use NAME` (arrives in change 20); nothing ran"
-
 // run sends one mediated command the way the driver does, minus the record.
 func run(t *testing.T, inv []domain.Tool, command string) toolResult {
 	t.Helper()
-	if !Mediated(command) {
-		return refusalResult(ToolName, CodeWardRequired, wardMessage)
-	}
-	c, err := Parse(command)
-	if err != nil {
-		return refusalResult(ToolName, CodeInvalidInput, boundTo(err.Error(), 512))
-	}
-	return (&Engine{}).dispatch(context.Background(), runScope{sessionID: "s"}, inv, nil, c, time.Now())
+	// the real path: resolveBash — a plain command is the `shell` capability's
+	// call (this run offers none: not_offered naming shell)
+	args, _ := json.Marshal(map[string]any{"command": command, "description": "replay"})
+	rc := runScope{sessionID: "s", events: make(chan domain.TimelineEvent, 1), rundir: t.TempDir()}
+	return (&Engine{}).resolveBash(context.Background(), rc, inv, nil, string(args))
 }
 
 // TestHelpCarriesTheArguments (26): discovery reaches a verb's arguments.
@@ -260,7 +255,7 @@ func TestDiscoveryReplayOfTheQuizSession(t *testing.T) {
 		// then: the eight verbs, no arguments
 		{"karta help", "", []string{"karta memory remember --json {…} —", "Run `karta help VERB`"}},
 		// then and now: a plain command needs a ward
-		{`ls -la "/home/videogamer/Downloads/ES UA2 Plate Tectonics Review.pptx"`, CodeWardRequired, nil},
+		{`ls -la "/home/videogamer/Downloads/ES UA2 Plate Tectonics Review.pptx"`, CodeNotOffered, []string{"shell"}}, // now: this run offers no shell
 		// then and now
 		{"karta ward use homework", CodeNotOffered, []string{"ward_use", "karta help"}}, // the verb exists now (20); this run offers no ward tools
 		// then and now
@@ -268,7 +263,7 @@ func TestDiscoveryReplayOfTheQuizSession(t *testing.T) {
 		// then and now: recall works
 		{`karta memory recall "plate tectonics study guide"`, "", []string{"ok:memory_recall"}},
 		// then and now
-		{`python3 -c "print('shell test')"`, CodeWardRequired, nil},
+		{`python3 -c "print('shell test')"`, CodeNotOffered, []string{"shell"}},
 		// then: "unknown field \"kind\"" — now the error names the payload's fields
 		{`karta memory remember --json '{"kind":"observation","subject":"user","content":"Pending study-prep task (requested 2026-12-08): build a self-contained interactive HTML plate-tectonics quiz from two guides"}'`,
 			"", []string{"[tool_failed] alaya invalid_input", `unknown field "kind"`, "this payload takes: observations"}},

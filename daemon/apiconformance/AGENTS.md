@@ -8,7 +8,9 @@
 > `DaemonOnly` scenario with no client half in the manifest, like
 > `wards.unwired`) drives a goal run against a scripted loopback model and
 > asserts the hand build offered exactly one tool definition; 24:
-> `chat.one-schema-run` proves the same on a Quick Chat exchange. Scenarios declare capabilities: `NeedsVault` /
+> `chat.one-schema-run` proves the same on a Quick Chat exchange; 20:
+> `research.shell-by-default` runs a plain command, `karta ward list` and a
+> script calling `karta` through the real client, bridge and engine. Scenarios declare capabilities: `NeedsVault` /
 > `NeedsNoVault`; `RunAll` probes `GET /api/wards` once and knows THREE
 > states — 404 wards-less, 200 vaulted, anything else a BROKEN gate (a
 > failure, never a skip). `wards.unwired` proves the wards-less daemon.

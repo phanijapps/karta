@@ -31,10 +31,14 @@ builds what the gate was waiting for.
   the one dispatch path under the run's scope — hooks, allowlist, local-only,
   rows and nested frames — and only what the script prints returns. Exit
   codes: 0 result · 1 the tool failed · 3 a refusal · 4 the run ended. The
-  product binary answers in a hidden `__karta` mode: no capability is ever a
-  CLI process.
-- **The ward verbs**: `karta ward list / use / create`, `karta ward read /
-  write` — onto the ward tools the product already has. Entering a ward
+  client is the little `karta` binary the product ships beside itself
+  (else the product binary's hidden `__karta` mode): no capability is ever
+  a CLI process. Quick Chat's shell runs in its run directory without a
+  bridge.
+- **The ward verbs**: `karta ward list` (the index), `karta ward use /
+  create`, `karta ward ls` (the active ward's files), `karta ward read /
+  write` — onto the ward tools the product already has, under their real
+  names. Entering a ward
   changes the working directory, makes its `AGENTS.md` the task's guidance,
   and binds the session (restarts re-enter). The hand build keeps a sticky
   host per session, as the chat plane does.

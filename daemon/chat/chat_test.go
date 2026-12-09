@@ -625,3 +625,44 @@ func TestChatToolPlaneIsWardAndMCPOnly(t *testing.T) {
 type emptyBase struct{}
 
 func (emptyBase) Tools() []domain.Tool { return nil }
+
+// TestChatWindowSkipsScriptRows (20): a tool row a script made through a
+// run's bridge (`script:<n>`) is never replayed to the chat model as an
+// orphan tool message.
+func TestChatWindowSkipsScriptRows(t *testing.T) {
+	fc := &fakeCompleter{responses: []providers.ChatResponse{plainResp("ok")}}
+	svc, _ := newService(t, fc)
+	svc.SetPromptComposer(func(context.Context, string) (string, error) { return "<role>Karta.</role>", nil })
+	sid := DefaultSessionID
+	if _, err := svc.store.EnsureSession(sid, "chat"); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range []store.Message{
+		{ID: "m1", SessionID: sid, ExecutionID: "exec-root-" + sid, Role: "user", Content: "earlier"},
+		{ID: "m2", SessionID: sid, ExecutionID: "exec-root-" + sid, Role: "assistant", Content: "", ToolCalls: `[{"id":"c1","type":"function","function":{"name":"bash","arguments":"{}"}}]`},
+		{ID: "m3", SessionID: sid, ExecutionID: "exec-root-" + sid, Role: "tool", ToolCallID: "c1", ToolName: "shell", Content: "the script's output"},
+		{ID: "m4", SessionID: sid, ExecutionID: "exec-root-" + sid, Role: "tool", ToolCallID: "script:1", ToolName: "memory_recall", Content: `{"items":[{"record":{"content":"INNER-SECRET"}}]}`},
+		{ID: "m5", SessionID: sid, ExecutionID: "exec-root-" + sid, Role: "assistant", Content: "done earlier"},
+	} {
+		if _, err := svc.store.Append(m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if out := svc.SendIn(context.Background(), sid, "hi", "p", "m"); out.Err != nil {
+		t.Fatalf("send: %v", out.Err)
+	}
+	for _, m := range fc.lastMessages {
+		if m.Role == "tool" && (m.ToolCallID == "script:1" || strings.Contains(m.Content, "INNER-SECRET")) {
+			t.Fatalf("a script row reached the chat model: %+v", m)
+		}
+	}
+	var sawShell bool
+	for _, m := range fc.lastMessages {
+		if m.Role == "tool" && m.ToolCallID == "c1" {
+			sawShell = true
+		}
+	}
+	if !sawShell {
+		t.Fatal("the shell step's own row must still be replayed (paired with its call)")
+	}
+}

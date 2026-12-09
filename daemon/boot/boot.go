@@ -29,6 +29,7 @@ import (
 	"zbot/zh/domain"
 
 	"zbot/daemon/chat"
+	"zbot/daemon/kartaclient"
 	"zbot/daemon/mcpprobe"
 	"zbot/daemon/scheduler"
 	"zbot/daemon/server"
@@ -70,7 +71,7 @@ func Main(cfg Config) {
 	// The run bridge's client (20): a script's `karta` call is `exec
 	// "$KARTA_BIN" __karta "$@"` — answered here, before any flag parses.
 	if len(os.Args) > 1 && os.Args[1] == "__karta" {
-		os.Exit(kartaClient(os.Args[2:]))
+		os.Exit(kartaclient.Run(os.Args[2:]))
 	}
 	homeFlag := flag.String("home", cfg.Home, "z-Bot home root (default ~/.zbot; ZBOT_HOME also honored)")
 	seedFlag := flag.String("seed-memory", "", "write a fixture seed (JSON: sessions with observations, entities, relationships) through the real distillation path into a FRESH home's alaya and exit — conformance fixtures only")

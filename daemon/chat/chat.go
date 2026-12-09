@@ -355,6 +355,9 @@ func windowToChatMessages(hw store.HistoryWindow) []providers.ChatMessage {
 		}
 	}
 	for _, m := range hw.Rows {
+		if m.Role == "tool" && strings.HasPrefix(m.ToolCallID, "script:") {
+			continue // a call a script made through a run's bridge (20): the person's record, never the model's message
+		}
 		name := m.ToolName
 		if w, ok := wire[m.ToolCallID]; ok {
 			name = w
