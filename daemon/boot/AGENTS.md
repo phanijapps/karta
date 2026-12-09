@@ -189,3 +189,13 @@ requires the hand build's own engine test; `test:conformance:product-hand`
 drives the suite against the hand product, including
 `research.one-schema-run` (a scripted loopback model sees exactly one tool
 definition). Never a runtime switch; never both engines in one binary.
+
+## The chat plane follows the engine (24)
+
+`engineKit.chatTools` (nil on eino) lets a build replace the chat
+exchange's typed tools: `wireChatToolPlane` computes the guarded set as
+before and, when the hook is set, hands it to the kit — the einohand
+build returns one tool, `einohand.NewCommandTool` over that set, so Quick
+Chat reaches the same guarded capabilities as `karta …` verbs. The
+guards apply as inner tools; the chat fills its roster marker with the
+one definition.

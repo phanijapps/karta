@@ -46,7 +46,7 @@ func (emptyProvider) Tools() []domain.Tool { return nil }
 // on the chat plane, its tools bound where the plane owns the instance
 // (the ward tools to the sticky host), the guards applied as today — the
 // policies' declarations moving onto the capabilities is follow-up C.
-func wireChatToolPlane(chatSvc *chat.Service, wards domain.WardProvider, caps *domain.CapabilityRegistry, db *zbotstore.Store, bus *eventbus.Bus, catalog *providers.Catalog) {
+func wireChatToolPlane(chatSvc *chat.Service, wards domain.WardProvider, caps *domain.CapabilityRegistry, db *zbotstore.Store, bus *eventbus.Bus, kit *engineKit, catalog *providers.Catalog) {
 	var host domain.WardHost
 	if wards != nil {
 		host = wards.NewHost()
@@ -107,6 +107,11 @@ func wireChatToolPlane(chatSvc *chat.Service, wards domain.WardProvider, caps *d
 				}
 				set = append(set, tool)
 			}
+		}
+		if kit.chatTools != nil {
+			// 24: under the einohand build the chat exchange offers the one
+			// command tool over these guarded capabilities
+			return kit.chatTools(set, sessionID)
 		}
 		return set
 	})

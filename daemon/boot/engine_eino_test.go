@@ -48,6 +48,9 @@ func TestDefaultBuildMountsEino(t *testing.T) {
 	if !ok || eng == nil || eng.Name() != "eino" {
 		t.Fatalf("the seam holds %v, want eino", eng)
 	}
+	if kit.chatTools != nil {
+		t.Error("the default build keeps the chat exchange's typed tools")
+	}
 	for name, set := range map[string]bool{"recovery": kit.recovery != nil, "ensureWard": kit.ensureWard != nil, "bindWards": kit.bindWards != nil,
 		"setModelValidator": kit.setModelValidator != nil, "afterToolsMounted": kit.afterToolsMounted != nil, "dropWard": kit.dropWard != nil,
 		"evictWard": kit.evictWard != nil, "dropSourceIndex": kit.dropSourceIndex != nil, "activeWardName": kit.activeWardName != nil,

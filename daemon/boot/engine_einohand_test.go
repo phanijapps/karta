@@ -3,6 +3,7 @@
 package boot
 
 import (
+	"context"
 	"io"
 	"log"
 	"testing"
@@ -11,6 +12,7 @@ import (
 	"zbot/shard/engine/providers"
 	"zbot/shard/engine/registry"
 	"zbot/shard/engine/store"
+	"zbot/zh/domain"
 )
 
 // TestHandBuildMountsEinohand: this build mounts einohand on the seam —
@@ -64,7 +66,25 @@ func TestHandBuildMountsEinohand(t *testing.T) {
 	if kit.rendersRoster {
 		t.Error("einohand does not fill the roster marker: the persona must be composed without it")
 	}
+	// 24: Quick Chat gets the one tool over the chat plane's guarded set
+	if kit.chatTools == nil {
+		t.Fatal("the hand build must replace the chat exchange's typed tools with the command tool")
+	}
+	chatTools := kit.chatTools([]domain.Tool{&fakeBashProbe{}}, "chat-default")
+	if len(chatTools) != 1 || chatTools[0].Def().Name != "bash" {
+		t.Fatalf("the chat exchange's tools = %d, want one named bash", len(chatTools))
+	}
+
 	if kit.activeWardName("s") != "" {
 		t.Error("the hand build hosts no wards until change 20")
 	}
 }
+
+// fakeBashProbe stands in for a guarded chat capability.
+type fakeBashProbe struct{}
+
+func (fakeBashProbe) Def() domain.Def {
+	return domain.Def{Name: "memory_recall", Description: "probe", ParamsJSON: `{"type":"object"}`}
+}
+
+func (fakeBashProbe) Exec(context.Context, string) domain.Result { return domain.Result{Output: "ok"} }

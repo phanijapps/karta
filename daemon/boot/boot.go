@@ -311,7 +311,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// Quick chat's tool plane (operator direction): ward read/write/
 	// shell + the live MCP tools — no clock/echo/alaya tools.
 	chatSvc.SetCapabilities(mounted.caps)
-	wireChatToolPlane(chatSvc, wardProvider, mounted.caps, db, bus, catalog)
+	wireChatToolPlane(chatSvc, wardProvider, mounted.caps, db, bus, kit, catalog)
 
 	// The session model (add-chat-modes): research sessions run the
 	// engine pipeline in their own transcript, and ward enters update

@@ -102,7 +102,8 @@ engines/                # ENGINES, NOT CAPABILITIES — each its own module zbot
   eino/                  #   THE FIRST ENGINE — the CloudWeGo Eino adapter (ADK + legacy loops, the tool seam, delegation, history policy) +
                          #   piece/ (the one caller of its constructor; engines/eino/piece). Built by `task build:agent-jk` (the default)
   einohand/              #   THE SECOND ENGINE (engines/einohand, 19): a lean driver on Eino, ONE `bash` tool, Karta's capabilities as `karta …` commands
-                         #   executed under their inner names on its own seam; gated by the engine-contract suite. Built by `task build:agent-jk-hand`
+                         #   executed under their inner names on its own seam; gated by the engine-contract suite. Under this build
+                         #   Quick Chat offers the same one tool (24: `NewCommandTool`, mounted by the chat plane). Built by `task build:agent-jk-hand`
                          #   (`-tags einohand`; 23): one engine per binary, chosen at build time in daemon/boot's tagged wiring files.
 daemon/                  # THE DAEMON — module zbot/daemon (rule 6.4): the contract's HTTP/SSE handlers (chi + oapi-codegen),
                          #   the harness services they name (chat, scheduler, skillhub, mcpimport, uiprefs), the MCP probe,

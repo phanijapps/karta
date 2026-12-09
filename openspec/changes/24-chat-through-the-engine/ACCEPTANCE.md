@@ -1,0 +1,68 @@
+# Acceptance — 24-chat-through-the-engine
+
+Exactly five, each a command. Each FAILED on `main` before implementation
+(recorded below); each must pass on the branch; the one-shot must print
+`ALL ACS MET`.
+
+`pass` runs the named top-level tests with `-race` and requires every
+`--- PASS: <name> (` line (the module directory is the `pass` directory):
+
+```bash
+pass() (
+  dir=$1; pkg=$2; shift 2
+  cd "$dir" || exit 1
+  output=$(GOWORK=off CGO_ENABLED=1 go test -race -count=1 -v -run "^($(printf '%s|' "$@" | sed 's/|$//'))$" "$pkg" 2>&1 || :)
+  if printf '%s\n' "$output" | grep -Eq '^--- FAIL:|^panic:|^FAIL([[:space:]]|$)'; then printf '%s\n' "$output"; exit 1; fi
+  for name in "$@"; do printf '%s\n' "$output" | grep -Eq "^--- PASS: ${name} \(" || exit 1; done
+)
+```
+
+- [ ] **AC1 — The chat exchange records what ran.** A facade tool's inner
+  name lands on the tool row and the event; the intent row keeps the
+  wire name.
+
+```bash
+pass daemon ./chat TestSendFacadeToolRecordsInnerName && echo "AC1 MET"
+```
+
+- [ ] **AC2 — The command tool dispatches under inner names.** Hooks see
+  them; the result names them; refusals are text.
+
+```bash
+pass engines/einohand . TestCommandToolDispatchesUnderInnerName && echo "AC2 MET"
+```
+
+- [ ] **AC3 — Wired by the build.** The hand build's chat plane offers
+  one `bash` tool over the guarded set; the default build keeps its
+  typed tools.
+
+```bash
+( cd daemon && GOWORK=off CGO_ENABLED=1 go test -race -count=1 -tags einohand -v -run '^TestHandBuildMountsEinohand$' ./boot/ 2>&1 | grep -q '^--- PASS: TestHandBuildMountsEinohand' && GOWORK=off CGO_ENABLED=1 go test -race -count=1 -v -run '^TestDefaultBuildMountsEino$' ./boot/ 2>&1 | grep -q '^--- PASS: TestDefaultBuildMountsEino' ) && grep -q 'chatTools' daemon/boot/engine_einohand.go && ! grep -q 'chatTools =' daemon/boot/engine_eino.go && echo "AC3 MET"
+```
+
+- [ ] **AC4 — The chat proof on both products.** Quick Chat against a
+  scripted model: one definition per request on the hand build; the
+  exchange completes on eino.
+
+```bash
+( export PATH="$HOME/go/bin:$PATH"; task test:conformance:product >/tmp/ac24-4a.log 2>&1 && task test:conformance:product-hand >/tmp/ac24-4b.log 2>&1 ) && grep -q '^ok' /tmp/ac24-4a.log && grep -qE '^\s+--- PASS: TestScenarios/chat.one-schema-run' /tmp/conformance-product-hand.log && echo "AC4 MET"
+```
+
+- [ ] **AC5 — The documents and the record.** The three package
+  documents name the facade; the change validates.
+
+```bash
+grep -q 'ExecutedAs' daemon/chat/AGENTS.md && grep -q 'NewCommandTool' engines/einohand/AGENTS.md && grep -q 'chatTools' daemon/boot/AGENTS.md && ( export PATH="$HOME/go/bin:$PATH"; openspec validate 24-chat-through-the-engine 2>&1 | grep -q 'is valid' ) && echo "AC5 MET"
+```
+
+## Each one FAILED on `main` first
+
+| AC | On `main` `f7983ec` | Exit |
+|---|---|---|
+| AC1 | | |
+| AC2 | | |
+| AC3 | | |
+| AC4 | | |
+| AC5 | | |
+
+(Filled with the exact output at implementation start, task 24.1.)

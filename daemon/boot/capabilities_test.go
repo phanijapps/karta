@@ -146,6 +146,6 @@ func chatForTest(t *testing.T, ctx context.Context, home, mcps string, adopt fun
 		return "## Role\n\nYou are Karta.\n\n" + domain.ToolRosterMarker + "\n\n## Custom\n\nx", nil
 	})
 	svc.SetCapabilities(mounted.caps)
-	wireChatToolPlane(svc, wardProvider, mounted.caps, db, bus, providers.NewCatalog())
+	wireChatToolPlane(svc, wardProvider, mounted.caps, db, bus, &engineKit{}, providers.NewCatalog())
 	return svc, fc, sys
 }

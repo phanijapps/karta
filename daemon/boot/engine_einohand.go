@@ -62,6 +62,14 @@ func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *eng
 	}
 	// no ward hosting until change 20: a session's ward stays bound in the
 	// store and its runs proceed unhosted — a valid state (05)
+	// 24: Quick Chat gets the one tool too — the same parser, verb table and
+	// hooks as research, over the chat plane's guarded capabilities.
+	kit.chatTools = func(typed []domain.Tool, sessionID string) []domain.Tool {
+		return []domain.Tool{einohand.NewCommandTool(einohand.CommandToolOptions{
+			Tools: staticProvider{typed}, Hooks: &hooks.Runner{Snapshot: in.reg.Snapshot},
+			Store: in.db, Bus: in.bus, SessionID: sessionID,
+		})}
+	}
 	kit.activeWardName = func(string) string { return "" }
 	return nil
 }
@@ -75,3 +83,8 @@ func (m *mounts) publishEngine(eng domain.AgentEngine) error {
 	}
 	return nil
 }
+
+// staticProvider fixes a tool set as a provider.
+type staticProvider struct{ tools []domain.Tool }
+
+func (p staticProvider) Tools() []domain.Tool { return p.tools }

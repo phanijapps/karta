@@ -80,7 +80,7 @@ func TestNoSnapshotRequestThroughBootListProviderRefreshAndRun(t *testing.T) {
 	svc := chat.NewStoreBacked(db, ps, fc, listProv{}, bus, nil)
 	svc.SetPersona(func() (string, error) { return "## Role\n\nYou are Karta.\n", nil })
 	svc.SetCapabilities(mounted.caps)
-	wireChatToolPlane(svc, nil, mounted.caps, db, bus, providers.NewCatalog())
+	wireChatToolPlane(svc, nil, mounted.caps, db, bus, &engineKit{}, providers.NewCatalog())
 
 	api := server.New(ps, providers.NewClient(), catalog, svc, nil, bus, db, nil, nil, nil, nil, "test")
 	srv := httptest.NewServer(api.Routes())

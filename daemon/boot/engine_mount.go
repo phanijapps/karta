@@ -84,6 +84,11 @@ type engineKit struct {
 	// droppers clear engine-held state on Leave / eviction / clear.
 	dropWard, evictWard, dropSourceIndex func(sessionID string)
 
+	// chatTools (24): replaces the chat exchange's typed tools with the
+	// engine's own surface — the einohand build mounts its one command tool
+	// over the guarded set the chat plane computes; nil keeps the typed tools.
+	chatTools func(typed []domain.Tool, sessionID string) []domain.Tool
+
 	// rendersRoster: the engine replaces the persona's tool-roster marker
 	// with its live inventory at model time (eino). An engine that does not
 	// must not be sent the marker (zh/domain: "a composed prompt that still
