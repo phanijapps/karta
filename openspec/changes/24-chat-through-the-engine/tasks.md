@@ -43,6 +43,6 @@ plant-falsified (one "planted:" clause per task).
 - [x] 24.7 **2026-12-08:** the three package documents and the root map's einohand line; round 2: the docs say what the UI does (the thread draws bubbles; the Work tab shows the step), the facade's description is stated, `chat.one-schema-run` is named where the suite is documented.`daemon/chat/AGENTS.md` (the facade's row), `daemon/boot/AGENTS.md`
   (the kit hook), `engines/einohand/AGENTS.md` (the command tool), the
   root map's einohand line.
-- [ ] 24.8 Read-only review; every P0/P1 re-verified by running; `task
+- [x] 24.8 **2026-12-08:** `task verify` green on `ad6f99e` (`/tmp/ac24-verify4.log`, VERIFY_EXIT=0; 24 scenarios on each product, `chat.one-schema-run` among them); one-shot `ALL 5 ACS MET` on `ad6f99e`. Review: round 1 found 2 P1 (both fixed failing-test-first) and 9 P2 (all taken); round 2 found 0 P0/P1 and 5 P2 (all taken). One `task verify` run (`/tmp/ac24-verify3.log`) stopped on `zh/compose` `TestFailureIsStickyAndLeavesNothing` — a package 24 does not touch, untouched since change 10; 0 failures in 340 isolated reruns, a load-ordering race in that test (the state reads `Failed` before the effect's dispose runs) — left as a follow-up, not fixed inside 24.Read-only review; every P0/P1 re-verified by running; `task
   verify` green (both builds); the one-shot prints `ALL ACS MET`; each
   AC's FAIL on `main` recorded.
