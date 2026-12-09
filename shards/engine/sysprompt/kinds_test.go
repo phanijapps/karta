@@ -1,0 +1,177 @@
+package sysprompt
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"zbot/shard/engine/registry"
+)
+
+func writeKinds(t *testing.T, files map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for name, body := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+// TestKindRender (27): a kind is an ordered YAML array of sections; each
+// renders as a tag; engine-namespaced sections skip on other engines;
+// an empty dynamic result skips; dynamic-only renders the dynamics.
+func TestKindRender(t *testing.T) {
+	dir := writeKinds(t, map[string]string{
+		"quick_chat.yaml": `
+- role!: role.md
+- soul: soul.md
+- os: os-linux.md
+- method: |
+    First line.
+    Second line.
+- context: $recall
+- eino.roster: $roster
+`,
+		"research.yaml": `
+- role!: role
+- context: $recall
+- task_analysis: $task_analysis
+`,
+	})
+	snap := snapWith(map[string]string{"role": "# Role\n\nI am Karta.", "soul": "# Soul\n\nShort sentences.", "os-linux": "# OS (Linux)\n\nHome is ~/.zbot."})
+	t.Run("tags in array order, files resolved by stem, inline text kept", func(t *testing.T) {
+		k, err := LoadKind(dir, "quick_chat")
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := k.Render("eino", snap, Inputs{
+			"recall": func() (string, error) { return "Remembered: the auth decision", nil },
+			"roster": func() (string, error) { return "<!-- tool-roster -->", nil },
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := "<role>\n# Role\n\nI am Karta.\n</role>\n\n<soul>\n# Soul\n\nShort sentences.\n</soul>\n\n<os>\n# OS (Linux)\n\nHome is ~/.zbot.\n</os>\n\n<method>\nFirst line.\nSecond line.\n</method>\n\n<context>\nRemembered: the auth decision\n</context>\n\n<roster>\n<!-- tool-roster -->\n</roster>"
+		if out != want {
+			t.Fatalf("render =\n%s\nwant\n%s", out, want)
+		}
+	})
+	t.Run("a section for another engine is skipped without a word", func(t *testing.T) {
+		k, _ := LoadKind(dir, "quick_chat")
+		out, err := k.Render("einohand", snap, Inputs{"recall": func() (string, error) { return "", nil }})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(out, "roster") || strings.Contains(out, "<context>") {
+			t.Fatalf("the hand build's render =\n%s", out)
+		}
+	})
+	t.Run("an empty dynamic result skips its section", func(t *testing.T) {
+		k, _ := LoadKind(dir, "quick_chat")
+		out, err := k.Render("eino", snap, Inputs{
+			"recall": func() (string, error) { return "  ", nil },
+			"roster": func() (string, error) { return "R", nil },
+		})
+		if err != nil || strings.Contains(out, "context") || !strings.Contains(out, "<roster>\nR\n</roster>") {
+			t.Fatalf("render = %q, %v", out, err)
+		}
+	})
+	t.Run("dynamic-only renders the dynamics alone, in order", func(t *testing.T) {
+		k, _ := LoadKind(dir, "research")
+		out, err := k.Render("eino", snap, Inputs{
+			"recall":        func() (string, error) { return "fact", nil },
+			"task_analysis": func() (string, error) { return "- Primary intent: x", nil },
+		}, DynamicOnly())
+		if err != nil || out != "<context>\nfact\n</context>\n\n<task_analysis>\n- Primary intent: x\n</task_analysis>" {
+			t.Fatalf("dynamic-only = %q, %v", out, err)
+		}
+		if empty, err := (Kind{Name: "x", Sections: []Section{{Name: "context", Input: "recall"}}}).Render("eino", snap, Inputs{"recall": func() (string, error) { return "", nil }}, DynamicOnly()); err != nil || empty != "" {
+			t.Fatalf("an empty dynamic-only render = %q, %v", empty, err)
+		}
+	})
+	t.Run("an optional file that is absent is skipped; a required one resolves by stem without .md", func(t *testing.T) {
+		k, _ := LoadKind(dir, "research")
+		out, err := k.Render("eino", snap, Inputs{
+			"recall":        func() (string, error) { return "", nil },
+			"task_analysis": func() (string, error) { return "T", nil },
+		})
+		if err != nil || !strings.HasPrefix(out, "<role>\n# Role") || strings.Contains(out, "<context>") {
+			t.Fatalf("render = %q, %v", out, err)
+		}
+	})
+	t.Run("the renderer re-reads the kind and joins base inputs with the call's", func(t *testing.T) {
+		r := NewRenderer(dir, "eino", func() registry.Snapshot { return snap }, Inputs{"roster": func() (string, error) { return "<!-- tool-roster -->", nil }})
+		out, err := r.Render("quick_chat", Inputs{"recall": func() (string, error) { return "c", nil }}, false)
+		if err != nil || !strings.Contains(out, "<roster>") || !strings.Contains(out, "<context>\nc\n</context>") {
+			t.Fatalf("renderer = %q, %v", out, err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "quick_chat.yaml"), []byte("- role!: role.md\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out, err = r.Render("quick_chat", nil, false)
+		if err != nil || out != "<role>\n# Role\n\nI am Karta.\n</role>" {
+			t.Fatalf("after the edit = %q, %v", out, err)
+		}
+	})
+	t.Run("Validate accepts the kinds and names what is wrong", func(t *testing.T) {
+		if err := Validate(dir); err != nil {
+			t.Fatalf("validate: %v", err)
+		}
+		bad := writeKinds(t, map[string]string{"x.yaml": "- role!: $role\n"})
+		if err := Validate(bad); err == nil || !strings.Contains(err.Error(), "must name a prompt file") {
+			t.Fatalf("a required section naming an input = %v", err)
+		}
+		if err := Validate(filepath.Join(dir, "none")); err == nil {
+			t.Fatal("an empty kinds directory must fail boot")
+		}
+	})
+}
+
+// TestKindErrors (27): every failure is typed and names the kind, the
+// section and the file or input.
+func TestKindErrors(t *testing.T) {
+	cases := map[string]struct {
+		file    string
+		inputs  Inputs
+		wantErr string
+	}{
+		"not an array":             {file: "role: role.md\n", wantErr: `kind "k"`},
+		"two keys in one entry":    {file: "- role: role.md\n  soul: soul.md\n", wantErr: "entry 1 must be exactly one"},
+		"bad key":                  {file: "- Role!: role.md\n", wantErr: `section "Role!"`},
+		"empty value":              {file: "- role:\n", wantErr: "needs a value"},
+		"bad input name":           {file: "- role!: role.md\n- context: $Recall\n", wantErr: "an input name is"},
+		"duplicate key":            {file: "- role!: role.md\n- role: soul.md\n", wantErr: "the key repeats"},
+		"no sections":              {file: "[]\n", wantErr: "lists no sections"},
+		"required file missing":    {file: "- role!: nosuch.md\n", wantErr: "required file config/prompts/nosuch.md is missing"},
+		"required file empty":      {file: "- role!: empty.md\n", inputs: nil, wantErr: "required section is empty"},
+		"input without a supplier": {file: "- role!: role.md\n- context: $recall\n", wantErr: "input $recall has no supplier"},
+		"input error":              {file: "- role!: role.md\n- context: $recall\n", inputs: Inputs{"recall": func() (string, error) { return "", errors.New("store down") }}, wantErr: "input $recall: store down"},
+		"rendered nothing":         {file: "- soul: soul.md\n", wantErr: "rendered nothing"},
+	}
+	empty := snapWith(map[string]string{"role": "r", "empty": "   "})
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := writeKinds(t, map[string]string{"k.yaml": c.file})
+			var err error
+			k, loadErr := LoadKind(dir, "k")
+			if loadErr != nil {
+				err = loadErr
+			} else {
+				_, err = k.Render("eino", empty, c.inputs)
+			}
+			if err == nil || !strings.Contains(err.Error(), c.wantErr) {
+				t.Fatalf("err = %v, want it to contain %q", err, c.wantErr)
+			}
+		})
+	}
+	t.Run("a bad file name", func(t *testing.T) {
+		dir := writeKinds(t, map[string]string{"Quick-Chat.yaml": "- role!: role.md\n"})
+		if _, err := LoadKinds(dir); err == nil || !strings.Contains(err.Error(), "a kind file is named") {
+			t.Fatalf("err = %v", err)
+		}
+	})
+}

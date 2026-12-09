@@ -7,9 +7,12 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+
 	"zbot/shard/engine/store"
+	"zbot/shard/engine/sysprompt"
 
 	"testing"
+
 	"zbot/shard/engine/intent"
 	"zbot/zh/domain"
 )
@@ -120,6 +123,7 @@ func TestResearchIntentEndToEndAcrossContinuationAndRestart(t *testing.T) {
 	makeWrapper := func(db *store.Store) *intent.Wrapper {
 		return &intent.Wrapper{Engine: engine, Analyzer: &intent.Analyzer{Completer: completer}, Cfg: intent.Config{
 			Enabled: true, BindModel: func(context.Context, string) (string, string, error) { return "fingerprint", "cloud", nil },
+			RenderResearch: func(sysprompt.Inputs, bool) (string, error) { return "<role>I am Karta.</role>", nil },
 			PrepareResearchIntent: func(sid, goal string) (bool, bool, string, *domain.IntentAnalysisPayload, error) {
 				out, err := db.PrepareResearchIntent(sid, goal)
 				return out.Research, out.Owner, out.Goal, out.Analysis, err

@@ -95,6 +95,10 @@ type engineKit struct {
 	// carries the marker at model time is a bug") — the persona is composed
 	// without it.
 	rendersRoster bool
+
+	// engineName is the mounted engine's name (the kind's `engine.`
+	// sections include themselves only for it).
+	engineName string
 }
 
 // restoreCatalog builds the model catalog from the store and the provider

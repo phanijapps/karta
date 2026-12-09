@@ -1,0 +1,159 @@
+package config
+
+import (
+	"context"
+	"os"
+
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"gopkg.in/yaml.v3"
+
+	"zbot/shard/engine/sysprompt"
+)
+
+// TestPromptKindsSeed (27): a fresh home seeds the three kinds and the
+// plan protocol, write-once — a later edit or deletion sticks; the seeded
+// kinds load and validate.
+func TestPromptKindsSeed(t *testing.T) {
+	home := t.TempDir()
+	paths := NewPaths(home)
+	if err := Bootstrap(context.Background(), paths); err != nil {
+		t.Fatal(err)
+	}
+	kinds := filepath.Join(paths.ConfigDir("prompts"), PromptKindsDirName)
+	for _, f := range []string{"quick_chat.yaml", "research.yaml", "intent_analysis.yaml"} {
+		if _, err := os.Stat(filepath.Join(kinds, f)); err != nil {
+			t.Fatalf("kind %s not seeded: %v", f, err)
+		}
+	}
+	plan, err := os.ReadFile(filepath.Join(paths.ConfigDir("prompts"), PlanProtocolPromptName))
+	if err != nil || !strings.Contains(string(plan), PlanProtocolBody) {
+		t.Fatalf("plan protocol seed: %v %q", err, plan)
+	}
+	if err := sysprompt.Validate(kinds); err != nil {
+		t.Fatalf("seeded kinds do not validate: %v", err)
+	}
+	research, _ := os.ReadFile(filepath.Join(kinds, "research.yaml"))
+	for _, want := range []string{"- role!: role.md\n", "- soul: soul.md\n", "- os: " + osSectionFor("auto", "linux") + ".md\n", "- method: method.md\n", "- protocol: research-protocol.md\n", "- context: $recall\n", "- task_analysis: $task_analysis\n", "- ward_step: $ward_step\n", "- skills: $skills\n", "- eino.tools: tools.md\n", "- eino.roster: $roster\n"} {
+		if !strings.Contains(string(research), want) {
+			t.Fatalf("research.yaml lacks %q:\n%s", want, research)
+		}
+	}
+	if strings.Index(string(research), "- protocol: research-protocol.md") > strings.Index(string(research), "- context: $recall") {
+		t.Fatalf("the static sections come before the dynamic ones:\n%s", research)
+	}
+	quick, _ := os.ReadFile(filepath.Join(kinds, "quick_chat.yaml"))
+	for _, no := range []string{"protocol", "task_analysis", "roster", "eino.tools"} {
+		if strings.Contains(string(quick), no) {
+			t.Fatalf("quick_chat.yaml carries %q:\n%s", no, quick)
+		}
+	}
+	// write-once: with the marker present, an edit survives and a deletion
+	// stays deleted (the marker is what makes deletions final)
+	edited := filepath.Join(kinds, "soul.yaml")
+	if err := os.WriteFile(edited, []byte("- role!: role.md\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rp := filepath.Join(kinds, "research.yaml")
+	if err := os.WriteFile(rp, []byte("# mine\n- role!: role.md\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(kinds, "quick_chat.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	if err := Bootstrap(context.Background(), paths); err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := os.ReadFile(rp); string(again) != "# mine\n- role!: role.md\n" {
+		t.Fatalf("an edited kind was overwritten:\n%s", again)
+	}
+	if _, err := os.Stat(filepath.Join(kinds, "quick_chat.yaml")); !os.IsNotExist(err) {
+		t.Fatalf("a deleted kind resurrected (%v)", err)
+	}
+	// a first run that wrote the files but crashed before its marker: the
+	// publish step itself must keep the edit (a deleted file is seeded
+	// again — nothing recorded the deletion)
+	if err := os.Remove(filepath.Join(home, promptKindsSeedMarker)); err != nil {
+		t.Fatal(err)
+	}
+	if err := Bootstrap(context.Background(), paths); err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := os.ReadFile(rp); string(again) != "# mine\n- role!: role.md\n" {
+		t.Fatalf("without the marker an edited kind was overwritten:\n%s", again)
+	}
+	if _, err := os.Stat(filepath.Join(kinds, "quick_chat.yaml")); err != nil {
+		t.Fatalf("without the marker a deleted kind is seeded again: %v", err)
+	}
+}
+
+// TestRetiredSystemPromptKeyTranslated (27): a home whose config.yaml still
+// carries a non-default system_prompt selection gets it translated into the
+// two kinds once; afterwards the key is ignored and the selection is
+// reported as non-default so boot can say so.
+func TestRetiredSystemPromptKeyTranslated(t *testing.T) {
+	home := t.TempDir()
+	paths := NewPaths(home)
+	if err := os.MkdirAll(paths.ConfigDir(""), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfgFile := paths.ConfigFile
+	if err := Bootstrap(context.Background(), paths); err != nil { // writes the default config.yaml, seeds everything once
+		t.Fatal(err)
+	}
+	// a pre-27 home: the kinds are removed and the marker reset, and the
+	// retired key carries an operator's selection
+	raw, err := os.ReadFile(cfgFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := yaml.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := doc["system_prompt"]; !ok {
+		t.Fatalf("the default config.yaml should still carry the key for this test:\n%s", raw)
+	}
+	doc["system_prompt"] = map[string]any{"role": "my-role", "soul": "", "os": "none", "tools": "", "custom": []string{"alpha", "beta"}}
+	edited, err := yaml.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cfgFile, edited, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	kinds := filepath.Join(paths.ConfigDir("prompts"), PromptKindsDirName)
+	for _, f := range []string{"quick_chat.yaml", "research.yaml", "intent_analysis.yaml"} {
+		_ = os.Remove(filepath.Join(kinds, f))
+	}
+	if err := os.Remove(filepath.Join(home, promptKindsSeedMarker)); err != nil {
+		t.Fatal(err)
+	}
+	if err := Bootstrap(context.Background(), paths); err != nil {
+		t.Fatal(err)
+	}
+	research, _ := os.ReadFile(filepath.Join(kinds, "research.yaml"))
+	for _, want := range []string{"- role!: my-role.md\n", "- method: method.md\n", "- alpha: alpha.md\n", "- beta: beta.md\n", "- eino.roster: $roster\n"} {
+		if !strings.Contains(string(research), want) {
+			t.Fatalf("translated research.yaml lacks %q:\n%s", want, research)
+		}
+	}
+	for _, no := range []string{"- soul:", "- os:", "eino.tools", "research-protocol"} {
+		if strings.Contains(string(research), no) {
+			t.Fatalf("translated research.yaml must not carry %q:\n%s", no, research)
+		}
+	}
+	quick, _ := os.ReadFile(filepath.Join(kinds, "quick_chat.yaml"))
+	if strings.Contains(string(quick), "alpha") || !strings.Contains(string(quick), "- role!: my-role.md") || !strings.Contains(string(quick), "- context: $recall") {
+		t.Fatalf("translated quick_chat.yaml:\n%s", quick)
+	}
+	cfg, err := Load(paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.SystemPromptIsDefault() {
+		t.Fatal("a non-default retired selection must be reported as such")
+	}
+}

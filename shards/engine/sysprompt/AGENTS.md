@@ -1,26 +1,47 @@
 # shards/engine/sysprompt
 
-Composes the system prompt: static sections from the prompt registry
-(`config.yaml system_prompt: role/soul/os/tools/custom`, os=auto picks
-the platform pack), plus the dynamic-section builders the goal-run
-wrapper appends (`## Task Analysis`, `## Skills`, `## Context`).
-Serves chat (static only) and goal runs (full stack).
+Composes Karta's system prompts from **prompt kinds** (27): one YAML array
+per prompt kind under `config/prompts/kinds/` (`quick_chat`, `research`,
+`intent_analysis`), every section rendered as a tag. This package is the
+one mechanism where there were three (a config struct with `##` headings,
+the analyst's hard-coded paragraph, a roster marker placed by an option).
+
+## The kind file
+
+Each entry is `key: value`, in array order:
+- the key names the tag: `[engine.]name[!]` — `eino.roster` only when the
+  eino engine runs; `role!` must resolve or the exchange fails;
+- the value is a prompt file stem (`role.md` → `config/prompts/role.md`,
+  read through the registry snapshot), `$input` (a section the caller
+  fills at request time; empty → no section; `$` needs no YAML quotes),
+  or inline text after `|`.
 
 ## Responsibility
 
-- `Compose(cfg, snap)` — spec order Role/Soul/OS/Tools/Custom; the
-  role is REQUIRED (missing = typed `SectionError` naming section and
-  file); optional sections skip when their files are absent.
-- `TaskAnalysis`/`Skills`/`Context` — dynamic-section renderers.
-  Skills enter a run ONLY here: runtime provisioning, no load_skill
-  tool (spec: system-prompt).
+- `kinds.go` — `LoadKinds`/`LoadKind` (parse + validate), `Kind.Render`
+  (tags in order; another engine's sections skipped; typed `KindError`
+  naming the kind, the section and the file or input), `Renderer`
+  (re-reads the kind per render: an edit applies to the next request),
+  `Validate` (boot's once-over so a broken install never starts).
+- `sysprompt.go` — the dynamic bodies the kinds list as inputs:
+  `TaskAnalysis`, `Skills`, `Context`, `RecallBody`, `WardStep` — no
+  `##` headings, the tag is the heading. Skills enter a run ONLY here:
+  runtime provisioning, no load_skill tool (spec: system-prompt).
+
+## Who supplies which input
+
+`recall`, `task_analysis`, `ward_step`, `skills` — the goal-run wrapper
+(`shards/engine/intent`); `recall` — Quick Chat's composer
+(`daemon/boot/researchpath.go`); `roster` — the eino build (the marker
+`engines/eino` fills with the inventory it offers); `rubric`,
+`plan_protocol` — the analyst.
 
 ## Boundaries
 
-- Imports config + registry + domain (downward); never engine, server,
-  or client code.
-- Pure rendering: no I/O, no events — callers own assembly and errors.
+- Imports registry + domain (downward); never engine, server, or client
+  code. The kinds are read from disk; nothing else does I/O.
 
 ## Key entrypoints
 
-`Compose`, `TaskAnalysis`, `Skills`, `Context`, `SectionError`.
+`LoadKinds`, `Kind.Render`, `NewRenderer`, `Validate`, `TaskAnalysis`,
+`Skills`, `Context`, `RecallBody`, `WardStep`.

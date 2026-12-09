@@ -8,8 +8,6 @@ import (
 	"zbot/shard/memory/alaya"
 
 	"zbot/daemon/chat"
-	"zbot/shard/engine/config"
-	"zbot/shard/engine/registry"
 	zbotstore "zbot/shard/engine/store"
 	"zbot/shard/engine/sysprompt"
 	"zbot/zh/domain"
@@ -108,28 +106,22 @@ func wireResearchPath(chatSvc *chat.Service, kit *engineKit, runEngine domain.Ag
 	})
 }
 
-// wireLeanChat wires the quick-chat (chat-type session) composition:
-// the LEAN persona drops custom sections (research-protocol et al) —
-// a broken composed prompt FAILS the exchange — and memory recall
-// (alaya fused recall, minus resource-index records) injects as the
-// ## Context section. The session type gates the PIPELINE, never the
-// knowledge.
-func wireLeanChat(chatSvc *chat.Service, cfg config.Config, reg *registry.Registry, alayaSys *alaya.System) {
-	leanCfg := cfg.SystemPrompt
-	leanCfg.Custom = nil
-	chatSvc.SetPersona(func() (string, error) { return sysprompt.Compose(leanCfg, reg.Snapshot(), sysprompt.WithToolRoster()) }) // the marker: the exchange renders the roster of what it offers (15)
-	chatSvc.SetContext(func(ctx context.Context, text string) []string {
+// wireLeanChat wires the quick-chat (chat-type session) composition: the
+// quick_chat kind renders the exchange's ONE system message — the lean
+// persona's sections in the kind's order, the memory recall (alaya fused
+// recall, minus resource-index records) inside it as the context section.
+// A broken kind fails the exchange, as a broken composed prompt did.
+func wireLeanChat(chatSvc *chat.Service, alayaSys *alaya.System, renderer *sysprompt.Renderer) {
+	chatSvc.SetPromptComposer(func(ctx context.Context, text string) (string, error) {
 		page, err := alayaSys.Recall(ctx, domain.RecallRequest{Query: text, Limit: 6}, domain.AlayaHostContext{Source: domain.SourceAgent, AgentID: "root"})
-		if err != nil {
-			return nil
-		}
 		var hits []string
-		for _, h := range page.Items {
-			if h.Record.Kind.IsResourceKind() {
+		for _, h := range page.Items { // recall is best-effort: an error leaves no hits, no context section
+			if err != nil || h.Record.Kind.IsResourceKind() {
 				continue
 			}
 			hits = append(hits, h.Record.Content)
 		}
-		return hits
+		inputs := sysprompt.Inputs{"recall": func() (string, error) { return sysprompt.RecallBody(hits), nil }}
+		return renderer.Render("quick_chat", inputs, false)
 	})
 }

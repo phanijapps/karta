@@ -2,12 +2,9 @@ package sysprompt
 
 import (
 	"context"
-	"errors"
-	"runtime"
 	"strings"
 	"testing"
 
-	"zbot/shard/engine/config"
 	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
 )
@@ -21,197 +18,93 @@ func snapWith(prompts map[string]string) registry.Snapshot {
 	return snap
 }
 
-func TestCompose(t *testing.T) {
-	snap := snapWith(map[string]string{
-		"role":       "You are Karta.",
-		"soul":       "Direct and precise.",
-		"os-linux":   "Platform: Linux.",
-		"tools":      "Use the tools you have.",
-		"house":      "House rules body.",
-		"os-windows": "Platform: Windows.",
-	})
-
-	t.Run("full assembly in order with auto-OS", func(t *testing.T) {
-		cfg := config.SystemPromptConfig{Role: "role", Soul: "soul", OS: "auto", Tools: "tools", Custom: []string{"house"}}
-		if goos != "linux" {
-			t.Skipf("auto-OS pick is GOOS-sensitive (running %s)", goos)
-		}
-		got, err := Compose(cfg, snap)
-		if err != nil {
-			t.Fatalf("Compose: %v", err)
-		}
-		for _, want := range []string{"## Role", "## Soul", "## OS", "## Tools", "## house", "You are Karta.", "Direct and precise."} {
-			if !strings.Contains(got, want) {
-				t.Fatalf("missing %q in:\n%s", want, got)
-			}
-		}
-		if strings.Contains(got, "Windows") {
-			t.Fatal("auto must pick the daemon's platform pack")
-		}
-		if strings.Index(got, "## Role") > strings.Index(got, "## Soul") ||
-			strings.Index(got, "## Soul") > strings.Index(got, "## OS") ||
-			strings.Index(got, "## OS") > strings.Index(got, "## Tools") {
-			t.Fatal("section order wrong")
-		}
-	})
-
-	t.Run("missing role is a typed error naming the file", func(t *testing.T) {
-		cfg := config.SystemPromptConfig{Role: "absent-role"}
-		_, err := Compose(cfg, snap)
-		var se *SectionError
-		if !errors.As(err, &se) || se.Name != "absent-role" || se.Section != "Role" {
-			t.Fatalf("want typed SectionError, got %v", err)
-		}
-		if !strings.Contains(err.Error(), "config/prompts/absent-role.md") {
-			t.Fatalf("error must name the file: %v", err)
-		}
-	})
-
-	t.Run("blank role body is a typed error", func(t *testing.T) {
-		blank := snapWith(map[string]string{"role": "   \n\t"})
-		_, err := Compose(config.SystemPromptConfig{Role: "role"}, blank)
-		var se *SectionError
-		if !errors.As(err, &se) || se.Section != "Role" {
-			t.Fatalf("blank role must be a typed error, got %v", err)
-		}
-	})
-
-	t.Run("blank optional body skips", func(t *testing.T) {
-		blank := snapWith(map[string]string{"role": "I am Karta.", "soul": "  "})
-		got, err := Compose(config.SystemPromptConfig{Role: "role", Soul: "soul"}, blank)
-		if err != nil || strings.Contains(got, "## Soul") {
-			t.Fatalf("blank optional must skip: %q %v", got, err)
-		}
-	})
-
-	t.Run("missing optional sections skip", func(t *testing.T) {
-		cfg := config.SystemPromptConfig{Role: "role", Soul: "absent-soul", Tools: "absent-tools"}
-		got, err := Compose(cfg, snap)
-		if err != nil {
-			t.Fatalf("Compose: %v", err)
-		}
-		if !strings.Contains(got, "## Role") || strings.Contains(got, "Soul") {
-			t.Fatalf("optional skips: %q", got)
-		}
-	})
-
-	t.Run("explicit OS selection is portable", func(t *testing.T) {
-		got, err := Compose(config.SystemPromptConfig{Role: "role", OS: "linux"}, snap)
-		if err != nil || !strings.Contains(got, "Platform: Linux.") {
-			t.Fatalf("explicit linux pack: %q %v", got, err)
-		}
-	})
-
-	t.Run("custom sections keep configured order", func(t *testing.T) {
-		ordered := snapWith(map[string]string{"role": "R", "zeta": "Z body", "alpha": "A body"})
-		got, err := Compose(config.SystemPromptConfig{Role: "role", Custom: []string{"zeta", "alpha"}}, ordered)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if strings.Index(got, "Z body") > strings.Index(got, "A body") {
-			t.Fatalf("custom order not preserved: %q", got)
-		}
-	})
-
-	t.Run("os none and unknown explicit platform skip", func(t *testing.T) {
-		for _, mode := range []string{"none", "plan9"} {
-			cfg := config.SystemPromptConfig{Role: "role", OS: mode}
-			got, err := Compose(cfg, snap)
-			if err != nil || strings.Contains(got, "## OS") {
-				t.Fatalf("os %q: %q %v", mode, got, err)
-			}
-		}
-	})
-}
-
-var goos = runtime.GOOS
-
-func TestTaskAnalysisSection(t *testing.T) {
-	a := domain.IntentAnalysis{
-		PrimaryIntent:     "compare-providers",
-		Complexity:        domain.ComplexityL,
-		RecommendedSkills: []string{"clean-code"},
-		WardRecommendation: domain.WardRecommendation{
-			Action: domain.WardUseExisting, WardName: "cloud-research", Reason: "domain match",
-		},
-		ExecutionStrategy: domain.IntentExecutionPlan{Approach: domain.ApproachGraph, Explanation: "multi-agent"},
-	}
+func TestTaskAnalysisBody(t *testing.T) {
+	a := domain.IntentAnalysis{PrimaryIntent: "compare-providers", HiddenIntents: []string{"cost"}, Complexity: "L",
+		RecommendedSkills: []string{"clean-code"}, RecommendedAgents: []string{"cloud-research"}, RecommendedMCPs: []string{"brave_search"},
+		WardRecommendation: domain.WardRecommendation{WardName: "stock-analysis", Action: domain.WardUseExisting, Reason: "exists"}}
+	a.ExecutionStrategy.Approach = "research"
+	a.ExecutionStrategy.Explanation = "multi-domain"
 	got := TaskAnalysis(a)
-	for _, want := range []string{"## Task Analysis", "compare-providers", "L", "clean-code", "cloud-research", "use_existing", "graph", "Graph path"} {
+	for _, want := range []string{"Primary intent: compare-providers", "Hidden intents: cost", "Complexity: L", "clean-code", "cloud-research", "brave_search", "Ward: stock-analysis (use_existing) — exists", "Graph path"} {
 		if !strings.Contains(got, want) {
-			t.Fatalf("missing %q in:\n%s", want, got)
+			t.Errorf("TaskAnalysis lacks %q:\n%s", want, got)
 		}
 	}
-	fast := TaskAnalysis(domain.IntentAnalysis{ExecutionStrategy: domain.IntentExecutionPlan{Approach: domain.ApproachSimple}})
-	if !strings.Contains(fast, "Fast path") {
-		t.Fatalf("fast-path instructions missing:\n%s", fast)
+	if strings.Contains(got, "## ") {
+		t.Fatalf("the body carries no markdown heading (the kind's tag is the heading):\n%s", got)
+	}
+	if p := TaskAnalysisProgressive(a); !strings.Contains(p, "karta_skill") || strings.Contains(p, "Skills provided in context") {
+		t.Fatalf("progressive = %s", p)
+	}
+	a.ExecutionStrategy.Approach = "simple"
+	if !strings.Contains(TaskAnalysis(a), "Fast path: answer directly") {
+		t.Fatal("the simple approach keeps its fast path")
 	}
 }
 
-func TestSkillsAndContextSections(t *testing.T) {
-	got := Skills(map[string]string{"zeta": "Zeta body.", "alpha": "Alpha body."})
-	if !strings.HasPrefix(got, "## Skills") || strings.Index(got, "Alpha body.") > strings.Index(got, "Zeta body.") {
-		t.Fatalf("skills section: %q", got)
+func TestSkillsAndContextBodies(t *testing.T) {
+	skills := Skills(map[string]string{"zeta": "Zeta body.", "alpha": "Alpha body."})
+	if strings.HasPrefix(skills, "## ") || strings.Index(skills, "Alpha body.") > strings.Index(skills, "Zeta body.") {
+		t.Fatalf("skills = %q", skills)
 	}
-	if Skills(nil) != "" {
-		t.Fatal("no skills must render no section")
+	if Skills(nil) != "" || SkillsProgressive(nil) != "" {
+		t.Fatal("no skills, no body")
 	}
-	ctx := Context([]string{"memory one"}, []string{"entity: ACME"})
-	if !strings.Contains(ctx, "Recalled memory") || !strings.Contains(ctx, "Related knowledge") {
-		t.Fatalf("context: %q", ctx)
-	}
-	if Context(nil, nil) != "" {
-		t.Fatal("no recall must render no section")
-	}
-}
-
-// The seeded persona composes end-to-end: a freshly bootstrapped home
-// loads through the real registry and Compose succeeds with the
-// default config (phase-1 gate finding: verify the seeds, not just
-// counts).
-func TestSeededPersonaComposes(t *testing.T) {
-	home := t.TempDir()
-	paths := config.NewPaths(home)
-	if err := config.Bootstrap(context.Background(), paths); err != nil {
-		t.Fatalf("Bootstrap: %v", err)
-	}
-	reg := registry.New()
-	snap, errs := reg.LoadAll(registry.Dirs{
-		Agents:     paths.AgentsDir,
-		Skills:     paths.ConfigDir("skills"),
-		Prompts:    paths.ConfigDir("prompts"),
-		ConfigFile: paths.ConfigFile,
-	})
-	if len(errs) > 0 {
-		t.Fatalf("load errors: %+v", errs)
-	}
-	cfg := config.Default().SystemPrompt
-	got, err := Compose(cfg, snap)
-	if err != nil {
-		t.Fatalf("seeded persona must compose: %v", err)
-	}
-	for _, want := range []string{"## Role", "## Soul", "## OS", "## Tools", "Karta"} {
-		if !strings.Contains(got, want) {
-			t.Fatalf("missing %q in composed prompt:\n%.300s", want, got)
+	ctx := Context([]string{"prefers concise answers"}, []string{"ECB — an organization"})
+	for _, want := range []string{"Recalled memory:", "prefers concise answers", "Related knowledge:", "ECB"} {
+		if !strings.Contains(ctx, want) {
+			t.Fatalf("Context lacks %q:\n%s", want, ctx)
 		}
 	}
+	if Context(nil, nil) != "" || strings.Contains(ctx, "## ") {
+		t.Fatalf("Context = %q", ctx)
+	}
 }
 
-// TestComposeAppendsMethodForEveryRoot: the working method is a must-have
-// fragment — present for the root whenever the registry carries it,
-// after every configured section, and never duplicated.
-func TestComposeAppendsMethodForEveryRoot(t *testing.T) {
-	snap := snapWith(map[string]string{"role": "You are Karta.", "method": "## Method\n\nCompose programs over tools."})
-	got, err := Compose(config.SystemPromptConfig{Role: "role"}, snap)
-	if err != nil {
-		t.Fatal(err)
+func TestWardStep(t *testing.T) {
+	if got := WardStep(domain.WardRecommendation{Action: domain.WardUseExisting, WardName: "stock-analysis"}); got != `Ward step: call ward_use(name="stock-analysis") to host this run in the recommended ward.` {
+		t.Fatalf("use_existing = %q", got)
 	}
-	if strings.Count(got, "## Method") != 1 || !strings.HasSuffix(strings.TrimSpace(got), "Compose programs over tools.") {
-		t.Fatalf("method must appear exactly once, last:\n%s", got)
+	if got := WardStep(domain.WardRecommendation{Action: domain.WardCreateNew, WardName: "fintech"}); !strings.Contains(got, `ward_create(name="fintech", archetype="generic")`) {
+		t.Fatalf("create_new = %q", got)
 	}
-	// A registry without it still composes (unit snapshots).
-	bare := snapWith(map[string]string{"role": "You are Karta."})
-	if got2, err := Compose(config.SystemPromptConfig{Role: "role"}, bare); err != nil || strings.Contains(got2, "## Method") {
-		t.Fatalf("bare registry must skip the method: %v %q", err, got2)
+	if WardStep(domain.WardRecommendation{}) != "" {
+		t.Fatal("no recommendation, no step")
 	}
+}
+
+// TestRosterSectionFills (27): the eino.roster section is the marker the
+// engine fills; on the hand build the section is not there at all.
+func TestRosterSectionFills(t *testing.T) {
+	dir := writeKinds(t, map[string]string{"research.yaml": "- role!: role.md\n- eino.roster: $roster\n"})
+	snap := snapWith(map[string]string{"role": "You are Karta."})
+	k, _ := LoadKind(dir, "research")
+	marker := func() (string, error) { return domain.ToolRosterMarker, nil }
+	got, err := k.Render("eino", snap, Inputs{"roster": marker})
+	if err != nil || got != "<role>\nYou are Karta.\n</role>\n\n<roster>\n"+domain.ToolRosterMarker+"\n</roster>" {
+		t.Fatalf("eino render = %q, %v", got, err)
+	}
+	tools := []domain.Tool{fakeNamedTool("memory_recall")}
+	filled := domain.WithRoster(got, tools, nil)
+	if strings.Contains(filled, domain.ToolRosterMarker) || !strings.Contains(filled, "memory_recall") {
+		t.Fatalf("filled = %q", filled)
+	}
+	names := domain.RosterNames(filled)
+	if len(names) != 1 || names[0] != "memory_recall" {
+		t.Fatalf("RosterNames = %v (the roster section ends at </roster>)", names)
+	}
+	hand, err := k.Render("einohand", snap, nil)
+	if err != nil || hand != "<role>\nYou are Karta.\n</role>" {
+		t.Fatalf("hand render = %q, %v", hand, err)
+	}
+}
+
+type fakeNamedTool string
+
+func (f fakeNamedTool) Name() string { return string(f) }
+func (f fakeNamedTool) Def() domain.Def {
+	return domain.Def{Name: string(f), Description: "d " + string(f), ParamsJSON: `{"type":"object"}`}
+}
+func (f fakeNamedTool) Exec(_ context.Context, _ string) domain.Result {
+	return domain.Result{Output: "ok"}
 }

@@ -5,13 +5,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 
 	"zbot/shard/engine/providers"
+	"zbot/shard/engine/registry"
 	"zbot/shard/engine/store"
+	"zbot/shard/engine/sysprompt"
 	tools "zbot/shard/tools/core"
 	"zbot/zh/domain" // the daemon is a composer: it may name a shard (rule 6.4)
 	"zbot/zh/eventbus"
@@ -305,11 +308,11 @@ func TestChatPersona(t *testing.T) {
 	svc := New(st, func(string) (providers.Provider, error) { return providers.Provider{Name: "p"}, nil },
 		func(context.Context, providers.Provider) (string, error) { return "tok", nil },
 		fc, tools.BuiltinProvider{}, nil, nil)
-	svc.SetPersona(func() (string, error) { return "", errors.New("role missing") })
+	svc.SetPromptComposer(func(context.Context, string) (string, error) { return "", errors.New("role missing") })
 	if out := svc.SendIn(context.Background(), DefaultSessionID, "hi", "p", "m"); out.Err == nil || !strings.Contains(out.Err.Error(), "role missing") {
 		t.Fatalf("broken persona must fail the exchange: %+v", out.Err)
 	}
-	svc.SetPersona(func() (string, error) { return "## Role\n\nI am Karta.", nil })
+	svc.SetPromptComposer(func(context.Context, string) (string, error) { return "## Role\n\nI am Karta.", nil })
 	if out := svc.SendIn(context.Background(), DefaultSessionID, "hi", "p", "m"); out.Err != nil {
 		t.Fatalf("send: %v", out.Err)
 	}
@@ -335,7 +338,7 @@ func TestChatWardPlane(t *testing.T) {
 	svc.SetExtraTools(func() []domain.Tool {
 		return []domain.Tool{stubTool{name: "wards"}, stubTool{name: "ward_use"}}
 	})
-	svc.SetPersona(func() (string, error) { return "## Role\n\nI am Karta.", nil })
+	svc.SetPromptComposer(func(context.Context, string) (string, error) { return "## Role\n\nI am Karta.", nil })
 	svc.SetActiveWard(func() string { return "" }) // no ward yet
 
 	if out := svc.SendIn(context.Background(), DefaultSessionID, "what wards exist", "p", "m"); out.Err != nil {
@@ -451,32 +454,68 @@ func TestSessionRouting(t *testing.T) {
 	})
 }
 
-// TestLeanContextRecall (add-chat-modes): the lean exchange injects
-// recalled facts as a ## Context system message (the type gates the
-// pipeline, never the knowledge).
-func TestLeanContextRecall(t *testing.T) {
+// TestQuickChatKindOneSystemMessage (27): the exchange's system message
+// is the quick_chat kind, rendered with the recall inside it as the
+// context section — one system message, the role first.
+func TestQuickChatKindOneSystemMessage(t *testing.T) {
 	fc := &fakeCompleter{responses: []providers.ChatResponse{plainResp("ok")}}
 	svc, _ := newService(t, fc)
-	svc.SetContext(func(ctx context.Context, text string) []string {
-		return []string{"user prefers concise answers", "user is in Bangalore"}
+	kinds := filepath.Join(t.TempDir(), "kinds")
+	if err := os.MkdirAll(kinds, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(kinds, "quick_chat.yaml"), []byte("- role!: role\n- soul: soul\n- method: method\n- context: $recall\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	snap := func() registry.Snapshot {
+		return registry.Snapshot{Prompts: map[string]registry.Prompt{
+			"role":   {Name: "role", Raw: "# Role\n\nI am Karta."},
+			"soul":   {Name: "soul", Raw: "Short sentences."},
+			"method": {Name: "method", Raw: "Print the fact, not the document."},
+		}}
+	}
+	r := sysprompt.NewRenderer(kinds, "einohand", snap, nil)
+	hits := []string{"user prefers concise answers", "user is in Bangalore"}
+	svc.SetPromptComposer(func(ctx context.Context, text string) (string, error) {
+		return r.Render("quick_chat", sysprompt.Inputs{"recall": func() (string, error) { return sysprompt.RecallBody(hits), nil }}, false)
 	})
-	out := svc.SendIn(context.Background(), DefaultSessionID, "hi", "p", "m")
-	if out.Err != nil {
+	if out := svc.SendIn(context.Background(), DefaultSessionID, "hi", "p", "m"); out.Err != nil {
 		t.Fatalf("send: %v", out.Err)
 	}
-	var contextMsg string
+	var system []providers.ChatMessage
 	for _, m := range fc.lastMessages {
-		if m.Role == "system" && strings.HasPrefix(m.Content, "## Context") {
-			contextMsg = m.Content
+		if m.Role == "system" {
+			system = append(system, m)
 		}
 	}
-	if contextMsg == "" {
-		t.Fatalf("no ## Context system message: %+v", fc.lastMessages)
+	if len(system) != 1 {
+		t.Fatalf("one system message per exchange, got %d: %+v", len(system), system)
 	}
-	for _, want := range []string{"user prefers concise answers", "user is in Bangalore"} {
-		if !strings.Contains(contextMsg, want) {
-			t.Fatalf("context missing %q: %q", want, contextMsg)
+	got := system[0].Content
+	last := -1
+	for _, want := range []string{"<role>\n# Role\n\nI am Karta.\n</role>", "<soul>", "<method>", "<context>", "user prefers concise answers", "user is in Bangalore", "</context>"} {
+		i := strings.Index(got, want)
+		if i < 0 || i < last {
+			t.Fatalf("%q missing or out of order in the system message:\n%s", want, got)
 		}
+		last = i
+	}
+	if strings.Contains(got, "## ") {
+		t.Fatalf("no markdown section headings in the kind:\n%s", got)
+	}
+	// an empty recall skips the section; a broken kind fails the exchange
+	hits = nil
+	if out := svc.SendIn(context.Background(), DefaultSessionID, "and now?", "p", "m"); out.Err != nil {
+		t.Fatalf("send: %v", out.Err)
+	}
+	if strings.Contains(fc.lastMessages[0].Content, "<context>") || !strings.Contains(fc.lastMessages[0].Content, "<method>") {
+		t.Fatalf("empty recall must skip the context section only:\n%s", fc.lastMessages[0].Content)
+	}
+	svc.SetPromptComposer(func(ctx context.Context, text string) (string, error) {
+		return r.Render("research", nil, false) // no such kind under this directory
+	})
+	if out := svc.SendIn(context.Background(), DefaultSessionID, "hi", "p", "m"); out.Err == nil {
+		t.Fatal("a broken kind must fail the exchange")
 	}
 }
 

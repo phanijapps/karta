@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
 	"zbot/shard/engine/registry"
 )
 
@@ -97,7 +98,7 @@ func TestBootstrapFirstRunCreatesStructureOnly(t *testing.T) {
 			t.Fatalf("ReadDir %s: %v", dir, err)
 		}
 		if dir == paths.ConfigDir("prompts") {
-			if len(entries) != 11 { // role, soul, os-*-packs, tools, intent-analysis, research-protocol, delegation-handoff, compaction, method
+			if len(entries) != 13 { // role, soul, os-*-packs, tools, intent-analysis, intent-plan, research-protocol, delegation-handoff, compaction, method + kinds/ethod
 				t.Fatalf("prompt seed count: %d", len(entries))
 			}
 			continue

@@ -256,13 +256,6 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 			mounted.caps.Publish(c)
 		}
 	}
-	// Composed system prompt: static sections for BOTH surfaces (chat
-	// is static-only; goal runs add dynamic sections in the wrapper).
-	// The lean persona + memory recall (the session model: quick chat is
-	// persona + Context and nothing more; the research discipline joins
-	// via the wrapper's composed prompt).
-	wireLeanChat(chatSvc, cfg, reg, alayaSys)
-
 	// Engine: a compose piece (the mount list is the one front door). The
 	// recipe below — the ordered setters, the catalog and budget derived
 	// mid-way — is WIRING and stays here, in the composition root; the
@@ -274,16 +267,32 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	}
 	catalog, budget := kit.catalog, kit.budget
 	wireCatalogReports(reg, provStore, catalog, prod.Name)
-	// The marker sits in the Tools position; the plane fills it with the
-	// roster it actually offers (15) — but only eino fills it: einohand
-	// would be sent the literal marker, so its persona is composed without.
-	personaOpts := []sysprompt.Option{}
+	// Prompt kinds (27): one YAML array per prompt kind under
+	// config/prompts/kinds/, validated once here so a broken install never
+	// starts; every surface renders its kind live (an edit applies to the
+	// next request, a broken edit fails that request). The eino build
+	// supplies the roster input — the marker the engine fills with the
+	// inventory it offers; einohand supplies nothing it cannot fill.
+	if err := sysprompt.Validate(sysprompt.KindsDir(paths.ConfigDir("prompts"))); err != nil {
+		return err
+	}
+	if !cfg.SystemPromptIsDefault() {
+		log.Printf("zbotd: config.yaml: system_prompt: is retired — the selection was translated into %s once; edit the kinds", sysprompt.KindsDir(paths.ConfigDir("prompts")))
+	}
+	base := sysprompt.Inputs{}
 	if kit.rendersRoster {
-		personaOpts = append(personaOpts, sysprompt.WithToolRoster())
+		base["roster"] = func() (string, error) { return domain.ToolRosterMarker, nil }
 	}
-	composePersona := func() (string, error) {
-		return sysprompt.Compose(cfg.SystemPrompt, reg.Snapshot(), personaOpts...)
+	renderer := sysprompt.NewRenderer(sysprompt.KindsDir(paths.ConfigDir("prompts")), kit.engineName, reg.Snapshot, base)
+	renderResearch := func(inputs sysprompt.Inputs, dynamicOnly bool) (string, error) {
+		return renderer.Render("research", inputs, dynamicOnly)
 	}
+	renderAnalysis := func(inputs sysprompt.Inputs) (string, error) {
+		return renderer.Render("intent_analysis", inputs, false)
+	}
+	// Quick Chat: its kind is the exchange's one system message (the
+	// recall rides inside as the context section).
+	wireLeanChat(chatSvc, alayaSys, renderer)
 
 	// Resource index: registry snapshot + probed MCP tools → alaya
 	// reserved kinds; reconciled on boot (the coalescing worker's
@@ -298,7 +307,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// recipe is wiring and stays here; intentpiece owns the lifecycle.
 	intentOut, err := mounted.mountIntent(ctx, intentDeps{
 		cfg: cfg, db: db, bus: bus, provStore: provStore, catalog: catalog,
-		wardVault: wardVault, resIndex: resIndex, composePersona: composePersona, kit: kit,
+		wardVault: wardVault, resIndex: resIndex, renderResearch: renderResearch, renderAnalysis: renderAnalysis, kit: kit,
 		configDir: paths.ConfigDir(""), ctx: ctx,
 	}, intentRecipe)
 	if err != nil {

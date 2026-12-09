@@ -63,6 +63,12 @@ in the dependency graph (nothing here imports registry/eventbus/engine).
   zero model calls means the engine's existing step cap. Request-level
   positive overrides take precedence, while child deadlines cannot extend
   the goal deadline.
+- Prompt kinds (27, `promptkinds.go`): bootstrap seeds
+  `config/prompts/kinds/{quick_chat,research,intent_analysis}.yaml` and
+  `config/prompts/intent-plan.md` write-once under `.prompt-kinds-seeded`,
+  translating a non-default retired `system_prompt:` selection into the
+  two kinds first (`SystemPromptIsDefault` tells boot to say so). The
+  key itself is no longer read for composition.
 - The intent analyst (intent-analyst-agent S1) seeds from
   `seedassets/system-agents/` into `~/.zbot/agents/intent-analyst.md`
   under its OWN marker (`.intent-analyst-seeded`, `seedIntentAnalyst`

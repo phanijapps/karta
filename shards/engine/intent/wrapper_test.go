@@ -4,12 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"zbot/shard/engine/registry"
+	"zbot/shard/engine/sysprompt"
 	"zbot/zh/domain"
 )
 
@@ -64,6 +67,32 @@ const wrapperContract = `{"primary_intent":"do-research","hidden_intents":[],"so
 "ward_recommendation":{"action":"use_existing","ward_name":"stock-analysis","reason":"domain"},
 "execution_strategy":{"approach":"graph","explanation":"multi-agent"}}`
 
+// testKindsDir holds the research kind the wrapper tests compose: the
+// role file, then the four dynamic inputs in their order.
+var testKindsDir = sync.OnceValue(func() string {
+	dir, err := os.MkdirTemp("", "intent-kinds")
+	if err != nil {
+		panic(err)
+	}
+	body := "- role!: role\n- context: $recall\n- task_analysis: $task_analysis\n- ward_step: $ward_step\n- skills: $skills\n"
+	if err := os.WriteFile(filepath.Join(dir, "research.yaml"), []byte(body), 0o644); err != nil {
+		panic(err)
+	}
+	return dir
+})
+
+func testResearchRenderer(snap func() registry.Snapshot) func(sysprompt.Inputs, bool) (string, error) {
+	withRole := func() registry.Snapshot {
+		s := snap()
+		s.Prompts = map[string]registry.Prompt{"role": {Name: "role", Raw: "I am Karta."}}
+		return s
+	}
+	r := sysprompt.NewRenderer(testKindsDir(), "eino", withRole, nil)
+	return func(inputs sysprompt.Inputs, dynamicOnly bool) (string, error) {
+		return r.Render("research", inputs, dynamicOnly)
+	}
+}
+
 func newWrapper(fc *fakeCompleter, snap registry.Snapshot, wards []WardInfo) *Wrapper {
 	eng := &fakeEngine{}
 	return &Wrapper{
@@ -74,9 +103,8 @@ func newWrapper(fc *fakeCompleter, snap registry.Snapshot, wards []WardInfo) *Wr
 		RecallFn: func(context.Context, string) ([]string, []string) {
 			return []string{"prior fact"}, []string{"entity: ACME"}
 		},
-		Cfg: Config{Enabled: true, BindModel: func(context.Context, string) (string, string, error) { return "", "cloud", nil }, ComposePersona: func() (string, error) {
-			return "## Role\n\nI am Karta.", nil
-		}},
+		Cfg: Config{Enabled: true, BindModel: func(context.Context, string) (string, string, error) { return "", "cloud", nil },
+			RenderResearch: testResearchRenderer(snapFn(snap))},
 	}
 }
 
@@ -114,7 +142,7 @@ func TestWrapperAnalyzedRun(t *testing.T) {
 	}
 	sp := eng.lastReq.SystemPrompt
 	eng.mu.Unlock()
-	for _, want := range []string{"## Role", "I am Karta.", "## Context", "prior fact", "## Task Analysis", "do-research", "## Skills", "BODY-OF-CLEAN-CODE"} {
+	for _, want := range []string{"<role>", "I am Karta.", "</role>", "<context>", "prior fact", "</context>", "<task_analysis>", "do-research", "<ward_step>", `ward_use(name="stock-analysis")`, "<skills>", "BODY-OF-CLEAN-CODE", "</skills>"} {
 		if !strings.Contains(sp, want) {
 			t.Fatalf("system prompt missing %q:\n%s", want, sp)
 		}
@@ -136,7 +164,7 @@ func TestWrapperBypassAndDegrade(t *testing.T) {
 		eng := w.Engine.(*fakeEngine)
 		eng.mu.Lock()
 		defer eng.mu.Unlock()
-		if eng.lastReq.MaxSteps != 0 || strings.Contains(eng.lastReq.SystemPrompt, "## Task Analysis") {
+		if eng.lastReq.MaxSteps != 0 || strings.Contains(eng.lastReq.SystemPrompt, "<task_analysis>") {
 			t.Fatalf("bypass must run unbudgeted without analysis sections: %d %.80s", eng.lastReq.MaxSteps, eng.lastReq.SystemPrompt)
 		}
 	})
@@ -186,7 +214,7 @@ func TestWrapperUnknownWardDegrades(t *testing.T) {
 
 func TestWrapperPersonaFailureFailsLoud(t *testing.T) {
 	w := newWrapper(&fakeCompleter{}, wrapSnap(), nil)
-	w.Cfg.ComposePersona = func() (string, error) {
+	w.Cfg.RenderResearch = func(sysprompt.Inputs, bool) (string, error) {
 		return "", errors.New("role missing")
 	}
 	if _, err := w.RunGoal(context.Background(), domain.GoalRequest{Goal: "task"}); err == nil {
@@ -223,7 +251,7 @@ func TestWrapperOrderPersistenceConcurrency(t *testing.T) {
 			defer e.mu.Unlock()
 			return e.lastReq.SystemPrompt
 		}()
-		order := []int{strings.Index(sp, "## Role"), strings.Index(sp, "## Context"), strings.Index(sp, "## Task Analysis"), strings.Index(sp, "## Skills")}
+		order := []int{strings.Index(sp, "<role>"), strings.Index(sp, "<context>"), strings.Index(sp, "<task_analysis>"), strings.Index(sp, "<skills>")}
 		for i := 1; i < len(order); i++ {
 			if order[i-1] >= order[i] || order[i] < 0 {
 				t.Fatalf("section order wrong: %v in:\n%s", order, sp)
@@ -275,10 +303,10 @@ func TestWrapperOrderPersistenceConcurrency(t *testing.T) {
 			defer e.mu.Unlock()
 			return e.lastReq.SystemPrompt
 		}()
-		if strings.Contains(sp, "## Role") {
+		if strings.Contains(sp, "<role>") {
 			t.Fatal("agent run must not carry the root persona")
 		}
-		for _, want := range []string{"## Context", "## Task Analysis", "## Skills"} {
+		for _, want := range []string{"<context>", "<task_analysis>", "<skills>"} {
 			if !strings.Contains(sp, want) {
 				t.Fatalf("agent run missing %q:\n%s", want, sp)
 			}
@@ -393,7 +421,7 @@ func TestWrapperProgressiveSkills(t *testing.T) {
 	req := eng.lastReq
 	eng.mu.Unlock()
 	sp := req.SystemPrompt
-	for _, want := range []string{"## Skills", "clean-code", "skill(name)", "Skills one call away"} {
+	for _, want := range []string{"<skills>", "clean-code", "skill(name)", "Skills one call away"} {
 		if !strings.Contains(sp, want) {
 			t.Fatalf("progressive prompt missing %q:\n%s", want, sp)
 		}
@@ -601,10 +629,12 @@ func TestPromptOmitsWardStepWithoutWardIndex(t *testing.T) {
 	without := newWrapper(&fakeCompleter{}, wrapSnap(), nil)
 	without.Wards = nil // a product that bound no ward index at all
 	with := newWrapper(&fakeCompleter{}, wrapSnap(), []WardInfo{{Name: "stock-analysis", Scope: "equity research"}})
-	if p := without.composePrompt(context.Background(), "the goal", "persona", analysis, 4000); strings.Contains(p, "Ward step") {
-		t.Fatalf("no ward index → no ward step in the prompt; got:\n%s", p)
+	pWithout, err := without.Cfg.RenderResearch(without.promptInputs(context.Background(), "the goal", analysis), false)
+	if err != nil || strings.Contains(pWithout, "Ward step") || strings.Contains(pWithout, "<ward_step>") {
+		t.Fatalf("no ward index → no ward step in the prompt; got %v:\n%s", err, pWithout)
 	}
-	if p := with.composePrompt(context.Background(), "the goal", "persona", analysis, 4000); !strings.Contains(p, "ward_create") {
-		t.Fatalf("with a ward index the actionable ward step must be present; got:\n%s", p)
+	pWith, err := with.Cfg.RenderResearch(with.promptInputs(context.Background(), "the goal", analysis), false)
+	if err != nil || !strings.Contains(pWith, "<ward_step>") || !strings.Contains(pWith, "ward_create") {
+		t.Fatalf("with a ward index the actionable ward step must be present; got %v:\n%s", err, pWith)
 	}
 }

@@ -312,7 +312,12 @@ func RosterNames(prompt string) []string {
 			return nil
 		}
 	}
+	// the section ends at the next heading or at its closing tag (a kind
+	// renders the roster inside <roster>…</roster>, 27)
 	if end := strings.Index(section[len(rosterHeading):], "\n## "); end >= 0 {
+		section = section[:len(rosterHeading)+end]
+	}
+	if end := strings.Index(section[len(rosterHeading):], "\n</roster>"); end >= 0 {
 		section = section[:len(rosterHeading)+end]
 	}
 	var out []string

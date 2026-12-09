@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"zbot/shard/engine/registry"
+	"zbot/shard/engine/sysprompt"
 	"zbot/zh/domain"
 )
 
@@ -53,9 +54,13 @@ type Config struct {
 	// Test probe).
 	BeginAnalysis  func(sessionID, goal, model string) string
 	FinishAnalysis func(execID, status, errMsg string, tokensIn, tokensOut int64)
-	// ComposePersona composes the static persona sections (the wrapper
-	// fails a run loudly when this errors — no empty prompts).
-	ComposePersona func() (string, error)
+	// RenderResearch composes the run's system prompt from the research
+	// kind (27): the wrapper supplies the dynamic inputs — context,
+	// task_analysis, ward_step, skills — and asks for the dynamic
+	// sections only on agent-named runs (the engine appends them to the
+	// agent's own body). A nil composer, or an error, fails the run
+	// loudly — no empty prompts.
+	RenderResearch func(inputs sysprompt.Inputs, dynamicOnly bool) (string, error)
 	// Emit durably records + publishes an analysis event (the daemon
 	// wires store.AppendEvent + bus.Publish — the same
 	// attempted-durable-first posture as the engine's emits). Nil = the
@@ -141,15 +146,15 @@ func (w *Wrapper) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan d
 	if err != nil {
 		return nil, err
 	}
-	// 1) Static persona (load-critical: a broken composed prompt fails
-	// the run loudly — the spec's no-empty-prompt rule).
-	var persona string
-	if w.Cfg.ComposePersona != nil {
-		p, err := w.Cfg.ComposePersona()
-		if err != nil {
-			return nil, fmt.Errorf("intent: %w", err)
-		}
-		persona = p
+	// 1) The prompt kind (load-critical: a broken kind fails the run
+	// loudly — the spec's no-empty-prompt rule — before the analysis
+	// spends a model call; every input empty: only the kind and its
+	// files are checked here).
+	if w.Cfg.RenderResearch == nil {
+		return nil, fmt.Errorf("intent: no prompt renderer wired")
+	}
+	if _, err := w.Cfg.RenderResearch(w.emptyInputs(), false); err != nil {
+		return nil, fmt.Errorf("intent: %w", err)
 	}
 
 	if err := ctx.Err(); err != nil {
@@ -254,15 +259,15 @@ func (w *Wrapper) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan d
 			w.Cfg.TitleSession(req.SessionID, title)
 		}
 	}
-	// 3) Compose the run's prompt. AGENT-NAMED runs: dynamic sections
-	// ONLY (the engine APPENDS them to the agent's body — the agent's
-	// identity is never replaced); root runs: persona + dynamic.
-	var systemPrompt string
-	if req.Agent != "" {
-		systemPrompt = w.composePrompt(ctx, req.Goal, "", analysis, budget)
-	} else {
-		systemPrompt = w.composePrompt(ctx, req.Goal, persona, analysis, budget)
+	// 3) Compose the run's prompt from the research kind. AGENT-NAMED
+	// runs: dynamic sections ONLY (the engine APPENDS them to the agent's
+	// body — the agent's identity is never replaced); root runs: the
+	// whole kind.
+	systemPrompt, err := w.Cfg.RenderResearch(w.promptInputs(ctx, req.Goal, analysis), req.Agent != "")
+	if err != nil {
+		return nil, fmt.Errorf("intent: %w", err)
 	}
+	_ = budget
 	if req.ResearchContinuation {
 		if req.ResearchOriginalGoal == "" {
 			systemPrompt += "\n\nThe original research session purpose is unavailable. Do not infer it from a later follow-up. Honor the current follow-up and explicit revisions. Do not replay completed work."

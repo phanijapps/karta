@@ -32,12 +32,10 @@ type Config struct {
 	ModelCatalog ModelCatalogConfig `yaml:"model_catalog"`
 }
 
-// SystemPromptConfig selects the composed system prompt's static
-// sections from the prompt registry (config/prompts/<name>.md). Empty
-// optional names skip the section; `os` accepts "auto" (pick the
-// os-<platform> pack by the daemon's OS), an explicit
-// linux|windows|darwin, or "none". An install whose config.yaml
-// predates this key behaves as the defaults (Load back-fills).
+// SystemPromptConfig is the RETIRED `system_prompt:` selection (27): the
+// prompt kinds under config/prompts/kinds/ compose the system prompt
+// now. The struct stays only so bootstrap can translate a non-default
+// selection into the kinds once and boot can say the key is retired.
 type SystemPromptConfig struct {
 	Role   string   `yaml:"role"`
 	Soul   string   `yaml:"soul,omitempty"`
@@ -193,7 +191,36 @@ func Bootstrap(ctx context.Context, paths Paths) error {
 			return fmt.Errorf("config: close %s: %w", paths.ConfigFile, err)
 		}
 	}
-	return seedRoster(ctx, paths)
+	if err := seedRoster(ctx, paths); err != nil {
+		return err
+	}
+	// The prompt kinds (27) seed once; a home that still carries the
+	// retired system_prompt key gets that selection translated first.
+	sp, err := readRetiredSystemPrompt(paths.ConfigFile)
+	if err != nil {
+		return err
+	}
+	return seedPromptKinds(ctx, paths, sp)
+}
+
+// readRetiredSystemPrompt reads only the retired `system_prompt:` key from
+// config.yaml (leniently: every other key is Load's business). Absent file
+// or key = the zero selection.
+func readRetiredSystemPrompt(file string) (SystemPromptConfig, error) {
+	var out struct {
+		SystemPrompt SystemPromptConfig `yaml:"system_prompt"`
+	}
+	if _, err := os.Stat(file); err != nil {
+		return out.SystemPrompt, nil
+	}
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		return out.SystemPrompt, err
+	}
+	if err := yaml.Unmarshal(raw, &out); err != nil {
+		return out.SystemPrompt, fmt.Errorf("config: %s: system_prompt: %w", file, err)
+	}
+	return out.SystemPrompt, nil
 }
 
 // exampleRosterMarker gates the one-time example-roster seeding: absent
@@ -323,36 +350,7 @@ func Load(paths Paths) (Config, error) {
 	if err := validateWards(cfg, paths.ConfigFile); err != nil {
 		return Config{}, err
 	}
-	backfillSystemPrompt(&cfg)
-	if err := validateSystemPrompt(cfg, paths.ConfigFile); err != nil {
-		return Config{}, err
-	}
 	return cfg, nil
-}
-
-// backfillSystemPrompt restores the defaults for config.yaml files that
-// predate the system_prompt key (strict decode yields the zero value).
-// A configured block replaces the defaults whole: empty optional names
-// skip sections by design.
-func backfillSystemPrompt(cfg *Config) {
-	sp := cfg.SystemPrompt
-	if sp.Role == "" && sp.Soul == "" && sp.OS == "" && sp.Tools == "" && len(sp.Custom) == 0 {
-		cfg.SystemPrompt = Default().SystemPrompt
-	}
-}
-
-// validateSystemPrompt enforces the composed prompt's config surface:
-// a role name and a valid os mode.
-func validateSystemPrompt(cfg Config, file string) error {
-	if cfg.SystemPrompt.Role == "" {
-		return fmt.Errorf("config: %s: system_prompt.role must name a prompt section", file)
-	}
-	switch cfg.SystemPrompt.OS {
-	case "", "auto", "none", "linux", "windows", "darwin":
-	default:
-		return fmt.Errorf("config: %s: system_prompt.os must be auto, none, linux, windows, or darwin (got %q)", file, cfg.SystemPrompt.OS)
-	}
-	return nil
 }
 
 // DeprecatedWardsRootError is the typed migration error for a

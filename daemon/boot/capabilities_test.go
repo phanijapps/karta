@@ -146,7 +146,7 @@ func chatForTest(t *testing.T, ctx context.Context, home, mcps string, adopt fun
 	bus := eventbus.New()
 	fc := &capturingCompleter{}
 	svc := chat.NewStoreBacked(db, ps, fc, listProv{}, bus, nil) // an empty base provider, as the product's emptyProvider{}
-	svc.SetPersona(func() (string, error) {
+	svc.SetPromptComposer(func(context.Context, string) (string, error) {
 		return "## Role\n\nYou are Karta.\n\n" + domain.ToolRosterMarker + "\n\n## Custom\n\nx", nil
 	})
 	svc.SetCapabilities(mounted.caps)

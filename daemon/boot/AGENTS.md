@@ -95,7 +95,8 @@ Not composed here any more (15 — see the paragraph at the end of this file): t
 `researchpath.go` holds the add-chat-modes wiring: the ward binder
 (every engine ward enter updates the session row), the research path
 (research sessions run the wrapped engine pipeline in their own
-transcript, completing as units), and the lean-chat composition (persona
+transcript, completing as units), and the lean-chat composition (the
+quick_chat kind — see **Prompt kinds (27)** at the end; persona
 without custom sections + alaya recall as ## Context). Quick chat is
 lean (no intent pipeline, no delegation) but carries the WARD plane —
 `chatplane.go` mounts `ward_use/ward_create/read/write/list/shell` +
@@ -199,3 +200,18 @@ build returns one tool, `einohand.NewCommandTool` over that set, so Quick
 Chat reaches the same guarded capabilities as `karta …` verbs. The
 guards apply as inner tools; the chat fills its roster marker with the
 one definition.
+
+## Prompt kinds (27)
+
+`config/prompts/kinds/<kind>.yaml` — one YAML array per prompt kind, each
+entry `key: value` rendered as `<key>…</key>` (`shards/engine/sysprompt`).
+Boot validates the kinds once (a broken install never starts) and builds
+one `Renderer` for the mounted engine (`kit.engineName`): eino supplies
+the `roster` input (the marker it fills with its live inventory), einohand
+supplies nothing it cannot fill, so an `eino.*` section is skipped there.
+Research runs render the `research` kind in the intent wrapper
+(`RenderResearch`: dynamic sections only for agent-named runs); Quick Chat
+renders `quick_chat` as its ONE system message, the recall inside it as
+`<context>` (`wireLeanChat`); the analyst renders `intent_analysis`. A
+non-default retired `system_prompt:` key is translated once by bootstrap
+and then noticed at boot.

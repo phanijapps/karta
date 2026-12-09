@@ -115,7 +115,10 @@ func TestWrapperBypassEmitsNoRow(t *testing.T) {
 				return ""
 			}
 			w.Cfg.BeginAnalysis = nil
-			evs, _ := w.RunGoal(context.Background(), domain.GoalRequest{SessionID: "s1", Goal: tc.goal})
+			evs, err := w.RunGoal(context.Background(), domain.GoalRequest{SessionID: "s1", Goal: tc.goal})
+			if err != nil {
+				t.Fatalf("RunGoal: %v", err) // a nil channel would hang the range below
+			}
 			for range evs {
 			}
 			if got := log.kinds(); len(got) != 1 || got[0] != domain.EventAnalysisBypassed {
@@ -142,7 +145,10 @@ func TestWrapperBypassEmitsNoRow(t *testing.T) {
 		w.Cfg.FinishAnalysis = func(id, status, msg string, in, out int64) {
 			finished = append(finished, id+":"+status+":"+msg)
 		}
-		evs, _ := w.RunGoal(context.Background(), domain.GoalRequest{SessionID: "s2", Goal: "deep research", Model: "p/m"})
+		evs, err := w.RunGoal(context.Background(), domain.GoalRequest{SessionID: "s2", Goal: "deep research", Model: "p/m"})
+		if err != nil {
+			t.Fatalf("RunGoal: %v", err) // a nil channel would hang the range below
+		}
 		for range evs {
 		}
 		if begun != "s2:deep research" {

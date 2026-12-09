@@ -2,64 +2,54 @@ package intent
 
 import (
 	"context"
-	"fmt"
-	"strings"
 
 	"zbot/shard/engine/registry"
 	"zbot/shard/engine/sysprompt"
 	"zbot/zh/domain"
 )
 
-// composePrompt assembles persona + ## Context + ## Task Analysis +
-// ## Skills (goal runs only; slices that render empty are omitted).
-func (w *Wrapper) composePrompt(ctx context.Context, goal, persona string, a domain.IntentAnalysis, budget int) string {
-	var b strings.Builder
-	b.WriteString(persona)
+// promptInputs builds the research kind's dynamic inputs (27). Every
+// input is supplied — an absent slice renders empty and the kind skips
+// the section — so a run without analysis still composes.
+func (w *Wrapper) promptInputs(ctx context.Context, goal string, a domain.IntentAnalysis) sysprompt.Inputs {
+	inputs := w.emptyInputs()
 	if w.RecallFn != nil {
 		mem, kg := w.RecallFn(ctx, goal)
-		if s := sysprompt.Context(mem, kg); s != "" {
-			b.WriteString("\n\n" + s)
-		}
+		inputs["recall"] = func() (string, error) { return sysprompt.Context(mem, kg), nil }
 	}
 	if a.PrimaryIntent != "" {
 		taskAnalysis := sysprompt.TaskAnalysis
 		if w.ProgressiveSkills {
 			taskAnalysis = sysprompt.TaskAnalysisProgressive
 		}
-		if s := taskAnalysis(a); s != "" {
-			b.WriteString("\n\n" + s)
-		}
-		// The ward recommendation is ACTIONABLE: instruct the root to
-		// call the ward tool as its first structural step. The analysis
-		// stays advisory — the MODEL calls the tool; the middleware
-		// never enters a ward itself. With no ward index bound (a
-		// product without wards) the ward tools are not offered, so the
-		// step is omitted — commanding an unoffered tool only earns the
-		// model a not-offered refusal (reviewer P2-11).
+		analysis := a
+		inputs["task_analysis"] = func() (string, error) { return taskAnalysis(analysis), nil }
 		if w.Wards != nil {
-			switch a.WardRecommendation.Action {
-			case domain.WardUseExisting:
-				fmt.Fprintf(&b, "\nWard step: call ward_use(name=%q) to host this run in the recommended ward.\n", a.WardRecommendation.WardName)
-			case domain.WardCreateNew:
-				arch := a.WardRecommendation.Archetype
-				if arch == "" {
-					arch = "generic"
-				}
-				fmt.Fprintf(&b, "\nWard step: call ward_create(name=%q, archetype=%q) to host this run in a new ward.\n", a.WardRecommendation.WardName, arch)
-			}
+			// The ward recommendation is ACTIONABLE: instruct the root to
+			// call the ward tool as its first structural step. The analysis
+			// stays advisory — the MODEL calls the tool; the middleware
+			// never enters a ward itself. With no ward index bound (a
+			// product without wards) the ward tools are not offered, so
+			// the step is omitted — commanding an unoffered tool only
+			// earns the model a not-offered refusal (reviewer P2-11).
+			inputs["ward_step"] = func() (string, error) { return sysprompt.WardStep(analysis.WardRecommendation), nil }
 		}
-		var skillsSection string
+		var skills string
 		if w.ProgressiveSkills {
-			skillsSection = sysprompt.SkillsProgressive(w.provisionedSkills(a.RecommendedSkills))
+			skills = sysprompt.SkillsProgressive(w.provisionedSkills(a.RecommendedSkills))
 		} else {
-			skillsSection = sysprompt.Skills(w.skillBodies(a.RecommendedSkills))
+			skills = sysprompt.Skills(w.skillBodies(a.RecommendedSkills))
 		}
-		if skillsSection != "" {
-			b.WriteString("\n\n" + skillsSection)
-		}
+		inputs["skills"] = func() (string, error) { return skills, nil }
 	}
-	_ = budget
-	return b.String()
+	return inputs
+}
+
+// emptyInputs supplies every research input as empty: the kind and its
+// files are checked, no dynamic section renders.
+func (w *Wrapper) emptyInputs() sysprompt.Inputs {
+	empty := func() (string, error) { return "", nil }
+	return sysprompt.Inputs{"recall": empty, "task_analysis": empty, "ward_step": empty, "skills": empty}
 }
 
 // skillBodies loads the validated recommended skills' bodies from the

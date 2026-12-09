@@ -14,8 +14,9 @@ engine layer generalizes.
   session row (`resolveSession` — the default quick chat is created on
   first use, unknown ids fail `ErrUnknownSession` → 404) and route by
   its immutable type. There is no mode field anywhere.
-- Lean composition: persona (daemon-composed, custom sections dropped)
-  + optional `## Context` memory recall (`SetContext` seam — the type
+- Lean composition: the `quick_chat` prompt kind (`SetPromptComposer`,
+  27) — ONE system message: the persona's sections as tags and the memory
+  recall inside it as `<context>` (`sysprompt.RecallBody`) — the type
   gates the pipeline, never the knowledge) + the daemon-mounted EXTRA
   tool plane per exchange (`SetExtraTools` — quick chat's ward + MCP
   tools) + the `## Active Ward` section when the sticky host carries a

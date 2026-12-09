@@ -5,11 +5,19 @@ router (pure greetings bypass), the **intent-analyst agent** — a
 registered system agent making one validated decision per run with token
 accounting and a started/terminal event trail — and the engine decorator
 that injects the Task Analysis context and the complexity step budget.
+The run's prompt is the `research` kind (`Cfg.RenderResearch`, 27): the
+wrapper supplies the inputs `recall`, `task_analysis`, `ward_step`,
+`skills` (`promptInputs`), dynamic sections only for agent-named runs,
+and checks the kind before the analysis spends a model call.
 Chat and child runs are NEVER analyzed. Decision document:
 `docs/architecture/intent-analysis-enhancement-plan.md` (S1 =
 intent-analyst-agent).
 
-The runtime adds the goal-plan response protocol to the selected rubric.
+The runtime adds the goal-plan response protocol to the selected rubric —
+from the seeded `config/prompts/intent-plan.md`, else the embedded
+paragraph (`config.PlanProtocolBody`); the analyst's prompt is the
+`intent_analysis` kind (`Analyzer.RenderPrompt`; nil composes the same
+`<rubric>` + `<plan_protocol>` tags) (27).
 Optional plan steps are bounded and checked for duplicate IDs, unknown or
 cyclic dependencies before they are passed to the engine. The host owns
 lifecycle state; a model response cannot mark a step complete.

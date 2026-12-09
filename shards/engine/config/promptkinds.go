@@ -1,0 +1,184 @@
+package config
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+)
+
+// Prompt kinds (27): one YAML array per prompt kind under
+// config/prompts/kinds/, write-once under .prompt-kinds-seeded, and the
+// plan protocol file beside the other prompts. A home that still carries
+// the retired `system_prompt:` key gets that selection translated into
+// the two kinds before they are written — once; afterwards the key is
+// ignored (boot says so).
+
+// promptKindsSeedMarker gates the one-time kinds seeding.
+const promptKindsSeedMarker = ".prompt-kinds-seeded"
+
+// PromptKindsDirName is the kinds directory under config/prompts/.
+const PromptKindsDirName = "kinds"
+
+// PlanProtocolPromptName is the seeded plan protocol under config/prompts/
+// (the analyst appends it to its rubric; the embedded PlanProtocolBody is
+// the fallback when the file is absent).
+const PlanProtocolPromptName = "intent-plan.md"
+
+// PlanProtocolBody is the embedded plan protocol: what the analyst must add
+// to its contract for goal execution. The seeded intent-plan.md carries the
+// same words, editable.
+const PlanProtocolBody = "For goal execution, include plan_steps in the response: an array of up to 64 objects, each with id, task, depends_on (step IDs), acceptance_criteria (specific checkable criteria), and optional agent from Relevant Agents or root. Use [] if a plan is not useful. Dependencies must reference other steps and form an acyclic graph. Do not claim any step is already complete."
+
+const kindsHeader = `# Each line is one section, top to bottom: ` + "`key: file`" + ` renders <key>…</key> with the body of
+# config/prompts/<file>.md; ` + "`key: $input`" + ` renders a section the daemon fills at request time (empty → no
+# section); ` + "`engine.key:`" + ` only when that engine runs; ` + "`key!`" + ` must resolve or the run fails.
+# Delete a line to drop the section. Edits apply to the next request.`
+
+// SystemPromptIsDefault reports whether the retired system_prompt key carries
+// the shipped selection (or nothing): such a home seeds the kinds as shipped.
+func (c Config) SystemPromptIsDefault() bool {
+	return sameSelection(c.SystemPrompt, Default().SystemPrompt)
+}
+
+// sameSelection compares two retired selections field by field (the struct
+// carries a slice, so == does not apply).
+func sameSelection(a, b SystemPromptConfig) bool {
+	return a.Role == b.Role && a.Soul == b.Soul && a.OS == b.OS && a.Tools == b.Tools && slices.Equal(a.Custom, b.Custom)
+}
+
+// seedPromptKinds publishes the three kinds and the plan protocol once per
+// home (create-if-absent, crash-atomic), translating a non-default retired
+// system_prompt selection into the two kinds first.
+func seedPromptKinds(ctx context.Context, paths Paths, sp SystemPromptConfig) error {
+	prompts := paths.ConfigDir("prompts")
+	if prompts == "" || markerExists(paths.Home, promptKindsSeedMarker) {
+		return nil
+	}
+	quick, research := seededKinds(sp, runtime.GOOS)
+	kinds := filepath.Join(prompts, PromptKindsDirName)
+	for file, body := range map[string][]byte{
+		filepath.Join(kinds, "quick_chat.yaml"):        quick,
+		filepath.Join(kinds, "research.yaml"):          research,
+		filepath.Join(kinds, "intent_analysis.yaml"):   intentAnalysisKind(),
+		filepath.Join(prompts, PlanProtocolPromptName): []byte("# Plan protocol\n\n" + PlanProtocolBody + "\n"),
+	} {
+		if err := seedBytes(ctx, file, body); err != nil {
+			return err
+		}
+	}
+	return dropMarker(filepath.Join(paths.Home, promptKindsSeedMarker))
+}
+
+// seededKinds builds the two kinds: the shipped arrays for a default (or
+// absent) selection; a non-default retired selection translated faithfully
+// (role, soul, os, custom in the old order, tools as eino-only, then the
+// method and the dynamic sections).
+func seededKinds(sp SystemPromptConfig, goos string) (quick, research []byte) {
+	if sp.Role == "" && sp.Soul == "" && sp.OS == "" && sp.Tools == "" && len(sp.Custom) == 0 {
+		sp = Default().SystemPrompt // a home that never set the key
+	}
+	osName := osSectionFor(sp.OS, goos)
+	var q, r []string
+	add := func(key, value string) { q = append(q, "- "+key+": "+value); r = append(r, "- "+key+": "+value) }
+	add("role!", file(sp.Role, "role"))
+	if sp.Soul != "" {
+		add("soul", file(sp.Soul, "soul"))
+	}
+	if osName != "" {
+		add("os", osName+".md")
+	}
+	if sp.Tools != "" {
+		r = append(r, "- eino.tools: "+file(sp.Tools, "tools"))
+	}
+	r = append(r, "- method: method.md")
+	for _, c := range sp.Custom {
+		key := stem(c)
+		if key == "research-protocol" {
+			key = "protocol" // the shipped protocol reads as <protocol>
+		}
+		r = append(r, "- "+key+": "+file(c, c))
+	}
+	q = append(q, "- method: method.md", "- context: $recall")
+	r = append(r, "- context: $recall", "- task_analysis: $task_analysis", "- ward_step: $ward_step", "- skills: $skills", "- eino.roster: $roster")
+	quick = []byte("# Quick Chat's system prompt.\n" + kindsHeader + "\n" + strings.Join(q, "\n") + "\n")
+	research = []byte("# A root goal run's system prompt (agent-named runs get the $ sections alone).\n" + kindsHeader + "\n" + strings.Join(r, "\n") + "\n")
+	return quick, research
+}
+
+// osSectionFor resolves the retired os mode to a section file ("" = none).
+func osSectionFor(mode, goos string) string {
+	switch mode {
+	case "", "auto":
+		if goos == "linux" || goos == "windows" || goos == "darwin" {
+			return "os-" + goos
+		}
+		return ""
+	case "none":
+		return ""
+	default:
+		return "os-" + mode
+	}
+}
+
+func file(name, fallback string) string {
+	if name == "" {
+		name = fallback
+	}
+	return strings.TrimSuffix(name, ".md") + ".md"
+}
+
+func stem(name string) string {
+	return strings.TrimSuffix(name, ".md")
+}
+
+// seedBytes publishes content at dest only when dest does not exist:
+// content is written to a temporary dotfile in the destination directory
+// and published with os.Link (link(2) never replaces an existing file), so
+// an interrupted process can never strand a partial destination that later
+// runs would treat as user-owned.
+func seedBytes(ctx context.Context, dest string, content []byte) error {
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("config: seed %s: %w", dest, err)
+	}
+	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+		return fmt.Errorf("config: seed %s: %w", dest, err)
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(dest), ".seed-*.tmp")
+	if err != nil {
+		return fmt.Errorf("config: seed %s: %w", dest, err)
+	}
+	tmpName := tmp.Name()
+	published := false
+	defer func() {
+		if !published {
+			_ = os.Remove(tmpName)
+		}
+	}()
+	if _, err := tmp.Write(content); err != nil {
+		tmp.Close()
+		return fmt.Errorf("config: seed %s: %w", dest, err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("config: seed %s: %w", dest, err)
+	}
+	if err := os.Link(tmpName, dest); err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return nil // user-owned after first write — never overwrite
+		}
+		return fmt.Errorf("config: seed %s: %w", dest, err)
+	}
+	published = true
+	_ = os.Remove(tmpName) // the content lives at dest now
+	return nil
+}
+
+// intentAnalysisKind is the analyst's kind: the rubric it renders, then
+// the plan protocol it supplies (the seeded file, else the embedded text).
+func intentAnalysisKind() []byte {
+	return []byte("# The intent analyst's prompt: the rubric it renders, then the plan protocol.\n" + kindsHeader + "\n- rubric: $rubric\n- plan_protocol: $plan_protocol\n")
+}

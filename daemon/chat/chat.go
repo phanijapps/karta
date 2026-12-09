@@ -72,7 +72,10 @@ var idCounter uint64
 
 // Service runs the chat exchange.
 type Service struct {
-	persona func() (string, error) // composed static system prompt (nil = none)
+	// composer renders the quick-chat system prompt from its kind for
+	// one message (the recall rides in as the kind's context section, 27);
+	// nil = no system prompt.
+	composer func(ctx context.Context, text string) (string, error)
 	// extraTools mounts additional tool planes (the ward plane — the
 	// chat is the research surface; nil = none).
 	extraTools         func() []domain.Tool
@@ -81,9 +84,6 @@ type Service struct {
 	// activeWard renders the ## Active Ward section when the session
 	// hosts a ward (nil = never).
 	activeWard func() string
-	// recall injects remembered facts as a ## Context system message
-	// (alaya fused recall; nil = no memory in the lean exchange).
-	recall func(ctx context.Context, text string) []string
 	// researchPath routes research-SESSION exchanges through the
 	// engine (the wrapped RunGoal path) in the named session. Nil =
 	// research falls back to the lean exchange (wiring incomplete —
@@ -206,41 +206,27 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 		}
 	}
 	toolDefs := toolChatDefs(toolProv)
-	persona := ""
-	if s.persona != nil {
-		c, err := s.persona()
+	prompt := ""
+	if s.composer != nil {
+		c, err := s.composer(ctx, text)
 		if err != nil {
-			err = fmt.Errorf("chat: composed prompt: %w", err) // never run on a broken/empty persona
+			err = fmt.Errorf("chat: composed prompt: %w", err) // never run on a broken/empty kind
 			abandon(err)
 			return SendOutcome{Err: err}
 		}
-		persona = c
-		// Fill the composer's marker with the roster of exactly the tools
+		// Fill the kind's marker with the roster of exactly the tools
 		// offered (a prompt composed without the marker is left alone).
-		persona = domain.WithRoster(persona, toolProv.Tools(), s.caps.For(domain.PlaneChat))
+		prompt = domain.WithRoster(c, toolProv.Tools(), s.caps.For(domain.PlaneChat))
 	}
 	if s.activeWard != nil {
 		if section := s.activeWard(); section != "" {
-			persona = strings.TrimSpace(persona + "\n\n" + section)
+			prompt = strings.TrimSpace(prompt + "\n\n" + section)
 		}
 	}
 	messages := windowToChatMessages(hw)
-	if persona != "" {
-		// Persona first: identity precedes any compaction summary.
-		messages = append([]providers.ChatMessage{{Role: "system", Content: persona}}, messages...)
-	}
-	if s.recall != nil {
-		// Memory recall: the lean exchange still knows what the user
-		// told it before (the session type gates the pipeline, never
-		// the knowledge).
-		if hits := s.recall(ctx, text); len(hits) > 0 {
-			var b strings.Builder
-			b.WriteString("## Context\n\nRemembered facts relevant to this message:\n")
-			for _, h := range hits {
-				b.WriteString("- " + h + "\n")
-			}
-			messages = append([]providers.ChatMessage{{Role: "system", Content: b.String()}}, messages...)
-		}
+	if prompt != "" {
+		// The prompt first: identity precedes any compaction summary.
+		messages = append([]providers.ChatMessage{{Role: "system", Content: prompt}}, messages...)
 	}
 	var usage providers.ChatUsage
 

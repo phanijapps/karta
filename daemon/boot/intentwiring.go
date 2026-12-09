@@ -22,6 +22,7 @@ import (
 	"zbot/shard/engine/registry"
 	"zbot/shard/engine/resourceindex"
 	zbotstore "zbot/shard/engine/store"
+	"zbot/shard/engine/sysprompt"
 	"zbot/zh/domain"
 	"zbot/zh/eventbus"
 )
@@ -31,15 +32,18 @@ import (
 // that is not itself a piece. The registry, memory and engine arrive as
 // live values read through the plate (intentpiece.Live), not from here.
 type intentDeps struct {
-	kit            *engineKit
-	cfg            config.Config
-	db             *zbotstore.Store
-	bus            *eventbus.Bus
-	provStore      *providers.Store
-	catalog        *providers.Catalog
-	wardVault      domain.WardVault // nil without a provider: no ward index, no ward step in the prompt
-	resIndex       *resourceindex.Indexer
-	composePersona func() (string, error)
+	kit       *engineKit
+	cfg       config.Config
+	db        *zbotstore.Store
+	bus       *eventbus.Bus
+	provStore *providers.Store
+	catalog   *providers.Catalog
+	wardVault domain.WardVault // nil without a provider: no ward index, no ward step in the prompt
+	resIndex  *resourceindex.Indexer
+	// renderResearch composes a goal run's prompt from the research kind;
+	// renderAnalysis the analyst's prompt from the intent_analysis kind (27).
+	renderResearch func(inputs sysprompt.Inputs, dynamicOnly bool) (string, error)
+	renderAnalysis func(inputs sysprompt.Inputs) (string, error)
 	configDir      string
 	ctx            context.Context
 }
@@ -51,8 +55,8 @@ type intentDeps struct {
 // providers the piece read through its committed view. This is wiring, so
 // it lives here in the composition root; intentpiece owns the lifecycle.
 func intentRecipe(live intentpiece.Live, d intentDeps) (*intent.Wrapper, func(), error) {
-	cfg, reg, db, bus, eng, alayaSys, provStore, catalog, wardVault, composePersona, configDir, ctx :=
-		d.cfg, live.Registry, d.db, d.bus, live.Engine, live.Memory, d.provStore, d.catalog, d.wardVault, d.composePersona, d.configDir, d.ctx
+	cfg, reg, db, bus, eng, alayaSys, provStore, catalog, wardVault, configDir, ctx :=
+		d.cfg, live.Registry, d.db, d.bus, live.Engine, live.Memory, d.provStore, d.catalog, d.wardVault, d.configDir, d.ctx
 	// The slot carries the seam; the concrete engine is the composition
 	// root's business, asserted here once (18). The wrapper takes the seam.
 	validateModel := modelrouting.PreferredModelValidator(catalog, provStore, cfg.Providers)
@@ -62,8 +66,9 @@ func intentRecipe(live intentpiece.Live, d intentDeps) (*intent.Wrapper, func(),
 	wrapper := &intent.Wrapper{
 		Engine: eng,
 		Analyzer: &intent.Analyzer{
-			Completer: llmCaller{provStore, providers.NewChatClient()},
-			Snapshot:  reg.Snapshot,
+			Completer:    llmCaller{provStore, providers.NewChatClient()},
+			Snapshot:     reg.Snapshot,
+			RenderPrompt: d.renderAnalysis,
 		},
 		Snapshot: reg.Snapshot,
 		// Skills on demand (engine-adk-spine D3): names in the prompt and
@@ -137,7 +142,7 @@ func intentRecipe(live intentpiece.Live, d intentDeps) (*intent.Wrapper, func(),
 			// intent-analysis.json, the agent spec, config.yaml, the run.
 			Settings:       func() config.IntentSettings { return config.ReadIntentSettings(configDir) },
 			AnalysisModel:  cfg.Intent.Model,
-			ComposePersona: composePersona,
+			RenderResearch: d.renderResearch,
 			// The model's own limits, through the one resolution chain (file →
 			// Ollama's report → the bound catalog → the residual table → the
 			// cross-vendor minimum → the 128K default).

@@ -9,6 +9,7 @@ import (
 	"os"
 
 	"path/filepath"
+
 	"zbot/shard/engine/noclobber"
 )
 
@@ -371,52 +372,13 @@ func seedWalk(ctx context.Context, srcRoot, dstRoot string) error {
 }
 
 // seedAsset publishes one embedded seed file at dest only when dest
-// does not exist — crash-atomically: content is written to a temporary
-// dotfile in the destination directory and published with os.Link
-// (link(2) never replaces an existing file), so an interrupted process
-// can never strand a partial destination that later runs would treat
-// as user-owned. A crashed writer's leftover `.seed-*.tmp` dotfile is
-// inert (the registry skips dotfiles) and unique per writer.
+// does not exist (see seedBytes for the crash-atomic publish).
 func seedAsset(ctx context.Context, dest, src string) error {
-	if err := ctx.Err(); err != nil {
-		return fmt.Errorf("config: seed %s: %w", dest, err)
-	}
-	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
-		return fmt.Errorf("config: seed %s: %w", dest, err)
-	}
 	content, err := seedFS.ReadFile(src)
 	if err != nil {
 		return fmt.Errorf("config: seed %s: %w", dest, err)
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(dest), ".seed-*.tmp")
-	if err != nil {
-		return fmt.Errorf("config: seed %s: %w", dest, err)
-	}
-	tmpName := tmp.Name()
-	published := false
-	defer func() {
-		if !published {
-			_ = os.Remove(tmpName) // our temp, never the user's — always safe
-		}
-	}()
-	if _, err := tmp.Write(content); err != nil {
-		_ = tmp.Close()
-		return fmt.Errorf("config: seed %s: %w", dest, err)
-	}
-	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("config: seed %s: %w", dest, err)
-	}
-	// Publish without replacing: link fails with ErrExist when dest is
-	// already there (a user-owned file or a concurrent writer's publish).
-	if err := os.Link(tmpName, dest); err != nil {
-		if errors.Is(err, os.ErrExist) {
-			return nil // user-owned after first write — never overwrite
-		}
-		return fmt.Errorf("config: seed %s: %w", dest, err)
-	}
-	published = true
-	_ = os.Remove(tmpName) // the content lives at dest now
-	return nil
+	return seedBytes(ctx, dest, content)
 }
 
 // migrateLegacySkillsHooks relocates legacy config/{skills,hooks}/

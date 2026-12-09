@@ -6,10 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"text/template"
 	"time"
 
 	"zbot/shard/engine/registry"
+	"zbot/shard/engine/sysprompt"
 	"zbot/zh/domain"
 )
 
@@ -130,6 +130,11 @@ type Analyzer struct {
 	// Snapshot supplies the registry (the analyst's prompt references and
 	// the user-owned intent-analysis prompt template).
 	Snapshot func() registry.Snapshot
+	// RenderPrompt composes the analyst's prompt from the intent_analysis
+	// kind (27): the analyst supplies the rubric body and the plan
+	// protocol (the seeded intent-plan.md, else the embedded paragraph).
+	// Nil composes the same two tags directly.
+	RenderPrompt func(inputs sysprompt.Inputs) (string, error)
 	// Deadline is an explicit optional decision limit (0 means no deadline).
 	// MaxAttempts defaults to three validation attempts.
 	Deadline    time.Duration
@@ -383,78 +388,6 @@ func (a *Analyzer) renderPacketPrompt(pkt Packet) (string, error) {
 	return prompt, nil
 }
 
-// render renders the rubric with the resource slots. The rubric text
-// is the analyst agent's own (analyst.go: inline body → its prompt
-// reference → intent-analysis → embedded default); a candidate is
-// selected only when it parses, carries every required slot, and
-// renders successfully; ANY failure falls back to the embedded default
-// (a broken user file degrades analysis to the shipped behavior — it
-// never blocks the run).
-func (a *Analyzer) render(data promptData) (string, error) {
-	const planProtocol = "\n\nFor goal execution, include plan_steps in the response: an array of up to 64 objects, each with id, task, depends_on (step IDs), acceptance_criteria (specific checkable criteria), and optional agent from Relevant Agents or root. Use [] if a plan is not useful. Dependencies must reference other steps and form an acyclic graph. Do not claim any step is already complete."
-	render := func(text string) (string, error) {
-		tmpl, err := template.New("intent").Parse(text)
-		if err != nil {
-			return "", err
-		}
-		var b strings.Builder
-		if err := tmpl.Execute(&b, data); err != nil {
-			return "", err
-		}
-		return b.String(), nil
-	}
-	for _, candidate := range a.rubricCandidates() {
-		if out, err := render(candidate); err == nil && hasAllSlots(candidate) && strings.TrimSpace(out) != "" {
-			return out + planProtocol, nil
-		}
-		// broken/shape-invalid/empty candidate → next, then default
-	}
-	out, err := render(defaultPrompt)
-	if err != nil {
-		return "", &AnalysisUnavailable{Reason: "embedded prompt broken (build bug)"}
-	}
-	return out + planProtocol, nil
-}
-
-// rubricCandidates lists the rubric texts in precedence order (see
-// AnalystSpec): the agent's inline body, the prompt it references, the
-// intent-analysis prompt.
-func (a *Analyzer) rubricCandidates() []string {
-	var out []string
-	snap := registry.Snapshot{}
-	if a.Snapshot != nil {
-		snap = a.Snapshot()
-	}
-	if spec, ok := snap.Agents[AnalystAgentName]; ok {
-		if strings.TrimSpace(spec.SystemPrompt) != "" {
-			out = append(out, spec.SystemPrompt)
-		}
-		if spec.Prompt != "" {
-			if p, ok := snap.Prompts[spec.Prompt]; ok {
-				out = append(out, p.Raw)
-			}
-		}
-	}
-	if p, ok := snap.Prompts[intentPromptName]; ok {
-		out = append(out, p.Raw)
-	}
-	return out
-}
-
-// hasAllSlots reports whether the template text carries every required
-// resource-slot marker.
-func hasAllSlots(text string) bool {
-	for _, slot := range requiredSlots {
-		if !strings.Contains(text, slot) {
-			return false
-		}
-	}
-	return true
-}
-
-// extractJSON pulls the first complete top-level JSON object out of a
-// model response, wherever it sits (prose before/after, code fences,
-// same-line fences). Brace matching is string-literal aware so braces
 // inside JSON strings do not confuse the scan.
 func extractJSON(raw string) string {
 	depth, start, inStr, escape := 0, -1, false, false

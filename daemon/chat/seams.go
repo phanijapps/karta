@@ -9,12 +9,14 @@ import (
 	"zbot/zh/domain"
 )
 
-// SetPersona wires the composed system prompt (static sections only —
-// chat is never analyzed and never provisioned skills). An ERROR from
-// fn FAILS the exchange before the model call: chat never runs on an
-// accidentally empty prompt. Nil restores the pre-composition
-// behavior (no persona message).
-func (s *Service) SetPersona(fn func() (string, error)) { s.persona = fn }
+// SetPromptComposer wires the quick-chat kind's renderer. An ERROR from
+// fn FAILS the exchange before the model call: chat never runs on a
+// broken or accidentally empty kind. Nil = no system prompt.
+// SetPromptComposer sets the quick-chat kind's renderer: one system
+// message per exchange, the recall inside it as the context section (27).
+func (s *Service) SetPromptComposer(fn func(ctx context.Context, text string) (string, error)) {
+	s.composer = fn
+}
 
 // SetCapabilities gives the exchange the capability registry (15): the
 // prompt's roster section is rendered from it for exactly the tools the
@@ -39,12 +41,6 @@ func (s *Service) SetModelPolicy(fn func(string, providers.Provider, string) err
 // SetActiveWard wires the Active Ward section renderer (composed after
 // the persona when the session hosts a ward).
 func (s *Service) SetActiveWard(fn func() string) { s.activeWard = fn }
-
-// SetContext wires the memory-recall seam: the lean exchange injects
-// the recalled facts as a ## Context system message after the persona
-// (the type gates the PIPELINE, never the knowledge — memory runs in
-// both session types). Nil disables recall.
-func (s *Service) SetContext(fn func(ctx context.Context, text string) []string) { s.recall = fn }
 
 // staticProvider serves a fixed tool list (mounting extra planes like
 // the ward tools without a registry).
