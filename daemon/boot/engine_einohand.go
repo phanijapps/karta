@@ -5,8 +5,9 @@ package boot
 // The HAND build's engine wiring (23): einohand, mounted on the seam with
 // the inputs it can take; the eino-only machinery (evidence review,
 // history admission, local-model fallback, restricted admission, the
-// compactor, ward hosting) is not run, and the routes that depend on it
-// answer unavailable. The eino engine is not compiled into this build.
+// compactor) is not run, and the routes that depend on it answer
+// unavailable; ward hosting is the hand build's own (session hosts, 20).
+// The eino engine is not compiled into this build.
 
 import (
 	"context"

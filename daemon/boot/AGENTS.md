@@ -184,14 +184,18 @@ package lives in files that only that engine's build compiles:
   the run-directory policy (`~/.zbot/runs/<session>`); an enter binds the
   session row and emits `ward_entered`/`ward_created` durable-first;
   `ensureWard` re-enters the bound ward at run start; a run's capabilities
-  are the research plane's plus the host's tools (the shell and the ward
-  tools, never the chat-only `wards` index) through `ToolsForSession`. The
-  `__karta` client mode (`karta_client.go`, routed before the flags) is the
+  are the research plane's plus the host's tools (the shell, the ward tools
+  and the ward index `wards` — the model picks its own ward) through
+  `ToolsForSession`; `ward_use`/`ward_create` carry the local-only policy
+  (`Deps.WardHost` → the shared guard). The `__karta` client mode
+  (`daemon/kartaclient`, routed before the flags; the `karta` binary beside
+  the product is the client) is the
   run bridge's transport: a script's `karta` call dials the engine's socket
   and exits with the reply's code (`--json -` and `--json @file` resolved
-  there); a session's ward stays bound while its runs proceed
-  unhosted (ward hosting arrives with change 20), ward deletion and
-  eviction answer `unavailable`, the intent prompt carries no ward step,
+  there); a session's ward is hosted by its session host (20 — bound on
+  enter, re-entered at the next run); ward deletion and eviction still
+  answer `unavailable`, the research kind's `einohand.ward_step` names
+  `karta ward use`,
   `engine_loop` and `skills.injection` are ignored, and an unresolvable
   input budget fails runs closed (a one-byte ceiling, said once).
 

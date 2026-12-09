@@ -80,8 +80,13 @@ None.
 
 `engines/einohand` (bridge, verbs, dispatch, records, description),
 `agent-jk/wardtools` (the shell's scratch dir, env and shim),
-`agent-jk`/`daemon/boot` (the `__karta` client mode; the hand build's session
-hosts, tools-for-session, run dirs), `shards/engine/config` (the seeded
-research kind), `shards/engine/intent` (the hand ward step), `zh/domain`
-(run scope and bridge context keys), conformance `research.shell-by-default`.
-No contract change, no UI change.
+`agent-jk`/`daemon/boot` (the hand build's session hosts, tools-for-session,
+run dirs; the `__karta` route), `daemon/kartaclient` + `agent-jk/cmd/karta`
+(the run bridge's client — a stdlib-only package and the little binary the
+hand product ships beside itself), `daemon/chat` (the window skips script
+rows), `shards/engine/config` (the seeded research kind and the ward-step
+migration), `shards/engine/intent` (the hand ward step), `shards/engine/
+modelrouting` (the shared ward guard), `zh/domain` (run scope and bridge
+context keys), `Taskfile.yml` (the client binary), conformance
+`research.shell-by-default` and `chat.shell-by-default`. No contract
+change, no UI change.

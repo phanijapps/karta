@@ -35,8 +35,7 @@ type Scenario struct {
 }
 
 // Scenarios holds one entry per id in contracts/conformance-scenarios.json
-// (TestManifestCoverage in scenarios_test.go fails on an id without one, and
-// on a scenario without an id).
+// (TestManifestCoverage fails on an id without one, and on a scenario with no id).
 var Scenarios = []Scenario{
 	{ID: "health", Run: scenarioHealth},
 	{ID: "health.memory-embeddings", Run: scenarioHealthMemory},

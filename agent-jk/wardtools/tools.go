@@ -249,8 +249,10 @@ func contains(list []string, s string) bool {
 // WardsTool is the read-only ward INDEX tool: lists the vault's wards
 // (name, archetype, lint status) so the chat research protocol can decide
 // use-existing vs create-new before calling the structural tools. The
-// goal-run plane does not offer it; the chat plane does (08 — restored
-// after a review found its deletion had dropped the chat's roster).
+// chat plane offers it (08 — restored after a review found its deletion
+// had dropped the chat's roster); under einohand a research run offers it
+// too (`karta ward list`, 20 — the model picks its own ward); under eino a
+// goal run does not (the analysis picks).
 type WardsTool struct{ Vault *wards.Vault }
 
 // Def names the roster tool ("wards").

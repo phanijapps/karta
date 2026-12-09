@@ -110,7 +110,15 @@ product built with `task build:agent-jk-hand` carries it and no eino.
 `TestEinohandEngineSeam`, `TestEinohandDurableEvents`,
 `TestEinohandCommandRouting`, `TestEinohandInnerPolicy`,
 `TestEinohandSteering`, `TestEinohandContractSuite`, `TestBoundary`. Every guard was
-plant-falsified (tasks.md of change 19).
+plant-falsified (tasks.md of change 19). 20 added `TestPlainCommandRuns`,
+`TestPlainCommandWithoutTheCapability`, `TestKartaCallableFromScripts`,
+`TestScriptCallsAreRecordedNotReplayed`, `TestWardVerbs`, `TestMCPVerbs`,
+`TestRefusalsNameThePresent`, `TestBashDescriptionLeadsWithTheShell`,
+`TestHelpReachesTheWardAndMCPVerbs`, `TestParallelScriptCallsGetDistinctIds`,
+`TestNoBridgeForAPlane`, `TestInFlightKartaCallWhenTheRunEnds`,
+`TestKartaWithNoWordsIsRefused`, `TestWardEnterGuardedByLocalOnlyPolicy`
+(`shell_test.go`; the script stand-ins need `python3` on PATH — the
+suite fails outright without it); 26 added the help tests (`help_test.go`).
 
 ## The command surface as a tool (24)
 

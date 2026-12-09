@@ -14,11 +14,17 @@ run's inventory; hooks match `shell`, the row and the frame carry it, the
 allowlist gates it. Without the capability the refusal is `not_offered`
 naming `shell`. The product supplies the capability through
 `Deps.ToolsForSession`: the research plane's capabilities plus the session's
-sticky ward host's tools (never `wards`, the chat-only index).
+sticky ward host's tools — the ward index `wards` too (the model picks its
+own ward under einohand), the ward tools and the shell. `ward_use` and
+`ward_create` are wrapped with the local-only policy against
+`Deps.WardHost` (the shared `modelrouting.NewWardGuard`, as the chat plane
+applies it): a run that did not start local-only may not enter a local-only
+ward (round 2, P1).
 
 ## D3 — The bridge
 On the first `shell` call of a run the engine opens
-`<rundir>/karta.sock` (0600; `Deps.RunDir(sessionID)`, else a temp dir) and
+`<rundir>/karta.sock` (0600; `Deps.RunDir(sessionID)` — required, a run
+without one fails the shell call) and
 puts the socket path on the call's context (`zh/domain.RunBridge`); the
 shell tool reads it, writes `<rundir>/bin/karta` (`exec "$KARTA_BIN" __karta
 "$@"`), prepends that directory to `PATH` and sets `KARTA_SOCKET`,

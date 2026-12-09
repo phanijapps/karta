@@ -1,6 +1,7 @@
 package kartaclient
 
 import (
+	"bufio"
 	"encoding/json"
 	"net"
 	"os"
@@ -92,6 +93,8 @@ func TestKartaClient(t *testing.T) {
 				if err != nil {
 					return
 				}
+				// the request lands (one JSON line), then the engine "dies": no reply
+				_, _ = bufio.NewReader(c).ReadString('\n')
 				_ = c.Close()
 			}
 		}()

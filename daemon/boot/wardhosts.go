@@ -121,7 +121,8 @@ func (w *wardHosts) runDir(sessionID string) string {
 // toolsFor is the run's capability provider for a session: the research
 // plane's capabilities plus the session host's tools — the ward index
 // (`wards`: the model picks its ward under einohand, 20), the ward tools
-// and the shell.
+// and the shell. The local-only policy on ward_use/ward_create is the
+// engine's (Deps.WardHost → the shared guard).
 func (w *wardHosts) toolsFor(caps *domain.CapabilityRegistry) func(string) domain.Provider {
 	return func(sessionID string) domain.Provider {
 		var tools []domain.Tool

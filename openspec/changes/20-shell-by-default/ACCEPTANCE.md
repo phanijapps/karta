@@ -96,4 +96,11 @@ test files copied in; each command exactly as written:
 | 20.6 the chat model never sees a script row (round 1, P1) | the window's skip removed | `a script row reached the chat model: {Role:tool Content:{"items":[{"record":{"content":"INNER-SECRET"}}]}` |
 | 20.3 in flight when the run ends (round 1, P1) | the post-dispatch re-check removed | `1 script row(s) landed after the run ended`; with the nil channel and the cancel removed too: `panic: send on closed channel` |
 
-Each restored byte-identical (`cmp`); the touched packages green after.
+| 20.6 the local-only policy on ward_use/ward_create (round 2, P1) | the guard off | `call 1 on a non-local run = "ok:ward_use"` |
+| 20.4 help knows mcp tools and the later families (round 2, P2) | the `mcp tools` help case removed; plan/goal back among the unknown | `karta help mcp tools = [not_available] …not a Karta command`; `karta help plan = karta plan commands this run may use:` |
+| 20.3 a lost reply is the run ending (round 2, P2) | EOF read as a success | `a lost reply = 0, want 4` |
+
+Each restored byte-identical (`cmp`); the touched packages green after. The
+record under the bridge's lock (round 2) is defence the in-flight test
+cannot single out: its observable — nothing lands after the run — is
+falsified by the re-check plant above.
