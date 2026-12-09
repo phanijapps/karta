@@ -31,6 +31,82 @@ const PromptKindsDirName = sysprompt.KindDirName
 // the fallback when the file is absent).
 const PlanProtocolPromptName = "intent-plan.md"
 
+// HandResearchPromptName is the hand build's research guidance (28): wards
+// are optional, the three verbs, the four-entry layout, work by script.
+const HandResearchPromptName = "hand-research.md"
+
+// handResearchBody is that guidance, seeded once.
+const handResearchBody = "# Research on the hand build\n\n" +
+	"A ward is for work worth keeping — a domain you will return to. A\n" +
+	"one-off answer needs none: work in the run directory and say so.\n\n" +
+	"For a durable topic: `karta ward list`. An existing ward fits → `karta\n" +
+	"ward use NAME`. None fits → `karta ward create NAME --json\n" +
+	"{\"archetype\":\"research\"}` with a reusable domain name (kebab-case:\n" +
+	"`market-research`, not `amd-q3-earnings`). Enter it before you write.\n\n" +
+	"A research ward is four things: `AGENTS.md` (what belongs where — keep\n" +
+	"it current), `src/` (sources, copied verbatim), `wiki/` (the deliverable,\n" +
+	"linked pages), `.attachments/` (images and files the pages embed).\n" +
+	"Append what you did to `AGENTS.md`.\n\n" +
+	"Do the work by script. One command that reads, transforms and writes,\n" +
+	"printing a summary — never a file at a time; never a document in the\n" +
+	"output. Check your work with a script too (links resolve, counts match).\n"
+
+// migrateResearchKind carries a seeded research kind forward (28): the
+// shipped lines move — `protocol` becomes eino's, the hand build's
+// protocol and budget lines join — only while the file's lines are still
+// exactly the previously shipped ones; an owner's edit leaves it alone.
+func migrateResearchKind(kinds string, goos string) error {
+	path := filepath.Join(kinds, sysprompt.KindResearch+".yaml")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	osName, err := osSectionFor("auto", goos)
+	if err != nil {
+		return fmt.Errorf("config: %s: %w", path, err)
+	}
+	old := []string{"- role!: role.md", "- soul: soul.md", "- os: " + osName + ".md", "- eino.tools: tools.md", "- protocol: research-protocol.md",
+		"- method: method.md", "- context: $recall", "- task_analysis: $task_analysis", "- eino.ward_step: $ward_step", "- einohand.ward_step: $karta_ward_step",
+		"- skills: $skills", "- eino.roster: $roster"}
+	new := []string{"- role!: role.md", "- soul: soul.md", "- os: " + osName + ".md", "- eino.tools: tools.md", "- eino.protocol: research-protocol.md",
+		"- method: method.md", "- einohand.protocol: " + HandResearchPromptName, "- einohand.budget: $budget",
+		"- context: $recall", "- task_analysis: $task_analysis", "- eino.ward_step: $ward_step", "- einohand.ward_step: $karta_ward_step",
+		"- skills: $skills", "- eino.roster: $roster"}
+	var head []string // the shipped comment header stays
+	var have []string
+	for _, l := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+		if l == "" || strings.HasPrefix(l, "#") {
+			head = append(head, l)
+			continue
+		}
+		have = append(have, l)
+	}
+	if strings.Join(have, "\n") != strings.Join(old, "\n") {
+		return nil // already carried, or the owner's
+	}
+	out := strings.TrimRight(strings.Join(head, "\n"), "\n") + "\n" + strings.Join(new, "\n") + "\n"
+	tmp, err := os.CreateTemp(kinds, ".research-*.tmp")
+	if err != nil {
+		return fmt.Errorf("config: %s: %w", path, err)
+	}
+	tmpName := tmp.Name()
+	defer func() { _ = os.Remove(tmpName) }()
+	if _, err := tmp.Write([]byte(out)); err != nil {
+		tmp.Close()
+		return fmt.Errorf("config: %s: %w", path, err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("config: %s: %w", path, err)
+	}
+	if err := os.Chmod(tmpName, 0o600); err != nil {
+		return fmt.Errorf("config: %s: %w", path, err)
+	}
+	if err := os.Rename(tmpName, path); err != nil {
+		return fmt.Errorf("config: %s: %w", path, err)
+	}
+	return nil
+}
+
 // PlanProtocolBody is the embedded plan protocol: what the analyst must add
 // to its contract for goal execution. The seeded intent-plan.md carries the
 // same words, editable.
@@ -69,6 +145,9 @@ func seedPromptKinds(ctx context.Context, paths Paths, sp SystemPromptConfig) er
 	if err := migrateWardStep(sysprompt.KindsDir(prompts)); err != nil {
 		return err
 	}
+	if err := migrateResearchKind(sysprompt.KindsDir(prompts), runtime.GOOS); err != nil {
+		return err
+	}
 	if markerExists(paths.Home, promptKindsSeedMarker) {
 		return nil
 	}
@@ -89,6 +168,7 @@ func seedPromptKinds(ctx context.Context, paths Paths, sp SystemPromptConfig) er
 		filepath.Join(kinds, "research.yaml"):          research,
 		filepath.Join(kinds, "intent_analysis.yaml"):   intentAnalysisKind(),
 		filepath.Join(prompts, PlanProtocolPromptName): []byte("# Plan protocol\n\n" + PlanProtocolBody + "\n"),
+		filepath.Join(prompts, HandResearchPromptName): []byte(handResearchBody),
 	} {
 		if err := seedBytes(ctx, file, body); err != nil {
 			return err
@@ -124,11 +204,13 @@ func seededKinds(sp SystemPromptConfig, goos string) (quick, research []byte, er
 	for _, c := range sp.Custom {
 		key := stem(c)
 		if key == "research-protocol" {
-			key = "protocol" // the shipped protocol reads as <protocol>
+			key = "eino.protocol" // the shipped protocol reads as <protocol>, on eino (28: the hand build has its own)
 		}
 		r = append(r, "- "+key+": "+file(c, c))
 	}
-	r = append(r, "- method: method.md") // the working method, last of the static sections, as before
+	r = append(r, "- method: method.md", // the working method, last of the static sections, as before
+		"- einohand.protocol: "+HandResearchPromptName, // 28: the hand build's ward guidance and "work by script"
+		"- einohand.budget: $budget")                   // 28: the step budget, told
 	q = append(q, "- method: method.md", "- context: $recall", "- eino.roster: $roster")
 	r = append(r, "- context: $recall", "- task_analysis: $task_analysis", "- eino.ward_step: $ward_step", "- einohand.ward_step: $karta_ward_step", "- skills: $skills", "- eino.roster: $roster")
 	quick = []byte("# Quick Chat's system prompt.\n" + kindsHeader + "\n" + strings.Join(q, "\n") + "\n")

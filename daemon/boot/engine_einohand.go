@@ -81,6 +81,7 @@ func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *eng
 	// 24: Quick Chat gets the one tool too — the same parser, verb table and
 	// hooks as research, over the chat plane's guarded capabilities.
 	kit.engineName = "einohand"
+	kit.defaultSteps = einohand.DefaultMaxSteps
 	kit.chatTools = func(typed []domain.Tool, sessionID string) []domain.Tool {
 		return []domain.Tool{einohand.NewCommandTool(einohand.CommandToolOptions{
 			Tools: staticProvider{typed}, Hooks: &hooks.Runner{Snapshot: in.reg.Snapshot},

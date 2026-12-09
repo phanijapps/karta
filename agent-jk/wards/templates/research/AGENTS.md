@@ -1,31 +1,17 @@
-# Working in this research ward
+# Research ward
 
-The living readme for agent executions in this ward. Keep it current so
-the next agent (human or model) can pick up cold.
+Four things, no more:
 
-Suggested sections:
+- `wiki/` — the deliverable: linked pages, openable as an Obsidian vault.
+- `src/` — the sources, copied verbatim, never edited.
+- `.attachments/` — images and files the pages embed.
+- `AGENTS.md` — this file: what belongs where, and what was done.
 
-- **Purpose** — the research domain this ward covers.
-- **Flow** — spec.md (what we are answering) → plan.md (how) →
-  tasks/*.md (decomposed work) → canonical page (accumulating
-  synthesis). Specialists implement tasks; the canonical page
-  accumulates the knowledge.
-- **Conventions** — where material lands: pages/ (notes), subjects/
-  (topic notes), sources/ (source documents), data/ (datasets),
-  outputs/ (generated artifacts).
-- **State** — settled / in flight / blocked.
+## Purpose
 
-## Homes (v2 discipline)
+<!-- one line: the domain this ward covers -->
 
-Outputs land in the right home, always:
+## Log
 
-- **reports/YYYY-MM-DD/** — every run's deliverables (HTML, PDF, MD,
-  charts) in a dated folder per run day. Name files for the question
-  they answer.
-- **wiki/YYYY-MM-DD-<slug>.md** — timebound detailed knowledge: dated
-  entries with a one-line summary header. The canonical page carries
-  the durable summary; wiki holds the timestamped depth.
-- **apps/** — the ward's code, organized like a small project
-  (src/, data/, README). Scripts that a run stages to gather or
-  compute live here, not in tmp.
-- **sources/** — immutable intake (verbatim captures, provenance).
+Append one line per run, newest last: date, what was asked, what was
+written (where), what is still open.

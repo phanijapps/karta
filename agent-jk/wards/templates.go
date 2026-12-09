@@ -1,6 +1,7 @@
 package wards
 
 import (
+	"bytes"
 	"context"
 	"embed"
 	"errors"
@@ -17,6 +18,13 @@ import (
 //
 //go:embed all:templates/generic all:templates/research
 var templateFS embed.FS
+
+// templateV1FS embeds the research archetype exactly as seeded before 28
+// (the eleven-entry tree) — for the comparison that carries an unmodified
+// older template forward; never seeded from.
+//
+//go:embed all:templates_v1/research
+var templateV1FS embed.FS
 
 // templatesDir is the vault's machinery directory holding the archetype
 // templates. Dot-prefixed so Index skips it; wards.Bootstrap is its only
@@ -46,6 +54,9 @@ func Bootstrap(ctx context.Context, vaultRoot string) error {
 	if err := os.MkdirAll(tmplDir, 0o755); err != nil {
 		return fmt.Errorf("wards: bootstrap vault %s: %w", vaultRoot, err)
 	}
+	if err := upgradeResearchTemplate(tmplDir); err != nil {
+		return err
+	}
 	if err := fs.WalkDir(templateFS, "templates", func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return fmt.Errorf("wards: walk templates: %w", err)
@@ -64,6 +75,96 @@ func Bootstrap(ctx context.Context, vaultRoot string) error {
 		return err
 	}
 	return seedFile(filepath.Join(vaultRoot, ".gitignore"), "")
+}
+
+// upgradeResearchTemplate carries the research archetype forward (28): a
+// vault whose .templates/research is still exactly the pre-28 seed — every
+// file byte-identical, nothing extra — gets the new tree (the files the
+// new template no longer has are removed; the new ones seed right after);
+// anything the owner touched is left alone, as is every ward.
+func upgradeResearchTemplate(tmplDir string) error {
+	const root = "templates_v1/research/"
+	dir := filepath.Join(tmplDir, "research")
+	v1 := map[string][]byte{}
+	if err := fs.WalkDir(templateV1FS, "templates_v1/research", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		raw, err := templateV1FS.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		v1[filepath.ToSlash(path[len(root):])] = raw
+		return nil
+	}); err != nil {
+		return fmt.Errorf("wards: walk the earlier research template: %w", err)
+	}
+	onDisk := map[string]bool{}
+	unmodified := true
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			if os.IsNotExist(err) && path == dir {
+				return filepath.SkipAll // nothing seeded yet
+			}
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		rel := filepath.ToSlash(path[len(dir)+1:])
+		raw, err := os.ReadFile(path)
+		if err != nil || !bytes.Equal(raw, v1[rel]) {
+			unmodified = false
+			return filepath.SkipAll
+		}
+		onDisk[rel] = true
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("wards: read .templates/research: %w", err)
+	}
+	if !unmodified || len(onDisk) == 0 {
+		return nil // absent, already carried, or the owner's (an extra file fails the per-file comparison)
+	}
+	for rel, old := range v1 {
+		dest := filepath.Join(dir, filepath.FromSlash(rel))
+		fresh, err := templateFS.ReadFile("templates/research/" + rel)
+		if err != nil {
+			// the new template no longer has it (the v1 pages and dirs)
+			if err := os.Remove(dest); err != nil {
+				return fmt.Errorf("wards: carry the research template: %w", err)
+			}
+			continue
+		}
+		if bytes.Equal(fresh, old) {
+			continue
+		}
+		// unmodified and changed upstream (AGENTS.md, ward-conf.yaml): the
+		// new text lands, crash-atomically
+		tmp, err := os.CreateTemp(dir, ".carry-*.tmp")
+		if err != nil {
+			return fmt.Errorf("wards: carry %s: %w", dest, err)
+		}
+		tmpName := tmp.Name()
+		defer func() { _ = os.Remove(tmpName) }()
+		if _, err := tmp.Write(fresh); err != nil {
+			tmp.Close()
+			return fmt.Errorf("wards: carry %s: %w", dest, err)
+		}
+		if err := tmp.Close(); err != nil {
+			return fmt.Errorf("wards: carry %s: %w", dest, err)
+		}
+		if err := os.Chmod(tmpName, 0o644); err != nil {
+			return fmt.Errorf("wards: carry %s: %w", dest, err)
+		}
+		if err := os.Rename(tmpName, dest); err != nil {
+			return fmt.Errorf("wards: carry %s: %w", dest, err)
+		}
+	}
+	for _, sub := range []string{"apps", "reports"} {
+		_ = os.Remove(filepath.Join(dir, sub)) // empty now; not an error when absent
+	}
+	return nil
 }
 
 // seedFile writes one embedded template file to dest only when dest does

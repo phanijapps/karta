@@ -119,6 +119,15 @@ The header model picker is live: it reads the daemon's in-memory model catalog (
 
 Pre-execution intent analysis runs as a real agent: the **Intent Analyst** (`~/.zbot/agents/intent-analyst.md`, seeded write-once — no tools, never delegated to) makes one validated decision before every research run, recorded on its own execution row with token accounting and an observable trail (`analysis_started` → `analysis_completed` / `analysis_bypassed` / `analysis_failed`, with model, tokens in/out, duration, attempts). Its limits are the selected model's own: the context window resolves through one chain — your `model_limits.yaml`, Ollama's `/api/show` at catalog refresh, the models.dev snapshot bound to the provider's endpoint, the residual local table, the snapshot's cross-vendor minimum, then a 128k fallback; the analyst asks for the model's declared max output when the snapshot knows it, else the window, and the catalog packet shrinks only if the prompt would exceed window − 4k — no token knobs anywhere. The model follows one chain: the ward's orchestrator model when a ward hosts the session, else Settings → Advanced → **Intent Analysis** (a provider/model picker with each model's window, a read-only derivation line, and a **Test analysis** button that runs one real decision and reports tokens, duration, attempts, and whether trimming fired), else the agent file, else `config.yaml`, else the run's model. Decision document: [intent-analysis-enhancement-plan](../architecture/intent-analysis-enhancement-plan.md).
 
+**Under the einohand build there is no pre-run analyst** (28): a research
+run starts on its first model call; the research prompt carries the ward
+guidance as text (a ward is for work worth keeping — `karta ward list`,
+`karta ward use`, `karta ward create`) and states the step budget; the
+Timeline shows `analysis_bypassed` naming why. The Intent Analyst stays
+for the eino build, where its answers drive typed tools and skills.
+A research ward is four things — `AGENTS.md`, `wiki/`, `src/`,
+`.attachments/` — and the work is done by script.
+
 **Memory is visible (memory-browse)**: Memory has its own workspace in the
 main navigation beside Wards. *Records* shows what an agent's
 `memory_recall` would find (same ranking and filters), with previews,

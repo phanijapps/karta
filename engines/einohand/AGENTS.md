@@ -29,6 +29,10 @@ product built with `task build:agent-jk-hand` carries it and no eino.
   (not a command, or one this build does not offer — never a change
   number), `not_offered`, `denied`. (`ward_required` is retired: 20 made
   the shell the default path.)
+- **A plain command is a script, 64 KiB** (`bash_schema.go`
+  `maxScriptBytes`, 28): the owner's wiki run spent six steps chunking a
+  300-line builder around the mediated line's 16 KiB; a `karta …` command
+  keeps that bound (`karta_command.go`).
 - **The shell is the default** (`goal_driver.go` `resolveBash`, 20): a
   command whose first token is not `karta` is the `shell` capability's
   call — dispatched like any verb under that inner name, in the run's

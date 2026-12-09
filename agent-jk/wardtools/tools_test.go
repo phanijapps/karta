@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -115,13 +116,10 @@ func TestCreateTool(t *testing.T) {
 			t.Fatalf("create: %v", res.Err)
 		}
 		dir := filepath.Join(vault.Root(), "market-research")
-		for _, want := range []string{"market-research.md", "ward-conf.yaml", "AGENTS.md", "log.md", "spec.md", "plan.md"} {
+		for _, want := range []string{"ward-conf.yaml", "AGENTS.md", "wiki", "src", ".attachments"} {
 			if _, err := os.Stat(filepath.Join(dir, want)); err != nil {
 				t.Fatalf("created ward missing %s: %v", want, err)
 			}
-		}
-		if _, err := os.Stat(filepath.Join(dir, "canonical.md")); !os.IsNotExist(err) {
-			t.Fatal("canonical starter must be renamed to <name>.md")
 		}
 		if host.Active() == nil || host.Active().Name != "market-research" {
 			t.Fatal("create must enter the ward")
@@ -707,4 +705,37 @@ func TestShellWithoutAWardRunsInTheRunDirectory(t *testing.T) {
 			t.Fatalf("the shim is not in the run directory: %v", err)
 		}
 	})
+}
+
+// TestWardCreate (28): a research ward is exactly the four-entry template
+// plus its identity file — no canonical page, no spec/plan/log scaffolding —
+// and the generic archetype keeps its canonical starter under the ward's name.
+func TestWardCreate(t *testing.T) {
+	host, vault := newTestHost(t)
+	ctx := context.Background()
+	if res := (CreateTool{Host: host, Vault: vault}).Exec(ctx, `{"name":"market-research","archetype":"research"}`); res.Err != nil {
+		t.Fatalf("create: %v", res.Err)
+	}
+	dir := filepath.Join(vault.Root(), "market-research")
+	entries, _ := os.ReadDir(dir)
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	sort.Strings(names)
+	if strings.Join(names, ",") != ".attachments,.zbot,AGENTS.md,src,ward-conf.yaml,wiki" {
+		t.Fatalf("a fresh research ward = %v", names)
+	}
+	if raw, err := os.ReadFile(filepath.Join(dir, "AGENTS.md")); err != nil || !strings.Contains(string(raw), "Four things") {
+		t.Fatalf("AGENTS.md = %v %q", err, raw)
+	}
+	host.Leave()
+	if res := (CreateTool{Host: host, Vault: vault}).Exec(ctx, `{"name":"essay-notes","archetype":"generic"}`); res.Err != nil {
+		t.Fatalf("create generic: %v", res.Err)
+	}
+	for _, want := range []string{"essay-notes.md", "log.md", "AGENTS.md", "ward-conf.yaml"} {
+		if _, err := os.Stat(filepath.Join(vault.Root(), "essay-notes", want)); err != nil {
+			t.Fatalf("a generic ward missing %s: %v", want, err)
+		}
+	}
 }

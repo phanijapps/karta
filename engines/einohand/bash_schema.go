@@ -17,7 +17,12 @@ import (
 // exactly — command (required), timeout_s (optional), description (REQUIRED
 // there too, FreeHand agent.py:273–296).
 const (
-	ToolName            = "bash"
+	ToolName = "bash"
+	// maxScriptBytes bounds the whole command — a plain command is a script,
+	// and a builder of a few hundred lines is one step, not seven (28: the
+	// owner's wiki run spent six steps chunking around 16 KiB). A mediated
+	// `karta …` line keeps the parser's tighter bound (karta_command.go).
+	maxScriptBytes      = 64 << 10
 	maxDescriptionRunes = 160
 	maxTimeoutSeconds   = 300
 	minTimeoutSeconds   = 1
@@ -79,7 +84,7 @@ func parseBashArgs(argsJSON string) (bashArgs, error) {
 	switch {
 	case a.Command == "":
 		return a, fmt.Errorf("%w: command is required", ErrInvalidInput)
-	case len(a.Command) > maxCommandBytes || !utf8.ValidString(a.Command):
+	case len(a.Command) > maxScriptBytes || !utf8.ValidString(a.Command):
 		return a, fmt.Errorf("%w: command too long or not UTF-8", ErrInvalidInput)
 	case a.Description == "" || strings.ContainsAny(a.Description, "\n\r") || utf8.RuneCountInString(a.Description) > maxDescriptionRunes:
 		return a, fmt.Errorf("%w: description is required, one line, at most %d characters", ErrInvalidInput, maxDescriptionRunes)

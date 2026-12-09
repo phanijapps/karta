@@ -28,7 +28,14 @@ type Recall func(ctx context.Context, goal string) (memory, knowledge []string)
 // Config is the wrapper's wiring (static-sections composer, the intent
 // kill-switch, the model precedence inputs, the accounting seams).
 type Config struct {
-	Enabled         bool
+	Enabled bool
+	// BypassReason names why analysis is off when Enabled is false (the
+	// Timeline's bypassed event; "" = the config default's words) — the
+	// hand build says the model picks its own ward, plan and tools (28).
+	BypassReason string
+	// DefaultSteps is the step budget a run gets without an analysis —
+	// the engine's own default, named to the model (28). 0 = not told.
+	DefaultSteps    int
 	ExecutionBudget domain.GoalExecutionBudget
 	// AnalysisModel is config.yaml's intent_analysis.model as
 	// "provider/model" — kept for compatibility; the Settings card and
@@ -195,7 +202,11 @@ func (w *Wrapper) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan d
 		}
 		terminal = w.bypassEvent(req.SessionID, reason)
 	case !w.Cfg.Enabled:
-		terminal = w.bypassEvent(req.SessionID, "intent analysis disabled (config)")
+		reason := w.Cfg.BypassReason
+		if reason == "" {
+			reason = "intent analysis disabled (config)"
+		}
+		terminal = w.bypassEvent(req.SessionID, reason)
 	case w.Router().Bypass(req.Goal):
 		terminal = w.bypassEvent(req.SessionID, "trivial goal (router bypass)")
 	default:

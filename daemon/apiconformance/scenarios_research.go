@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -87,6 +88,7 @@ func scenarioResearchOneSchema(ctx context.Context, d *Driver) error {
 func scenarioResearchShellByDefault(ctx context.Context, d *Driver) error {
 	defer func() { _ = os.Remove(filepath.Join(d.daemon.home, "config", "providers", "fake.yaml")) }()
 	step := 0
+	analysisCalls := 0 // requests with no tools: the intent analysis (28: none on the hand build)
 	var mu sync.Mutex
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasSuffix(r.URL.Path, "/chat/completions") {
@@ -113,6 +115,7 @@ func scenarioResearchShellByDefault(ctx context.Context, d *Driver) error {
 		if !hasBash {
 			// eino's run, or the intent analysis (no tools): finish plainly / fail the analysis
 			if len(req.Tools) == 0 {
+				analysisCalls++
 				http.Error(w, "analysis unavailable in this scenario", http.StatusInternalServerError)
 				return
 			}
@@ -192,6 +195,15 @@ func scenarioResearchShellByDefault(ctx context.Context, d *Driver) error {
 	}
 	if Target() == "product-hand" && (shellRow != 2 || wardRow != 1 || scriptRow != 1 || markerRow != 1) {
 		return fmt.Errorf("the hand build's run: shell rows %d (want 2: the plain command and the script), marker rows %d, ward index rows %d, script rows %d%s", shellRow, markerRow, wardRow, scriptRow, rowsDebug.String())
+	}
+	mu.Lock()
+	analysed := analysisCalls
+	mu.Unlock()
+	if Target() == "product-hand" && analysed != 0 {
+		return fmt.Errorf("the hand build made %d analysis call(s) before the run — 28 retired the analyst there", analysed)
+	}
+	if Target() == "product-hand" {
+		log.Printf("apiconformance: research.shell-by-default: analysis bypassed on the hand build (no analysis call reached the model)")
 	}
 	return nil
 }

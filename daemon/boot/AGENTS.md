@@ -113,6 +113,12 @@ its execution row (`store.CreateAnalysisExecution` / `FinishExecution`),
 the durable-first `analysis_*` event emission, the per-run Settings
 read (`intent.ReadSettings`), and the model-derived limits seam
 (`analysisWindow`: `catalog.ModelOrID` → `providers.ResolveWindow`).
+  **28: the hand build runs research without the analyst** — under
+  einohand `Enabled` is off, the wrapper emits `analysis_bypassed` naming
+  why ("the model picks its own ward, plan and tools"), no decision call
+  is made, and the `budget` input states the engine's default step budget
+  (`kit.defaultSteps` = einohand's `DefaultMaxSteps`). Under eino the
+  analyst runs as before.
   `wireCatalogFacts` installs the store's enricher on the catalog (the
   snapshot's facts ride every catalog read; nothing routes on them), and
   `catalogBindingWarnings` reports a `catalog:` declaration that names

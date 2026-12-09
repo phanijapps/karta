@@ -5,8 +5,13 @@ router (pure greetings bypass), the **intent-analyst agent** — a
 registered system agent making one validated decision per run with token
 accounting and a started/terminal event trail — and the engine decorator
 that injects the Task Analysis context and the complexity step budget.
-The run's prompt is the `research` kind (`Cfg.RenderResearch`, 27): the
-wrapper supplies the inputs `recall`, `task_analysis`, `ward_step`,
+28: the hand build runs without the analyst — `Enabled` off with a
+`BypassReason` ("the model picks its own ward, plan and tools"); no
+decision call, the typed bypass on the Timeline, and the `budget` input
+states `DefaultSteps` (the engine's default; with an analysis, the
+complexity's). The run's prompt is the `research` kind
+(`Cfg.RenderResearch`, 27): the wrapper supplies the inputs `recall`,
+`task_analysis`, `ward_step`,
 `skills` (`promptInputs`), dynamic sections only for agent-named runs,
 and checks the kind before the analysis spends a model call.
 Chat and child runs are NEVER analyzed. Decision document:

@@ -121,7 +121,11 @@ func intentRecipe(live intentpiece.Live, d intentDeps) (*intent.Wrapper, func(),
 			return memOnly, knowledge
 		},
 		Cfg: intent.Config{
-			Enabled: cfg.Intent.On(),
+			// 28: the hand build has no analyst — the model picks its own ward,
+			// plan and tools; the budget is the engine's default, told to it
+			Enabled:      cfg.Intent.On() && d.kit.engineName != "einohand",
+			BypassReason: "analysis bypassed on the hand build: the model picks its own ward, plan and tools",
+			DefaultSteps: d.kit.defaultSteps,
 			ModelCatalog: func() []intent.CatalogEntry {
 				return modelrouting.IntentModelCatalog(catalog, provStore, cfg.Providers)
 			},

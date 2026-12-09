@@ -100,6 +100,10 @@ type engineKit struct {
 	// sections include themselves only for it).
 	engineName string
 
+	// defaultSteps is the step budget a run gets without an analysis (28):
+	// the hand build's engine default, told to the model; 0 = not told.
+	defaultSteps int
+
 	// runDir is the build's run-directory policy per session (20): the
 	// chat plane's sticky host gets it so a chat's shell works without a
 	// ward; nil = none (the first engine's rule: a ward first).

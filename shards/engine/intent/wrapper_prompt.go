@@ -2,6 +2,7 @@ package intent
 
 import (
 	"context"
+	"fmt"
 
 	"zbot/shard/engine/registry"
 	"zbot/shard/engine/sysprompt"
@@ -44,14 +45,30 @@ func (w *Wrapper) promptInputs(ctx context.Context, goal string, a domain.Intent
 		}
 		inputs["skills"] = func() (string, error) { return skills, nil }
 	}
+	// the budget the engine will apply: the analysis's when there is one,
+	// else the default — told to the model either way (28)
+	if n := w.budgetFor(a); n > 0 {
+		inputs["budget"] = func() (string, error) { return fmt.Sprintf("Step budget: %d steps.", n), nil }
+	}
 	return inputs
+}
+
+// budgetFor is the step budget the run gets for an analysis: its
+// complexity's, else the configured default, else none (0).
+func (w *Wrapper) budgetFor(a domain.IntentAnalysis) int {
+	if len(a.Complexity) > 0 {
+		if b, err := a.Complexity.StepBudget(); err == nil {
+			return b
+		}
+	}
+	return w.Cfg.DefaultSteps
 }
 
 // emptyInputs supplies every research input as empty: the kind and its
 // files are checked, no dynamic section renders.
 func (w *Wrapper) emptyInputs() sysprompt.Inputs {
 	empty := func() (string, error) { return "", nil }
-	return sysprompt.Inputs{"recall": empty, "task_analysis": empty, "ward_step": empty, "karta_ward_step": empty, "skills": empty}
+	return sysprompt.Inputs{"recall": empty, "task_analysis": empty, "ward_step": empty, "karta_ward_step": empty, "skills": empty, "budget": empty}
 }
 
 // skillBodies loads the validated recommended skills' bodies from the

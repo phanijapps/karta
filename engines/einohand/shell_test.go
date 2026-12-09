@@ -728,3 +728,44 @@ func TestWardEnterGuardedByLocalOnlyPolicy(t *testing.T) {
 		t.Fatalf("a local-only run's enters did not run: %v %v", use.calls(), create.calls())
 	}
 }
+
+// TestScriptBound (28): a plain command is a script — 64 KiB runs as one
+// step; a mediated `karta …` line keeps the parser's 16 KiB bound.
+func TestScriptBound(t *testing.T) {
+	sh := &scriptShell{}
+	// a 40 KiB script: four hundred lines that each write a line of a file
+	script := "true\n" + strings.Repeat("echo line >> big.txt\n", 2000) // 42 KiB
+	if len(script) < 40<<10 || len(script) > 64<<10 {
+		t.Fatalf("script size %d", len(script))
+	}
+	h, out := shellRun(t, sh, nil, &fakeHooks{}, script+"wc -l < big.txt")
+	if !strings.Contains(out, "2000") || strings.Contains(out, "too long") {
+		t.Fatalf("the 40 KiB script did not run as one step:\n%s", out)
+	}
+	rows, _ := h.st.Replay("s-"+t.Name(), 0, 50)
+	var steps int
+	for _, r := range rows {
+		if r.Role == "tool" {
+			steps++
+		}
+	}
+	if steps != 1 {
+		t.Fatalf("the script took %d tool steps, want 1", steps)
+	}
+	// a mediated command keeps the tighter bound
+	med := "karta memory recall \"" + strings.Repeat("x", 20<<10) + "\""
+	h2 := newHarness(t,
+		scriptStep{calls: []schema.ToolCall{{ID: "m", Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs(med)}}}},
+		scriptStep{text: "done"})
+	h2.tools = []domain.Tool{&fakeTool{name: "memory_recall"}}
+	ch, _ := h2.run(context.Background(), "too long")
+	var refused string
+	for ev := range ch {
+		if ev.Kind == domain.EventToolCall && ev.ToolCall != nil {
+			refused = ev.ToolCall.Output
+		}
+	}
+	if !strings.HasPrefix(refused, "["+CodeInvalidInput+"]") || !strings.Contains(refused, "too long") {
+		t.Fatalf("a 20 KiB mediated command = %q", refused)
+	}
+}

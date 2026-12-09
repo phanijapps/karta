@@ -1,10 +1,13 @@
 package wards
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -88,7 +91,7 @@ func TestBootstrapNeverOverwrites(t *testing.T) {
 
 // TestSeedTemplatesLintClean proves the SEEDED archetypes' confs and
 // starter pages describe a coherent ward: copying the template dir as
-// <name>/ (renaming canonical.md → <name>.md) lints clean.
+// <name>/ (renaming generic's canonical.md → <name>.md) lints clean.
 func TestSeedTemplatesLintClean(t *testing.T) {
 	for _, archetype := range Archetypes() {
 		t.Run(archetype, func(t *testing.T) {
@@ -131,14 +134,13 @@ func TestSeedTemplatesLintClean(t *testing.T) {
 				}
 			}
 			copyTree(src, ward)
-			// The canonical starter lands under the ward's own name.
-			canonical, err := os.ReadFile(filepath.Join(src, "canonical.md"))
-			if err != nil {
-				t.Fatalf("read canonical starter: %v", err)
-			}
+			// The generic archetype's canonical starter lands under the ward's
+			// own name; research (28) has none — four things.
 			name := "my-" + archetype
-			if err := os.WriteFile(filepath.Join(ward, name+".md"), canonical, 0o644); err != nil {
-				t.Fatalf("write canonical: %v", err)
+			if canonical, err := os.ReadFile(filepath.Join(src, "canonical.md")); err == nil {
+				if err := os.WriteFile(filepath.Join(ward, name+".md"), canonical, 0o644); err != nil {
+					t.Fatalf("write canonical: %v", err)
+				}
 			}
 			findings, err := Lint(context.Background(), ward, name, &conf)
 			if err != nil {
@@ -611,5 +613,135 @@ func TestOrchestratorModel(t *testing.T) {
 	write("name: x\n")
 	if got := ReadZbotConfig(dir).OrchestratorModel(); got != "" {
 		t.Fatalf("absent must inherit: %q", got)
+	}
+}
+
+// TestResearchTemplateIsFourEntries (28): the embedded research archetype is
+// AGENTS.md, ward-conf.yaml, wiki/, src/, .attachments/ (plus the ward
+// identity file), and a ward created from it lints clean.
+func TestResearchTemplateIsFourEntries(t *testing.T) {
+	var names []string
+	if err := fs.WalkDir(templateFS, "templates/research", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		names = append(names, filepath.ToSlash(path))
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	sort.Strings(names)
+	want := []string{"templates/research/.attachments/.gitkeep", "templates/research/.zbot/config.yaml", "templates/research/AGENTS.md",
+		"templates/research/src/.gitkeep", "templates/research/ward-conf.yaml", "templates/research/wiki/.gitkeep"}
+	if strings.Join(names, ",") != strings.Join(want, ",") {
+		t.Fatalf("the research template = %v", names)
+	}
+	// a ward created from it: the four entries, linting clean
+	dir := t.TempDir()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := fs.WalkDir(templateFS, "templates/research", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		return seedFile(filepath.Join(dir, filepath.ToSlash(path[len("templates/research/"):])), path)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	confRaw, err := templateFS.ReadFile("templates/research/ward-conf.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	conf, err := ParseConf(confRaw, "ward-conf.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"AGENTS.md", "wiki", "src", ".attachments"} {
+		if _, err := os.Stat(filepath.Join(dir, want)); err != nil {
+			t.Fatalf("created ward missing %s: %v", want, err)
+		}
+	}
+	if findings, err := Lint(context.Background(), dir, "market-research", &conf); err != nil || len(findings) != 0 {
+		t.Fatalf("a fresh research ward's lint = %v %v", findings, err)
+	}
+}
+
+// TestResearchTemplateUpgrade (28): a vault whose .templates/research is
+// still the pre-28 seed is carried forward; an edited one is untouched, as
+// is every ward.
+func TestResearchTemplateUpgrade(t *testing.T) {
+	ctx := context.Background()
+	v := seedVault(t)
+	tmpl := filepath.Join(v.Root(), templatesDir, "research")
+	// put the pre-28 seed back, as an older home has it
+	if err := os.RemoveAll(tmpl); err != nil {
+		t.Fatal(err)
+	}
+	if err := fs.WalkDir(templateV1FS, "templates_v1/research", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		raw, err := templateV1FS.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		dest := filepath.Join(tmpl, filepath.ToSlash(path[len("templates_v1/research/"):]))
+		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+			return err
+		}
+		return os.WriteFile(dest, raw, 0o644)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// an existing ward keeps its own layout whatever happens to the template
+	ward := filepath.Join(v.Root(), "stock-analysis")
+	if err := os.MkdirAll(ward, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(ward, "canonical.md"), []byte("# old\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Bootstrap(ctx, v.Root()); err != nil {
+		t.Fatal(err)
+	}
+	for _, gone := range []string{"canonical.md", "log.md", "plan.md", "spec.md", "apps", "reports"} {
+		if _, err := os.Stat(filepath.Join(tmpl, gone)); !os.IsNotExist(err) {
+			t.Fatalf("the carried template still has %s", gone)
+		}
+	}
+	for _, kept := range []string{"AGENTS.md", "ward-conf.yaml", "wiki", "src", ".attachments", ".zbot/config.yaml"} {
+		if _, err := os.Stat(filepath.Join(tmpl, kept)); err != nil {
+			t.Fatalf("the carried template lacks %s: %v", kept, err)
+		}
+	}
+	if raw, _ := os.ReadFile(filepath.Join(tmpl, "AGENTS.md")); !strings.Contains(string(raw), "Four things") {
+		t.Fatalf("AGENTS.md was not carried:\n%s", raw)
+	}
+	if raw, _ := os.ReadFile(filepath.Join(ward, "canonical.md")); string(raw) != "# old\n" {
+		t.Fatalf("a ward was touched: %q", raw)
+	}
+	// a template the owner added to is theirs: the carry leaves everything
+	if err := os.WriteFile(filepath.Join(tmpl, "my-notes.md"), []byte("# mine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	carried, _ := os.ReadFile(filepath.Join(tmpl, "AGENTS.md"))
+	if err := Bootstrap(ctx, v.Root()); err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := os.ReadFile(filepath.Join(tmpl, "AGENTS.md")); !bytes.Equal(raw, carried) {
+		t.Fatalf("a template with an extra file was rewritten:\n%s", raw)
+	}
+	// an edited template is never touched: the owner's conf stays
+	edited := "archetype: research\n# mine\nlayout:\n  kind: directory\n  children: []\n"
+	if err := os.WriteFile(filepath.Join(tmpl, "ward-conf.yaml"), []byte(edited), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.Remove(filepath.Join(tmpl, "src/.gitkeep"))
+	if err := Bootstrap(ctx, v.Root()); err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := os.ReadFile(filepath.Join(tmpl, "ward-conf.yaml")); string(raw) != edited {
+		t.Fatalf("an edited template was rewritten:\n%s", raw)
 	}
 }
