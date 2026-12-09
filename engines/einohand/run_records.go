@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"zbot/shard/engine/store"
 	"zbot/zh/domain"
@@ -175,8 +176,12 @@ func boundOutput(s string) string {
 		return s
 	}
 	head, tail := limit/2, limit/2
-	removed := len(s) - head - tail
-	return s[:head] + fmt.Sprintf("\n…[%d bytes truncated]…\n", removed) + s[len(s)-tail:]
+	start := len(s) - tail
+	for start < len(s) && !utf8.RuneStart(s[start]) { // the tail begins on a rune
+		start++
+	}
+	removed := start - runeStart(s, head)
+	return s[:runeStart(s, head)] + fmt.Sprintf("\n…[%d bytes truncated]…\n", removed) + s[start:]
 }
 
 // boundTo keeps the head of a text (names, errors, reasons) and says so.
@@ -184,5 +189,15 @@ func boundTo(s string, max int) string {
 	if max <= 0 || len(s) <= max {
 		return s
 	}
+	max = runeStart(s, max)
 	return s[:max] + fmt.Sprintf("…[%d bytes truncated]", len(s)-max)
+}
+
+// runeStart backs i up to a rune boundary in s, so a bound never splits
+// a character.
+func runeStart(s string, i int) int {
+	for i > 0 && i < len(s) && !utf8.RuneStart(s[i]) {
+		i--
+	}
+	return i
 }

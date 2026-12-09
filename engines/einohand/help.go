@@ -13,7 +13,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"zbot/zh/domain"
 )
@@ -73,10 +72,7 @@ func summary(desc string) string {
 		s = s[:i+1]
 	}
 	if len(s) > maxSummary {
-		at := maxSummary
-		for at > 0 && !utf8.RuneStart(s[at]) { // never split a rune
-			at--
-		}
+		at := runeStart(s, maxSummary) // never split a rune
 		if cut := strings.LastIndex(s[:at], " "); cut > 0 {
 			return s[:cut] + "…"
 		}
@@ -92,7 +88,10 @@ func helpForVerb(inv []domain.Tool, verb string) toolResult {
 	if verb == "" {
 		return toolResult{inner: ToolName, output: helpText(inv), started: time.Now()}
 	}
-	shown := printable(verb, 60)
+	// one normalised verb for the lookups and the text: `karta help ' memory'`
+	// is `karta help memory`
+	verb = strings.Join(strings.Fields(printable(verb, 60)), " ")
+	shown := verb
 	// a later verb says so before a family lists it: every `skill` verb
 	// arrives with its change
 	if change, ok := laterVerbs[firstWord(shown)]; ok {

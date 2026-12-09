@@ -90,13 +90,18 @@ tool** (`--help` was an argument) — the new test refuses it.
 | 26.3 the description says it | the 19 description | `description = "Run a bash command …"` lacks `karta help VERB` |
 | 26.4 alaya names the shape | `pass an ARRAY of {kind, content} objects` again | `an empty batch must name the key and the array: … pass an ARRAY` |
 | 26.4 the kernel names the fields | `DecodeAlayaWrite` without the listing | `the error must name the payload's fields: … unknown field "kind"` |
-
 | 26.2 a blank verb is a refusal, never a panic (round 1, P1) | the `TrimSpace` term removed from the bad-verb check | `karta ' ' --help = {…[not_available] `karta ` is not a Karta command…}`; before the index guards: `panic: runtime error: index out of range [0]` |
 | 26.2 a no-argument verb given words | `noArgs` ignoring words again | `"karta memory history foo" should be refused` |
 | 26.2 a summary is cut on a rune boundary | the no-space guard removed | `panic: runtime error: slice bounds out of range [:-1]` |
 | 26.2 the schema block is one JSON object | a `,` after every property line | `karta help memory remember: the schema block is not one JSON object` |
+| 26.2 a summary is cut on a rune boundary (round 2) | the `runeStart` guard removed from `summary` | `summary = "日日…` + a split rune (test uses 3-byte runes) |
+| 26.2 a bound never splits a rune (round 2) | `boundTo` without `runeStart` | `a bound split a rune: "日日日\xe6…[140 bytes truncated]"` |
+| 26.2 one normalised verb (round 2) | `helpForVerb` looks up the raw verb | ``a padded family name = {…[not_available] `karta  memory` is not a Karta command…}`` |
+| 26.3 every argument refusal names the help (round 2) | a `mapArg` refusal without the pointer | `karta memory history foo = {…takes no arguments err:invalid_input…}` |
 
 Each plant restored byte-identical (`cmp`) and the engine module green
-after (`-race`, ~14 s); the three rows marked "(during development)" were
-caught by their test while the code was being written, before the plant
-procedure existed for them.
+after (`-race`, ~14 s). The two rows marked "(during development)" were
+caught by their test while the code was being written, before a plant
+procedure existed for them; the panic row was reproduced by a probe
+(`PANIC: runtime error: index out of range [0] with length 0` for all
+three commands) before the fix.

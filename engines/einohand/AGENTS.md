@@ -36,8 +36,11 @@ product built with `task build:agent-jk-hand` carries it and no eino.
   a verb's arguments are validated, so asking is never a parse error; a
   family (`karta help memory`) lists its verbs; a later, unoffered or
   unknown verb answers typed. Every parse-time refusal about arguments
-  names `karta help VERB`. (26: the owner's session spent 9 of 12 requests
-  discovering a schema the engine held.)
+  names `karta help VERB`. `karta --help` and `karta help --help` are
+  `karta help`; a family alone names its list; a blank verb and a
+  no-argument verb given words are `invalid_input`, never a panic. (26:
+  the owner's session spent 9 of 12 requests discovering a schema the
+  engine held.)
 - **The lean driver** (`goal_driver.go`, `goal_engine.go`): over Eino's
   model and message types, not the first engine's ADK middleware stack —
   steering → request → model → rows → the tool's calls on the seam →
