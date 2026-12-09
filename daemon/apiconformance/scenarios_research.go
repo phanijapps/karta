@@ -144,12 +144,18 @@ func scenarioResearchShellByDefault(ctx context.Context, d *Driver) error {
 	}
 	title := "shell by default"
 	created, err := d.Client.CreateSessionWithResponse(ctx, c.CreateSessionJSONRequestBody{Title: &title})
-	if err != nil || created.JSON201 == nil {
-		return fmt.Errorf("create session: %v %v", err, created.HTTPResponse)
+	if err != nil {
+		return fmt.Errorf("create session: %w", err)
+	}
+	if created.JSON201 == nil {
+		return fmt.Errorf("create session: status %s", created.HTTPResponse.Status)
 	}
 	r, err := d.Client.SendChatMessageWithResponse(ctx, c.SendChatMessageJSONRequestBody{Model: "fake/m", Text: "show me the shell works", SessionId: &created.JSON201.Id})
-	if err != nil || r.JSON200 == nil {
-		return fmt.Errorf("send: %v (json200=%v)", err, r.JSON200 != nil)
+	if err != nil {
+		return fmt.Errorf("send: %w", err)
+	}
+	if r.JSON200 == nil {
+		return fmt.Errorf("send: status %s", r.HTTPResponse.Status)
 	}
 	var shellRow, wardRow int
 	for _, m := range r.JSON200.Messages {
