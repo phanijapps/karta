@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"zbot/zh/domain"
 )
@@ -72,8 +73,14 @@ func summary(desc string) string {
 		s = s[:i+1]
 	}
 	if len(s) > maxSummary {
-		cut := strings.LastIndex(s[:maxSummary], " ")
-		s = s[:cut] + "…"
+		at := maxSummary
+		for at > 0 && !utf8.RuneStart(s[at]) { // never split a rune
+			at--
+		}
+		if cut := strings.LastIndex(s[:at], " "); cut > 0 {
+			return s[:cut] + "…"
+		}
+		return s[:at] + "…"
 	}
 	return s
 }
@@ -82,13 +89,13 @@ func summary(desc string) string {
 // live inventory: the capability's description, its schema and an example
 // derived from it; a family lists its verbs. Nothing runs.
 func helpForVerb(inv []domain.Tool, verb string) toolResult {
-	if verb == "" || verb == helpFlag {
+	if verb == "" {
 		return toolResult{inner: ToolName, output: helpText(inv), started: time.Now()}
 	}
 	shown := printable(verb, 60)
 	// a later verb says so before a family lists it: every `skill` verb
 	// arrives with its change
-	if change, ok := laterVerbs[strings.Fields(verb)[0]]; ok {
+	if change, ok := laterVerbs[firstWord(shown)]; ok {
 		return refusalResult(ToolName, CodeNotAvailable, fmt.Sprintf("`karta %s` arrives in change %s", shown, change))
 	}
 	if verbFamilies[verb] {
@@ -130,7 +137,7 @@ func verbHelp(verb string, t domain.Tool, usage string, jsonVerb bool) string {
 	switch {
 	case usage != "":
 		args = "Arguments — " + usage + " is one word or a quoted string, sent as {\"" + strings.ToLower(usage) + "\": " + usage + "}; `" + line + " --json {…}` passes an object through instead:"
-		example = "Example: " + line + ` "…"`
+		example = "Example: karta " + verb + ` "…"`
 	case !jsonVerb:
 		args = "Arguments — none; `" + line + " --json {…}` passes an object through:"
 		example = "Example: " + line

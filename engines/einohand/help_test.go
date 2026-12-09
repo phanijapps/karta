@@ -7,16 +7,19 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"zbot/zh/domain"
 )
 
-// realRememberSchema is alaya's memory_remember input schema exactly as the
-// engine sees it through Def().ParamsJSON — the tool the owner's session
-// (research-1796775990105127492-1) spent ten rounds discovering.
-const realRememberSchema = `{"type":"object","additionalProperties":false,"description":"Remember a bounded batch of observations about the user or their world; merges exact duplicates, never resurrects corrections.","properties":{"observations":{"type":"array","items":{"type":"object","additionalProperties":false,"properties":{"kind":{"type":"string","enum":["fact","preference","correction","observation","procedure"]},"content":{"type":"string","description":"the distilled statement"},"subject":{"type":"string","description":"who/what this is about (default: user)"},"tags":{"type":"array","items":{"type":"string","description":"tag"},"description":"optional tags"}},"required":["kind","content"]},"description":"batch, all-or-nothing"}},"required":["observations"]}`
+// realRememberSchema and realRecallSchema are alaya's memory_remember and
+// memory_recall input schemas, byte for byte as the engine sees them
+// through Def().ParamsJSON (json.Marshal of Tools() — keys sorted) — the
+// tool the owner's session (research-1796775990105127492-1) spent ten
+// rounds discovering.
+const realRememberSchema = `{"additionalProperties":false,"description":"Remember a bounded batch of observations about the user or their world; merges exact duplicates, never resurrects corrections.","properties":{"observations":{"description":"batch, all-or-nothing","items":{"additionalProperties":false,"properties":{"confidence":{"description":"suggested confidence, clamped to [0,1]","maximum":1,"minimum":0,"type":"number"},"content":{"description":"the distilled statement","type":"string"},"entities":{"description":"entity references to link","items":{"description":"entity name or id","type":"string"},"type":"array"},"kind":{"enum":["fact","preference","correction","observation","procedure"],"type":"string"},"subject":{"description":"who/what this is about (default: user)","type":"string"},"tags":{"description":"optional tags","items":{"description":"tag","type":"string"},"type":"array"}},"required":["kind","content"],"type":"object"},"type":"array"}},"required":["observations"],"type":"object"}`
 
-const realRecallSchema = `{"type":"object","additionalProperties":false,"description":"Ranked hybrid retrieval over memory records with lane attribution (keyword/vector/graph).","properties":{"query":{"type":"string","description":"textual query"},"kinds":{"type":"array","items":{"type":"string","enum":["fact","preference","correction","observation","procedure"]},"description":"kind filter"},"limit":{"type":"integer","minimum":1,"maximum":100,"description":"page size"}},"required":["query"]}`
+const realRecallSchema = `{"additionalProperties":false,"description":"Ranked hybrid retrieval over memory records with lane attribution (keyword/vector/graph).","properties":{"entity_ids":{"description":"entity filter","items":{"description":"id","type":"string"},"type":"array"},"include_superseded":{"type":"boolean"},"kinds":{"description":"kind filter","items":{"enum":["fact","preference","correction","observation","procedure"],"type":"string"},"type":"array"},"limit":{"description":"page size (default 10, max 100)","maximum":100,"minimum":1,"type":"integer"},"query":{"description":"textual query","type":"string"},"since":{"description":"RFC3339 lower bound","type":"string"},"subject":{"description":"subject filter","type":"string"},"tags":{"description":"tag filter","items":{"type":"string","description":"tag"},"type":"array"},"until":{"description":"RFC3339 upper bound","type":"string"}},"required":["query"],"type":"object"}`
 
 // schemaTool is a fakeTool with a real definition.
 type schemaTool struct {
@@ -51,7 +54,7 @@ func (t *alayaLikeRemember) Exec(ctx context.Context, argsJSON string) domain.Re
 func rememberTools() (remember *alayaLikeRemember, recall *schemaTool) {
 	remember = &alayaLikeRemember{schemaTool{description: "Remember a bounded batch of observations about the user or their world; merges exact duplicates, never resurrects corrections.", schema: realRememberSchema}}
 	remember.name = "memory_remember"
-	recall = &schemaTool{description: "Ranked hybrid retrieval over memory records with lane attribution (keyword/vector/graph). Second sentence is not the summary.", schema: realRecallSchema}
+	recall = &schemaTool{description: "Ranked hybrid retrieval over memory records with lane attribution (keyword/vector/graph).", schema: realRecallSchema}
 	recall.name = "memory_recall"
 	return remember, recall
 }
@@ -88,7 +91,7 @@ func TestHelpCarriesTheArguments(t *testing.T) {
 				t.Fatalf("help lacks %q:\n%s", want, res.output)
 			}
 		}
-		for _, no := range []string{"Second sentence", "clock"} {
+		for _, no := range []string{"knowledge", "clock"} {
 			if strings.Contains(res.output, no) {
 				t.Fatalf("help names %q:\n%s", no, res.output)
 			}
@@ -99,10 +102,30 @@ func TestHelpCarriesTheArguments(t *testing.T) {
 	})
 
 	t.Run("a verb's help is its schema", func(t *testing.T) {
+		hooks := &fakeHooks{}
 		for _, command := range []string{"karta help memory remember", "karta memory remember --help"} {
-			res := run(t, inv, command)
+			c, err := Parse(command)
+			if err != nil {
+				t.Fatalf("%s: %v", command, err)
+			}
+			res := (&Engine{}).dispatch(context.Background(), runScope{sessionID: "s"}, inv, hooks, c, time.Now())
 			if res.code != "" {
 				t.Fatalf("%s: %+v", command, res)
+			}
+			// the schema block parses: no double comma, no trailing comma
+			lines := strings.Split(res.output, "\n")
+			a, b := -1, -1
+			for i, l := range lines {
+				if a < 0 && l == "{" {
+					a = i
+				}
+				if strings.HasPrefix(l, "Example:") {
+					b = i
+				}
+			}
+			var schema map[string]any
+			if a < 0 || b < 0 || json.Unmarshal([]byte(strings.Join(lines[a:b], "\n")), &schema) != nil || schema["properties"] == nil {
+				t.Fatalf("%s: the schema block is not one JSON object:\n%s", command, res.output)
 			}
 			for _, want := range []string{"karta memory remember --json {…}", "Remember a bounded batch of observations",
 				`"observations": {`, `"kind": {"enum":["fact","preference","correction","observation","procedure"],"type":"string"}`, `"content": {"description":"the distilled statement","type":"string"}`,
@@ -115,6 +138,9 @@ func TestHelpCarriesTheArguments(t *testing.T) {
 		}
 		if len(remember.calls()) != 0 {
 			t.Fatal("a verb's help ran the capability")
+		}
+		if len(hooks.events()) != 0 {
+			t.Fatalf("a hook saw a help round: %+v", hooks.events())
 		}
 	})
 
@@ -129,7 +155,7 @@ func TestHelpCarriesTheArguments(t *testing.T) {
 	t.Run("a positional verb's help states its word", func(t *testing.T) {
 		res := run(t, inv, "karta help memory recall")
 		if res.code != "" || !strings.Contains(res.output, "QUERY") || !strings.Contains(res.output, `{"query": QUERY}`) ||
-			!strings.Contains(res.output, `Example: karta memory recall QUERY "…"`) || !strings.Contains(res.output, `"query": {"description":"textual query","type":"string"}`) {
+			!strings.Contains(res.output, "\nExample: karta memory recall \"…\"") || !strings.Contains(res.output, `"query": {"description":"textual query","type":"string"}`) {
 			t.Fatalf("recall help = %+v", res)
 		}
 	})
@@ -156,6 +182,11 @@ func TestHelpCarriesTheArguments(t *testing.T) {
 		if res := run(t, inv, "karta memory"); res.code != CodeNotAvailable || !strings.Contains(res.output, "`karta help memory`") {
 			t.Fatalf("a family alone = %+v", res)
 		}
+		for _, command := range []string{"karta help ' '", "karta ' ' --help", "karta ' ' x", "karta memory history foo"} {
+			if res := run(t, inv, command); res.code != CodeInvalidInput {
+				t.Fatalf("%s = %+v, want a typed invalid_input", command, res)
+			}
+		}
 	})
 
 	t.Run("help with anything else is refused", func(t *testing.T) {
@@ -173,6 +204,16 @@ func TestHelpCarriesTheArguments(t *testing.T) {
 		res := run(t, inv, "karta memory remember --json [1]")
 		if res.code != CodeInvalidInput || !strings.Contains(res.output, "not a JSON object") || !strings.Contains(res.output, "`karta help memory remember`") {
 			t.Fatalf("an array = %+v", res)
+		}
+	})
+
+	t.Run("a summary is cut on a rune boundary", func(t *testing.T) {
+		got := summary(strings.Repeat("é", 200) + " tail")
+		if !utf8.ValidString(got) || !strings.HasSuffix(got, "…") || len(got) > maxSummary+len("…") {
+			t.Fatalf("summary = %q (%d bytes)", got, len(got))
+		}
+		if got := summary("One sentence. Two sentence."); got != "One sentence." {
+			t.Fatalf("summary = %q", got)
 		}
 	})
 

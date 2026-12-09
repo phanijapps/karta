@@ -7,7 +7,14 @@ first word (`karta memory --help`, `karta memory recall --help`) sets it
 **before** the two-word family glue and before `validateVerb`, so it is
 never a parse error; anything else on the line with it is
 (`--help takes no other arguments`). `karta help VERB…` stays the verb
-`help` with the verb's words as its arguments.
+`help` with the verb's words as its arguments. `karta --help` and
+`karta help --help` are `karta help`. A family alone (`karta memory`) is
+`not_available` naming its list. A blank verb (`karta ' ' --help`,
+`karta help ' '`) is `invalid_input` — before this change the first
+panicked the run (review round 1, P1; `karta ' ' x` panicked on `main`
+too). A no-argument verb given words (`karta memory history foo`) is
+`invalid_input` — its help says "none" (pre-existing on `main`: the words
+were ignored and the tool ran).
 
 *Alternative:* a `--help` flag on every verb's grammar. *Rejected:* three
 grammars to keep in sync; one token, one meaning.

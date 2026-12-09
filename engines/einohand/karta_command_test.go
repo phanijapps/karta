@@ -48,6 +48,7 @@ func TestEinohandCommandRouting(t *testing.T) {
 			}
 		}
 		bad := []string{"karta; date", "karta memory recall", "karta memory recall 'unterminated", "karta memory remember --json", "karta memory remember --json [1]",
+			"karta ' ' --help", "karta ' ' x", "karta memory history foo",
 			"karta memory recall a | b", "karta --json {} ", "karta\t--", strings.Repeat("karta memory recall ", 100) + strings.Repeat("x", 20<<10)}
 		for _, line := range bad {
 			if _, err := Parse(line); err == nil {

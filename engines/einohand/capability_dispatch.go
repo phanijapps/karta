@@ -46,7 +46,13 @@ func positional(field, usage string) func([]string) (map[string]any, error) {
 	}
 }
 
-func noArgs([]string) (map[string]any, error) { return map[string]any{}, nil }
+// noArgs refuses words: a verb whose help says "none" means it.
+func noArgs(args []string) (map[string]any, error) {
+	if len(args) != 0 {
+		return nil, fmt.Errorf("%w: takes no arguments", ErrInvalidInput)
+	}
+	return map[string]any{}, nil
+}
 
 var verbTable = map[string]verbSpec{
 	"memory recall":           {"memory_recall", positional("query", "QUERY"), "QUERY"},
@@ -92,8 +98,6 @@ func inventory(tools []domain.Tool, allow []string, localOnly bool) []domain.Too
 	return out
 }
 
-// helpText lists the verbs this run may actually use, from the live
-// inventory (plan.md §4: discovery is the tool description plus this).
 // toolResult is one call's outcome: what the model reads, the inner name
 // on the record, the refusal code ("" for a real result), the error text.
 type toolResult struct {
@@ -119,10 +123,11 @@ func (e *Engine) dispatch(ctx context.Context, rc runScope, inv []domain.Tool, h
 		return helpForVerb(inv, cmd.Verb)
 	}
 	if cmd.Verb == "help" {
-		if cmd.JSON != "" || cmd.Task != "" {
+		verb := strings.Join(cmd.Args, " ")
+		if cmd.JSON != "" || cmd.Task != "" || (len(cmd.Args) > 0 && printable(verb, 60) == "") {
 			return refusalResult(ToolName, CodeInvalidInput, "`karta help` takes a verb, nothing else — run `karta help` or `karta help VERB`")
 		}
-		return helpForVerb(inv, strings.Join(cmd.Args, " "))
+		return helpForVerb(inv, verb)
 	}
 	verb := printable(cmd.Verb, 120)
 	if spec, ok := verbTable[cmd.Verb]; ok {
@@ -144,7 +149,7 @@ func (e *Engine) dispatch(ctx context.Context, rc runScope, inv []domain.Tool, h
 		}
 		return e.runInner(ctx, rc, inv, hooks, inner, json.RawMessage(cmd.JSON), started)
 	}
-	if change, ok := laterVerbs[strings.Fields(cmd.Verb)[0]]; ok {
+	if change, ok := laterVerbs[firstWord(verb)]; ok {
 		return refusalResult(ToolName, CodeNotAvailable, fmt.Sprintf("`karta %s` arrives in change %s", verb, change))
 	}
 	if verbFamilies[cmd.Verb] {
@@ -250,6 +255,14 @@ func mustJSON(v any) json.RawMessage {
 }
 
 var unprintable = regexp.MustCompile(`[^\P{C}\t]+`)
+
+// firstWord is a verb's family word ("" when there is none).
+func firstWord(verb string) string {
+	if f := strings.Fields(verb); len(f) > 0 {
+		return f[0]
+	}
+	return ""
+}
 
 // printable bounds model-authored text that a refusal echoes (a verb, a
 // name) and drops control characters.

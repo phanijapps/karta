@@ -12,8 +12,12 @@ schema — all read from the run's live inventory — and SHALL execute no
 capability and run no hook. `--help` SHALL be recognised before a verb's
 arguments are validated, so asking for help is never a parse error; a help
 request that carries anything else SHALL be the typed `invalid_input`
-refusal. A family's help (`karta help memory`, `karta memory --help`)
-SHALL list the family's verbs. A parse-time refusal about a verb's
+refusal. `karta --help` and `karta help --help` SHALL be `karta help`. A
+family's help (`karta help memory`, `karta memory --help`) SHALL list the
+family's verbs. A blank verb SHALL be the typed `invalid_input` refusal,
+never a panic. A no-argument verb given words SHALL be the typed
+`invalid_input` refusal. The schema a help text prints SHALL be one JSON
+object. A parse-time refusal about a verb's
 arguments SHALL name `karta help VERB`. The `bash` description SHALL say
 that `karta help VERB` shows a verb's arguments.
 
@@ -43,6 +47,14 @@ that `karta help VERB` shows a verb's arguments.
 
 - **WHEN** the model sends `karta memory remember --help --json {}`
 - **THEN** the result is the typed `invalid_input` refusal and nothing runs
+
+#### Scenario: Help about help, a family alone, a blank verb
+
+- **WHEN** the model sends `karta --help`, `karta help --help`, `karta memory`,
+  `karta ' ' --help`, or `karta memory history foo`
+- **THEN** the first two are `karta help`; `karta memory` is `not_available`
+  naming `karta help memory`; the blank verb and the words after a
+  no-argument verb are `invalid_input`; nothing runs and nothing panics
 
 #### Scenario: A verb the run lacks, a later verb, an unknown verb
 
