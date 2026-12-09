@@ -61,6 +61,17 @@ pass zh ./domain TestDecodeAlayaWriteNamesAcceptedFields && echo "AC4 MET"
 grep -q 'karta help VERB' engines/einohand/AGENTS.md && grep -q 'names the accepted shape' shards/memory/alaya/AGENTS.md && ( export PATH="$HOME/go/bin:$PATH"; openspec validate 26-discovery-carries-the-schema ) && echo "AC5 MET"
 ```
 
+## Seen on the real product
+
+The hand build from this branch (`agent-jk-hand`, throwaway home, the
+real alaya store, a scripted model logging every request's tool names):
+every request carried `tools=["bash"]`; the transcript reads `karta help`
+(10 lines with summaries) → `karta memory remember --help` (29 lines: the
+schema and the example) → the session's flat object → **the real alaya
+error** `unknown field "kind" — this payload takes: observations` → the
+documented shape → `"disposition":"created"` (`mem_M9CD…`). Transcript
+`/tmp/karta-26/transcript.txt`; the help text `/tmp/karta-26/help-remember.txt`.
+
 ## Each one FAILED on `main` first
 
 Run against a clean detached worktree of `main` `f7983ec` with only the
@@ -97,6 +108,7 @@ tool** (`--help` was an argument) — the new test refuses it.
 | 26.2 a summary is cut on a rune boundary (round 2) | the `runeStart` guard removed from `summary` | `summary = "日日…` + a split rune (test uses 3-byte runes) |
 | 26.2 a bound never splits a rune (round 2) | `boundTo` without `runeStart` | `a bound split a rune: "日日日\xe6…[140 bytes truncated]"` |
 | 26.2 one normalised verb (round 2) | `helpForVerb` looks up the raw verb | ``a padded family name = {…[not_available] `karta  memory` is not a Karta command…}`` |
+| 26.2 the description is said once | the top-level `description` left inside the schema block | `karta help memory remember: the description is repeated:` |
 | 26.3 every argument refusal names the help (round 2) | a `mapArg` refusal without the pointer | `karta memory history foo = {…takes no arguments err:invalid_input…}` |
 
 Each plant restored byte-identical (`cmp`) and the engine module green

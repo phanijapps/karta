@@ -144,8 +144,10 @@ func verbHelp(verb string, t domain.Tool, usage string, jsonVerb bool) string {
 		args = "Arguments — the JSON object after --json:"
 		example = "Example: karta " + verb + " --json '" + exampleText(schemaOf(def)) + "'"
 	}
+	sc := schemaOf(def)
+	delete(sc, "description") // said once, on the line above
 	return strings.Join([]string{line, boundTo(strings.Join(strings.Fields(def.Description), " "), maxHelpDescription), args,
-		boundTo(renderSchema(schemaOf(def), 0), maxHelpSchema), example}, "\n")
+		boundTo(renderSchema(sc, 0), maxHelpSchema), example}, "\n")
 }
 
 // schemaOf is a definition's ParamsJSON as data (nil when it is not one
