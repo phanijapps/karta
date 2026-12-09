@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
-	"sort"
 	"strings"
 	"time"
 
@@ -33,9 +32,12 @@ const hookReviewBytes = 4 << 10
 type verbSpec struct {
 	inner  string
 	mapArg func(args []string) (map[string]any, error)
+	// usage is the positional word a help text states ("QUERY"); empty =
+	// no arguments.
+	usage string
 }
 
-func positional(field string) func([]string) (map[string]any, error) {
+func positional(field, usage string) func([]string) (map[string]any, error) {
 	return func(args []string) (map[string]any, error) {
 		if len(args) != 1 {
 			return nil, fmt.Errorf("%w: exactly one argument", ErrInvalidInput)
@@ -47,11 +49,11 @@ func positional(field string) func([]string) (map[string]any, error) {
 func noArgs([]string) (map[string]any, error) { return map[string]any{}, nil }
 
 var verbTable = map[string]verbSpec{
-	"memory recall":           {"memory_recall", positional("query")},
-	"memory history":          {"memory_history", noArgs},
-	"knowledge about":         {"knowledge_about", positional("target")},
-	"knowledge find-entities": {"knowledge_find_entities", positional("prefix")},
-	"knowledge schema":        {"knowledge_schema", noArgs},
+	"memory recall":           {"memory_recall", positional("query", "QUERY"), "QUERY"},
+	"memory history":          {"memory_history", noArgs, ""},
+	"knowledge about":         {"knowledge_about", positional("target", "TARGET"), "TARGET"},
+	"knowledge find-entities": {"knowledge_find_entities", positional("prefix", "PREFIX"), "PREFIX"},
+	"knowledge schema":        {"knowledge_schema", noArgs, ""},
 }
 
 // jsonOnly verbs: a JSON object is required; the words are ignored.
@@ -92,30 +94,6 @@ func inventory(tools []domain.Tool, allow []string, localOnly bool) []domain.Too
 
 // helpText lists the verbs this run may actually use, from the live
 // inventory (plan.md §4: discovery is the tool description plus this).
-func helpText(inv []domain.Tool) string {
-	have := map[string]bool{}
-	for _, t := range inv {
-		have[t.Def().Name] = true
-	}
-	var lines []string
-	for verb, spec := range verbTable {
-		if have[spec.inner] {
-			lines = append(lines, "karta "+verb+" …")
-		}
-	}
-	for verb, inner := range jsonOnly {
-		if have[inner] {
-			lines = append(lines, "karta "+verb+" --json {…}")
-		}
-	}
-	sort.Strings(lines)
-	head := []string{"Karta capabilities are commands whose first word is karta. This run may use:"}
-	if len(lines) == 0 {
-		head = append(head, "  (no Karta verbs are offered to this run)")
-	}
-	return strings.Join(append(head, lines...), "\n")
-}
-
 // toolResult is one call's outcome: what the model reads, the inner name
 // on the record, the refusal code ("" for a real result), the error text.
 type toolResult struct {
@@ -137,8 +115,14 @@ func refusalResult(inner, code, text string) toolResult {
 // capability the run lacks is the typed not-offered refusal. It never
 // emits: the caller writes the row, then the frame (durable-first).
 func (e *Engine) dispatch(ctx context.Context, rc runScope, inv []domain.Tool, hooks domain.HookRunner, cmd Command, started time.Time) toolResult {
+	if cmd.Help {
+		return helpForVerb(inv, cmd.Verb)
+	}
 	if cmd.Verb == "help" {
-		return toolResult{inner: ToolName, output: helpText(inv), started: started}
+		if cmd.JSON != "" || cmd.Task != "" {
+			return refusalResult(ToolName, CodeInvalidInput, "`karta help` takes a verb, nothing else — run `karta help` or `karta help VERB`")
+		}
+		return helpForVerb(inv, strings.Join(cmd.Args, " "))
 	}
 	verb := printable(cmd.Verb, 120)
 	if spec, ok := verbTable[cmd.Verb]; ok {

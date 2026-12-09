@@ -24,14 +24,21 @@ const (
 )
 
 // Command is one parsed Karta command: a verb ("memory recall"), its words,
-// one optional JSON object after `--json`, and one optional literal task
-// after `--`.
+// one optional JSON object after `--json`, one optional literal task after
+// `--`, and Help when the line asks for the verb's (or a family's)
+// arguments: `karta memory --help`, `karta memory remember --help`.
 type Command struct {
 	Verb string
 	Args []string
 	JSON string
 	Task string
+	Help bool
 }
+
+// helpFlag asks for a verb's arguments. Recognised alone, right after the
+// first word — before a family's second word is glued and before the verb's
+// arguments are validated — so asking for help is never a parse error.
+const helpFlag = "--help"
 
 // Mediated reports whether a bash command line starts with the mediated
 // word — the literal token at position 0 only.
@@ -79,9 +86,13 @@ func Parse(line string) (Command, error) {
 	rest := tokens[1:]
 	// A family verb is two words (memory recall, ward use); the second word
 	// is part of the verb, never an argument.
-	if _, family := verbFamilies[c.Verb]; family && len(rest) > 0 && rest[0] != "--" && rest[0] != "--json" {
+	if _, family := verbFamilies[c.Verb]; family && len(rest) > 0 && rest[0] != "--" && rest[0] != "--json" && rest[0] != helpFlag {
 		c.Verb += " " + rest[0]
 		rest = rest[1:]
+	}
+	if len(rest) == 1 && rest[0] == helpFlag {
+		c.Help = true
+		rest = nil
 	}
 	for i := 0; i < len(rest); i++ {
 		t := rest[i]
@@ -92,6 +103,8 @@ func Parse(line string) (Command, error) {
 			}
 			c.JSON = rest[i+1]
 			i++
+		case helpFlag:
+			return Command{}, fmt.Errorf("%w: --help takes no other arguments", ErrInvalidInput)
 		case "--":
 			c.Task = strings.TrimSpace(strings.Join(rest[i+1:], " "))
 			rest = rest[:i]
@@ -105,7 +118,7 @@ func Parse(line string) (Command, error) {
 	if c.JSON != "" {
 		var obj map[string]any
 		if err := json.Unmarshal([]byte(c.JSON), &obj); err != nil || obj == nil {
-			return Command{}, fmt.Errorf("%w: --json payload is not a JSON object", ErrInvalidInput)
+			return Command{}, fmt.Errorf("%w: --json payload is not a JSON object — it must be one object; run `karta help %s` for what it takes", ErrInvalidInput, c.Verb)
 		}
 	}
 	if c.Verb == "" || strings.HasPrefix(c.Verb, "-") || strings.ContainsAny(c.Verb, shellControl) {
@@ -120,6 +133,9 @@ func Parse(line string) (Command, error) {
 // validateVerb checks a known verb's shape at parse time, so a malformed
 // command is refused before anything resolves (plan.md §4).
 func validateVerb(c Command) error {
+	if c.Help {
+		return nil // a help request carries nothing to validate
+	}
 	if spec, ok := verbTable[c.Verb]; ok {
 		if c.JSON != "" {
 			return nil // --json passes through for every table verb
@@ -128,7 +144,7 @@ func validateVerb(c Command) error {
 		return err
 	}
 	if _, ok := jsonOnly[c.Verb]; ok && c.JSON == "" {
-		return fmt.Errorf("%w: %s takes --json {…}", ErrInvalidInput, c.Verb)
+		return fmt.Errorf("%w: `karta %s` takes --json {…} — run `karta help %s` for what it takes", ErrInvalidInput, c.Verb, c.Verb)
 	}
 	return nil
 }
