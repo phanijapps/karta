@@ -198,7 +198,9 @@ func DedupeTools(tools []Tool) []Tool {
 	return out
 }
 
-// ToolRosterMarker is the line the prompt composer writes in the Tools
+// ToolRosterMarker is the body of a prompt kind's `eino.roster` section
+// (the eino build, 27); a plane replaces it with the roster it offers.
+// It was the line the composer wrote in the Tools
 // position when asked to; a plane replaces it with RenderRoster's text
 // once it knows what it offers. A composed prompt that still carries the
 // marker at model time is a bug the tests catch — never sent as-is: a

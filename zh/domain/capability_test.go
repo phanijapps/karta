@@ -162,4 +162,11 @@ func TestWithRosterRemovesAnEmptySection(t *testing.T) {
 	if strings.Contains(got, "roster") || got != "<role>\nKarta.\n</role>\n\n<context>\nfact\n</context>" {
 		t.Fatalf("an empty roster must leave no empty section: %q", got)
 	}
+	// the section first, and the section alone
+	if got := WithRoster("<roster>\n"+ToolRosterMarker+"\n</roster>\n\n<role>\nK.\n</role>", nil, nil); got != "<role>\nK.\n</role>" {
+		t.Fatalf("a leading roster section: %q", got)
+	}
+	if got := WithRoster("<roster>\n"+ToolRosterMarker+"\n</roster>", nil, nil); got != "" {
+		t.Fatalf("a roster-only prompt strips to nothing: %q", got)
+	}
 }

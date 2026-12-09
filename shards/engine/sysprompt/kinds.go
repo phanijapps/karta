@@ -1,7 +1,10 @@
 package sysprompt
 
 import (
+	"bytes"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -114,8 +117,16 @@ func LoadKind(dir, name string) (Kind, error) {
 func ParseKind(name string, raw []byte) (Kind, error) {
 	path := name + ".yaml"
 	var doc yaml.Node
-	if err := yaml.Unmarshal(raw, &doc); err != nil {
+	dec := yaml.NewDecoder(bytes.NewReader(raw))
+	if err := dec.Decode(&doc); err != nil {
+		if errors.Is(err, io.EOF) {
+			return Kind{}, &KindError{Kind: name, Detail: path + ": a kind is a YAML array of `key: value` entries (the file is empty)"}
+		}
 		return Kind{}, &KindError{Kind: name, Detail: path + ": " + err.Error()}
+	}
+	var extra yaml.Node
+	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
+		return Kind{}, &KindError{Kind: name, Detail: path + ": one document per kind file"}
 	}
 	if doc.Kind != yaml.DocumentNode || len(doc.Content) != 1 || doc.Content[0].Kind != yaml.SequenceNode {
 		return Kind{}, &KindError{Kind: name, Detail: path + ": a kind is a YAML array of `key: value` entries"}
@@ -127,6 +138,9 @@ func ParseKind(name string, raw []byte) (Kind, error) {
 		}
 		{
 			key, value := item.Content[0].Value, item.Content[1]
+			if value.Kind != yaml.ScalarNode || value.Tag != "!!str" { // a bare null/true/123 is not a value
+				return Kind{}, &KindError{Kind: name, Section: key, Detail: "needs a value: a prompt file, `$input`, or text after `|` (" + path + ")"}
+			}
 			literal := value.Style == yaml.LiteralStyle || value.Style == yaml.FoldedStyle
 			s, err := parseSection(name, key, strings.TrimSpace(value.Value), path, literal)
 			if err != nil {
@@ -167,14 +181,14 @@ func parseSection(kind, key, value, path string, literal bool) (Section, error) 
 		if s.Required {
 			return Section{}, &KindError{Kind: kind, Section: key, Detail: "a required (`!`) section must name a prompt file, not an input (" + path + ")"}
 		}
+	case literal:
+		s.Text = value // inline text, written after `|` — never a stem, even as one word
 	case !strings.ContainsAny(value, " \n\t"):
 		// one word: a prompt file stem — never text (text is written after `|`)
 		if !fileStemRe.MatchString(value) {
 			return Section{}, &KindError{Kind: kind, Section: key, Detail: fmt.Sprintf("%q is not a prompt file stem (lowercase letters, digits, _ and -, one optional .md; an input is `$name`; text goes after `|`) (%s)", value, path)}
 		}
 		s.File = strings.TrimSuffix(value, ".md")
-	case literal:
-		s.Text = value // inline text, written after `|`
 	default:
 		return Section{}, &KindError{Kind: kind, Section: key, Detail: fmt.Sprintf("%q is neither a prompt file stem nor `$input`; text goes after `|` (%s)", value, path)}
 	}

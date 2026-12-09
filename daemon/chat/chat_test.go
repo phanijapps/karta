@@ -517,6 +517,12 @@ func TestQuickChatKindOneSystemMessage(t *testing.T) {
 	if out := svc.SendIn(context.Background(), DefaultSessionID, "hi", "p", "m"); out.Err == nil {
 		t.Fatal("a broken kind must fail the exchange")
 	}
+	// a kind that renders nothing (or nothing but a roster section with
+	// nothing offered): the exchange must not run without a system prompt
+	svc.SetPromptComposer(func(context.Context, string) (string, error) { return "", nil })
+	if out := svc.SendIn(context.Background(), DefaultSessionID, "hi", "p", "m"); out.Err == nil || !strings.Contains(out.Err.Error(), "empty roster") {
+		t.Fatalf("a prompt that strips to nothing must fail the exchange: %+v", out.Err)
+	}
 }
 
 // TestResearchSessionBusyGuard (gate fix): one live engine run per

@@ -93,6 +93,16 @@ func TestKindRender(t *testing.T) {
 			t.Fatalf("an empty dynamic-only render = %q, %v", empty, err)
 		}
 	})
+	t.Run("a one-word literal block is text, never a stem", func(t *testing.T) {
+		k, err := LoadKind(writeKinds(t, map[string]string{"x.yaml": "- role!: role.md\n- note: |\n    breathe\n"}), "x")
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := k.Render("eino", snap, nil)
+		if err != nil || !strings.Contains(out, "<note>\nbreathe\n</note>") {
+			t.Fatalf("a `|` block is text: %q %v", out, err)
+		}
+	})
 	t.Run("an optional file that is absent is skipped; a required one resolves by stem without .md", func(t *testing.T) {
 		k, _ := LoadKind(dir, "research")
 		out, err := k.Render("eino", snap, Inputs{
@@ -154,6 +164,12 @@ func TestKindErrors(t *testing.T) {
 		"near-stem two dots":       {file: "- role!: notes.v2.md\n", wantErr: "not a prompt file stem"},
 		"multi-word plain text":    {file: "- role!: my role.md\n", wantErr: "neither a prompt file stem"},
 		"multi-word without bar":   {file: "- role!: role.md\n- soul: be warm and precise\n", wantErr: "text goes after"},
+		"empty document":           {file: "", wantErr: "a kind is a YAML array"},
+		"scalar root":              {file: "hello\n", wantErr: "a kind is a YAML array"},
+		"non-scalar key":           {file: "- ? [a, b]\n  : role.md\n", wantErr: "a key is"},
+		"null value":               {file: "- role!: role.md\n- soul: null\n", wantErr: "needs a value"},
+		"bool value":               {file: "- role!: true\n", wantErr: "needs a value"},
+		"two documents":            {file: "- role!: role.md\n---\n- soul: soul.md\n", wantErr: "one document"},
 		"required on an input":     {file: "- role!: role.md\n- context!: $recall\n", wantErr: "must name a prompt file, not an input"},
 		"bare and namespaced dup":  {file: "- role!: role.md\n- eino.roster: $roster\n- roster: $other\n", wantErr: "the key repeats"},
 		"same tag, two engines":    {file: "- role!: role.md\n- eino.tools: tools.md\n- einohand.tools: tools.md\n", wantErr: ""},
@@ -192,5 +208,16 @@ func TestKindErrors(t *testing.T) {
 		if _, err := LoadKinds(dir); err == nil || !strings.Contains(err.Error(), "a kind file is named") {
 			t.Fatalf("err = %v", err)
 		}
+	})
+}
+
+// FuzzParseKind (27): the parser never panics on any input — the seed
+// corpus is the shapes a hand-edited kind can take.
+func FuzzParseKind(f *testing.F) {
+	for _, seed := range []string{"", "# only a comment\n", "---\n", "hello\n", "role: role.md\n", "- role!: role.md\n", "- ? [a]\n  : b\n", "- *x\n", "- <<: role.md\n", "- role!: |\n  text\n", "- role!: null\n", "null\n", "- role!: role.md\n---\n- soul: soul.md\n"} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, body string) {
+		_, _ = ParseKind("k", []byte(body))
 	})
 }

@@ -5,7 +5,8 @@
 // recall Context — which the kinds list as named inputs. Failures are
 // loud and typed (spec: system-prompt).
 //
-// Boundaries: imports config + registry (downward, like chat); never
+// Boundaries: imports registry + domain (downward, like chat; config
+// imports this package for its translator, never the reverse); never
 // engine, server, or client code.
 package sysprompt
 

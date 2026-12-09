@@ -201,8 +201,9 @@ exchange's typed tools: `wireChatToolPlane` computes the guarded set as
 before and, when the hook is set, hands it to the kit — the einohand
 build returns one tool, `einohand.NewCommandTool` over that set, so Quick
 Chat reaches the same guarded capabilities as `karta …` verbs. The
-guards apply as inner tools; the chat fills its roster marker with the
-one definition.
+guards apply as inner tools; on eino the chat fills its roster marker
+with the one definition — the hand build's prompt carries no `<roster>`
+section at all (`eino.roster` is eino's).
 
 ## Prompt kinds (27)
 

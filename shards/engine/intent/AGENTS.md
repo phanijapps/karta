@@ -17,7 +17,9 @@ The runtime adds the goal-plan response protocol to the selected rubric —
 from the seeded `config/prompts/intent-plan.md`, else the embedded
 paragraph (`config.PlanProtocolBody`); the analyst's prompt is the
 `intent_analysis` kind (`Analyzer.RenderPrompt`; nil composes the same
-`<rubric>` + `<plan_protocol>` tags) (27).
+`<rubric>` + `<plan_protocol>` tags; a kind that cannot be rendered
+degrades to them and `OnPromptDegraded` tells the composition root's
+log) (27).
 Optional plan steps are bounded and checked for duplicate IDs, unknown or
 cyclic dependencies before they are passed to the engine. The host owns
 lifecycle state; a model response cannot mark a step complete.

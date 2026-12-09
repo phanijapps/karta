@@ -104,11 +104,15 @@ success, blind voice ratings, total input tokens and p95 latency.
 | 27.5 a broken kind degrades (round 1, P2-7) | the fallback removed | `Analyze: kind intent_analysis: broken` |
 | 27.6 an untranslatable selection fails by name (round 1, P2-9) | the generated-kind parse skipped | `… must fail naming system_prompt: <nil>` |
 | 27.6 an absent key is the default (round 1, P2-10) | zero ≠ default | `an absent key is the default selection` |
-
 | 27.2 text only after `|` (round 2, P2-10) | a plain multi-word value accepted as text | `err = <nil>` where "text goes after" was owed |
 | 27.5 the degrade is reported (round 2, P2-2) | the hook not called | `the degrade must be reported, got []` |
 | 27.6 both kinds parsed before anything is written (round 2, P2-1) | the pre-write check removed | `… must fail naming system_prompt: <nil>` (files written) |
 | 27.6 the retired order (round 2, P2-4) | — | pinned: protocol precedes method, as before |
 | 27.4 an empty roster leaves no empty tag (round 2, P2-11) | the whole section kept | `"<roster>\n\n</roster>"` left in the prompt |
+
+| 27.2 null/bool/int are not values (round 3, P2-7) | the scalar-tag check disabled | `err = <nil>` where "needs a value" was owed |
+| 27.2 text only after `\|`, even one word (round 3, P2-8) | the literal branch after the stem rule | `a \| block is text: "<role>…"` (the note section lost) |
+| 27.2 one document per kind (round 3, P2-7) | the second-document check removed | `err = <nil>` where "one document" was owed |
+| 27.4 no persona-less exchange (round 3, P2-10) | the empty-prompt guard removed | `a prompt that strips to nothing must fail the exchange: <nil>` |
 
 Each restored byte-identical (`cmp`); the touched packages green after.

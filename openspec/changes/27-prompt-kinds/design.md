@@ -55,7 +55,7 @@ text, the plan instructions and the retrieval hint.
 | `recall` | the chat service (chat) / the wrapper (research) | both kinds |
 | `task_analysis`, `ward_step`, `skills` | the wrapper | research |
 | `roster` | the eino kit (returns `domain.ToolRosterMarker`; the engine or the chat exchange fills it) | research and quick_chat, `eino.roster` |
-| `rubric` | the analyst (its candidate chain renders it) | intent_analysis |
+| `rubric`, `plan_protocol` | the analyst (its candidate chain renders the rubric; the plan protocol is the seeded file or the embedded paragraph) | intent_analysis |
 
 A listed `$input` with no supplier is a typed error (fail closed); the
 `engine.` prefix is how a kind names an input only one build supplies.
@@ -117,7 +117,7 @@ removed (the struct stays only to read the key for the notice).
 ```
 
 `quick_chat.yaml`: role!, soul, os, method, context, `eino.roster`. Under the hand build
-the research prompt is role, soul, os, method, protocol and the dynamic
+the research prompt is role, soul, os, protocol, method and the dynamic
 sections the wrapper fills — `tools.md` is gone from it, which is the
 agreed pruning. Deleting a line is the whole edit — except on eino's ADK
 spine, which appends the roster marker itself (D4).

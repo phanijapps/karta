@@ -45,9 +45,25 @@ func TestPromptKindsSeed(t *testing.T) {
 	if strings.Index(string(research), "- protocol: research-protocol.md") > strings.Index(string(research), "- context: $recall") {
 		t.Fatalf("the static sections come before the dynamic ones:\n%s", research)
 	}
-	// the retired order: custom sections, then the method last of the statics
-	if strings.Index(string(research), "- protocol: research-protocol.md") > strings.Index(string(research), "- method: method.md") {
-		t.Fatalf("the method follows the custom sections, as before:\n%s", research)
+	// the shipped order, pinned whole
+	order := []string{"- role!: role.md\n", "- soul: soul.md\n", "- os: " + osName + ".md\n", "- eino.tools: tools.md\n", "- protocol: research-protocol.md\n", "- method: method.md\n", "- context: $recall\n", "- task_analysis: $task_analysis\n", "- ward_step: $ward_step\n", "- skills: $skills\n", "- eino.roster: $roster\n"}
+	last := -1
+	for _, line := range order {
+		i := strings.Index(string(research), line)
+		if i < 0 || i < last {
+			t.Fatalf("%q missing or out of order in:\n%s", line, research)
+		}
+		last = i
+	}
+	qOrder := []string{"- role!: role.md\n", "- soul: soul.md\n", "- os: " + osName + ".md\n", "- method: method.md\n", "- context: $recall\n", "- eino.roster: $roster\n"}
+	quickBytes, _ := os.ReadFile(filepath.Join(kinds, "quick_chat.yaml"))
+	last = -1
+	for _, line := range qOrder {
+		i := strings.Index(string(quickBytes), line)
+		if i < 0 || i < last {
+			t.Fatalf("quick_chat: %q missing or out of order in:\n%s", line, quickBytes)
+		}
+		last = i
 	}
 	quick, _ := os.ReadFile(filepath.Join(kinds, "quick_chat.yaml"))
 	// Quick Chat advertises the chat plane's tools on eino (15): the
