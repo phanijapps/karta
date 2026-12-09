@@ -46,6 +46,7 @@ type Result struct {
 	WardRead         bool                   `json:"-"` // Host-stamped read from this run's ward; not itself authorization.
 	WardReadIdentity *WardSourceIdentity    `json:"-"` // Ward identity captured before the dispatched read.
 	Delegation       *DelegationResult      // set only by the engine's delegate tools
+	ExecutedAs       string                 // a facade tool's inner capability (the verb it dispatched to); empty for a direct call — recorded on the row and the event
 	AfterApproval    func() (string, error) `json:"-"` // host-only staged mutation; never serialized
 }
 

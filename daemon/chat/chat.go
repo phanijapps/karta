@@ -308,19 +308,24 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 		// Execute each requested tool; persist result rows.
 		for _, call := range res.Message.ToolCalls {
 			result := domain.Execute(ctx, toolProv, call.Function.Name, call.Function.Arguments)
-			s.emitToolEvent(sessionID, root, call.Function.Name, result)
+			// a facade tool (einohand's bash) names the capability it ran
+			ranAs := call.Function.Name
+			if result.ExecutedAs != "" {
+				ranAs = result.ExecutedAs
+			}
+			s.emitToolEvent(sessionID, root, ranAs, result)
 			content := result.Output
 			if result.Err != nil {
 				content = "error: " + result.Err.Error() // model-visible failure
 			}
 			toolRow, err := s.store.Append(store.Message{
 				ID: s.idGen(), SessionID: sessionID, ExecutionID: root, Role: "tool",
-				Content: content, ToolCallID: call.ID, ToolName: call.Function.Name,
+				Content: content, ToolCallID: call.ID, ToolName: ranAs,
 			})
 			if err != nil {
 				return fail(err)
 			}
-			s.emitEvent(toolRow, root, call.Function.Name)
+			s.emitEvent(toolRow, root, ranAs)
 			outcome.Rows = append(outcome.Rows, toolRow)
 			messages = append(messages, providers.ChatMessage{Role: "tool", Content: content, ToolCallID: call.ID, Name: call.Function.Name})
 		}

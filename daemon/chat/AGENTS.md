@@ -39,3 +39,15 @@ and `domain.WithRoster` fills the composer's marker with a section naming
 exactly the tools offered — the chat model is told what it has, no more.
 14's gap (the persona promised `memory_remember`, the roster withheld it)
 cannot recur: both come from the capability registry now.
+
+## Facade tools name what ran (24)
+
+A tool may be a facade for others — einohand's `bash` dispatches a
+`karta …` command to one of the plane's capabilities. When a tool's
+`Result.ExecutedAs` is set, the exchange records THAT name on the tool
+row and the `tool_call` event, while the assistant's intent row keeps the
+wire name the model called (`bash`). Under the einohand build the chat
+plane's typed tools are replaced by that one tool (the guards still
+apply, as inner tools); under eino nothing changes. The Quick Chat view
+draws no step cards for any tool — the transcript row is the record; a
+card for commands is change 25.
