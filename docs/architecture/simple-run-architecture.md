@@ -39,26 +39,32 @@ skills. It does not use wards. It stays light and fast.
 
 ## System prompt
 
-The system prompt is composed from markdown files in the prompt
-registry (`~/.zbot/config/prompts/`). The file `config.yaml` selects
-them:
+The system prompt is composed from **prompt kinds**: one YAML array per
+prompt kind under `~/.zbot/config/prompts/kinds/` — `quick_chat.yaml`,
+`research.yaml`, `intent_analysis.yaml`. Each entry is one section,
+`key: value`, and renders as a tag in the array's order:
 
 ```yaml
-system_prompt:
-  role:   role      # required: identity and bounds
-  soul:   soul      # optional: voice and principles
-  os:     auto      # auto selects the file for the operating system
-  tools:  tools     # optional: tool discipline
-  custom: [house-rules]  # optional: more sections, in this order
+# quick_chat.yaml
+- role!: role.md     # the body of config/prompts/role.md inside <role>; `!` = must exist
+- soul: soul.md
+- os: os-linux.md
+- method: method.md
+- context: $recall   # a section the daemon fills per request; empty = no section
 ```
 
-The daemon puts the sections together in this order: Role, Soul, OS,
-Tools, Custom. Then it adds the dynamic section `## Context`. This
-section holds memory records that chitta recalls for the message.
+A key may carry an engine prefix (`eino.roster: $roster` — only when the
+eino engine runs) and `!` (the section must resolve or the exchange
+fails). A value is a prompt file, `$input`, or inline text after `|`.
+The research kind adds the research protocol and the inputs the goal-run
+wrapper fills (`$task_analysis`, `$ward_step`, `$skills`); the analyst's
+kind carries its rubric and the plan protocol. Deleting a line removes
+the section; edits apply to the next request.
 
-The prompt has a strict rule: if a file is missing or has a bad name,
-the daemon reports a load error. The daemon does not start a run with
-an empty prompt by accident.
+The prompt has a strict rule: a kind that cannot be read, a required
+file that is missing, or an input nobody supplies is a load error that
+names the kind, the section and the file — the daemon does not start a
+run on an empty prompt by accident, and it validates the kinds at boot.
 
 ## Data flow
 
