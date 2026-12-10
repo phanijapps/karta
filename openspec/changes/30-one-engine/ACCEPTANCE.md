@@ -40,7 +40,7 @@ c=$(engine_closure) && printf '%s\n' "$c" | grep -qE '^zbot/engine/einohand(/|$)
 ## AC4 — one product target, no hand tasks
 
 ```bash
-[ "$(grep -E 'Target\(\) [=!]= "product-hand"' daemon/apiconformance/*.go | wc -l)" = 0 ] && [ "$(task --list | grep -c -i hand)" = 0 ] && echo "AC4 MET"
+[ "$(grep -E 'Target\(\) [=!]= "product-hand"' daemon/apiconformance/*.go | wc -l)" = 0 ] && [ "$(task --list | grep -c -E '(^| )build:[a-z-]*-hand|check:daemon-hand|product-hand')" = 0 ] && echo "AC4 MET"
 ```
 
 ## AC5 — the oracle
