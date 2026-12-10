@@ -53,7 +53,8 @@ func ScanSkillDir(dir, source string) ([]SkillEntry, []error) {
 		if !e.IsDir() {
 			// a symlinked skill directory: followed for the user's skills (a
 			// dotfiles-managed skill is still a skill); never for a ward's —
-			// the ward packet promises containment
+			// the packet names paths inside the ward (the .agents/skills
+			// directory itself is the ward's own, link or not)
 			if strings.HasPrefix(source, "ward:") {
 				continue
 			}

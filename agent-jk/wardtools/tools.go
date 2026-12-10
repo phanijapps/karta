@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -59,19 +60,23 @@ func (t UseTool) Exec(ctx context.Context, argsJSON string) Result {
 	return Result{Output: Packet(view) + t.Host.wardSkills(view)}
 }
 
-// wardSkills is the section the ward's skills get when it keeps any
-// (.agents/skills, 34): one row each, to read when a task matches — the
-// ones a user skill of the same name shadows are not offered.
 // wardSkills is the section for the ward's skills, less the ones a user
 // skill shadows; the packet's own banner covers it (ward data).
 func (h *Host) wardSkills(view *wardState) string {
 	if view == nil || view.Dir == "" {
 		return ""
 	}
-	entries, _ := registry.ScanSkillDir(filepath.Join(view.Dir, ".agents", "skills"), "ward:"+view.Name)
+	entries, errs := registry.ScanSkillDir(filepath.Join(view.Dir, ".agents", "skills"), "ward:"+view.Name)
 	var user []registry.SkillEntry
 	if h.userSkills != "" {
-		user, _ = registry.ScanSkillDir(h.userSkills, "user")
+		var uerrs []error
+		user, uerrs = registry.ScanSkillDir(h.userSkills, "user")
+		for _, e := range uerrs {
+			log.Printf("zbotd: skills: %v", e)
+		}
+	}
+	for _, e := range errs {
+		log.Printf("zbotd: skills: %v", e)
 	}
 	merged, _ := registry.WithUserPrecedence(user, entries)
 	rows := registry.Rows(merged[len(user):]) // the ward's own, less the ones a user skill shadows

@@ -13,7 +13,7 @@ pass() (
 ## AC1 — the index
 
 ```bash
-pass shards/engine ./registry TestScanSkillDir TestSkillRows TestSkillIndexPrecedence TestSkillIsPersonOnly && echo "AC1 MET"
+pass shards/engine ./registry TestScanSkillDir TestSkillRows TestSkillIndexPrecedence TestSkillIsPersonOnly TestScanSkillDirEdges TestSkillFrontmatterSinks TestScanSkillDirWardSourceRefusesLinks TestLoaderFollowsASymlinkedSkillDir && echo "AC1 MET"
 ```
 
 ## AC2 — rows, not bodies, in the prompt
@@ -114,3 +114,7 @@ Recorded, not fixed: `skills.injection` (dead since 30) — 38 retires it with t
 | P2 the ward packet's containment promise vs a link-following scan | a ward source never follows links | `TestScanSkillDirWardSourceRefusesLinks` |
 | P2 sweep residue: the contract's "provisioned … ## Skills" description (+ generated copies), three comments/messages, the architecture doc's table row | all corrected; `task codegen` (description-only, `CONTRACT_CHANGE=1`) | — |
 | P2 the proposal promised the bare cwd's `.agents/skills` | struck: a ward's only; the cwd's is a follow-up | — |
+
+## Review round 3 (`zbot-reviewer`, read-only over 265f145 — closing)
+
+No P0/P1; 9 P2 — fixed: a duplicate doc comment, the wrapper's comment residue, "one provisioned skill" in the shipped analyst prompts (the shipped text; homes that seeded the old wording keep it), AC1 names the round-1/2 registry tests, tasks' residue (`activeWardView`, sixteen plants), `wardSkills` logs its scans' errors, the wardtools and agent-jk documents. Recorded, not fixed: "links never followed" covers the skill-directory entry — a `.agents/skills` that is itself a link is read as the ward's own (a ward is user data; the rows name paths, the tools' containment promise is about the tools' reads); `ward_create`'s packet shares `(*Host).wardSkills` but a fresh ward keeps no skills, so no test exercises that call site.

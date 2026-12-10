@@ -16,7 +16,7 @@ The runtime supplies the structured response schema. Return exactly one schema-c
   covers this task's domain, set action "use_existing" and ward_name to its EXACT listed
   name — never invent a near-duplicate. Use "create_new" only when no listed ward fits;
   then also give an archetype ("research" or "generic").
-- approach "simple" for greetings, quick questions, one-shot answers, and single-domain analyses that root can finish with memory, tools, or one provisioned skill.
+- approach "simple" for greetings, quick questions, one-shot answers, and single-domain analyses that root can finish with memory, tools, or one listed skill.
 - Do NOT choose "graph" merely because the answer needs current data, calculations, research, or a skill.
 - approach "graph" only when the task needs multiple agents, reusable code or pipeline work, spec/plan artifacts, user-requested files, or explicit multi-step orchestration.
 - When approach is "graph", ALWAYS include a builder or orchestrator agent in recommended_agents (builder-agent if listed) — it executes the plan's steps.
