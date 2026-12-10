@@ -1006,3 +1006,38 @@ func TestMigrateV2LeavesResearchWardsFourThings(t *testing.T) {
 		t.Fatalf("a research ward gets wiki/: %v", err)
 	}
 }
+
+// TestVaultWardDir (34): the locator seam names a member ward's directory
+// and refuses the rest — a link is not a member (Detail's rule), a file
+// is not a ward, a path is not a name.
+func TestVaultWardDir(t *testing.T) {
+	root := t.TempDir()
+	if err := Bootstrap(context.Background(), root); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "thesis"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	v, err := Open(context.Background(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, ok := v.WardDir("thesis")
+	if !ok || dir != filepath.Join(root, "thesis") {
+		t.Fatalf("thesis = %q %v", dir, ok)
+	}
+	if err := os.Symlink(filepath.Join(root, "thesis"), filepath.Join(root, "linked")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	for _, name := range []string{"linked", "missing", "", ".", "..", "a/b", "thesis/..", ".templates"} {
+		if d, ok := v.WardDir(name); ok {
+			t.Fatalf("%q named %q", name, d)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(root, "file"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if d, ok := v.WardDir("file"); ok {
+		t.Fatalf("a file named %q", d)
+	}
+}

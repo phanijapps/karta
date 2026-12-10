@@ -4461,8 +4461,8 @@ components:
           maxLength: 64
         recommended_skills:
           type: array
-          description: The validated skill names provisioned for the
-            run (the ## Skills section's roster).
+          description: The validated skill names the analysis recommended
+            for the run (the skills section lists them as rows).
           items:
             type: string
             maxLength: 256

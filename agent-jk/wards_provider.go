@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 
 	"zbot/agent-jk/wards"
 	"zbot/agent-jk/wardtools"
@@ -32,18 +33,25 @@ func openWards(ctx context.Context, home string, cfg config.Config) (domain.Ward
 	if err != nil {
 		return nil, fmt.Errorf("ward vault open: %w", err)
 	}
-	return wardProvider{vault: vault}, nil
+	return wardProvider{vault: vault, skillsDir: filepath.Join(home, "skills")}, nil
 }
 
 // wardProvider is the seam's provider: the vault for the policy surfaces,
 // a fresh sticky host per session built over it (the product's host and
 // tools — agent-jk/wardtools, which satisfy domain.WardHost).
-type wardProvider struct{ vault *wards.Vault }
+type wardProvider struct {
+	vault     *wards.Vault
+	skillsDir string // the home's top-level skills (34): what a user skill shadows
+}
 
 var _ domain.WardProvider = wardProvider{}
 
-func (p wardProvider) Vault() domain.WardVault  { return p.vault }
-func (p wardProvider) NewHost() domain.WardHost { return wardtools.NewHost(p.vault) }
+func (p wardProvider) Vault() domain.WardVault { return p.vault }
+func (p wardProvider) NewHost() domain.WardHost {
+	h := wardtools.NewHost(p.vault)
+	h.SetUserSkillsDir(p.skillsDir) // 34: the ward packet drops the skills a user skill shadows
+	return h
+}
 
 // WardDir is the locator seam (34): a ward's directory for reading.
 func (p wardProvider) WardDir(name string) (string, bool) { return p.vault.WardDir(name) }

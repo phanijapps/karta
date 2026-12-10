@@ -31,7 +31,7 @@ pass daemon ./boot TestSkillIndexWrittenAtBoot TestSkillRowsFollowTheActiveWard 
 ## AC4 — the ward packet and the verb
 
 ```bash
-pass agent-jk ./wardtools TestWardUseListsTheWardSkills && pass engines/einohand . TestKartaSkillList && echo "AC4 MET"
+pass agent-jk ./wardtools TestWardUseListsTheWardSkills && pass agent-jk ./wards TestVaultWardDir && pass engines/einohand . TestKartaSkillList && echo "AC4 MET"
 ```
 
 ## AC5 — the oracle
@@ -66,6 +66,11 @@ grep -q 'VERIFY_EXIT=0' /tmp/ac34-verify.log && echo "AC5 MET"
 | 34.4 the view lookup takes the lock (round 1, P0) | the lock removed | `DATA RACE` ×5 under `-race` (`TestWardHostsViewUnderConcurrency`) |
 | 34.4 the boot index enters nothing (round 1) | a `Reenter` path restored | `the boot index entered N ward(s) — it must only locate them` |
 | 34.4 a ward-vs-ward collision is never "shadowed by user" (round 1) | the per-ward merge against the accumulated set | `a ward-vs-ward collision must be listed twice, never shadowed` |
+| 34.4 the kit's view is read per run (round 2, P0) | captured before the engine fills the kit | `ward session = [alpha]` — the ward's rows missing |
+| 34.5 the packet drops the ones a user skill shadows (round 2) | the user's skills never read | `a shadowed ward skill was offered` |
+| 34.2 a ward source refuses links (round 2) | the ward-source guard removed | `ward = [… werrs = [duplicate skill name…]]` |
+| 34.4 a link is not a member (round 2) | `WardDir` through `os.Stat` | `"linked" named "…/linked"` |
+| 34.2 the loader follows a linked skill directory (round 2) | the loader's link-following removed | `the second directory with one name must be reported: []` |
 
 Each restored byte-identical (`cmp`). Two first attempts at plants did not trip — `false || x` keeps `x`, and a guard whose body produced the same rows either way — the recorded ones change behaviour.
 
@@ -90,3 +95,22 @@ Each restored byte-identical (`cmp`). Two first attempts at plants did not trip 
 | P2 stale docs (the sentence the spec removed) | the shard, kernel, sysprompt, intent documents, the architecture doc, the deck; the delta MODIFIES "Dynamic sections are appended per surface" (31's text with the skills clause) | — |
 
 Recorded, not fixed: `skills.injection` (dead since 30) — 38 retires it with the rest.
+
+## Review round 2 (`zbot-reviewer`, read-only over 132bd1e)
+
+1 P0, 2 P1, 9 P2 — all fixed:
+
+| Finding | Fix | Test |
+|---|---|---|
+| P0 the ward's skills never reached a run: `kit.activeWardView` was copied into the rows closure before `mountEngine` assigned it | `skillRowsFor(home, kit)` reads the kit per run | `TestSkillRowsFollowTheActiveWard` (the user's rows before the engine fills the kit, the ward's after) |
+| P1 `userSkillsDir()` was a second skills root, ignoring `--home` | the provider carries the home's skills root and gives it to every host (`SetUserSkillsDir`); the packet drops the ones a user skill shadows | `TestWardUseListsTheWardSkills` |
+| P1 the record claimed a constitution edit (rule 1 listing the index) that was not in the tree | rule 1 names `data/indexes/skills.json` | — |
+| P2 stale package doc / task wording (throwaway host, `activeWardDir`) | rewritten | — |
+| P2 D3's "no lint" was inaccurate | D3 says one lint of every ward is added (the roster the index reads lints); ACCEPTANCE likewise | — |
+| P2 the loader skipped a symlinked skill directory the index followed | the loader follows it too (one duplicate-name report) | `TestLoaderFollowsASymlinkedSkillDir` |
+| P2 `compatibility` sink untested; `Vault.WardDir`'s rejects untested | both tested (mapping, scalar, sequence; link, file, dot, separators) | `TestSkillFrontmatterSinks`, `TestVaultWardDir` |
+| P2 `Vault.WardDir` accepted a link (Detail refuses) | `Lstat`, dot names refused | `TestVaultWardDir` |
+| P2 the reference provider lacked the seam | `wardtest.Provider.WardDir` mirrors the product's rule | by reading |
+| P2 the ward packet's containment promise vs a link-following scan | a ward source never follows links | `TestScanSkillDirWardSourceRefusesLinks` |
+| P2 sweep residue: the contract's "provisioned … ## Skills" description (+ generated copies), three comments/messages, the architecture doc's table row | all corrected; `task codegen` (description-only, `CONTRACT_CHANGE=1`) | — |
+| P2 the proposal promised the bare cwd's `.agents/skills` | struck: a ward's only; the cwd's is a follow-up | — |

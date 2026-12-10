@@ -115,7 +115,7 @@ type GoalRequest struct {
 	// SystemPrompt overrides the ROOT run's system prompt. json:"-":
 	// it is daemon-only wiring (the intent middleware's composed
 	// prompt) — never client input, never contract-visible.
-	SystemPrompt string `json:"-"`	// PlanSteps are validated advisory steps from intent analysis; the host owns lifecycle.
+	SystemPrompt        string                `json:"-"` // PlanSteps are validated advisory steps from intent analysis; the host owns lifecycle.
 	PlanSteps           []IntentPlanStep      `json:"-"`
 	ModelAssignments    []IntentModelProposal `json:"-"`
 	ModelSource         string                `json:"-"`

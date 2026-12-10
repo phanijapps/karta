@@ -36,7 +36,9 @@ type Host struct {
 	// wardName/wardDir are empty until a ward is entered.
 	wardName string
 	wardDir  string
-	conf     *wards.Conf
+	// userSkills is the home's skills root (34); "" = unknown, nothing shadowed.
+	userSkills string
+	conf       *wards.Conf
 	// constitution is the ward's AGENTS.md body.
 	constitution string
 	// digest covers conf + constitution (concurrent-edit detection).
@@ -71,7 +73,11 @@ func (h *Host) SetOnTransition(fn func(domain.WardTransition)) { h.onTransition 
 // NewHost builds an unhosted session host over a vault.
 func NewHost(vault *wards.Vault) *Host { return &Host{vault: vault} }
 
-// SetRunDir gives the host the product's run-directory policy (20): a
+// SetUserSkillsDir names the home's skills root (34): entering a ward
+// lists its skills less the ones a user skill of the same name shadows.
+func (h *Host) SetUserSkillsDir(dir string) { h.userSkills = dir }
+
+// SetRunDir gives the host's run-directory policy (20): a
 // session without a ward works in that directory instead of being refused.
 func (h *Host) SetRunDir(fn func(sessionID string) string) { h.runDir = fn }
 

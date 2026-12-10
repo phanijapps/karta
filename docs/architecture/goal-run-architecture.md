@@ -304,7 +304,7 @@ memory records, and distilled sessions can write into ward pages.
 | Ward vault, linter, ward index, read-only API | In the code (slice 1) |
 | Agent roster seeds (6 agents) and skill seeds (5 skills) | In the code |
 | Intent middleware, typed contract, step budgets | Planned, `add-intent-analysis` |
-| Composed system prompt, `## Skills` provisioning | Planned, `add-intent-analysis` |
+| Composed system prompt, skill rows (34) | Done |
 | `## Context` recall of memory + knowledge in runs | Planned, `add-intent-analysis` |
 | Ward tools, sticky ward, `## Active Ward`, ward file tools | Planned, `add-ward-hosting` |
 | Ward pages to chitta bridge | Planned, `add-chitta-ward-bridge` |

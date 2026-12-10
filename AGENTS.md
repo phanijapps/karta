@@ -40,7 +40,8 @@ the rebrand does not authorize an API or data migration.
    daemon-owned shell preferences `~/.zbot/config/ui.yaml` + `ui.epoch`
    (behind `GET/PUT /api/ui/preferences`; written only by the daemon, read
    by every client through the contract, never by the agent — go-rules
-   5.5a). Two scoped
+   5.5a). Also under the home: `data/indexes/skills.json` — the
+  derived skill index, rewritten at boot (34). Two scoped
    exceptions: (a) provider credential VALUES for daemon-managed providers
    live in the platform keyring (Linux Secret Service, macOS Keychain,
    Windows Credential Manager), namespaced per home root — never under

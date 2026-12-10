@@ -800,6 +800,14 @@ func TestWardUseListsTheWardSkills(t *testing.T) {
 	if strings.Contains(res.Output, "mine:") {
 		t.Fatalf("a person-only skill was offered:\n%s", res.Output)
 	}
+	// a user skill of the same name shadows the ward's
+	userRoot := t.TempDir()
+	writeSkillMDAt(t, filepath.Join(userRoot, "equity-brief", "SKILL.md"))
+	host.SetUserSkillsDir(userRoot)
+	res2 := (UseTool{Host: host, Vault: vault}).Exec(ctx, `{"name":"stock-analysis"}`)
+	if strings.Contains(res2.Output, "- equity-brief:") {
+		t.Fatalf("a shadowed ward skill was offered:\n%s", res2.Output)
+	}
 	host.Leave()
 	// a ward without skills: no section (the research ward has none yet)
 	if err := os.RemoveAll(filepath.Join(vault.Root(), "stock-analysis", ".agents")); err != nil {
@@ -808,5 +816,15 @@ func TestWardUseListsTheWardSkills(t *testing.T) {
 	plain := (UseTool{Host: host, Vault: vault}).Exec(ctx, `{"name":"stock-analysis"}`)
 	if plain.Err != nil || strings.Contains(plain.Output, "## Ward skills") {
 		t.Fatalf("a ward without skills gained a section: %v\n%s", plain.Err, plain.Output)
+	}
+}
+
+func writeSkillMDAt(t *testing.T, path string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("---\nname: equity-brief\ndescription: The user's own.\n---\nbody\n"), 0o644); err != nil {
+		t.Fatal(err)
 	}
 }

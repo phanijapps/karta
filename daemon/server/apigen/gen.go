@@ -2851,7 +2851,7 @@ type IntentAnalysisPayload struct {
 	// RecommendedMcpTools The validated MCP tool names recommended for the run (advisory until the orchestrator mounts them).
 	RecommendedMcpTools *[]string `json:"recommended_mcp_tools,omitempty"`
 
-	// RecommendedSkills The validated skill names provisioned for the run (the
+	// RecommendedSkills The validated skill names the analysis recommended for the run (the skills section lists them as rows).
 	RecommendedSkills *[]string `json:"recommended_skills,omitempty"`
 
 	// SolutionPath The analyst's high-level solution path (the v1 string; S2 replaces it with a structured plan).

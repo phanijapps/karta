@@ -434,7 +434,7 @@ func TestSessionState(t *testing.T) {
 	}
 	skills, _ := ia["recommended_skills"].([]any)
 	if len(skills) != 1 || skills[0] != "pdf" {
-		t.Fatalf("provisioned skills: %v", ia)
+		t.Fatalf("recommended skills: %v", ia)
 	}
 	// A legacy row appended LAST is still a terminal analysis for the
 	// state surface (an upgraded home's last pre-upgrade decision).

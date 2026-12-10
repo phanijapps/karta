@@ -149,7 +149,7 @@ func TestWrapperAnalyzedRun(t *testing.T) {
 		}
 	}
 	if strings.Contains(sp, "phantom") {
-		t.Fatal("dropped skill must not be provisioned")
+		t.Fatal("a dropped skill must not be recommended")
 	}
 }
 

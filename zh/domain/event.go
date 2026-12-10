@@ -131,7 +131,7 @@ type IntentAnalysisPayload struct {
 	Approach      ExecutionApproach    `json:"approach,omitempty"`
 	WardAction    WardAction           `json:"ward_action,omitempty"`
 	WardName      string               `json:"ward_name,omitempty"`
-	// RecommendedSkills/Agents carry the SANITIZED (provisioned)
+	// RecommendedSkills/Agents carry the SANITIZED (listed, 34)
 	// rosters — the session-state surface renders them (the analysis
 	// card's skill chips and the context panel's roster).
 	RecommendedSkills []string              `json:"recommended_skills,omitempty"`

@@ -122,12 +122,18 @@ func TestSkillRowsFollowTheActiveWard(t *testing.T) {
 	vault := &skillProvider{root: t.TempDir()}
 	writeSkillMD(t, filepath.Join(home, "skills", "alpha", "SKILL.md"), "alpha", "the user's alpha")
 	writeSkillMD(t, filepath.Join(vault.root, "thesis", ".agents", "skills", "beta", "SKILL.md"), "beta", "the ward's beta")
-	rows := skillRowsFor(home, func(sessionID string) *domain.WardView {
+	// the kit's view is nil until the engine fills it (the P0 of round 2)
+	kit := &engineKit{}
+	rows := skillRowsFor(home, kit)
+	if got := rows("in-thesis"); len(got) != 1 {
+		t.Fatalf("before the engine fills the kit a ward session gets the user's rows only: %+v", got)
+	}
+	kit.activeWardView = func(sessionID string) *domain.WardView {
 		if sessionID == "in-thesis" {
 			return &domain.WardView{Name: "thesis", Dir: filepath.Join(vault.root, "thesis")}
 		}
 		return nil
-	})
+	}
 	if got := rows("plain"); len(got) != 1 || got[0].Name != "alpha" {
 		t.Fatalf("plain session = %+v", got)
 	}

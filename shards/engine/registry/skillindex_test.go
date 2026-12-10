@@ -134,3 +134,50 @@ func TestScanSkillDirEdges(t *testing.T) {
 		t.Fatalf("entries = %+v", entries)
 	}
 }
+
+// TestSkillFrontmatterSinks (34, round 2): the Agent Skills packaging keys
+// decode in any shape — compatibility as a mapping, a scalar, a sequence —
+// and the skill loads.
+func TestSkillFrontmatterSinks(t *testing.T) {
+	for name, compat := range map[string]string{"mapping": "compatibility:\n  requires: x\n", "scalar": "compatibility: none\n", "sequence": "compatibility:\n  - a\n  - b\n"} {
+		raw := "---\nname: s\ndescription: d\n" + compat + "license: MIT\nmetadata:\n  version: \"1\"\n---\nbody\n"
+		if n, _, _, err := ParseSkillMD(raw); err != nil || n != "s" {
+			t.Fatalf("%s: %q %v", name, n, err)
+		}
+	}
+}
+
+// TestScanSkillDirWardSourceRefusesLinks (34, round 2): a ward's skills are
+// read with containment — a symlinked skill directory is skipped for a
+// ward source, followed for the user's.
+func TestScanSkillDirWardSourceRefusesLinks(t *testing.T) {
+	dir := t.TempDir()
+	writeSkill(t, dir, "alpha", "name: alpha\ndescription: a\n")
+	if err := os.Symlink(filepath.Join(dir, "alpha"), filepath.Join(dir, "linked")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	user, uerrs := ScanSkillDir(dir, "user")
+	ward, werrs := ScanSkillDir(dir, "ward:thesis")
+	// the user's scan follows the link: the duplicate is reported; the ward's never sees it
+	if len(user) != 1 || len(uerrs) != 1 || len(ward) != 1 || len(werrs) != 0 || ward[0].Location != filepath.Join(dir, "alpha", "SKILL.md") {
+		t.Fatalf("user = %+v %v, ward = %+v %v", user, uerrs, ward, werrs)
+	}
+}
+
+// TestLoaderFollowsASymlinkedSkillDir (34, round 2): the loader and the
+// index agree — a symlinked skill directory is a skill.
+func TestLoaderFollowsASymlinkedSkillDir(t *testing.T) {
+	root := t.TempDir()
+	skills := filepath.Join(root, "skills")
+	writeSkill(t, skills, "beta", "name: beta\ndescription: b\n")
+	if err := os.Symlink(filepath.Join(skills, "beta"), filepath.Join(skills, "linked")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	snap, errs := New().LoadAll(Dirs{Skills: skills})
+	if len(errs) == 0 {
+		t.Fatalf("the second directory with one name must be reported: %v", errs)
+	}
+	if len(snap.Skills) != 1 || snap.Skills["beta"].Path != filepath.Join(skills, "beta") {
+		t.Fatalf("skills = %+v", snap.Skills)
+	}
+}

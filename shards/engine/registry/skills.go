@@ -87,8 +87,14 @@ func SkillIsPersonOnly(raw string) bool {
 // without a SKILL.md are skipped (they may hold bundled assets).
 func loadSkills(snap *Snapshot, dir string, errs *[]LoadError) {
 	for _, e := range readKindDir(dir, KindSkill, errs) {
-		if !e.IsDir() || skipEntry(e.Name()) {
+		if skipEntry(e.Name()) {
 			continue
+		}
+		if !e.IsDir() {
+			// a symlinked skill directory is a skill (34, as the index sees it)
+			if info, serr := os.Stat(filepath.Join(dir, e.Name())); serr != nil || !info.IsDir() {
+				continue
+			}
 		}
 		skillDir := filepath.Join(dir, e.Name())
 		skillMD := filepath.Join(skillDir, "SKILL.md")

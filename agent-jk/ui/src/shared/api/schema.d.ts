@@ -2215,7 +2215,7 @@ export interface components {
             /** @enum {string} */
             ward_action?: "use_existing" | "create_new";
             ward_name?: string;
-            /** @description The validated skill names provisioned for the run (the */
+            /** @description The validated skill names the analysis recommended for the run (the skills section lists them as rows). */
             recommended_skills?: string[];
             /** @description The validated agent names recommended for delegation. */
             recommended_agents?: string[];

@@ -67,17 +67,17 @@ func writeSkillIndex(ctx context.Context, home string, provider domain.WardProvi
 
 // skillRowsFor is the wrapper's SkillRows: the session's rows, read fresh —
 // the user's skills and the active ward's, the user's winning a collision.
-func skillRowsFor(home string, activeWard func(sessionID string) *domain.WardView) func(string) []registry.SkillEntry {
+func skillRowsFor(home string, kit *engineKit) func(string) []registry.SkillEntry {
 	userRoot := filepath.Join(home, "skills")
-	return func(sessionID string) []registry.SkillEntry {
+	return func(sessionID string) []registry.SkillEntry { // the kit's fields are read per run: the engine fills them after this is built
 		user, errs := registry.ScanSkillDir(userRoot, "user")
 		for _, e := range errs {
 			log.Printf("zbotd: skills: %v", e)
 		}
-		if activeWard == nil {
+		if kit == nil || kit.activeWardView == nil {
 			return user
 		}
-		view := activeWard(sessionID)
+		view := kit.activeWardView(sessionID)
 		if view == nil || view.Name == "" || view.Dir == "" {
 			return user
 		}

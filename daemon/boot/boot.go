@@ -285,7 +285,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	} else if len(shadowed) > 0 {
 		log.Printf("%s: skills: a user skill shadows %s (the user's is offered)", prod.Name, strings.Join(shadowed, ", "))
 	}
-	skillRows := skillRowsFor(home, kit.activeWardView)
+	skillRows := skillRowsFor(home, kit) // lazy: the engine assigns activeWardView in mountEngine, below
 	if err := mounted.mountEngine(ctx, engineMountInputs{reg: reg, provStore: provStore, db: db, bus: bus, caps: mounted.caps, skillRows: skillRows, wardProvider: wardProvider, paths: paths}, kit); err != nil {
 		return err
 	}

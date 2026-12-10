@@ -57,11 +57,12 @@ func (v *Vault) Root() string { return v.root }
 // WardDir names a ward's directory when the ward exists (a directory
 // under the root); the path is the vault's own to build.
 func (v *Vault) WardDir(name string) (string, bool) {
-	if name == "" || strings.ContainsAny(name, "/\\") || name == "." || name == ".." {
+	if name == "" || strings.HasPrefix(name, ".") || strings.ContainsAny(name, "/\\") {
 		return "", false
 	}
 	dir := filepath.Join(v.root, name)
-	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+	// Lstat: a symlink is not a member ward (Detail's rule)
+	if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
 		return "", false
 	}
 	return dir, true

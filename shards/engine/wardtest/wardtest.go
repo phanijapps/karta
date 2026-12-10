@@ -59,6 +59,19 @@ func New(root string) (*Provider, error) {
 // Vault is the provider itself (it owns the vault root).
 func (p *Provider) Vault() domain.WardVault { return p }
 
+// WardDir is the locator seam (34): a member ward's directory, never
+// through a link.
+func (p *Provider) WardDir(name string) (string, bool) {
+	if name == "" || strings.HasPrefix(name, ".") || strings.ContainsAny(name, "/\\") {
+		return "", false
+	}
+	dir := filepath.Join(p.root, name)
+	if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
+		return "", false
+	}
+	return dir, true
+}
+
 // Root is the vault root — a FIXTURE convenience for tests that play the
 // product's own file touches (e.g. touching last_used on ward entry). It
 // is deliberately NOT on the domain.WardVault seam: the engine never
