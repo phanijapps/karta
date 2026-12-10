@@ -89,6 +89,7 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 	history := e.history(rc, goalRow.Seq)
 	var live []*schema.Message
 	var pending []steerEntry
+	began := time.Now()
 	for step := 1; ; step++ {
 		if ctx.Err() != nil {
 			status, terminal = deadlineOrCancel(ctx)
@@ -112,6 +113,11 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 			pending = append(pending, en)
 		}
 		msgs := compose(in.req.system, history, in.req.goal, live)
+		if step > 1 {
+			// the meter (32, FreeHand style): after every step the next
+			// request ends with one line saying where the run stands
+			msgs[len(msgs)-1] = metered(msgs[len(msgs)-1], meterLine(step-1, in.req.maxSteps, requestBytes(msgs, nil), totals, time.Since(began)))
+		}
 		tools, err := (bashTool{}).Info(ctx)
 		if err != nil {
 			errText = err.Error()
@@ -333,4 +339,25 @@ func (e *Engine) inputLimit(providerName, modelID string) int {
 		return 0
 	}
 	return e.deps.InputBudget(providerName, modelID)
+}
+
+// metered returns the last message with the meter line appended — a copy:
+// the live message stays what the model wrote and the tool returned.
+func metered(last *schema.Message, line string) *schema.Message {
+	cp := *last
+	cp.Content = strings.TrimRight(cp.Content, "\n") + "\n\n" + line
+	return &cp
+}
+
+// meterLine is the one line the model reads after each step: the step it
+// just finished out of the budget, the context estimate of the request it
+// is about to get (bytes/3 — the input guard's measure), the output so
+// far, and the elapsed time.
+func meterLine(step, budget int, requestBytes int, totals *schemaUsage, elapsed time.Duration) string {
+	tokens := (requestBytes + 2) / 3
+	var out int64
+	if totals != nil {
+		out = totals.completion
+	}
+	return fmt.Sprintf("[step %d of %d · context ≈ %d tokens · %d out so far · %s]", step, budget, tokens, out, elapsed.Round(time.Second))
 }

@@ -141,3 +141,14 @@ command runs as `shell` in the plane's working directory (the run scope
 rides the call's context; a chat exchange has no bridge, so `karta` is not
 reachable from a script there — its description says so). The chat
 exchange mounts it (Quick Chat offers one tool).
+
+## The meter (32)
+
+After every step of a goal run the next request ends with one
+request-only line on its last message (`goal_driver.go`: `metered`,
+`meterLine`): `[step k of N · context ≈ T tokens · O out so far · E]` —
+the step just finished out of the budget, the context estimate of the
+request about to be sent (bytes/3, the input guard's measure), the
+completion tokens so far, the elapsed time. The first request carries
+none; nothing is stored or emitted. Quick Chat's rounds are the chat
+plane's and have none; the checkpoint (33) is told through this line.
