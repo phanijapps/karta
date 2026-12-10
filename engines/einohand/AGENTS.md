@@ -4,9 +4,9 @@ Karta's engine — behind the one protocol (the eino engine was retired in 30)
 (`zh/domain.AgentEngine`), with different inner workings. It lives under
 `engines/` (18), its own module `zbot/engine/einohand`; its closure is
 `zbot/zh`, `zbot/shard/*` and itself (`boundary_test.go`, gates rule 6.6);
-it never imports the first engine. Selected at build time since 23:
-`daemon/boot/engine_einohand.go` (`//go:build einohand`) mounts it; the
-product (`task build:agent-jk`) carries it.
+it never imports another engine (none exists — the eino engine was
+retired in 30). The one engine: `daemon/boot/engine_einohand.go` mounts
+it; the product (`task build:agent-jk`) carries it.
 
 ## What it is
 

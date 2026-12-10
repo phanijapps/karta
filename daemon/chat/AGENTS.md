@@ -59,7 +59,7 @@ plane's typed tools are replaced by that one tool (the guards still
 apply, as inner tools); under eino nothing changes. The Quick Chat thread draws
 bubbles; the Work tab shows the step — "Called bash" with the raw JSON
 arguments — and typed tools' recall-hits card is not drawn for a `bash`
-step (as for research on the hand build); the command on the card and its
+step (as for research); the command on the card and its
 verb mapping are change 25. A replayed tool message answers each call
 under the call's own name (`windowToChatMessages`), so the provider's
 pair never mismatches.

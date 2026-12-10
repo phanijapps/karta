@@ -11,9 +11,9 @@
 #
 # Every row fails CLOSED: a missing module directory, a missing linter, a
 # tool that did not run, or a measurement that cannot be taken is a FAIL,
-# never a zero (go-rules 7). The deadcode row carries a positive control —
-# the one name it allowlists must appear in the tool's output, or the
-# measurement is declared broken.
+# never a zero (go-rules 7). The deadcode row carries positive controls —
+# its roots must resolve and the tool must still report a known dead
+# function from a scratch module, or the measurement is declared broken.
 #
 # Run: scripts/hygiene-gates.sh [--report]
 #   (default) fail on any regression or broken measurement;
@@ -73,22 +73,27 @@ gofiles() { find "${MODULES[@]}" -name '*.go' ! -path '*/third_party/*' ! -path 
 # hits — all called by shards or the composition roots). Paths print
 # workspace-relative here; the filter also accepts an absolute prefix so a
 # tool update cannot blind it.
-# Allowlisted by NAME — the FLOOR (08): one .Def method that satisfies
-# domain.Tool by delegation, which deadcode cannot see. 07 made the 14
-# harness entry points 04/05 recorded reachable; 08 made NewWardGuard
-# reachable (the product's chat ward plane) and deleted ChatToolSet; the
-# WardsTool roster is RESTORED through the seam (domain.WardTools.Index) —
-# an earlier claim that it was dead was wrong. A name here is a promise the
-# The positive control: the roots must resolve (30 — the old floor, an
-# allowlisted unreachable symbol in the retired eino engine, is gone; a
-# pattern that matched nothing would measure a false zero).
+# The positive controls (30 — the old floor, an allowlisted unreachable
+# symbol in the retired eino engine, is gone): the roots must resolve, and
+# the tool must still report a name nothing reaches, in the shape the row
+# greps — a pattern that matched nothing, or an output-format drift, would
+# otherwise measure a false zero.
 if ! roots_out="$(GOWORK= go list zbot/zh/... zbot/shard/... zbot/engine/... zbot/daemon/... zbot/agent-jk/... 2>&1)" \
    || ! printf '%s\n' "$roots_out" | grep -qx 'zbot/engine/einohand'; then
   note_fail "deadcode's roots do not resolve (no zbot/engine/einohand among them): $(printf '%s\n' "$roots_out" | tail -2 | tr '\n' ' ')"
 fi
 deadcode_err="$(mktemp)"
+scratch="$(mktemp -d)"
+printf 'module scratch\n\ngo 1.26\n' > "$scratch/go.mod"
+printf 'package main\n\nfunc main() {}\n\nfunc floor() {}\n' > "$scratch/main.go"
+if ! scratch_out="$(cd "$scratch" && CGO_ENABLED=0 GOWORK=off GOFLAGS=-mod=mod go run golang.org/x/tools/cmd/deadcode@latest . 2>"$deadcode_err")" \
+   || ! printf '%s\n' "$scratch_out" | grep -qE 'unreachable func: floor$'; then
+  rm -rf "$scratch"
+  note_fail "deadcode's output changed shape — the scratch module's dead function was not reported: $(printf '%s\n' "$scratch_out" | tail -2 | tr '\n' ' ')$(head -c 200 "$deadcode_err")"
+fi
+rm -rf "$scratch"
 # Run 1: the tree with tests as roots (zh, shards, engines, daemon, the product) —
-# the positive control lives here: the allowlisted floor line MUST appear.
+# the controls (roots resolve, the scratch report) ran above.
 if ! tree_out="$(CGO_ENABLED=1 GOWORK= go run golang.org/x/tools/cmd/deadcode@latest -test zbot/zh/... zbot/shard/... zbot/engine/... zbot/daemon/... zbot/agent-jk/... 2>"$deadcode_err")"; then
   note_fail "deadcode did not run over the tree — the dead-code row cannot measure: $(head -c 400 "$deadcode_err")"
   tree_out=''
@@ -98,7 +103,7 @@ fi
 # and WITHOUT -test: reachability is a whole-program fact, and -test would
 # drag in a Wails test-only dependency that does not type-check here.
 # Empty output with exit 0 is a real zero (nothing unreachable); only a
-# non-zero exit is a failed measurement — the positive control lives in run 1.
+# non-zero exit is a failed measurement — the format control is the scratch run.
 if ! desktop_out="$(cd "$REPO_ROOT/desktop" && CGO_ENABLED=1 GOWORK=off go run golang.org/x/tools/cmd/deadcode@latest -tags "$DESKTOP_TAGS" ./... 2>"$deadcode_err")"; then
   note_fail "deadcode did not run over the window (are the webkit headers for -tags $DESKTOP_TAGS installed?): $(head -c 400 "$deadcode_err")"
   desktop_out=''

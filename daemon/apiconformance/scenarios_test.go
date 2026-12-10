@@ -3,7 +3,6 @@ package apiconformance
 import (
 	"context"
 	"encoding/json"
-	"flag"
 	"os"
 	"path/filepath"
 	"testing"
@@ -15,12 +14,7 @@ import (
 // budget gate's `go test ./...` never pays for it.
 func TestMain(m *testing.M) {
 	if !optIn() {
-		println("apiconformance: set ZBOT_CONFORMANCE=1 to run the client conformance suite (task test:conformance); running its plain unit tests only")
-		// 30: the suite is opt-in; the package's plain unit tests are not
-		if f := flag.Lookup("test.run"); f != nil {
-			_ = f.Value.Set("^TestTargetNames$")
-		}
-		os.Exit(m.Run())
+		println("apiconformance: set ZBOT_CONFORMANCE=1 to run the client conformance suite (task test:conformance); its two suite tests skip, the plain unit tests run")
 	}
 	code := m.Run()
 	Cleanup() // the built daemon binary's temp dir
@@ -53,6 +47,9 @@ func snapDir(path string) snapshot {
 // temp vault and cache exist, the operator's default vault root is not
 // created (or is unchanged), and nothing was written under ~/.zbot.
 func TestFixture(t *testing.T) {
+	if !optIn() {
+		t.Skip("the client conformance suite is opt-in (ZBOT_CONFORMANCE=1)")
+	}
 	realHome, _ := os.UserHomeDir()
 	defaultVault := filepath.Join(realHome, "Documents", "wards")
 	before := snapDir(defaultVault)
@@ -88,6 +85,9 @@ func TestFixture(t *testing.T) {
 }
 
 func TestScenarios(t *testing.T) {
+	if !optIn() {
+		t.Skip("the client conformance suite is opt-in (ZBOT_CONFORMANCE=1)")
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	d := StartDaemon(ctx, t)

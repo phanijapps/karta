@@ -1,11 +1,9 @@
 package boot
 
-// The HAND build's engine wiring (23): einohand, mounted on the seam with
-// the inputs it can take; the eino-only machinery (evidence review,
-// history admission, local-model fallback, restricted admission, the
-// compactor) is not run, and the routes that depend on it answer
-// unavailable; ward hosting is the hand build's own (session hosts, 20).
-// The eino engine is not compiled into this build.
+// The engine's wiring (23; the one engine since 30): einohand, mounted on
+// the seam with the inputs it takes. Ward hosting is its own (session
+// hosts, 20); the routes that depended on the retired engine (evidence
+// review, synthesis retry) answer unavailable.
 
 import (
 	"context"
@@ -16,7 +14,6 @@ import (
 	"zbot/engine/einohand"
 	"zbot/shard/engine/hooks"
 	"zbot/shard/engine/modelrouting"
-	zbotstore "zbot/shard/engine/store"
 	"zbot/zh/domain"
 )
 
@@ -35,10 +32,10 @@ func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *eng
 	// plus the session host's (the ward tools and the shell). The hosts
 	// bind the session on every enter, so the shared binder has nothing to add.
 	hosts := newWardHosts(in.wardProvider, in.db, in.bus, in.paths.Home)
-	kit.bindWards = func(*zbotstore.Store) {}
 	kit.ensureWard = hosts.ensure
 	kit.activeWardName = hosts.active
 	kit.runDir = hosts.runDir
+	kit.dropWard, kit.evictWard = hosts.drop, hosts.evict
 	// A budget the router cannot resolve must not become "no guard" (the
 	// router's own rule: never a silent clamp): einohand gets a ceiling no
 	// request fits, so the run fails before the model is called — said once.
@@ -94,9 +91,9 @@ func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *eng
 	return nil
 }
 
-// publishEngine puts an engine on the seam slot from the root scope — the
-// plate's engine piece is eino's; an engine without a piece publishes
-// itself here, once, for the daemon's lifetime.
+// publishEngine puts the engine on the seam slot from the root scope — it
+// has no piece (nothing to withdraw at shutdown), so it publishes itself
+// here, once, for the daemon's lifetime.
 func (m *mounts) publishEngine(eng domain.AgentEngine) error {
 	if _, err := m.engine.Provide(m.plate.Root(), eng); err != nil {
 		return fmt.Errorf("publish engine on the seam: %w", err)

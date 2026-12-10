@@ -61,7 +61,7 @@ is deleted, never allowlisted.
 
 | package | responsibility |
 |---|---|
-| ~~`eino`~~ | retired (30): an engine is not a capability; no shard imports an engine (rules 6.2/6.6). Its capabilities that only it used went with it (`retrieval`, `recoverypiece`, `shards/memory/tools`) |
+| ~~`eino`~~ | retired (30): an engine is not a capability; no shard imports an engine (rules 6.2/6.6). Its capabilities that only it used went with it (`retrieval`, `recoverypiece`) |
 | `intent`, `synthesis`, `hooks`, `compaction`, `sysprompt` | the engine's own capabilities |
 | `modelrouting` | cloud/local/ward policy over `providers` + `registry` |
 | `modelsdev` | WHAT A MODEL IS: the pinned models.dev snapshot (stdlib-only) — its trimmed bundle and generator, a configured provider's binding to catalog vendors, lookup (bound / cross / unknown), the one explicit refresh and its cache |

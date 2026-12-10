@@ -19,9 +19,6 @@ import (
 // research path (research sessions run the engine pipeline in their
 // own transcript — the chat IS the research surface).
 func wireSessionModel(chatSvc *chat.Service, kit *engineKit, runEngine domain.AgentEngine, db *zbotstore.Store, wardsBound bool) {
-	if kit.bindWards != nil {
-		kit.bindWards(db)
-	}
 	wireResearchPath(chatSvc, kit, runEngine, db, wardsBound)
 }
 

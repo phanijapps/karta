@@ -114,8 +114,8 @@ func wireChatToolPlane(chatSvc *chat.Service, wards domain.WardProvider, caps *d
 			}
 		}
 		if kit.chatTools != nil {
-			// 24: under the einohand build the chat exchange offers the one
-			// command tool over these guarded capabilities
+			// 24: the chat exchange offers the one command tool over these
+			// guarded capabilities
 			return kit.chatTools(set, sessionID)
 		}
 		return set

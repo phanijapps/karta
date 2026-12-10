@@ -9,7 +9,7 @@ import (
 
 // AgentEngine is the seam between the daemon and any agent engine.
 type AgentEngine interface {
-	// Name identifies the engine (e.g. "eino").
+	// Name identifies the engine (einohand, the one engine).
 	Name() string
 	// RunGoal starts an autonomous run toward req.Goal, streaming every step
 	// as TimelineEvents on the returned channel until the run completes or

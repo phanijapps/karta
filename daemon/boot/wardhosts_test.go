@@ -55,7 +55,7 @@ func handWardWorld(t *testing.T) (*wardHosts, *store.Store, *domain.CapabilityRe
 }
 
 // TestHandBuildOffersShellAndWardTools (20): a research run's capabilities
-// on the hand build are the research plane's plus the session host's — the
+// on the engine are the research plane's plus the session host's — the
 // shell, the ward tools and the ward index.
 func TestHandBuildOffersShellAndWardTools(t *testing.T) {
 	hosts, _, caps, home := handWardWorld(t)
@@ -77,10 +77,10 @@ func TestHandBuildOffersShellAndWardTools(t *testing.T) {
 	}
 }
 
-// TestHandWardUseBindsTheSession (20): an enter through the session host
+// TestWardUseBindsTheSession (20): an enter through the session host
 // — what `karta ward use` dispatches to — binds the session row and emits
 // the ward event; a new process re-enters the bound ward from the row.
-func TestHandWardUseBindsTheSession(t *testing.T) {
+func TestWardUseBindsTheSession(t *testing.T) {
 	ctx := t.Context()
 	hosts, db, _, _ := handWardWorld(t)
 	const sid = "s-bind"
@@ -125,4 +125,49 @@ func TestHandWardUseBindsTheSession(t *testing.T) {
 	if hosts2.active(sid) != "homework" {
 		t.Fatalf("after the restart active = %q", hosts2.active(sid))
 	}
+}
+
+// TestWardHostsDropAndEvict (30, reviewer round 1): the session hosts
+// answer the two routes the eino engine's droppers used to — leaving a
+// ward drops it from the session's host (the next run starts unhosted),
+// and deleting a ward evicts every host sitting in it.
+func TestWardHostsDropAndEvict(t *testing.T) {
+	ctx := t.Context()
+	hosts, db, _, _ := handWardWorld(t)
+	// `karta ward create thesis` once, then every session enters it
+	if res := hosts.host("s-a").Tools().Create.Exec(ctx, `{"name":"thesis","archetype":"generic"}`); res.Err != nil {
+		t.Fatalf("ward_create: %v", res.Err)
+	}
+	enter := func(sid string) {
+		if _, err := db.EnsureSession(sid, "research"); err != nil {
+			t.Fatal(err)
+		}
+		if res := hosts.host(sid).Tools().Use.Exec(ctx, `{"name":"thesis"}`); res.Err != nil {
+			t.Fatalf("ward_use: %v", res.Err)
+		}
+	}
+	enter("s-a")
+	enter("s-b")
+	if _, err := db.EnsureSession("s-c", "research"); err != nil {
+		t.Fatal(err)
+	}
+	if err := hosts.ensure(ctx, "s-c", "thesis"); err != nil {
+		t.Fatal(err)
+	}
+	hosts.drop("s-a")
+	if v := hosts.host("s-a").Active(); v != nil {
+		t.Fatalf("after drop the host still sits in %q", v.Name)
+	}
+	for _, sid := range []string{"s-b", "s-c"} {
+		if v := hosts.host(sid).Active(); v == nil || v.Name != "thesis" {
+			t.Fatalf("%s lost its ward: %+v", sid, v)
+		}
+	}
+	hosts.evict("thesis")
+	for _, sid := range []string{"s-a", "s-b", "s-c"} {
+		if v := hosts.host(sid).Active(); v != nil {
+			t.Fatalf("after evict %s still sits in %q", sid, v.Name)
+		}
+	}
+	hosts.drop("never-seen") // nothing hosted: nothing happens
 }

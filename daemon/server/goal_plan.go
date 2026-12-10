@@ -54,7 +54,8 @@ func (s *Server) loadGoalState(ctx context.Context, sessionID string, state *api
 	if err != nil || attempt == nil {
 		return err
 	}
-	packet, err := s.db.BuildSynthesisPacket(ctx, sessionID, attempt.ID)
+	// the packet's shape is still checked (a typed reason when it cannot be built); the reuse check left with the eino engine (30)
+	_, err = s.db.BuildSynthesisPacket(ctx, sessionID, attempt.ID)
 	if errors.Is(err, store.ErrSynthesisUnavailable) {
 		return nil
 	}
@@ -71,13 +72,6 @@ func (s *Server) loadGoalState(ctx context.Context, sessionID string, state *api
 		return err
 	}
 	if s.synthesis == nil {
-		return nil
-	}
-	if reuseErr := s.synthesis.CanReuse(sessionID, packet.Agent, packet.Evidence); reuseErr != nil {
-		if errors.Is(reuseErr, store.ErrSynthesisEncoding) {
-			reason := apigen.UnsupportedEncoding
-			state.SynthesisCandidate = &apigen.SynthesisCandidate{AttemptId: attempt.ID, ExecutionId: attempt.ExecutionID, Status: apigen.SynthesisCandidateStatus(attempt.Status), UnavailableReason: &reason}
-		}
 		return nil
 	}
 	state.SynthesisCandidate = &apigen.SynthesisCandidate{AttemptId: attempt.ID, ExecutionId: attempt.ExecutionID, Status: apigen.SynthesisCandidateStatus(attempt.Status)}

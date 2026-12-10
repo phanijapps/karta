@@ -79,7 +79,7 @@ func newLifecycleEnv(t *testing.T, fresh bool) *lifecycleEnv {
 	}
 	port := freePort(t)
 	e.address = fmt.Sprintf("http://127.0.0.1:%d", port)
-	cfg := fmt.Sprintf("engine: eino\nserver:\n  address: 127.0.0.1:%d\nwards:\n  vault_root: %s\n", port, filepath.Join(root, "vault"))
+	cfg := fmt.Sprintf("server:\n  address: 127.0.0.1:%d\nwards:\n  vault_root: %s\n", port, filepath.Join(root, "vault"))
 	if err := os.WriteFile(filepath.Join(e.home, "config.yaml"), []byte(cfg), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -365,7 +365,7 @@ func TestLifecycleExtensionDirConfigured(t *testing.T) {
 		t.Fatalf("without extension_dir the relocated binary must fail for the missing extension: %v (err %q)", negErr2, negErr)
 	}
 	// with the key: healthy
-	cfg := fmt.Sprintf("engine: eino\nserver:\n  address: %s\nwards:\n  vault_root: %s\nalaya:\n    extension_dir: %s\n", strings.TrimPrefix(e.address, "http://"), filepath.Join(e.root, "vault"), ext)
+	cfg := fmt.Sprintf("server:\n  address: %s\nwards:\n  vault_root: %s\nalaya:\n    extension_dir: %s\n", strings.TrimPrefix(e.address, "http://"), filepath.Join(e.root, "vault"), ext)
 	if err := os.WriteFile(filepath.Join(e.home, "config.yaml"), []byte(cfg), 0o600); err != nil {
 		t.Fatal(err)
 	}

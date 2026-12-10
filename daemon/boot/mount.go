@@ -166,7 +166,7 @@ func (m *mounts) Shutdown(ctx context.Context) error {
 	// is what kills the MCP server children (constitution: "killed at
 	// Off") — naming a piece that does not exist is a silent no-op
 	// (07, reviewer P1: "mcp" was the donor's name; 03's piece is "tools").
-	for _, name := range []string{"recovery", "intent", "embeddings", toolspiece.SlotName, "mcp-specs", "engine", "memory", "registry"} {
+	for _, name := range []string{"intent", "embeddings", toolspiece.SlotName, "mcp-specs", "memory", "registry"} {
 		if err := m.plate.Unmount(ctx, name); err != nil {
 			return fmt.Errorf("unmount %s: %w", name, err)
 		}

@@ -9,7 +9,7 @@ Cancel idempotence, no silent failures, and goroutine hygiene.
   starters (quick/blocked/failing) plus required failure/completion
   event predicates, so engine-specific event vocabularies stay with the
   engine under test.
-- Runs against fakes (engine package tests) and the real adapter
-  (engine/eino tests) — never imports any engine framework itself.
+- Runs against fakes (engine package tests) and the real engine
+  (engines/einohand's tests) — never imports any engine framework itself.
 - Adding an engine? Implement `domain.AgentEngine`, then instantiate
   this suite in your package's tests (rule 4.5, go-rules.md).

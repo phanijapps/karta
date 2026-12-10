@@ -2812,7 +2812,7 @@ type IntentAnalysisEvent struct {
 	Timestamp   time.Time `json:"timestamp"`
 }
 
-// IntentAnalysisPayload One pre-execution intent analysis outcome for a root goal run — started (the call is in flight), analyzed (with the contract summary and its cost), bypassed (trivial goal, disabled, or the hand build — no analyst there), or failed (non-fatal; the run proceeds).
+// IntentAnalysisPayload One pre-execution intent analysis outcome for a root goal run — started (the call is in flight), analyzed (with the contract summary and its cost), bypassed (trivial goal, disabled, or no pre-run analyst — one engine, the model picks its own ward, plan and tools), or failed (non-fatal; the run proceeds).
 type IntentAnalysisPayload struct {
 	Approach *IntentAnalysisPayloadApproach `json:"approach,omitempty"`
 
@@ -3472,7 +3472,7 @@ type OpenAiModelListObject string
 
 // OriginalResearchIntent defines model for OriginalResearchIntent.
 type OriginalResearchIntent struct {
-	// Analysis One pre-execution intent analysis outcome for a root goal run — started (the call is in flight), analyzed (with the contract summary and its cost), bypassed (trivial goal, disabled, or the hand build — no analyst there), or failed (non-fatal; the run proceeds).
+	// Analysis One pre-execution intent analysis outcome for a root goal run — started (the call is in flight), analyzed (with the contract summary and its cost), bypassed (trivial goal, disabled, or no pre-run analyst — one engine, the model picks its own ward, plan and tools), or failed (non-fatal; the run proceeds).
 	Analysis             *IntentAnalysisPayload                     `json:"analysis,omitempty"`
 	AnalysisAvailability OriginalResearchIntentAnalysisAvailability `json:"analysis_availability"`
 	AnalysisEventId      *Id                                        `json:"analysis_event_id,omitempty"`
@@ -3824,7 +3824,7 @@ type SessionState struct {
 	// GoalProgress Attributed provisional work; it does not establish factual verification.
 	GoalProgress *GoalProgress `json:"goal_progress,omitempty"`
 
-	// IntentAnalysis One pre-execution intent analysis outcome for a root goal run — started (the call is in flight), analyzed (with the contract summary and its cost), bypassed (trivial goal, disabled, or the hand build — no analyst there), or failed (non-fatal; the run proceeds).
+	// IntentAnalysis One pre-execution intent analysis outcome for a root goal run — started (the call is in flight), analyzed (with the contract summary and its cost), bypassed (trivial goal, disabled, or no pre-run analyst — one engine, the model picks its own ward, plan and tools), or failed (non-fatal; the run proceeds).
 	IntentAnalysis *IntentAnalysisPayload `json:"intent_analysis,omitempty"`
 
 	// IntentAnalysisEvent The terminal analysis event the state's `intent_analysis` came from — its durable identity, so a client orders decisions by identity rather than by arrival time.

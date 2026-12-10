@@ -60,7 +60,7 @@ func (t ShellTool) Def() Def {
 			"Output is summarized for you (50KB / 2000 lines / 2000 chars per line; head and tail kept) and the FULL output is saved to data/shell/ when cut — read that file by range if you need more. " +
 			"Never pipe through head/tail just to shorten output; the tool already does that and keeps the whole text. " +
 			"Env is scrubbed; default timeout 120s (max 300). " +
-			"On the eino build an active ward is required — enter one with ward_use first.",
+			"Without a ward the command runs in the run's directory; `karta ward use NAME` enters one.",
 		ParamsJSON: `{"type":"object","properties":{
 			"command":{"type":"string","description":"the bash command (runs with the ward root as cwd; prefer relative paths)"},
 			"timeout_seconds":{"type":"integer","description":"optional timeout (default 120, max 300)"}

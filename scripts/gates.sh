@@ -264,7 +264,7 @@ else
   # retired eino (a closure that reaches it is a second engine in the binary).
   engine_out=$(cd "$daemon_dir" && GOWORK=off go list -deps ./... 2>&1) \
     || { fail=1; echo "GATE FAIL: rule 6.4: go list over the daemon failed: $(printf '%s\n' "$engine_out" | tail -2 | tr '\n' ' ')" >&2; engine_out=""; }
-  engine_closure=$(printf '%s\n' "$engine_out" | grep -E '^zbot/engine/[a-z]+(/|$)' | sort -u)
+  engine_closure=$(printf '%s\n' "$engine_out" | grep -E '^zbot/engine/[a-z]+(/|$)' | sort -u || true)
   # positive control: a measurement that found no engine measured nothing
   if ! printf '%s\n' "$engine_closure" | grep -qE '^zbot/engine/einohand(/|$)'; then
     fail=1; echo "GATE FAIL: rule 6.4: the daemon's closure carries no einohand — the measurement found no engine (30)" >&2

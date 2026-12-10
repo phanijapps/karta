@@ -204,80 +204,29 @@ reviewer-only rules than that is aspiration).
    daemon through the same client.
 
 5.6 The client conformance suite (`daemon/apiconformance`) is opt-in
-   (`ZBOT_CONFORMANCE=1`, `task test:conformance` / `:product` /
-   `:product`, inside `task verify`): it builds the real daemon, the
-   real product and the real hand product (23) with
-   cgo and starts each in a throwaway home, so a plain `go test ./...`
-   must never pay for it (the suite decides in `TestMain`, before any
-   build).
-   Every manifest id has a Go scenario; every id that lists the web client
-   is tagged `@scenario:<id>` in a Playwright title
-   (`agent-jk/ui/tests/unit/conformance-coverage.test.ts`). **[test]** (both
-   sides fail on an uncovered id)
-   *Why:* "same behavior" across clients is a property of every adapter
-   passing the same scenarios, not of them reading the same spec.
-
-5.7 The retired capability names "chitta" and "khosha" (renamed to
-   Alaya — rename-chitta-khosha, rename-khosha-alaya) live only in the
-   renames' own seams: the legacy directories, the legacy meta table and
-   the former config keys they migrate, their tests, the rule texts, the
-   archives and the dated records, and the comments that point at
-   archived change names. **[gate]**
-   (`scripts/gates.sh` rule 5.7 greps tracked AND untracked files
-   for either name minus an explicit allow-list — a new mention needs a
-   deliberate entry — and also fails on the mangled change name a blanket
-   replace leaves behind, `rename-chitta-alaya`, anywhere outside the
-   archives, the renaming change, the rule texts and the handoff.)
-   *Why:* a rename that silently leaves the old name in a user-facing
-   string, a config key or a doc is not a rename; the allow-list keeps the
-   exceptions visible instead of scattering them.
-
-5.8 No symlink is tracked. A directory ignore pattern (`node_modules/`,
-   `third_party/`) does not match a symlink of that name, so a worktree's
-   convenience link can be swept in by `git add -A` — and a merge then
-   replaces the real, ignored directory in the operator's checkout with it
-   (13: `agent-jk/ui/node_modules`, the main checkout's install lost to the
-   pnpm store's mercy). The repo needs no tracked symlinks. **[gate]**
-   (`scripts/gates.sh` rule 5.8 fails on any index entry of mode 120000.)
-
-6. Unit boundaries (the zh + shards + engines + daemon + agent-jk taxonomy —
-   `docs/architecture/goal-repository-layout.md`). `zh/` imports nothing
-   outside itself; a shard imports `zh/` and itself, never another shard,
-   never an engine (`zbot/engine/…`), never `agent-jk/`; nothing imports
-   `agent-jk/`; an engine is not a capability (18) and lives under
-   `engines/`, each its own module. The composition root
-   (the composition roots — `agent-jk/main.go` and `daemon/cmd/zbotd`, both
-   over `daemon/boot`) is the one place that names shards and the daemon. **[gate]**
-   (`scripts/gates.sh` rule 6 walks each unit's `go list -deps`
-   closure, so a reach through an intermediary counts. **6.4** (06): the
-   daemon (`daemon/`) is a composer — it imports `zh/`, `shards/`,
-   `engines/` and third-party libraries, and nothing below it may reach
-   `zbot/daemon`; it is neither zh (chi/oapi-codegen are third-party) nor
-   a shard (it names the kernel, the shards and — alone outside
-   `engines/` — an engine's concrete type, asserted once per recipe). **6.3** (08): the product
-   (`agent-jk/`) composes zh, shards, engines and the daemon; nothing
-   below it may reach `zbot/agent-jk` (go list closure AND the raw import
-   literal), and its own closure names only those five — enforced, plant-falsified
-   both ways. **6.5** (11): the window
-   (`desktop/`) is a client, never a composer — it launches the product
-   binary and talks to the daemon only through the generated client: its
-   closure names exactly itself and `zbot/daemon/apiclient`, and nothing
-   reaches `zbot/desktop`; measured under the production tag (its `main.go`
-   is `!nogui` and imports Wails), enforced both ways, plant-falsified.
-   `task build:desktop` builds it beside the product; `task test:desktop`
-   proves the process manager against a fake product and the real one.
-   **6.6** (18): an engine (`engines/<name>`, each its own module) is a
+   (`ZBOT_CONFORMANCE=1`, `task test:conformance` / `:product`,
+   inside `task verify`): it builds the real daemon and the real product
+   with cgo and starts each in a throwaway home, so a plain `go test ./...`
+   never pays for it (the suite's two tests skip; the package's plain unit
+   tests run). The definition of "same behavior" is the product passing
+   the daemon's scenarios.
+6.6 (18): an engine (`engines/<name>`, each its own module) is a
    chess engine behind one protocol — `zh/domain.AgentEngine`: it imports
    `zh/`, every shard and itself, never the daemon, a product or another
+   engine, and only engines import Eino (5.1); no shard imports an engine
+   (6.2 refuses it by name). The composition root mounts the engine on the
+   plate's `domain.AgentEngine` slot and is the one code outside `engines/`
    engine, and only engines import Eino (5.1); no shard imports an engine
    (6.2 refuses it by name). The composition root mounts an engine on the
    plate's `domain.AgentEngine` slot and is the one code outside `engines/`
    that asserts the concrete type. Enforced per engine in `ENFORCED_ENGINES`
-   `zh`, `zbot/shard/*` and itself — plant-falsified, as is 5.1's path.
-   Since 30 there is ONE engine (`einohand`; the eino engine was retired):
-   the gate checks the daemon's dependency closure carries it and never
-   `zbot/engine/eino` — with a positive control (a closure that found no
-   engine measured nothing).
+   (default: `einohand`) by the same two lines as a shard, its closure
+   allowed `zh`, `zbot/shard/*` and itself — plant-falsified, as is 5.1's
+   path. Since 30 there is ONE engine (`einohand`; the eino engine was
+   retired): the gate also checks the daemon's dependency closure carries
+   it and never `zbot/engine/eino` — with a positive control (a closure
+   that found no engine measured nothing).
+   For the REBUILT tree
    the rule is **enforced, not advisory**, per shard in `ENFORCED_SHARDS`
    (`tools memory engine`): two lines — `GOWORK=off go vet` (a shard that
    cannot resolve its own imports fails) and a captured `go list -deps
@@ -302,9 +251,11 @@ reviewer-only rules than that is aspiration).
    Wails test-only dependency does not type-check here —
    zh alone reports 72 false hits; its output is FILE paths. Allow classes
    by NAME only: test doubles, and the dispatch-only `.Def` methods that
-   satisfy `domain.Tool` by delegation — today exactly one,
-   `readFileTool.Def`, and the gate fails if that line ever stops
-   appearing. A name nothing calls is deleted, never allowlisted), files
+   satisfy `domain.Tool` by delegation — none today (the one floor, a
+   `.Def` in the retired eino engine, left with it in 30; the gate's
+   positive controls are that the roots resolve and that the tool still
+   reports a known dead function from a scratch module). A name nothing
+   calls is deleted, never allowlisted), files
    over the LOC budget without a grandfather (the list is rule 1.1's in
    `scripts/gates.sh`, read not copied), `nolint` directives,
    TODO/FIXME/HACK markers, `Deprecated:` markers, `panic(` outside

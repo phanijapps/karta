@@ -14,10 +14,10 @@ import (
 	"zbot/shard/engine/store"
 )
 
-// TestHandChatPlaneOffersTheCommandTool (24): through the real
-// wireChatToolPlane, not the kit closure alone — the hand build's chat
+// TestChatPlaneOffersTheCommandTool (24): through the real
+// wireChatToolPlane, not the kit closure alone — the engine's chat
 // exchange offers exactly one tool, bash, and the exchange completes.
-func TestHandChatPlaneOffersTheCommandTool(t *testing.T) {
+func TestChatPlaneOffersTheCommandTool(t *testing.T) {
 	ctx := t.Context()
 	home := t.TempDir()
 	if err := mkdirAll(home); err != nil {
@@ -43,11 +43,11 @@ func TestHandChatPlaneOffersTheCommandTool(t *testing.T) {
 	}
 	t.Cleanup(ps.Close)
 	kit := &engineKit{}
-	if err := mounted.mountEngine(ctx, engineMountInputs{cfg: config.Config{}, reg: registry.New(), provStore: ps, db: db, caps: mounted.caps, paths: paths}, kit); err != nil {
+	if err := mounted.mountEngine(ctx, engineMountInputs{reg: registry.New(), provStore: ps, db: db, caps: mounted.caps, paths: paths}, kit); err != nil {
 		t.Fatalf("mountEngine: %v", err)
 	}
 	if kit.chatTools == nil {
-		t.Fatal("the hand build sets the chat tools hook")
+		t.Fatal("the engine sets the chat tools hook")
 	}
 	svc, fc, _ := chatForTest(t, ctx, home, filepath.Join(home, "config", "mcps"), func(k *engineKit) { k.chatTools = kit.chatTools })
 	// a karta memory recall round through the REAL plane: the facade
@@ -68,7 +68,7 @@ func TestHandChatPlaneOffersTheCommandTool(t *testing.T) {
 		for _, d := range defs {
 			names = append(names, d.Function.Name)
 		}
-		t.Fatalf("the hand build's chat exchange offered %v, want exactly one bash", names)
+		t.Fatalf("the engine's chat exchange offered %v, want exactly one bash", names)
 	}
 	// the transcript: intent row under the wire name, tool row under the
 	// capability that ran

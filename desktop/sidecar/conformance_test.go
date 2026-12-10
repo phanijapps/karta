@@ -39,8 +39,7 @@ func TestRealProduct(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The product's strict config loader refuses a file without `engine:`;
-	// the vault root must be inside the throwaway, never the operator's
+	// The vault root must be inside the throwaway, never the operator's
 	// Documents. Same fixture shape as daemon/apiconformance.
 	cfg := fmt.Sprintf("server:\n  address: %s\nwards:\n  vault_root: %s\n", addr, vault)
 	if err := os.WriteFile(filepath.Join(home, "config.yaml"), []byte(cfg), 0o600); err != nil {

@@ -758,12 +758,11 @@ $ zbot tui [--session sess_7]</code></pre>
         <li><b>Strict loading</b>: an invalid <code>config.yaml</code> fails the start with the file and the key — no guessed defaults.</li>
         <li><b>Self-healing tree</b>: missing directories are recreated on start.</li>
         <li><b>Serialized write paths</b> for managed kinds (providers, MCPs, skills) so Settings and hand edits never interleave.</li>
-        <li>Engine knobs (run path, context budget), the Alaya section (extension directory, distiller model, recall settings), derived caches under the home.</li>
+        <li>Context budget knobs, the Alaya section (extension directory, distiller model, recall settings), derived caches under the home.</li>
       </ul>
     </div>
     <div>
 <pre><code>server:   { host: 127.0.0.1, port: 8787 }   <span class="c"># loopback only</span>
-engine: eino                                 <span class="c"># mandatory</span>
 wards:  { vault_root: ~/Documents/wards }     <span class="c"># absolute; never inside ~/.zbot</span>
 alaya:
   provider: openai                             <span class="c"># the LLM the distiller uses</span>

@@ -16,7 +16,6 @@ type SynthesisService interface {
 	Start(context.Context, string, string, string) (string, <-chan domain.TimelineEvent, error)
 	Cancel(string) bool
 	ActiveSessions() []string
-	CanReuse(string, string, []store.SynthesisEvidence) error
 }
 
 // RetrySynthesis starts a separate synthesis attempt after session admission.

@@ -24,8 +24,8 @@ This piece owns the lifecycle. Same seam as every consumer of the engine — and
 this piece reads the engine through the `domain.AgentEngine` slot, never
 naming it (18).
 
-Imports compose + intent + alaya + registry + engine/eino (the types the view
-yields). Never another piece, never cmd/zbotd.
+Imports compose + intent + alaya + registry (the types the view
+yields); it reads the engine through the `domain.AgentEngine` slot. Never another piece, never cmd/zbotd.
 
 Tests prove the consumer semantics with real provider values: sleeps until
 every need is live, re-forms against a replaced provider (reading the live

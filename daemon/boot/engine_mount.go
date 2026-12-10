@@ -20,7 +20,6 @@ import (
 
 // engineMountInputs is what the recipe hands the engine's wiring.
 type engineMountInputs struct {
-	cfg          config.Config
 	reg          *registry.Registry
 	provStore    *providers.Store
 	db           *store.Store
@@ -38,17 +37,20 @@ type engineKit struct {
 	catalog *providers.Catalog
 	budget  func(provider, model string) (int, error)
 
-	// Session hosts (20): bindWards persists a session's ward binding when
-	// the engine enters a ward (the hosts bind on every enter, so the
-	// shared binder adds nothing); ensureWard re-enters it before a run;
-	// activeWardName names a session's hosted ward.
-	bindWards      func(db *store.Store)
+	// Session hosts (20): ensureWard re-enters the session's ward before a
+	// run; activeWardName names a session's hosted ward (the hosts bind
+	// the session on every enter themselves).
 	ensureWard     func(ctx context.Context, sessionID, ward string) error
 	activeWardName func(sessionID string) string
 
 	// chatTools (24): the chat exchange's tools — the engine's one command
 	// tool over the guarded set the chat plane computes.
 	chatTools func(typed []domain.Tool, sessionID string) []domain.Tool
+
+	// dropWard: the session's host forgets its ward on LeaveWard; evictWard:
+	// every host in a ward leaves it on DeleteWard (30 — the session hosts
+	// answer the two routes the eino engine's droppers used to).
+	dropWard, evictWard func(name string)
 
 	// defaultSteps is the step budget a run gets (28): the engine's
 	// default, told to the model.

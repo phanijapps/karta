@@ -1,6 +1,6 @@
 package boot
 
-// The hand build's session hosts (20): one sticky ward host per session
+// The engine's session hosts (20): one sticky ward host per session
 // over the product's ward provider, created lazily; an enter binds the
 // session row (a restart re-enters the bound ward through the research
 // path's ensureWard) and emits ward_entered / ward_created durable-first,
@@ -109,6 +109,31 @@ func (w *wardHosts) active(sessionID string) string {
 		return v.Name
 	}
 	return ""
+}
+
+// drop (30): the session leaves its ward — its host forgets it, so the
+// next run starts unhosted (the run directory). Answers LeaveWard.
+func (w *wardHosts) drop(sessionID string) {
+	if h := w.host(sessionID); h != nil {
+		h.Leave()
+	}
+}
+
+// evict (30): a ward is being deleted — every host sitting in it leaves
+// (the directory is the deleter's; no host may keep pointing at it).
+// Answers DeleteWard.
+func (w *wardHosts) evict(ward string) {
+	w.mu.Lock()
+	hosts := make([]domain.WardHost, 0, len(w.hosts))
+	for _, h := range w.hosts {
+		hosts = append(hosts, h)
+	}
+	w.mu.Unlock()
+	for _, h := range hosts {
+		if v := h.Active(); v != nil && v.Name == ward {
+			h.Leave()
+		}
+	}
 }
 
 // runDir is the session's run directory under the home.

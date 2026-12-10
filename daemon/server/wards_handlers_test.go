@@ -2,7 +2,6 @@ package server
 
 import (
 	"encoding/json"
-	"github.com/go-chi/chi/v5"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -10,6 +9,9 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/go-chi/chi/v5"
+
 	"zbot/shard/engine/store"
 	"zbot/shard/engine/wardtest"
 )

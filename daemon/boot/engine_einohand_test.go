@@ -42,7 +42,7 @@ func TestBootMountsEinohand(t *testing.T) {
 	}
 	t.Cleanup(ps.Close)
 	kit := &engineKit{}
-	if err := mounted.mountEngine(ctx, engineMountInputs{cfg: config.Config{}, reg: registry.New(), provStore: ps, db: db, caps: mounted.caps, paths: paths}, kit); err != nil {
+	if err := mounted.mountEngine(ctx, engineMountInputs{reg: registry.New(), provStore: ps, db: db, caps: mounted.caps, paths: paths}, kit); err != nil {
 		t.Fatalf("mountEngine: %v", err)
 	}
 	eng, _, ok := mounted.engine.Get()
@@ -60,13 +60,14 @@ func TestBootMountsEinohand(t *testing.T) {
 	if engineName != eng.Name() {
 		t.Fatalf("engineName = %q, want the mounted engine's %q", engineName, eng.Name())
 	}
-	// 20: session hosts — ensureWard, bindWards and runDir are set
-	if kit.ensureWard == nil || kit.bindWards == nil || kit.runDir == nil {
+	// 20/30: session hosts — ensureWard, runDir, and the two droppers the
+	// leave/delete routes need
+	if kit.ensureWard == nil || kit.runDir == nil || kit.dropWard == nil || kit.evictWard == nil {
 		t.Error("the kit must carry the session hosts")
 	}
 	// 24: Quick Chat gets the one tool over the chat plane's guarded set
 	if kit.chatTools == nil {
-		t.Fatal("the hand build must replace the chat exchange's typed tools with the command tool")
+		t.Fatal("the engine must replace the chat exchange's typed tools with the command tool")
 	}
 	chatTools := kit.chatTools([]domain.Tool{&fakeBashProbe{}}, "chat-default")
 	if len(chatTools) != 1 || chatTools[0].Def().Name != "bash" {
@@ -74,7 +75,7 @@ func TestBootMountsEinohand(t *testing.T) {
 	}
 
 	if kit.activeWardName("s") != "" {
-		t.Error("with no ward provider the hand build hosts no wards")
+		t.Error("with no ward provider the engine hosts no wards")
 	}
 }
 

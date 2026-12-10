@@ -17,12 +17,10 @@ import (
 )
 
 // scenarioResearchOneSchema (23): a goal run through the research path
-// against a scripted fake model the product reaches over loopback. On the
-// einohand build the model is offered EXACTLY one tool definition (bash)
-// and its `karta help` call comes back as a tool row under `bash`; on the
-// eino build the same run completes (the fake answers without a tool, since
-// that build offers no bash). The intent analysis is answered with a 500:
-// its failure is a valid run state, so the engine runs either way.
+// against a scripted fake model the product reaches over loopback: the
+// model is offered EXACTLY one tool definition (bash) and its `karta help`
+// call comes back as a tool row under `bash`. A tool-free answer would end
+// the run at once, so the fake always asks for the tool first.
 func scenarioResearchOneSchema(ctx context.Context, d *Driver) error {
 	defer func() { _ = os.Remove(filepath.Join(d.daemon.home, "config", "providers", "fake.yaml")) }()
 	srv, seen := startOneSchemaModel()
@@ -64,27 +62,24 @@ func scenarioResearchOneSchema(ctx context.Context, d *Driver) error {
 			}
 		}
 	}
-	if Target() == "product" {
-		if len(counts) == 0 {
-			return fmt.Errorf("the hand build never reached the fake model with a bash tool")
+	if len(counts) == 0 {
+		return fmt.Errorf("the product never reached the fake model with a bash tool")
+	}
+	for _, n := range counts {
+		if n != 1 {
+			return fmt.Errorf("the product offered %d tool definitions; the run must offer exactly one", n)
 		}
-		for _, n := range counts {
-			if n != 1 {
-				return fmt.Errorf("the einohand build offered %d tool definitions; the run must offer exactly one", n)
-			}
-		}
-		if bashCalls < 2 || toolRows < 1 {
-			return fmt.Errorf("the one-schema run did not complete its karta help round: %d bash requests, %d tool rows", bashCalls, toolRows)
-		}
+	}
+	if bashCalls < 2 || toolRows < 1 {
+		return fmt.Errorf("the one-schema run did not complete its karta help round: %d bash requests, %d tool rows", bashCalls, toolRows)
 	}
 	return nil
 }
 
-// scenarioResearchShellByDefault (20): a research run on the hand build
-// whose scripted model runs a PLAIN command and then a ward verb. The
-// plain command executes as the `shell` capability (no ward_required
-// refusal); `karta ward list` executes as `ward_list`. On the eino build
-// the same run completes (no bash offered there).
+// scenarioResearchShellByDefault (20): a research run whose scripted
+// model runs a PLAIN command and then a ward verb. The plain command
+// executes as the `shell` capability (no ward_required refusal); `karta
+// ward list` executes as `ward_list`.
 func scenarioResearchShellByDefault(ctx context.Context, d *Driver) error {
 	defer func() { _ = os.Remove(filepath.Join(d.daemon.home, "config", "providers", "fake.yaml")) }()
 	step := 0
@@ -206,32 +201,30 @@ func scenarioResearchShellByDefault(ctx context.Context, d *Driver) error {
 			scriptRow++
 		}
 	}
-	if Target() == "product" && (shellRow != 2 || wardRow != 1 || scriptRow != 1 || markerRow != 1) {
+	if shellRow != 2 || wardRow != 1 || scriptRow != 1 || markerRow != 1 {
 		return fmt.Errorf("the hand build's run: shell rows %d (want 2: the plain command and the script), marker rows %d, ward index rows %d, script rows %d%s", shellRow, markerRow, wardRow, scriptRow, rowsDebug.String())
 	}
 	mu.Lock()
 	analysed := analysisCalls
 	mu.Unlock()
-	if Target() == "product" && analysed != 0 {
+	if analysed != 0 {
 		return fmt.Errorf("the hand build made %d analysis call(s) before the run — 28 retired the analyst there", analysed)
 	}
-	if Target() == "product" {
-		// what the model is told instead: the budget, and the ward guidance
-		// as text (a ward is for work worth keeping; work by script)
-		for _, want := range []string{"<budget>\nStep budget: ", "</budget>", "<protocol>", "Do the work by script", "karta ward create"} {
-			if !strings.Contains(systemPrompt, want) {
-				return fmt.Errorf("the hand build's system prompt lacks %q", want)
-			}
+	// what the model is told instead: the budget, and the ward guidance
+	// as text (a ward is for work worth keeping; work by script)
+	for _, want := range []string{"<budget>\nStep budget: ", "</budget>", "<protocol>", "Do the work by script", "karta ward create"} {
+		if !strings.Contains(systemPrompt, want) {
+			return fmt.Errorf("the hand build's system prompt lacks %q", want)
 		}
-		if strings.Contains(systemPrompt, "<task_analysis>") {
-			return fmt.Errorf("the hand build's system prompt carries a task analysis without an analyst")
-		}
-		// the Timeline's durable row, replayed by a fresh stream
-		if err := analysisBypassedRow(ctx, d, created.JSON201.Id); err != nil {
-			return err
-		}
-		log.Printf("apiconformance: research.shell-by-default: analysis bypassed on the hand build (no analysis call reached the model)")
 	}
+	if strings.Contains(systemPrompt, "<task_analysis>") {
+		return fmt.Errorf("the hand build's system prompt carries a task analysis without an analyst")
+	}
+	// the Timeline's durable row, replayed by a fresh stream
+	if err := analysisBypassedRow(ctx, d, created.JSON201.Id); err != nil {
+		return err
+	}
+	log.Printf("apiconformance: research.shell-by-default: analysis bypassed on the hand build (no analysis call reached the model)")
 	return nil
 }
 
@@ -293,9 +286,6 @@ func scenarioChatShellByDefault(ctx context.Context, d *Driver) error {
 			return fmt.Errorf("the chat exchange failed: %s", r.JSON502.Error.Message)
 		}
 		return fmt.Errorf("status %s", status(r.HTTPResponse))
-	}
-	if Target() != "product" {
-		return nil
 	}
 	shellRow := 0
 	for _, m := range r.JSON200.Messages {
@@ -464,27 +454,25 @@ func scenarioChatOneSchema(ctx context.Context, d *Driver) error {
 		return fmt.Errorf("status %s", status(r.HTTPResponse))
 	}
 	counts, bashCalls := seen.snapshot()
-	if Target() == "product" {
-		if len(counts) == 0 {
-			return fmt.Errorf("the hand build's chat exchange never reached the fake model with a bash tool")
+	if len(counts) == 0 {
+		return fmt.Errorf("the hand build's chat exchange never reached the fake model with a bash tool")
+	}
+	for _, n := range counts {
+		if n != 1 {
+			return fmt.Errorf("the chat exchange offered %d tool definitions; the hand build must offer exactly one", n)
 		}
-		for _, n := range counts {
-			if n != 1 {
-				return fmt.Errorf("the chat exchange offered %d tool definitions; the hand build must offer exactly one", n)
+	}
+	toolRows := 0
+	for _, m := range r.JSON200.Messages {
+		if m.Role == "tool" && m.ToolName != nil && *m.ToolName == "bash" {
+			toolRows++
+			if !strings.Contains(m.Content, "Karta capabilities") {
+				return fmt.Errorf("the bash tool row does not read as karta help's answer: %q", m.Content)
 			}
 		}
-		toolRows := 0
-		for _, m := range r.JSON200.Messages {
-			if m.Role == "tool" && m.ToolName != nil && *m.ToolName == "bash" {
-				toolRows++
-				if !strings.Contains(m.Content, "Karta capabilities") {
-					return fmt.Errorf("the bash tool row does not read as karta help's answer: %q", m.Content)
-				}
-			}
-		}
-		if bashCalls < 2 || toolRows < 1 {
-			return fmt.Errorf("the one-schema chat exchange did not complete its karta help round: %d bash requests, %d tool rows", bashCalls, toolRows)
-		}
+	}
+	if bashCalls < 2 || toolRows < 1 {
+		return fmt.Errorf("the one-schema chat exchange did not complete its karta help round: %d bash requests, %d tool rows", bashCalls, toolRows)
 	}
 	return nil
 }

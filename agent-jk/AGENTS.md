@@ -40,10 +40,10 @@ Since 09 the product has both faces: the UI embedded (with the tag) and
 the CLI beside it. Without the tag the binary is the daemon with wards and
 no face — still a complete product.
 
-## The hand build's extras (20)
+## The product's extras (20)
 
 - `cmd/karta`: the run bridge's client binary, built beside the product
-  (`task build:agent-jk-hand`); a script's `karta` call runs it — nothing
+  (built by `task build:agent-jk`); a script's `karta` call runs it — nothing
   of the daemon's or an engine's.
 - `wardtools`: each session gets a run directory under the home
   (`wardtools.Host.SetRunDir`), the shell's working directory when no ward is
@@ -68,7 +68,7 @@ and `task lint:agent-jk`; both in `verify`, with `build:agent-jk`.
 the suite builds this binary FRESH (untagged: no UI) and
 drives every scenario: the vault scenarios run and pass here and skip on
 zbotd; `wards.unwired` is the inverse. `task hygiene` measures this
-module in every row. The deadcode allowlist's floor is one name.
+module in every row. The deadcode row allowlists no name (30).
 
 - `wardProvider.Capabilities()` (15): the product publishes the ward tools'
   capability — names, descriptions, prompt are the product's account; the

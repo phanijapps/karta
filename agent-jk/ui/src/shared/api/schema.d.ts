@@ -2181,7 +2181,7 @@ export interface components {
             model: string;
             reason: string;
         };
-        /** @description One pre-execution intent analysis outcome for a root goal run — started (the call is in flight), analyzed (with the contract summary and its cost), bypassed (trivial goal, disabled, or the hand build — no analyst there), or failed (non-fatal; the run proceeds). */
+        /** @description One pre-execution intent analysis outcome for a root goal run — started (the call is in flight), analyzed (with the contract summary and its cost), bypassed (trivial goal, disabled, or no pre-run analyst — one engine, the model picks its own ward, plan and tools), or failed (non-fatal; the run proceeds). */
         IntentAnalysisPayload: {
             /** @enum {string} */
             status: "started" | "analyzed" | "bypassed" | "failed";

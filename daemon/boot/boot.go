@@ -276,16 +276,15 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// piece owns the engine's lifecycle. catalog and budget come back out
 	// of the recipe for the consumers further down.
 	kit := &engineKit{}
-	if err := mounted.mountEngine(ctx, engineMountInputs{cfg: cfg, reg: reg, provStore: provStore, db: db, bus: bus, caps: mounted.caps, wardProvider: wardProvider, paths: paths}, kit); err != nil {
+	if err := mounted.mountEngine(ctx, engineMountInputs{reg: reg, provStore: provStore, db: db, bus: bus, caps: mounted.caps, wardProvider: wardProvider, paths: paths}, kit); err != nil {
 		return err
 	}
 	catalog := kit.catalog
 	wireCatalogReports(reg, provStore, catalog, prod.Name)
 	// Prompt kinds (27): every surface renders its kind live (an edit
 	// applies to the next request, a broken edit fails that request; the
-	// kinds were validated right after the config loaded). The eino build
-	// supplies the roster input — the marker the engine fills with the
-	// inventory it offers; einohand supplies nothing it cannot fill.
+	// kinds were validated right after the config loaded). No input is
+	// supplied ahead (30): the engine fills nothing it cannot.
 	if !cfg.SystemPromptIsDefault() {
 		log.Printf("zbotd: config.yaml: system_prompt: is retired — the selection was translated into %s once; edit the kinds", sysprompt.KindsDir(paths.ConfigDir("prompts")))
 	}
@@ -359,6 +358,10 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// context (the child of main's signal context), exactly as a signal does.
 	daemonSrv.SetShutdown(runCancel)
 	daemonSrv.SetV1Token(cfg.Server.ApiToken)
+	// LeaveWard / DeleteWard reach the session hosts (30): the routes
+	// answered 204/503 without an engine behind them since 20.
+	daemonSrv.SetWardDropper(kit.dropWard)
+	daemonSrv.SetWardEvictor(kit.evictWard)
 	daemonSrv.SetSkillHub(skillhub.NewHTTPIndexClient(), skillhub.NewGitHubRepoFetcher(), skillStore)
 	// The Intent Analysis card: no analyst runs (30 — one engine; the
 	// model picks its own ward, plan and tools), so the card says off and

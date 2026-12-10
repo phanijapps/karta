@@ -83,3 +83,43 @@ through tests alone — the eino-era machinery whose retirement needs a
 contract change: the synthesis service and its routes, the wrapper's
 analysis path, session state. 38 takes the analyst; the rest is its own
 change when the owner wants it.
+
+Config knobs the one engine still decodes strictly and no longer reads:
+`skills.injection` (34), `delegation.max_depth` / `max_parallel_children`
+(F7), `compaction.summarizer` / `tool_result_cap` (37), `intent_analysis.*`
+(38). A fresh config still seeds them (their defaults are the documented
+file); no boot notice yet — 31/34/37/38 retire or read them.
+
+## Contract change (declared: `CONTRACT_CHANGE=1`)
+
+Description-only: `IntentAnalysisPayload`'s description now says "bypassed
+(trivial goal, disabled, or no pre-run analyst — one engine, the model
+picks its own ward, plan and tools)". `task codegen` regenerated the three
+generated artifacts (`daemon/server/apigen/gen.go`, `daemon/apiclient/gen.go`,
+`agent-jk/ui/src/shared/api/schema.d.ts`); no shape changed. Gates and
+verify run with `CONTRACT_CHANGE=1`.
+
+## Review round 1 (`zbot-reviewer`, read-only over 8fe2b60)
+
+4 P1, 10 P2. Every P1 fixed failing-test-first or by restoring what was never eino's; re-verified by running.
+
+| Finding | Fix | Test |
+|---|---|---|
+| P1 `task setup:alaya` broke: `shards/memory/tools` was the `lbug-setup` tooling, not eino's typed memory tools | restored from `556a6a3`; the proposal, tasks and the shard document corrected | `go vet ./tools/...` |
+| P1 `POST …/leave-ward` answered 204 while the host kept the ward (the only dropper was eino's) | `wardHosts.drop` / `evict`; wired through the kit to `SetWardDropper` / `SetWardEvictor` | `TestWardHostsDropAndEvict` (written first: `hosts.drop undefined`), `TestBootMountsEinohand` (the kit carries both) |
+| P1 `DELETE /api/wards/{name}` was 503 forever (no evictor) | the same wiring | as above |
+| P1 `config-plane` still SHALLed a strict `engine_loop` and a selectable legacy loop | delta: ADDED "Retired engine keys are parsed and ignored" and "Context budget knobs", REMOVED "Engine run path and context budget knobs" | `TestEngineKeysAreRetired` |
+| P2 `TestMain` overrode `-test.run`, so the suite's plain tests other than one never ran | no override; `TestFixture`/`TestScenarios` skip when not opted in | `go test ./apiconformance/` runs `TestManifestCoverage`, `TestTargetNames`, `TestFirstCredentialLikeLine` |
+| P2 unread config knobs still decoded, defaulted and seeded | recorded as an inventory (above); the config document no longer claims a deleted setter | — |
+| P2 dead residue in `daemon/boot` (`engineMountInputs.cfg`, the no-op `bindWards`, two unmount names, two-build comments, "hand" test names) | removed / renamed / reworded | `go vet`, `deadcode` 0 |
+| P2 `task verify` ran `test:conformance:product` twice | one run | — |
+| P2 hygiene's control was weaker than claimed; stale comments | a scratch module with one dead function must be reported in the grepped shape; comments fixed | plant: the pattern altered → `deadcode's output changed shape` |
+| P2 `gates.sh` closure grep unguarded under `set -e` | `\|\| true` | — |
+| P2 `go-rules.md` edit damage (5.6, 6.6, rule 7) | rewritten | — |
+| P2 conformance leftovers: two-build comments; four one-engine scenarios asserting nothing on the daemon target; fixtures with `engine: eino` | `ProductOnly` skips them on the daemon target with a reason; the `Target()` branches removed; fixtures cleaned | `task test:conformance` / `:product` in verify |
+| P2 stale text: the model-facing `shell` description ("On the eino build…"), the contract's bypass description (+ codegen), `zh/domain`'s comment, seven package documents, the feature deck | fixed | — |
+| P2 `agent-engine` kept requirements still naming delegated children and the summarizer's preflight | REMOVED + ADDED without those scenarios; per-step usage MODIFIED | — |
+
+Not fixed (recorded): the Settings card's sentence ("off for this build or by
+config.yaml") — 38 removes the card; `intent-analysis`'s main spec still
+SHALLs a pre-run analysis (38's delta).

@@ -349,7 +349,6 @@ tasks:
       - task: build:desktop
       - task: test:desktop
       - task: build:agent-jk
-      - task: test:conformance:product
       - task: build:cli
       - task: test:cli
       - task: check:frontend

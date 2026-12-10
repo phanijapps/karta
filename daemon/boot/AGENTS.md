@@ -166,7 +166,9 @@ prompt's own words); agent-named runs and delegation are follow-up work.
 `boot.go`, `mount.go`, `researchpath.go`, `intentwiring.go`, `catalog.go`
 and `engine_mount.go` speak the seam — `domain.AgentEngine` on the
 plate's engine slot — and the `engineKit` (catalog and budget always;
-the session hosts' ward binding, the chat tool hook, the default step
+the session hosts — `ensureWard`, and the two droppers that answer
+`LeaveWard`/`DeleteWard` (30: the routes answered 204/503 without an
+engine behind them since 20) — the chat tool hook, the default step
 budget and the run-directory policy). `engine_einohand.go` constructs
 `einohand.New` (the one place the concrete type is named), publishes it on
 the slot from the root scope, and fills the kit. No build tags, no
@@ -185,8 +187,9 @@ routed before the flags; the `karta` binary beside the product is the
 client) is the run bridge's transport: a script's `karta` call dials the
 engine's socket and exits with the reply's code (`--json -` and
 `--json @file` resolved there); a session's ward is hosted by its
-session host (20 — bound on enter, re-entered at the next run); ward
-deletion and eviction answer `unavailable`, the research kind's
+session host (20 — bound on enter, re-entered at the next run); a
+session leaving its ward drops it from its host; deleting a ward
+evicts every host sitting in it; the research kind's
 `einohand.ward_step` names `karta ward use`, `skills.injection` is
 ignored (skills arrive as index rows, 34), a config that still names
 `engine:`/`engine_loop:` hears it once (retired, ignored), and an
