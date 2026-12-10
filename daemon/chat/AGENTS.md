@@ -41,10 +41,11 @@ engine layer generalizes.
 - Imports store + providers + tools + eventbus + domain; never imports
   the server or any client code.
 
-**The exchange's roster and its prompt agree (15).** The tool roster is
+**The exchange offers its tools as definitions.** The tool set is
 computed first (base provider + extra tools), then the persona is composed
-No roster section is rendered since 30 (the eino engine filled the marker with
-its inventory; the one engine's tool is described in the prompt's own words).
+as one system message; no roster section is rendered (the eino engine's
+marker went with it — 30/31; the model is told what it has by the
+definitions themselves).
 
 ## Facade tools name what ran (24)
 

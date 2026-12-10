@@ -34,7 +34,6 @@ func TestKindRender(t *testing.T) {
     First line.
     Second line.
 - context: $recall
-- eino.roster: $roster
 `,
 		"research.yaml": `
 - role!: role
@@ -48,48 +47,34 @@ func TestKindRender(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out, err := k.Render("eino", snap, Inputs{
+		out, err := k.Render(snap, Inputs{
 			"recall": func() (string, error) { return "Remembered: the auth decision", nil },
-			"roster": func() (string, error) { return "<!-- tool-roster -->", nil },
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := "<role>\n# Role\n\nI am Karta.\n</role>\n\n<soul>\n# Soul\n\nShort sentences.\n</soul>\n\n<os>\n# OS (Linux)\n\nHome is ~/.zbot.\n</os>\n\n<method>\nFirst line.\nSecond line.\n</method>\n\n<context>\nRemembered: the auth decision\n</context>\n\n<roster>\n<!-- tool-roster -->\n</roster>"
+		want := "<role>\n# Role\n\nI am Karta.\n</role>\n\n<soul>\n# Soul\n\nShort sentences.\n</soul>\n\n<os>\n# OS (Linux)\n\nHome is ~/.zbot.\n</os>\n\n<method>\nFirst line.\nSecond line.\n</method>\n\n<context>\nRemembered: the auth decision\n</context>"
 		if out != want {
 			t.Fatalf("render =\n%s\nwant\n%s", out, want)
 		}
 	})
-	t.Run("a section for another engine is skipped without a word", func(t *testing.T) {
-		k, _ := LoadKind(dir, "quick_chat")
-		out, err := k.Render("einohand", snap, Inputs{"recall": func() (string, error) { return "", nil }})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if strings.Contains(out, "roster") || strings.Contains(out, "<context>") {
-			t.Fatalf("the one engine's render =\n%s", out)
-		}
-	})
 	t.Run("an empty dynamic result skips its section", func(t *testing.T) {
 		k, _ := LoadKind(dir, "quick_chat")
-		out, err := k.Render("eino", snap, Inputs{
-			"recall": func() (string, error) { return "  ", nil },
-			"roster": func() (string, error) { return "R", nil },
-		})
-		if err != nil || strings.Contains(out, "context") || !strings.Contains(out, "<roster>\nR\n</roster>") {
+		out, err := k.Render(snap, Inputs{"recall": func() (string, error) { return "  ", nil }})
+		if err != nil || strings.Contains(out, "context") {
 			t.Fatalf("render = %q, %v", out, err)
 		}
 	})
 	t.Run("dynamic-only renders the dynamics alone, in order", func(t *testing.T) {
 		k, _ := LoadKind(dir, "research")
-		out, err := k.Render("eino", snap, Inputs{
+		out, err := k.Render(snap, Inputs{
 			"recall":        func() (string, error) { return "fact", nil },
 			"task_analysis": func() (string, error) { return "- Primary intent: x", nil },
 		}, DynamicOnly())
 		if err != nil || out != "<context>\nfact\n</context>\n\n<task_analysis>\n- Primary intent: x\n</task_analysis>" {
 			t.Fatalf("dynamic-only = %q, %v", out, err)
 		}
-		if empty, err := (Kind{Name: "x", Sections: []Section{{Name: "context", Input: "recall"}}}).Render("eino", snap, Inputs{"recall": func() (string, error) { return "", nil }}, DynamicOnly()); err != nil || empty != "" {
+		if empty, err := (Kind{Name: "x", Sections: []Section{{Name: "context", Input: "recall"}}}).Render(snap, Inputs{"recall": func() (string, error) { return "", nil }}, DynamicOnly()); err != nil || empty != "" {
 			t.Fatalf("an empty dynamic-only render = %q, %v", empty, err)
 		}
 	})
@@ -98,14 +83,14 @@ func TestKindRender(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out, err := k.Render("eino", snap, nil)
+		out, err := k.Render(snap, nil)
 		if err != nil || !strings.Contains(out, "<note>\nbreathe\n</note>") {
 			t.Fatalf("a `|` block is text: %q %v", out, err)
 		}
 	})
 	t.Run("an optional file that is absent is skipped; a required one resolves by stem without .md", func(t *testing.T) {
 		k, _ := LoadKind(dir, "research")
-		out, err := k.Render("eino", snap, Inputs{
+		out, err := k.Render(snap, Inputs{
 			"recall":        func() (string, error) { return "", nil },
 			"task_analysis": func() (string, error) { return "T", nil },
 		})
@@ -114,9 +99,9 @@ func TestKindRender(t *testing.T) {
 		}
 	})
 	t.Run("the renderer re-reads the kind and joins base inputs with the call's", func(t *testing.T) {
-		r := NewRenderer(dir, "eino", func() registry.Snapshot { return snap }, Inputs{"roster": func() (string, error) { return "<!-- tool-roster -->", nil }})
+		r := NewRenderer(dir, func() registry.Snapshot { return snap }, Inputs{"recall": func() (string, error) { return "base", nil }})
 		out, err := r.Render("quick_chat", Inputs{"recall": func() (string, error) { return "c", nil }}, false)
-		if err != nil || !strings.Contains(out, "<roster>") || !strings.Contains(out, "<context>\nc\n</context>") {
+		if err != nil || !strings.Contains(out, "<context>\nc\n</context>") {
 			t.Fatalf("renderer = %q, %v", out, err)
 		}
 		if err := os.WriteFile(filepath.Join(dir, "quick_chat.yaml"), []byte("- role!: role.md\n"), 0o644); err != nil {
@@ -171,8 +156,8 @@ func TestKindErrors(t *testing.T) {
 		"bool value":               {file: "- role!: true\n", wantErr: "needs a value"},
 		"two documents":            {file: "- role!: role.md\n---\n- soul: soul.md\n", wantErr: "one document"},
 		"required on an input":     {file: "- role!: role.md\n- context!: $recall\n", wantErr: "must name a prompt file, not an input"},
-		"bare and namespaced dup":  {file: "- role!: role.md\n- eino.roster: $roster\n- roster: $other\n", wantErr: "the key repeats"},
-		"same tag, two engines":    {file: "- role!: role.md\n- eino.tools: tools.md\n- einohand.tools: tools.md\n", wantErr: ""},
+		"the key repeats":          {file: "- role!: role.md\n- context: $a\n- context: $b\n", wantErr: "the key repeats"},
+		"an engine prefix":         {file: "- role!: role.md\n- eino.tools: tools.md\n", wantErr: "no engine prefix"},
 		"duplicate key":            {file: "- role!: role.md\n- role: soul.md\n", wantErr: "the key repeats"},
 		"no sections":              {file: "[]\n", wantErr: "lists no sections"},
 		"required file missing":    {file: "- role!: nosuch.md\n", wantErr: "required file config/prompts/nosuch.md is missing"},
@@ -190,7 +175,7 @@ func TestKindErrors(t *testing.T) {
 			if loadErr != nil {
 				err = loadErr
 			} else {
-				_, err = k.Render("eino", empty, c.inputs)
+				_, err = k.Render(empty, c.inputs)
 			}
 			if c.wantErr == "" {
 				if err != nil {
@@ -220,4 +205,21 @@ func FuzzParseKind(f *testing.F) {
 	f.Fuzz(func(t *testing.T, body string) {
 		_, _ = ParseKind("k", []byte(body))
 	})
+}
+
+// TestKeyHasNoEnginePrefix (31): one engine — a key is `name[!]`; an
+// engine-prefixed key (the two-engine grammar) is a typed parse error that
+// names the line, so a home whose kind still carries one fails at boot
+// with the line in hand (the shipped shapes are migrated before that).
+func TestKeyHasNoEnginePrefix(t *testing.T) {
+	for _, key := range []string{"eino.tools", "einohand.budget", "engine.x"} {
+		_, err := ParseKind("research", []byte("- role!: role.md\n- "+key+": tools.md\n"))
+		var ke *KindError
+		if !errors.As(err, &ke) || ke.Section != key || !strings.Contains(ke.Detail, "no engine prefix") {
+			t.Fatalf("%s: err = %v, want a KindError naming the key", key, err)
+		}
+	}
+	if _, err := ParseKind("research", []byte("- role!: role.md\n- budget: $budget\n")); err != nil {
+		t.Fatalf("an unprefixed kind parses: %v", err)
+	}
 }

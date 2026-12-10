@@ -66,99 +66,6 @@ func seedHandResearch(ctx context.Context, paths Paths, prompts string) error {
 	return dropMarker(filepath.Join(paths.Home, handResearchSeedMarker))
 }
 
-// migrateResearchKind carries a seeded research kind forward (28): the
-// shipped lines move — `protocol` becomes eino's, the one engine's
-// protocol and budget lines join — only while the file's lines are still
-// exactly the previously shipped ones; an owner's edit leaves it alone.
-func migrateResearchKind(kinds string, goos string) error {
-	path := filepath.Join(kinds, sysprompt.KindResearch+".yaml")
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return nil
-	}
-	osName, err := osSectionFor("auto", goos)
-	if err != nil {
-		osName = "" // an unknown platform: the kinds shipped without an os line
-	}
-	rest := []string{"- eino.tools: tools.md", "- protocol: research-protocol.md",
-		"- method: method.md", "- context: $recall", "- task_analysis: $task_analysis", "- eino.ward_step: $ward_step", "- einohand.ward_step: $karta_ward_step",
-		"- skills: $skills", "- eino.roster: $roster"}
-	hand := []string{"- einohand.protocol: " + HandResearchPromptName, "- einohand.budget: $budget"}
-	// the os line as the home shipped it: auto → os-<goos>; none → no line
-	// (an explicit other platform never carried a home on this machine)
-	variants := [][]string{withOS(osName, rest), withoutOS(rest)}
-	var head, have []string // the shipped comment header stays
-	for _, l := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
-		if l == "" || strings.HasPrefix(l, "#") {
-			head = append(head, l)
-			continue
-		}
-		have = append(have, l)
-	}
-	joined := strings.Join(have, "\n")
-	matched := -1
-	for i, v := range variants {
-		if joined == strings.Join(v, "\n") {
-			matched = i
-			break
-		}
-	}
-	if matched < 0 {
-		return nil // already carried, or the owner's
-	}
-	old := variants[matched]
-	// the new lines: eino's protocol, the hand lines after method
-	new := make([]string, 0, len(old)+len(hand))
-	for _, l := range old {
-		if l == "- protocol: research-protocol.md" {
-			l = "- eino.protocol: research-protocol.md"
-		}
-		new = append(new, l)
-		if l == "- method: method.md" {
-			new = append(new, hand...)
-		}
-	}
-	info, err := os.Stat(path) // the rewritten file keeps the owner's mode
-	if err != nil {
-		return nil // vanished: nothing to carry
-	}
-	out := strings.Join(new, "\n") + "\n"
-	if h := strings.TrimRight(strings.Join(head, "\n"), "\n"); h != "" {
-		out = h + "\n" + out
-	}
-	tmp, err := os.CreateTemp(kinds, ".research-*.tmp")
-	if err != nil {
-		return fmt.Errorf("config: %s: %w", path, err)
-	}
-	tmpName := tmp.Name()
-	defer func() { _ = os.Remove(tmpName) }()
-	if _, err := tmp.Write([]byte(out)); err != nil {
-		tmp.Close()
-		return fmt.Errorf("config: %s: %w", path, err)
-	}
-	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("config: %s: %w", path, err)
-	}
-	if err := os.Chmod(tmpName, info.Mode().Perm()); err != nil {
-		return fmt.Errorf("config: %s: %w", path, err)
-	}
-	if err := os.Rename(tmpName, path); err != nil {
-		return fmt.Errorf("config: %s: %w", path, err)
-	}
-	return nil
-}
-
-// withOS / withoutOS are the shipped research kinds around the os line.
-func withOS(osName string, rest []string) []string {
-	head := []string{"- role!: role.md", "- soul: soul.md"}
-	if osName != "" {
-		head = append(head, "- os: "+osName+".md")
-	}
-	return append(head, rest...)
-}
-
-func withoutOS(rest []string) []string { return withOS("", rest) }
-
 // PlanProtocolBody is the embedded plan protocol: what the analyst must add
 // to its contract for goal execution. The seeded intent-plan.md carries the
 // same words, editable.
@@ -166,7 +73,7 @@ const PlanProtocolBody = "For goal execution, include plan_steps in the response
 
 const kindsHeader = `# Each line is one section, top to bottom: ` + "`key: file`" + ` renders <key>…</key> with the body of
 # config/prompts/<file>.md; ` + "`key: $input`" + ` renders a section the daemon fills at request time (empty → no
-# section); ` + "`engine.key:`" + ` only when that engine runs; ` + "`key!`" + ` must resolve or the run fails.
+# section); ` + "`key!`" + ` must resolve or the run fails.
 # Delete a line to drop the section. Edits apply to the next request.`
 
 // shippedSelection is the selection the kinds are seeded with: the
@@ -194,10 +101,7 @@ func seedPromptKinds(ctx context.Context, paths Paths, sp SystemPromptConfig) er
 	if prompts == "" {
 		return nil
 	}
-	if err := migrateWardStep(sysprompt.KindsDir(prompts)); err != nil {
-		return err
-	}
-	if err := migrateResearchKind(sysprompt.KindsDir(prompts), runtime.GOOS); err != nil {
+	if err := migrateOneEngine(sysprompt.KindsDir(prompts)); err != nil {
 		return err
 	}
 	// 28: the one engine's research guidance seeds under its own marker, on
@@ -255,24 +159,145 @@ func seededKinds(sp SystemPromptConfig, goos string) (quick, research []byte, er
 	if osName != "" {
 		add("os", osName+".md")
 	}
-	if sp.Tools != "" {
-		r = append(r, "- eino.tools: "+file(sp.Tools, "tools"))
-	}
+	q = append(q, "- method: method.md", "- context: $recall")
+	r = append(r, "- method: method.md", // the working method, first of the static sections after the identity
+		"- protocol: "+HandResearchPromptName, // the engine's own ward guidance and "work by script" (28; unprefixed, 31)
+		"- budget: $budget")                   // the step budget, told
 	for _, c := range sp.Custom {
-		key := stem(c)
-		if key == "research-protocol" {
-			key = "eino.protocol" // the shipped protocol reads as <protocol>, on eino (28: the one engine has its own)
+		if stem(c) == "research-protocol" {
+			continue // eino's protocol: the engine's own replaced it (28)
 		}
-		r = append(r, "- "+key+": "+file(c, c))
+		r = append(r, "- "+stem(c)+": "+file(c, c))
 	}
-	r = append(r, "- method: method.md", // the working method, last of the static sections, as before
-		"- einohand.protocol: "+HandResearchPromptName, // 28: the one engine's ward guidance and "work by script"
-		"- einohand.budget: $budget")                   // 28: the step budget, told
-	q = append(q, "- method: method.md", "- context: $recall", "- eino.roster: $roster")
-	r = append(r, "- context: $recall", "- task_analysis: $task_analysis", "- eino.ward_step: $ward_step", "- einohand.ward_step: $karta_ward_step", "- skills: $skills", "- eino.roster: $roster")
+	r = append(r, "- context: $recall", "- task_analysis: $task_analysis", "- ward_step: $ward_step", "- skills: $skills")
 	quick = []byte("# Quick Chat's system prompt.\n" + kindsHeader + "\n" + strings.Join(q, "\n") + "\n")
 	research = []byte("# A root goal run's system prompt (agent-named runs get the $ sections alone).\n" + kindsHeader + "\n" + strings.Join(r, "\n") + "\n")
 	return quick, research, nil
+}
+
+// migrateOneEngine (31) carries a home's kinds from the two-engine grammar
+// to the one engine's. The eino-only lines go (typed tools, the roster,
+// eino's ward step); the einohand-prefixed ones lose their prefix; eino's
+// shipped protocol yields to the engine's own, the budget line beside it
+// once; any other engine-prefixed key is left for the parser to refuse by
+// name. A file without such a line is never written; a rewritten one keeps
+// its mode, crash-atomically.
+func migrateOneEngine(kinds string) error {
+	for _, name := range []string{sysprompt.KindResearch, sysprompt.KindQuickChat, sysprompt.KindIntentAnalysis} {
+		path := filepath.Join(kinds, name+".yaml")
+		if err := migrateOneEngineFile(name, path); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func migrateOneEngineFile(name, path string) error {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil // absent: seeded below
+	}
+	out, changed := oneEngineLines(name, string(raw))
+	if !changed {
+		return nil
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil // vanished: nothing to carry
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".one-engine-*.tmp")
+	if err != nil {
+		return fmt.Errorf("config: %s: %w", path, err)
+	}
+	tmpName := tmp.Name()
+	defer func() { _ = os.Remove(tmpName) }()
+	if _, err := tmp.WriteString(out); err != nil {
+		tmp.Close()
+		return fmt.Errorf("config: %s: %w", path, err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("config: %s: %w", path, err)
+	}
+	if err := os.Chmod(tmpName, info.Mode().Perm()); err != nil {
+		return fmt.Errorf("config: %s: %w", path, err)
+	}
+	if err := os.Rename(tmpName, path); err != nil {
+		return fmt.Errorf("config: %s: %w", path, err)
+	}
+	return nil
+}
+
+// oneEngineLines is the line-wise carry; it reports whether anything moved.
+// Pass one moves lines; pass two — the research kind only — puts the
+// engine's protocol and the budget back when the shipped eino ones were
+// the only ones (after the method).
+func oneEngineLines(kind, raw string) (string, bool) {
+	lines := strings.Split(strings.TrimRight(raw, "\n"), "\n")
+	out := make([]string, 0, len(lines)+2)
+	changed := false
+	for _, l := range lines {
+		t := strings.TrimSpace(l)
+		if !strings.HasPrefix(t, "- eino.") && !strings.HasPrefix(t, "- einohand.") && t != "- protocol: research-protocol.md" {
+			out = append(out, l)
+			continue
+		}
+		changed = true
+		key, value, _ := strings.Cut(strings.TrimPrefix(t, "- "), ": ")
+		switch {
+		case key == "eino.tools", key == "eino.roster", key == "eino.ward_step", key == "protocol", key == "eino.protocol" && value == "research-protocol.md":
+			// gone with the engine (its shipped protocol comes back as the engine's own, below)
+		case key == "einohand.ward_step":
+			out = append(out, "- ward_step: $ward_step")
+		case key == "einohand.protocol", key == "eino.protocol":
+			out = append(out, "- protocol: "+value)
+		case key == "einohand.budget":
+			out = append(out, "- budget: "+value)
+		default:
+			out = append(out, l) // an unknown engine prefix: the parser refuses it by name
+		}
+	}
+	if !changed {
+		return raw, false
+	}
+	has := func(line string) bool {
+		for _, o := range out {
+			if strings.TrimSpace(o) == line {
+				return true
+			}
+		}
+		return false
+	}
+	if kind != sysprompt.KindResearch {
+		return strings.Join(out, "\n") + "\n", true
+	}
+	if !has("- protocol: "+HandResearchPromptName) && !hasLinePrefix(out, "- protocol:") {
+		at := len(out)
+		for i, o := range out {
+			if strings.TrimSpace(o) == "- method: method.md" {
+				at = i + 1
+			}
+		}
+		out = append(out[:at], append([]string{"- protocol: " + HandResearchPromptName}, out[at:]...)...)
+	}
+	if !hasLinePrefix(out, "- budget:") {
+		at := len(out)
+		for i, o := range out {
+			if strings.HasPrefix(strings.TrimSpace(o), "- protocol:") {
+				at = i + 1
+			}
+		}
+		out = append(out[:at], append([]string{"- budget: $budget"}, out[at:]...)...)
+	}
+	return strings.Join(out, "\n") + "\n", true
+}
+
+func hasLinePrefix(lines []string, prefix string) bool {
+	for _, l := range lines {
+		if strings.HasPrefix(strings.TrimSpace(l), prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 // osSectionFor resolves the retired os mode to a section file ("" = none);
@@ -341,45 +366,6 @@ func seedBytes(ctx context.Context, dest string, content []byte) error {
 	}
 	published = true
 	_ = os.Remove(tmpName) // the content lives at dest now
-	return nil
-}
-
-// migrateWardStep carries a seeded research kind forward (20): the
-// unprefixed `ward_step` line, which the eino engine read as
-// `ward_use(...)`, becomes the two engine-prefixed lines — only while the
-// line is byte-identical to the shipped one (an owner's edit is never
-// touched). Runs on every bootstrap; a rewritten file is left alone after.
-func migrateWardStep(kinds string) error {
-	path := filepath.Join(kinds, sysprompt.KindResearch+".yaml")
-	raw, err := os.ReadFile(path)
-	if err != nil || !strings.Contains(string(raw), "\n- ward_step: $ward_step\n") {
-		return nil // absent, or already carried, or the owner's own line
-	}
-	out := strings.Replace(string(raw), "\n- ward_step: $ward_step\n", "\n- eino.ward_step: $ward_step\n- einohand.ward_step: $karta_ward_step\n", 1)
-	info, err := os.Stat(path) // the rewritten file keeps the owner's mode
-	if err != nil {
-		return nil
-	}
-	mode := info.Mode().Perm()
-	tmp, err := os.CreateTemp(kinds, ".wardstep-*.tmp")
-	if err != nil {
-		return fmt.Errorf("config: %s: %w", path, err)
-	}
-	tmpName := tmp.Name()
-	defer func() { _ = os.Remove(tmpName) }() // ours; inert after a crash
-	if _, err := tmp.Write([]byte(out)); err != nil {
-		tmp.Close()
-		return fmt.Errorf("config: %s: %w", path, err)
-	}
-	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("config: %s: %w", path, err)
-	}
-	if err := os.Chmod(tmpName, mode); err != nil {
-		return fmt.Errorf("config: %s: %w", path, err)
-	}
-	if err := os.Rename(tmpName, path); err != nil {
-		return fmt.Errorf("config: %s: %w", path, err)
-	}
 	return nil
 }
 

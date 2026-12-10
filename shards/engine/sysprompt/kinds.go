@@ -15,10 +15,10 @@ import (
 	"zbot/shard/engine/registry"
 )
 
-// Prompt kinds (27): one YAML array per prompt kind under
+// Prompt kinds (27; one engine since 31): one YAML array per prompt kind under
 // config/prompts/kinds/, each entry `key: value`. The key names the tag
-// (`[engine.]name[!]`: an engine prefix includes the section only when
-// that engine runs; `!` marks a section that must resolve). The value is
+// (`name[!]`: `!` marks a section that must resolve; no engine prefix —
+// one engine, 31). The value is
 // a prompt file stem (role.md), `$input` (a section the caller fills at
 // request time; empty skips the section; `$` needs no quotes in YAML,
 // `@` does) or inline text after `|`. A kind
@@ -34,7 +34,6 @@ type Kind struct {
 
 // Section is one entry of a kind.
 type Section struct {
-	Engine   string // "" = every engine
 	Name     string // the tag
 	Required bool   // `!`
 	File     string // a prompt file stem (static)
@@ -58,7 +57,7 @@ func (e *KindError) Error() string {
 
 var (
 	kindNameRe = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
-	keyRe      = regexp.MustCompile(`^(?:([a-z][a-z0-9]*)\.)?([a-z][a-z0-9_-]*)(!?)$`)
+	keyRe      = regexp.MustCompile(`^([a-z][a-z0-9_-]*)(!?)$`)
 	fileStemRe = regexp.MustCompile(`^[a-z0-9_-]+(?:\.md)?$`)
 )
 
@@ -146,11 +145,9 @@ func ParseKind(name string, raw []byte) (Kind, error) {
 			if err != nil {
 				return Kind{}, err
 			}
-			// a tag renders once per engine: two engines may share a name,
-			// a bare key and a namespaced one may not (both would render
-			// for that engine)
+			// a tag renders once
 			for _, prev := range k.Sections {
-				if prev.Name == s.Name && (prev.Engine == s.Engine || prev.Engine == "" || s.Engine == "") {
+				if prev.Name == s.Name {
 					return Kind{}, &KindError{Kind: name, Section: s.Name, Detail: "the key repeats in " + path}
 				}
 			}
@@ -166,12 +163,12 @@ func ParseKind(name string, raw []byte) (Kind, error) {
 func parseSection(kind, key, value, path string, literal bool) (Section, error) {
 	m := keyRe.FindStringSubmatch(key)
 	if m == nil {
-		return Section{}, &KindError{Kind: kind, Section: key, Detail: "a key is `[engine.]name[!]` (lowercase; `!` = required) in " + path}
+		return Section{}, &KindError{Kind: kind, Section: key, Detail: "a key is `name[!]` (lowercase; `!` = required; no engine prefix — one engine) in " + path}
 	}
 	if value == "" {
 		return Section{}, &KindError{Kind: kind, Section: key, Detail: "needs a value: a prompt file, `$input`, or text after `|` (" + path + ")"}
 	}
-	s := Section{Engine: m[1], Name: m[2], Required: m[3] == "!"}
+	s := Section{Name: m[1], Required: m[2] == "!"}
 	switch {
 	case strings.HasPrefix(value, "$"):
 		s.Input = value[1:]
@@ -204,21 +201,18 @@ type renderOptions struct{ dynamicOnly bool }
 // engine appends them to the agent's own body).
 func DynamicOnly() RenderOption { return func(o *renderOptions) { o.dynamicOnly = true } }
 
-// Render composes the kind for one engine: sections in array order, a
-// section for another engine skipped, an empty dynamic result skipped, a
-// required section that does not resolve and a listed input nobody
+// Render composes the kind: sections in array order, an empty dynamic
+// result skipped, a required section that does not resolve and a listed
+// input nobody
 // supplies typed errors. A kind that renders nothing (not dynamic-only)
 // is an error: no run starts on an empty prompt.
-func (k Kind) Render(engine string, snap registry.Snapshot, inputs Inputs, opts ...RenderOption) (string, error) {
+func (k Kind) Render(snap registry.Snapshot, inputs Inputs, opts ...RenderOption) (string, error) {
 	var o renderOptions
 	for _, opt := range opts {
 		opt(&o)
 	}
 	var out []string
 	for _, s := range k.Sections {
-		if s.Engine != "" && s.Engine != engine {
-			continue
-		}
 		var body string
 		switch {
 		case s.Input != "":
@@ -259,23 +253,21 @@ func (k Kind) Render(engine string, snap registry.Snapshot, inputs Inputs, opts 
 	return strings.Join(out, "\n\n"), nil
 }
 
-// Renderer composes kinds for one engine: the kinds are re-read on every
-// render (an edit applies to the next exchange; a broken edit fails that
-// exchange with the typed error), the base inputs (the engine's own, e.g.
-// the roster marker) joined with each call's.
+// Renderer composes kinds: the kinds are re-read on every render (an edit
+// applies to the next exchange; a broken edit fails that exchange with the
+// typed error), the base inputs joined with each call's.
 type Renderer struct {
-	Dir    string
-	Engine string
-	Snap   func() registry.Snapshot
-	Base   Inputs
+	Dir  string
+	Snap func() registry.Snapshot
+	Base Inputs
 }
 
 // NewRenderer builds a Renderer over a kinds directory.
-func NewRenderer(dir, engine string, snap func() registry.Snapshot, base Inputs) *Renderer {
+func NewRenderer(dir string, snap func() registry.Snapshot, base Inputs) *Renderer {
 	if snap == nil {
 		snap = func() registry.Snapshot { return registry.Snapshot{} }
 	}
-	return &Renderer{Dir: dir, Engine: engine, Snap: snap, Base: base}
+	return &Renderer{Dir: dir, Snap: snap, Base: base}
 }
 
 // Render loads the kind fresh and renders it.
@@ -295,7 +287,7 @@ func (r *Renderer) Render(kind string, inputs Inputs, dynamicOnly bool) (string,
 	if dynamicOnly {
 		opts = append(opts, DynamicOnly())
 	}
-	return k.Render(r.Engine, r.Snap(), merged, opts...)
+	return k.Render(r.Snap(), merged, opts...)
 }
 
 // Validate loads every kind under dir (each must parse — the grammar is

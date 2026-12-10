@@ -288,7 +288,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	if !cfg.SystemPromptIsDefault() {
 		log.Printf("zbotd: config.yaml: system_prompt: is retired — the selection was translated into %s once; edit the kinds", sysprompt.KindsDir(paths.ConfigDir("prompts")))
 	}
-	renderer := sysprompt.NewRenderer(sysprompt.KindsDir(paths.ConfigDir("prompts")), engineName, reg.Snapshot, sysprompt.Inputs{})
+	renderer := sysprompt.NewRenderer(sysprompt.KindsDir(paths.ConfigDir("prompts")), reg.Snapshot, sysprompt.Inputs{})
 	renderResearch := func(inputs sysprompt.Inputs, dynamicOnly bool) (string, error) {
 		return renderer.Render(sysprompt.KindResearch, inputs, dynamicOnly)
 	}

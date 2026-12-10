@@ -215,12 +215,9 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 			abandon(err)
 			return SendOutcome{Err: err}
 		}
-		// Fill the kind's marker with the roster of exactly the tools
-		// offered (a prompt composed without the marker is left alone; a
-		// roster section with nothing offered goes whole).
-		prompt = domain.WithRoster(c, toolProv.Tools(), s.caps.For(domain.PlaneChat))
+		prompt = c
 		if strings.TrimSpace(prompt) == "" {
-			err := fmt.Errorf("chat: composed prompt: the kind rendered nothing but an empty roster (config/prompts/kinds/quick_chat.yaml)")
+			err := fmt.Errorf("chat: composed prompt: the kind rendered nothing (config/prompts/kinds/quick_chat.yaml)")
 			abandon(err)
 			return SendOutcome{Err: err}
 		}

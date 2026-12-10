@@ -139,9 +139,11 @@ func RecallBody(hits []string) string {
 	return b.String()
 }
 
-// KartaWardStep is WardStep for the one engine, whose ward tools are
-// `karta …` commands (20).
-func KartaWardStep(rec domain.WardRecommendation) string {
+// WardStep renders the ward_step body from the analysis's actionable ward
+// recommendation: the root enters the ward as its first structural step —
+// the analysis stays advisory, the MODEL runs the verb (`karta …`, the one
+// engine's ward tools, 20). Empty when nothing is recommended.
+func WardStep(rec domain.WardRecommendation) string {
 	switch rec.Action {
 	case domain.WardUseExisting:
 		return fmt.Sprintf("Ward step: run `karta ward use %s` to host this run in the recommended ward.", rec.WardName)
@@ -151,24 +153,6 @@ func KartaWardStep(rec domain.WardRecommendation) string {
 			arch = "generic"
 		}
 		return fmt.Sprintf("Ward step: run `karta ward create %s --json {\"archetype\":\"%s\"}` to host this run in a new ward.", rec.WardName, arch)
-	}
-	return ""
-}
-
-// WardStep renders the ward_step body from the analysis's actionable ward
-// recommendation: the root calls the ward tool as its first structural
-// step — the analysis stays advisory, the MODEL calls the tool. Empty
-// when nothing is recommended.
-func WardStep(rec domain.WardRecommendation) string {
-	switch rec.Action {
-	case domain.WardUseExisting:
-		return fmt.Sprintf("Ward step: call ward_use(name=%q) to host this run in the recommended ward.", rec.WardName)
-	case domain.WardCreateNew:
-		arch := rec.Archetype
-		if arch == "" {
-			arch = "generic"
-		}
-		return fmt.Sprintf("Ward step: call ward_create(name=%q, archetype=%q) to host this run in a new ward.", rec.WardName, arch)
 	}
 	return ""
 }

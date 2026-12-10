@@ -154,12 +154,12 @@ the model reads — into the plate's capability registry at its mount: the
 tools piece (builtins, the live MCP roster), the memory piece (memory,
 knowledge), and the product's ward host through the `CapabilityPublisher`
 relay. The planes derive from it: the engine's research inventory reads
-`ProviderFor(research)` and renders its prompt's roster from what it
-offered; the chat exchange reads the chat plane the same way (the ward
-tools bound to its sticky host, the guards applied as today). `boot.go`
-names no tool provider; the prompt seed file (`tools.md`) carries discipline
-only — the roster is rendered per exchange. No roster is rendered (30 — the engine's one tool is described in the
-prompt's own words); agent-named runs and delegation are follow-up work.
+`ProviderFor(research)`; the chat exchange reads the chat plane the same
+way (the ward tools bound to its sticky host, the guards applied as
+today). `boot.go` names no tool provider. No roster section is rendered
+(the model is told what it has by the tool definitions themselves; the
+roster went with the eino engine — 30/31); agent-named runs and
+delegation are follow-up work.
 
 ## One engine (30): einohand, wired in `engine_einohand.go`
 
@@ -190,7 +190,7 @@ engine's socket and exits with the reply's code (`--json -` and
 session host (20 — bound on enter, re-entered at the next run); a
 session leaving its ward drops it from its host; deleting a ward
 evicts every host sitting in it; the research kind's
-`einohand.ward_step` names `karta ward use`, `skills.injection` is
+`ward_step: $ward_step` names `karta ward use`, `skills.injection` is
 ignored (skills arrive as index rows, 34), a config that still names
 `engine:`/`engine_loop:` hears it once (retired, ignored), and an
 unresolvable input budget fails runs closed (a one-byte ceiling, said
@@ -211,7 +211,7 @@ loopback model sees exactly one tool definition). Never a runtime switch.
 `einohand.NewCommandTool` over that set, so Quick Chat reaches the same
 guarded capabilities as `karta …` verbs through one `bash` tool. The
 guards apply as inner tools; the prompt carries no `<roster>` section
-(the `roster` input is gone with eino).
+(the roster input and its marker went with eino).
 
 ## Prompt kinds (27)
 

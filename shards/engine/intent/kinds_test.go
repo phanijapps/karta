@@ -74,7 +74,7 @@ func TestAllDynamicResearchKindServesAgentRuns(t *testing.T) {
 	}
 	fc := &fakeCompleter{responses: []string{wrapperContract}}
 	w := newWrapper(fc, wrapSnap(), nil)
-	r := sysprompt.NewRenderer(dir, "eino", snapFn(wrapSnap()), nil)
+	r := sysprompt.NewRenderer(dir, snapFn(wrapSnap()), nil)
 	w.Cfg.RenderResearch = func(inputs sysprompt.Inputs, dynamicOnly bool) (string, error) {
 		return r.Render("research", inputs, dynamicOnly)
 	}
@@ -169,7 +169,7 @@ func TestAnalystKindPlanProtocol(t *testing.T) {
 		snap := func() registry.Snapshot {
 			return registry.Snapshot{Prompts: map[string]registry.Prompt{"role": {Name: "role", Raw: "You are the analyst."}}}
 		}
-		r := sysprompt.NewRenderer(dir, "eino", snap, nil)
+		r := sysprompt.NewRenderer(dir, snap, nil)
 		got := systemOf(t, &Analyzer{Snapshot: snap, RenderPrompt: func(inputs sysprompt.Inputs) (string, error) { return r.Render("intent_analysis", inputs, false) }})
 		if !strings.HasPrefix(got, "<plan_protocol>\nYou are the analyst.\n</plan_protocol>\n\n<rubric>") {
 			t.Fatalf("system =\n%s", got)

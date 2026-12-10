@@ -19,11 +19,11 @@ import (
 	"zbot/zh/eventbus"
 )
 
-// Advertised equals offered, on the chat plane, end to end: the lean
-// exchange's prompt roster section names exactly the tools its request
-// offers — the invariant 14's "unknown tool memory_remember" violated when
-// the prompt was a seed file and the roster was hand-wired.
-func TestAdvertisedEqualsOffered(t *testing.T) {
+// The chat plane offers the guarded tools, end to end: the lean exchange's
+// request carries exactly the capability plane's chat tools as definitions
+// (the model is told what it has by the definitions themselves; the
+// prompt roster section went with the eino engine, 31).
+func TestChatPlaneOffersTheGuardedTools(t *testing.T) {
 	ctx := t.Context()
 	home := t.TempDir()
 	svc, fc, _ := chatForTest(t, ctx, home, filepath.Join(home, "config", "mcps"), nil)
@@ -34,30 +34,20 @@ func TestAdvertisedEqualsOffered(t *testing.T) {
 	msgs, defs := fc.last(), fc.defs()
 	system := ""
 	for _, m := range msgs {
-		if m.Role == "system" && strings.Contains(m.Content, "## Tools offered in this exchange") {
+		if m.Role == "system" {
 			system = m.Content
 		}
 	}
-	if system == "" {
-		t.Fatal("no roster section in the system message")
-	}
-	if strings.Contains(system, domain.ToolRosterMarker) {
-		t.Fatal("the marker reached the model")
+	if !strings.Contains(system, "You are Karta.") || strings.Contains(system, "tool-roster") {
+		t.Fatalf("the system message = %q", system)
 	}
 	offered := make([]string, 0, len(defs))
 	for _, d := range defs {
 		offered = append(offered, d.Function.Name)
 	}
 	sort.Strings(offered)
-	advertised := domain.RosterNames(system)
-	if strings.Join(advertised, ",") != strings.Join(offered, ",") {
-		t.Fatalf("advertised %v\n   offered %v", advertised, offered)
-	}
 	if !contains(offered, "memory_remember") {
 		t.Fatalf("the chat exchange does not offer memory_remember: %v", offered)
-	}
-	if !strings.Contains(system, "store a durable fact") {
-		t.Errorf("the memory capability's own text is not in the roster:\n%s", system)
 	}
 }
 
@@ -108,7 +98,7 @@ func contains(xs []string, x string) bool {
 }
 
 // chatForTest wires the lean exchange the way the product does (boot.go):
-// a store, a provider store, a fake completer, the persona with the roster
+// a store, a provider store, a fake completer, the persona
 // marker, the registry, and the chat plane's tools from it.
 func chatForTest(t *testing.T, ctx context.Context, home, mcps string, adopt func(*engineKit), wards ...domain.WardProvider) (*chat.Service, *capturingCompleter, *alaya.System) {
 	t.Helper()
@@ -147,7 +137,7 @@ func chatForTest(t *testing.T, ctx context.Context, home, mcps string, adopt fun
 	fc := &capturingCompleter{}
 	svc := chat.NewStoreBacked(db, ps, fc, listProv{}, bus, nil) // an empty base provider, as the product's emptyProvider{}
 	svc.SetPromptComposer(func(context.Context, string) (string, error) {
-		return "## Role\n\nYou are Karta.\n\n" + domain.ToolRosterMarker + "\n\n## Custom\n\nx", nil
+		return "## Role\n\nYou are Karta.\n\n## Custom\n\nx", nil
 	})
 	svc.SetCapabilities(mounted.caps)
 	wireChatToolPlane(svc, wardProvider, mounted.caps, db, bus, kit, providers.NewCatalog())

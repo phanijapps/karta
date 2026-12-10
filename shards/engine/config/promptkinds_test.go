@@ -3,6 +3,7 @@ package config
 import (
 	"context"
 	"os"
+	"time"
 
 	"path/filepath"
 	"strings"
@@ -16,6 +17,19 @@ import (
 // TestPromptKindsSeed (27): a fresh home seeds the three kinds and the
 // plan protocol, write-once — a later edit or deletion sticks; the seeded
 // kinds load and validate.
+// linesOf is a kind's section lines, comments and blanks aside.
+func linesOf(raw string) []string {
+	var out []string
+	for _, l := range strings.Split(raw, "\n") {
+		if t := strings.TrimSpace(l); t != "" && !strings.HasPrefix(t, "#") {
+			out = append(out, t+"\n")
+		}
+	}
+	return out
+}
+
+func kindsDir(paths Paths) string { return sysprompt.KindsDir(paths.ConfigDir("prompts")) }
+
 func TestPromptKindsSeed(t *testing.T) {
 	home := t.TempDir()
 	paths := NewPaths(home)
@@ -37,45 +51,27 @@ func TestPromptKindsSeed(t *testing.T) {
 	}
 	research, _ := os.ReadFile(filepath.Join(kinds, "research.yaml"))
 	osName, _ := osSectionFor("auto", "linux")
-	for _, want := range []string{"- role!: role.md\n", "- soul: soul.md\n", "- os: " + osName + ".md\n", "- method: method.md\n", "- einohand.protocol: " + HandResearchPromptName + "\n", "- einohand.budget: $budget\n", "- context: $recall\n", "- task_analysis: $task_analysis\n", "- eino.ward_step: $ward_step\n", "- einohand.ward_step: $karta_ward_step\n", "- skills: $skills\n", "- eino.tools: tools.md\n", "- eino.roster: $roster\n"} {
-		if !strings.Contains(string(research), want) {
-			t.Fatalf("research.yaml lacks %q:\n%s", want, research)
+	// 31: one engine — no eino lines, no engine prefixes; the engine's
+	// protocol and the told budget after the method
+	wantOrder := []string{"- role!: role.md\n", "- soul: soul.md\n", "- os: " + osName + ".md\n", "- method: method.md\n",
+		"- protocol: " + HandResearchPromptName + "\n", "- budget: $budget\n", "- context: $recall\n", "- task_analysis: $task_analysis\n",
+		"- ward_step: $ward_step\n", "- skills: $skills\n"}
+	if got := linesOf(string(research)); strings.Join(got, "|") != strings.Join(wantOrder, "|") {
+		t.Fatalf("research.yaml = %q", got)
+	}
+	for _, no := range []string{"eino.", "einohand.", "tools.md"} {
+		if strings.Contains(string(research), no) {
+			t.Fatalf("research.yaml carries %q:\n%s", no, research)
 		}
 	}
-	if strings.Index(string(research), "- einohand.protocol: ") > strings.Index(string(research), "- context: $recall") {
-		t.Fatalf("the static sections come before the dynamic ones:\n%s", research)
-	}
-	// the shipped order, pinned whole
-	order := []string{"- role!: role.md\n", "- soul: soul.md\n", "- os: " + osName + ".md\n", "- eino.tools: tools.md\n", "- eino.protocol: research-protocol.md\n", "- method: method.md\n", "- einohand.protocol: " + HandResearchPromptName + "\n", "- einohand.budget: $budget\n", "- context: $recall\n", "- task_analysis: $task_analysis\n", "- eino.ward_step: $ward_step\n", "- einohand.ward_step: $karta_ward_step\n", "- skills: $skills\n", "- eino.roster: $roster\n"}
-	last := -1
-	for _, line := range order {
-		i := strings.Index(string(research), line)
-		if i < 0 || i < last {
-			t.Fatalf("%q missing or out of order in:\n%s", line, research)
-		}
-		last = i
-	}
-	qOrder := []string{"- role!: role.md\n", "- soul: soul.md\n", "- os: " + osName + ".md\n", "- method: method.md\n", "- context: $recall\n", "- eino.roster: $roster\n"}
 	quickBytes, _ := os.ReadFile(filepath.Join(kinds, "quick_chat.yaml"))
-	last = -1
-	for _, line := range qOrder {
-		i := strings.Index(string(quickBytes), line)
-		if i < 0 || i < last {
-			t.Fatalf("quick_chat: %q missing or out of order in:\n%s", line, quickBytes)
-		}
-		last = i
+	qWant := []string{"- role!: role.md\n", "- soul: soul.md\n", "- os: " + osName + ".md\n", "- method: method.md\n", "- context: $recall\n"}
+	if got := linesOf(string(quickBytes)); strings.Join(got, "|") != strings.Join(qWant, "|") {
+		t.Fatalf("quick_chat.yaml = %q", got)
 	}
-	quick, _ := os.ReadFile(filepath.Join(kinds, "quick_chat.yaml"))
-	// Quick Chat advertises the chat plane's tools on eino (15): the
-	// roster input is the marker the exchange fills; the one engine skips it
-	for _, want := range []string{"- context: $recall\n", "- eino.roster: $roster\n"} {
-		if !strings.Contains(string(quick), want) {
-			t.Fatalf("quick_chat.yaml lacks %q:\n%s", want, quick)
-		}
-	}
-	for _, no := range []string{"protocol", "task_analysis", "eino.tools"} {
-		if strings.Contains(string(quick), no) {
-			t.Fatalf("quick_chat.yaml carries %q:\n%s", no, quick)
+	for _, no := range []string{"protocol", "task_analysis", "roster", "budget"} {
+		if strings.Contains(string(quickBytes), no) {
+			t.Fatalf("quick_chat.yaml carries %q:\n%s", no, quickBytes)
 		}
 	}
 	// write-once: with the marker present, an edit survives and a deletion
@@ -164,18 +160,18 @@ func TestRetiredSystemPromptKeyTranslated(t *testing.T) {
 		t.Fatal(err)
 	}
 	research, _ := os.ReadFile(filepath.Join(kinds, "research.yaml"))
-	for _, want := range []string{"- role!: my-role.md\n", "- method: method.md\n", "- alpha: alpha.md\n", "- beta: beta.md\n", "- eino.roster: $roster\n"} {
+	for _, want := range []string{"- role!: my-role.md\n", "- method: method.md\n", "- protocol: " + HandResearchPromptName + "\n", "- alpha: alpha.md\n", "- beta: beta.md\n"} {
 		if !strings.Contains(string(research), want) {
 			t.Fatalf("translated research.yaml lacks %q:\n%s", want, research)
 		}
 	}
-	for _, no := range []string{"- soul:", "- os:", "eino.tools", "research-protocol"} {
+	for _, no := range []string{"- soul:", "- os:", "eino.", "einohand.", "research-protocol"} {
 		if strings.Contains(string(research), no) {
 			t.Fatalf("translated research.yaml must not carry %q:\n%s", no, research)
 		}
 	}
 	quick, _ := os.ReadFile(filepath.Join(kinds, "quick_chat.yaml"))
-	if strings.Contains(string(quick), "alpha") || !strings.Contains(string(quick), "- role!: my-role.md") || !strings.Contains(string(quick), "- context: $recall") {
+	if strings.Contains(string(quick), "alpha") || strings.Contains(string(quick), "roster") || !strings.Contains(string(quick), "- role!: my-role.md") || !strings.Contains(string(quick), "- context: $recall") {
 		t.Fatalf("translated quick_chat.yaml:\n%s", quick)
 	}
 	cfg, err := Load(paths)
@@ -184,53 +180,6 @@ func TestRetiredSystemPromptKeyTranslated(t *testing.T) {
 	}
 	if cfg.SystemPromptIsDefault() {
 		t.Fatal("a non-default retired selection must be reported as such")
-	}
-}
-
-// TestWardStepLineMigrates (20): a home seeded before 20 carries the
-// unprefixed ward_step line; bootstrap rewrites exactly that line to the
-// two engine-prefixed ones — once, and never an owner's own line.
-func TestWardStepLineMigrates(t *testing.T) {
-	paths := NewPaths(t.TempDir())
-	if err := os.MkdirAll(paths.ConfigDir(""), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := Bootstrap(context.Background(), paths); err != nil {
-		t.Fatal(err)
-	}
-	rp := filepath.Join(sysprompt.KindsDir(paths.ConfigDir("prompts")), sysprompt.KindResearch+".yaml")
-	seeded, _ := os.ReadFile(rp)
-	if !strings.Contains(string(seeded), "- einohand.ward_step: $karta_ward_step") {
-		t.Fatalf("a fresh home seeds the engine-prefixed lines:\n%s", seeded)
-	}
-	// a pre-20 home: the unprefixed line, as 27 shipped it
-	old := strings.Replace(string(seeded), "- eino.ward_step: $ward_step\n- einohand.ward_step: $karta_ward_step\n", "- ward_step: $ward_step\n", 1)
-	if old == string(seeded) {
-		t.Fatal("could not reconstruct the pre-20 line")
-	}
-	if err := os.WriteFile(rp, []byte(old), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := Bootstrap(context.Background(), paths); err != nil {
-		t.Fatal(err)
-	}
-	got, _ := os.ReadFile(rp)
-	if string(got) != string(seeded) {
-		t.Fatalf("the unprefixed line was not carried:\n%s", got)
-	}
-	if info, _ := os.Stat(rp); info.Mode().Perm() != 0o600 {
-		t.Fatalf("the rewrite changed the mode to %v", info.Mode().Perm())
-	}
-	// an owner's own ward_step line is never touched
-	mine := strings.Replace(old, "- ward_step: $ward_step", "- ward_step: $my_step", 1)
-	if err := os.WriteFile(rp, []byte(mine), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := Bootstrap(context.Background(), paths); err != nil {
-		t.Fatal(err)
-	}
-	if again, _ := os.ReadFile(rp); string(again) != mine {
-		t.Fatalf("an owner's line was rewritten:\n%s", again)
 	}
 }
 
@@ -278,74 +227,100 @@ func TestRetiredSelectionIsTranslatedValidated(t *testing.T) {
 	}
 }
 
-// TestResearchKindSeedsTheHandProtocol (28): the seeded research kind gives
-// the one engine its own protocol and the budget input, eino its protocol;
-// the guidance file seeds write-once.
-func TestResearchKindSeedsTheHandProtocol(t *testing.T) {
-	home := t.TempDir()
-	paths := NewPaths(home)
-	if err := Bootstrap(context.Background(), paths); err != nil {
-		t.Fatal(err)
-	}
-	research, _ := os.ReadFile(filepath.Join(sysprompt.KindsDir(paths.ConfigDir("prompts")), sysprompt.KindResearch+".yaml"))
-	for _, want := range []string{"- einohand.protocol: " + HandResearchPromptName + "\n", "- einohand.budget: $budget\n", "- eino.protocol: research-protocol.md\n"} {
-		if !strings.Contains(string(research), want) {
-			t.Fatalf("research.yaml lacks %q:\n%s", want, research)
-		}
-	}
-	if strings.Contains(string(research), "\n- protocol: ") {
-		t.Fatalf("the eino-worded protocol still rides every kind:\n%s", research)
-	}
-	body, err := os.ReadFile(filepath.Join(paths.ConfigDir("prompts"), HandResearchPromptName))
-	if err != nil || !strings.Contains(string(body), "`karta ward create NAME") || !strings.Contains(string(body), "Do the work by script") {
-		t.Fatalf("hand-research.md = %v %q", err, body)
-	}
-}
-
-// TestResearchKindMigrates (28): a home seeded before 28 carries eino's
-// protocol in its kind; bootstrap rewrites exactly the shipped lines
-// to the new shipped lines — and never an owner's edit.
-func TestResearchKindMigrates(t *testing.T) {
+// TestKindsMigrateToOneEngine (31): a home's kinds in the two-engine
+// grammar — 28's shape, 27's, the pre-20 one, or an owner's selection with
+// engine-prefixed lines — are carried line by line to the one engine's:
+// eino's lines go, the einohand-prefixed ones lose their prefix, eino's
+// shipped protocol yields to the engine's own with the budget beside it;
+// an owner's other lines stay; a current file is never rewritten.
+func TestKindsMigrateToOneEngine(t *testing.T) {
+	ctx := context.Background()
 	paths := NewPaths(t.TempDir())
 	if err := os.MkdirAll(paths.ConfigDir(""), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := Bootstrap(context.Background(), paths); err != nil {
+	if err := Bootstrap(ctx, paths); err != nil {
 		t.Fatal(err)
 	}
-	rp := filepath.Join(sysprompt.KindsDir(paths.ConfigDir("prompts")), sysprompt.KindResearch+".yaml")
-	seeded, _ := os.ReadFile(rp)
-	// a pre-28 home: the lines 27 and 20 shipped
-	old := strings.Replace(string(seeded), "- eino.protocol: research-protocol.md\n", "- protocol: research-protocol.md\n", 1)
-	old = strings.Replace(old, "- einohand.protocol: "+HandResearchPromptName+"\n- einohand.budget: $budget\n", "", 1)
-	if old == string(seeded) || !strings.Contains(old, "- einohand.ward_step: $karta_ward_step") {
-		t.Fatalf("could not reconstruct the pre-28 kind:\n%s", old)
+	current, _ := os.ReadFile(filepath.Join(kindsDir(paths), "research.yaml"))
+	currentQuick, _ := os.ReadFile(filepath.Join(kindsDir(paths), "quick_chat.yaml"))
+	head := strings.Join(strings.Split(string(current), "\n")[:5], "\n") + "\n" // the shipped comments
+	osName, _ := osSectionFor("auto", "linux")
+	cases := map[string]struct{ quick, research, wantResearch, wantQuick string }{
+		"28's shape": {
+			quick:        head + "- role!: role.md\n- soul: soul.md\n- os: " + osName + ".md\n- method: method.md\n- context: $recall\n- eino.roster: $roster\n",
+			research:     head + "- role!: role.md\n- soul: soul.md\n- os: " + osName + ".md\n- eino.tools: tools.md\n- eino.protocol: research-protocol.md\n- method: method.md\n- einohand.protocol: " + HandResearchPromptName + "\n- einohand.budget: $budget\n- context: $recall\n- task_analysis: $task_analysis\n- eino.ward_step: $ward_step\n- einohand.ward_step: $karta_ward_step\n- skills: $skills\n- eino.roster: $roster\n",
+			wantResearch: strings.Join(linesOf(string(current)), ""), wantQuick: strings.Join(linesOf(string(currentQuick)), ""),
+		},
+		"27's shape": {
+			quick:        head + "- role!: role.md\n- method: method.md\n- context: $recall\n- eino.roster: $roster\n",
+			research:     head + "- role!: role.md\n- method: method.md\n- protocol: research-protocol.md\n- context: $recall\n- task_analysis: $task_analysis\n- eino.ward_step: $ward_step\n- einohand.ward_step: $karta_ward_step\n- skills: $skills\n- eino.roster: $roster\n",
+			wantResearch: "- role!: role.md\n- method: method.md\n- protocol: " + HandResearchPromptName + "\n- budget: $budget\n- context: $recall\n- task_analysis: $task_analysis\n- ward_step: $ward_step\n- skills: $skills\n",
+			wantQuick:    "- role!: role.md\n- method: method.md\n- context: $recall\n",
+		},
+		"the pre-20 shape": {
+			quick:        head + "- role!: role.md\n- method: method.md\n- context: $recall\n- eino.roster: $roster\n",
+			research:     head + "- role!: role.md\n- method: method.md\n- protocol: research-protocol.md\n- context: $recall\n- task_analysis: $task_analysis\n- ward_step: $ward_step\n- skills: $skills\n- eino.roster: $roster\n",
+			wantResearch: "- role!: role.md\n- method: method.md\n- protocol: " + HandResearchPromptName + "\n- budget: $budget\n- context: $recall\n- task_analysis: $task_analysis\n- ward_step: $ward_step\n- skills: $skills\n",
+			wantQuick:    "- role!: role.md\n- method: method.md\n- context: $recall\n",
+		},
+		"an owner's selection": {
+			quick:        head + "- role!: my-role.md\n- method: method.md\n- eino.roster: $roster\n",
+			research:     head + "- role!: my-role.md\n- eino.tools: my-tools.md\n- eino.protocol: my-protocol.md\n- method: method.md\n- einohand.budget: $budget\n- alpha: alpha.md\n- einohand.ward_step: $karta_ward_step\n",
+			wantResearch: "- role!: my-role.md\n- protocol: my-protocol.md\n- method: method.md\n- budget: $budget\n- alpha: alpha.md\n- ward_step: $ward_step\n",
+			wantQuick:    "- role!: my-role.md\n- method: method.md\n",
+		},
 	}
-	if err := os.WriteFile(rp, []byte(old), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := Bootstrap(context.Background(), paths); err != nil {
-		t.Fatal(err)
-	}
-	if got, _ := os.ReadFile(rp); string(got) != string(seeded) {
-		t.Fatalf("the pre-28 lines were not carried:\n%s", got)
-	}
-	// an owner's own line is never touched
-	mine := strings.Replace(old, "- soul: soul.md", "- soul: my-soul.md", 1)
-	if err := os.WriteFile(rp, []byte(mine), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := Bootstrap(context.Background(), paths); err != nil {
-		t.Fatal(err)
-	}
-	if again, _ := os.ReadFile(rp); string(again) != mine {
-		t.Fatalf("an owner's kind was rewritten:\n%s", again)
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			home := NewPaths(t.TempDir())
+			if err := os.MkdirAll(kindsDir(home), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			rp := filepath.Join(kindsDir(home), "research.yaml")
+			qp := filepath.Join(kindsDir(home), "quick_chat.yaml")
+			if err := os.WriteFile(rp, []byte(c.research), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(qp, []byte(c.quick), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := Bootstrap(ctx, home); err != nil {
+				t.Fatalf("boot: %v", err)
+			}
+			got, _ := os.ReadFile(rp)
+			if gotLines := linesOf(string(got)); strings.Join(gotLines, "") != c.wantResearch {
+				t.Fatalf("research.yaml = %q, want %q", gotLines, c.wantResearch)
+			}
+			if !strings.HasPrefix(string(got), strings.TrimSpace(head)+"\n") {
+				t.Fatalf("the shipped comments did not stay:\n%s", got)
+			}
+			if info, err := os.Stat(rp); err != nil || info.Mode().Perm() != 0o600 {
+				t.Fatalf("the carried kind lost its mode: %v %v", info, err)
+			}
+			gotQuick, _ := os.ReadFile(qp)
+			if gotLines := linesOf(string(gotQuick)); strings.Join(gotLines, "") != c.wantQuick {
+				t.Fatalf("quick_chat.yaml = %q, want %q", gotLines, c.wantQuick)
+			}
+			if _, err := sysprompt.ParseKind(sysprompt.KindResearch, got); err != nil {
+				t.Fatalf("the carried kind must parse: %v", err)
+			}
+			// idempotent: the next boot rewrites nothing
+			past := time.Now().Add(-2 * time.Hour)
+			_ = os.Chtimes(rp, past, past)
+			if err := Bootstrap(ctx, home); err != nil {
+				t.Fatal(err)
+			}
+			if after, err := os.Stat(rp); err != nil || !after.ModTime().Equal(past) {
+				t.Fatalf("a current kind was rewritten on the next boot: %v", err)
+			}
+		})
 	}
 }
 
-// TestHandResearchSeedsOnAMarkedHome: a home the 27 build marked never
-// enters the seeding loop, so the one engine's guidance seeds under its
-// own marker — and the migrated kind renders it (reviewer P1-1).
+// TestHandResearchSeedsOnAMarkedHome (28, kept through 31): a home the 27
+// build marked never re-enters the seeding loop, so the engine's guidance
+// seeds under its own marker.
 func TestHandResearchSeedsOnAMarkedHome(t *testing.T) {
 	paths := NewPaths(t.TempDir())
 	if err := os.MkdirAll(paths.ConfigDir(""), 0o755); err != nil {
@@ -354,41 +329,19 @@ func TestHandResearchSeedsOnAMarkedHome(t *testing.T) {
 	if err := Bootstrap(context.Background(), paths); err != nil {
 		t.Fatal(err)
 	}
-	prompts := paths.ConfigDir("prompts")
-	body := filepath.Join(prompts, HandResearchPromptName)
-	rp := filepath.Join(sysprompt.KindsDir(prompts), sysprompt.KindResearch+".yaml")
-	seeded, _ := os.ReadFile(rp)
-	// a 27 home: marked, the file absent, the kind pre-28, mode 0644
-	old := strings.Replace(string(seeded), "- eino.protocol: research-protocol.md\n", "- protocol: research-protocol.md\n", 1)
-	old = strings.Replace(old, "- einohand.protocol: "+HandResearchPromptName+"\n- einohand.budget: $budget\n", "", 1)
+	body := filepath.Join(paths.ConfigDir("prompts"), HandResearchPromptName)
 	if err := os.Remove(body); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Remove(filepath.Join(paths.Home, handResearchSeedMarker)); err != nil { // 28 never ran here
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(rp, []byte(old), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chmod(rp, 0o644); err != nil { // WriteFile keeps an existing file's mode
+	if err := os.Remove(filepath.Join(paths.Home, handResearchSeedMarker)); err != nil {
 		t.Fatal(err)
 	}
 	if err := Bootstrap(context.Background(), paths); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := os.ReadFile(body); string(got) != handResearchBody {
-		t.Fatalf("a marked home did not seed the hand protocol (%d bytes)", len(got))
+		t.Fatalf("a marked home did not seed the engine's protocol (%d bytes)", len(got))
 	}
-	info, err := os.Stat(rp)
-	if err != nil || info.Mode().Perm() != 0o644 {
-		t.Fatalf("the carried kind lost its mode: %v %v", info, err)
-	}
-	// the migrated kind names the seeded file (the rendered prompt is
-	// proven end to end by the conformance scenario on the one engine)
-	if raw, _ := os.ReadFile(filepath.Join(sysprompt.KindsDir(prompts), sysprompt.KindResearch+".yaml")); !strings.Contains(string(raw), "- einohand.protocol: "+HandResearchPromptName+"\n") {
-		t.Fatalf("the carried kind does not name the hand protocol:\n%s", raw)
-	}
-	// the body is the owner's once written: never rewritten
 	mine := handResearchBody + "\n(my line)\n"
 	if err := os.WriteFile(body, []byte(mine), 0o600); err != nil {
 		t.Fatal(err)
@@ -397,42 +350,6 @@ func TestHandResearchSeedsOnAMarkedHome(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got, _ := os.ReadFile(body); string(got) != mine {
-		t.Fatal("the owner's hand protocol was rewritten")
-	}
-}
-
-// TestResearchKindMigratesWithoutOSLine: a home that shipped `os: none`
-// carries too, and a kind without comments gets no leading blank line.
-func TestResearchKindMigratesWithoutOSLine(t *testing.T) {
-	paths := NewPaths(t.TempDir())
-	if err := os.MkdirAll(paths.ConfigDir(""), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := Bootstrap(context.Background(), paths); err != nil {
-		t.Fatal(err)
-	}
-	prompts := paths.ConfigDir("prompts")
-	rp := filepath.Join(sysprompt.KindsDir(prompts), sysprompt.KindResearch+".yaml")
-	seeded, _ := os.ReadFile(rp)
-	// the pre-28 kind with no os line and no comments
-	var old []string
-	for _, l := range strings.Split(string(seeded), "\n") {
-		if l == "" || strings.HasPrefix(l, "#") || strings.HasPrefix(l, "- os:") || l == "- einohand.protocol: "+HandResearchPromptName || l == "- einohand.budget: $budget" {
-			continue
-		}
-		old = append(old, strings.Replace(l, "- eino.protocol:", "- protocol:", 1))
-	}
-	if err := os.WriteFile(rp, []byte(strings.Join(old, "\n")+"\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := Bootstrap(context.Background(), paths); err != nil {
-		t.Fatal(err)
-	}
-	got, _ := os.ReadFile(rp)
-	if strings.HasPrefix(string(got), "\n") {
-		t.Fatalf("a kind without comments gained a leading blank line:\n%q", got)
-	}
-	if !strings.Contains(string(got), "- einohand.budget: $budget") || !strings.Contains(string(got), "- eino.protocol: research-protocol.md") {
-		t.Fatalf("a kind without an os line was not carried:\n%s", got)
+		t.Fatal("the owner's protocol file was rewritten")
 	}
 }

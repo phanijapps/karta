@@ -1,7 +1,6 @@
 package domain
 
 import (
-	"sort"
 	"strings"
 	"sync"
 )
@@ -198,15 +197,6 @@ func DedupeTools(tools []Tool) []Tool {
 	return out
 }
 
-// ToolRosterMarker is the body of a prompt kind's `eino.roster` section
-// (the retired eino engine, 27); a plane replaces it with the roster it offers.
-// It was the line the composer wrote in the Tools
-// position when asked to; a plane replaces it with RenderRoster's text
-// once it knows what it offers. A composed prompt that still carries the
-// marker at model time is a bug the tests catch — never sent as-is: a
-// plane that cannot render strips it.
-const ToolRosterMarker = "<!-- tool-roster -->"
-
 // RenderRoster writes the prompt's roster section for exactly the tools a
 // plane offers: each capability's title, its guidance, and one line per
 // offered tool it describes; tools no capability describes (a plane's own
@@ -299,59 +289,6 @@ func RenderRoster(offered []Tool, caps []Capability) string {
 
 // rosterHeading opens the section RenderRoster writes.
 const rosterHeading = "## Tools offered in this exchange"
-
-// RosterNames lists the tool names a rendered roster section mentions, for
-// the tests that hold "advertised equals offered" to its word. Only the
-// roster section is read — a capability's prose elsewhere in the prompt
-// cannot inflate the advertised set — and only the lines the roster writes
-// (a "- `name`:" line at column 0).
-func RosterNames(prompt string) []string {
-	section, ok := strings.CutPrefix(prompt, rosterHeading)
-	if !ok {
-		if i := strings.Index(prompt, "\n"+rosterHeading); i >= 0 {
-			section = prompt[i+1:]
-		} else {
-			return nil
-		}
-	}
-	// the section ends at the next heading or at its closing tag (a kind
-	// renders the roster inside <roster>…</roster>, 27)
-	if end := strings.Index(section[len(rosterHeading):], "\n## "); end >= 0 {
-		section = section[:len(rosterHeading)+end]
-	}
-	if end := strings.Index(section[len(rosterHeading):], "\n</roster>"); end >= 0 {
-		section = section[:len(rosterHeading)+end]
-	}
-	var out []string
-	for _, line := range strings.Split(section, "\n") {
-		if !strings.HasPrefix(line, "- `") {
-			continue
-		}
-		rest := strings.TrimPrefix(line, "- `")
-		if e := strings.IndexByte(rest, '`'); e > 0 {
-			out = append(out, rest[:e])
-		}
-	}
-	sort.Strings(out)
-	return out
-}
-
-// WithRoster replaces the composer's marker with the rendered roster — or
-// strips it when there is nothing to render, so no prompt reaches a model
-// with the marker in it.
-func WithRoster(prompt string, offered []Tool, caps []Capability) string {
-	roster := RenderRoster(offered, caps)
-	if roster == "" {
-		// nothing offered: the whole section goes (a kind renders the marker
-		// inside <roster>…</roster>, 27), then any bare marker
-		section := "<roster>\n" + ToolRosterMarker + "\n</roster>"
-		prompt = strings.Replace(prompt, "\n\n"+section, "", 1) // the section and its separator
-		prompt = strings.Replace(prompt, section+"\n\n", "", 1)
-		prompt = strings.ReplaceAll(prompt, section, "")
-		return strings.ReplaceAll(prompt, ToolRosterMarker, "")
-	}
-	return strings.Replace(prompt, ToolRosterMarker, roster, 1)
-}
 
 // indentLines prefixes every non-empty line with four spaces.
 func indentLines(s string) string {

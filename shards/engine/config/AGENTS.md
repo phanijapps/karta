@@ -69,13 +69,17 @@ in the dependency graph (nothing here imports registry/eventbus/engine).
   `config/prompts/intent-plan.md` write-once under `.prompt-kinds-seeded`,
   translating a non-default retired `system_prompt:` selection into the
   two kinds first (`SystemPromptIsDefault` tells boot to say so). The
-  key itself is no longer read for composition. 28: the seeded research
-  kind gives the one engine its own protocol (`einohand.protocol:
-  hand-research.md` — wards are optional, the verbs, the four-entry
-  layout, work by script) and the `budget` input, eino its protocol
-  (`eino.protocol`); `hand-research.md` seeds beside the kinds, and
-  `migrateResearchKind` carries a home's kind forward only while its
-  lines are still the shipped ones (an owner's edit is never touched).
+  key itself is no longer read for composition. 28/31: the seeded research
+  kind carries the engine's protocol (`protocol: hand-research.md` —
+  wards are optional, the verbs, the four-entry layout, work by script)
+  and the `budget` input, no engine prefixes; `hand-research.md` seeds
+  beside the kinds under its own marker; and `migrateOneEngine` carries
+  a home's kinds from the two-engine grammar line by line (eino's lines
+  go, the `einohand.` ones lose their prefix, eino's shipped protocol
+  yields to the engine's own with the budget beside it; an owner's other
+  lines stay; a current file is never rewritten; a rewritten one keeps
+  its mode). `tools.md` and `research-protocol.md` are still seeded
+  (owner files, write-once) and listed by no kind.
 - The intent analyst (intent-analyst-agent S1) seeds from
   `seedassets/system-agents/` into `~/.zbot/agents/intent-analyst.md`
   under its OWN marker (`.intent-analyst-seeded`, `seedIntentAnalyst`

@@ -1,7 +1,6 @@
 package sysprompt
 
 import (
-	"context"
 	"strings"
 	"testing"
 
@@ -62,65 +61,13 @@ func TestSkillsAndContextBodies(t *testing.T) {
 }
 
 func TestWardStep(t *testing.T) {
-	if got := WardStep(domain.WardRecommendation{Action: domain.WardUseExisting, WardName: "stock-analysis"}); got != `Ward step: call ward_use(name="stock-analysis") to host this run in the recommended ward.` {
+	if got := WardStep(domain.WardRecommendation{Action: domain.WardUseExisting, WardName: "stock-analysis"}); got != "Ward step: run `karta ward use stock-analysis` to host this run in the recommended ward." {
 		t.Fatalf("use_existing = %q", got)
 	}
-	if got := WardStep(domain.WardRecommendation{Action: domain.WardCreateNew, WardName: "fintech"}); !strings.Contains(got, `ward_create(name="fintech", archetype="generic")`) {
+	if got := WardStep(domain.WardRecommendation{Action: domain.WardCreateNew, WardName: "fintech", Archetype: "research"}); !strings.Contains(got, "`karta ward create fintech --json {\"archetype\":\"research\"}`") {
 		t.Fatalf("create_new = %q", got)
 	}
-	if WardStep(domain.WardRecommendation{}) != "" {
-		t.Fatal("no recommendation, no step")
+	if got := WardStep(domain.WardRecommendation{}); got != "" {
+		t.Fatalf("nothing recommended = %q", got)
 	}
-}
-
-// TestRosterSectionFills (27): the eino.roster section is the marker the
-// engine fills; on the one engine the section is not there at all.
-func TestRosterSectionFills(t *testing.T) {
-	dir := writeKinds(t, map[string]string{"research.yaml": "- role!: role.md\n- eino.roster: $roster\n"})
-	snap := snapWith(map[string]string{"role": "You are Karta."})
-	k, _ := LoadKind(dir, "research")
-	marker := func() (string, error) { return domain.ToolRosterMarker, nil }
-	got, err := k.Render("eino", snap, Inputs{"roster": marker})
-	if err != nil || got != "<role>\nYou are Karta.\n</role>\n\n<roster>\n"+domain.ToolRosterMarker+"\n</roster>" {
-		t.Fatalf("eino render = %q, %v", got, err)
-	}
-	tools := []domain.Tool{fakeNamedTool("memory_recall")}
-	filled := domain.WithRoster(got, tools, nil)
-	if strings.Contains(filled, domain.ToolRosterMarker) || !strings.Contains(filled, "memory_recall") {
-		t.Fatalf("filled = %q", filled)
-	}
-	names := domain.RosterNames(filled)
-	if len(names) != 1 || names[0] != "memory_recall" {
-		t.Fatalf("RosterNames = %v (the roster section ends at </roster>)", names)
-	}
-	hand, err := k.Render("einohand", snap, nil)
-	if err != nil || hand != "<role>\nYou are Karta.\n</role>" {
-		t.Fatalf("hand render = %q, %v", hand, err)
-	}
-	// Quick Chat on eino: the seeded kind lists eino.roster; the base input
-	// (the marker) renders it and WithRoster fills it with the chat plane's
-	// tools — 15's advertisement holds on the chat plane too.
-	chat := writeKinds(t, map[string]string{"quick_chat.yaml": "- role!: role.md\n- context: $recall\n- eino.roster: $roster\n"})
-	r := NewRenderer(chat, "eino", func() registry.Snapshot { return snap }, Inputs{"roster": func() (string, error) { return domain.ToolRosterMarker, nil }})
-	out, err := r.Render("quick_chat", Inputs{"recall": func() (string, error) { return "", nil }}, false)
-	if err != nil || !strings.Contains(out, "<roster>\n"+domain.ToolRosterMarker+"\n</roster>") {
-		t.Fatalf("quick_chat on eino = %q, %v", out, err)
-	}
-	if filled := domain.WithRoster(out, tools, nil); strings.Contains(filled, domain.ToolRosterMarker) || len(domain.RosterNames(filled)) != 1 {
-		t.Fatalf("the chat plane's roster is advertised: %q", filled)
-	}
-	rh := NewRenderer(chat, "einohand", func() registry.Snapshot { return snap }, nil)
-	if out, err := rh.Render("quick_chat", Inputs{"recall": func() (string, error) { return "", nil }}, false); err != nil || strings.Contains(out, "roster") {
-		t.Fatalf("quick_chat on the one engine = %q, %v", out, err)
-	}
-}
-
-type fakeNamedTool string
-
-func (f fakeNamedTool) Name() string { return string(f) }
-func (f fakeNamedTool) Def() domain.Def {
-	return domain.Def{Name: string(f), Description: "d " + string(f), ParamsJSON: `{"type":"object"}`}
-}
-func (f fakeNamedTool) Exec(_ context.Context, _ string) domain.Result {
-	return domain.Result{Output: "ok"}
 }

@@ -87,7 +87,7 @@ func testResearchRenderer(snap func() registry.Snapshot) func(sysprompt.Inputs, 
 		s.Prompts = map[string]registry.Prompt{"role": {Name: "role", Raw: "I am Karta."}}
 		return s
 	}
-	r := sysprompt.NewRenderer(testKindsDir(), "eino", withRole, nil)
+	r := sysprompt.NewRenderer(testKindsDir(), withRole, nil)
 	return func(inputs sysprompt.Inputs, dynamicOnly bool) (string, error) {
 		return r.Render("research", inputs, dynamicOnly)
 	}
@@ -142,7 +142,7 @@ func TestWrapperAnalyzedRun(t *testing.T) {
 	}
 	sp := eng.lastReq.SystemPrompt
 	eng.mu.Unlock()
-	for _, want := range []string{"<role>", "I am Karta.", "</role>", "<context>", "prior fact", "</context>", "<task_analysis>", "do-research", "<ward_step>", `ward_use(name="stock-analysis")`, "<skills>", "BODY-OF-CLEAN-CODE", "</skills>"} {
+	for _, want := range []string{"<role>", "I am Karta.", "</role>", "<context>", "prior fact", "</context>", "<task_analysis>", "do-research", "<ward_step>", "`karta ward use stock-analysis`", "<skills>", "BODY-OF-CLEAN-CODE", "</skills>"} {
 		if !strings.Contains(sp, want) {
 			t.Fatalf("system prompt missing %q:\n%s", want, sp)
 		}
@@ -634,7 +634,7 @@ func TestPromptOmitsWardStepWithoutWardIndex(t *testing.T) {
 		t.Fatalf("no ward index → no ward step in the prompt; got %v:\n%s", err, pWithout)
 	}
 	pWith, err := with.Cfg.RenderResearch(with.promptInputs(context.Background(), "the goal", analysis), false)
-	if err != nil || !strings.Contains(pWith, "<ward_step>") || !strings.Contains(pWith, "ward_create") {
+	if err != nil || !strings.Contains(pWith, "<ward_step>") || !strings.Contains(pWith, "karta ward create") {
 		t.Fatalf("with a ward index the actionable ward step must be present; got %v:\n%s", err, pWith)
 	}
 }

@@ -25,48 +25,6 @@ type listProvider struct{ tools []Tool }
 
 func (l listProvider) Tools() []Tool { return l.tools }
 
-func TestRenderRosterListsExactlyTheOfferedTools(t *testing.T) {
-	caps := []Capability{
-		{Name: "memory", Title: "memory (alaya)", Prompt: "Store what matters across sessions.", Provider: listProvider{tools: capTools("memory_remember", "memory_recall", "memory_revise")}, Descriptions: map[string]string{"memory_remember": "store a durable fact"}},
-		{Name: "builtin", Title: "builtin", Provider: listProvider{tools: capTools("clock.now", "echo")}},
-	}
-	// The plane offers memory_remember and clock.now — NOT memory_recall, memory_revise or echo — plus an engine tool no capability describes.
-	offered := []Tool{fakeCapTool{name: "memory_remember"}, fakeCapTool{name: "karta_plan", desc: "the plan"}, fakeCapTool{name: "clock.now"}, fakeCapTool{name: "memory_remember"}}
-	out := RenderRoster(offered, caps)
-	want := []string{"clock.now", "karta_plan", "memory_remember"}
-	if got := RosterNames(out); !reflect.DeepEqual(got, want) {
-		t.Fatalf("roster names %v, want %v:\n%s", got, want, out)
-	}
-	for _, must := range []string{"### memory (alaya)", "Store what matters across sessions.", "`memory_remember`: store a durable fact", "### engine", "`karta_plan`: the plan", "`clock.now`: def description of clock.now"} {
-		if !strings.Contains(out, must) {
-			t.Errorf("roster lacks %q:\n%s", must, out)
-		}
-	}
-	for _, mustNot := range []string{"memory_recall", "memory_revise", "echo"} {
-		if strings.Contains(out, mustNot) {
-			t.Errorf("roster advertises %q, which the plane does not offer:\n%s", mustNot, out)
-		}
-	}
-}
-
-func TestRenderRosterIsEmptyForNoTools(t *testing.T) {
-	if out := RenderRoster(nil, []Capability{{Name: "x", Title: "x", Provider: listProvider{tools: capTools("a")}}}); out != "" {
-		t.Fatalf("an empty plane rendered %q", out)
-	}
-}
-
-func TestWithRosterFillsOrStripsTheMarker(t *testing.T) {
-	caps := []Capability{{Name: "builtin", Title: "builtin", Provider: listProvider{tools: capTools("echo")}}}
-	filled := WithRoster("Role.\n\n"+ToolRosterMarker+"\n\nSoul.", capTools("echo"), caps)
-	if strings.Contains(filled, ToolRosterMarker) || !strings.Contains(filled, "`echo`") {
-		t.Fatalf("marker not filled: %q", filled)
-	}
-	stripped := WithRoster("Role.\n\n"+ToolRosterMarker+"\n\nSoul.", nil, caps)
-	if strings.Contains(stripped, ToolRosterMarker) {
-		t.Fatalf("marker left in a prompt with no tools: %q", stripped)
-	}
-}
-
 func TestRegistryPublishReplaceForProviderFor(t *testing.T) {
 	r := NewCapabilityRegistry()
 	if got := r.For(PlaneChat); got != nil {
@@ -98,6 +56,42 @@ func TestRegistryPublishReplaceForProviderFor(t *testing.T) {
 	var nilRegistry *CapabilityRegistry
 	if got := nilRegistry.ProviderFor(PlaneChat).Tools(); got != nil {
 		t.Fatalf("a nil registry offers %v", got)
+	}
+}
+
+func TestRenderRosterListsExactlyTheOfferedTools(t *testing.T) {
+	caps := []Capability{
+		{Name: "memory", Title: "memory (alaya)", Prompt: "Store what matters across sessions.", Provider: listProvider{tools: capTools("memory_remember", "memory_recall", "memory_revise")}, Descriptions: map[string]string{"memory_remember": "store a durable fact"}},
+		{Name: "builtin", Title: "builtin", Provider: listProvider{tools: capTools("clock.now", "echo")}},
+	}
+	// The plane offers memory_remember and clock.now — NOT memory_recall, memory_revise or echo — plus an engine tool no capability describes.
+	offered := []Tool{fakeCapTool{name: "memory_remember"}, fakeCapTool{name: "karta_plan", desc: "the plan"}, fakeCapTool{name: "clock.now"}, fakeCapTool{name: "memory_remember"}}
+	out := RenderRoster(offered, caps)
+	for _, name := range []string{"clock.now", "karta_plan", "memory_remember"} {
+		if !strings.Contains(out, "`"+name+"`:") {
+			t.Fatalf("the roster lacks %q:\n%s", name, out)
+		}
+	}
+	for _, name := range []string{"memory_recall", "memory_revise", "`echo`"} {
+		if strings.Contains(out, "`"+strings.Trim(name, "`")+"`:") {
+			t.Fatalf("the roster offers %q, which the plane did not:\n%s", name, out)
+		}
+	}
+	for _, must := range []string{"### memory (alaya)", "Store what matters across sessions.", "`memory_remember`: store a durable fact", "### engine", "`karta_plan`: the plan", "`clock.now`: def description of clock.now"} {
+		if !strings.Contains(out, must) {
+			t.Errorf("roster lacks %q:\n%s", must, out)
+		}
+	}
+	for _, mustNot := range []string{"memory_recall", "memory_revise", "echo"} {
+		if strings.Contains(out, mustNot) {
+			t.Errorf("roster advertises %q, which the plane does not offer:\n%s", mustNot, out)
+		}
+	}
+}
+
+func TestRenderRosterIsEmptyForNoTools(t *testing.T) {
+	if out := RenderRoster(nil, []Capability{{Name: "x", Title: "x", Provider: listProvider{tools: capTools("a")}}}); out != "" {
+		t.Fatalf("an empty plane rendered %q", out)
 	}
 }
 
@@ -150,23 +144,5 @@ func TestSharedProviderToolsGroupByDescription(t *testing.T) {
 	}
 	if strings.Contains(memSection, "knowledge_") || strings.Contains(knSection, "memory_") {
 		t.Errorf("a tool landed under the wrong group:\n%s", out)
-	}
-}
-
-// TestWithRosterRemovesAnEmptySection (27): a kind renders the roster
-// marker inside <roster>…</roster>; with nothing offered the whole
-// section goes, not just the marker.
-func TestWithRosterRemovesAnEmptySection(t *testing.T) {
-	prompt := "<role>\nKarta.\n</role>\n\n<roster>\n" + ToolRosterMarker + "\n</roster>\n\n<context>\nfact\n</context>"
-	got := WithRoster(prompt, nil, nil)
-	if strings.Contains(got, "roster") || got != "<role>\nKarta.\n</role>\n\n<context>\nfact\n</context>" {
-		t.Fatalf("an empty roster must leave no empty section: %q", got)
-	}
-	// the section first, and the section alone
-	if got := WithRoster("<roster>\n"+ToolRosterMarker+"\n</roster>\n\n<role>\nK.\n</role>", nil, nil); got != "<role>\nK.\n</role>" {
-		t.Fatalf("a leading roster section: %q", got)
-	}
-	if got := WithRoster("<roster>\n"+ToolRosterMarker+"\n</roster>", nil, nil); got != "" {
-		t.Fatalf("a roster-only prompt strips to nothing: %q", got)
 	}
 }

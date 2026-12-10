@@ -4,13 +4,14 @@ Composes Karta's system prompts from **prompt kinds** (27): one YAML array
 per prompt kind under `config/prompts/kinds/` (`quick_chat`, `research`,
 `intent_analysis`), every section rendered as a tag. This package is the
 one mechanism where there were three (a config struct with `##` headings,
-the analyst's hard-coded paragraph, a roster marker placed by an option).
+the analyst's hard-coded paragraph).
 
 ## The kind file
 
 Each entry is `key: value`, in array order:
-- the key names the tag: `[engine.]name[!]` — `eino.roster` only when the
-  eino engine runs; `role!` must resolve or the exchange fails;
+- the key names the tag: `name[!]` — `role!` must resolve or the
+  exchange fails; no engine prefix (one engine, 31 — a prefixed key is a
+  typed load error naming the line);
 - the value is a prompt file stem (`role.md` → `config/prompts/role.md`,
   read through the registry snapshot; a single word is always a stem —
   anything else is a typed error), `$input` (a section the caller fills
@@ -36,7 +37,7 @@ Each entry is `key: value`, in array order:
 
 `recall`, `task_analysis`, `ward_step`, `skills` — the goal-run wrapper
 (`shards/engine/intent`); `recall` — Quick Chat's composer
-(`daemon/boot/researchpath.go`); `roster` — nobody since 30 (the eino
+(`daemon/boot/researchpath.go`); no `roster` input (gone with the eino
 engine filled the marker with its inventory); `rubric`,
 `plan_protocol` — the analyst.
 

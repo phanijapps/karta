@@ -55,22 +55,19 @@ func TestAnalysisOffSkipsTheAnalyst(t *testing.T) {
 	}
 }
 
-// TestResearchKindTellsTheBudget (28): the seeded research kind's hand
-// lines render — the budget told, the hand protocol from the prompt
-// file, no analysis section without an analysis — and under eino, where
-// the budget input is empty without an analysis, a kind listing it
-// renders without a "no supplier" error (the input is always supplied).
+// TestResearchKindTellsTheBudget (28; one engine since 31): the research
+// kind's lines render — the budget told, the engine's protocol from the
+// prompt file, no analysis section without an analysis — and the budget
+// input is always supplied (a kind listing it never fails for a missing
+// supplier when the budget is empty).
 func TestResearchKindTellsTheBudget(t *testing.T) {
 	dir := t.TempDir()
-	hand := "- role!: role.md\n- einohand.protocol: hand-research.md\n- einohand.budget: $budget\n- task_analysis: $task_analysis\n"
-	eino := "- role!: role.md\n- eino.budget: $budget\n- task_analysis: $task_analysis\n"
-	for name, kind := range map[string]string{"hand": hand, "eino": eino} {
-		if err := os.MkdirAll(filepath.Join(dir, name), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, name, "research.yaml"), []byte(kind), 0o644); err != nil {
-			t.Fatal(err)
-		}
+	kind := "- role!: role.md\n- protocol: hand-research.md\n- budget: $budget\n- task_analysis: $task_analysis\n- skills: $skills\n"
+	if err := os.MkdirAll(filepath.Join(dir, "k"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "k", "research.yaml"), []byte(kind), 0o644); err != nil {
+		t.Fatal(err)
 	}
 	prompts := map[string]registry.Prompt{"role": {Name: "role", Raw: "I am Karta."}, "hand-research": {Name: "hand-research", Raw: "Wards are optional. Do the work by script."}}
 	snap := func() registry.Snapshot {
@@ -80,26 +77,24 @@ func TestResearchKindTellsTheBudget(t *testing.T) {
 	}
 	w := newWrapper(&fakeCompleter{}, wrapSnap(), nil)
 	w.Cfg.DefaultSteps = 32
-	cases := []struct{ engine, kindDir, want string }{
-		{"einohand", filepath.Join(dir, "hand"), "<budget>\nStep budget: 32 steps.\n</budget>"},
-		{"eino", filepath.Join(dir, "eino"), ""},
+	r := sysprompt.NewRenderer(filepath.Join(dir, "k"), snap, nil)
+	out, err := r.Render("research", w.promptInputs(context.Background(), "goal", domain.IntentAnalysis{}), false)
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, c := range cases {
-		engine, kindDir, want := c.engine, c.kindDir, c.want
-		r := sysprompt.NewRenderer(kindDir, engine, snap, nil)
-		out, err := r.Render("research", w.promptInputs(context.Background(), "goal", domain.IntentAnalysis{}), false)
-		if err != nil {
-			t.Fatalf("%s: %v", engine, err)
+	for _, want := range []string{"<budget>\nStep budget: 32 steps.\n</budget>", "<protocol>\nWards are optional. Do the work by script.\n</protocol>"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("the prompt lacks %q:\n%s", want, out)
 		}
-		if want != "" && !strings.Contains(out, want) {
-			t.Fatalf("%s: the budget is not told: %q in %q", engine, want, out)
-		}
-		if engine == "einohand" && !strings.Contains(out, "<protocol>\nWards are optional. Do the work by script.\n</protocol>") {
-			t.Fatalf("the hand protocol is not rendered:\n%s", out)
-		}
-		if strings.Contains(out, "<task_analysis>") || strings.Contains(out, "<budget></budget>") {
-			t.Fatalf("%s: an empty section rendered:\n%s", engine, out)
-		}
+	}
+	if strings.Contains(out, "<task_analysis>") || strings.Contains(out, "<skills>") || strings.Contains(out, "<budget></budget>") {
+		t.Fatalf("an empty section rendered:\n%s", out)
+	}
+	// the budget input empty (no default configured): supplied, the section skipped
+	w.Cfg.DefaultSteps = 0
+	out, err = r.Render("research", w.promptInputs(context.Background(), "goal", domain.IntentAnalysis{}), false)
+	if err != nil || strings.Contains(out, "<budget>") {
+		t.Fatalf("an empty budget must skip its section: %v\n%s", err, out)
 	}
 }
 
