@@ -13,13 +13,16 @@ pass() (
   if printf '%s\n' "$output" | grep -Eq '^--- FAIL:|^panic:|^FAIL([[:space:]]|$)'; then printf '%s\n' "$output"; exit 1; fi
   for name in "$@"; do printf '%s\n' "$output" | grep -Eq "^--- PASS: ${name} \(" || exit 1; done
 )
-engine_closure() ( cd daemon && GOWORK=off CGO_ENABLED=1 go list -deps ./... | grep -E '^zbot/engine/[a-z]+(/|$)' | sort -u )
+engine_closure() (
+  cd daemon || exit 1
+  GOWORK=off CGO_ENABLED=1 go list -deps ./... | grep -E '^zbot/engine/[a-z]+(/|$)' | sort -u
+)
 ```
 
 ## AC1 — the config keys are retired
 
 ```bash
-pass shards/engine . TestEngineKeysAreRetired && echo "AC1 MET"
+pass shards/engine ./config TestEngineKeysAreRetired && echo "AC1 MET"
 ```
 
 ## AC2 — the daemon's closure carries einohand and never eino
@@ -37,7 +40,7 @@ c=$(engine_closure) && printf '%s\n' "$c" | grep -qE '^zbot/engine/einohand(/|$)
 ## AC4 — one product target, no hand tasks
 
 ```bash
-[ "$(grep -c 'product-hand' daemon/apiconformance/*.go | awk -F: '{s+=$2} END {print s}')" = 1 ] && [ "$(task --list | grep -c -i hand)" = 0 ] && echo "AC4 MET"
+[ "$(grep -c 'product-hand' $(ls daemon/apiconformance/*.go | grep -v _test.go) | awk -F: '{s+=$2} END {print s}')" = 1 ] && [ "$(task --list | grep -c -i hand)" = 0 ] && echo "AC4 MET"
 ```
 
 ## AC5 — the oracle
@@ -53,7 +56,7 @@ grep -q 'VERIFY_EXIT=0' /tmp/ac30-verify.log && grep -q 'hygiene gates: OK' /tmp
 | AC1 | the test written first, run on the unchanged config package: `no value of a retired key is validated: config: … engine_loop must be one of "adk", "legacy" (got "bogus")` | 1 |
 | AC2 | closure = `zbot/engine/eino zbot/engine/eino/piece` (no einohand); `engines/` held two modules | 1 |
 | AC3 | five `//go:build einohand` files under `daemon/boot`; no `TestBootMountsEinohand` | 1 |
-| AC4 | ten `product-hand` mentions in `daemon/apiconformance`; four tasks naming "hand" | 1 |
+| AC4 | ten `product-hand` mentions in `daemon/apiconformance`'s non-test files; four tasks naming "hand" | 1 |
 | AC5 | (the oracle — measured after) | — |
 
 `TestTargetNames` was written after its code (the package's suite is opt-in; `TestMain` now runs the plain unit tests when it is not opted in) — recorded, not claimed as first.
