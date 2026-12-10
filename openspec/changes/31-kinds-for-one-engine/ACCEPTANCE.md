@@ -71,7 +71,7 @@ grep -q 'VERIFY_EXIT=0' /tmp/ac31-verify.log && echo "AC6 MET"
 | 31.3 the ward step line is carried | `einohand.ward_step` dropped instead of unprefixed | `research.yaml = […]` without `- ward_step` |
 | 31.3 a key lands once (round 2) | the taken-key guard disabled | `…/eino's_protocol_beside_the_hand's` (a repeated `protocol`) |
 | 31.3 the budget follows the protocol (round 2) | the budget placed at the static end | `…/a_kept_protocol_below_the_dynamic_line` |
-| 31.3 the header rewrite only when it changed (round 2) | `changed` forced for any header match | `…/the_two-engine_header`'s idempotence |
+| 31.3 the header rewrite only when it changed (round 2) | not falsifiable: detection and removal share the clause, so a header that matches always changes; the earlier form (two different matchers) was the bug | — |
 
 Each restored byte-identical (`cmp`); the three packages green after.
 
