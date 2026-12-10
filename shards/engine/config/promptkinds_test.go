@@ -326,7 +326,7 @@ func TestKindsMigrateToOneEngine(t *testing.T) {
 			}
 			if name == "a comment after the method" {
 				c, b, x := strings.Index(string(got), "# the dynamic sections"), strings.Index(string(got), "- budget: $budget"), strings.Index(string(got), "- context: $recall")
-				if !(b < c && c < x) { // the inserted static lines go above the comment, the comment stays above its dynamic section
+				if b >= c || c >= x { // the inserted static lines go above the comment, the comment stays above its dynamic section
 					t.Fatalf("the owner's comment moved away from its section:\n%s", got)
 				}
 			}
