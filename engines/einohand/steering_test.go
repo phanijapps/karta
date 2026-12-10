@@ -83,17 +83,24 @@ func TestEinohandSteering(t *testing.T) {
 		}
 		// the steer reached the model as a user message before the second call
 		h.model.mu.Lock()
-		var saw bool
+		var saw, metered bool
 		for _, req := range h.model.requests {
 			for _, m := range req {
 				if m.Role == "user" && strings.Contains(m.Content, "actually, stop and summarise") {
 					saw = true
 				}
 			}
+			// 32, D2: with the steering line last, the meter rides on it
+			if last := req[len(req)-1]; last.Role == "user" && strings.Contains(last.Content, "actually, stop and summarise") {
+				metered = strings.Contains(last.Content, "[step 1 of 32 ·")
+			}
 		}
 		h.model.mu.Unlock()
 		if !saw {
 			t.Fatal("the steering text never reached a request")
+		}
+		if !metered {
+			t.Fatal("the meter is not on the steering line when it is the last message")
 		}
 	})
 	t.Run("undelivered when the run is cancelled first", func(t *testing.T) {

@@ -47,6 +47,12 @@ as one system message; no roster section is rendered (the eino engine's
 marker went with it — 30/31; the model is told what it has by the
 definitions themselves).
 
+## No meter (32)
+
+The engine's meter — one request-only line after every step of a goal run
+(`engines/einohand`, 32) — has no counterpart here: a chat exchange's
+rounds carry none.
+
 ## Facade tools name what ran (24)
 
 A tool may be a facade for others — einohand's `bash` dispatches a

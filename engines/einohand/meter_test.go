@@ -52,7 +52,7 @@ func TestTheMeter(t *testing.T) {
 	if strings.Contains(strings.Join(contents(reqs[0]), "\n"), "[step ") {
 		t.Fatalf("the first request carries a meter:\n%s", last(reqs[0]))
 	}
-	meter := regexp.MustCompile(`(?s)\n\n\[step (\d+) of 32 · context ≈ (\d+) tokens · (\d+) out so far · [0-9.]+(s|m|h)\]$`)
+	meter := regexp.MustCompile(`(?s)\n\n\[step (\d+) of 32 · context ≈ (\d+) tokens · (\d+) out so far · (?:(?:[0-9.]+)(?:h|m|s))+\]$`) // any Duration: 0s, 1m2s, 1h0m0s
 	for i, want := range []string{"1", "2"} {
 		lastMsg := reqs[i+1][len(reqs[i+1])-1]
 		if lastMsg.Role != schema.Tool {
@@ -69,8 +69,23 @@ func TestTheMeter(t *testing.T) {
 			t.Fatalf("request %d: the meter was not appended to the last message", i+2)
 		}
 	}
+	// exactly one line per request from the second on, on the last message
+	// alone: a copy, never the live message (an in-place append would show
+	// the step-1 line inside the first tool result at step 3 too)
+	for i, req := range reqs {
+		want := 1
+		if i == 0 {
+			want = 0
+		}
+		if n := strings.Count(strings.Join(contents(req), "\n"), "[step "); n != want {
+			t.Fatalf("request %d carries %d meter lines, want %d", i+1, n, want)
+		}
+	}
 	// request-only: no row carries it
-	rows, _ := h.st.Replay("s-"+t.Name(), 0, 50)
+	rows, err := h.st.Replay("s-"+t.Name(), 0, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, r := range rows {
 		if strings.Contains(r.Content, "[step ") {
 			t.Fatalf("a stored row carries the meter: %+v", r)

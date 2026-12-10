@@ -113,15 +113,15 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 			pending = append(pending, en)
 		}
 		msgs := compose(in.req.system, history, in.req.goal, live)
-		if step > 1 {
-			// the meter (32, FreeHand style): after every step the next
-			// request ends with one line saying where the run stands
-			msgs[len(msgs)-1] = metered(msgs[len(msgs)-1], meterLine(step-1, in.req.maxSteps, requestBytes(msgs, nil), totals, time.Since(began)))
-		}
 		tools, err := (bashTool{}).Info(ctx)
 		if err != nil {
 			errText = err.Error()
 			return
+		}
+		if step > 1 {
+			// the meter (32, FreeHand style): after every step the next
+			// request ends with one line saying where the run stands
+			msgs[len(msgs)-1] = metered(msgs[len(msgs)-1], meterLine(step-1, in.req.maxSteps, requestBytes(msgs, []*schema.ToolInfo{tools}), totals, time.Since(began)))
 		}
 		if limit := e.inputLimit(in.provider.Name, in.req.modelID); limit > 0 {
 			if err := checkRequest(in.req.modelID, limit, msgs, []*schema.ToolInfo{tools}); err != nil {
@@ -351,8 +351,9 @@ func metered(last *schema.Message, line string) *schema.Message {
 
 // meterLine is the one line the model reads after each step: the step it
 // just finished out of the budget, the context estimate of the request it
-// is about to get (bytes/3 — the input guard's measure), the output so
-// far, and the elapsed time.
+// is about to get (messages + tool definition, bytes/3 — the input
+// guard's measure without its headroom), the output so far, and the
+// elapsed time.
 func meterLine(step, budget int, requestBytes int, totals *schemaUsage, elapsed time.Duration) string {
 	tokens := (requestBytes + 2) / 3
 	var out int64
