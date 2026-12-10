@@ -35,6 +35,7 @@ import (
 	"zbot/daemon/server"
 	"zbot/daemon/skillhub"
 	"zbot/shard/engine/config"
+	"zbot/shard/engine/intent"
 	"zbot/shard/engine/modelrouting"
 	"zbot/shard/engine/providers"
 	"zbot/shard/engine/registry"
@@ -357,6 +358,12 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// context (the child of main's signal context), exactly as a signal does.
 	daemonSrv.SetShutdown(runCancel)
 	daemonSrv.SetV1Token(cfg.Server.ApiToken)
+	// POST /api/sessions/{id}/continue reaches the engine (33): the model
+	// decides at the bound, the person can grant steps before it
+	wrapped := runEngine.(*intent.Wrapper)
+	daemonSrv.SetEngineExtender(func(sessionID string, additional int) (int, error) {
+		return wrapped.ExtendSteps(context.WithoutCancel(ctx), sessionID, additional)
+	})
 	// LeaveWard / DeleteWard reach the session hosts (30): the routes
 	// answered 204/503 without an engine behind them since 20.
 	daemonSrv.SetWardDropper(kit.dropWard)

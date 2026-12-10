@@ -85,6 +85,8 @@ type Engine struct {
 type liveRun struct {
 	cancel    context.CancelFunc
 	steers    *steerQueue
+	grants    *grantQueue // the person's Continue grants (33), drained at the next step
+	bound     int         // the run's step bound as it stands (base + grants)
 	agent     string
 	execID    string
 	sessionID string
@@ -270,11 +272,11 @@ func (e *Engine) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan do
 		runCtx, cancel = context.WithCancel(base)
 	}
 	events := make(chan domain.TimelineEvent, 64)
-	run := &liveRun{cancel: cancel, steers: newSteerQueue(), agent: r.agent, execID: execID, sessionID: r.sessionID, losses: &lossLog{}}
+	run := &liveRun{cancel: cancel, steers: newSteerQueue(), grants: newGrantQueue(r.maxSteps), bound: r.maxSteps, agent: r.agent, execID: execID, sessionID: r.sessionID, losses: &lossLog{}}
 	e.register(r.sessionID, run)
 	in := driveInput{
 		scope: runScope{sessionID: r.sessionID, execID: execID, agent: r.agent, events: events, losses: run.losses, localOnly: r.localOnly},
-		req:   r, chat: bound, provider: prov,
+		req:   r, chat: bound, chatFree: chat, provider: prov,
 		tools: inventory(toolList(e.toolsFor(r.sessionID)), r.allow, r.localOnly),
 	}
 	if e.deps.RunDir != nil {

@@ -35,6 +35,14 @@ type AgentEngine interface {
 	Steer(ctx context.Context, sessionID string, text string) (int, error)
 }
 
+// StepExtender is the optional seam behind POST /api/sessions/{id}/continue
+// (33): an engine that takes grants extends a session's live run by
+// additional steps and returns the bound as it will stand; with no live
+// run it returns ErrNoLiveRun.
+type StepExtender interface {
+	ExtendSteps(ctx context.Context, sessionID string, additional int) (int, error)
+}
+
 // AgentRoot names the root run's acting agent on rows and events.
 const AgentRoot = "root"
 

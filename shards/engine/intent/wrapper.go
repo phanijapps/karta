@@ -478,16 +478,5 @@ func (w *Wrapper) Resume(ctx context.Context, sessionID string, input domain.Use
 // session (domain.AgentEngine): the wrapper adds no run state of its own.
 func (w *Wrapper) IsLive(sessionID string) bool { return w.Engine.IsLive(sessionID) }
 
-// Cancel passes through.
-func (w *Wrapper) Cancel(ctx context.Context, sessionID string) error {
-	return w.Engine.Cancel(ctx, sessionID)
-}
-
-// Steer forwards to the engine: the wrapper only plans the FIRST turn; a
-// running loop is the engine's, and that is where the message lands.
-func (w *Wrapper) Steer(ctx context.Context, sessionID string, text string) (int, error) {
-	return w.Engine.Steer(ctx, sessionID, text)
-}
-
 // Name keeps the delegate engine's name.
 func (w *Wrapper) Name() string { return w.Engine.Name() }

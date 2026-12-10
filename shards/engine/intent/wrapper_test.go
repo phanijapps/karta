@@ -638,3 +638,29 @@ func TestPromptOmitsWardStepWithoutWardIndex(t *testing.T) {
 		t.Fatalf("with a ward index the actionable ward step must be present; got %v:\n%s", err, pWith)
 	}
 }
+
+// extenderEngine takes grants through the optional seam.
+type extenderEngine struct {
+	fakeEngine
+	grants []int
+}
+
+func (e *extenderEngine) ExtendSteps(_ context.Context, _ string, additional int) (int, error) {
+	e.grants = append(e.grants, additional)
+	return 40 + additional, nil
+}
+
+// TestWrapperForwardsGrants (33): the Continue endpoint's seam reaches an
+// engine that takes grants, and names the ones that cannot.
+func TestWrapperForwardsGrants(t *testing.T) {
+	ext := &extenderEngine{}
+	w := &Wrapper{Engine: ext}
+	n, err := w.ExtendSteps(context.Background(), "s", 8)
+	if err != nil || n != 48 || len(ext.grants) != 1 || ext.grants[0] != 8 {
+		t.Fatalf("grant = %d, %v, grants %v", n, err, ext.grants)
+	}
+	plain := &Wrapper{Engine: &fakeEngine{}}
+	if _, err := plain.ExtendSteps(context.Background(), "s", 8); err == nil || !strings.Contains(err.Error(), "does not take grants") {
+		t.Fatalf("an engine without the seam must be named: %v", err)
+	}
+}

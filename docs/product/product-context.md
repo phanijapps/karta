@@ -185,6 +185,17 @@ unavailable until it is resolved. Anything revoked between the assessment's
 admission and its verdict causes the verdict to be discarded rather than
 recorded.
 
+## The model decides at the step bound (2026-12-10, changes 32–33)
+
+A research run's step budget (32 by default) is no longer a wall. After
+every step the model reads one line — step k of N, the context estimate,
+the output so far, the elapsed time (32). At the bound the engine asks it,
+in one tool-free request, to finish or to ask for up to 16 more steps with
+a reason; a well-formed ask is granted under a ceiling of 96 steps per
+run, every decision is on the Timeline, and the run always ends with the
+model's words. The person can grant steps ahead of the bound with
+`POST /api/sessions/{id}/continue`, and veto by steering.
+
 ## One engine (2026-12-10, change 30)
 
 Karta has one engine, einohand: one `bash` tool, Karta's capabilities as

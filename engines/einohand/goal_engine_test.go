@@ -88,6 +88,9 @@ func TestEinohandEngineSeam(t *testing.T) {
 		for i := 0; i < 6; i++ {
 			h.model.script = append(h.model.script, scriptStep{calls: []schema.ToolCall{{ID: "c" + strings.Repeat("x", i+1), Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs("karta help")}}}})
 		}
+		// 33: at the bound the engine asks the model (tool-free); "finish" and
+		// the answer are the last two scripted replies
+		h.model.script = append(h.model.script, scriptStep{text: `{"decision":"finish"}`}, scriptStep{text: "looping no more"})
 		h.start()
 		ch, err := h.engine.RunGoal(context.Background(), domain.GoalRequest{SessionID: "s-" + t.Name(), Goal: "loop", Model: "fake/m", MaxSteps: 3})
 		if err != nil {
@@ -95,14 +98,14 @@ func TestEinohandEngineSeam(t *testing.T) {
 		}
 		events := drain(t, ch)
 		last := events[len(events)-1]
-		if last.Text != "run stopped: step bound reached" {
+		if last.Text != "run completed" {
 			t.Fatalf("last event = %q", last.Text)
 		}
-		if h.model.callCount() != 3 {
-			t.Fatalf("model called %d times, want the bound of 3", h.model.callCount())
+		if h.model.callCount() != 5 { // three tool steps, the checkpoint, the answer
+			t.Fatalf("model called %d times, want 5 (the bound of 3, the checkpoint, the answer)", h.model.callCount())
 		}
-		if status, _, _ := h.st.ExecutionResult(last.ExecutionID); status != "failed" {
-			t.Fatalf("status = %q, want failed", status)
+		if status, _, _ := h.st.ExecutionResult(last.ExecutionID); status != "completed" {
+			t.Fatalf("status = %q, want completed", status)
 		}
 	})
 	t.Run("a hallucinated tool is refused by name", func(t *testing.T) {

@@ -190,3 +190,5 @@ COMPOSER (rule 6.4), not a shard. Never imports clients or UI code.
   provider (memory-recall-embeddings D-E1): the producer, the contract's
   closed reason codes, the model and the pending count; omitted otherwise
   (an older daemon's shape).
+
+**Continue (33).** `POST /api/sessions/{id}/continue` reaches the engine through `SetEngineExtender` (boot wires the intent wrapper's `ExtendSteps`): a grant extends a live run's step bound — the model decides at the bound itself (a tool-free checkpoint, `engines/einohand/budget.go`) — and answers 409 `not_active` with no live run.

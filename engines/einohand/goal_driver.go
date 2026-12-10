@@ -22,6 +22,7 @@ type driveInput struct {
 	scope    runScope
 	req      resolvedRequest
 	chat     model.ToolCallingChatModel
+	chatFree model.ToolCallingChatModel // the same model with no tool bound (33: the checkpoint and the final answer)
 	provider providers.Provider
 	tools    []domain.Tool
 }
@@ -54,6 +55,9 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 		termCtx, stopTerm := context.WithTimeout(context.WithoutCancel(ctx), exitBudget)
 		defer stopTerm()
 		leftover := run.steers.closeAndDrain()
+		run.grants.mu.Lock()
+		run.grants.closed = true
+		run.grants.mu.Unlock()
 		e.release(rc.sessionID, run)
 		quiet := rc
 		quiet.events = nil
@@ -90,13 +94,41 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 	var live []*schema.Message
 	var pending []steerEntry
 	began := time.Now()
+	maxSteps := in.req.maxSteps
 	for step := 1; ; step++ {
 		if ctx.Err() != nil {
 			status, terminal = deadlineOrCancel(ctx)
 			return
 		}
-		if step > in.req.maxSteps {
-			errText, terminal = "step bound reached", "run stopped: step bound reached"
+		// the person's grants (33): consumed before the bound is judged
+		for _, n := range run.grants.drain() {
+			maxSteps += n
+			run.grants.setBound(maxSteps)
+			e.emit(ctx, rc, domain.EventAgentStep, fmt.Sprintf("budget: the person granted %d more steps (%d of %d)", n, maxSteps, budgetCeiling))
+		}
+		if step > maxSteps {
+			// the model decides (33): at the bound a tool-free checkpoint asks
+			// finish or continue; the ceiling and a malformed reply end it
+			// with a tool-free answer — never a silent stop
+			if maxSteps < budgetCeiling {
+				asked, reason, ok := e.checkpoint(ctx, in, rc, history, live, maxSteps, began)
+				if ok && asked > 0 {
+					grant := min(asked, budgetCeiling-maxSteps)
+					maxSteps += grant
+					run.grants.setBound(maxSteps)
+					e.emit(ctx, rc, domain.EventAgentStep, fmt.Sprintf("budget: the model asked for %d more steps: %s — granted %d (%d of %d)", asked, reason, grant, maxSteps, budgetCeiling))
+					step-- // the checkpoint is a model call, not a budget step
+					continue
+				}
+				e.emit(ctx, rc, domain.EventAgentStep, "budget: the model did not ask for more steps — answering now")
+			} else {
+				e.emit(ctx, rc, domain.EventAgentStep, fmt.Sprintf("budget: the ceiling (%d) is reached — answering now", budgetCeiling))
+			}
+			if !e.finishNow(ctx, in, rc, history, live, maxSteps, began, &calls, totals) {
+				errText, terminal = "no answer at the step bound", "run stopped: no answer at the step bound"
+			} else {
+				status, terminal = "completed", "run completed"
+			}
 			return
 		}
 		if in.req.maxCalls > 0 && calls >= in.req.maxCalls {
@@ -121,7 +153,7 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 		if step > 1 {
 			// the meter (32, FreeHand style): after every step the next
 			// request ends with one line saying where the run stands
-			msgs[len(msgs)-1] = metered(msgs[len(msgs)-1], meterLine(step-1, in.req.maxSteps, requestBytes(msgs, []*schema.ToolInfo{tools}), totals, time.Since(began)))
+			msgs[len(msgs)-1] = metered(msgs[len(msgs)-1], meterLine(step-1, maxSteps, requestBytes(msgs, []*schema.ToolInfo{tools}), totals, time.Since(began)))
 		}
 		if limit := e.inputLimit(in.provider.Name, in.req.modelID); limit > 0 {
 			if err := checkRequest(in.req.modelID, limit, msgs, []*schema.ToolInfo{tools}); err != nil {

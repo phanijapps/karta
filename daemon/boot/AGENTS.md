@@ -226,3 +226,5 @@ renders `quick_chat` as its ONE system message, the recall inside it as
 `<context>` (`wireLeanChat`); the analyst renders `intent_analysis`. A
 non-default retired `system_prompt:` key is translated once by bootstrap
 and then noticed at boot.
+
+**Continue reaches the engine (33).** `SetEngineExtender` is the wrapper's `ExtendSteps` — the model decides at the step bound (a tool-free checkpoint), and a person's grant through `POST /api/sessions/{id}/continue` extends the bound before it is judged.

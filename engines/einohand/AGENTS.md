@@ -154,3 +154,18 @@ completion tokens so far, the elapsed time. The first request carries
 none; nothing is stored or emitted. Quick Chat's rounds are the chat
 plane's and have none; 33's checkpoint will be told through this line
 (not built yet).
+
+## The budget is the model's to decide (33)
+
+`budget.go`. At the step bound — under `budgetCeiling` (96) — the loop
+makes one tool-free request (`checkpoint`: the request plus the meter and
+`checkpointInstruction`) asking for one JSON decision; a well-formed
+continue grants `min(N, ceiling − bound)` steps (≤ 16 asked) and the loop
+goes on without spending a step; anything else ends the run through
+`finishNow`, a tool-free request whose reply is the final answer — a run
+never stops at the bound without the model's words. At the ceiling the
+model is not asked. `ExtendSteps` is the Continue endpoint's seam
+(`domain.StepExtender`, forwarded by the intent wrapper): a grant joins
+`liveRun.grants` and is drained before the bound is judged. Every
+decision is an `agent_step` text on the Timeline. `driveInput.chatFree`
+is the same model with no tool bound.

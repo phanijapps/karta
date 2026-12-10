@@ -28,20 +28,31 @@ type scriptStep struct {
 }
 
 // fakeModel is the framework's chat model, scripted: every Generate takes
-// the next step, records the request and the tool definitions it was bound
-// with, and can block until released or cancelled.
+// the next step, records the request and the tool definitions it was
+// offered (none, unbound), and can block until released or cancelled.
 type fakeModel struct {
 	mu       sync.Mutex
 	script   []scriptStep
 	calls    int
 	release  chan struct{}
 	requests [][]*schema.Message
-	tools    [][]*schema.ToolInfo
+	tools    [][]*schema.ToolInfo // per request: the definitions offered
 }
 
-func (f *fakeModel) Generate(ctx context.Context, msgs []*schema.Message, _ ...model.Option) (*schema.Message, error) {
+func (f *fakeModel) Generate(ctx context.Context, msgs []*schema.Message, opts ...model.Option) (*schema.Message, error) {
+	return f.generate(ctx, msgs, nil, opts...) // unbound: offers nothing (33)
+}
+
+func (b *boundFake) Generate(ctx context.Context, msgs []*schema.Message, opts ...model.Option) (*schema.Message, error) {
+	return b.generate(ctx, msgs, b.defs, opts...)
+}
+
+// generate is the one script consumer: it records the request with the
+// definitions it was offered, then answers the next step.
+func (f *fakeModel) generate(ctx context.Context, msgs []*schema.Message, offered []*schema.ToolInfo, opts ...model.Option) (*schema.Message, error) {
 	f.mu.Lock()
 	f.requests = append(f.requests, msgs)
+	f.tools = append(f.tools, offered)
 	step := scriptStep{err: errors.New("fake: script exhausted")}
 	if f.calls < len(f.script) {
 		step = f.script[f.calls]
@@ -70,11 +81,20 @@ func (f *fakeModel) Stream(context.Context, []*schema.Message, ...model.Option) 
 	return nil, errors.New("fake: streaming not used")
 }
 
+// WithTools binds the definitions for THIS model only: the bound model
+// records them with every request, the unbound one records none (33: the
+// checkpoint and the final answer go through the unbound model).
 func (f *fakeModel) WithTools(tools []*schema.ToolInfo) (model.ToolCallingChatModel, error) {
-	f.mu.Lock()
-	f.tools = append(f.tools, tools)
-	f.mu.Unlock()
-	return f, nil
+	return &boundFake{fakeModel: f, defs: tools}, nil
+}
+
+type boundFake struct {
+	*fakeModel
+	defs []*schema.ToolInfo
+}
+
+func (b *boundFake) WithTools(tools []*schema.ToolInfo) (model.ToolCallingChatModel, error) {
+	return &boundFake{fakeModel: b.fakeModel, defs: tools}, nil
 }
 
 func (f *fakeModel) callCount() int {
@@ -274,4 +294,11 @@ func drain(t *testing.T, ch <-chan domain.TimelineEvent) []domain.TimelineEvent 
 func toolArgs(command string) string {
 	b, _ := json.Marshal(map[string]any{"command": command, "description": "test"})
 	return string(b)
+}
+
+// toolsOf is the tool definitions every request was offered, in order.
+func (f *fakeModel) toolsOf() [][]*schema.ToolInfo {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([][]*schema.ToolInfo(nil), f.tools...)
 }
