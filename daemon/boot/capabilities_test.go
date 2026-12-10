@@ -116,7 +116,7 @@ func chatForTest(t *testing.T, ctx context.Context, home, mcps string, adopt fun
 	if adopt != nil {
 		adopt(kit)
 	}
-	mounted, sys := mountForTest(t, ctx, home, mcps, func(k *engineKit) { *k = *kit })
+	mounted, sys := mountForTest(t, ctx, home, mcps)
 	var wardProvider domain.WardProvider
 	if len(wards) > 0 {
 		wardProvider = wards[0]

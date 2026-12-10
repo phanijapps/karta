@@ -83,8 +83,7 @@ reviewer-only rules than that is aspiration).
 ## 3. Concurrency and locking
 
 3.1 `task test:zh` / `test:shards` / `test:engines` / `test:daemon` /
-   `test:agent-jk` / `test:cli` / `test:desktop` / `check:daemon-hand` /
-   `test:conformance:product-hand`
+   `test:agent-jk` / `test:cli` / `test:desktop` / `test:conformance:product`
    always run with `-race`; nobody "temporarily" drops it. **[gate]** (`task gates`
    rule 3.1 reads the Taskfile: a test task without `-race` fails). The
    one exception is named where it runs: the WebKitGTK parity test in
@@ -130,7 +129,7 @@ reviewer-only rules than that is aspiration).
    coverage)
 
 4.2 No live network in unit tests: external endpoints only via fakes,
-   `httptest`, or injected factories (see the eino adapter's `newModel` seam).
+   `httptest`, or injected factories (see the engine's model seam).
    **[gate]** (literal-URL convenience calls — `http.Get("https://…")`;
    variable-URL calls, `Client.Do`, and other clients are **[reviewer]**)
    *Scope note:* `http.Get(server.URL)` against an httptest server is the
@@ -152,7 +151,7 @@ reviewer-only rules than that is aspiration).
    itself. **[gate]**
    *Why:* these constitution boundaries were hand-run greps until 10;
    hand-run checks rot. The engine rule is about engines, not one package,
-   since 18: a second engine must be admissible by living under `engines/`,
+   since 18 an engine is admissible by living under `engines/`,
    not by widening a path list.
 
 5.2 Every package directory under zh/, shards/, engines/, daemon/ and agent-jk/ carries an `AGENTS.md`
@@ -206,7 +205,7 @@ reviewer-only rules than that is aspiration).
 
 5.6 The client conformance suite (`daemon/apiconformance`) is opt-in
    (`ZBOT_CONFORMANCE=1`, `task test:conformance` / `:product` /
-   `:product-hand`, inside `task verify`): it builds the real daemon, the
+   `:product`, inside `task verify`): it builds the real daemon, the
    real product and the real hand product (23) with
    cgo and starts each in a throwaway home, so a plain `go test ./...`
    must never pay for it (the suite decides in `TestMain`, before any
@@ -274,14 +273,11 @@ reviewer-only rules than that is aspiration).
    (6.2 refuses it by name). The composition root mounts an engine on the
    plate's `domain.AgentEngine` slot and is the one code outside `engines/`
    that asserts the concrete type. Enforced per engine in `ENFORCED_ENGINES`
-   (`eino einohand`) by the same two lines as a shard, its closure allowed
    `zh`, `zbot/shard/*` and itself — plant-falsified, as is 5.1's path.
-   Since 23 the daemon comes in two builds (`-tags einohand` is the second):
-   the gate compiles both and checks each build's dependency closure
-   carries ONE engine — the default's never reaches `zbot/engine/einohand`,
-   the hand build's never reaches `zbot/engine/eino` — with a positive
-   control (a closure that found no engine measured nothing).
-   For the REBUILT tree
+   Since 30 there is ONE engine (`einohand`; the eino engine was retired):
+   the gate checks the daemon's dependency closure carries it and never
+   `zbot/engine/eino` — with a positive control (a closure that found no
+   engine measured nothing).
    the rule is **enforced, not advisory**, per shard in `ENFORCED_SHARDS`
    (`tools memory engine`): two lines — `GOWORK=off go vet` (a shard that
    cannot resolve its own imports fails) and a captured `go list -deps
@@ -336,5 +332,5 @@ Where current behavior is buggy but its fix is out of scope (F-15, F-23, F-24,
 F-30), the rule is a **characterization test that pins the bug** plus a ledger
 entry in the owning follow-up — never a silent comment. When the follow-up
 lands, the test flips to assert the fixed semantics. Current pinned-bug tests:
-`chat/emit_test.go`, `engines/eino/adapter_test.go` (detach + overlap),
+`chat/emit_test.go`,
 `recalleval` vector-insensitivity.

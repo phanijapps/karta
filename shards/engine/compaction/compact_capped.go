@@ -232,14 +232,6 @@ func protectedSplit(messages []domain.Message) (split int, p protectedSpans) {
 
 type protectedSpans struct{ firstOld int }
 
-// ReclaimableSpan returns the half-open message range the capped policy may
-// summarize. Messages outside it remain verbatim; callers must not infer
-// authorization to summarize a message inside it from this range alone.
-func ReclaimableSpan(messages []domain.Message) (int, int) {
-	end, protected := protectedSplit(messages)
-	return protected.firstOld, end
-}
-
 // isTransient recognises the budget middleware's progress nudge and the
 // require_tool_use nudge by their stable openers.
 func isTransient(m domain.Message) bool {

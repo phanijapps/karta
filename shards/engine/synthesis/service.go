@@ -40,12 +40,6 @@ type Service struct {
 	workers           sync.WaitGroup
 }
 
-// CanReuse checks current admission without starting a retry.
-func (s *Service) CanReuse(sessionID, agent string, evidence []store.SynthesisEvidence) error {
-	_, err := s.authorizedEvidence(sessionID, agent, evidence)
-	return err
-}
-
 // authorizedEvidence excludes projections whose current policy cannot be
 // established. Dispatch still rechecks the resulting set under the policy lock.
 func (s *Service) authorizedEvidence(sessionID, agent string, evidence []store.SynthesisEvidence) ([]store.SynthesisEvidence, error) {
@@ -184,15 +178,6 @@ func (s *Service) Cancel(sessionID string) bool {
 	}
 	cancel()
 	return true
-}
-
-// Closing reports whether Shutdown has begun: the service refuses new
-// recoveries and is draining its workers. It is the observable a lifecycle
-// owner (the recovery piece) uses to prove Off ran, without starting a run.
-func (s *Service) Closing() bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.closing
 }
 
 // ActiveSessions lists the sessions with a recovery in flight.

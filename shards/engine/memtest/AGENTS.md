@@ -13,5 +13,5 @@ subject, tags), orders by created-at then id, and pages by cursor with the
 contract's default limit — the semantics the resource indexer's
 cursor-walking read depends on.
 
-Non-test `.go` by Go's rule: the `intentpiece`, `recoverypiece`, and
+Non-test `.go` by Go's rule: the `intentpiece`,
 `resourceindex` tests import it.

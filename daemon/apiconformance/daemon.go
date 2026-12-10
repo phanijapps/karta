@@ -55,7 +55,7 @@ func optIn() bool { return os.Getenv("ZBOT_CONFORMANCE") == "1" }
 func Target() string {
 	switch t := os.Getenv("ZBOT_CONFORMANCE_TARGET"); t {
 	case "product", "product-hand":
-		return t // the product with the eino engine, or with einohand (23)
+		return "product" // "product-hand" was the second build's name (23); there is one product now (30)
 	}
 	return "daemon"
 }
@@ -101,14 +101,11 @@ func buildDaemon(ctx context.Context, tb testing.TB) (string, error) {
 		// vault bound, so the ward scenarios run).
 		cmd := exec.CommandContext(ctx, "go", "build", "-o", binary, "./cmd/zbotd")
 		cmd.Dir = daemonDir
-		if Target() == "product" || Target() == "product-hand" {
+		if Target() == "product" {
 			tags := []string{}
-			if Target() == "product-hand" {
-				tags = append(tags, "einohand") // one engine per binary (23): no eino code in it
-			}
 			cmd = exec.CommandContext(ctx, "go", "build", "-o", binary, ".")
 			cmd.Dir = filepath.Join(daemonDir, "..", "agent-jk")
-			if Target() == "product-hand" { // the run bridge's client beside the product (20), as task build:agent-jk-hand ships it
+			{ // the run bridge's client beside the product (20), as task build:agent-jk ships it
 				client := exec.CommandContext(ctx, "go", "build", "-o", filepath.Join(filepath.Dir(binary), "karta"), "./cmd/karta") // beside the product, where the shell tool looks
 				client.Dir, client.Env = cmd.Dir, append(os.Environ(), "CGO_ENABLED=1", "GOWORK=off")
 				if out, err := client.CombinedOutput(); err != nil {

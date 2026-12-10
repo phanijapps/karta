@@ -1,16 +1,20 @@
 ---
 name: eino-engine-adapter
-description: Implement or modify the CloudWeGo Eino agent engine adapter for z-Bot — the first engine under engines/eino — engines are the only code allowed to import github.com/cloudwego/eino. Use when working in engines/eino/ (its package piece/ included), adding middleware adapters, wiring ADK/DeepAgents/TaskTool/Skill middleware, or swapping to a different agent engine.
+description: Implement or modify Karta's agent engine adapter built on CloudWeGo Eino — engines/einohand (the one engine; engines/eino was retired in 30) — engines are the only code allowed to import github.com/cloudwego/eino. Use when working in engines/einohand/, adding middleware, wiringK/DeepAgents/TaskTool/Skill middleware, or swapping to a different agent engine.
 ---
 
-# Eino Engine Adapter (engines/eino/)
+# Eino Engine Adapter (engines/einohand/)
+
+> 30 (2026-12-10): the eino engine is retired; the references below to
+> `engines/eino/` describe the retired adapter. The living engine is
+> `engines/einohand/` — same isolation rule, one `bash` tool.
 
 Authority: root `AGENTS.md` and the root `AGENTS.md`. This skill operationalizes
 their engine rules.
 
 ## The Isolation Boundary
 
-- `engines/` (today `engines/eino/`) is the **only** code that may import
+- `engines/` (today `engines/einohand/`) is the **only** code that may import
   `github.com/cloudwego/eino` or `eino-ext` modules (go-rules 5.1/6.6); an engine imports
   `zh`, the capability shards and itself, and no shard imports an engine.
 - Everything outside depends on `domain.AgentEngine`:

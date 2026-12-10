@@ -64,7 +64,7 @@ func scenarioResearchOneSchema(ctx context.Context, d *Driver) error {
 			}
 		}
 	}
-	if Target() == "product-hand" {
+	if Target() == "product" {
 		if len(counts) == 0 {
 			return fmt.Errorf("the hand build never reached the fake model with a bash tool")
 		}
@@ -206,16 +206,16 @@ func scenarioResearchShellByDefault(ctx context.Context, d *Driver) error {
 			scriptRow++
 		}
 	}
-	if Target() == "product-hand" && (shellRow != 2 || wardRow != 1 || scriptRow != 1 || markerRow != 1) {
+	if Target() == "product" && (shellRow != 2 || wardRow != 1 || scriptRow != 1 || markerRow != 1) {
 		return fmt.Errorf("the hand build's run: shell rows %d (want 2: the plain command and the script), marker rows %d, ward index rows %d, script rows %d%s", shellRow, markerRow, wardRow, scriptRow, rowsDebug.String())
 	}
 	mu.Lock()
 	analysed := analysisCalls
 	mu.Unlock()
-	if Target() == "product-hand" && analysed != 0 {
+	if Target() == "product" && analysed != 0 {
 		return fmt.Errorf("the hand build made %d analysis call(s) before the run — 28 retired the analyst there", analysed)
 	}
-	if Target() == "product-hand" {
+	if Target() == "product" {
 		// what the model is told instead: the budget, and the ward guidance
 		// as text (a ward is for work worth keeping; work by script)
 		for _, want := range []string{"<budget>\nStep budget: ", "</budget>", "<protocol>", "Do the work by script", "karta ward create"} {
@@ -294,7 +294,7 @@ func scenarioChatShellByDefault(ctx context.Context, d *Driver) error {
 		}
 		return fmt.Errorf("status %s", status(r.HTTPResponse))
 	}
-	if Target() != "product-hand" {
+	if Target() != "product" {
 		return nil
 	}
 	shellRow := 0
@@ -464,7 +464,7 @@ func scenarioChatOneSchema(ctx context.Context, d *Driver) error {
 		return fmt.Errorf("status %s", status(r.HTTPResponse))
 	}
 	counts, bashCalls := seen.snapshot()
-	if Target() == "product-hand" {
+	if Target() == "product" {
 		if len(counts) == 0 {
 			return fmt.Errorf("the hand build's chat exchange never reached the fake model with a bash tool")
 		}

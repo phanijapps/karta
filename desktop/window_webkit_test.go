@@ -239,7 +239,7 @@ func productBinary(t *testing.T) string {
 
 func writeFixtureConfig(t *testing.T, home, addr, vault string) {
 	t.Helper()
-	cfg := fmt.Sprintf("engine: eino\nserver:\n  address: %s\nwards:\n  vault_root: %s\n", addr, vault)
+	cfg := fmt.Sprintf("server:\n  address: %s\nwards:\n  vault_root: %s\n", addr, vault)
 	if err := os.WriteFile(filepath.Join(home, "config.yaml"), []byte(cfg), 0o600); err != nil {
 		t.Fatal(err)
 	}

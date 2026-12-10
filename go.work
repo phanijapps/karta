@@ -1,15 +1,14 @@
 go 1.26.0
 
 use (
-	./zh
-	./shards/tools
-	./shards/memory
-	./shards/engine
-	./engines/eino
-	./engines/einohand
-	./daemon
 	./agent-jk
+	./daemon
+	./engines/einohand
+	./shards/engine
+	./shards/memory
+	./shards/tools
 	./third_party/go-ladybug
+	./zh
 )
 
 // desktop/ (the Karta window, 11) is deliberately NOT a workspace member: its

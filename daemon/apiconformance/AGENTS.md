@@ -2,12 +2,12 @@
 > `./cmd/zbotd` fresh (`GOWORK=off` — the module's replaces must resolve)
 > and starts it there. 08: `ZBOT_CONFORMANCE_TARGET=product` builds `agent-jk`
 > (the vault bound) instead — `task test:conformance:product`; the two
-> runs are inverses on the three ward scenarios. 23: `=product-hand`
-> builds the product with einohand (`-tags einohand`) — `task
-> test:conformance:product-hand`; `research.one-schema-run` (a
+> runs are inverses on the three ward scenarios. 30: one product (einohand;
+> `product-hand` is the old name and maps to `product`) — `task
+> test:conformance:product` builds the `karta` client beside it; `research.one-schema-run` (a
 > `DaemonOnly` scenario with no client half in the manifest, like
 > `wards.unwired`) drives a goal run against a scripted loopback model and
-> asserts the hand build offered exactly one tool definition; 24:
+> asserts the product offered exactly one tool definition; 24:
 > `chat.one-schema-run` proves the same on a Quick Chat exchange; 20:
 > `research.shell-by-default` runs a plain command, `karta ward list` and a
 > script calling `karta` through the real client, bridge and engine;
@@ -36,7 +36,7 @@ transport (`RunAll`).
   Rule 5.5b (the CLI's contract-only closure) would flag a build-by-path
   through the product: build via the relative `./cmd/zbotd` (`daemon.go`). Non-test code takes `ctx` from the caller (rule 2.2).
 - The fixture recipe (`daemon.go`, measured — design D-L2): build with
-  cgo into a temp dir; `<home>/config.yaml` with `engine: eino` +
+  cgo into a temp dir; `<home>/config.yaml` with
   `server.address` + `wards.vault_root`; a fake `HOME` seeded with a copy
   of the operator's `~/.lbdb` (the embedded core's official `fts`
   extension — `task setup:alaya`; skipped with a message when absent),

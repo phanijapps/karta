@@ -13,22 +13,11 @@ type DelegationConfig struct {
 	MaxParallelChildren int `yaml:"max_parallel_children"`
 }
 
-// Engine run paths (engine-adk-spine). The hand-rolled ReAct loop
-// (legacy) and the Eino ADK spine (adk) coexist behind domain.AgentEngine
-// for one soak cycle; both pass the conformance suite. The default is adk
-// since the delegation slice (engine-adk-spine); legacy stays selectable.
-const (
-	LoopLegacy = "legacy"
-	LoopADK    = "adk"
-)
-
 // Default returns the documented defaults. Bootstrap marshals these to the
 // initial config.yaml, so the default file and this function share one
 // source of truth.
 func Default() Config {
 	return Config{
-		Engine:     "eino",
-		EngineLoop: LoopADK,
 		Delegation: DelegationConfig{MaxDepth: DefaultDelegationMaxDepth, MaxParallelChildren: 3},
 		Execution:  defaultExecutionConfig(),
 		Server:     ServerConfig{Address: "127.0.0.1:8787"},

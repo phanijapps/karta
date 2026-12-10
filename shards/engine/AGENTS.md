@@ -14,16 +14,16 @@ standalone (`CGO_ENABLED=1 GOWORK=off`).
 ## Boundary (rule 6.2, enforced)
 
 Imports `zbot/zh/...` and itself — never another shard, never an engine
-(`zbot/engine/…`; the engine left for `engines/eino` in 18), never the
+(`zbot/engine/…`; the engine left for `engines/` in 18), never the
 product (`agent-jk/`). The gate runs `go vet` + a `go list -deps -test` closure
 check for every shard in `ENFORCED_SHARDS`; this shard is on that list.
 
 What that forces, in practice:
 
 - **Tools come in through `domain.Provider`.** The engine never names a
-  builtin or an MCP tool's Go type. It recognises two engine-owned names
-  (`karta_fetch_url` = its own `retrieval.Retrieval`, the `karta_*` goal
-  tools it defines) and treats everything else as opaque.
+  builtin or an MCP tool's Go type. It treats every capability as opaque
+  (the `karta_fetch_url` tool and the typed goal tools left with the eino
+  engine, 30).
 - **Memory comes in through `domain.MemoryStore`.** Intent/recovery/index
   hold the contract; the memory shard implements it.
 - **Wards come in through `domain.WardHost`, asked by NAME.** The product
@@ -53,27 +53,22 @@ promise: the ten names recorded then (`BindRoutingModel`,
 `IsUnknown`) are reachable from `daemon/cmd/zbotd`; 08 made
 `modelrouting.NewWardGuard` (the chat plane's ward-tool guard) reachable
 through the product's chat ward plane. Measured from the workspace root
-since 10, the tree's unreachable names are exactly **one**: the `.Def`
-method that satisfies `domain.Tool` by delegation (`readFileTool.Def`, in
-`engines/eino/contextbudget.go` since 18 — the record lives with it, in
-`engines/eino/AGENTS.md`) — deadcode cannot see dispatch — and that is
-the whole allowlist (`scripts/hygiene-gates.sh`, which also fails if the
-line ever stops appearing). A name nothing calls and no root will call is deleted, never
-listed (05 deleted `CompactTrigger` that way).
-
-## Layout
+since 10, the tree's unreachable names are **none** (30 — the one
+allowlisted floor, a `.Def` method deadcode could not see, left with the
+eino engine); the gate's positive control is that its roots resolve
+(`scripts/hygiene-gates.sh`). A name nothing calls and no root will call
+is deleted, never allowlisted.
 
 | package | responsibility |
 |---|---|
-| ~~`eino`~~ | moved to `engines/eino` (18): an engine is not a capability; no shard imports an engine (rules 6.2/6.6). The adapter — ADK + legacy loops, tool seam (PreToolUse → call → row → PostToolUse), approved-projection persistence, delegation + handoff, history policy and re-authorization, ward bridge |
+| ~~`eino`~~ | retired (30): an engine is not a capability; no shard imports an engine (rules 6.2/6.6). Its capabilities that only it used went with it (`retrieval`, `recoverypiece`, `shards/memory/tools`) |
 | `intent`, `synthesis`, `hooks`, `compaction`, `sysprompt` | the engine's own capabilities |
 | `modelrouting` | cloud/local/ward policy over `providers` + `registry` |
 | `modelsdev` | WHAT A MODEL IS: the pinned models.dev snapshot (stdlib-only) — its trimmed bundle and generator, a configured provider's binding to catalog vendors, lookup (bound / cross / unknown), the one explicit refresh and its cache |
 | `resourceindex` | mirrors skills/agents/MCP into the memory store for recall |
 | `store` | SQLite: sessions, messages, events, approved-source provenance — the Timeline Tree's spine (the largest kernel package; every approved-projection path names it) |
 | `registry`, `providers`, `config`, `noclobber` | the config registry (fsnotify + yaml), the provider store + keyring, the seed prompts/config schema, no-clobber file writes (x/sys) |
-| `retrieval` | `karta_fetch_url`: bounded GET + per-session `SourceIndex` |
-| `intentpiece`, `recoverypiece` | `zh/compose` pieces that mount the above; they consume the engine through the `domain.AgentEngine` slot and name no engine (the engine's own piece lives at `engines/eino/piece`) |
+| `intentpiece` | the `zh/compose` piece that mounts the wrapper; it consumes the engine through the `domain.AgentEngine` slot and names no engine (the engine is constructed directly, `daemon/boot/engine_einohand.go`) |
 | `seams` | cross-piece contract tests + the `contracttest` suite |
 | `wardtest`, `memtest` | reference fakes for `WardProvider`/`MemoryStore` — non-test `.go` because other packages' tests import them |
 
@@ -81,12 +76,12 @@ listed (05 deleted `CompactTrigger` that way).
 
 `cd shards/engine && CGO_ENABLED=1 GOWORK=off go vet ./... && go test -race -count=1 ./...`
 (cgo: SQLite). The full `-race` suite is a few minutes; the store's tests
-dominate. The engine's own suite is `task test:engines` (`engines/eino`).
+dominate. The engine's own suite is `task test:engines` (`engines/einohand`).
 `boundary_test.go` (package `engine_test`) walks the full `-test` closure
 standalone — the same check as the gate, inside `task test:shards`.
 
 **Rosters and prompts derive from the capability registry (15).** With
-`SetCapabilities`, the engine's inventory (`engines/eino`) has as its base the registry's research
+`SetCapabilities`, the engine's inventory (`engines/einohand`) has as its base the registry's research
 plane — minus plane-owned capabilities, whose tools the run's own host
 supplies (the ward seam; 15's review: the declaration's throwaway tools
 once shadowed the guarded plane) — and the MCP capability arrives through

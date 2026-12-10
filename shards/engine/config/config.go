@@ -17,8 +17,8 @@ import (
 // Config is the typed config.yaml schema (v1). Loading is strict: unknown
 // keys are rejected, and failures never fall back to defaults.
 type Config struct {
-	Engine       string             `yaml:"engine"`
-	EngineLoop   string             `yaml:"engine_loop"`
+	Engine       string             `yaml:"engine,omitempty"`      // retired (30): parsed for the boot notice, never read
+	EngineLoop   string             `yaml:"engine_loop,omitempty"` // retired (30): as above
 	Server       ServerConfig       `yaml:"server"`
 	Compaction   CompactionConfig   `yaml:"compaction"`
 	Wards        WardsConfig        `yaml:"wards"`
@@ -310,14 +310,9 @@ func Load(paths Paths) (Config, error) {
 	if err := dec.Decode(&cfg); err != nil {
 		return Config{}, fmt.Errorf("config: parse %s: %w", paths.ConfigFile, err)
 	}
-	if cfg.Engine == "" {
-		return Config{}, fmt.Errorf("config: %s: engine must be set", paths.ConfigFile)
-	}
-	if cfg.EngineLoop == "" {
-		cfg.EngineLoop = LoopADK // absent key: the spine (slice 2 flipped the default; legacy stays selectable for the soak cycle)
-	} else if cfg.EngineLoop != LoopLegacy && cfg.EngineLoop != LoopADK {
-		return Config{}, fmt.Errorf("config: %s: engine_loop must be one of %q, %q (got %q)", paths.ConfigFile, LoopADK, LoopLegacy, cfg.EngineLoop)
-	}
+	// 30: `engine` and `engine_loop` are retired — one engine, one run path.
+	// The keys are still parsed (a strict decoder would fail the homes that
+	// carry them) and never read; boot says so once when they are present.
 	if err := applyContextBudgetDefaults(&cfg, paths.ConfigFile); err != nil {
 		return Config{}, err
 	}

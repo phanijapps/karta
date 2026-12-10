@@ -13,7 +13,7 @@ generated client (`apiclient`) and the client conformance suite
 Not zh: the handlers need chi and oapi-codegen, and zh is stdlib-only.
 Not a shard: the daemon sits at the TOP of the dependency graph — it
 names the kernel (`store`, `providers`, `registry`, `config` — in
-`shards/engine` since 05) and the engine (`eino`, `intent`) concretely,
+`shards/engine` since 05) and the engine (`einohand`, `intent`) concretely,
 and a shard may import neither. It is a **composer**, like a product,
 minus the product: no UI, no wards of its own.
 

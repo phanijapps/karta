@@ -53,9 +53,9 @@ unchanged. Shutdown unmounts in reverse order (the watcher closes there).
 Settings MCP/skill management mutates through the registry's write paths,
 and the MCP connection probe is wired to `mcpprobe.GoSDKProber`.
 
-Memory (`shards/memory/memorypiece`) and the engine (`engines/eino/piece`, the one
-code that names the concrete adapter besides this package's assertions) are
-pieces on the same plate. `mount.go` also owns the three process-level
+Memory (`shards/memory/memorypiece`) is a piece on the same plate; the engine
+(`engines/einohand`) is constructed directly on the seam slot (30 — no
+piece: nothing to withdraw at shutdown). `mount.go` also owns the three process-level
 facts a piece must not (because it cannot undo them): `alaya.SetExtensionDir`
 (the LadybugDB extension directory, a package global), `alaya.DataDir` (the
 one-time rename — the ONLY sanctioned resolver) and the `--seed-memory`
@@ -113,12 +113,12 @@ its execution row (`store.CreateAnalysisExecution` / `FinishExecution`),
 the durable-first `analysis_*` event emission, the per-run Settings
 read (`intent.ReadSettings`), and the model-derived limits seam
 (`analysisWindow`: `catalog.ModelOrID` → `providers.ResolveWindow`).
-  **28: the hand build runs research without the analyst** — under
-  einohand `Enabled` is off, the wrapper emits `analysis_bypassed` naming
-  why ("the model picks its own ward, plan and tools"), no decision call
-  is made, and the `budget` input states the engine's default step budget
-  (`kit.defaultSteps` = einohand's `DefaultMaxSteps`). Under eino the
-  analyst runs as before.
+  **28/30: no pre-run analyst** — `analystFor` is off (`analystBypassReason`:
+  "the model picks its own ward, plan and tools"), the wrapper emits
+  `analysis_bypassed` naming why, no decision call is made, and the
+  `budget` input states the engine's default step budget
+  (`kit.defaultSteps` = einohand's `DefaultMaxSteps`). The Settings card
+  says off and no probe is wired (retiring the analyst's machinery is 38).
   `wireCatalogFacts` installs the store's enricher on the catalog (the
   snapshot's facts ride every catalog read; nothing routes on them), and
   `catalogBindingWarnings` reports a `catalog:` declaration that names
@@ -158,81 +158,65 @@ relay. The planes derive from it: the engine's research inventory reads
 offered; the chat exchange reads the chat plane the same way (the ward
 tools bound to its sticky host, the guards applied as today). `boot.go`
 names no tool provider; the prompt seed file (`tools.md`) carries discipline
-only — the roster is rendered per exchange. The `research` and
-`quick_chat` kinds' `eino.roster` section carries the marker a plane fills
-(27); a kind edited to drop the line, or the hand build, is left alone.
-Agent-named runs receive it inside the research kind's dynamic block
-(eino's ADK spine appends one for children regardless) — delegation is
-follow-up B.
+only — the roster is rendered per exchange. No roster is rendered (30 — the engine's one tool is described in the
+prompt's own words); agent-named runs and delegation are follow-up work.
 
-## The engine switch (23): one wiring file per engine, chosen at build time
+## One engine (30): einohand, wired in `engine_einohand.go`
 
 `boot.go`, `mount.go`, `researchpath.go`, `intentwiring.go`, `catalog.go`
-and `engine_mount.go` speak only the seam — `domain.AgentEngine` on the
-plate's engine slot — and the `engineKit` (the optional machinery an engine
-hands back: catalog and budget always; ward binding, the model-proposal
-validator, the MCP executor's adoption, the recovery recipe and the
-droppers only where the engine has them). The one place the concrete eino
-type is asserted is `recoveryRecipe` (`session_eviction.go`), off the seam
-slot. Every line that names an engine's
-package lives in files that only that engine's build compiles:
+and `engine_mount.go` speak the seam — `domain.AgentEngine` on the
+plate's engine slot — and the `engineKit` (catalog and budget always;
+the session hosts' ward binding, the chat tool hook, the default step
+budget and the run-directory policy). `engine_einohand.go` constructs
+`einohand.New` (the one place the concrete type is named), publishes it on
+the slot from the root scope, and fills the kit. No build tags, no
+second wiring file: the eino engine and its `!einohand` wiring (session
+state, eviction, evidence review, the recovery piece) were deleted in 30.
+**Session hosts (20, `wardhosts.go`):** one sticky ward host per session
+over the product's ward provider, created lazily with the run-directory
+policy (`~/.zbot/runs/<session>`); an enter binds the session row and
+emits `ward_entered`/`ward_created` durable-first; `ensureWard` re-enters
+the bound ward at run start; a run's capabilities are the research
+plane's plus the host's tools (the shell, the ward tools and the ward
+index `wards` — the model picks its own ward) through `ToolsForSession`;
+`ward_use`/`ward_create` carry the local-only policy (`Deps.WardHost` →
+the shared guard). The `__karta` client mode (`daemon/kartaclient`,
+routed before the flags; the `karta` binary beside the product is the
+client) is the run bridge's transport: a script's `karta` call dials the
+engine's socket and exits with the reply's code (`--json -` and
+`--json @file` resolved there); a session's ward is hosted by its
+session host (20 — bound on enter, re-entered at the next run); ward
+deletion and eviction answer `unavailable`, the research kind's
+`einohand.ward_step` names `karta ward use`, `skills.injection` is
+ignored (skills arrive as index rows, 34), a config that still names
+`engine:`/`engine_loop:` hears it once (retired, ignored), and an
+unresolvable input budget fails runs closed (a one-byte ceiling, said
+once).
 
-- `engine_eino.go` (`//go:build !einohand`, the default build) and the three
-  files tagged with it — `session_state_wiring.go`, `session_eviction.go`,
-  `evidence_review.go` — mount eino through its piece with the Configure
-  sequence whole and fill the kit.
-- `engine_einohand.go` (`//go:build einohand`) constructs `einohand.New`,
-  publishes it on the slot from the root scope (no piece: nothing to
-  withdraw), and leaves the eino-only members nil; the routes that depend on
-  them (evidence review, synthesis retry) answer the contract's
-  `unavailable`. **Session hosts (20, `wardhosts.go`):** one sticky ward
-  host per session over the product's ward provider, created lazily with
-  the run-directory policy (`~/.zbot/runs/<session>`); an enter binds the
-  session row and emits `ward_entered`/`ward_created` durable-first;
-  `ensureWard` re-enters the bound ward at run start; a run's capabilities
-  are the research plane's plus the host's tools (the shell, the ward tools
-  and the ward index `wards` — the model picks its own ward) through
-  `ToolsForSession`; `ward_use`/`ward_create` carry the local-only policy
-  (`Deps.WardHost` → the shared guard). The `__karta` client mode
-  (`daemon/kartaclient`, routed before the flags; the `karta` binary beside
-  the product is the client) is the
-  run bridge's transport: a script's `karta` call dials the engine's socket
-  and exits with the reply's code (`--json -` and `--json @file` resolved
-  there); a session's ward is hosted by its session host (20 — bound on
-  enter, re-entered at the next run); ward deletion and eviction still
-  answer `unavailable`, the research kind's `einohand.ward_step` names
-  `karta ward use`,
-  `engine_loop` and `skills.injection` are ignored, and an unresolvable
-  input budget fails runs closed (a one-byte ceiling, said once).
+Builds: `task build:agent-jk` (the product, einohand + the `karta`
+client beside it — the build task checks the binary's strings) and
+`build:daemon`. The oracle: `check:daemon` vets, lints and tests; the
+gate (rule 6.4) checks the daemon's closure carries `zbot/engine/einohand`
+and never `zbot/engine/eino`; `test:conformance:product` drives the suite
+against the product, including `research.one-schema-run` (a scripted
+loopback model sees exactly one tool definition). Never a runtime switch.
 
-Builds: `task build:agent-jk` / `build:daemon` (eino only) and
-`build:agent-jk-hand` / `build:daemon-hand` (`-tags einohand`, no eino code
-— the build task checks the binary's strings). The oracle:
-`check:daemon-hand` vets, lints and tests the daemon under the tag and
-requires the hand build's own engine test; `test:conformance:product-hand`
-drives the suite against the hand product, including
-`research.one-schema-run` (a scripted loopback model sees exactly one tool
-definition). Never a runtime switch; never both engines in one binary.
+## The chat plane's one tool (24)
 
-## The chat plane follows the engine (24)
-
-`engineKit.chatTools` (nil on eino) lets a build replace the chat
-exchange's typed tools: `wireChatToolPlane` computes the guarded set as
-before and, when the hook is set, hands it to the kit — the einohand
-build returns one tool, `einohand.NewCommandTool` over that set, so Quick
-Chat reaches the same guarded capabilities as `karta …` verbs. The
-guards apply as inner tools; on eino the chat fills its roster marker
-with the one definition — the hand build's prompt carries no `<roster>`
-section at all (`eino.roster` is eino's).
+`engineKit.chatTools` replaces the chat exchange's typed tools:
+`wireChatToolPlane` computes the guarded set and hands it to the kit —
+`einohand.NewCommandTool` over that set, so Quick Chat reaches the same
+guarded capabilities as `karta …` verbs through one `bash` tool. The
+guards apply as inner tools; the prompt carries no `<roster>` section
+(the `roster` input is gone with eino).
 
 ## Prompt kinds (27)
 
 `config/prompts/kinds/<kind>.yaml` — one YAML array per prompt kind, each
 entry `key: value` rendered as `<key>…</key>` (`shards/engine/sysprompt`).
 Boot validates the kinds once (a broken install never starts) and builds
-one `Renderer` for the mounted engine (`kit.engineName`): eino supplies
-the `roster` input (the marker it fills with its live inventory), einohand
-supplies nothing it cannot fill, so an `eino.*` section is skipped there.
+one `Renderer` for the engine (`engineName`): no input is pre-supplied, so
+an `eino.*` section is skipped (the seeded kinds lose them in 31).
 Research runs render the `research` kind in the intent wrapper
 (`RenderResearch`: dynamic sections only for agent-named runs); Quick Chat
 renders `quick_chat` as its ONE system message, the recall inside it as

@@ -104,12 +104,10 @@ engines/                # ENGINES, NOT CAPABILITIES — each its own module zbot
                          #   shard + itself — never the daemon, a product, or another engine — and is the ONLY code that imports Eino. Chess
                          #   engines behind one protocol (the zh/domain.AgentEngine seam): different inner workings, same moves. The composition
                          #   root publishes an engine on the plate's domain.AgentEngine slot; no shard names an engine.
-  eino/                  #   THE FIRST ENGINE — the CloudWeGo Eino adapter (ADK + legacy loops, the tool seam, delegation, history policy) +
-                         #   piece/ (the one caller of its constructor; engines/eino/piece). Built by `task build:agent-jk` (the default)
-  einohand/              #   THE SECOND ENGINE (engines/einohand, 19): a lean driver on Eino, ONE `bash` tool, Karta's capabilities as `karta …` commands
-                         #   executed under their inner names on its own seam; gated by the engine-contract suite. Under this build
-                         #   Quick Chat offers the same one tool (24: `NewCommandTool`, mounted by the chat plane). Built by `task build:agent-jk-hand`
-                         #   (`-tags einohand`; 23): one engine per binary, chosen at build time in daemon/boot's tagged wiring files.
+  einohand/              #   THE ENGINE (engines/einohand): a lean driver on Eino, ONE `bash` tool, Karta's capabilities as `karta …` commands
+                         #   executed under their inner names on its own seam; gated by the engine-contract suite (`shards/engine/seams`).
+                         #   Quick Chat offers the same one tool (24: `NewCommandTool`, mounted by the chat plane). Built by `task build:agent-jk`
+                         #   (30: the eino engine was retired — one engine, no build-time switch; its wiring files went with it).
 daemon/                  # THE DAEMON — module zbot/daemon (rule 6.4): the contract's HTTP/SSE handlers (chi + oapi-codegen),
                          #   the harness services they name (chat, scheduler, skillhub, mcpimport, uiprefs), the MCP probe,
                          #   boot/ — THE COMPOSITION RECIPE as a library (08): boot.Run(ctx, Config{Home, Wards, UI});
@@ -211,25 +209,16 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     walks the full `-test` closure; a module that cannot resolve its own
     imports is a failure, never an empty pass.
   - `task test:engines` — every engine under `engines/` (18; today
-    `eino` and `einohand`), standalone (`CGO_ENABLED=1 GOWORK=off`; cgo: the Eino JSON
-    library), `-race`: the engine's suite (the moved adapter's 410 tests and
-    its piece) and its own `boundary_test.go` — closure `zbot/zh`,
-    `zbot/shard/*` and itself.
+    `einohand`, the one engine since 30), standalone (`CGO_ENABLED=1 GOWORK=off`; cgo: the Eino JSON
+    library), `-race`: the engine's suite and its own `boundary_test.go` —
+    closure `zbot/zh`, `zbot/shard/*` and itself.
   - `task test:daemon` — the daemon, standalone (`CGO_ENABLED=1 GOWORK=off`),
     `-race`: the daemon's own tests (server, chat, scheduler, skill hub, the
     probe, ward deletion) with the reference ward host; the root's own
     tests. `task lint:daemon` lints it (0).
   - `task build:daemon` — builds `daemon/bin/zbotd`, the headless daemon (no vault).
-  - `task build:agent-jk` — builds `agent-jk/bin/agent-jk`, THE PRODUCT (the vault bound, the UI embedded via `-tags embedui` after `build:ui`). `task build:cli` → `agent-jk/bin/zbot`. `task build:agent-jk-hand` →
-    `agent-jk/bin/agent-jk-hand`, the same product with einohand and no eino
-    code (23; the task checks the binary's strings).
-  - `task test:conformance:product` — the suite against the PRODUCT binary: the vault scenarios run and pass; `wards.unwired` skips (the inverse of the daemon's run).
-  - `task test:conformance:product-hand` — the same suite against the hand
-    product (23), `research.one-schema-run` and `chat.one-schema-run`
-    (24) included: a scripted loopback model is offered exactly one tool
-    definition and its `karta help` round is a tool row — on a research
-    run and on a Quick Chat exchange. `task check:daemon-hand` vets, lints and tests the daemon
-    under the tag.
+  - `task build:agent-jk` — builds `agent-jk/bin/agent-jk`, THE PRODUCT (the vault bound, the UI embedded via `-tags embedui` after `build:ui`). The task also builds the run bridge's client, `agent-jk/bin/karta`, beside the product, and checks the binary's strings (einohand in). `task build:cli` → `agent-jk/bin/zbot`.
+  - `task test:conformance:product` — the suite against the PRODUCT binary: the vault scenarios run and pass; `wards.unwired` skips (the inverse of the daemon's run); `research.one-schema-run` and `chat.one-schema-run` (24) prove a scripted loopback model is offered exactly one tool definition and its `karta help` round is a tool row — on a research run and on a Quick Chat exchange (the suite builds the `karta` client beside the product).
   - `task test:conformance` — THE ORACLE: builds `daemon/cmd/zbotd` FRESH,
     starts it in a throwaway home, drives every scenario in
     `contracts/conformance-scenarios.json` through the generated client +
@@ -257,11 +246,8 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     parity tags, so the GUI file and the WebKitGTK probe are checked): zero
     findings since 10 (the 93-finding exported-comment
     debt in `zh/domain` was paid then; the ratchet's `lint` baseline is 0).
-  - `task check:daemon-hand` — the daemon under the einohand tag (23):
-    vet, lint and every test with `-race`, and the hand build's own engine
-    test (`TestHandBuildMountsEinohand`), so a dropped tag cannot pass as
-    the default build. `task build:agent-jk-hand` checks the binary's
-    strings: einohand in, eino's compaction notice out.
+  - the engine's own test (`TestBootMountsEinohand`) rides in `task
+    test:daemon` (30 — no second build to check).
   - `task gates` — rule 6.3 is enforced for the product (nothing
     below reaches `zbot/agent-jk`; its closure names only zh, shards, the
     daemon and itself — both plant-falsified), rule 6.4 for the daemon
@@ -274,13 +260,12 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     standalone (a shard that cannot resolve its own imports fails) and
     walks the `go list -deps -test` closure (a resolving cross-shard import
     fails by name). Both lines are plant-falsified. Rule 6.6 is **enforced**
-    for every engine in `ENFORCED_ENGINES` (default: `eino einohand`) the same two
+    for every engine in `ENFORCED_ENGINES` (default: `einohand`) the same two
     ways, its closure allowed `zbot/zh`, `zbot/shard/*` and itself; and rule
     5.1 admits an Eino import only under `engines/` — each plant-falsified
-    (18), the daemon must compile under `-tags einohand` too, and each
-  build's dependency closure carries ONE engine — the default's never
-  reaches einohand, the hand build's never reaches eino, with a positive
-  control (23).
+    (18), and since 30 the daemon's dependency closure carries ONE engine —
+    `zbot/engine/einohand`, never the retired `zbot/engine/eino` — with a
+    positive control.
   - `task hygiene` — the ratchet (go-rules rule 7): deadcode, over-budget
     files, nolint, markers, panics, `any` fields, lint — EVERY row measures
     the whole tree (`zh/`, `shards/`, `engines/`, `daemon/`, `agent-jk/`, `desktop/`);
@@ -290,11 +275,12 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     root for the tree (inside one module, callers in other modules are
     invisible — 72 false hits in zh alone) and from its own module for the
     window; its output is FILE paths, and the row asserts its allowlisted
-    floor line still appears. **Harness entry points** — the dispatch-only
-    `.Def` methods deadcode cannot see — are allowlisted BY NAME in
-    `scripts/hygiene-gates.sh` (one today, `readFileTool.Def`, recorded in
-    `engines/eino/AGENTS.md`); a name nothing calls and no root will call
-    is deleted, not allowlisted.
+    roots resolve (30 — the old floor, an allowlisted unreachable symbol in
+    the retired eino engine, is gone). **Harness entry points** — the
+    dispatch-only `.Def` methods deadcode cannot see — are allowlisted BY
+    NAME in `scripts/hygiene-gates.sh` (none today); a name nothing calls
+    and no root will call
+is deleted, not allowlisted.
 - **The engineering rules these enforce live in [`docs/development/go-rules.md`](docs/development/go-rules.md) — every rule states its rationale and enforcement; a rule without enforcement does not belong there.
 
 ## Definition of Done

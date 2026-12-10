@@ -27,23 +27,20 @@ import (
 	"zbot/zh/eventbus"
 )
 
-// analystSwitch is the wrapper's analysis switch for this build: on eino
-// it is config.yaml's; on the hand build (28) the analyst never runs —
-// the model picks its own ward, plan and tools — and a run's budget is
-// the engine's default, told to the model.
+// analystSwitch is the wrapper's analysis switch. One engine (30): the
+// analyst never runs before a goal — the model picks its own ward, plan
+// and tools — and a run's budget is the engine's default, told to the
+// model (28).
 type analystSwitch struct {
 	on     bool
 	reason string
 	steps  int
 }
 
-const handBuildBypass = "the hand build: the model picks its own ward, plan and tools"
+const analystBypassReason = "no pre-run analyst: the model picks its own ward, plan and tools"
 
-func analystFor(cfg config.Config, engineName string, defaultSteps int) analystSwitch {
-	if engineName == "einohand" {
-		return analystSwitch{on: false, reason: handBuildBypass, steps: defaultSteps}
-	}
-	return analystSwitch{on: cfg.Intent.On()}
+func analystFor(defaultSteps int) analystSwitch {
+	return analystSwitch{on: false, reason: analystBypassReason, steps: defaultSteps}
 }
 
 // wireIntentMiddleware returns the engine goal runs use.
@@ -75,13 +72,10 @@ type intentDeps struct {
 // it lives here in the composition root; intentpiece owns the lifecycle.
 func intentRecipe(live intentpiece.Live, d intentDeps) (*intent.Wrapper, func(), error) {
 	cfg, reg, db, bus, eng, alayaSys, provStore, catalog, wardVault, configDir, ctx := d.cfg, live.Registry, d.db, d.bus, live.Engine, live.Memory, d.provStore, d.catalog, d.wardVault, d.configDir, d.ctx
-	analyst := analystFor(cfg, d.kit.engineName, d.kit.defaultSteps)
+	analyst := analystFor(d.kit.defaultSteps)
 	// The slot carries the seam; the concrete engine is the composition
 	// root's business, asserted here once (18). The wrapper takes the seam.
 	validateModel := modelrouting.PreferredModelValidator(catalog, provStore, cfg.Providers)
-	if d.kit.setModelValidator != nil {
-		d.kit.setModelValidator(validateModel)
-	}
 	wrapper := &intent.Wrapper{
 		Engine: eng,
 		Analyzer: &intent.Analyzer{
@@ -96,7 +90,7 @@ func intentRecipe(live intentpiece.Live, d intentDeps) (*intent.Wrapper, func(),
 		// Skills on demand (engine-adk-spine D3): names in the prompt and
 		// bodies through the engine's skill tool — only on the ADK spine;
 		// the legacy loop (and skills.injection: bodies) keeps full bodies.
-		ProgressiveSkills: d.kit.progressiveSkills,
+		ProgressiveSkills: false, // the engine has no skill tool (skills arrive as index rows, 34)
 		Wards:             wardIndex(ctx, wardVault, d.kit),
 		RecallFn: func(ctx context.Context, goal string) ([]string, []string) {
 			// Memory: fused recall minus resource-index records.

@@ -123,7 +123,7 @@ done < <(for m in $(newtree_dirs); do (cd "$m" && go list -f '{{.Dir}}' ./... 2>
 # not hide an un-raced one (15: the WebKitGTK parity command). An exemption
 # is explicit — a `race-exempt: <reason>` comment on the line above the
 # command — so the gate reads the reason, not the absence.
-for t in test:zh test:shards test:engines test:daemon test:agent-jk test:cli test:desktop check:daemon-hand test:conformance:product-hand; do
+for t in test:zh test:shards test:engines test:daemon test:agent-jk test:cli test:desktop test:conformance:product; do
   # Collected first, reported in THIS shell: a `while` on a pipeline runs
   # in a subshell, where note's fail=1 never reached the verdict — the
   # rule was fail-open until 16 planted a violation and saw "gates: OK".
@@ -231,7 +231,7 @@ fi
 # An engine may import the kernel, every capability shard and its own module
 # — never the daemon, the product, or another engine (18). Standalone, like the
 # shards: a module that cannot resolve its own imports is a failure, not a pass.
-ENFORCED_ENGINES="${ENFORCED_ENGINES:-eino einohand}"
+ENFORCED_ENGINES="${ENFORCED_ENGINES:-einohand}"
 measured_engines=0
 for name in $ENFORCED_ENGINES; do
   dir="$REPO_ROOT/engines/$name"
@@ -260,31 +260,17 @@ else
   below=$(printf '%s\n' "$below_out" | grep '^zbot/daemon' | sort -u || true)
   raw=$(grep -rln --include='*.go' '"zbot/daemon' "$REPO_ROOT/zh" "$REPO_ROOT/shards" "$REPO_ROOT/engines" 2>/dev/null | sort -u || true)
   [[ -z "$below$raw" ]] || { fail=1; echo "GATE FAIL: rule 6.4: a package below the daemon imports it:" >&2; printf '%s\n%s\n' "$below" "$raw" | sed "s|$REPO_ROOT/||; s/^/    /" >&2; }
-  # 23: both builds must compile — the daemon under the einohand tag too —
-  # and each carries ONE engine: the default's closure never reaches einohand,
-  # the hand build's never reaches eino (a build tag that stops excluding is
-  # a second engine in the binary).
-  if ! hand_vet_out=$(cd "$daemon_dir" && GOWORK=off go vet -tags einohand ./... 2>&1); then
-    fail=1; echo "GATE FAIL: rule 6.4: daemon does not compile under -tags einohand (23): $(printf '%s\n' "$hand_vet_out" | tail -3 | tr '\n' ' ')" >&2
+  # 30: ONE engine — the daemon's closure carries einohand and never the
+  # retired eino (a closure that reaches it is a second engine in the binary).
+  engine_out=$(cd "$daemon_dir" && GOWORK=off go list -deps ./... 2>&1) \
+    || { fail=1; echo "GATE FAIL: rule 6.4: go list over the daemon failed: $(printf '%s\n' "$engine_out" | tail -2 | tr '\n' ' ')" >&2; engine_out=""; }
+  engine_closure=$(printf '%s\n' "$engine_out" | grep -E '^zbot/engine/[a-z]+(/|$)' | sort -u)
+  # positive control: a measurement that found no engine measured nothing
+  if ! printf '%s\n' "$engine_closure" | grep -qE '^zbot/engine/einohand(/|$)'; then
+    fail=1; echo "GATE FAIL: rule 6.4: the daemon's closure carries no einohand — the measurement found no engine (30)" >&2
   fi
-  default_out=$(cd "$daemon_dir" && GOWORK=off go list -deps ./... 2>&1) \
-    || { fail=1; echo "GATE FAIL: rule 6.4: go list over the default daemon failed: $(printf '%s\n' "$default_out" | tail -2 | tr '\n' ' ')" >&2; default_out=""; }
-  hand_out=$(cd "$daemon_dir" && GOWORK=off go list -deps -tags einohand ./... 2>&1) \
-    || { fail=1; echo "GATE FAIL: rule 6.4: go list over the hand daemon (-tags einohand) failed: $(printf '%s\n' "$hand_out" | tail -2 | tr '\n' ' ')" >&2; hand_out=""; }
-  default_closure=$(printf '%s\n' "$default_out" | grep -E '^zbot/engine/(eino|einohand)(/|$)' | sort -u)
-  hand_closure=$(printf '%s\n' "$hand_out" | grep -E '^zbot/engine/(eino|einohand)(/|$)' | sort -u)
-  # positive controls: a measurement that found no engine measured nothing
-  if ! printf '%s\n' "$default_closure" | grep -qE '^zbot/engine/eino(/|$)'; then
-    fail=1; echo "GATE FAIL: rule 6.4: the default daemon's closure carries no eino — the measurement found no engine (23)" >&2
-  fi
-  if ! printf '%s\n' "$hand_closure" | grep -qE '^zbot/engine/einohand(/|$)'; then
-    fail=1; echo "GATE FAIL: rule 6.4: the hand daemon's closure carries no einohand — the measurement found no engine (23)" >&2
-  fi
-  if printf '%s\n' "$default_closure" | grep -qE '^zbot/engine/einohand(/|$)'; then
-    fail=1; echo "GATE FAIL: rule 6.4: the default daemon reaches einohand — one engine per binary (23): $(printf '%s\n' "$default_closure" | tr '\n' ' ')" >&2
-  fi
-  if printf '%s\n' "$hand_closure" | grep -qE '^zbot/engine/eino(/|$)'; then
-    fail=1; echo "GATE FAIL: rule 6.4: the hand daemon reaches eino — one engine per binary (23): $(printf '%s\n' "$hand_closure" | tr '\n' ' ')" >&2
+  if printf '%s\n' "$engine_closure" | grep -qE '^zbot/engine/eino(/|$)'; then
+    fail=1; echo "GATE FAIL: rule 6.4: the daemon reaches eino — one engine, einohand (30): $(printf '%s\n' "$engine_closure" | tr '\n' ' ')" >&2
   fi
   daemon_deps=$(cd "$daemon_dir" && go list -deps -test ./... 2>&1) \
     || { fail=1; echo "GATE FAIL: rule 6.4: daemon: go list failed: $daemon_deps" >&2; daemon_deps=""; }

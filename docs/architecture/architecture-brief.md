@@ -204,3 +204,13 @@ timeout_ms: 5000
 4. **Eino Engine Adapter \+ Bubbletea CLI:** Wire `internal/engine/eino/` (`deep.New`, Ward-scoped FS/Shell, MCP, Skills, Compaction & Hook middlewares) and stream events to `cmd/zbot`.  
 5. **Memory & Distillation:** Add SQLite \+ `sqlite-vec` \+ FTS5 \+ local ONNX embedder \+ post-session distillation pipeline.  
 6. **Svelte 5 Frontend \+ Wails v3 Desktop:** Scaffold `frontend/` (Chat \+ Timeline Tree \+ Config inspector) and wrap with `desktop/` Wails v3 system tray.
+
+## Addendum — one engine (2026-12-10, change 30)
+
+The eino engine (`engines/eino`: ADK + legacy loops, typed tools,
+delegation, history policy) and the build-time switch (23) were retired
+on the `alpha-hand` line. Karta's engine is `engines/einohand` — a lean
+driver on the Eino library with ONE `bash` tool and Karta's capabilities
+as `karta …` commands. The Eino *library* stays under the engine (rule
+5.1); only the second engine is gone. Everything this brief says about
+two engines behind the seam is history from here on.

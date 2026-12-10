@@ -236,14 +236,6 @@ func ResolvedLocalModel(catalog *providers.Catalog) func(providers.Provider, str
 	}
 }
 
-// ResolvedCloudModel is the engine's cloud-tier predicate over a resolved
-// provider and model.
-func ResolvedCloudModel(catalog *providers.Catalog) func(providers.Provider, string) bool {
-	return func(provider providers.Provider, model string) bool {
-		return ResolvedModelTier(catalog, provider, model) == "cloud"
-	}
-}
-
 // ResolvedModelTier resolves a model's tier: the catalog entry when its
 // fingerprint matches the provider, else the provider's declared locality.
 func ResolvedModelTier(catalog *providers.Catalog, provider providers.Provider, model string) string {

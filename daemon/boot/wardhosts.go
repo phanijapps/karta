@@ -1,5 +1,3 @@
-//go:build einohand
-
 package boot
 
 // The hand build's session hosts (20): one sticky ward host per session

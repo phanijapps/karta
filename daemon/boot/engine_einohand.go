@@ -1,5 +1,3 @@
-//go:build einohand
-
 package boot
 
 // The HAND build's engine wiring (23): einohand, mounted on the seam with
@@ -22,13 +20,13 @@ import (
 	"zbot/zh/domain"
 )
 
+// engineName is the engine's name — the one this product has.
+const engineName = "einohand"
+
 // mountEngine constructs einohand, publishes it on the seam slot from the
 // root scope (it has no piece of its own: nothing to withdraw at
 // shutdown), and fills the kit with what this build has.
 func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *engineKit) error {
-	if in.cfg.EngineLoop != "" && in.cfg.EngineLoop != "adk" {
-		log.Printf("einohand: engine_loop %q is not read by this build; einohand has one run path", in.cfg.EngineLoop)
-	}
 	kit.catalog = restoreCatalog(in.db, in.provStore)
 	kit.budget = modelrouting.ModelInputBudget(in.provStore, kit.catalog)
 	// Session hosts (20): the shell is the default path — a plain command
@@ -80,7 +78,6 @@ func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *eng
 	// and its runs proceed unhosted — a valid state (05)
 	// 24: Quick Chat gets the one tool too — the same parser, verb table and
 	// hooks as research, over the chat plane's guarded capabilities.
-	kit.engineName = "einohand"
 	kit.defaultSteps = einohand.DefaultMaxSteps
 	kit.chatTools = func(typed []domain.Tool, sessionID string) []domain.Tool {
 		return []domain.Tool{einohand.NewCommandTool(einohand.CommandToolOptions{

@@ -1,12 +1,12 @@
 # engine/einohand
 
-Karta's second engine — a chess engine behind the one protocol
+Karta's engine — behind the one protocol (the eino engine was retired in 30)
 (`zh/domain.AgentEngine`), with different inner workings. It lives under
 `engines/` (18), its own module `zbot/engine/einohand`; its closure is
 `zbot/zh`, `zbot/shard/*` and itself (`boundary_test.go`, gates rule 6.6);
 it never imports the first engine. Selected at build time since 23:
 `daemon/boot/engine_einohand.go` (`//go:build einohand`) mounts it; the
-product built with `task build:agent-jk-hand` carries it and no eino.
+product (`task build:agent-jk`) carries it.
 
 ## What it is
 
@@ -98,7 +98,7 @@ product built with `task build:agent-jk-hand` carries it and no eino.
 ## Boundaries
 
 - Imports: the kernel, the capability shards (store, providers, registry,
-  hooks, compaction's request guard), Eino. Never `zbot/engine/eino`, never
+  hooks, compaction's request guard), Eino. Never another engine (none exists since 30), never
   the daemon, never the product.
 - The protocol is the obligation: `TestEinohandContractSuite` runs the
   engine-contract suite every engine must pass (`shards/engine/seams/

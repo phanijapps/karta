@@ -20,7 +20,7 @@ it on the `"goal_engine"` slot.
 **Why a Configure callback.** The 170-line recipe (analyzer, completer,
 persona, wards, recall, resource-index hooks, research intent) is wiring and
 stays in the composition root (`cmd/zbotd/intentwiring.go: intentRecipe`).
-This piece owns the lifecycle. Same seam as `engines/eino/piece` — and
+This piece owns the lifecycle. Same seam as every consumer of the engine — and
 this piece reads the engine through the `domain.AgentEngine` slot, never
 naming it (18).
 

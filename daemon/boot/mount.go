@@ -21,10 +21,8 @@ import (
 	"zbot/shard/engine/config"
 	"zbot/shard/engine/intent"
 	"zbot/shard/engine/intentpiece"
-	"zbot/shard/engine/recoverypiece"
 	"zbot/shard/engine/registry"
 	"zbot/shard/engine/registrypiece"
-	"zbot/shard/engine/synthesis"
 	"zbot/shard/memory/alaya"
 	"zbot/shard/memory/embeddingpiece"
 	"zbot/shard/memory/memorypiece"
@@ -251,25 +249,6 @@ func (m *mounts) mountIntent(ctx context.Context, deps intentDeps, recipe func(i
 	return out, nil
 }
 
-// mountRecovery mounts research-run recovery — a consumer with a real Off
-// (the synthesis service's Shutdown) — and waits for the service.
-func (m *mounts) mountRecovery(ctx context.Context, deps recoveryDeps, recipe func(recoverypiece.Live, recoveryDeps) (*synthesis.Service, error), log func(error)) (*compose.Slot[*synthesis.Service], error) {
-	out := compose.NewSlot[*synthesis.Service](m.plate)
-	ps := m.plate.Mount(&recoverypiece.Piece[recoveryDeps]{
-		Slots: recoverypiece.Slots{Engine: m.engine, Memory: m.memStore, Registry: m.registry},
-		Deps:  recoverypiece.Deps[recoveryDeps]{Raw: deps},
-		Slot:  out,
-		Log:   log,
-		Configure: func(live recoverypiece.Live, d recoverypiece.Deps[recoveryDeps]) (*synthesis.Service, error) {
-			return recipe(live, d.Raw)
-		},
-	})
-	if err := m.wait(ctx, "recovery", ps); err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 // wait blocks until a mounted piece is live, wrapping its recipe's error.
 func (m *mounts) wait(ctx context.Context, name string, ps *compose.PieceState) error {
 	switch err := ps.Wait(ctx); {
@@ -280,15 +259,6 @@ func (m *mounts) wait(ctx context.Context, name string, ps *compose.PieceState) 
 	default:
 		return fmt.Errorf("mount %s: %w", name, err)
 	}
-}
-
-// getRecovery returns the live synthesis service through its slot.
-func (m *mounts) getRecovery(out *compose.Slot[*synthesis.Service]) *synthesis.Service {
-	svc, _, ok := out.Get()
-	if !ok {
-		panic("mounts: recovery slot is unbound")
-	}
-	return svc
 }
 
 // getIntent returns the live goal engine through its slot.

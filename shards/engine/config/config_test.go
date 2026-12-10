@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"gopkg.in/yaml.v3"
+
 	"zbot/shard/engine/registry"
 )
 
@@ -728,31 +730,6 @@ func TestDelegationMaxDepth(t *testing.T) {
 	}
 }
 
-// engine_loop (engine-adk-spine): absent = legacy (the transition
-// default); adk selects the ADK spine; anything else fails loudly.
-func TestEngineLoop(t *testing.T) {
-	paths := NewPaths(t.TempDir())
-	writeConfig(t, paths, "engine: eino\nserver:\n    address: 127.0.0.1:9999\n")
-	cfg, err := Load(paths)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cfg.EngineLoop != LoopADK {
-		t.Fatalf("absent engine_loop must default to %q (the spine), got %q", LoopADK, cfg.EngineLoop)
-	}
-	writeConfig(t, paths, "engine: eino\nengine_loop: adk\nserver:\n    address: 127.0.0.1:9999\n")
-	if cfg, err = Load(paths); err != nil || cfg.EngineLoop != LoopADK {
-		t.Fatalf("explicit engine_loop: %q %v", cfg.EngineLoop, err)
-	}
-	writeConfig(t, paths, "engine: eino\nengine_loop: spaghetti\nserver:\n    address: 127.0.0.1:9999\n")
-	if _, err = Load(paths); err == nil || !strings.Contains(err.Error(), "engine_loop") {
-		t.Fatalf("unknown engine_loop must fail loudly naming the key: %v", err)
-	}
-	if d := Default(); d.EngineLoop != LoopADK {
-		t.Fatalf("Default().EngineLoop must be %q (the documented default), got %q", LoopADK, d.EngineLoop)
-	}
-}
-
 // skills.injection + compaction.summarizer + compaction.tool_result_cap
 // (engine-adk-spine): absent keys = progressive / the run's own model /
 // the 12 KB cap; explicit values load; unknown values fail loudly.
@@ -839,4 +816,31 @@ func TestLoadAlayaSectionAndTheRenamedKeys(t *testing.T) {
 			t.Fatalf("alaya section not applied: %+v", cfg.Alaya)
 		}
 	})
+}
+
+// TestEngineKeysAreRetired (30): one engine — a config that still names
+// `engine`/`engine_loop` loads (the keys are parsed and ignored, whatever
+// their value), a config without them loads, and a fresh default writes
+// neither.
+func TestEngineKeysAreRetired(t *testing.T) {
+	paths := NewPaths(t.TempDir())
+	writeConfig(t, paths, "engine: eino\nengine_loop: legacy\nserver:\n    address: 127.0.0.1:1\n")
+	cfg, err := Load(paths)
+	if err != nil {
+		t.Fatalf("a home naming the retired keys must load: %v", err)
+	}
+	if cfg.Engine != "eino" || cfg.EngineLoop != "legacy" {
+		t.Fatalf("the retired keys are still parsed (for the boot notice): %+v", cfg)
+	}
+	writeConfig(t, paths, "engine: einohand\nengine_loop: bogus\nserver:\n    address: 127.0.0.1:1\n")
+	if _, err := Load(paths); err != nil {
+		t.Fatalf("no value of a retired key is validated: %v", err)
+	}
+	writeConfig(t, paths, "server:\n    address: 127.0.0.1:1\n")
+	if _, err := Load(paths); err != nil {
+		t.Fatalf("a config without the keys must load: %v", err)
+	}
+	if raw, err := yaml.Marshal(Default()); err != nil || strings.Contains(string(raw), "engine:") || strings.Contains(string(raw), "engine_loop:") {
+		t.Fatalf("a fresh default writes a retired key: %v\n%s", err, raw)
+	}
 }

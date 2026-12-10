@@ -119,12 +119,12 @@ The header model picker is live: it reads the daemon's in-memory model catalog (
 
 Pre-execution intent analysis runs as a real agent: the **Intent Analyst** (`~/.zbot/agents/intent-analyst.md`, seeded write-once — no tools, never delegated to) makes one validated decision before every research run, recorded on its own execution row with token accounting and an observable trail (`analysis_started` → `analysis_completed` / `analysis_bypassed` / `analysis_failed`, with model, tokens in/out, duration, attempts). Its limits are the selected model's own: the context window resolves through one chain — your `model_limits.yaml`, Ollama's `/api/show` at catalog refresh, the models.dev snapshot bound to the provider's endpoint, the residual local table, the snapshot's cross-vendor minimum, then a 128k fallback; the analyst asks for the model's declared max output when the snapshot knows it, else the window, and the catalog packet shrinks only if the prompt would exceed window − 4k — no token knobs anywhere. The model follows one chain: the ward's orchestrator model when a ward hosts the session, else Settings → Advanced → **Intent Analysis** (a provider/model picker with each model's window, a read-only derivation line, and a **Test analysis** button that runs one real decision and reports tokens, duration, attempts, and whether trimming fired), else the agent file, else `config.yaml`, else the run's model. Decision document: [intent-analysis-enhancement-plan](../architecture/intent-analysis-enhancement-plan.md).
 
-**Under the einohand build there is no pre-run analyst** (28): a research
+**There is no pre-run analyst** (28, and one engine since 30): a research
 run starts on its first model call; the research prompt carries the ward
 guidance as text (a ward is for work worth keeping — `karta ward list`,
 `karta ward use`, `karta ward create`) and states the step budget; the
-Timeline shows `analysis_bypassed` naming why. The Intent Analyst stays
-for the eino build, where its answers drive typed tools and skills.
+Timeline shows `analysis_bypassed` naming why. The analyst's machinery
+stays wired but never runs (retiring it is change 38).
 A research ward is four things — `AGENTS.md`, `wiki/`, `src/`,
 `.attachments/` — and the work is done by script.
 
@@ -185,15 +185,13 @@ unavailable until it is resolved. Anything revoked between the assessment's
 admission and its verdict causes the verdict to be discarded rather than
 recorded.
 
-## Two builds of the product (2026-12-07, change 23)
+## One engine (2026-12-10, change 30)
 
-Karta ships as two builds of the same product, one engine each, chosen at
-build time: the default (`task build:agent-jk`, the eino engine) and the
-hand build (`task build:agent-jk-hand`, einohand — one `bash` tool, Karta's
-capabilities as `karta …` commands). There is no setting for this and no
-binary that carries both. Both write the same Timeline Tree, so sessions
-stay readable either way. The window launches the product beside it; until
-the owner switches, that is the default build. On the hand build today a
-goal session runs with one tool, memory and knowledge verbs, and typed
-refusals; the ward shell, ranked skills, the context view, threads and the
-command on the tool card arrive with changes 20–24.
+Karta has one engine, einohand: one `bash` tool, Karta's capabilities as
+`karta …` commands, plain shell commands in the run's working directory.
+`task build:agent-jk` builds the product (the `karta` client beside it);
+the window launches it. There is no engine setting — `engine:` and
+`engine_loop:` in config.yaml are retired and ignored (boot says so once).
+A goal session runs with one tool, memory and knowledge verbs, the ward
+shell and typed refusals; skills as index rows, the meter and the
+model-decided budget arrive with changes 31–35 on the alpha-hand line.

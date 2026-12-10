@@ -1,5 +1,3 @@
-//go:build einohand
-
 package boot
 
 import (
@@ -16,9 +14,9 @@ import (
 	"zbot/zh/domain"
 )
 
-// TestHandBuildMountsEinohand: this build mounts einohand on the seam —
-// the engine the tag selected, and no eino machinery in the kit.
-func TestHandBuildMountsEinohand(t *testing.T) {
+// TestBootMountsEinohand: the product mounts einohand on the seam (30 —
+// the one engine), with the kit the shared recipe needs.
+func TestBootMountsEinohand(t *testing.T) {
 	ctx := t.Context()
 	home := t.TempDir()
 	if err := mkdirAll(home); err != nil {
@@ -54,26 +52,17 @@ func TestHandBuildMountsEinohand(t *testing.T) {
 	if kit.catalog == nil || kit.budget == nil || kit.activeWardName == nil {
 		t.Fatalf("the kit is incomplete: %+v", kit)
 	}
-	// 28: no analyst on the hand build — the switch and the budget
-	on := true
-	sw := analystFor(config.Config{Intent: config.IntentConfig{Enabled: &on}}, kit.engineName, kit.defaultSteps)
-	if sw.on || sw.reason != handBuildBypass || sw.steps != einohand.DefaultMaxSteps || kit.defaultSteps != einohand.DefaultMaxSteps {
-		t.Fatalf("the hand build's analyst switch = %+v (kit.defaultSteps %d)", sw, kit.defaultSteps)
+	// 28/30: no pre-run analyst — the switch is off with the reason, and
+	// the budget is the engine's default, told to the model
+	if sw := analystFor(kit.defaultSteps); sw.on || sw.reason != analystBypassReason || sw.steps != einohand.DefaultMaxSteps || kit.defaultSteps != einohand.DefaultMaxSteps {
+		t.Fatalf("the analyst switch = %+v (kit.defaultSteps %d)", sw, kit.defaultSteps)
 	}
-	// 20: the hand build keeps session hosts, so ensureWard, bindWards and
-	// runDir are set; the eino-only machinery stays off
-	for name, fn := range map[string]bool{"recovery": kit.recovery != nil,
-		"setModelValidator": kit.setModelValidator != nil, "afterToolsMounted": kit.afterToolsMounted != nil, "dropWard": kit.dropWard != nil,
-		"evictWard": kit.evictWard != nil, "dropSourceIndex": kit.dropSourceIndex != nil} {
-		if fn {
-			t.Errorf("the hand build must not carry eino machinery: %s is set", name)
-		}
+	if engineName != eng.Name() {
+		t.Fatalf("engineName = %q, want the mounted engine's %q", engineName, eng.Name())
 	}
-	if kit.progressiveSkills {
-		t.Error("the hand build has no skill tool (skills are a later change)")
-	}
-	if kit.rendersRoster {
-		t.Error("einohand does not fill the roster marker: the persona must be composed without it")
+	// 20: session hosts — ensureWard, bindWards and runDir are set
+	if kit.ensureWard == nil || kit.bindWards == nil || kit.runDir == nil {
+		t.Error("the kit must carry the session hosts")
 	}
 	// 24: Quick Chat gets the one tool over the chat plane's guarded set
 	if kit.chatTools == nil {

@@ -434,25 +434,6 @@ func (s *Store) CreateChildExecution(sessionID, parentExecID, agentName string) 
 	return s.createChildExecution(sessionID, parentExecID, agentName, false, "", "", false)
 }
 
-// QueryChildExecutions lists child executions for a session (delegation
-// tree reads).
-func QueryChildExecutions(s *Store, sessionID string) ([]string, error) {
-	rows, err := s.db.Query(`SELECT id FROM executions WHERE session_id = ? AND delegation != 'root'`, sessionID)
-	if err != nil {
-		return nil, fmt.Errorf("store: child executions: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-	var out []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		out = append(out, id)
-	}
-	return out, rows.Err()
-}
-
 // DB exposes the raw handle for tests that need to inject schema-level
 // faults (triggers, aborts). Production code must use the typed methods.
 func (s *Store) DB() *sql.DB { return s.db }

@@ -14,20 +14,15 @@ import (
 	"zbot/zh/eventbus"
 )
 
-// mountForTest mounts the plate and the memory piece for either build; the
-// engine's adoption of the tool plane is the caller's (the eino tests hand
-// in adoptMCPTools; an engine-less test hands in nil).
-func mountForTest(t *testing.T, ctx context.Context, home, mcps string, adopt func(*engineKit)) (*mounts, *alaya.System) {
+// mountForTest mounts the plate's pieces over a throwaway home with the
+// tool plane live — no engine (the engine's wiring has its own tests).
+func mountForTest(t *testing.T, ctx context.Context, home, mcps string) (*mounts, *alaya.System) {
 	t.Helper()
 	mounted, err := mountAll(ctx, registry.Dirs{MCPs: mcps}, log.New(io.Discard, "", 0))
 	if err != nil {
 		t.Fatalf("mountAll: %v", err)
 	}
-	kit := &engineKit{}
-	if adopt != nil {
-		adopt(kit)
-	}
-	mounted.mountTools(ctx, kit, func(string, ...any) {})
+	mounted.mountTools(ctx, func(string, ...any) {})
 	bus := eventbus.New()
 	memReq, _, err := resolveMemoryRequest(config.Config{}, filepath.Join(home, "data"), bus, false)
 	if err != nil {

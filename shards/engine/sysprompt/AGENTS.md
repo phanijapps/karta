@@ -36,8 +36,8 @@ Each entry is `key: value`, in array order:
 
 `recall`, `task_analysis`, `ward_step`, `skills` — the goal-run wrapper
 (`shards/engine/intent`); `recall` — Quick Chat's composer
-(`daemon/boot/researchpath.go`); `roster` — the eino build (the marker
-`engines/eino` fills with the inventory it offers); `rubric`,
+(`daemon/boot/researchpath.go`); `roster` — nobody since 30 (the eino
+engine filled the marker with its inventory); `rubric`,
 `plan_protocol` — the analyst.
 
 ## Boundaries

@@ -30,7 +30,7 @@ func TestWindowModelMetadata(t *testing.T) {
 	// One configured provider so Providers has a list to show (a throwaway
 	// local endpoint — the block dials nothing), and no catalog URL, so the
 	// refresh must be absent.
-	cfg := fmt.Sprintf("engine: eino\nserver:\n  address: %s\nwards:\n  vault_root: %s\nproviders:\n  - name: ollama\n    type: openai-compatible\n    base_url: http://localhost:11434/v1\nmodel_catalog:\n  url: \"\"\n", addr, vault)
+	cfg := fmt.Sprintf("server:\n  address: %s\nwards:\n  vault_root: %s\nproviders:\n  - name: ollama\n    type: openai-compatible\n    base_url: http://localhost:11434/v1\nmodel_catalog:\n  url: \"\"\n", addr, vault)
 	if err := os.WriteFile(filepath.Join(home, "config.yaml"), []byte(cfg), 0o600); err != nil {
 		t.Fatal(err)
 	}

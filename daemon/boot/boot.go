@@ -39,10 +39,8 @@ import (
 	"zbot/shard/engine/providers"
 	"zbot/shard/engine/registry"
 	zbotstore "zbot/shard/engine/store"
-	"zbot/shard/engine/synthesis"
 	"zbot/zh/eventbus"
 
-	"zbot/shard/engine/intent"
 	"zbot/shard/engine/resourceindex"
 	"zbot/shard/engine/sysprompt"
 )
@@ -115,6 +113,11 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	cfg, err := config.Load(paths)
 	if err != nil {
 		return err // Load errors already name config.yaml and the detail.
+	}
+	// 30: one engine — a home that still names `engine`/`engine_loop` hears
+	// it once; the keys are ignored.
+	if cfg.Engine != "" || cfg.EngineLoop != "" {
+		log.Printf("%s: config.yaml: engine: and engine_loop: are retired — einohand is the engine; remove them", prod.Name)
 	}
 	// The prompt kinds are validated before anything else is wired: a
 	// broken kind must keep a broken install from starting (27).
@@ -276,7 +279,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	if err := mounted.mountEngine(ctx, engineMountInputs{cfg: cfg, reg: reg, provStore: provStore, db: db, bus: bus, caps: mounted.caps, wardProvider: wardProvider, paths: paths}, kit); err != nil {
 		return err
 	}
-	catalog, budget := kit.catalog, kit.budget
+	catalog := kit.catalog
 	wireCatalogReports(reg, provStore, catalog, prod.Name)
 	// Prompt kinds (27): every surface renders its kind live (an edit
 	// applies to the next request, a broken edit fails that request; the
@@ -286,11 +289,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	if !cfg.SystemPromptIsDefault() {
 		log.Printf("zbotd: config.yaml: system_prompt: is retired — the selection was translated into %s once; edit the kinds", sysprompt.KindsDir(paths.ConfigDir("prompts")))
 	}
-	base := sysprompt.Inputs{}
-	if kit.rendersRoster {
-		base["roster"] = func() (string, error) { return domain.ToolRosterMarker, nil }
-	}
-	renderer := sysprompt.NewRenderer(sysprompt.KindsDir(paths.ConfigDir("prompts")), kit.engineName, reg.Snapshot, base)
+	renderer := sysprompt.NewRenderer(sysprompt.KindsDir(paths.ConfigDir("prompts")), engineName, reg.Snapshot, sysprompt.Inputs{})
 	renderResearch := func(inputs sysprompt.Inputs, dynamicOnly bool) (string, error) {
 		return renderer.Render(sysprompt.KindResearch, inputs, dynamicOnly)
 	}
@@ -322,7 +321,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	}
 	runEngine := domain.AgentEngine(mounted.getIntent(intentOut))
 	// The MCP retrieval plane is a compose piece; Off kills its server processes.
-	mcpExec := mounted.mountTools(ctx, kit, log.Printf)
+	mcpExec := mounted.mountTools(ctx, log.Printf)
 
 	// Quick chat's tool plane (operator direction): ward read/write/
 	// shell + the live MCP tools — no clock/echo/alaya tools.
@@ -360,41 +359,11 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// context (the child of main's signal context), exactly as a signal does.
 	daemonSrv.SetShutdown(runCancel)
 	daemonSrv.SetV1Token(cfg.Server.ApiToken)
-	// Research-run recovery is a compose piece (a consumer with a real
-	// Off: the synthesis service's Shutdown drains its workers). The recipe
-	// applies the engine's recovery-facing setters and builds the service;
-	// the server is wired to it here, after mount.
-	var recovery *synthesis.Service
-	if kit.recovery != nil {
-		recoveryOut, err := mounted.mountRecovery(ctx, recoveryDeps{
-			db: db, providerStore: provStore, catalog: catalog, vault: wardVault, bus: bus,
-			budget: budget, slowObservationMS: cfg.Execution.SlowObservationMS,
-		}, kit.recovery, func(err error) { log.Printf("%s: %v", prod.Name, err) })
-		if err != nil {
-			return err
-		}
-		recovery = mounted.getRecovery(recoveryOut)
-	}
-	if kit.dropWard != nil {
-		daemonSrv.SetWardDropper(kit.dropWard)
-	}
-	if kit.dropSourceIndex != nil {
-		daemonSrv.SetSourceIndexDropper(kit.dropSourceIndex)
-	}
-	if recovery != nil {
-		daemonSrv.SetSynthesisService(recovery)
-	}
-	if kit.evictWard != nil {
-		daemonSrv.SetWardEvictor(kit.evictWard)
-	}
 	daemonSrv.SetSkillHub(skillhub.NewHTTPIndexClient(), skillhub.NewGitHubRepoFetcher(), skillStore)
-	// The Intent Analysis card: the wrapped engine is the probe, the
-	// config dir locates the settings file, config.yaml's kill-switch
-	// shows in the derivation.
-	if wrapper, ok := runEngine.(*intent.Wrapper); ok && kit.engineName != "einohand" {
-		daemonSrv.SetIntentTester(wrapper) // the hand build has no analyst to probe
-	}
-	daemonSrv.SetIntentEnabled(cfg.Intent.On() && kit.engineName != "einohand")
+	// The Intent Analysis card: no analyst runs (30 — one engine; the
+	// model picks its own ward, plan and tools), so the card says off and
+	// no probe is wired; the config dir still locates the settings file.
+	daemonSrv.SetIntentEnabled(false)
 	daemonSrv.SetIntentConfigDir(paths.ConfigDir(""))
 	// Probed MCP tools flow into the resource index (bounded context:
 	// indexing is best-effort, never blocks the probe response).

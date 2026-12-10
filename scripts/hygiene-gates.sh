@@ -2,7 +2,7 @@
 # scripts/hygiene-gates.sh — rule 7: bloat, dead code and tech debt.
 #
 # A structure rots from the inside. This gate measures the ONE tree — the
-# eight modules (zh, shards/tools, shards/memory, shards/engine, engines/eino,
+# modules (zh, shards/tools, shards/memory, shards/engine, engines/einohand,
 # daemon, agent-jk, desktop) — and fails if any number GROWS above its recorded baseline.
 # There are no absolute targets: a baseline only moves down, so the tree
 # can never get worse than the day the gate landed. To lower one, fix the
@@ -25,7 +25,7 @@ cd "$REPO_ROOT"
 
 # ─── the modules — asserted before anything is measured ───────────────────
 DESKTOP_TAGS="${DESKTOP_TAGS:-gtk3}" # mirrors Taskfile.yml: the window's Linux backend tag; its GUI file is linted only under it
-MODULES=(zh shards/tools shards/memory shards/engine engines/eino engines/einohand daemon agent-jk desktop)
+MODULES=(zh shards/tools shards/memory shards/engine engines/einohand daemon agent-jk desktop)
 for m in "${MODULES[@]}"; do
   if [[ ! -d "$REPO_ROOT/$m" || ! -f "$REPO_ROOT/$m/go.mod" ]]; then
     echo "GATE FAIL: module $m is missing or has no go.mod — every row measures it; refusing to measure fewer" >&2
@@ -79,9 +79,13 @@ gofiles() { find "${MODULES[@]}" -name '*.go' ! -path '*/third_party/*' ! -path 
 # reachable (the product's chat ward plane) and deleted ChatToolSet; the
 # WardsTool roster is RESTORED through the seam (domain.WardTools.Index) —
 # an earlier claim that it was dead was wrong. A name here is a promise the
-# next change keeps, and the row asserts the promise is still kept: the
-# allowlisted line MUST appear in the output.
-newtree_allow='engines/eino/contextbudget\.go:[0-9]+:[0-9]+: unreachable (func|method): readFileTool\.Def$'
+# The positive control: the roots must resolve (30 — the old floor, an
+# allowlisted unreachable symbol in the retired eino engine, is gone; a
+# pattern that matched nothing would measure a false zero).
+if ! roots_out="$(GOWORK= go list zbot/zh/... zbot/shard/... zbot/engine/... zbot/daemon/... zbot/agent-jk/... 2>&1)" \
+   || ! printf '%s\n' "$roots_out" | grep -qx 'zbot/engine/einohand'; then
+  note_fail "deadcode's roots do not resolve (no zbot/engine/einohand among them): $(printf '%s\n' "$roots_out" | tail -2 | tr '\n' ' ')"
+fi
 deadcode_err="$(mktemp)"
 # Run 1: the tree with tests as roots (zh, shards, engines, daemon, the product) —
 # the positive control lives here: the allowlisted floor line MUST appear.
@@ -101,10 +105,7 @@ if ! desktop_out="$(cd "$REPO_ROOT/desktop" && CGO_ENABLED=1 GOWORK=off go run g
 fi
 deadcode_out="$(printf '%s\n%s\n' "$tree_out" "$desktop_out")"
 dead_all="$(printf '%s\n' "$deadcode_out" | grep -E '^(\./)?([^ ]*/)?(zh|shards|engines|daemon|agent-jk|desktop)/[^ ]*\.go:[0-9]+:[0-9]+: unreachable (func|method)' || true)"
-if ! printf '%s\n' "$tree_out" | grep -qE "$newtree_allow"; then
-  note_fail "deadcode ran but did not report the allowlisted floor (readFileTool.Def) — the tool's output changed or it measured nothing"
-fi
-dead_newtree="$(printf '%s\n' "$dead_all" | grep -vE "$newtree_allow" || true)"
+dead_newtree="$dead_all"
 dead_total=$(printf '%s\n' "$dead_newtree" | grep -c . || true)
 rm -f "$deadcode_err"
 regress deadcode "$dead_total" $B_DEADCODE
