@@ -295,10 +295,10 @@ func scenarioChatShellByDefault(ctx context.Context, d *Driver) error {
 			}
 		}
 	}
+	if noBash != 0 {
+		return fmt.Errorf("%d chat request(s) without the bash tool", noBash)
+	}
 	if shellRow != 1 {
-		if noBash != 0 {
-			return fmt.Errorf("%d chat request(s) without the bash tool", noBash)
-		}
 		return fmt.Errorf("the one engine's chat exchange: shell rows %d, want 1", shellRow)
 	}
 	return nil

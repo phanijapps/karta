@@ -14,8 +14,8 @@ import (
 
 // These tests PIN the emit paths' current failure semantics (finding
 // F-15). The two sites behave OPPOSITELY on persistence failure — the
-// chat SKIPS publish when AppendEvent fails; the eino adapter ignores
-// the append error and publishes anyway (see engine/eino tests). If
+// chat SKIPS publish when AppendEvent fails; an engine may ignore the
+// append error and publish anyway (the eino engine did). If
 // either changes silently, these tests fail. The follow-up change
 // (backend-engine-run-ownership) owns the policy decision
 // (retry/log/publish-anywhere), not this change.

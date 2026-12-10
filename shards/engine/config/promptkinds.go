@@ -31,12 +31,12 @@ const PromptKindsDirName = sysprompt.KindDirName
 // the fallback when the file is absent).
 const PlanProtocolPromptName = "intent-plan.md"
 
-// HandResearchPromptName is the hand build's research guidance (28): wards
+// HandResearchPromptName is the one engine's research guidance (28): wards
 // are optional, the three verbs, the four-entry layout, work by script.
 const HandResearchPromptName = "hand-research.md"
 
 // handResearchBody is that guidance, seeded once.
-const handResearchBody = "# Research on the hand build\n\n" +
+const handResearchBody = "# Research\n\n" +
 	"A ward is for work worth keeping — a domain you will return to. A\n" +
 	"one-off answer needs none: work in the run directory and say so.\n\n" +
 	"For a durable topic: `karta ward list`. An existing ward fits → `karta ward use NAME`.\n" +
@@ -67,7 +67,7 @@ func seedHandResearch(ctx context.Context, paths Paths, prompts string) error {
 }
 
 // migrateResearchKind carries a seeded research kind forward (28): the
-// shipped lines move — `protocol` becomes eino's, the hand build's
+// shipped lines move — `protocol` becomes eino's, the one engine's
 // protocol and budget lines join — only while the file's lines are still
 // exactly the previously shipped ones; an owner's edit leaves it alone.
 func migrateResearchKind(kinds string, goos string) error {
@@ -200,7 +200,7 @@ func seedPromptKinds(ctx context.Context, paths Paths, sp SystemPromptConfig) er
 	if err := migrateResearchKind(sysprompt.KindsDir(prompts), runtime.GOOS); err != nil {
 		return err
 	}
-	// 28: the hand build's research guidance seeds under its own marker, on
+	// 28: the one engine's research guidance seeds under its own marker, on
 	// every kind of home (a home marked by 27 never sees the loop below)
 	if err := seedHandResearch(ctx, paths, prompts); err != nil {
 		return err
@@ -261,12 +261,12 @@ func seededKinds(sp SystemPromptConfig, goos string) (quick, research []byte, er
 	for _, c := range sp.Custom {
 		key := stem(c)
 		if key == "research-protocol" {
-			key = "eino.protocol" // the shipped protocol reads as <protocol>, on eino (28: the hand build has its own)
+			key = "eino.protocol" // the shipped protocol reads as <protocol>, on eino (28: the one engine has its own)
 		}
 		r = append(r, "- "+key+": "+file(c, c))
 	}
 	r = append(r, "- method: method.md", // the working method, last of the static sections, as before
-		"- einohand.protocol: "+HandResearchPromptName, // 28: the hand build's ward guidance and "work by script"
+		"- einohand.protocol: "+HandResearchPromptName, // 28: the one engine's ward guidance and "work by script"
 		"- einohand.budget: $budget")                   // 28: the step budget, told
 	q = append(q, "- method: method.md", "- context: $recall", "- eino.roster: $roster")
 	r = append(r, "- context: $recall", "- task_analysis: $task_analysis", "- eino.ward_step: $ward_step", "- einohand.ward_step: $karta_ward_step", "- skills: $skills", "- eino.roster: $roster")
@@ -345,7 +345,7 @@ func seedBytes(ctx context.Context, dest string, content []byte) error {
 }
 
 // migrateWardStep carries a seeded research kind forward (20): the
-// unprefixed `ward_step` line, which told the hand build to call eino's
+// unprefixed `ward_step` line, which told the one engine to call eino's
 // `ward_use(...)`, becomes the two engine-prefixed lines — only while the
 // line is byte-identical to the shipped one (an owner's edit is never
 // touched). Runs on every bootstrap; a rewritten file is left alone after.

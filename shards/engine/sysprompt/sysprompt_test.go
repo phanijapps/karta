@@ -74,7 +74,7 @@ func TestWardStep(t *testing.T) {
 }
 
 // TestRosterSectionFills (27): the eino.roster section is the marker the
-// engine fills; on the hand build the section is not there at all.
+// engine fills; on the one engine the section is not there at all.
 func TestRosterSectionFills(t *testing.T) {
 	dir := writeKinds(t, map[string]string{"research.yaml": "- role!: role.md\n- eino.roster: $roster\n"})
 	snap := snapWith(map[string]string{"role": "You are Karta."})
@@ -111,7 +111,7 @@ func TestRosterSectionFills(t *testing.T) {
 	}
 	rh := NewRenderer(chat, "einohand", func() registry.Snapshot { return snap }, nil)
 	if out, err := rh.Render("quick_chat", Inputs{"recall": func() (string, error) { return "", nil }}, false); err != nil || strings.Contains(out, "roster") {
-		t.Fatalf("quick_chat on the hand build = %q, %v", out, err)
+		t.Fatalf("quick_chat on the one engine = %q, %v", out, err)
 	}
 }
 

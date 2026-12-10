@@ -20,7 +20,7 @@ func TestAnalysisOffSkipsTheAnalyst(t *testing.T) {
 	fc := &fakeCompleter{responses: []string{wrapperContract}}
 	w := newWrapper(fc, wrapSnap(), []WardInfo{{Name: "stock-analysis"}})
 	w.Cfg.Enabled = false
-	w.Cfg.BypassReason = "the hand build: the model picks its own ward, plan and tools"
+	w.Cfg.BypassReason = "the one engine: the model picks its own ward, plan and tools"
 	w.Cfg.DefaultSteps = 32
 	var titled string
 	w.Cfg.TitleSession = func(_, title string) { titled = title }
@@ -40,7 +40,7 @@ func TestAnalysisOffSkipsTheAnalyst(t *testing.T) {
 	if calls != 0 {
 		t.Fatalf("the analyst was called %d time(s) with analysis off", calls)
 	}
-	if bypassed == nil || bypassed.Status != domain.IntentStatusBypassed || !strings.Contains(bypassed.Reason, "the hand build") {
+	if bypassed == nil || bypassed.Status != domain.IntentStatusBypassed || !strings.Contains(bypassed.Reason, "the one engine") {
 		t.Fatalf("bypass = %+v", bypassed)
 	}
 	eng := w.Engine.(*fakeEngine)

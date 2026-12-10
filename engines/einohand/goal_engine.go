@@ -1,4 +1,4 @@
-// Package einohand is Karta's second engine — a chess engine behind the
+// Package einohand is Karta's engine — a chess engine behind the
 // one protocol (zh/domain.AgentEngine), with different inner workings:
 // ONE model-facing tool (bash), Karta's capabilities reached as `karta …`
 // commands and executed on this engine's own seam under their inner names,

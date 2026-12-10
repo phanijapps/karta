@@ -67,7 +67,7 @@ func TestKindRender(t *testing.T) {
 			t.Fatal(err)
 		}
 		if strings.Contains(out, "roster") || strings.Contains(out, "<context>") {
-			t.Fatalf("the hand build's render =\n%s", out)
+			t.Fatalf("the one engine's render =\n%s", out)
 		}
 	})
 	t.Run("an empty dynamic result skips its section", func(t *testing.T) {

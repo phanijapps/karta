@@ -52,7 +52,7 @@ A tool may be a facade for others — einohand's `bash` dispatches a
 `karta …` command to one of the plane's capabilities. When a tool's
 `Result.ExecutedAs` is set, the exchange records THAT name on the tool
 row and the `tool_call` event, while the assistant's intent row keeps the
-wire name the model called (`bash`). Under the einohand build the chat
+wire name the model called (`bash`). On the one engine the chat
 plane's typed tools are replaced by that one tool (the guards still
 apply, as inner tools). The Quick Chat thread draws
 bubbles; the Work tab shows the step — "Called bash" with the raw JSON

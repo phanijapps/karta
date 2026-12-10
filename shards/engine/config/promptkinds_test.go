@@ -67,7 +67,7 @@ func TestPromptKindsSeed(t *testing.T) {
 	}
 	quick, _ := os.ReadFile(filepath.Join(kinds, "quick_chat.yaml"))
 	// Quick Chat advertises the chat plane's tools on eino (15): the
-	// roster input is the marker the exchange fills; the hand build skips it
+	// roster input is the marker the exchange fills; the one engine skips it
 	for _, want := range []string{"- context: $recall\n", "- eino.roster: $roster\n"} {
 		if !strings.Contains(string(quick), want) {
 			t.Fatalf("quick_chat.yaml lacks %q:\n%s", want, quick)
@@ -279,7 +279,7 @@ func TestRetiredSelectionIsTranslatedValidated(t *testing.T) {
 }
 
 // TestResearchKindSeedsTheHandProtocol (28): the seeded research kind gives
-// the hand build its own protocol and the budget input, eino its protocol;
+// the one engine its own protocol and the budget input, eino its protocol;
 // the guidance file seeds write-once.
 func TestResearchKindSeedsTheHandProtocol(t *testing.T) {
 	home := t.TempDir()
@@ -344,7 +344,7 @@ func TestResearchKindMigrates(t *testing.T) {
 }
 
 // TestHandResearchSeedsOnAMarkedHome: a home the 27 build marked never
-// enters the seeding loop, so the hand build's guidance seeds under its
+// enters the seeding loop, so the one engine's guidance seeds under its
 // own marker — and the migrated kind renders it (reviewer P1-1).
 func TestHandResearchSeedsOnAMarkedHome(t *testing.T) {
 	paths := NewPaths(t.TempDir())
@@ -384,7 +384,7 @@ func TestHandResearchSeedsOnAMarkedHome(t *testing.T) {
 		t.Fatalf("the carried kind lost its mode: %v %v", info, err)
 	}
 	// the migrated kind names the seeded file (the rendered prompt is
-	// proven end to end by the conformance scenario on the hand build)
+	// proven end to end by the conformance scenario on the one engine)
 	if raw, _ := os.ReadFile(filepath.Join(sysprompt.KindsDir(prompts), sysprompt.KindResearch+".yaml")); !strings.Contains(string(raw), "- einohand.protocol: "+HandResearchPromptName+"\n") {
 		t.Fatalf("the carried kind does not name the hand protocol:\n%s", raw)
 	}

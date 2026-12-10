@@ -34,7 +34,7 @@ func (w *Wrapper) promptInputs(ctx context.Context, goal string, a domain.Intent
 			// the step is omitted — commanding an unoffered tool only
 			// earns the model a not-offered refusal (reviewer P2-11).
 			inputs["ward_step"] = func() (string, error) { return sysprompt.WardStep(analysis.WardRecommendation), nil }
-			// the hand build's kind names its own verb (`einohand.ward_step`)
+			// the one engine's kind names its own verb (`einohand.ward_step`)
 			inputs["karta_ward_step"] = func() (string, error) { return sysprompt.KartaWardStep(analysis.WardRecommendation), nil }
 		}
 		var skills string

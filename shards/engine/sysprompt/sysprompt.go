@@ -139,7 +139,7 @@ func RecallBody(hits []string) string {
 	return b.String()
 }
 
-// KartaWardStep is WardStep for the hand build, whose ward tools are
+// KartaWardStep is WardStep for the one engine, whose ward tools are
 // `karta …` commands (20).
 func KartaWardStep(rec domain.WardRecommendation) string {
 	switch rec.Action {

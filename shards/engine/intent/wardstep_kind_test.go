@@ -45,7 +45,7 @@ func TestWardStepPerEngine(t *testing.T) {
 			t.Fatalf("%s: one ward step per engine:\n%s", engine, sp)
 		}
 	}
-	// the hand build's own wording, straight from the builder
+	// the one engine's own wording, straight from the builder
 	if got := sysprompt.KartaWardStep(domain.WardRecommendation{Action: domain.WardCreateNew, WardName: "fresh"}); !strings.Contains(got, "`karta ward create fresh --json {\"archetype\":\"generic\"}`") {
 		t.Fatalf("create wording = %q", got)
 	}

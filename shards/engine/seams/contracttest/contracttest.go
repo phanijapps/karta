@@ -7,7 +7,7 @@
 // Usage: an implementation's tests construct a Fixture whose Instance
 // provides three deterministic scenarios (quick, blocked, failing) and
 // call Suite. The suite runs against fakes here (engine package tests)
-// and against the real adapter (engine/eino tests) so semantics stay
+// and against the real adapter (the engine's tests) so semantics stay
 // identical across engines.
 package contracttest
 
@@ -46,7 +46,7 @@ type Fixture struct {
 	New func(t *testing.T) Instance
 
 	// ResumeImplemented: when false, Resume must return a non-nil error
-	// and a nil channel (declared deferral — e.g. the eino adapter today).
+	// and a nil channel (declared deferral — e.g. the engine today).
 	ResumeImplemented bool
 
 	// Delegation, when non-nil, adds the delegation scenario group:

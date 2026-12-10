@@ -70,7 +70,7 @@ in the dependency graph (nothing here imports registry/eventbus/engine).
   translating a non-default retired `system_prompt:` selection into the
   two kinds first (`SystemPromptIsDefault` tells boot to say so). The
   key itself is no longer read for composition. 28: the seeded research
-  kind gives the hand build its own protocol (`einohand.protocol:
+  kind gives the one engine its own protocol (`einohand.protocol:
   hand-research.md` — wards are optional, the verbs, the four-entry
   layout, work by script) and the `budget` input, eino its protocol
   (`eino.protocol`); `hand-research.md` seeds beside the kinds, and

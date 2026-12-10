@@ -28,7 +28,7 @@ type CommandToolOptions struct {
 }
 
 // NewCommandTool returns einohand's model-facing surface as one tool any
-// plane can mount (24: the chat exchange under the einohand build): `bash`,
+// plane can mount (24: the chat exchange on the one engine): `bash`,
 // FreeHand's schema; a `karta …` command is parsed once and dispatched to
 // the plane's capability under its INNER name through the same seam the
 // engine uses — hooks match the inner name — and the result names it

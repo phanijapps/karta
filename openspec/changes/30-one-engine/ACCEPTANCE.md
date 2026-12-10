@@ -89,7 +89,10 @@ Config knobs the one engine still decodes strictly and no longer reads:
 (F7), `compaction.summarizer` / `tool_result_cap` (37), `intent_analysis.*`
 (38), `execution.retrieval_timeout_ms` / `retrieval_attempts_per_host` /
 `child_timeout_ms` (the retrieval budget's prompt paragraph went with
-`karta_fetch_url`; the knobs stay decoded until a reader returns). A fresh config still seeds them (their defaults are the documented
+`karta_fetch_url`; the knobs stay decoded until a reader returns). The store's native-fetch provenance
+still keys on the deleted tool's name (`karta_fetch_url`) in its SQL and
+in the synthesis source guards — legitimate for persisted history; the
+change that retires synthesis and session state takes it. A fresh config still seeds them (their defaults are the documented
 file); no boot notice yet — 31/34/37/38 retire or read them.
 
 ## Contract change (declared: `CONTRACT_CHANGE=1`)
@@ -132,7 +135,7 @@ SHALLs a pre-run analysis (38's delta).
 
 | Finding | Fix | Test / proof |
 |---|---|---|
-| P1 `go-rules.md` lost rules 5.7, 5.8, 6.3–6.5 in round 1's rewrite | restored from `alpha-hand` verbatim; only 5.6's first sentence, 6.6's engine list and rule 7's floor re-edited | `grep` for 5.7/5.8/6.3–6.5 present |
+| P1 `go-rules.md` lost rules 5.7, 5.8, 6.3–6.5 in round 1's rewrite | restored from `alpha-hand` verbatim; re-edited: 3.1's task list (the two hand tasks are gone), 4.2's model seam, 5.1's admissibility, 5.6's first sentence, 6.6's engine list, rule 7's floor, the pinned-bug list without the eino engine's test | `grep` for 5.7/5.8/6.3–6.5 present; `git diff alpha-hand -- docs/development/go-rules.md` shows only those |
 | P1 rule 6.1's zh closure row read an unbound variable and measured nothing (pre-existing, proven in this change's own oracle log) | `zh_out` assigned from `go list -deps -test`, an empty measurement fails | two plants: a bad pattern → `go list failed`; an unmatchable pattern → `the closure names no zh package` |
 | P1 the records still listed `shards/memory/tools` as deleted | proposal, tasks corrected | — |
 | P2 the model-facing prompt still said "prefer `karta_fetch_url`" (a deleted tool) | the paragraph removed; `execution.*` knobs inventoried | `shards/engine/intent` green |
@@ -148,3 +151,19 @@ SHALLs a pre-run analysis (38's delta).
 
 Not tested (recorded): the boot notice for retired config keys (a log line
 in `Run`); the Settings card's sentence (38).
+
+## Review round 3 (`zbot-reviewer`, read-only over 60bfdf2)
+
+3 P1, 7 P2:
+
+| Finding | Fix | Test / proof |
+|---|---|---|
+| P1 `wards.leave-and-delete` listed the web client without a Playwright tag (the web half of rule 5.6) | the two Playwright tests that drive leave-ward and delete-ward carry `@scenario:wards.leave-and-delete` | `tests/unit/conformance-coverage.test.ts`, `wards.spec.ts`, `sessions.spec.ts` |
+| P1 rule 6.1's loop "narrowed" | by diff against `alpha-hand`, the loop's pipeline is unchanged — only the assignment and the empty-measurement check were added above it (`git diff alpha-hand -- scripts/gates.sh`); recorded, not changed | the two round-2 plants |
+| P1 `tasks.md` recap still listed `shards/memory/tools` | corrected; the spec count corrected (16 REMOVED) | — |
+| P2 the chat fake's zero-assertion was conditional | `noBash` checked before the row count | `chat.shell-by-default` |
+| P2 two-build wording in comments and tests (22 spots across chat, conformance, seams, intent, compaction, sysprompt, config, the engine, the kernel) | one sweep: "the one engine" | every module's tests green |
+| P2 the model-facing `hand-research.md` heading named a build | "Research" (homes already seeded keep their heading — 31's migration touches the kind, not the file) | — |
+| P2 the Settings preview still offered an `Engine` field with the retired value | dropped from the preview fixture and the preview form (the RuntimeInfoCard shows the engine) | `pnpm check` |
+| P2 `karta_fetch_url` residue: a dangling pointer comment; the store's native-fetch SQL keys on the tool's name | the comment repointed; the SQL inventoried | — |
+| P2 records: the REMOVED count; go-rules' edit list | corrected above | — |

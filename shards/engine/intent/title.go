@@ -25,7 +25,7 @@ func SlugTitle(intent string) string {
 }
 
 // firstLine is the goal's first line: the title source when no analysis
-// named the session (the hand build, a bypass).
+// named the session (the one engine, a bypass).
 func firstLine(goal string) string {
 	goal, _, _ = strings.Cut(goal, "\n")
 	return goal
