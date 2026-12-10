@@ -10,8 +10,10 @@ user-owned; the daemon touches only last_used, on ward entry),
 `wiki/` (dated knowledge entries — `wiki/YYYY-MM-DD-<slug>.md`),
 `reports/` (run outputs organized by run date
 `reports/YYYY-MM-DD/`), and `apps/` (the ward's code, organized). A
-research ward is the exception: it carries `wiki/` and not `reports/` or
-`apps/` (its work is four things — see below). Existing wards migrate
+ward whose conf parses as `archetype: research` is the exception: boot
+gives it `wiki/` and neither `reports/` nor `apps/` (its work is four
+things — see below); a ward whose conf does not parse gets the three,
+additively. Existing wards migrate
 additively (directories created write-once; nothing moved or deleted);
 the v1 roles (canonical, spec/plan, log, sources) keep their meaning.
 

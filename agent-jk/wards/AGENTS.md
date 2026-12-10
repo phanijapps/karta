@@ -30,10 +30,14 @@ linter matches it like any other entry) plus the ward's
 `.zbot/config.yaml` — from the eleven-entry v1 tree. `templates_v1/`
 embeds that earlier tree for comparison only:
 `upgradeResearchTemplate` carries a vault's `.templates/research`
-forward when every file there is still byte-identical to v1 and nothing
-is extra (the dropped pages and dirs are removed, the changed files
-rewritten crash-atomically, the new ones seed right after); an edited
-template, and every ward, is never touched. `generic` keeps its canonical
+forward when every file there is still byte-identical to v1 or already
+the new text (an interrupted carry resumes) and nothing is extra — not
+an empty file, a directory or a symlink (the dropped pages and dirs are
+removed, the changed files rewritten crash-atomically in their own
+mode, the new ones seed right after); an edited template is never
+touched, and none of the new entries are seeded beside its old ones —
+a ward created from it lints against its own conf. Every ward is never
+touched. `generic` keeps its canonical
 starter (copied under the ward's name on creation).
 
 ## Responsibility

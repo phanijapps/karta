@@ -23,7 +23,10 @@ and the work is done by script, which is where the tokens go down.
 - **No analyst on the hand build.** The intent wrapper's existing
   switch (`Enabled`) is off under einohand: no pre-run call, a typed
   `analysis_bypassed` event naming why, the run starts on the first model
-  call. Under eino nothing changes.
+  call. Under eino the analyst and its budget are unchanged; one thing
+  moves for both builds: a session that ends without a primary intent
+  (a bypass, a failed analysis) is now titled from the goal's first line
+  where before it stayed untitled.
 - **The budget is a default the model is told.** Without an analysis the
   step budget is the engine's default (32); the wrapper supplies a `budget`
   input and the hand build's research kind lists it: *"Step budget: 32
@@ -68,4 +71,6 @@ None.
 (the seeded research kind, `hand-research.md`, the kind's migration),
 `engines/einohand` (the script bound), `agent-jk/wards` (the template, its
 upgrade, the linter's fixtures), `agent-jk/wardtools` (the creation test),
-conformance. No contract change, no UI change.
+conformance. No contract shape change (the `IntentAnalysisPayload` description names
+the hand build; three generated artifacts carry it); one Settings-card
+sentence ("off for this build or by config.yaml").

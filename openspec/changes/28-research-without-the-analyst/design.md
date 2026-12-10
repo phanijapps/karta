@@ -35,8 +35,8 @@ it (auto → `os-<goos>`, none → no line); the file keeps its mode.
 `agent-jk/wards/templates/research/` = `AGENTS.md`, `ward-conf.yaml`,
 `wiki/`, `.attachments/`, `src/` (each with `.gitkeep`), `.zbot/config.yaml`
 (the ward identity file, kept). The conf: `AGENTS.md` required; `wiki/`
-required; `src/` and `.attachments/` optional entries in the v1 conf
-are now required nodes — the linter matches dot entries like any other
+required; `src/` and `.attachments/` and `.attachments/` — which the v1 conf did not declare —
+are required nodes — the linter matches dot entries like any other
 (only unclaimed entries skip dot names). `MigrateV2` no longer adds
 `reports/` and `apps/` to a research ward at boot (the v2 homes stay
 for every other archetype). The v1 research seed is

@@ -711,14 +711,19 @@ func assertCarried(t *testing.T, tmpl string) {
 }
 
 // assertNotCarried checks a templates/research the carry left alone: the
-// v1 pages are still there and no file was rewritten. (The seeding walk
-// still fills the files 28 adds — src/, .attachments/ — beside them, as
-// it always filled a new upstream file; only the carry rewrites.)
+// v1 pages are still there, no file was rewritten, and none of the new
+// entries were seeded beside them (a ward created from it lints clean
+// against its own conf).
 func assertNotCarried(t *testing.T, tmpl string) {
 	t.Helper()
 	for _, still := range []string{"canonical.md", "log.md", "plan.md", "spec.md", "apps", "reports"} {
 		if _, err := os.Stat(filepath.Join(tmpl, still)); err != nil {
 			t.Fatalf("an untouched template lost %s: %v", still, err)
+		}
+	}
+	for _, fresh := range []string{"src", ".attachments"} {
+		if _, err := os.Stat(filepath.Join(tmpl, fresh)); err == nil {
+			t.Fatalf("an untouched template gained %s", fresh)
 		}
 	}
 	v1, _ := templateV1FS.ReadFile("templates_v1/research/AGENTS.md")
@@ -753,6 +758,38 @@ func TestResearchTemplateUpgrade(t *testing.T) {
 			t.Fatalf("a ward was touched: %q", raw)
 		}
 	})
+	t.Run("mode kept", func(t *testing.T) {
+		// a 0600 template (a umask-077 home) stays 0600 through the carry
+		v := seedVault(t)
+		tmpl := filepath.Join(v.Root(), templatesDir, "research")
+		plantV1(t, tmpl)
+		if err := os.Chmod(filepath.Join(tmpl, "AGENTS.md"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := Bootstrap(ctx, v.Root()); err != nil {
+			t.Fatal(err)
+		}
+		assertCarried(t, tmpl)
+		if info, err := os.Stat(filepath.Join(tmpl, "AGENTS.md")); err != nil || info.Mode().Perm() != 0o600 {
+			t.Fatalf("the carried AGENTS.md changed mode: %v %v", info, err)
+		}
+	})
+	t.Run("after an interrupted rewrite", func(t *testing.T) {
+		// a .carry-*.tmp left by a hard crash is ours: the carry still runs
+		v := seedVault(t)
+		tmpl := filepath.Join(v.Root(), templatesDir, "research")
+		plantV1(t, tmpl)
+		if err := os.WriteFile(filepath.Join(tmpl, ".carry-123.tmp"), []byte("half"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := Bootstrap(ctx, v.Root()); err != nil {
+			t.Fatal(err)
+		}
+		assertCarried(t, tmpl)
+		if _, err := os.Stat(filepath.Join(tmpl, ".carry-123.tmp")); !os.IsNotExist(err) {
+			t.Fatal("the leftover temp file stayed")
+		}
+	})
 	t.Run("resumed", func(t *testing.T) {
 		// a carry interrupted after AGENTS.md landed: the next boot finishes it
 		v := seedVault(t)
@@ -784,6 +821,27 @@ func TestResearchTemplateUpgrade(t *testing.T) {
 				t.Fatal(err)
 			}
 		},
+		"an extra empty directory": func(t *testing.T, tmpl string) {
+			if err := os.MkdirAll(filepath.Join(tmpl, "pages"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"a symlinked file": func(t *testing.T, tmpl string) {
+			// the seed's own text behind a link to a file outside the tree:
+			// still not ours to replace (the link must survive the boot)
+			v1, _ := templateV1FS.ReadFile("templates_v1/research/AGENTS.md")
+			outside := filepath.Join(t.TempDir(), "agents.md")
+			if err := os.WriteFile(outside, v1, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			target := filepath.Join(tmpl, "AGENTS.md")
+			if err := os.Remove(target); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(outside, target); err != nil {
+				t.Fatal(err)
+			}
+		},
 	}
 	for name, plant := range untouched {
 		t.Run(name, func(t *testing.T) {
@@ -795,6 +853,9 @@ func TestResearchTemplateUpgrade(t *testing.T) {
 				t.Fatal(err)
 			}
 			assertNotCarried(t, tmpl)
+			if info, err := os.Lstat(filepath.Join(tmpl, "AGENTS.md")); name == "a symlinked file" && (err != nil || info.Mode()&os.ModeSymlink == 0) {
+				t.Fatalf("the symlink was replaced: %v %v", info, err)
+			}
 		})
 	}
 }

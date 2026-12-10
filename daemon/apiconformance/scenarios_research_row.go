@@ -1,0 +1,48 @@
+package apiconformance
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"time"
+)
+
+// analysisBypassedRow (28) opens a fresh events stream for a finished
+// session and reads its replay: the Timeline must carry an
+// `analysis_bypassed` row whose reason names the hand build — the durable
+// record, not the scenario's own log line.
+func analysisBypassedRow(ctx context.Context, d *Driver, sessionID string) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	frames, _, stop, err := d.Stream(ctx, sessionID)
+	if err != nil {
+		return err
+	}
+	defer stop()
+	bypassed := false
+	for f := range frames {
+		if f.Event == "analysis_bypassed" {
+			var payload struct {
+				IntentAnalysis struct {
+					Status string `json:"status"`
+					Reason string `json:"reason"`
+				} `json:"intent_analysis"`
+			}
+			if err := json.Unmarshal([]byte(f.Data), &payload); err != nil {
+				return fmt.Errorf("analysis_bypassed frame: %w", err)
+			}
+			if payload.IntentAnalysis.Status != "bypassed" || !strings.Contains(payload.IntentAnalysis.Reason, "the hand build") {
+				return fmt.Errorf("analysis_bypassed frame = %s", f.Data)
+			}
+			bypassed = true
+		}
+		if f.Event == "replay_done" {
+			break
+		}
+	}
+	if !bypassed {
+		return fmt.Errorf("the session's replay carries no analysis_bypassed row")
+	}
+	return nil
+}

@@ -739,3 +739,32 @@ func TestWardCreate(t *testing.T) {
 		}
 	}
 }
+
+// TestWardCreateFromAnUn-carriedTemplate (28, reviewer round 2): a
+// research template the carry refused — the owner's pre-28 tree with an
+// edit — must still create a ward that lints clean: boot adds none of
+// the new entries beside the old ones.
+func TestWardCreateFromAnUncarriedTemplate(t *testing.T) {
+	host, vault := newTestHost(t)
+	tmpl := filepath.Join(vault.Root(), ".templates", "research")
+	if err := os.RemoveAll(tmpl); err != nil {
+		t.Fatal(err)
+	}
+	// the pre-28 shape, edited: the owner's page beside the old conf
+	v1conf, _ := os.ReadFile(filepath.Join("..", "wards", "templates_v1", "research", "ward-conf.yaml"))
+	for rel, body := range map[string][]byte{"ward-conf.yaml": v1conf, "AGENTS.md": []byte("# Mine\n"), "canonical.md": []byte("# edited\n"), "log.md": []byte("# Log\n")} {
+		dest := filepath.Join(tmpl, rel)
+		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(dest, body, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := wards.Bootstrap(context.Background(), vault.Root()); err != nil {
+		t.Fatal(err)
+	}
+	if res := (CreateTool{Host: host, Vault: vault}).Exec(context.Background(), `{"name":"thesis","archetype":"research"}`); res.Err != nil {
+		t.Fatalf("create from an un-carried template: %v", res.Err)
+	}
+}

@@ -39,9 +39,9 @@ const HandResearchPromptName = "hand-research.md"
 const handResearchBody = "# Research on the hand build\n\n" +
 	"A ward is for work worth keeping — a domain you will return to. A\n" +
 	"one-off answer needs none: work in the run directory and say so.\n\n" +
-	"For a durable topic: `karta ward list`. An existing ward fits → `karta\n" +
-	"ward use NAME`. None fits → `karta ward create NAME --json\n" +
-	"{\"archetype\":\"research\"}` with a reusable domain name (kebab-case:\n" +
+	"For a durable topic: `karta ward list`. An existing ward fits → `karta ward use NAME`.\n" +
+	"None fits → `karta ward create NAME --json '{\"archetype\":\"research\"}'` with a reusable\n" +
+	"domain name (kebab-case: " +
 	"`market-research`, not `amd-q3-earnings`). Enter it before you write.\n\n" +
 	"A research ward is four things: `AGENTS.md` (what belongs where — keep\n" +
 	"it current), `src/` (sources, copied verbatim), `wiki/` (the deliverable,\n" +
@@ -120,7 +120,7 @@ func migrateResearchKind(kinds string, goos string) error {
 	}
 	info, err := os.Stat(path) // the rewritten file keeps the owner's mode
 	if err != nil {
-		return fmt.Errorf("config: %s: %w", path, err)
+		return nil // vanished: nothing to carry
 	}
 	out := strings.Join(new, "\n") + "\n"
 	if h := strings.TrimRight(strings.Join(head, "\n"), "\n"); h != "" {

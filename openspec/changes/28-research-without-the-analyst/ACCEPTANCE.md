@@ -22,7 +22,7 @@ pass() (
   the default budget and supplies the budget text.
 
 ```bash
-pass shards/engine ./intent TestAnalysisOffSkipsTheAnalyst TestBudgetInputNamesTheBudget && echo "AC1 MET"
+pass shards/engine ./intent TestAnalysisOffSkipsTheAnalyst TestBudgetInputNamesTheBudget TestResearchKindTellsTheBudget && echo "AC1 MET"
 ```
 
 - [ ] **AC2 — The script bound.** A 40 KiB plain command runs as one step;
@@ -37,7 +37,7 @@ pass engines/einohand . TestScriptBound && echo "AC2 MET"
   pre-28 home's shipped lines migrate; an edited kind is untouched.
 
 ```bash
-pass shards/engine ./config TestResearchKindSeedsTheHandProtocol TestResearchKindMigrates && echo "AC3 MET"
+pass shards/engine ./config TestResearchKindSeedsTheHandProtocol TestResearchKindMigrates TestHandResearchSeedsOnAMarkedHome TestResearchKindMigratesWithoutOSLine && echo "AC3 MET"
 ```
 
 - [ ] **AC4 — The template.** A fresh research ward is exactly the
@@ -45,7 +45,7 @@ pass shards/engine ./config TestResearchKindSeedsTheHandProtocol TestResearchKin
   upgrades; an edited one and existing wards are untouched.
 
 ```bash
-pass agent-jk ./wards TestResearchTemplateIsFourEntries TestResearchTemplateUpgrade && pass agent-jk ./wardtools TestWardCreate && echo "AC4 MET"
+pass agent-jk ./wards TestResearchTemplateIsFourEntries TestResearchTemplateUpgrade TestMigrateV2LeavesResearchWardsFourThings TestLintMatchesDotEntries && pass agent-jk ./wardtools TestWardCreate TestWardCreateFromAnUncarriedTemplate && echo "AC4 MET"
 ```
 
 - [ ] **AC5 — The real product, and the documents.** On the hand build a
@@ -81,7 +81,12 @@ test files copied in; each command exactly as written:
 | 28.4 the migration carries | the match inverted | `the pre-28 lines were not carried` |
 | 28.4 the migration spares an owner's kind | every kind rewritten | `an owner's kind was rewritten` (the test's edited kind) |
 | 28.5 the carry spares an edited template | `unmodified` ignored | `an edited template was rewritten` |
-| 28.5 the carry spares a template with an extra file | the per-file comparison's fallback | `an untouched template's AGENTS.md was rewritten` (the walk compares every file to v1 or the new text) — the redundant length check was removed |
+| 28.5 the carry spares a template with an extra file (round 1) | the per-file comparison's fallback | `an untouched template's AGENTS.md was rewritten` (the walk compares every file to v1 or the new text) — the redundant length check was removed |
+| 28.5 `.attachments` is a required node (round 1) | no plant run: the lint test was written with the code and fails without the node match (the pre-28 linter matched it already; the fix was the conf) | `TestLintMatchesDotEntries` |
+| 28.5 an un-carried template is not seeded into (round 2) | the seeding walk's research skip removed | `TestWardCreateFromAnUncarriedTemplate: created ward does not lint clean: no layout rule matches "src"` (the failing test that found it) |
+| 28.5 the carry spares an extra directory (round 2) | the directory judge removed | `TestResearchTemplateUpgrade/an_extra_empty_directory` |
+| 28.5 the carry spares a symlink (round 2) | the regular-file check removed | `TestResearchTemplateUpgrade/a_symlinked_file` |
+| 28.5 the carry keeps the file's mode (round 2) | `Chmod(0o644)` restored | `TestResearchTemplateUpgrade/mode_kept` |
 | 28.5 the carry spares an empty extra file (round 1) | an unknown file compared to nil (`bytes.Equal([]byte{}, nil)`) | `TestResearchTemplateUpgrade/an_empty_extra_file: an untouched template lost canonical.md` |
 | 28.5 a research ward gets wiki only (round 1) | `MigrateV2`'s research exemption disabled | `a research ward gained reports` |
 | 28.4 a marked home seeds the hand protocol (round 1) | a home marked by 27 skips the seeding | `a marked home did not seed the hand protocol (0 bytes)` |
@@ -110,3 +115,27 @@ Each restored byte-identical (`cmp`); the touched packages green after.
 | P2-12 nits | the proposal quotes the prompt as written; the bypass reason no longer doubles ("analysis bypassed — the hand build: …"); `lint_test` and `shell_test` comments; the contract description names the hand build (description-only, `task codegen`) | — |
 
 Not taken: pinning `templates_v1` to `main`'s bytes by test (the reviewer verified all ten files' text by reading; a test cannot see another tree).
+
+## Review round 2 (`zbot-reviewer`, read-only over ac1f63c)
+
+Every round-1 finding confirmed fixed. 1 new P1, 8 P2:
+
+| Finding | Fix | Test |
+|---|---|---|
+| P1 the seeding walk added `src/` and `.attachments/` to a research template the carry refused; `karta ward create … research` then failed lint (`no layout rule matches "src"`) at every boot | `upgradeResearchTemplate` reports whether the tree is current (absent, carried or fresh); the walk adds nothing to an un-carried one | `TestWardCreateFromAnUncarriedTemplate` (failing first), `TestResearchTemplateUpgrade`'s untouched cases assert no `src`/`.attachments` |
+| P2 the carry ignored directories, symlinks, a leftover `.carry-*.tmp`; forced 0644 | an extra directory or a symlink is "not ours"; our temp files are removed; the file's mode is kept | `TestResearchTemplateUpgrade/{an_extra_empty_directory,a_symlinked_file,after_an_interrupted_rewrite,mode_kept}` |
+| P2 conformance never read the `analysis_bypassed` row | a fresh stream replays the session; the frame's `intent_analysis` must say `bypassed` with "the hand build" | `research.shell-by-default` |
+| P2 the title fallback changed eino's behaviour, unrecorded | proposal + the wrapper comment say it (both builds) | — |
+| P2 commands wrapped inside code spans | one line per command | — |
+| P2 `migrateResearchKind` scope (below) | Stat failure skips, like `migrateWardStep`; the rest recorded as decisions | — |
+| P2 the Settings card blamed config.yaml on the hand build | "off for this build or by config.yaml" (one sentence) | `task check:frontend` |
+| P2 `MigrateV2` fails open to the generic layout on an unparsable conf | recorded in the ward-v2 delta (additive; harmless) | — |
+| P2 records | proposal (contract note, eino note), design D5, tasks 28.2, ward-v2 wording, plants tagged, the AC pass lists carry the round-1 tests, package comments | — |
+
+Decisions recorded for `migrateResearchKind`: comments are the owner's and
+stay (a comment-only edit still carries the lines); a kind translated
+from a non-default retired selection, or one whose os line names another
+platform, is the owner's and is never rewritten; `hand-research.md`
+seeds before the translated kinds are validated (a standalone file;
+benign). Noted: the told budget is the step budget; a lower
+`execution.max_model_calls` is not reflected in the sentence.

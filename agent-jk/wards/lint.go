@@ -22,7 +22,8 @@ func nodeRef(n Node) string {
 // returns every violation. The walk covers each directory the conf
 // describes (nodes without children — freeform role dirs like pages/ —
 // are matched but not descended into). Hidden entries (dot-prefixed)
-// and the ward-conf.yaml file itself are tolerated at every level:
+// and the ward-conf.yaml file itself are tolerated at every level
+// unless a node names them (.attachments is a research ward's node):
 // tooling owns those (.git, .zbot, the conf, ...). A nil conf is a
 // clean freeform ward: nothing to check.
 func Lint(ctx context.Context, wardDir, name string, conf *Conf) ([]Finding, error) {

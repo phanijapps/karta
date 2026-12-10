@@ -60,7 +60,7 @@
   // The read-only derivation line — nothing here is editable by design.
   const derivation = $derived.by<string>(() => {
     if (!eff) return '';
-    if (!eff.enabled) return 'Analysis is disabled (config.yaml → intent_analysis.enabled: false).';
+    if (!eff.enabled) return 'Analysis is off for this build or by config.yaml (intent_analysis.enabled: false).';
     if (!eff.model) return 'No model selected — defaults apply: the analyst agent file, config.yaml, the run\u2019s model (a ward\u2019s orchestrator model wins whenever a ward hosts the session).';
     const window = eff.context_window ? `${fmtTokens(eff.context_window)} (${sourceLabel(eff.window_source)})` : 'unknown';
     return `${eff.model} · window ${window} · analyst: asks for the model's declared max output when known, else the window · ${eff.packet_tokens ? `packet ~${fmtTokens(eff.packet_tokens)} tokens` : 'packet size unknown'} · ${

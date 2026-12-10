@@ -226,6 +226,10 @@ func scenarioResearchShellByDefault(ctx context.Context, d *Driver) error {
 		if strings.Contains(systemPrompt, "<task_analysis>") {
 			return fmt.Errorf("the hand build's system prompt carries a task analysis without an analyst")
 		}
+		// the Timeline's durable row, replayed by a fresh stream
+		if err := analysisBypassedRow(ctx, d, created.JSON201.Id); err != nil {
+			return err
+		}
 		log.Printf("apiconformance: research.shell-by-default: analysis bypassed on the hand build (no analysis call reached the model)")
 	}
 	return nil
