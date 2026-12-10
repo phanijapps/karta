@@ -696,7 +696,7 @@ test('a second run in an analyzed session shows Analyzing… instead of the stal
   await expect(page.locator('.analysis-chip')).not.toContainText('comparative-research');
 });
 
-test('leaving a ward: the strip offers Leave (non-warden), clears the binding, focus returns to the composer', async ({ page }) => {
+test('leaving a ward: the strip offers Leave (non-warden), clears the binding, focus returns to the composer @scenario:wards.leave-and-delete', async ({ page }) => {
   await mockBase(page);
   // r-stock is bound but NOT a warden → Leave shows.
   await mockSessions(page);

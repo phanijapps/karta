@@ -26,7 +26,7 @@ async function mockChat(page: Page) {
   );
 }
 
-test('ward deletion requires confirmation and reports busy work', async ({ page }) => {
+test('ward deletion requires confirmation and reports busy work @scenario:wards.leave-and-delete', async ({ page }) => {
   await mockChat(page);
   let deleted = false;
   let requests = 0;
