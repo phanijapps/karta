@@ -768,3 +768,45 @@ func TestWardCreateFromAnUncarriedTemplate(t *testing.T) {
 		t.Fatalf("create from an un-carried template: %v", res.Err)
 	}
 }
+
+// TestWardUseListsTheWardSkills (34, the FreeHand way): entering a ward
+// tells the model what skills the ward keeps (.agents/skills) — one row
+// each, to read when a task matches; a ward without none says nothing.
+func TestWardUseListsTheWardSkills(t *testing.T) {
+	host, vault := newTestHost(t)
+	ctx := context.Background()
+	skillMD := filepath.Join(vault.Root(), "stock-analysis", ".agents", "skills", "equity-brief", "SKILL.md")
+	if err := os.MkdirAll(filepath.Dir(skillMD), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(skillMD, []byte("---\nname: equity-brief\ndescription: Write an equity brief from the evidence file.\n---\nbody\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	hidden := filepath.Join(vault.Root(), "stock-analysis", ".agents", "skills", "mine", "SKILL.md")
+	if err := os.MkdirAll(filepath.Dir(hidden), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(hidden, []byte("---\nname: mine\ndescription: Person-only.\ndisable-model-invocation: true\n---\nbody\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	res := (UseTool{Host: host, Vault: vault}).Exec(ctx, `{"name":"stock-analysis"}`)
+	if res.Err != nil {
+		t.Fatalf("ward_use: %v", res.Err)
+	}
+	want := "## Ward skills\n\nInstructions the person keeps for particular kinds of task, one file each. Read a file when your task matches its description.\n- equity-brief: Write an equity brief from the evidence file. (" + skillMD + ")\n"
+	if !strings.Contains(res.Output, want) {
+		t.Fatalf("the ward packet does not list the ward's skills:\n%s", res.Output)
+	}
+	if strings.Contains(res.Output, "mine:") {
+		t.Fatalf("a person-only skill was offered:\n%s", res.Output)
+	}
+	host.Leave()
+	// a ward without skills: no section (the research ward has none yet)
+	if err := os.RemoveAll(filepath.Join(vault.Root(), "stock-analysis", ".agents")); err != nil {
+		t.Fatal(err)
+	}
+	plain := (UseTool{Host: host, Vault: vault}).Exec(ctx, `{"name":"stock-analysis"}`)
+	if plain.Err != nil || strings.Contains(plain.Output, "## Ward skills") {
+		t.Fatalf("a ward without skills gained a section: %v\n%s", plain.Err, plain.Output)
+	}
+}

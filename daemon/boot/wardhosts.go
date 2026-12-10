@@ -111,6 +111,17 @@ func (w *wardHosts) active(sessionID string) string {
 	return ""
 }
 
+// dir is the session's active ward's directory ("" when none) — for
+// reading what the ward holds (its skills, 34).
+func (w *wardHosts) dir(sessionID string) string {
+	if h := w.hosts[sessionID]; h != nil {
+		if v := h.Active(); v != nil {
+			return v.Dir
+		}
+	}
+	return ""
+}
+
 // drop (30): the session leaves its ward — its host forgets it, so the
 // next run starts unhosted (the run directory). Answers LeaveWard.
 func (w *wardHosts) drop(sessionID string) {

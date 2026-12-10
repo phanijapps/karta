@@ -169,3 +169,7 @@ model is not asked. `ExtendSteps` is the Continue endpoint's seam
 `liveRun.grants` and is drained before the bound is judged. Every
 decision is an `agent_step` text on the Timeline. `driveInput.chatFree`
 is the same model with no tool bound.
+
+## `karta skill list` (34)
+
+`skilllist.go`: an engine-owned tool (`skill_list`) in every run's inventory when the composition root supplies `Deps.SkillsForSession` — the session's skill rows (name, description, path), or "No skills are indexed for this run." The model reads a skill with the shell; `karta skill search` is 35's.

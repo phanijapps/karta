@@ -69,40 +69,6 @@ func taskAnalysis(a domain.IntentAnalysis, progressive bool) string {
 	return b.String()
 }
 
-// SkillsProgressive renders the skills body for progressive
-// injection (engine-adk-spine D3): no bodies — the names, and the
-// instruction to load one with the skill tool before relying on it. Empty
-// when nothing is recommended.
-func SkillsProgressive(names []string) string {
-	if len(names) == 0 {
-		return ""
-	}
-	sorted := append([]string(nil), names...)
-	sortStrings(sorted)
-	return "Loaded on demand through the karta_skill tool (call karta_skill(name) before relying on one): " + strings.Join(sorted, ", ")
-}
-
-// Skills renders the skills body: the full bodies of the
-// provisioned skills. On the legacy loop (and skills.injection: bodies)
-// this is the ONLY way a skill enters a run — the runtime provides, the
-// agent does not fetch (spec: system-prompt); the ADK spine offers them
-// through the skill tool instead.
-func Skills(bodies map[string]string) string {
-	if len(bodies) == 0 {
-		return ""
-	}
-	names := make([]string, 0, len(bodies))
-	for n := range bodies {
-		names = append(names, n)
-	}
-	sortStrings(names)
-	var b strings.Builder
-	for _, n := range names {
-		fmt.Fprintf(&b, "\n### Skill: %s\n\n%s\n", n, strings.TrimSpace(bodies[n]))
-	}
-	return b.String()
-}
-
 // Context renders the context body from recalled memory and knowledge
 // (the kind's tag is the heading). Empty recall renders no body.
 func Context(memory, knowledge []string) string {
@@ -155,12 +121,4 @@ func WardStep(rec domain.WardRecommendation) string {
 		return fmt.Sprintf("Ward step: run `karta ward create %s --json {\"archetype\":\"%s\"}` to host this run in a new ward.", rec.WardName, arch)
 	}
 	return ""
-}
-
-func sortStrings(s []string) {
-	for i := 1; i < len(s); i++ {
-		for j := i; j > 0 && s[j] < s[j-1]; j-- {
-			s[j], s[j-1] = s[j-1], s[j]
-		}
-	}
 }

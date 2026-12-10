@@ -8,6 +8,7 @@ package boot
 import (
 	"io/fs"
 	"path/filepath"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -277,7 +278,20 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// piece owns the engine's lifecycle. catalog and budget come back out
 	// of the recipe for the consumers further down.
 	kit := &engineKit{}
-	if err := mounted.mountEngine(ctx, engineMountInputs{reg: reg, provStore: provStore, db: db, bus: bus, caps: mounted.caps, wardProvider: wardProvider, paths: paths}, kit); err != nil {
+	// The skill index (34): written once at boot; a run's rows are read
+	// fresh — the user's skills and the session's active ward's.
+	if shadowed, err := writeSkillIndex(ctx, home, wardProvider); err != nil {
+		return err
+	} else if len(shadowed) > 0 {
+		log.Printf("%s: skills: a user skill shadows %s (the user's is offered)", prod.Name, strings.Join(shadowed, ", "))
+	}
+	skillRows := skillRowsFor(home, func(sessionID string) string {
+		if kit.activeWardDir == nil {
+			return ""
+		}
+		return kit.activeWardDir(sessionID)
+	})
+	if err := mounted.mountEngine(ctx, engineMountInputs{reg: reg, provStore: provStore, db: db, bus: bus, caps: mounted.caps, skillRows: skillRows, wardProvider: wardProvider, paths: paths}, kit); err != nil {
 		return err
 	}
 	catalog := kit.catalog
@@ -313,7 +327,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// recipe is wiring and stays here; intentpiece owns the lifecycle.
 	intentOut, err := mounted.mountIntent(ctx, intentDeps{
 		cfg: cfg, db: db, bus: bus, provStore: provStore, catalog: catalog,
-		wardVault: wardVault, resIndex: resIndex, renderResearch: renderResearch, renderAnalysis: renderAnalysis, kit: kit,
+		wardVault: wardVault, resIndex: resIndex, renderResearch: renderResearch, renderAnalysis: renderAnalysis, kit: kit, skillRows: skillRows,
 		configDir: paths.ConfigDir(""), ctx: ctx,
 	}, intentRecipe)
 	if err != nil {

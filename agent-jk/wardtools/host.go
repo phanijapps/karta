@@ -84,7 +84,7 @@ func (h *Host) Active() *domain.WardView {
 	if h.wardName == "" {
 		return nil
 	}
-	return &domain.WardView{Name: h.wardName}
+	return &domain.WardView{Name: h.wardName, Dir: h.wardDir}
 }
 
 // state is the host's rich read of the active ward, or nil.
@@ -169,12 +169,13 @@ func (h *Host) enterKind(ctx context.Context, name string, created bool) (*wardS
 // Reenter makes name the active ward (entering or switching) and returns
 // the engine's name-only view; the rich read is the host's own.
 func (h *Host) Reenter(ctx context.Context, name string) (*domain.WardView, error) {
-	if _, err := h.enter(ctx, name); err != nil {
+	st, err := h.enter(ctx, name)
+	if err != nil {
 		return nil, err
 	}
 	// The name just entered — not h.Active(), which a concurrent
 	// Leave/switch could change between the two calls (reviewer P2).
-	return &domain.WardView{Name: name}, nil
+	return &domain.WardView{Name: name, Dir: st.Dir}, nil
 }
 
 // Leave clears the active ward (the session keeps its transcript; the

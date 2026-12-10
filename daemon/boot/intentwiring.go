@@ -55,6 +55,9 @@ type intentDeps struct {
 	provStore *providers.Store
 	catalog   *providers.Catalog
 	wardVault domain.WardVault // nil without a provider: no ward index, no ward step in the prompt
+	// skillRows is the session's skills for the research kind's <skills>
+	// section (34): the index's rows, read fresh per run.
+	skillRows func(sessionID string) []registry.SkillEntry
 	resIndex  *resourceindex.Indexer
 	// renderResearch composes a goal run's prompt from the research kind;
 	// renderAnalysis the analyst's prompt from the intent_analysis kind (27).
@@ -90,8 +93,8 @@ func intentRecipe(live intentpiece.Live, d intentDeps) (*intent.Wrapper, func(),
 		// Skills on demand (engine-adk-spine D3): names in the prompt and
 		// bodies through the engine's skill tool — only on the ADK spine;
 		// the legacy loop (and skills.injection: bodies) keeps full bodies.
-		ProgressiveSkills: false, // the engine has no skill tool (skills arrive as index rows, 34)
-		Wards:             wardIndex(ctx, wardVault, d.kit),
+		SkillRows: d.skillRows,
+		Wards:     wardIndex(ctx, wardVault, d.kit),
 		RecallFn: func(ctx context.Context, goal string) ([]string, []string) {
 			// Memory: fused recall minus resource-index records.
 			page, err := alayaSys.Recall(ctx, domain.RecallRequest{Query: goal, Limit: 8}, domain.AlayaHostContext{Source: domain.SourceAgent, AgentID: "root"})

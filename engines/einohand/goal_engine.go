@@ -47,6 +47,9 @@ type Deps struct {
 	// product binds the session's ward host's tools per session, 20); nil
 	// or a nil result = Tools.
 	ToolsForSession func(sessionID string) domain.Provider
+	// SkillsForSession is the session's skills as the index records them
+	// (34): `karta skill list` lists them; nil = no skill_list tool.
+	SkillsForSession func(sessionID string) []registry.SkillEntry
 	// RunDir is the run's directory for a session (the bridge's socket and
 	// the shim live there; the shell tool's scratch directory is the
 	// product's). nil = a temp directory.
@@ -276,7 +279,7 @@ func (e *Engine) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan do
 	in := driveInput{
 		scope: runScope{sessionID: r.sessionID, execID: execID, agent: r.agent, events: events, losses: run.losses, localOnly: r.localOnly},
 		req:   r, chat: bound, chatFree: chat, provider: prov,
-		tools: inventory(toolList(e.toolsFor(r.sessionID)), r.allow, r.localOnly),
+		tools: inventory(withSkillList(toolList(e.toolsFor(r.sessionID)), e.deps.SkillsForSession, r.sessionID), r.allow, r.localOnly),
 	}
 	if e.deps.RunDir != nil {
 		in.scope.rundir = e.deps.RunDir(r.sessionID)
@@ -302,4 +305,13 @@ func toolList(p domain.Provider) []domain.Tool {
 		return nil
 	}
 	return p.Tools()
+}
+
+// withSkillList adds the engine's own `skill_list` tool when the root
+// supplies the session's skills.
+func withSkillList(tools []domain.Tool, rows func(string) []registry.SkillEntry, sessionID string) []domain.Tool {
+	if rows == nil {
+		return tools
+	}
+	return append(tools, &skillListTool{rows: func() []registry.SkillEntry { return rows(sessionID) }})
 }

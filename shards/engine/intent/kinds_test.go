@@ -21,6 +21,7 @@ func TestResearchKindThroughTheWrapper(t *testing.T) {
 	t.Run("the kind, in order", func(t *testing.T) {
 		fc := &fakeCompleter{responses: []string{wrapperContract}}
 		w := newWrapper(fc, wrapSnap(), []WardInfo{{Name: "stock-analysis", Scope: "equity research"}})
+		w.SkillRows = skillRows
 		evs, err := w.RunGoal(context.Background(), domain.GoalRequest{SessionID: "s1", Goal: "research amd vs intel"})
 		if err != nil {
 			t.Fatalf("RunGoal: %v", err)
@@ -95,6 +96,7 @@ func TestAllDynamicResearchKindServesAgentRuns(t *testing.T) {
 func TestAgentRunGetsDynamicSectionsOnly(t *testing.T) {
 	fc := &fakeCompleter{responses: []string{wrapperContract}}
 	w := newWrapper(fc, wrapSnap(), []WardInfo{{Name: "stock-analysis"}})
+	w.SkillRows = skillRows
 	evs, err := w.RunGoal(context.Background(), domain.GoalRequest{SessionID: "s1", Goal: "research amd vs intel", Agent: "research-agent"})
 	if err != nil {
 		t.Fatalf("RunGoal: %v", err)
@@ -175,4 +177,9 @@ func TestAnalystKindPlanProtocol(t *testing.T) {
 			t.Fatalf("system =\n%s", got)
 		}
 	})
+}
+
+// skillRows is the index as the tests' wrapper sees it: one skill.
+func skillRows(string) []registry.SkillEntry {
+	return []registry.SkillEntry{{Name: "clean-code", Description: "Pragmatic coding standards.", Location: "/skills/clean-code/SKILL.md"}}
 }

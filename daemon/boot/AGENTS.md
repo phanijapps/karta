@@ -228,3 +228,7 @@ non-default retired `system_prompt:` key is translated once by bootstrap
 and then noticed at boot.
 
 **Continue reaches the engine (33).** `SetEngineExtender` is the wrapper's `ExtendSteps` — the model decides at the step bound (a tool-free checkpoint), and a person's grant through `POST /api/sessions/{id}/continue` extends the bound before it is judged.
+
+## The skill index (34)
+
+`skillindex.go`: `writeSkillIndex` writes `~/.zbot/data/indexes/skills.json` once at boot — the user's skills and every ward's (`.agents/skills`, entered through a throwaway host: the ward's directory comes from `WardView.Dir`, never from the vault root), a user skill shadowing a ward skill of the same name (marked, named once in the log). `skillRowsFor` is the wrapper's `SkillRows` and the engine's `SkillsForSession` (`karta skill list`): the user's plus the session's active ward's, read fresh per run through `kit.activeWardDir`.

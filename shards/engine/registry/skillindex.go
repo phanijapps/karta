@@ -1,0 +1,140 @@
+package registry
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+)
+
+// The skill index (34, the FreeHand way): the model is told each skill's
+// name, description and path — one row — and reads the file itself when a
+// task matches; nothing of a skill is in the context until then. The
+// index lives at ~/.zbot/data/indexes/skills.json (derived, regenerable):
+// the user's skills (~/.zbot/skills) and every ward's (.agents/skills),
+// a user skill shadowing a ward skill of the same name.
+
+// SkillEntry is one skill as the index records it; every field is
+// always written (a stable schema — 35 fills the semantic two).
+type SkillEntry struct {
+	Name            string   `json:"name"`
+	Description     string   `json:"description"`
+	Location        string   `json:"location"`         // the SKILL.md, absolute
+	Source          string   `json:"source"`           // "user" | "ward:<name>"
+	ContentHash     string   `json:"content_hash"`     // sha256 of SKILL.md
+	Disabled        bool     `json:"disabled"`         // disable-model-invocation: person-only, never offered
+	ShadowedBy      string   `json:"shadowed_by"`      // the user skill of the same name wins
+	SemanticMeaning string   `json:"semantic_meaning"` // 35 writes it
+	UseCases        []string `json:"usecases"`         // 35 writes it
+}
+
+// ScanSkillDir reads <dir>/<name>/SKILL.md into entries (sorted by name);
+// a directory without a SKILL.md is not a skill, a malformed one is
+// reported and skipped.
+func ScanSkillDir(dir, source string) ([]SkillEntry, []error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, []error{fmt.Errorf("skills: %s: %w", dir, err)}
+	}
+	var out []SkillEntry
+	var errs []error
+	for _, e := range entries {
+		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+			continue
+		}
+		skillMD := filepath.Join(dir, e.Name(), "SKILL.md")
+		raw, err := os.ReadFile(skillMD)
+		if err != nil {
+			if os.IsNotExist(err) {
+				continue // assets or a shared directory, not a skill
+			}
+			errs = append(errs, fmt.Errorf("skills: %s: %w", skillMD, err))
+			continue
+		}
+		name, desc, _, err := ParseSkillMD(string(raw))
+		if err != nil {
+			errs = append(errs, fmt.Errorf("skills: %s: %w", skillMD, err))
+			continue
+		}
+		sum := sha256.Sum256(raw)
+		out = append(out, SkillEntry{Name: name, Description: desc, Location: skillMD, Source: source,
+			ContentHash: hex.EncodeToString(sum[:]), Disabled: SkillIsPersonOnly(string(raw))})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out, errs
+}
+
+// WithUserPrecedence merges the user's skills with a ward's: a ward skill
+// named like a user skill is shadowed (the user's wins) and reported.
+func WithUserPrecedence(user, ward []SkillEntry) (merged, shadowed []SkillEntry) {
+	have := map[string]bool{}
+	for _, u := range user {
+		have[u.Name] = true
+		merged = append(merged, u)
+	}
+	for _, w := range ward {
+		if have[w.Name] {
+			w.ShadowedBy = "user"
+			shadowed = append(shadowed, w)
+			continue
+		}
+		merged = append(merged, w)
+	}
+	return merged, shadowed
+}
+
+// Row is the one line the model reads for a skill.
+func (e SkillEntry) Row() string {
+	return "- " + e.Name + ": " + e.Description + " (" + e.Location + ")"
+}
+
+// Rows is the <skills> body in the FreeHand shape: one line per skill the
+// model may read; nothing for none.
+func Rows(entries []SkillEntry) string {
+	var b strings.Builder
+	for _, e := range entries {
+		if e.Disabled || e.ShadowedBy != "" {
+			continue
+		}
+		if b.Len() == 0 {
+			b.WriteString("Instructions the person keeps for particular kinds of task, one file each. Read a file when your task matches its description.\n")
+		}
+		b.WriteString(e.Row() + "\n")
+	}
+	return b.String()
+}
+
+// WriteSkillIndex writes the index crash-atomically, 0600 (the owner's).
+func WriteSkillIndex(path string, entries []SkillEntry) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	raw, err := json.MarshalIndent(entries, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".skills-*.tmp")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	defer func() { _ = os.Remove(tmpName) }()
+	if _, err := tmp.Write(append(raw, '\n')); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Chmod(tmpName, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmpName, path)
+}

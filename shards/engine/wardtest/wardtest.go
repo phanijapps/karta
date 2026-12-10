@@ -170,7 +170,7 @@ func (h *host) Active() *domain.WardView {
 	if h.view == nil {
 		return nil
 	}
-	return &domain.WardView{Name: h.view.Name}
+	return &domain.WardView{Name: h.view.Name, Dir: h.view.Dir}
 }
 
 // Leave clears the active ward and bumps the epoch, as the product does:
@@ -267,7 +267,7 @@ func (h *host) enter(name string, created bool) (*domain.WardView, error) {
 	if tr != nil {
 		tr(domain.WardTransition{Ward: name, Previous: prev, Created: created, Archetype: archetype, Digest: digest})
 	}
-	return &domain.WardView{Name: name}, nil
+	return &domain.WardView{Name: name, Dir: dir}, nil
 }
 
 // LocalOnlyWard asks the vault for a ward the session may be about to enter.

@@ -123,12 +123,11 @@ type Wrapper struct {
 	Wards    WardIndex
 	RecallFn Recall
 	Cfg      Config
-	// ProgressiveSkills: the engine offers the recommended skills through
-	// its `skill` tool (ADK spine, skills.injection: progressive) — the
-	// prompt names them instead of inlining their bodies, and the names
-	// ride GoalRequest.Skills. False (legacy loop, or skills.injection:
-	// bodies) keeps the full SKILL.md bodies in the prompt.
-	ProgressiveSkills bool
+	// SkillRows is the session's skills as the index records them (34, the
+	// FreeHand way): the prompt lists each one's name, description and path,
+	// and the model reads the file when a task matches — nothing of a skill
+	// is in the context until then. Nil = no skills section.
+	SkillRows func(sessionID string) []registry.SkillEntry
 }
 
 // RunGoal runs the middleware then the engine, prepending the analysis
@@ -280,7 +279,7 @@ func (w *Wrapper) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan d
 	// runs: dynamic sections ONLY (the engine APPENDS them to the agent's
 	// body — the agent's identity is never replaced); root runs: the
 	// whole kind.
-	systemPrompt, err := w.Cfg.RenderResearch(w.promptInputs(ctx, req.Goal, analysis), req.Agent != "")
+	systemPrompt, err := w.Cfg.RenderResearch(w.promptInputs(ctx, req.SessionID, req.Goal, analysis), req.Agent != "")
 	if err != nil {
 		return nil, fmt.Errorf("intent: %w", err)
 	}
@@ -337,12 +336,6 @@ func (w *Wrapper) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan d
 		ResearchContinuation: req.ResearchContinuation,
 		ResearchIntentOwner:  req.ResearchIntentOwner,
 		ResearchOriginalGoal: req.ResearchOriginalGoal,
-	}
-	if w.ProgressiveSkills && analysis.PrimaryIntent != "" {
-		// The skill tool offers exactly the recommended (and provisioned)
-		// skills — decision D3; an analysis with no recommendation offers
-		// every provisioned skill (the engine's empty-list rule).
-		runReq.Skills = w.provisionedSkills(analysis.RecommendedSkills)
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("intent: goal deadline or cancellation before execution: %w", err)

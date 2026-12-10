@@ -80,3 +80,5 @@ layout template + digest.
 - `Host.enterKind(…, created)` reports a typed `Transition` (previous
   ward captured under the lock) → the adapter emits `ward_entered` /
   `ward_created` (persist then publish).
+
+**Entering a ward tells its skills (34).** `ward_use`'s packet gains `## Ward skills` when the ward keeps `.agents/skills` — the FreeHand rows (`registry.ScanSkillDir` + `Rows`), the person-only flag honoured; a ward without none gains no section. The host's `WardView.Dir` names the ward's directory for reading.

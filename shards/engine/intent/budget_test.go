@@ -78,7 +78,7 @@ func TestResearchKindTellsTheBudget(t *testing.T) {
 	w := newWrapper(&fakeCompleter{}, wrapSnap(), nil)
 	w.Cfg.DefaultSteps = 32
 	r := sysprompt.NewRenderer(filepath.Join(dir, "k"), snap, nil)
-	out, err := r.Render("research", w.promptInputs(context.Background(), "goal", domain.IntentAnalysis{}), false)
+	out, err := r.Render("research", w.promptInputs(context.Background(), "s", "goal", domain.IntentAnalysis{}), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestResearchKindTellsTheBudget(t *testing.T) {
 	}
 	// the budget input empty (no default configured): supplied, the section skipped
 	w.Cfg.DefaultSteps = 0
-	out, err = r.Render("research", w.promptInputs(context.Background(), "goal", domain.IntentAnalysis{}), false)
+	out, err = r.Render("research", w.promptInputs(context.Background(), "s", "goal", domain.IntentAnalysis{}), false)
 	if err != nil || strings.Contains(out, "<budget>") {
 		t.Fatalf("an empty budget must skip its section: %v\n%s", err, out)
 	}
@@ -104,11 +104,11 @@ func TestResearchKindTellsTheBudget(t *testing.T) {
 func TestBudgetInputNamesTheBudget(t *testing.T) {
 	w := newWrapper(&fakeCompleter{}, wrapSnap(), nil)
 	w.Cfg.DefaultSteps = 32
-	in := w.promptInputs(context.Background(), "goal", domain.IntentAnalysis{})
+	in := w.promptInputs(context.Background(), "s", "goal", domain.IntentAnalysis{})
 	if got, _ := in["budget"](); !strings.Contains(got, "Step budget: 32") {
 		t.Fatalf("budget input without analysis = %q", got)
 	}
-	in = w.promptInputs(context.Background(), "goal", domain.IntentAnalysis{Complexity: domain.ComplexityL})
+	in = w.promptInputs(context.Background(), "s", "goal", domain.IntentAnalysis{Complexity: domain.ComplexityL})
 	if got, _ := in["budget"](); !strings.Contains(got, "16") {
 		t.Fatalf("budget input with complexity L = %q", got)
 	}

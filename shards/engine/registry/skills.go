@@ -24,6 +24,9 @@ type SkillSpec struct {
 	Origin string
 	Source string
 	Ref    string
+	// DisableModelInvocation is the Agent Skills flag: the skill is the
+	// person's alone and is never offered to the model (34).
+	DisableModelInvocation bool
 }
 
 // ParseSkillMD parses one SKILL.md with the loader's EXACT rules
@@ -56,6 +59,23 @@ type skillFrontmatter struct {
 	License      string `yaml:"license"`       // sink: packaging key, ignored
 	Metadata     any    `yaml:"metadata"`      // sink: packaging key, ignored
 	AllowedTools any    `yaml:"allowed-tools"` // sink: packaging key, ignored
+	// DisableModelInvocation keeps the skill person-only (the Agent Skills
+	// format's flag; honored since 34).
+	DisableModelInvocation *bool `yaml:"disable-model-invocation"`
+}
+
+// SkillIsPersonOnly reports whether a SKILL.md asks to stay out of the
+// model's context.
+func SkillIsPersonOnly(raw string) bool {
+	fmRaw, _, ok := splitFrontmatter(raw)
+	if !ok {
+		return false
+	}
+	var fm skillFrontmatter
+	if decodeFrontmatter(fmRaw, &fm) != nil {
+		return false
+	}
+	return fm.DisableModelInvocation != nil && *fm.DisableModelInvocation
 }
 
 // loadSkills loads <skills-root>/<name>/SKILL.md directories (the
@@ -97,6 +117,7 @@ func loadSkills(snap *Snapshot, dir string, errs *[]LoadError) {
 		spec.Description = fmDesc
 		_, _, spec.Body, _ = ParseSkillMD(string(raw)) //nolint:errcheck // perr already checked above on the same raw
 		spec.Path = skillDir
+		spec.DisableModelInvocation = SkillIsPersonOnly(string(raw))
 		applyProvenance(&spec, skillDir)
 		if existing, dup := snap.Skills[spec.Name]; dup {
 			addErr(errs, skillMD, KindSkill, fmt.Errorf("duplicate skill name %q (keeping %s)", spec.Name, existing.Path))

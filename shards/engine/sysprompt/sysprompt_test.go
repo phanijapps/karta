@@ -41,13 +41,9 @@ func TestTaskAnalysisBody(t *testing.T) {
 	}
 }
 
-func TestSkillsAndContextBodies(t *testing.T) {
-	skills := Skills(map[string]string{"zeta": "Zeta body.", "alpha": "Alpha body."})
-	if strings.HasPrefix(skills, "## ") || strings.Index(skills, "Alpha body.") > strings.Index(skills, "Zeta body.") {
-		t.Fatalf("skills = %q", skills)
-	}
-	if Skills(nil) != "" || SkillsProgressive(nil) != "" {
-		t.Fatal("no skills, no body")
+func TestContextBodies(t *testing.T) {
+	if Context(nil, nil) != "" {
+		t.Fatal("no hits, no body")
 	}
 	ctx := Context([]string{"prefers concise answers"}, []string{"ECB — an organization"})
 	for _, want := range []string{"Recalled memory:", "prefers concise answers", "Related knowledge:", "ECB"} {

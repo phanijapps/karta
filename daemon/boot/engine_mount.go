@@ -26,7 +26,9 @@ type engineMountInputs struct {
 	bus          *eventbus.Bus
 	caps         *domain.CapabilityRegistry
 	wardProvider domain.WardProvider // nil: no wards in this daemon
-	paths        config.Paths
+	// skillRows is the session's skills (34): the engine's `karta skill list`.
+	skillRows func(sessionID string) []registry.SkillEntry
+	paths     config.Paths
 }
 
 // engineKit is what the engine's wiring hands back: the engine (already
@@ -42,6 +44,7 @@ type engineKit struct {
 	// the session on every enter themselves).
 	ensureWard     func(ctx context.Context, sessionID, ward string) error
 	activeWardName func(sessionID string) string
+	activeWardDir  func(sessionID string) string // the session's hosted ward's directory (34: its skills)
 
 	// chatTools (24): the chat exchange's tools — the engine's one command
 	// tool over the guarded set the chat plane computes.

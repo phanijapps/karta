@@ -1,0 +1,119 @@
+package boot
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"zbot/shard/engine/registry"
+	"zbot/zh/domain"
+)
+
+// skillProvider is a ward provider over a directory of ward directories.
+type skillProvider struct{ root string }
+
+func (v *skillProvider) Root() string                       { return v.root }
+func (v *skillProvider) Vault() domain.WardVault            { return v }
+func (v *skillProvider) NewHost() domain.WardHost           { return &skillHost{p: v} }
+func (v *skillProvider) LocalOnlyWard(string) (bool, error) { return false, nil }
+func (v *skillProvider) OrchestratorModel(string) string    { return "" }
+func (v *skillProvider) Index(context.Context) ([]domain.WardInfo, error) {
+	return []domain.WardInfo{{Name: "thesis"}, {Name: "notes"}}, nil
+}
+func (v *skillProvider) Detail(context.Context, string) (domain.WardDetail, error) {
+	return domain.WardDetail{}, nil
+}
+
+// skillHost enters wards by directory.
+type skillHost struct {
+	domain.WardHost // only Reenter and Leave are used; the rest must not be
+	p               *skillProvider
+}
+
+func (h *skillHost) Reenter(_ context.Context, name string) (*domain.WardView, error) {
+	dir := filepath.Join(h.p.root, name)
+	if _, err := os.Stat(dir); err != nil {
+		return nil, err
+	}
+	return &domain.WardView{Name: name, Dir: dir}, nil
+}
+func (h *skillHost) Leave() {}
+
+func writeSkillMD(t *testing.T, path, name, desc string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("---\nname: "+name+"\ndescription: "+desc+"\n---\nbody\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestSkillIndexWrittenAtBoot (34): the index lists the user's skills and
+// every ward's; a ward skill named like a user skill is shadowed, marked
+// in the file, and named for the log.
+func TestSkillIndexWrittenAtBoot(t *testing.T) {
+	home := t.TempDir()
+	vault := &skillProvider{root: t.TempDir()}
+	writeSkillMD(t, filepath.Join(home, "skills", "alpha", "SKILL.md"), "alpha", "the user's alpha")
+	writeSkillMD(t, filepath.Join(home, "skills", "hidden", "SKILL.md"), "hidden", "person-only")
+	writeSkillMD(t, filepath.Join(vault.root, "thesis", ".agents", "skills", "alpha", "SKILL.md"), "alpha", "the ward's alpha")
+	writeSkillMD(t, filepath.Join(vault.root, "thesis", ".agents", "skills", "beta", "SKILL.md"), "beta", "the ward's beta")
+	writeSkillMD(t, filepath.Join(vault.root, "notes", ".agents", "skills", "gamma", "SKILL.md"), "gamma", "another ward's")
+	if _, err := writeSkillIndex(context.Background(), home, vault); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(SkillIndexPath(home))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var entries []registry.SkillEntry
+	if err := json.Unmarshal(raw, &entries); err != nil {
+		t.Fatalf("index: %v", err)
+	}
+	byName := map[string]registry.SkillEntry{}
+	for _, e := range entries {
+		byName[e.Name+"/"+e.Source] = e
+	}
+	if len(entries) != 5 || byName["alpha/user"].Description != "the user's alpha" || byName["beta/ward:thesis"].Location == "" || byName["gamma/ward:notes"].Source != "ward:notes" {
+		t.Fatalf("index = %s", raw)
+	}
+	if sh := byName["alpha/ward:thesis"]; sh.ShadowedBy != "user" {
+		t.Fatalf("the ward's alpha is not marked shadowed: %+v", sh)
+	}
+	// the log's names
+	shadowed, err := writeSkillIndex(context.Background(), home, vault)
+	if err != nil || len(shadowed) != 1 || !strings.HasPrefix(shadowed[0], "alpha (ward:") {
+		t.Fatalf("shadowed = %v, %v", shadowed, err)
+	}
+}
+
+// TestSkillRowsFollowTheActiveWard (34): a session's rows are the user's
+// skills plus its active ward's, read fresh; the user's wins a collision.
+func TestSkillRowsFollowTheActiveWard(t *testing.T) {
+	home := t.TempDir()
+	vault := &skillProvider{root: t.TempDir()}
+	writeSkillMD(t, filepath.Join(home, "skills", "alpha", "SKILL.md"), "alpha", "the user's alpha")
+	writeSkillMD(t, filepath.Join(vault.root, "thesis", ".agents", "skills", "beta", "SKILL.md"), "beta", "the ward's beta")
+	rows := skillRowsFor(home, func(sessionID string) string {
+		if sessionID == "in-thesis" {
+			return filepath.Join(vault.root, "thesis")
+		}
+		return ""
+	})
+	if got := rows("plain"); len(got) != 1 || got[0].Name != "alpha" {
+		t.Fatalf("plain session = %+v", got)
+	}
+	got := rows("in-thesis")
+	if len(got) != 2 || got[0].Name != "alpha" || got[0].Source != "user" || got[1].Name != "beta" || got[1].Source != "ward:thesis" {
+		t.Fatalf("ward session = %+v", got)
+	}
+	// fresh: a skill added after the first call is in the next
+	writeSkillMD(t, filepath.Join(vault.root, "thesis", ".agents", "skills", "late", "SKILL.md"), "late", "arrived later")
+	if got := rows("in-thesis"); len(got) != 3 {
+		t.Fatalf("rows are not read fresh: %+v", got)
+	}
+}

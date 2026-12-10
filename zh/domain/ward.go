@@ -23,6 +23,10 @@ import "context"
 // about its ward stays behind the host's methods (reviewer P2-9).
 type WardView struct {
 	Name string
+	// Dir is the ward's directory — for reading what the ward holds (its
+	// skills, 34); never for writing (the daemon writes a ward only through
+	// the deletion coordinator).
+	Dir string
 }
 
 // WardTransition is one ward enter/switch/create, for the timeline.

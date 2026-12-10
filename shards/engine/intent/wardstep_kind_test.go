@@ -34,7 +34,7 @@ func TestWardStepInSection(t *testing.T) {
 		w.Cfg.RenderResearch = func(inputs sysprompt.Inputs, dynamicOnly bool) (string, error) {
 			return r.Render("research", inputs, dynamicOnly)
 		}
-		out, err := w.Cfg.RenderResearch(w.promptInputs(context.Background(), "goal", an), false)
+		out, err := w.Cfg.RenderResearch(w.promptInputs(context.Background(), "s", "goal", an), false)
 		if err != nil {
 			t.Fatal(err)
 		}

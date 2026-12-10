@@ -12,7 +12,7 @@ import (
 // promptInputs builds the research kind's dynamic inputs (27). Every
 // input is supplied — an absent slice renders empty and the kind skips
 // the section — so a run without analysis still composes.
-func (w *Wrapper) promptInputs(ctx context.Context, goal string, a domain.IntentAnalysis) sysprompt.Inputs {
+func (w *Wrapper) promptInputs(ctx context.Context, sessionID, goal string, a domain.IntentAnalysis) sysprompt.Inputs {
 	inputs := w.emptyInputs()
 	if w.RecallFn != nil {
 		mem, kg := w.RecallFn(ctx, goal)
@@ -20,9 +20,6 @@ func (w *Wrapper) promptInputs(ctx context.Context, goal string, a domain.Intent
 	}
 	if a.PrimaryIntent != "" {
 		taskAnalysis := sysprompt.TaskAnalysis
-		if w.ProgressiveSkills {
-			taskAnalysis = sysprompt.TaskAnalysisProgressive
-		}
 		analysis := a
 		inputs["task_analysis"] = func() (string, error) { return taskAnalysis(analysis), nil }
 		if w.Wards != nil {
@@ -35,13 +32,13 @@ func (w *Wrapper) promptInputs(ctx context.Context, goal string, a domain.Intent
 			// earns the model a not-offered refusal (reviewer P2-11).
 			inputs["ward_step"] = func() (string, error) { return sysprompt.WardStep(analysis.WardRecommendation), nil }
 		}
-		var skills string
-		if w.ProgressiveSkills {
-			skills = sysprompt.SkillsProgressive(w.provisionedSkills(a.RecommendedSkills))
-		} else {
-			skills = sysprompt.Skills(w.skillBodies(a.RecommendedSkills))
-		}
-		inputs["skills"] = func() (string, error) { return skills, nil }
+	}
+	// the skills (34, the FreeHand way): the session's rows — name,
+	// description, path — whatever the analysis said; the model reads one
+	// when a task matches. None, or no index: the section is skipped.
+	if w.SkillRows != nil {
+		entries := w.SkillRows(sessionID)
+		inputs["skills"] = func() (string, error) { return registry.Rows(entries), nil }
 	}
 	// the budget the engine will apply: the analysis's when there is one,
 	// else the default (28) — told to the model whenever there is one; an
@@ -71,35 +68,6 @@ func (w *Wrapper) budgetFor(a domain.IntentAnalysis) int {
 func (w *Wrapper) emptyInputs() sysprompt.Inputs {
 	empty := func() (string, error) { return "", nil }
 	return sysprompt.Inputs{"recall": empty, "task_analysis": empty, "ward_step": empty, "skills": empty, "budget": empty}
-}
-
-// skillBodies loads the validated recommended skills' bodies from the
-// registry (runtime provisioning; no load_skill tool).
-// provisionedSkills filters the analysis's skill names to the provisioned
-// ones (an unknown recommendation is dropped, like the bodies path does).
-func (w *Wrapper) provisionedSkills(names []string) []string {
-	snap := w.snapshot()
-	out := []string{} // non-nil: "the analysis ran" (an empty list offers every provisioned skill)
-	for _, n := range names {
-		if _, ok := snap.Skills[n]; ok {
-			out = append(out, n)
-		}
-	}
-	return out
-}
-
-func (w *Wrapper) skillBodies(names []string) map[string]string {
-	if len(names) == 0 {
-		return nil
-	}
-	snap := w.snapshot()
-	bodies := map[string]string{}
-	for _, n := range names {
-		if s, ok := snap.Skills[n]; ok {
-			bodies[n] = s.Body
-		}
-	}
-	return bodies
 }
 
 func (w *Wrapper) snapshot() registry.Snapshot {

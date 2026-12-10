@@ -139,3 +139,7 @@ living spec is `openspec/specs/intent-analysis/`.
 - Research continuations use the durable original goal and a bounded advisory
   intent summary without rerunning the analyst or importing historical model
   assignments. A first-goal claim is released if the run fails before start.
+
+## Skills are rows (34)
+
+`Config.SkillRows func(sessionID) []registry.SkillEntry` supplies the research kind's `<skills>` section as the FreeHand rows — name, description, path; the model reads a file when a task matches. The analysis-recommended bodies (inlined or progressive) are gone with the analyst that recommended them; nil or empty rows skip the section.

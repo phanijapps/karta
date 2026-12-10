@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"zbot/shard/engine/registry"
+
 	"zbot/agent-jk/wards"
 
 	"zbot/zh/domain"
@@ -54,7 +56,18 @@ func (t UseTool) Exec(ctx context.Context, argsJSON string) Result {
 	if err != nil {
 		return Result{Err: fmt.Errorf("ward_use: %w", err)}
 	}
-	return Result{Output: Packet(view)}
+	return Result{Output: Packet(view) + wardSkills(view)}
+}
+
+// wardSkills is the section the ward's skills get when it keeps any
+// (.agents/skills, 34): one row each, to read when a task matches.
+func wardSkills(view *wardState) string {
+	entries, _ := registry.ScanSkillDir(filepath.Join(view.Dir, ".agents", "skills"), "ward:"+view.Name)
+	rows := registry.Rows(entries)
+	if rows == "" {
+		return ""
+	}
+	return "\n## Ward skills\n\n" + rows
 }
 
 // CreateTool is ward_create(name, archetype): instantiate a mini bot

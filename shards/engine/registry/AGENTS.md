@@ -86,3 +86,7 @@ imports config.
   question: the root (daemon/boot `agentEffortWarnings`) compares the
   declared value with the bound model-metadata vendor's levels and
   reports a warning — the agent loads, the value is sent as declared.
+
+## The skill index (34)
+
+`skillindex.go`: `SkillEntry` (name, description, location, source, content hash, the person-only flag, shadowing, and the two semantic fields 35 fills), `ScanSkillDir` (a directory of skill directories — a missing SKILL.md is not a skill, a malformed one is reported), `WithUserPrecedence` (a user skill shadows a ward skill of the same name), `Rows` (the FreeHand `<skills>` body: one row per skill the model may read), `WriteSkillIndex` (crash-atomic, 0600). The loader records `DisableModelInvocation` from the Agent Skills `disable-model-invocation` flag.

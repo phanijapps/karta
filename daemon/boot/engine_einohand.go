@@ -31,6 +31,7 @@ func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *eng
 	hosts := newWardHosts(in.wardProvider, in.db, in.bus, in.paths.Home)
 	kit.ensureWard = hosts.ensure
 	kit.activeWardName = hosts.active
+	kit.activeWardDir = hosts.dir
 	kit.runDir = hosts.runDir
 	kit.dropWard, kit.evictWard = hosts.drop, hosts.evict
 	// A budget the router cannot resolve must not become "no guard" (the
@@ -49,12 +50,13 @@ func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *eng
 		// the research plane, read per run: builtins never (einohand's
 		// rule), memory and knowledge through it, the live MCP executor's
 		// tools once the tool plane has mounted
-		Tools:           in.caps.ProviderFor(domain.PlaneResearch),
-		ToolsForSession: hosts.toolsFor(in.caps),
-		RunDir:          hosts.runDir,
-		WardHost:        hosts.host,
-		Snapshot:        in.reg.Snapshot,
-		Hooks:           &hooks.Runner{Snapshot: in.reg.Snapshot},
+		Tools:            in.caps.ProviderFor(domain.PlaneResearch),
+		ToolsForSession:  hosts.toolsFor(in.caps),
+		RunDir:           hosts.runDir,
+		SkillsForSession: in.skillRows,
+		WardHost:         hosts.host,
+		Snapshot:         in.reg.Snapshot,
+		Hooks:            &hooks.Runner{Snapshot: in.reg.Snapshot},
 		InputBudget: func(providerName, modelID string) int {
 			n, err := kit.budget(providerName, modelID)
 			if err != nil {

@@ -48,7 +48,7 @@ func (f *fakeEngine) Steer(_ context.Context, _ string, _ string) (int, error) {
 func wrapSnap() registry.Snapshot {
 	snap := registry.Snapshot{}
 	snap.Skills = map[string]registry.SkillSpec{
-		"clean-code": {Name: "clean-code", Description: "coding standards", Body: "BODY-OF-CLEAN-CODE"},
+		"clean-code": {Name: "clean-code", Description: "coding standards", Body: "- clean-code: Pragmatic coding standards. (/skills/clean-code/SKILL.md)"},
 		"ghost":      {Name: "ghost", Description: "should drop"}, // recommended but not in index → dropped via name mismatch
 	}
 	snap.Agents = map[string]registry.AgentSpec{
@@ -112,6 +112,7 @@ func TestWrapperAnalyzedRun(t *testing.T) {
 	snap := wrapSnap()
 	fc := &fakeCompleter{responses: []string{wrapperContract}}
 	w := newWrapper(fc, snap, []WardInfo{{Name: "stock-analysis", Scope: "equity research"}})
+	w.SkillRows = skillRows
 	evs, err := w.RunGoal(context.Background(), domain.GoalRequest{SessionID: "s1", Goal: "research amd vs intel"})
 	if err != nil {
 		t.Fatalf("RunGoal: %v", err)
@@ -142,7 +143,7 @@ func TestWrapperAnalyzedRun(t *testing.T) {
 	}
 	sp := eng.lastReq.SystemPrompt
 	eng.mu.Unlock()
-	for _, want := range []string{"<role>", "I am Karta.", "</role>", "<context>", "prior fact", "</context>", "<task_analysis>", "do-research", "<ward_step>", "`karta ward use stock-analysis`", "<skills>", "BODY-OF-CLEAN-CODE", "</skills>"} {
+	for _, want := range []string{"<role>", "I am Karta.", "</role>", "<context>", "prior fact", "</context>", "<task_analysis>", "do-research", "<ward_step>", "`karta ward use stock-analysis`", "<skills>", "- clean-code: Pragmatic coding standards. (/skills/clean-code/SKILL.md)", "</skills>"} {
 		if !strings.Contains(sp, want) {
 			t.Fatalf("system prompt missing %q:\n%s", want, sp)
 		}
@@ -230,6 +231,8 @@ func TestWrapperOrderPersistenceConcurrency(t *testing.T) {
 		snap := wrapSnap()
 		fc := &fakeCompleter{responses: []string{wrapperContract}}
 		w := newWrapper(fc, snap, []WardInfo{{Name: "stock-analysis", Scope: "equity"}})
+		w.SkillRows = skillRows
+		w.SkillRows = skillRows
 		var persisted []domain.TimelineEvent
 		w.Cfg.Emit = func(ev domain.TimelineEvent) { persisted = append(persisted, ev) }
 		evs, _ := w.RunGoal(context.Background(), domain.GoalRequest{SessionID: "", Goal: "research task"})
@@ -262,6 +265,7 @@ func TestWrapperOrderPersistenceConcurrency(t *testing.T) {
 	t.Run("concurrent runs are independent", func(t *testing.T) {
 		snap := wrapSnap()
 		w := newWrapper(&fakeCompleter{responses: []string{wrapperContract, "bad", "bad"}}, snap, nil)
+		w.SkillRows = skillRows
 		var mu sync.Mutex
 		var persisted int
 		w.Cfg.Emit = func(ev domain.TimelineEvent) {
@@ -294,6 +298,7 @@ func TestWrapperOrderPersistenceConcurrency(t *testing.T) {
 	t.Run("agent-named run composes dynamic-only prompt", func(t *testing.T) {
 		fc := &fakeCompleter{responses: []string{wrapperContract}}
 		w := newWrapper(fc, wrapSnap(), []WardInfo{{Name: "stock-analysis"}})
+		w.SkillRows = skillRows
 		evs, _ := w.RunGoal(context.Background(), domain.GoalRequest{SessionID: "s1", Goal: "research task", Agent: "research-agent"})
 		for range evs {
 		}
@@ -403,34 +408,49 @@ func TestAutoTitleFromAnalysis(t *testing.T) {
 	}
 }
 
-// Progressive skills (engine-adk-spine D3): on a spine run the prompt
-// NAMES the recommended, provisioned skills instead of inlining their
-// bodies, points the model at the skill tool, and passes the names to the
-// engine (GoalRequest.Skills). The bodies path is untouched (legacy loop,
-// or skills.injection: bodies).
-func TestWrapperProgressiveSkills(t *testing.T) {
-	snap := wrapSnap()
+// TestWrapperSkillsAreRows (34, the FreeHand way): the research kind's
+// <skills> section lists the session's skills — name, description, path —
+// from the index; a person-only skill is not listed; with no rows the
+// section is skipped; nothing of a skill's body is in the prompt.
+func TestWrapperSkillsAreRows(t *testing.T) {
 	fc := &fakeCompleter{responses: []string{wrapperContract}}
-	w := newWrapper(fc, snap, nil)
-	w.ProgressiveSkills = true
+	w := newWrapper(fc, wrapSnap(), nil)
+	w.SkillRows = func(sessionID string) []registry.SkillEntry {
+		if sessionID != "s1" {
+			t.Fatalf("rows asked for %q", sessionID)
+		}
+		return []registry.SkillEntry{
+			{Name: "clean-code", Description: "Pragmatic coding standards.", Location: "/home/u/.zbot/skills/clean-code/SKILL.md"},
+			{Name: "secret", Description: "Person-only.", Location: "/home/u/.zbot/skills/secret/SKILL.md", Disabled: true},
+		}
+	}
 	if _, err := w.RunGoal(context.Background(), domain.GoalRequest{SessionID: "s1", Goal: "research amd vs intel"}); err != nil {
 		t.Fatalf("RunGoal: %v", err)
 	}
 	eng := w.Engine.(*fakeEngine)
 	eng.mu.Lock()
-	req := eng.lastReq
+	sp := eng.lastReq.SystemPrompt
 	eng.mu.Unlock()
-	sp := req.SystemPrompt
-	for _, want := range []string{"<skills>", "clean-code", "skill(name)", "Skills one call away"} {
+	for _, want := range []string{"<skills>", "Instructions the person keeps for particular kinds of task", "- clean-code: Pragmatic coding standards. (/home/u/.zbot/skills/clean-code/SKILL.md)"} {
 		if !strings.Contains(sp, want) {
-			t.Fatalf("progressive prompt missing %q:\n%s", want, sp)
+			t.Fatalf("prompt missing %q:\n%s", want, sp)
 		}
 	}
-	if strings.Contains(sp, "BODY-OF-CLEAN-CODE") || strings.Contains(sp, "Skills provided in context") {
-		t.Fatalf("progressive prompt must not inline bodies or claim they are provided:\n%s", sp)
+	if strings.Contains(sp, "secret") || strings.Contains(sp, "- clean-code: Pragmatic coding standards. (/skills/clean-code/SKILL.md)") || strings.Contains(sp, "skill(name)") {
+		t.Fatalf("a person-only skill, a body or the retired skill tool leaked:\n%s", sp)
 	}
-	if len(req.Skills) != 1 || req.Skills[0] != "clean-code" {
-		t.Fatalf("the engine must receive the provisioned recommendations: %v", req.Skills)
+	// none: the section is skipped
+	w2 := newWrapper(&fakeCompleter{responses: []string{wrapperContract}}, wrapSnap(), nil)
+	w2.SkillRows = func(string) []registry.SkillEntry { return nil }
+	if _, err := w2.RunGoal(context.Background(), domain.GoalRequest{SessionID: "s2", Goal: "research amd vs intel"}); err != nil {
+		t.Fatal(err)
+	}
+	eng2 := w2.Engine.(*fakeEngine)
+	eng2.mu.Lock()
+	sp2 := eng2.lastReq.SystemPrompt
+	eng2.mu.Unlock()
+	if strings.Contains(sp2, "<skills>") {
+		t.Fatalf("no rows, no section:\n%s", sp2)
 	}
 }
 
@@ -629,11 +649,11 @@ func TestPromptOmitsWardStepWithoutWardIndex(t *testing.T) {
 	without := newWrapper(&fakeCompleter{}, wrapSnap(), nil)
 	without.Wards = nil // a product that bound no ward index at all
 	with := newWrapper(&fakeCompleter{}, wrapSnap(), []WardInfo{{Name: "stock-analysis", Scope: "equity research"}})
-	pWithout, err := without.Cfg.RenderResearch(without.promptInputs(context.Background(), "the goal", analysis), false)
+	pWithout, err := without.Cfg.RenderResearch(without.promptInputs(context.Background(), "s", "the goal", analysis), false)
 	if err != nil || strings.Contains(pWithout, "Ward step") || strings.Contains(pWithout, "<ward_step>") {
 		t.Fatalf("no ward index → no ward step in the prompt; got %v:\n%s", err, pWithout)
 	}
-	pWith, err := with.Cfg.RenderResearch(with.promptInputs(context.Background(), "the goal", analysis), false)
+	pWith, err := with.Cfg.RenderResearch(with.promptInputs(context.Background(), "s", "the goal", analysis), false)
 	if err != nil || !strings.Contains(pWith, "<ward_step>") || !strings.Contains(pWith, "karta ward create") {
 		t.Fatalf("with a ward index the actionable ward step must be present; got %v:\n%s", err, pWith)
 	}
