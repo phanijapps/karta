@@ -191,7 +191,7 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 		return fail(err)
 	}
 	// The tools this exchange offers are the model's own definitions (the
-	// prompt's roster section went with the eino engine, 31).
+	// prompt's roster section went with it — 30/31).
 	toolProv := s.toolProv
 	if s.extraTools != nil {
 		if extra := s.extraTools(); len(extra) > 0 {

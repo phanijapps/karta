@@ -38,7 +38,7 @@ Each entry is `key: value`, in array order:
 `recall`, `task_analysis`, `ward_step`, `skills` — the goal-run wrapper
 (`shards/engine/intent`); `recall` — Quick Chat's composer
 (`daemon/boot/researchpath.go`); no `roster` input (gone with
-the eino engine); `rubric`,
+the eino engine — 31); `rubric`,
 `plan_protocol` — the analyst.
 
 ## Boundaries

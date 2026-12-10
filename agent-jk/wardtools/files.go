@@ -178,7 +178,7 @@ func CanonicalPath(path string) string {
 func (f FileTools) resolve(rel string) (string, error) {
 	view := f.Host.state()
 	if view == nil {
-		return "", errors.New("no active ward — call ward_use (or ward_create) first")
+		return "", errors.New("no active ward — run `karta ward use NAME` first")
 	}
 	rel = strings.TrimSpace(rel)
 	if rel == "" {

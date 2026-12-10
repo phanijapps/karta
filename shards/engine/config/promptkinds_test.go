@@ -244,8 +244,9 @@ func TestKindsMigrateToOneEngine(t *testing.T) {
 	}
 	current, _ := os.ReadFile(filepath.Join(kindsDir(paths), "research.yaml"))
 	currentQuick, _ := os.ReadFile(filepath.Join(kindsDir(paths), "quick_chat.yaml"))
-	head := strings.Join(strings.Split(string(current), "\n")[:5], "\n") + "\n"                                         // the shipped comments
-	oldHead := strings.Replace(head, "# section); ", "# section); "+strings.Replace(engineClause, "; ", "", 1)+"; ", 1) // the header 27–30 shipped
+	head := strings.Join(strings.Split(string(current), "\n")[:5], "\n") + "\n" // the shipped comments
+	// the header 27–30 shipped, as a literal: the carry must drop its engine sentence by content
+	oldHead := strings.Replace(head, "# section); "+string(rune(96))+"key!"+string(rune(96))+" must resolve or the run fails.", "# section); "+string(rune(96))+"engine.key:"+string(rune(96))+" only when that engine runs; "+string(rune(96))+"key!"+string(rune(96))+" must resolve or the run fails.", 1)
 	osName, _ := osSectionFor("auto", "linux")
 	cases := map[string]struct{ quick, research, wantResearch, wantQuick string }{
 		"28's shape": {
@@ -288,6 +289,24 @@ func TestKindsMigrateToOneEngine(t *testing.T) {
 			research:     oldHead + "- role!: role.md\n- method: method.md\n- protocol: research-protocol.md\n- context: $recall\n- eino.roster: $roster\n",
 			wantResearch: "- role!: role.md\n- method: method.md\n- protocol: " + HandResearchPromptName + "\n- budget: $budget\n- context: $recall\n",
 			wantQuick:    "- role!: role.md\n- method: method.md\n",
+		},
+		"eino's protocol beside the hand's": {
+			quick:        head + "- role!: role.md\n- eino.roster: $roster\n",
+			research:     head + "- role!: role.md\n- eino.protocol: my-protocol.md\n- method: method.md\n- einohand.protocol: " + HandResearchPromptName + "\n- einohand.budget: $budget\n- context: $recall\n- einohand.ward_step: $karta_ward_step\n",
+			wantResearch: "- role!: role.md\n- protocol: " + HandResearchPromptName + "\n- method: method.md\n- budget: $budget\n- context: $recall\n- ward_step: $ward_step\n", // the hand's line takes eino's place, in place
+			wantQuick:    "- role!: role.md\n",
+		},
+		"a required protocol, twice": {
+			quick:        head + "- role!: role.md\n- eino.roster: $roster\n",
+			research:     head + "- role!: role.md\n- method: method.md\n- protocol!: my-protocol.md\n- protocol: research-protocol.md\n- context: $recall\n- eino.roster: $roster\n",
+			wantResearch: "- role!: role.md\n- method: method.md\n- protocol!: my-protocol.md\n- budget: $budget\n- context: $recall\n",
+			wantQuick:    "- role!: role.md\n",
+		},
+		"a kept protocol below the dynamic line": {
+			quick:        head + "- role!: role.md\n- eino.roster: $roster\n",
+			research:     head + "- role!: role.md\n- method: method.md\n- context: $recall\n- eino.protocol: my-protocol.md\n- eino.roster: $roster\n",
+			wantResearch: "- role!: role.md\n- method: method.md\n- context: $recall\n- protocol: my-protocol.md\n- budget: $budget\n",
+			wantQuick:    "- role!: role.md\n",
 		},
 	}
 	for name, c := range cases {

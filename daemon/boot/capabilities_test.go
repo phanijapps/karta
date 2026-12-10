@@ -22,7 +22,7 @@ import (
 // The chat plane offers the guarded tools, end to end: the lean exchange's
 // request offers the capability plane's guarded `memory_remember` as a
 // definition, and the persona reaches the system message (the prompt
-// roster section went with the eino engine, 31).
+// roster section went with it — 30/31).
 func TestChatPlaneOffersTheGuardedTools(t *testing.T) {
 	ctx := t.Context()
 	home := t.TempDir()

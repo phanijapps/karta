@@ -229,45 +229,67 @@ func migrateOneEngineFile(name, path string) error {
 	return nil
 }
 
-// engineClause is the shipped header's engine sentence (27–30), dropped by the
-// carry: the key form it describes no longer parses.
+// engineClause is the shipped header's engine sentence (27–30), dropped by
+// the carry: the key form it describes no longer parses.
 const engineClause = "; " + string(rune(96)) + "engine.key:" + string(rune(96)) + " only when that engine runs"
 
 // oneEngineLines is the line-wise carry; it reports whether anything moved.
-// Pass one moves lines (and drops the shipped header's engine clause, a
-// key form that no longer parses); pass two — the research kind only —
-// puts the engine's protocol and the budget back when the shipped eino
-// ones were the only ones: after the last static section before the first
-// dynamic one, a run of comments kept above them.
+// Pass one moves lines (and drops the shipped header's engine clause); a
+// key lands once — when two lines would share a key (eino's protocol
+// beside the hand's, a pre-20 ward step beside the prefixed one) the
+// engine's own wins. Pass two — the research kind only — puts the
+// engine's protocol and the budget back when the shipped eino ones were
+// the only ones: the protocol after the last static section before the
+// first dynamic one (a run of comments kept above it), the budget after
+// the protocol — or after a protocol the owner kept, wherever it sits.
 func oneEngineLines(kind, raw string) (string, bool) {
 	lines := strings.Split(strings.TrimRight(raw, "\n"), "\n")
 	out := make([]string, 0, len(lines)+2)
 	changed := false
+	keyAt := func(key string) int { // the line already carrying the key, or -1
+		for i, o := range out {
+			if k, _, ok := strings.Cut(strings.TrimPrefix(strings.TrimSpace(o), "- "), ":"); ok && strings.TrimSuffix(k, "!") == key {
+				return i
+			}
+		}
+		return -1
+	}
+	put := func(key, line string, wins bool) {
+		if at := keyAt(key); at >= 0 {
+			if !wins {
+				return // the key is taken: this line goes
+			}
+			out[at] = line // the engine's own line replaces the other
+			return
+		}
+		out = append(out, line)
+	}
 	for _, l := range lines {
 		t := strings.TrimSpace(l)
-		if strings.HasPrefix(t, "# section); ") && strings.Contains(t, engineClause[3:]) {
-			out = append(out, strings.Replace(t, engineClause, "", 1))
-			changed = true
+		if strings.Contains(t, engineClause) {
+			replaced := strings.Replace(t, engineClause, "", 1)
+			changed = changed || replaced != t
+			out = append(out, replaced)
 			continue
 		}
 		if !strings.HasPrefix(t, "- eino.") && !strings.HasPrefix(t, "- einohand.") && t != "- protocol: research-protocol.md" {
-			out = append(out, l)
+			k, _, _ := strings.Cut(strings.TrimPrefix(t, "- "), ":")
+			put(strings.TrimSuffix(k, "!"), l, false) // an owner's line: kept unless its key is already spoken for
 			continue
 		}
+		changed = true
 		key, value, _ := strings.Cut(strings.TrimPrefix(t, "- "), ": ")
 		switch {
 		case key == "eino.tools", key == "eino.roster", key == "eino.ward_step", key == "protocol", key == "eino.protocol" && value == "research-protocol.md":
 			// gone with the engine (its shipped protocol comes back as the engine's own, below)
-			changed = true
 		case key == "einohand.ward_step":
-			out = append(out, "- ward_step: $ward_step")
-			changed = true
-		case key == "einohand.protocol", key == "eino.protocol":
-			out = append(out, "- protocol: "+value)
-			changed = true
+			put("ward_step", "- ward_step: $ward_step", true)
+		case key == "einohand.protocol":
+			put("protocol", "- protocol: "+value, true)
+		case key == "eino.protocol":
+			put("protocol", "- protocol: "+value, false)
 		case key == "einohand.budget":
-			out = append(out, "- budget: "+value)
-			changed = true
+			put("budget", "- budget: "+value, true)
 		default:
 			out = append(out, l) // an unknown engine prefix: left for the parser to refuse by name
 		}
@@ -278,12 +300,13 @@ func oneEngineLines(kind, raw string) (string, bool) {
 	if kind != sysprompt.KindResearch {
 		return strings.Join(out, "\n") + "\n", true
 	}
-	if !hasLinePrefix(out, "- protocol:") {
+	at := keyAt("protocol")
+	if at < 0 {
 		out = insert(out, staticEnd(out), "- protocol: "+HandResearchPromptName)
+		at = staticEnd(out) - 1
 	}
-	if !hasLinePrefix(out, "- budget:") {
-		at := staticEnd(out) // after the protocol just placed (a static section)
-		out = insert(out, at, "- budget: $budget")
+	if keyAt("budget") < 0 {
+		out = insert(out, at+1, "- budget: $budget")
 	}
 	return strings.Join(out, "\n") + "\n", true
 }
@@ -314,15 +337,6 @@ func insert(lines []string, at int, line string) []string {
 	copy(lines[at+1:], lines[at:])
 	lines[at] = line
 	return lines
-}
-
-func hasLinePrefix(lines []string, prefix string) bool {
-	for _, l := range lines {
-		if strings.HasPrefix(strings.TrimSpace(l), prefix) {
-			return true
-		}
-	}
-	return false
 }
 
 // osSectionFor resolves the retired os mode to a section file ("" = none);

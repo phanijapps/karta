@@ -24,7 +24,8 @@ var AllPlanes = []string{PlaneResearch, PlaneChat, PlaneDelegation}
 // the root's per-plane wiring, the prompt seed file, the guards) and
 // nothing tied them together: the chat prompt promised memory_remember
 // while the chat roster withheld it (14's "unknown tool"). With it, a
-// plane's roster and its prompt's roster section come from the same
+// plane's tools come from the one list the model is offered (the prompt
+// roster section that once repeated it left with the eino engine, 31); the
 // source and cannot disagree (15).
 type Capability struct {
 	// Name is the capability's identity: "builtin", "memory", "knowledge",
@@ -35,17 +36,13 @@ type Capability struct {
 	Provider Provider
 	// Planes names where the capability is offered. Empty means every plane.
 	Planes []string
-	// Title heads the capability's part of the prompt's roster section
-	// ("memory (alaya)").
+	// Title heads the capability's part of a prompt roster — the section
+	// the eino engine rendered (gone, 31); written by the publishers, read
+	// by nobody until the skill index (34) or 38 takes or retires it.
 	Title string
-	// Prompt is the capability's own guidance for the model, rendered under
-	// its title — what the tools are for, when not to use them. Discipline,
-	// not a list: the list is rendered from the tools actually offered.
+	// Prompt is the capability's own guidance for the model, as Title.
 	Prompt string
-	// Descriptions is one line per tool, keyed by tool name — what the model
-	// reads next to the tool's name in the roster. A tool without an entry
-	// is rendered with its Def's description, so nothing is ever offered
-	// undescribed.
+	// Descriptions is one line per tool, keyed by tool name — as Title.
 	Descriptions map[string]string
 	// Policies the capability declares for its tools (follow-up C applies
 	// them; today the planes apply the ward and memory guards themselves).
@@ -72,40 +69,6 @@ func (c Capability) ForPlane(plane string) bool {
 		}
 	}
 	return false
-}
-
-// Describes reports whether the capability provides the named tool, by
-// asking its Provider (live rosters answer for what they hold right now).
-func (c Capability) Describes(tool string) bool {
-	if c.Provider == nil {
-		return false
-	}
-	for _, t := range c.Provider.Tools() {
-		if t.Def().Name == tool {
-			return true
-		}
-	}
-	return false
-}
-
-// Description is the line the model reads for the tool under this
-// capability: the piece's own, else the offered tool's Def description,
-// else the description the capability's own copy of that tool carries (a
-// plane may offer a guarded or narrowed variant whose Def says less).
-func (c Capability) Description(t Tool) string {
-	name := t.Def().Name
-	if d, ok := c.Descriptions[name]; ok && d != "" {
-		return d
-	}
-	if d := t.Def().Description; d != "" {
-		return d
-	}
-	for _, own := range c.Provider.Tools() {
-		if own.Def().Name == name {
-			return own.Def().Description
-		}
-	}
-	return ""
 }
 
 // CapabilityRegistry is the plate-level set of published capabilities: the

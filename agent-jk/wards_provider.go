@@ -57,6 +57,6 @@ func (p wardProvider) Capabilities() []domain.Capability {
 		Name: "ward", Title: "ward", Provider: tools.Provider(),
 		Planes:     []string{domain.PlaneResearch, domain.PlaneChat},
 		PlaneOwned: true, // a declaration: a plane binds the tools to ITS host (the engine per run, the chat plane to its sticky host)
-		Prompt:     "Ward-scoped file tools and shell execution act inside the active ward only; `ward_index` lists the wards, `ward_use` enters one.",
+		Prompt:     "Ward-scoped file tools and shell execution act inside the active ward only; `karta ward list` lists the wards, `karta ward use NAME` enters one.",
 	}}
 }

@@ -80,18 +80,4 @@ dominate. The engine's own suite is `task test:engines` (`engines/einohand`).
 `boundary_test.go` (package `engine_test`) walks the full `-test` closure
 standalone — the same check as the gate, inside `task test:shards`.
 
-**Rosters and prompts derive from the capability registry (15).** With
-`SetCapabilities`, the engine's inventory (`engines/einohand`) has as its base the registry's research
-plane — minus plane-owned capabilities, whose tools the run's own host
-supplies (the ward seam; 15's review: the declaration's throwaway tools
-once shadowed the guarded plane) — and the MCP capability arrives through
-it, live (the separate MCP seam then feeds only MCPToolNames and the
-admission). Every run's prompt gets the roster it actually offers:
-`prepareRun` makes sure the marker is there (an agent body gets it
-appended — children too), each ADK step renders it from plane + extras +
-the skill tool right before the tool node, and the legacy loop renders it
-where it knows its tools. The roster is rendered per step; the inventory
-is re-derived per call, so a mid-run ward entry or MCP death can leave a
-step's system message naming a tool the next call no longer offers — the
-roster is a snapshot, the offer is live. Tests construct the adapter
-without a registry and use the pre-registry path.
+**Tools derive from the capability registry (15).** The engine's inventory (`engines/einohand`) has as its base the registry's research plane — minus plane-owned capabilities, whose tools the run's own host supplies (the ward seam; 15's review: the declaration's throwaway tools once shadowed the guarded plane) — and the MCP capability arrives through it, live (the separate MCP seam then feeds only MCPToolNames and the admission). No prompt roster is rendered (the eino engine's roster section went with it — 30/31): the model is told what it has by the tool definitions. `Capability`'s `Title`/`Prompt`/`Descriptions` (the roster's sources) have no reader; they go with 34 or 38.
