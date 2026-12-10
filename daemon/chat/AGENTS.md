@@ -6,7 +6,7 @@ drives a bounded completion (with built-in tools) against the selected
 provider model, persists every row (intent-before-execution), and
 emits durable-first timeline events. RESEARCH sessions never run this
 exchange — `SendIn`/`SendStreamIn` route them to the wired research
-path (the engine pipeline; daemon wiring in cmd/zbotd/researchpath.go)
+path (the engine pipeline; daemon wiring in boot/researchpath.go)
 before the lean path begins. No agents here — the base exchange the
 engine layer generalizes.
 

@@ -54,6 +54,7 @@ Every test exits 1 on `main` — all eight.
 | 29.2 the retry shows the dropped call refused (round 1) | the pair removed from the retry | `the retry carries 0 dropped calls, want 1` |
 | 29.2 a stray call is a call whatever its finish reason (round 1) | decided by `finish_reason` again | `a stray call with finish_reason stop became the answer` |
 | 29.2 text riding the last call is the answer (round 1) | the text replaced by the spent answer | `the text riding the call must be the answer` |
+| 29.2 `withNote` never mutates the caller (round 3) | `request[0]` rewritten in place | `the caller's prompt was mutated` |
 | 29.2 a final-round call is not executed | the call falls through to execution | `the final round's tool call leaked into the transcript` |
 | 29.2 the model is told once before the spent answer | spent at the first final-round call | `the send must end with the answer` |
 | 29.2 a preamble is not the answer | text riding the first final-round call becomes the answer | `a preamble became the answer` |
@@ -88,3 +89,12 @@ Round 1 confirmed; no P0/P1; 4 P2, all fixed:
 | P2 the note's presence on the first final round and its absence before the cap were unpinned | every request of a send is recorded and checked: none before the cap, exactly one on each final-round request, the dropped pair only on the retry | `TestSendFinalRoundToolCallStillAnswers`, `TestSendToolRoundCap` |
 | P2 a stale pre-round-1 sentence in tasks 29.2 | removed | — |
 | P2 (pre-existing) the package document named `cmd/zbotd/researchpath.go` | `boot/researchpath.go` | — |
+
+## Review round 3 (`zbot-reviewer`, read-only over fada766 — closing)
+
+Round 2 confirmed; no P0/P1; 2 P2, both fixed:
+
+| Finding | Fix | Test |
+|---|---|---|
+| P2-1 the `AGENTS.md` path fix round 2 recorded was not in the tree (the edit was lost to an aborted script) | `daemon/chat/AGENTS.md:9` → `boot/researchpath.go` | — |
+| P2-2 `TestWithNote`'s "not mutated" assertions could not fail (a struct copy and a slice header) | the request is kept in a variable and its element asserted; the plain request's element too | `TestWithNote` |

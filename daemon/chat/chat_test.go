@@ -918,20 +918,20 @@ func TestSendFinalRoundUsageRidesTheAnswer(t *testing.T) {
 // leading system prompt gets the note as its last lines, the prompt
 // itself untouched; a request without one gets a leading system message.
 func TestWithNote(t *testing.T) {
-	prompt := providers.ChatMessage{Role: "system", Content: "You are Karta."}
-	rest := []providers.ChatMessage{{Role: "user", Content: "hi"}}
-	got := withNote([]providers.ChatMessage{prompt, rest[0]})
-	if len(got) != 2 || got[0].Role != "system" || got[0].Content != "You are Karta.\n\n"+finalRoundNote {
+	req := []providers.ChatMessage{{Role: "system", Content: "You are Karta."}, {Role: "user", Content: "hi"}}
+	got := withNote(req)
+	if len(got) != 2 || got[0].Role != "system" || got[0].Content != "You are Karta.\n\n"+finalRoundNote || got[1].Content != "hi" {
 		t.Fatalf("merged note: %+v", got)
 	}
-	if prompt.Content != "You are Karta." {
-		t.Fatalf("the caller's prompt was mutated: %q", prompt.Content)
+	if req[0].Content != "You are Karta." {
+		t.Fatalf("the caller's prompt was mutated: %q", req[0].Content)
 	}
-	got = withNote(rest)
+	plain := []providers.ChatMessage{{Role: "user", Content: "hi"}}
+	got = withNote(plain)
 	if len(got) != 2 || got[0].Role != "system" || got[0].Content != finalRoundNote || got[1].Content != "hi" {
 		t.Fatalf("leading note: %+v", got)
 	}
-	if len(rest) != 1 {
-		t.Fatalf("the caller's request was mutated: %+v", rest)
+	if len(plain) != 1 || plain[0].Content != "hi" || plain[0].Role != "user" {
+		t.Fatalf("the caller's request was mutated: %+v", plain)
 	}
 }
