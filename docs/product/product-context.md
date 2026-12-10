@@ -35,9 +35,9 @@ work out, all state inspectable and local.
 - **Daemon/Client split** — `zbotd` (Go) owns agents, memory, and state; every
   client (web, desktop, TUI, future channels) talks to it over the same local
   HTTP/SSE contract. The core is channel-agnostic.
-- **Swappable agent engine** — the orchestration framework (default:
-  CloudWeGo Eino ADK + DeepAgents) is isolated behind the `domain.AgentEngine`
-  seam. Engines are swapped by configuration, never by rewriting the daemon.
+- **One agent engine behind a seam** — einohand (a lean driver on the
+  Eino library) sits behind the `domain.AgentEngine` seam; the eino engine
+  was retired (30). No configuration swaps engines.
 - **Custom compaction** — an engine-agnostic context-window compaction algorithm
   (`shards/engine/compaction`) plugged into the engine as middleware; every
   compaction is visible as an event.

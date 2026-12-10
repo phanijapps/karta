@@ -83,7 +83,7 @@ func scenarioResearchOneSchema(ctx context.Context, d *Driver) error {
 func scenarioResearchShellByDefault(ctx context.Context, d *Driver) error {
 	defer func() { _ = os.Remove(filepath.Join(d.daemon.home, "config", "providers", "fake.yaml")) }()
 	step := 0
-	analysisCalls := 0 // requests with no tools: the intent analysis (28: none on the hand build)
+	analysisCalls := 0 // requests with no tools: the intent analysis (28: none on the one engine)
 	systemPrompt := "" // the run's first system message: the budget and the hand protocol are told there
 	var mu sync.Mutex
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -121,13 +121,10 @@ func scenarioResearchShellByDefault(ctx context.Context, d *Driver) error {
 			}
 		}
 		if !hasBash {
-			// eino's run, or the intent analysis (no tools): finish plainly / fail the analysis
-			if len(req.Tools) == 0 {
-				analysisCalls++
-				http.Error(w, "analysis unavailable in this scenario", http.StatusInternalServerError)
-				return
-			}
-			writeCompletion(w, "done", nil, "stop")
+			// the one engine always offers bash: a request without it is an
+			// analysis call (no tools) or a stray — both fail, both counted
+			analysisCalls++
+			http.Error(w, "a request without the bash tool: no analysis, no other engine", http.StatusInternalServerError)
 			return
 		}
 		step++
@@ -202,29 +199,29 @@ func scenarioResearchShellByDefault(ctx context.Context, d *Driver) error {
 		}
 	}
 	if shellRow != 2 || wardRow != 1 || scriptRow != 1 || markerRow != 1 {
-		return fmt.Errorf("the hand build's run: shell rows %d (want 2: the plain command and the script), marker rows %d, ward index rows %d, script rows %d%s", shellRow, markerRow, wardRow, scriptRow, rowsDebug.String())
+		return fmt.Errorf("the one engine's run: shell rows %d (want 2: the plain command and the script), marker rows %d, ward index rows %d, script rows %d%s", shellRow, markerRow, wardRow, scriptRow, rowsDebug.String())
 	}
 	mu.Lock()
 	analysed := analysisCalls
 	mu.Unlock()
 	if analysed != 0 {
-		return fmt.Errorf("the hand build made %d analysis call(s) before the run — 28 retired the analyst there", analysed)
+		return fmt.Errorf("the one engine made %d analysis call(s) before the run — 28 retired the analyst there", analysed)
 	}
 	// what the model is told instead: the budget, and the ward guidance
 	// as text (a ward is for work worth keeping; work by script)
 	for _, want := range []string{"<budget>\nStep budget: ", "</budget>", "<protocol>", "Do the work by script", "karta ward create"} {
 		if !strings.Contains(systemPrompt, want) {
-			return fmt.Errorf("the hand build's system prompt lacks %q", want)
+			return fmt.Errorf("the one engine's system prompt lacks %q", want)
 		}
 	}
 	if strings.Contains(systemPrompt, "<task_analysis>") {
-		return fmt.Errorf("the hand build's system prompt carries a task analysis without an analyst")
+		return fmt.Errorf("the one engine's system prompt carries a task analysis without an analyst")
 	}
 	// the Timeline's durable row, replayed by a fresh stream
 	if err := analysisBypassedRow(ctx, d, created.JSON201.Id); err != nil {
 		return err
 	}
-	log.Printf("apiconformance: research.shell-by-default: analysis bypassed on the hand build (no analysis call reached the model)")
+	log.Printf("apiconformance: research.shell-by-default: analysis bypassed: no pre-run analyst (no analysis call reached the model)")
 	return nil
 }
 
@@ -235,6 +232,7 @@ func scenarioResearchShellByDefault(ctx context.Context, d *Driver) error {
 func scenarioChatShellByDefault(ctx context.Context, d *Driver) error {
 	defer func() { _ = os.Remove(filepath.Join(d.daemon.home, "config", "providers", "fake.yaml")) }()
 	step := 0
+	noBash := 0 // a chat request without the bash tool (the one engine always offers it)
 	var mu sync.Mutex
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasSuffix(r.URL.Path, "/chat/completions") {
@@ -258,8 +256,9 @@ func scenarioChatShellByDefault(ctx context.Context, d *Driver) error {
 		}
 		mu.Lock()
 		defer mu.Unlock()
-		if !hasBash {
-			writeCompletion(w, "done", nil, "stop")
+		if !hasBash { // the one engine always offers bash: counted, failed
+			noBash++
+			http.Error(w, "a chat request without the bash tool", http.StatusInternalServerError)
 			return
 		}
 		step++
@@ -297,7 +296,10 @@ func scenarioChatShellByDefault(ctx context.Context, d *Driver) error {
 		}
 	}
 	if shellRow != 1 {
-		return fmt.Errorf("the hand build's chat exchange: shell rows %d, want 1", shellRow)
+		if noBash != 0 {
+			return fmt.Errorf("%d chat request(s) without the bash tool", noBash)
+		}
+		return fmt.Errorf("the one engine's chat exchange: shell rows %d, want 1", shellRow)
 	}
 	return nil
 }
@@ -354,10 +356,9 @@ func mustJSON(v any) string {
 }
 
 // oneSchemaModel answers a request carrying a bash tool with a karta help
-// call once, then a final answer; a request with typed tools (the eino
-// build) with a plain answer; a request with no tools (the intent
-// analysis) with 500 — its failure is a valid run state. It records every
-// request's tool count and bash-tool request count.
+// call once, then a final answer; any other request (typed tools without
+// bash, or none — an analysis call) with 500: the one engine offers
+// exactly bash, always. It records every bash request's tool count.
 type oneSchemaModel struct {
 	mu         sync.Mutex
 	toolCounts []int
@@ -413,10 +414,8 @@ func startOneSchemaModel() (*httptest.Server, *oneSchemaModel) {
 				return
 			}
 			writeCompletion(w, "done: listed what I can use", nil, "stop")
-		case len(req.Tools) > 0:
-			writeCompletion(w, "done", nil, "stop")
-		default:
-			http.Error(w, "analysis unavailable in this scenario", http.StatusInternalServerError)
+		default: // typed tools without bash, or no tools (an analysis call): not this engine's request
+			http.Error(w, "a request without the bash tool: no analysis, no other engine", http.StatusInternalServerError)
 		}
 	})), m
 }
@@ -430,9 +429,9 @@ func oneSchemaProvider(d *Driver, url string) error {
 	return os.WriteFile(filepath.Join(d.daemon.home, "config", "providers", "fake.yaml"), []byte(yaml), 0o644)
 }
 
-// scenarioChatOneSchema (24): the same proof on Quick Chat — under the hand
-// build the lean exchange offers exactly one tool definition and its
-// karta help round is a tool row; under eino the exchange completes.
+// scenarioChatOneSchema (24): the same proof on Quick Chat — the lean
+// exchange offers exactly one tool definition and its karta help round is
+// a tool row.
 func scenarioChatOneSchema(ctx context.Context, d *Driver) error {
 	defer func() { _ = os.Remove(filepath.Join(d.daemon.home, "config", "providers", "fake.yaml")) }()
 	srv, seen := startOneSchemaModel()
@@ -455,11 +454,11 @@ func scenarioChatOneSchema(ctx context.Context, d *Driver) error {
 	}
 	counts, bashCalls := seen.snapshot()
 	if len(counts) == 0 {
-		return fmt.Errorf("the hand build's chat exchange never reached the fake model with a bash tool")
+		return fmt.Errorf("the one engine's chat exchange never reached the fake model with a bash tool")
 	}
 	for _, n := range counts {
 		if n != 1 {
-			return fmt.Errorf("the chat exchange offered %d tool definitions; the hand build must offer exactly one", n)
+			return fmt.Errorf("the chat exchange offered %d tool definitions; the one engine must offer exactly one", n)
 		}
 	}
 	toolRows := 0

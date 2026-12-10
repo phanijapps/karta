@@ -29,9 +29,6 @@ func (s *Server) DeleteWardSession(w http.ResponseWriter, _ *http.Request, id ap
 	case err != nil:
 		writeError(w, http.StatusInternalServerError, "internal", "could not delete session")
 	default:
-		if s.sourceIndexDropper != nil {
-			s.sourceIndexDropper(id)
-		}
 		if s.wardDropper != nil {
 			s.wardDropper(id)
 		}

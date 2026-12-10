@@ -61,10 +61,9 @@ type Server struct {
 	// badges); refreshed before each list.
 	activeRuns map[string]bool
 	// wardDropper clears the engine's in-memory ward host on Leave.
-	wardDropper        func(sessionID string)
-	wardEvictor        func(ward string)
-	sourceIndexDropper func(sessionID string)
-	synthesis          SynthesisService
+	wardDropper func(sessionID string)
+	wardEvictor func(ward string)
+	synthesis   SynthesisService
 	// intentTester runs the Settings card's Test analysis probe (nil =
 	// 503 from the endpoint, e.g. tests); intentEnabled mirrors the
 	// config.yaml kill-switch for the derivation; intentConfigDir
@@ -91,9 +90,6 @@ type Server struct {
 
 // SetWardDropper wires the engine's host-reset for leave-ward.
 func (s *Server) SetWardDropper(fn func(sessionID string)) { s.wardDropper = fn }
-
-// SetSourceIndexDropper revokes cached source material when a session is removed.
-func (s *Server) SetSourceIndexDropper(fn func(string)) { s.sourceIndexDropper = fn }
 
 // SetSynthesisService wires explicit tool-free recovery attempts.
 func (s *Server) SetSynthesisService(service SynthesisService) { s.synthesis = service }

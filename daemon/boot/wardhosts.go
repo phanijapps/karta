@@ -114,7 +114,10 @@ func (w *wardHosts) active(sessionID string) string {
 // drop (30): the session leaves its ward — its host forgets it, so the
 // next run starts unhosted (the run directory). Answers LeaveWard.
 func (w *wardHosts) drop(sessionID string) {
-	if h := w.host(sessionID); h != nil {
+	w.mu.Lock()
+	h := w.hosts[sessionID] // looked up, never created: a session that never hosted keeps no host
+	w.mu.Unlock()
+	if h != nil {
 		h.Leave()
 	}
 }

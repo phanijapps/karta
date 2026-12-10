@@ -23,8 +23,8 @@
 The daemon config SHALL strictly decode under `compaction`: `summarizer` (optional qualified `provider/model`; absent = the run's own model) and `tool_result_cap` (size in BYTES; absent = 12 KB); unknown values SHALL hard-fail. `skills.injection` (`progressive` | `bodies`) and the `delegation` block SHALL be strictly decoded as before, with no reader on the one engine until skills (34), the compaction seam (37) and agents (F7) return — recorded as an inventory in change 30's ACCEPTANCE.
 
 #### Scenario: An invalid value fails loudly
-- **WHEN** config sets `compaction.tool_result_cap: many`
-- **THEN** startup fails with a strict-decode error naming the field
+- **WHEN** config sets `compaction.tool_result_cap: -1`
+- **THEN** startup fails with an error naming the key
 
 ## REMOVED Requirements
 

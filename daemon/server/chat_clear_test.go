@@ -20,8 +20,7 @@ func TestClearChatExcludesRunsAndRevokesSources(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := chat.New(db, nil, nil, nil, nil, nil, nil)
-	var revoked string
-	s := &Server{db: db, chat: svc, sourceIndexDropper: func(id string) { revoked = id }}
+	s := &Server{db: db, chat: svc}
 	release, ok := svc.TrySessionLease("research")
 	if !ok {
 		t.Fatal("fixture lease")
@@ -31,12 +30,12 @@ func TestClearChatExcludesRunsAndRevokesSources(t *testing.T) {
 		s.Routes().ServeHTTP(w, httptest.NewRequest(http.MethodDelete, "http://localhost:8787/api/chat/messages?session_id=research", nil))
 		return w.Code
 	}
-	if got := run(); got != http.StatusConflict || revoked != "" {
-		t.Fatalf("busy clear=%d, revoked=%q", got, revoked)
+	if got := run(); got != http.StatusConflict {
+		t.Fatalf("busy clear=%d", got)
 	}
 	release()
-	if got := run(); got != http.StatusNoContent || revoked != "research" {
-		t.Fatalf("clear=%d, revoked=%q", got, revoked)
+	if got := run(); got != http.StatusNoContent {
+		t.Fatalf("clear=%d", got)
 	}
 }
 

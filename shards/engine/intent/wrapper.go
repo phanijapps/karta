@@ -313,9 +313,6 @@ func (w *Wrapper) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan d
 		}
 	}
 	systemPrompt += goalPlanInstructions(analysis.PlanSteps)
-	if req.Budget.RetrievalTimeoutMS > 0 {
-		systemPrompt += "\n\nFor HTTP source reads, prefer karta_fetch_url when it is offered. It enforces the research retrieval budget; use other permitted tools when the source requires them."
-	}
 
 	// 4) Run with the budget + composed prompt.
 	w.selectRootModel(&req, analysis.ModelProposals)

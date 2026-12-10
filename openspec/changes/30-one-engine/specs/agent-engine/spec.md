@@ -17,7 +17,7 @@ Every run step SHALL emit timeline events (agent steps, tool calls, session life
 - **THEN** its agent comes from the execution it belongs to (root or the delegated agent)
 
 ### Requirement: Over-budget requests stop before dispatch, no summary pass
-The engine SHALL preflight the final assembled model request against an estimated input budget for the selected model, accounting for output reserve and offered tool schemas. When it does not fit, the engine SHALL record an attributed budget failure without sending the request or rerunning tools. The compaction summarizer SHALL also preflight against its own model's budget.
+The engine SHALL preflight the final assembled model request against an estimated input budget for the selected model, accounting for output reserve and offered tool schemas. When it does not fit, the engine SHALL record an attributed budget failure without sending the request or rerunning tools. No summarizer preflight exists on the one engine (it returns with the compaction seam, 37).
 
 #### Scenario: Late input pushes a compacted request over budget
 - **WHEN** the message estimate fits but final tools or instructions push the assembled request over its estimated input budget

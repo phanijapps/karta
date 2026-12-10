@@ -87,9 +87,9 @@ scratch="$(mktemp -d)"
 printf 'module scratch\n\ngo 1.26\n' > "$scratch/go.mod"
 printf 'package main\n\nfunc main() {}\n\nfunc floor() {}\n' > "$scratch/main.go"
 if ! scratch_out="$(cd "$scratch" && CGO_ENABLED=0 GOWORK=off GOFLAGS=-mod=mod go run golang.org/x/tools/cmd/deadcode@latest . 2>"$deadcode_err")" \
-   || ! printf '%s\n' "$scratch_out" | grep -qE 'unreachable func: floor$'; then
+   || ! printf '%s\n' "$scratch_out" | grep -qE '\.go:[0-9]+:[0-9]+: unreachable func: floor$'; then
   rm -rf "$scratch"
-  note_fail "deadcode's output changed shape — the scratch module's dead function was not reported: $(printf '%s\n' "$scratch_out" | tail -2 | tr '\n' ' ')$(head -c 200 "$deadcode_err")"
+  note_fail "deadcode did not run, or its output changed shape — the scratch module's dead function was not reported: $(printf '%s\n' "$scratch_out" | tail -2 | tr '\n' ' ')$(head -c 200 "$deadcode_err")"
 fi
 rm -rf "$scratch"
 # Run 1: the tree with tests as roots (zh, shards, engines, daemon, the product) —

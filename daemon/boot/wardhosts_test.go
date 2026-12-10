@@ -16,7 +16,7 @@ import (
 	"zbot/zh/eventbus"
 )
 
-func handWardWorld(t *testing.T) (*wardHosts, *store.Store, *domain.CapabilityRegistry, string) {
+func wardWorld(t *testing.T) (*wardHosts, *store.Store, *domain.CapabilityRegistry, string) {
 	t.Helper()
 	ctx := t.Context()
 	home := t.TempDir()
@@ -54,11 +54,11 @@ func handWardWorld(t *testing.T) (*wardHosts, *store.Store, *domain.CapabilityRe
 	return newWardHosts(wards, db, bus, home), db, mounted.caps, home
 }
 
-// TestHandBuildOffersShellAndWardTools (20): a research run's capabilities
+// TestEngineOffersShellAndWardTools (20): a research run's capabilities
 // on the engine are the research plane's plus the session host's — the
 // shell, the ward tools and the ward index.
-func TestHandBuildOffersShellAndWardTools(t *testing.T) {
-	hosts, _, caps, home := handWardWorld(t)
+func TestEngineOffersShellAndWardTools(t *testing.T) {
+	hosts, _, caps, home := wardWorld(t)
 	var names []string
 	for _, tl := range hosts.toolsFor(caps)("s1").Tools() {
 		names = append(names, tl.Def().Name)
@@ -82,7 +82,7 @@ func TestHandBuildOffersShellAndWardTools(t *testing.T) {
 // the ward event; a new process re-enters the bound ward from the row.
 func TestWardUseBindsTheSession(t *testing.T) {
 	ctx := t.Context()
-	hosts, db, _, _ := handWardWorld(t)
+	hosts, db, _, _ := wardWorld(t)
 	const sid = "s-bind"
 	if _, err := db.EnsureSession(sid, "research"); err != nil {
 		t.Fatal(err)
@@ -133,7 +133,7 @@ func TestWardUseBindsTheSession(t *testing.T) {
 // and deleting a ward evicts every host sitting in it.
 func TestWardHostsDropAndEvict(t *testing.T) {
 	ctx := t.Context()
-	hosts, db, _, _ := handWardWorld(t)
+	hosts, db, _, _ := wardWorld(t)
 	// `karta ward create thesis` once, then every session enters it
 	if res := hosts.host("s-a").Tools().Create.Exec(ctx, `{"name":"thesis","archetype":"generic"}`); res.Err != nil {
 		t.Fatalf("ward_create: %v", res.Err)
@@ -169,5 +169,12 @@ func TestWardHostsDropAndEvict(t *testing.T) {
 			t.Fatalf("after evict %s still sits in %q", sid, v.Name)
 		}
 	}
-	hosts.drop("never-seen") // nothing hosted: nothing happens
+	// a session that never hosted keeps no host
+	hosts.drop("never-seen")
+	hosts.mu.Lock()
+	n := len(hosts.hosts)
+	hosts.mu.Unlock()
+	if n != 3 {
+		t.Fatalf("hosts = %d after dropping a session that never hosted, want 3", n)
+	}
 }

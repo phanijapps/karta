@@ -42,9 +42,6 @@ func (s *Server) DeleteWard(w http.ResponseWriter, r *http.Request, name string)
 		gate.EvictWard(name)
 		s.wardEvictor(name)
 		for _, id := range ids {
-			if s.sourceIndexDropper != nil {
-				s.sourceIndexDropper(id)
-			}
 			if s.wardDropper != nil {
 				s.wardDropper(id)
 			}

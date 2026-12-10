@@ -25,6 +25,7 @@ var Scenarios = []Scenario{
 	{ID: "knowledge.relationship", Run: scenarioKnowledgeRelationship},
 	{ID: "wards.list", Run: scenarioWardsList, NeedsVault: true},
 	{ID: "wards.unwired", Run: scenarioWardsUnwired, NeedsNoVault: true, DaemonOnly: true},
+	{ID: "wards.leave-and-delete", Run: scenarioWardsLeaveAndDelete, NeedsVault: true, ProductOnly: true},
 	{ID: "sessions.list", Run: scenarioSessionsList},
 	{ID: "sessions.create", Run: scenarioSessionsCreate},
 	{ID: "sessions.get", Run: scenarioSessionsGet},

@@ -42,9 +42,6 @@ func (s *Server) ClearChat(w http.ResponseWriter, _ *http.Request, params apigen
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
 		return
 	}
-	if s.sourceIndexDropper != nil {
-		s.sourceIndexDropper(sessionID)
-	}
 	cleared = true
 	w.WriteHeader(http.StatusNoContent)
 }

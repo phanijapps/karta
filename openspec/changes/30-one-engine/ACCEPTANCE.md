@@ -87,7 +87,9 @@ change when the owner wants it.
 Config knobs the one engine still decodes strictly and no longer reads:
 `skills.injection` (34), `delegation.max_depth` / `max_parallel_children`
 (F7), `compaction.summarizer` / `tool_result_cap` (37), `intent_analysis.*`
-(38). A fresh config still seeds them (their defaults are the documented
+(38), `execution.retrieval_timeout_ms` / `retrieval_attempts_per_host` /
+`child_timeout_ms` (the retrieval budget's prompt paragraph went with
+`karta_fetch_url`; the knobs stay decoded until a reader returns). A fresh config still seeds them (their defaults are the documented
 file); no boot notice yet — 31/34/37/38 retire or read them.
 
 ## Contract change (declared: `CONTRACT_CHANGE=1`)
@@ -123,3 +125,26 @@ verify run with `CONTRACT_CHANGE=1`.
 Not fixed (recorded): the Settings card's sentence ("off for this build or by
 config.yaml") — 38 removes the card; `intent-analysis`'s main spec still
 SHALLs a pre-run analysis (38's delta).
+
+## Review round 2 (`zbot-reviewer`, read-only over 1d052e2)
+
+3 P1, 12 P2. Every P1 fixed; re-verified by running.
+
+| Finding | Fix | Test / proof |
+|---|---|---|
+| P1 `go-rules.md` lost rules 5.7, 5.8, 6.3–6.5 in round 1's rewrite | restored from `alpha-hand` verbatim; only 5.6's first sentence, 6.6's engine list and rule 7's floor re-edited | `grep` for 5.7/5.8/6.3–6.5 present |
+| P1 rule 6.1's zh closure row read an unbound variable and measured nothing (pre-existing, proven in this change's own oracle log) | `zh_out` assigned from `go list -deps -test`, an empty measurement fails | two plants: a bad pattern → `go list failed`; an unmatchable pattern → `the closure names no zh package` |
+| P1 the records still listed `shards/memory/tools` as deleted | proposal, tasks corrected | — |
+| P2 the model-facing prompt still said "prefer `karta_fetch_url`" (a deleted tool) | the paragraph removed; `execution.*` knobs inventoried | `shards/engine/intent` green |
+| P2 the `shell` description kept a build qualifier, twice; a stale comment | fixed | — |
+| P2 stale eino branches in the conformance fakes | a request without bash fails and is counted, asserted zero; strings say "the one engine" | `research.shell-by-default`, `chat.shell-by-default` |
+| P2 `drop` created a host for a session that never had one; "hand" names | looked up under the lock, never created; the test asserts the map size; renamed | `TestWardHostsDropAndEvict` |
+| P2 no route-level proof of LeaveWard / DeleteWard | `wards.leave-and-delete` (manifest + Go; ProductOnly): a scripted `karta ward use` binds the session, leave → 204 and the binding gone, a second plain command runs in the run directory, delete → 204 and the directory gone | the scenario; plant: the dropper unwired → the second send fails (502) |
+| P2 `config-plane` scenario over-claimed the error text | `tool_result_cap: -1` → an error naming the key | `config_test.go`'s pinned case |
+| P2 the over-budget delta kept an orphan summarizer SHALL; design D1/D6 stale | the sentence replaced; D1/D6 rewritten | — |
+| P2 the source-index dropper was dead in the server | field, setter, three guards and the test's assertions removed | `daemon/server` green |
+| P2 stale text adjacent to the change | `daemon/chat`, `daemon/boot`, `mount.go`, the feature deck (5 spots), `product-context`, the skill's broken description and retired step 3, `zbot-scout`, the RuntimeInfoCard's placeholder engine, the conformance document | — |
+| P2 hygiene's scratch control: grep shape and message | `\.go:[0-9]+:[0-9]+: unreachable func: floor$`; "did not run, or its output changed shape" | the round-1 plant |
+
+Not tested (recorded): the boot notice for retired config keys (a log line
+in `Run`); the Settings card's sentence (38).

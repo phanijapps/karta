@@ -54,8 +54,7 @@ func (t ShellTool) Name() string { return "shell" }
 func (t ShellTool) Def() Def {
 	return Def{
 		Name: "shell",
-		Description: "Run a bash command INSIDE the active ward (its directory is the working directory for the whole command; " +
-			"under einohand a run without a ward works in its run directory instead). " +
+		Description: "Run a bash command INSIDE the active ward (its directory is the working directory for the whole command). " +
 			"Use it to execute the ward's apps/ scripts, install deps, transform data, and generate reports/. " +
 			"Output is summarized for you (50KB / 2000 lines / 2000 chars per line; head and tail kept) and the FULL output is saved to data/shell/ when cut — read that file by range if you need more. " +
 			"Never pipe through head/tail just to shorten output; the tool already does that and keeps the whole text. " +

@@ -5,8 +5,8 @@ package boot
 // this list does not exist (constitution: one front door; a piece that wires
 // itself into five places can never be removed).
 //
-// Adoption is incremental by design. Registry, memory and engine are mounted here; the
-// hand-written wiring in main.go for everything else is strangled one piece
+// Adoption is incremental by design. Registry and memory are mounted here; the
+// hand-written wiring in boot.go for everything else is strangled one piece
 // at a time as each gets its jacket under their shard. See
 // openspec/changes/add-composition-runtime.
 
@@ -49,7 +49,7 @@ type mounts struct {
 	tools    *compose.Slot[domain.Provider]           // the tools piece's plane: builtins + live MCP
 	mcp      *compose.Slot[*mcp.Executor]             // the live MCP executor (admission, the chat plane)
 	memory   *compose.Slot[*alaya.System]
-	memStore *compose.Slot[domain.MemoryStore] // the same system as the contract, for the intent/recovery pieces
+	memStore *compose.Slot[domain.MemoryStore] // the same system as the contract, for the intent piece
 	engine   *compose.Slot[domain.AgentEngine]
 	// caps is the plate's capability registry (15): the pieces publish their
 	// capabilities into it at mount — tools (builtins, MCP), memory (memory,
@@ -93,7 +93,7 @@ func (p mcpSpecsPiece) On(_ context.Context, view compose.View, s *compose.Scope
 //
 // Memory is mounted separately by mountMemory because it needs the
 // eventbus, which the composition root creates after the store — the
-// mount list records the order; main.go follows the dependency order.
+// mount list records the order; boot.go follows the dependency order.
 func mountAll(ctx context.Context, dirs registry.Dirs, logger *log.Logger) (*mounts, error) {
 	p := compose.New()
 	m := &mounts{plate: p, caps: domain.NewCapabilityRegistry()}

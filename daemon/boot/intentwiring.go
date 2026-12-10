@@ -274,9 +274,9 @@ func (l llmCaller) completeReportingStop(ctx context.Context, provider, model, s
 // wardIndex is the intent wrapper's ward roster source, or nil when no
 // vault is bound — nil, not an empty func: the wrapper keys its ward
 // step on a nil index (05, reviewer P2-11).
-// wardIndex is the ward listing for the intent prompt — nil for an engine
-// that hosts no wards (the hand build until 20): a prompt step commanding
-// tools the run does not offer is the "unknown tool" failure (14).
+// wardIndex is the ward listing for the intent prompt — nil when the
+// daemon hosts no wards: a prompt step commanding tools the run does not
+// offer is the "unknown tool" failure (14).
 func wardIndex(ctx context.Context, vault domain.WardVault, kit *engineKit) intent.WardIndex {
 	if kit == nil || kit.ensureWard == nil {
 		return nil

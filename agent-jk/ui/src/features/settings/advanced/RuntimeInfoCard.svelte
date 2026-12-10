@@ -8,7 +8,7 @@
   // a runtime info endpoint yet; these are the config-file values,
   // honestly labeled. When a daemon endpoint lands, swap the source.
   const runtime = {
-    Engine: 'eino',
+    Engine: 'einohand',
     'Server address': '0.0.0.0:8787',
     'Max context tokens': '128,000',
     'Reserved output tokens': '8,192',
@@ -21,7 +21,7 @@
   title="Runtime configuration"
   description="Daemon configuration and context budgets"
   badge="config.yaml"
-  summary="eino · 0.0.0.0:8787"
+  summary="einohand · 0.0.0.0:8787"
   bind:open
 >
   <p class="muted" style="font-size:var(--ds-font-nav);margin-bottom:var(--ds-space-3)">

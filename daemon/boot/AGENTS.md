@@ -14,11 +14,11 @@ embedded SPA — `daemonSrv.MountUI` when set, nil = headless (zbotd). Proven by
 each FRESH and drives it through the generated client.
 
 **Wards (08):** bound iff `Config.Wards` is set. With a provider the
-recipe wires every ward seam — the engine's `SetWardProvider`, the
+recipe wires every ward seam — the engine's session hosts, the
 server's vault (the ward routes mount), the intent wrapper's ward index,
 the chat plane's sticky host + guarded ward tools (`NewWardGuard`) +
-ward events on the Timeline + the active-ward section, restart recovery
-(`wardsBound`), session eviction's vault, and the staged-deletion
+ward events on the Timeline + the active-ward section, the leave/delete
+routes' droppers (30), and the staged-deletion
 recovery at startup. Without one (`zbotd`): exactly 07's daemon — the
 routes are not mounted (404), nothing else changes.
 - **The donor's separate MCP piece.** 03's tools piece mounts MCP
@@ -59,9 +59,9 @@ piece: nothing to withdraw at shutdown). `mount.go` also owns the three process-
 facts a piece must not (because it cannot undo them): `alaya.SetExtensionDir`
 (the LadybugDB extension directory, a package global), `alaya.DataDir` (the
 one-time rename — the ONLY sanctioned resolver) and the `--seed-memory`
-fresh-home check. The engine's ordered setter recipe stays in `boot.go`
-(wiring belongs to the root) and runs inside the piece's Configure
-callback. Further capabilities become pieces under their shard and
+fresh-home check. The engine's wiring stays in `boot.go` and
+`engine_einohand.go` (wiring belongs to the root); the engine has no
+piece (30). Further capabilities become pieces under their shard and
 get one line in `mount.go`; see `openspec/changes/add-composition-runtime`. `version` is stamped via `-ldflags "-X zbot/daemon/boot.version=..."` (no Taskfile task does yet).
 
 ## `--setup` (setup.go)
@@ -136,7 +136,7 @@ read (`intent.ReadSettings`), and the model-derived limits seam
   by the boot traffic test before any store exists.
 `catalog.go` restores/persists the model catalog (ids + context
 windows) around the wrapper. The wrapper is ALWAYS installed: the
-config.yaml kill-switch only disables analysis (`analysis_bypassed`
+config.yaml kill-switch is not read (no analysis runs; 38 retires the machinery) (`analysis_bypassed`
 still fires; the ward orchestrator model still applies).
 
 ## Tests
@@ -198,7 +198,7 @@ once).
 
 Builds: `task build:agent-jk` (the product, einohand + the `karta`
 client beside it — the build task checks the binary's strings) and
-`build:daemon`. The oracle: `check:daemon` vets, lints and tests; the
+`build:daemon`. The oracle: `test:daemon` / `lint:daemon`; the
 gate (rule 6.4) checks the daemon's closure carries `zbot/engine/einohand`
 and never `zbot/engine/eino`; `test:conformance:product` drives the suite
 against the product, including `research.one-schema-run` (a scripted

@@ -17,8 +17,8 @@ engine layer generalizes.
 - Lean composition: the `quick_chat` prompt kind (`SetPromptComposer`,
   27) — ONE system message: the persona's sections as tags and the memory
   recall inside it as `<context>` (`sysprompt.RecallBody`; the type gates
-  the pipeline, never the knowledge) and, on eino, `<roster>` (the
-  exchange fills the marker with the chat plane's tools, 15) + the
+  the pipeline, never the knowledge; no `<roster>` since 30 — the one
+  tool is the engine's) + the
   daemon-mounted EXTRA
   tool plane per exchange (`SetExtraTools` — quick chat's ward + MCP
   tools) + the `## Active Ward` section when the sticky host carries a
@@ -43,10 +43,8 @@ engine layer generalizes.
 
 **The exchange's roster and its prompt agree (15).** The tool roster is
 computed first (base provider + extra tools), then the persona is composed
-and `domain.WithRoster` fills the composer's marker with a section naming
-exactly the tools offered — the chat model is told what it has, no more.
-14's gap (the persona promised `memory_remember`, the roster withheld it)
-cannot recur: both come from the capability registry now.
+No roster section is rendered since 30 (the eino engine filled the marker with
+its inventory; the one engine's tool is described in the prompt's own words).
 
 ## Facade tools name what ran (24)
 
@@ -56,7 +54,7 @@ A tool may be a facade for others — einohand's `bash` dispatches a
 row and the `tool_call` event, while the assistant's intent row keeps the
 wire name the model called (`bash`). Under the einohand build the chat
 plane's typed tools are replaced by that one tool (the guards still
-apply, as inner tools); under eino nothing changes. The Quick Chat thread draws
+apply, as inner tools). The Quick Chat thread draws
 bubbles; the Work tab shows the step — "Called bash" with the raw JSON
 arguments — and typed tools' recall-hits card is not drawn for a `bash`
 step (as for research); the command on the card and its

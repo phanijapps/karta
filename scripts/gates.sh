@@ -192,7 +192,15 @@ fi
 #   6.6  engines/X/ imports zh + every shard + itself — never the daemon, a
 #                  product or another engine; only engines import Eino (5.1);
 #                  ENFORCED_ENGINES lists them; fail-closed
-# segment (third-party; stdlib packages have no dot — "fmt", "net/http").
+# 6.1's second line (30 — the row read an unbound variable and measured
+# nothing): zh's full -test closure, read as import-path segments
+# (third-party; stdlib packages have no dot — "fmt", "net/http"), must
+# name only zh and the standard library. An empty measurement fails.
+zh_out=$(cd "$REPO_ROOT/zh" && GOWORK=off go list -deps -test ./... 2>&1) \
+  || { fail=1; echo "GATE FAIL: rule 6.1: zh: go list failed: $(printf '%s\n' "$zh_out" | tail -2 | tr '\n' ' ')" >&2; zh_out=""; }
+if ! printf '%s\n' "$zh_out" | grep -qE '^zbot/zh(/|\.|-test|\[| |$)'; then
+  fail=1; echo "GATE FAIL: rule 6.1: zh: the closure names no zh package — the measurement found nothing" >&2
+fi
 while read -r dep; do
   fail=1; echo "GATE FAIL: rule 6.1: zh/ reaches outside itself (another unit, or a third-party package — stdlib only by constitution): $dep" >&2
 done < <(printf '%s\n' "$zh_out" | grep -vE '^(zbot/zh(/|\.|_test|\[| |$)|[a-z0-9]+(/[a-z0-9]+)*$)' | grep -E '^(zbot/|[a-z0-9.-]+\.[a-z]+/)' | sort -u)

@@ -1,6 +1,6 @@
 ---
 name: eino-engine-adapter
-description: Implement or modify Karta's agent engine adapter built on CloudWeGo Eino — engines/einohand (the one engine; engines/eino was retired in 30) — engines are the only code allowed to import github.com/cloudwego/eino. Use when working in engines/einohand/, adding middleware, wiringK/DeepAgents/TaskTool/Skill middleware, or swapping to a different agent engine.
+description: Implement or modify Karta's agent engine adapter built on CloudWeGo Eino — engines/einohand (the one engine; engines/eino was retired in 30) — engines are the only code allowed to import github.com/cloudwego/eino. Use when working in engines/einohand/, adding middleware, wiring ADK/TaskTool/Skill middleware, or swapping to a different agent engine.
 ---
 
 # Eino Engine Adapter (engines/einohand/)
@@ -57,7 +57,7 @@ Swapping Eino for another framework (Google ADK Go, custom ReAct loop, …):
    implementing `domain.AgentEngine` from scratch — do not copy eino
    internals; its closure is zh + the shards + itself (rule 6.6).
 2. Wire it into the same engine registry/factory the server uses.
-3. Flip `engine: <new-engine>` in `~/.zbot/config.yaml`.
+3. (Retired with the switch, 30 — `engine:` is parsed and ignored; an engine is admitted by living under `engines/` and being mounted in `daemon/boot`.)
 4. Memory, compaction, hooks, wards, Timeline Tree, server, and all clients
    stay untouched. If a swap requires touching any of those, the seam is
    leaking — stop and fix the seam instead.

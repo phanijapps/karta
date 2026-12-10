@@ -32,7 +32,12 @@ transport (`RunAll`).
   client sees a process, not a function; the daemon's config ships as
   `testdata/config.yaml` (placeholders replaced). It runs only with
   `ZBOT_CONFORMANCE=1` (`task test:conformance` / `:product`, inside `task verify`),
-  decided in `TestMain` before any build, so a plain `go test ./...` never pays for the build.
+  decided by `optIn()` in `TestMain` and in the suite's two tests (30: not
+  opted in, they skip and the package's plain unit tests still run), so a
+  plain `go test ./...` never pays for the build. `runner.go` holds the
+  `Scenario` type and `RunAll`: a `ProductOnly` scenario (the one-engine
+  runs — the `karta` client beside the product, the bound vault) skips
+  on the daemon target with the reason.
   Rule 5.5b (the CLI's contract-only closure) would flag a build-by-path
   through the product: build via the relative `./cmd/zbotd` (`daemon.go`). Non-test code takes `ctx` from the caller (rule 2.2).
 - The fixture recipe (`daemon.go`, measured — design D-L2): build with

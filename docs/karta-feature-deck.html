@@ -118,7 +118,7 @@
     <div class="box">CLI <small><code>zbot</code>, contract-only</small></div><span class="arrow">→</span>
     <div class="box" style="border-color:var(--accent)"><b>zbotd</b> <small>one HTTP/SSE contract · <code>contracts/openapi.yaml</code> 0.4.0</small></div>
     <span class="arrow">→</span>
-    <div class="box">Engine <small>Eino ADK behind a seam</small></div>
+    <div class="box">Engine <small>einohand behind a seam — one bash tool</small></div>
     <div class="box">Alaya <small>memory & knowledge</small></div>
     <div class="box">Filesystem control plane</div>
   </div>
@@ -210,7 +210,7 @@ OS keyring              <span class="c">provider credential VALUES only — neve
 POST /api/goals
 { "session_id": "sess_7", "goal": "Compare the three pricing
   proposals in spec.md and recommend one with receipts." }</code></pre>
-      <div class="when"><b>When it works</b> — the analyst agent and its model resolve (one precedence chain: agent &gt; config &gt; default). Analysis is <b>non-fatal</b>: if it fails, the run proceeds unplanned and the failure is visible, not hidden.</div>
+      <div class="when"><b>When it works</b> — (no pre-run analyst since 28/30: the model picks its own ward, plan and tools; `analysis_bypassed` on the Timeline says so) —</div>
       <div class="when not"><b>When it does not</b> — a trivial request is routed <i>around</i> analysis by design (the router bypass); a ward-less session has no ward tools.</div>
     </div>
   </div>
@@ -275,7 +275,7 @@ max_depth: 0         <span class="c"># may not delegate further</span>
         <li><b>Children share the root's tool plane</b>; a tool-free first answer is nudged once to use its tools.</li>
         <li><code>SubagentStop</code> hooks are advisory on the fold-back.</li>
       </ul>
-      <div class="when"><b>When it works</b> — the engine (Eino ADK) runs children on the same spine as the root. <b>Not</b> when the agent's file fails to parse: that file is isolated and the load error is surfaced (per-file error isolation).</div>
+      <div class="when"><b>When it works</b> — (delegation is retired with the eino engine, 30; it returns with agents) the root runs alone. <b>Not</b> when the agent's file fails to parse: that file is isolated and the load error is surfaced (per-file error isolation).</div>
     </div>
   </div>
 </section>
@@ -283,7 +283,7 @@ max_depth: 0         <span class="c"># may not delegate further</span>
 <!-- 8 -->
 <section class="slide">
   <h2>Intent analysis</h2>
-  <p class="sub">Before a root run, a registered system agent (the analyst) writes a typed contract; it injects as a prompt section and gates the approach. Queryable as session state; testable from Settings.</p>
+  <p class="sub">No analyst runs before a root run (28/30); its machinery is retired by change 38, and intent analysis returns inside the session as a skill.</p>
   <div class="cols">
     <div>
 <pre><code>GET /api/sessions/sess_7/intent-analysis
@@ -781,7 +781,7 @@ alaya:
 <!-- 26 -->
 <section class="slide">
   <h2>Engine seam & compaction</h2>
-  <p class="sub">The orchestration framework (default CloudWeGo Eino ADK + DeepAgents) is isolated behind <code>domain.AgentEngine</code>; only engines under <code>engines/</code> may import Eino, and no shard imports an engine (a gate enforces it).</p>
+  <p class="sub">The one engine (einohand, a lean driver on the Eino library) sits behind <code>domain.AgentEngine</code>; only engines under <code>engines/</code> may import Eino, and no shard imports an engine (a gate enforces it).</p>
   <div class="cols">
     <div>
       <ul>
