@@ -189,7 +189,8 @@ func upgradeResearchTemplate(ctx context.Context, tmplDir string) (current bool,
 		return false, fmt.Errorf("wards: read .templates/research: %w", err)
 	}
 	if !present || (unmodified && len(onDisk) == 0) {
-		return true, nil // nothing seeded yet (or an emptied directory): the walk seeds the current tree
+		removeCarryTemps(dir) // ours, from an interrupted rewrite in an otherwise empty tree
+		return true, nil      // nothing seeded yet (or an emptied directory): the walk seeds the current tree
 	}
 	if !unmodified {
 		return false, nil // the owner's: not carried, and not seeded into
@@ -246,11 +247,16 @@ func upgradeResearchTemplate(ctx context.Context, tmplDir string) (current bool,
 	for _, sub := range []string{"apps", "reports"} {
 		_ = os.Remove(filepath.Join(dir, sub)) // empty now; not an error when absent (or already removed)
 	}
+	removeCarryTemps(dir)
+	return true, nil
+}
+
+// removeCarryTemps drops the carry's own interrupted temp files.
+func removeCarryTemps(dir string) {
 	leftovers, _ := filepath.Glob(filepath.Join(dir, ".carry-*.tmp"))
 	for _, l := range leftovers {
-		_ = os.Remove(l) // ours, from an interrupted rewrite
+		_ = os.Remove(l)
 	}
-	return true, nil
 }
 
 // seedFile writes one embedded template file to dest only when dest does
