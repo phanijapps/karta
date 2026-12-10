@@ -51,8 +51,8 @@ func catalogBindingWarnings(list []providers.Provider, ix *modelsdev.Index) []st
 }
 
 // wireCatalogReports logs the catalog's binding warnings and the agents'
-// effort settings at boot and on every provider snapshot change — for
-// every build: they describe providers and agents, not an engine.
+// effort settings at boot and on every provider snapshot change — on the
+// one engine: they describe providers and agents, not an engine.
 func wireCatalogReports(reg *registry.Registry, provStore *providers.Store, catalog *providers.Catalog, name string) {
 	logf := func(format string, args ...any) { log.Printf(name+": "+format, args...) }
 	reportEfforts := watchAgentEffort(reg, analysisEffortLevels(catalog), logf)

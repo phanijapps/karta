@@ -68,7 +68,7 @@ func TestCatalogBindingWarningIsWiredIntoTheRoot(t *testing.T) {
 		t.Fatalf("logged %q", logged)
 	}
 	// The wiring's call site: boot.Run calls wireCatalogReports, and
-	// wireCatalogReports (catalog.go) makes each call — for every build
+	// wireCatalogReports (catalog.go) makes each call — on the one engine
 	// (23: the reports describe providers, not an engine).
 	root, err := os.ReadFile("boot.go")
 	if err != nil {

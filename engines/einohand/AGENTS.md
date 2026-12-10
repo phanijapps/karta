@@ -139,5 +139,5 @@ capability provider — hooks match the inner name — and sets
 `Result.ExecutedAs` so the mounting plane records what ran. A plain
 command runs as `shell` in the plane's working directory (the run scope
 rides the call's context; a chat exchange has no bridge, so `karta` is not
-reachable from a script there — its description says so). The einohand
-build's chat exchange mounts it (Quick Chat offers one tool).
+reachable from a script there — its description says so). The chat
+exchange mounts it (Quick Chat offers one tool).

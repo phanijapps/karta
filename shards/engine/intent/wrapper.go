@@ -31,7 +31,7 @@ type Config struct {
 	Enabled bool
 	// BypassReason names why analysis is off when Enabled is false (the
 	// Timeline's bypassed event; "" = the config default's words) — the
-	// hand build says the model picks its own ward, plan and tools (28).
+	// engine says the model picks its own ward, plan and tools (28).
 	BypassReason string
 	// DefaultSteps is the step budget a run gets without an analysis —
 	// the engine's own default, named to the model (28). 0 = not told.
@@ -263,9 +263,9 @@ func (w *Wrapper) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan d
 	}
 
 	// 2b) Auto-title: an untitled research session takes its name from
-	// the first analysis's primary intent, or without one — the hand
-	// build, a bypass, a failed analysis — from the goal's first line,
-	// on both builds (user titles always win — the daemon's
+	// the first analysis's primary intent, or without one — a bypass, a
+	// failed analysis — from the goal's first line (user titles always
+	// win — the daemon's
 	// TitleSession checks the row).
 	if w.Cfg.TitleSession != nil && req.SessionID != "" {
 		source := analysis.PrimaryIntent

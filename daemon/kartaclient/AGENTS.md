@@ -11,7 +11,7 @@ from stdin and `--json @file` from a file before the words travel.
 ## Boundaries
 
 - Standard library only: no daemon, engine or shard code — the client
-  binary (`agent-jk/cmd/karta`, built beside the hand product) carries
+  binary (`agent-jk/cmd/karta`, built beside the product) carries
   none of the engine libraries' startup noise into a script's output. The
   product binary also routes `argv[1] == "__karta"` here as the fallback.
 - No capability is ever a CLI process: this is a transport to the engine's

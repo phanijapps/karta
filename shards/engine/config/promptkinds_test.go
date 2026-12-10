@@ -294,7 +294,7 @@ func TestResearchKindSeedsTheHandProtocol(t *testing.T) {
 		}
 	}
 	if strings.Contains(string(research), "\n- protocol: ") {
-		t.Fatalf("the eino-worded protocol still rides every build:\n%s", research)
+		t.Fatalf("the eino-worded protocol still rides every kind:\n%s", research)
 	}
 	body, err := os.ReadFile(filepath.Join(paths.ConfigDir("prompts"), HandResearchPromptName))
 	if err != nil || !strings.Contains(string(body), "`karta ward create NAME") || !strings.Contains(string(body), "Do the work by script") {
@@ -303,7 +303,7 @@ func TestResearchKindSeedsTheHandProtocol(t *testing.T) {
 }
 
 // TestResearchKindMigrates (28): a home seeded before 28 carries eino's
-// protocol on every build; bootstrap rewrites exactly the shipped lines
+// protocol in its kind; bootstrap rewrites exactly the shipped lines
 // to the new shipped lines — and never an owner's edit.
 func TestResearchKindMigrates(t *testing.T) {
 	paths := NewPaths(t.TempDir())

@@ -13,4 +13,4 @@ The owner's direction for the `alpha-hand` line: retire the eino engine complete
 Retiring the pre-run analyst's machinery (38 — it never runs now; the Settings card says off); the prompt kinds' `eino.*` lines (31); compaction policies (37); agents/delegation (F7). The Eino *library* stays under `engines/einohand` (rule 5.1); retiring the library is its own decision.
 
 ## Impact
-`engines/` (one module), `daemon/boot`, `daemon/apiconformance`, `shards/engine/{config,compaction,modelrouting,synthesis,store}`, `shards/memory`, `zh/domain`, `Taskfile.yml`, `scripts/{gates,hygiene-gates}.sh`, `desktop` tests' config, the constitution and package documents, `docs/`, the specs `agent-engine` / `engine-delegation` / `dev-agent-tooling`.
+`engines/` (one module), `daemon/boot`, `daemon/apiconformance`, `shards/engine/{config,compaction,modelrouting,synthesis,store}`, `zh/domain`, `Taskfile.yml`, `scripts/{gates,hygiene-gates}.sh`, `desktop` tests' config, the constitution and package documents, `docs/`, the specs `agent-engine` / `engine-delegation` / `dev-agent-tooling`.

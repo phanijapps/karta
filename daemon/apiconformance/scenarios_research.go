@@ -225,8 +225,8 @@ func scenarioResearchShellByDefault(ctx context.Context, d *Driver) error {
 	return nil
 }
 
-// scenarioChatShellByDefault (20): a Quick Chat exchange on the hand
-// build whose scripted model runs a PLAIN command — it executes as the
+// scenarioChatShellByDefault (20): a Quick Chat exchange whose scripted
+// model runs a PLAIN command — it executes as the
 // `shell` capability in the chat's run directory (no ward, no bridge),
 // the tool row carries the command's output and no ward_use refusal.
 func scenarioChatShellByDefault(ctx context.Context, d *Driver) error {

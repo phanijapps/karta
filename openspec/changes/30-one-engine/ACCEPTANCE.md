@@ -167,3 +167,14 @@ in `Run`); the Settings card's sentence (38).
 | P2 the Settings preview still offered an `Engine` field with the retired value | dropped from the preview fixture and the preview form (the RuntimeInfoCard shows the engine) | `pnpm check` |
 | P2 `karta_fetch_url` residue: a dangling pointer comment; the store's native-fetch SQL keys on the tool's name | the comment repointed; the SQL inventoried | — |
 | P2 records: the REMOVED count; go-rules' edit list | corrected above | — |
+
+## Review round 4 (`zbot-reviewer`, read-only over 46a49d2 — closing)
+
+Round 3 confirmed (the web half of the ward scenario, rule 6.1's loop unchanged by diff). No P0; 1 P1, 3 P2 — all records and comments:
+
+| Finding | Fix |
+|---|---|
+| P1 `tasks.md`'s bold recap still listed `shards/memory/tools` (third recurrence) | removed from the recap; `shards/memory` dropped from the proposal's Impact |
+| P2 `agent-jk/cmd/karta/AGENTS.md` named the deleted `-hand` task | `task build:agent-jk` |
+| P2 two-build wording the sweep missed (line-wrapped comments, a `Fatalf`, four documents) and one meaning the sweep bent (`migrateWardStep`'s comment) | all reworded to the one engine; the bent comment restored to sense |
+| P2 the proposal's Impact named `shards/memory` with no edit under it | dropped |

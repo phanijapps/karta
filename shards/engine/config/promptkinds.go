@@ -345,7 +345,7 @@ func seedBytes(ctx context.Context, dest string, content []byte) error {
 }
 
 // migrateWardStep carries a seeded research kind forward (20): the
-// unprefixed `ward_step` line, which told the one engine to call eino's
+// unprefixed `ward_step` line, which the eino engine read as
 // `ward_use(...)`, becomes the two engine-prefixed lines — only while the
 // line is byte-identical to the shipped one (an owner's edit is never
 // touched). Runs on every bootstrap; a rewritten file is left alone after.

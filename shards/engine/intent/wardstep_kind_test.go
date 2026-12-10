@@ -12,9 +12,10 @@ import (
 	"zbot/zh/domain"
 )
 
-// TestWardStepPerEngine (20): the research kind names each engine's own
-// ward verb — `ward_use(...)` on eino, `karta ward use …` on the hand
-// build — each rendered only for its engine.
+// TestWardStepPerEngine (20): the research kind names each engine-prefixed
+// ward verb — `ward_use(...)` under `eino.`, `karta ward use …` under
+// `einohand.` — each rendered only for the engine it names (one engine
+// since 30; the prefixes go with 31).
 func TestWardStepPerEngine(t *testing.T) {
 	dir := t.TempDir()
 	kind := "- role!: role.md\n- context: $recall\n- task_analysis: $task_analysis\n- eino.ward_step: $ward_step\n- einohand.ward_step: $karta_ward_step\n- skills: $skills\n"
