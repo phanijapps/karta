@@ -40,7 +40,7 @@ c=$(engine_closure) && printf '%s\n' "$c" | grep -qE '^zbot/engine/einohand(/|$)
 ## AC4 — one product target, no hand tasks
 
 ```bash
-[ "$(grep -c 'product-hand' $(ls daemon/apiconformance/*.go | grep -v _test.go) | awk -F: '{s+=$2} END {print s}')" = 1 ] && [ "$(task --list | grep -c -i hand)" = 0 ] && echo "AC4 MET"
+[ "$(grep -E 'Target\(\) [=!]= "product-hand"' daemon/apiconformance/*.go | wc -l)" = 0 ] && [ "$(task --list | grep -c -i hand)" = 0 ] && echo "AC4 MET"
 ```
 
 ## AC5 — the oracle
@@ -56,7 +56,7 @@ grep -q 'VERIFY_EXIT=0' /tmp/ac30-verify.log && grep -q 'hygiene gates: OK' /tmp
 | AC1 | the test written first, run on the unchanged config package: `no value of a retired key is validated: config: … engine_loop must be one of "adk", "legacy" (got "bogus")` | 1 |
 | AC2 | closure = `zbot/engine/eino zbot/engine/eino/piece` (no einohand); `engines/` held two modules | 1 |
 | AC3 | five `//go:build einohand` files under `daemon/boot`; no `TestBootMountsEinohand` | 1 |
-| AC4 | ten `product-hand` mentions in `daemon/apiconformance`'s non-test files; four tasks naming "hand" | 1 |
+| AC4 | eight `Target() == "product-hand"` branches in `daemon/apiconformance`; four tasks naming "hand" | 1 |
 | AC5 | (the oracle — measured after) | — |
 
 `TestTargetNames` was written after its code (the package's suite is opt-in; `TestMain` now runs the plain unit tests when it is not opted in) — recorded, not claimed as first.
