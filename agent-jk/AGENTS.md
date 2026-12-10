@@ -16,8 +16,8 @@ vault** — and binds it:
   are aliases of `zh/domain`'s — one definition.
 - `wardtools/` — the per-session host and the file/shell tools. The host
   IS the seam's `domain.WardHost`: `Active()` is the engine's view
-  (`WardView{Name, Dir}` — 34, `Dir` for reading);
-  view; the rich read is its own. The source guards here are the security
+  (`WardView{Name, Dir}` — 34, `Dir` for reading); the rich read is
+  its own. The source guards here are the security
   boundary the engine's re-authorization depends on.
 - `ui/` — the web UI (Svelte 5; moved in 09 from the repo's old top-level
   UI dir). The product binary
