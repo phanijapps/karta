@@ -19,7 +19,7 @@ pass() (
 ## AC1 — a final-round tool call still answers
 
 ```bash
-pass daemon/chat . TestSendFinalRoundToolCallStillAnswers TestSendStreamFinalRoundToolCallStillAnswers TestSendFinalRoundCallWithStopReasonIsTold TestSendFinalRoundUsageRidesTheAnswer && echo "AC1 MET"
+pass daemon/chat . TestSendFinalRoundToolCallStillAnswers TestSendStreamFinalRoundToolCallStillAnswers TestSendFinalRoundCallWithStopReasonIsTold TestSendFinalRoundUsageRidesTheAnswer TestWithNote && echo "AC1 MET"
 ```
 
 ## AC2 — the spent answer closes the send
@@ -77,3 +77,14 @@ No P0/P1; 6 P2, all fixed:
 Not fixed (recorded): a store failure after an intent commits on a
 non-final round still leaves an unpaired call — pre-existing, outside the
 final round.
+
+## Review round 2 (`zbot-reviewer`, read-only over f892d11)
+
+Round 1 confirmed; no P0/P1; 4 P2, all fixed:
+
+| Finding | Fix | Test |
+|---|---|---|
+| P2 the merged-into-prompt branch of `withNote` was untested | both shapes tested directly; the caller's prompt and request are not mutated | `TestWithNote` |
+| P2 the note's presence on the first final round and its absence before the cap were unpinned | every request of a send is recorded and checked: none before the cap, exactly one on each final-round request, the dropped pair only on the retry | `TestSendFinalRoundToolCallStillAnswers`, `TestSendToolRoundCap` |
+| P2 a stale pre-round-1 sentence in tasks 29.2 | removed | — |
+| P2 (pre-existing) the package document named `cmd/zbotd/researchpath.go` | `boot/researchpath.go` | — |

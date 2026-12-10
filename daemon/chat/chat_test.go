@@ -28,6 +28,7 @@ type fakeCompleter struct {
 	calls        int
 	seenTools    []int // tools offered per call
 	lastMessages []providers.ChatMessage
+	allMessages  [][]providers.ChatMessage // every call's request (29: where the note is, and is not)
 }
 
 func (f *fakeCompleter) ChatCompletion(_ context.Context, _ providers.Provider, _, _ string, messages []providers.ChatMessage, defs []providers.ChatToolDef) (providers.ChatResponse, error) {
@@ -35,6 +36,7 @@ func (f *fakeCompleter) ChatCompletion(_ context.Context, _ providers.Provider, 
 	defer f.mu.Unlock()
 	f.seenTools = append(f.seenTools, len(defs))
 	f.lastMessages = messages
+	f.allMessages = append(f.allMessages, messages)
 	i := f.calls
 	f.calls++
 	if i < len(f.errs) && f.errs[i] != nil {
@@ -153,6 +155,18 @@ func TestSendToolRoundCap(t *testing.T) {
 	}
 	if fc.seenTools[len(fc.seenTools)-1] != 0 {
 		t.Fatalf("final round must offer no tools: %v", fc.seenTools)
+	}
+	// 29: the note rides the final round's request — the only one
+	for i, req := range fc.allMessages {
+		has := false
+		for _, m := range req {
+			if strings.Contains(m.Content, "Tool rounds for this message") {
+				has = true
+			}
+		}
+		if has != (i == MaxToolRounds) {
+			t.Fatalf("request %d: note present = %v", i, has)
+		}
 	}
 	if out.Rows[len(out.Rows)-1].Content != "stopped asking" {
 		t.Fatalf("final: %+v", out.Rows[len(out.Rows)-1])
@@ -695,6 +709,25 @@ func TestSendFinalRoundToolCallStillAnswers(t *testing.T) {
 	if last.Role != "assistant" || last.ToolCalls != "" || last.Content != "from what I gathered: 42" {
 		t.Fatalf("the send must end with the answer: %+v", last)
 	}
+	// the note is on every final-round request — the first one and the retry —
+	// and on none before the cap; only the retry carries the dropped pair
+	for i, req := range fc.allMessages {
+		notes := 0
+		for _, m := range req {
+			if strings.Contains(m.Content, "Tool rounds for this message") {
+				notes++
+			}
+		}
+		if i < MaxToolRounds && notes != 0 {
+			t.Fatalf("call %d (before the cap) carries %d notes", i, notes)
+		}
+		if i >= MaxToolRounds && notes != 1 {
+			t.Fatalf("final-round request %d carries %d notes, want 1", i, notes)
+		}
+		if i == MaxToolRounds && strings.Contains(req[len(req)-1].Content, "answer in text") {
+			t.Fatalf("the first final-round request carries a dropped pair before there was one")
+		}
+	}
 	// the refused call is neither executed nor stored: no intent without a result
 	for _, r := range out.Rows {
 		if r.ToolCallID == "c7" || strings.Contains(r.ToolCalls, `"c7"`) {
@@ -878,5 +911,27 @@ func TestSendFinalRoundUsageRidesTheAnswer(t *testing.T) {
 	}
 	if !last.PromptTokens.Valid || last.PromptTokens.Int64 != wantP || !last.CompletionTokens.Valid || last.CompletionTokens.Int64 != wantC {
 		t.Fatalf("usage = %v/%v, want %d/%d", last.PromptTokens, last.CompletionTokens, wantP, wantC)
+	}
+}
+
+// TestWithNote (29, reviewer round 2): both shapes — a request with a
+// leading system prompt gets the note as its last lines, the prompt
+// itself untouched; a request without one gets a leading system message.
+func TestWithNote(t *testing.T) {
+	prompt := providers.ChatMessage{Role: "system", Content: "You are Karta."}
+	rest := []providers.ChatMessage{{Role: "user", Content: "hi"}}
+	got := withNote([]providers.ChatMessage{prompt, rest[0]})
+	if len(got) != 2 || got[0].Role != "system" || got[0].Content != "You are Karta.\n\n"+finalRoundNote {
+		t.Fatalf("merged note: %+v", got)
+	}
+	if prompt.Content != "You are Karta." {
+		t.Fatalf("the caller's prompt was mutated: %q", prompt.Content)
+	}
+	got = withNote(rest)
+	if len(got) != 2 || got[0].Role != "system" || got[0].Content != finalRoundNote || got[1].Content != "hi" {
+		t.Fatalf("leading note: %+v", got)
+	}
+	if len(rest) != 1 {
+		t.Fatalf("the caller's request was mutated: %+v", rest)
 	}
 }
