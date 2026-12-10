@@ -159,3 +159,18 @@ No P0/P1; 9 P2 + 1 nit, all fixed or recorded:
 | P2-8 the Settings card's "Saved —" sentence promised an analysis on the hand build | gated on `eff.enabled` | `pnpm check`, `tests/intent-analysis.spec.ts` |
 | P2-9 `analysisBypassedRow` dropped the stream's error channel | `replayed` + the error surfaced | — |
 | Nit `.carry-*.tmp` exempt tree-wide, cleaned root-only | noted (the carry only ever writes them at the root) | — |
+
+## Review round 4 (`zbot-reviewer`, read-only over b61b94f → 5ed1673 as it moved)
+
+Round 3 confirmed. 6 P2 + 2 nits, all fixed or recorded:
+
+| Finding | Fix | Test |
+|---|---|---|
+| P2-1 a fully carried template was rewritten on every boot (mtime churn; the notice on a read-only mount) | the walk remembers files that already carry the new text; the loop skips them | `TestResearchTemplateUpgrade/carried_twice_writes_nothing` (written first) |
+| P2-2 the emptied-directory seed left v1's empty `apps/` and `reports/` | removed before the seed | `an_empty_directory_is_seeded` (written first: `still has apps`) |
+| P2-3 the card's "Saved" gate was pinned by no test | `analyzes with this model` asserted in the enabled test; a save with analysis off asserts "Analysis is off for this build" | `tests/intent-analysis.spec.ts` |
+| P2-4 D5's closing sentence was the pre-round-2 rule | rewritten | — |
+| P2-5 AGENTS.md promised a notice for every refusal | split: the root-type case is silent; the write failure notices | — |
+| P2-6 the in-flight `removeCarryTemps` edit was untested and unrecorded | the emptied-directory test plants a `.carry-7.tmp` and asserts it gone; this row | `an_empty_directory_is_seeded` |
+| Nit-1 the read-only case's "tree stays v1" is mostly true (map order may drop `apps/.gitkeep` first) | noted; the next writable boot finishes | — |
+| Nit-2 (pre-existing) AGENTS.md said `Bootstrap(root)` and "stdlib only" | `Bootstrap(ctx, root)`; the import list corrected | — |

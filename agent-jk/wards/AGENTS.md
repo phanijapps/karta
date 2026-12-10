@@ -37,9 +37,11 @@ removed, the changed files rewritten crash-atomically in their own
 mode, the new ones seed right after); an edited template is never
 touched, and none of the new entries are seeded beside its old ones —
 a ward created from it lints against its own conf. An empty directory
-is seeded; a file where the directory belongs, or a carry that cannot
-write, leaves things as they are with a notice — boot never fails on
-it. Every ward is never touched. `generic` keeps its canonical
+is seeded (once v1's empty directories and our own interrupted temp
+files are gone); a file where the directory belongs is left silently;
+a carry that cannot write leaves the tree as it is, with a notice —
+boot never fails on it. A carried tree is current: the next boot
+rewrites none of its files. Every ward is never touched. `generic` keeps its canonical
 starter (copied under the ward's name on creation).
 
 ## Responsibility
@@ -50,7 +52,7 @@ starter (copied under the ward's name on creation).
   the constitution's vault exception ENFORCED — roots equal to or
   beneath the resolved daemon home are rejected, symlink aliases
   included (resolved through the deepest existing ancestor).
-- **Bootstrap** — `Bootstrap(root)`: create the vault, seed archetype
+- **Bootstrap** — `Bootstrap(ctx, root)`: create the vault, seed archetype
   templates (`.templates/{generic,research}/`, go:embed) + `.gitignore`
   starter. Write-once: hand edits survive every re-bootstrap.
 - **Index** — `Vault.Index()`: scan wards (name, archetype, conf
@@ -68,8 +70,8 @@ starter (copied under the ward's name on creation).
 
 ## Boundaries
 
-- Imports stdlib only (no `agent-jk/` deps today) — sits in the
-  `compaction/hooks/memory/tools/wards` tier of the dependency graph;
+- Imports stdlib and `zbot/zh/domain` only (no `agent-jk/` deps today) —
+  sits in the `compaction/hooks/memory/tools/wards` tier of the dependency graph;
   NEVER imports `engine/*`, `server`, or client code.
 - The vault is USER DATA: after bootstrap this package reads it except
   for an explicit, user-confirmed ward deletion through the daemon API.

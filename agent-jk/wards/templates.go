@@ -128,6 +128,7 @@ func upgradeResearchTemplate(ctx context.Context, tmplDir string) (current bool,
 		return false, fmt.Errorf("wards: walk the research template: %w", err)
 	}
 	onDisk := map[string]bool{}
+	alreadyNew := map[string]bool{} // a file that already carries the new text
 	unmodified, present := true, true
 	err = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -179,6 +180,7 @@ func upgradeResearchTemplate(ctx context.Context, tmplDir string) (current bool,
 		switch {
 		case inV1 && bytes.Equal(raw, old), inFresh && bytes.Equal(raw, fresh):
 			onDisk[rel] = true // the seed's, or already carried
+			alreadyNew[rel] = inFresh && bytes.Equal(raw, fresh) && (!inV1 || !bytes.Equal(raw, old))
 		default:
 			unmodified = false // an extra or empty file, or the owner's edit
 			return filepath.SkipAll
@@ -189,8 +191,14 @@ func upgradeResearchTemplate(ctx context.Context, tmplDir string) (current bool,
 		return false, fmt.Errorf("wards: read .templates/research: %w", err)
 	}
 	if !present || (unmodified && len(onDisk) == 0) {
-		removeCarryTemps(dir) // ours, from an interrupted rewrite in an otherwise empty tree
-		return true, nil      // nothing seeded yet (or an emptied directory): the walk seeds the current tree
+		// nothing seeded yet, or an emptied directory: the walk seeds the
+		// current tree — once v1's empty directories and our own interrupted
+		// temp files are gone
+		for _, sub := range []string{"apps", "reports"} {
+			_ = os.Remove(filepath.Join(dir, sub))
+		}
+		removeCarryTemps(dir)
+		return true, nil
 	}
 	if !unmodified {
 		return false, nil // the owner's: not carried, and not seeded into
@@ -214,11 +222,11 @@ func upgradeResearchTemplate(ctx context.Context, tmplDir string) (current bool,
 			}
 			continue
 		}
-		if bytes.Equal(fresh, old) {
-			continue
+		if bytes.Equal(fresh, old) || alreadyNew[rel] {
+			continue // unchanged upstream, or carried by an earlier boot
 		}
 		// unmodified and changed upstream (AGENTS.md, ward-conf.yaml): the
-		// new text lands, crash-atomically, in the file's own mode
+		// new text lands once, crash-atomically, in the file's own mode
 		info, err := os.Stat(dest)
 		if err != nil {
 			return stuck(err)

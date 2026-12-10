@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 )
 
 // seedVault bootstraps a fresh vault at a temp path.
@@ -844,19 +845,63 @@ func TestResearchTemplateUpgrade(t *testing.T) {
 		},
 	}
 	t.Run("an empty directory is seeded", func(t *testing.T) {
-		// an owner emptied it, or a crash left it so: the current tree seeds
+		// an owner emptied it, or a crash left it so: the current tree seeds;
+		// v1's empty directories and our own interrupted temp file go first
 		v := seedVault(t)
 		tmpl := filepath.Join(v.Root(), templatesDir, "research")
 		if err := os.RemoveAll(tmpl); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.MkdirAll(tmpl, 0o755); err != nil {
+		for _, sub := range []string{"apps", "reports"} {
+			if err := os.MkdirAll(filepath.Join(tmpl, sub), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.WriteFile(filepath.Join(tmpl, ".carry-7.tmp"), []byte("half"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		if err := Bootstrap(ctx, v.Root()); err != nil {
 			t.Fatal(err)
 		}
 		assertCarried(t, tmpl)
+		if _, err := os.Stat(filepath.Join(tmpl, ".carry-7.tmp")); !os.IsNotExist(err) {
+			t.Fatal("the leftover temp file stayed")
+		}
+	})
+	t.Run("carried twice writes nothing", func(t *testing.T) {
+		// a carried tree is current: the next boot rewrites none of its files
+		v := seedVault(t)
+		tmpl := filepath.Join(v.Root(), templatesDir, "research")
+		plantV1(t, tmpl)
+		if err := Bootstrap(ctx, v.Root()); err != nil {
+			t.Fatal(err)
+		}
+		before := map[string]time.Time{}
+		for _, rel := range []string{"AGENTS.md", "ward-conf.yaml"} {
+			info, err := os.Stat(filepath.Join(tmpl, rel))
+			if err != nil {
+				t.Fatal(err)
+			}
+			before[rel] = info.ModTime()
+		}
+		past := time.Now().Add(-2 * time.Hour)
+		for rel := range before {
+			if err := os.Chtimes(filepath.Join(tmpl, rel), past, past); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := Bootstrap(ctx, v.Root()); err != nil {
+			t.Fatal(err)
+		}
+		for rel := range before {
+			info, err := os.Stat(filepath.Join(tmpl, rel))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !info.ModTime().Equal(past) {
+				t.Fatalf("%s was rewritten on the second boot (mtime %v, want %v)", rel, info.ModTime(), past)
+			}
+		}
 	})
 	t.Run("a file where the directory belongs", func(t *testing.T) {
 		// not ours to judge and not a panic: boot lives, nothing is seeded

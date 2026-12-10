@@ -46,7 +46,8 @@ conf. A carry that cannot write leaves the tree as it is, with a notice
 for every other archetype). The v1 research seed is
 embedded under `templates_v1/research/` for the comparison only:
 `upgradeResearchTemplate` replaces `.templates/research` when every file
-there is byte-identical to v1 and nothing else is present; otherwise
+there is byte-identical to v1 or already the new text, and nothing else
+is present (an emptied directory is seeded like an absent one); otherwise
 untouched. Wards are never touched.
 
 ## D6 — Proof

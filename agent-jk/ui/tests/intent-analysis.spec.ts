@@ -74,7 +74,7 @@ test('the Intent Analysis card derives limits read-only, saves the selection, an
   await card.getByRole('button', { name: 'Save changes' }).click();
   await expect.poll(() => putBodies.length).toBe(1);
   expect(putBodies[0]).toEqual({ provider: 'ollama', model: 'qwen3:32b' });
-  await expect(card.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+  await expect(card.getByRole('status').filter({ hasText: 'Saved' })).toContainText('analyzes with this model');
 
   // Test analysis: the sample goal by default, the decision + its cost.
   await card.getByRole('button', { name: 'Test analysis' }).click();
@@ -121,6 +121,11 @@ test('a disabled kill-switch and an unreachable daemon show state, never fabrica
   await card.getByRole('button', { name: /Intent Analysis/ }).click();
   await expect(card.getByRole('status').filter({ hasText: 'Limits' })).toContainText('off for this build or by config.yaml');
   await expect(card.getByRole('button', { name: 'Test analysis' })).toBeDisabled();
+  // A save with analysis off promises no analysis.
+  await card.getByRole('combobox', { name: 'Provider' }).selectOption('ollama');
+  await card.getByRole('combobox', { name: 'Model' }).selectOption('qwen3:32b');
+  await card.getByRole('button', { name: 'Save changes' }).click();
+  await expect(card.getByRole('status').filter({ hasText: 'Saved' })).toContainText('Analysis is off for this build');
   await page.keyboard.press('Escape');
 
   // Daemon unreachable: the connection state replaces the card body.
