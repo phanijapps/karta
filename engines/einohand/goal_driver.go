@@ -57,7 +57,12 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 		leftover := run.steers.closeAndDrain()
 		run.grants.mu.Lock()
 		run.grants.closed = true
+		leftGrants := run.grants.entries
+		run.grants.entries = nil
 		run.grants.mu.Unlock()
+		if len(leftGrants) > 0 {
+			e.emit(termCtx, rc, domain.EventAgentStep, fmt.Sprintf("budget: %d granted step(s) arrived after the run's last step — unused", sumInts(leftGrants)))
+		}
 		e.release(rc.sessionID, run)
 		quiet := rc
 		quiet.events = nil
@@ -100,18 +105,37 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 			status, terminal = deadlineOrCancel(ctx)
 			return
 		}
-		// the person's grants (33): consumed before the bound is judged
+		// the person's words and grants (33): consumed before the bound is
+		// judged, so a steer queued before the bound reaches the checkpoint
+		// and the final answer too
+		for _, en := range run.steers.drain() {
+			if _, err := e.appendUserRow(rc, en.text); err != nil {
+				rc.losses.add("steering user row", err)
+				e.steeringOutcome(ctx, rc, en, "undelivered")
+				continue
+			}
+			live = append(live, schema.UserMessage(en.text))
+			pending = append(pending, en)
+		}
 		for _, n := range run.grants.drain() {
-			maxSteps += n
+			granted := min(n, max(0, budgetCeiling-maxSteps)) // a grant past the ceiling is cut to it
+			maxSteps += granted
 			run.grants.setBound(maxSteps)
-			e.emit(ctx, rc, domain.EventAgentStep, fmt.Sprintf("budget: the person granted %d more steps (%d of %d)", n, maxSteps, budgetCeiling))
+			e.emit(ctx, rc, domain.EventAgentStep, fmt.Sprintf("budget: the person granted %d more steps (%d of %d)", granted, maxSteps, budgetCeiling))
 		}
 		if step > maxSteps {
+			for _, en := range pending { // the closing requests are the turn these steers reach
+				e.steeringOutcome(ctx, rc, en, "dispatched")
+			}
 			// the model decides (33): at the bound a tool-free checkpoint asks
 			// finish or continue; the ceiling and a malformed reply end it
 			// with a tool-free answer — never a silent stop
 			if maxSteps < budgetCeiling {
-				asked, reason, ok := e.checkpoint(ctx, in, rc, history, live, maxSteps, began)
+				asked, reason, ok := e.checkpoint(ctx, in, rc, history, live, maxSteps, began, &calls, totals)
+				if ctx.Err() != nil {
+					status, terminal = deadlineOrCancel(ctx)
+					return
+				}
 				if ok && asked > 0 {
 					grant := min(asked, budgetCeiling-maxSteps)
 					maxSteps += grant
@@ -125,6 +149,10 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 				e.emit(ctx, rc, domain.EventAgentStep, fmt.Sprintf("budget: the ceiling (%d) is reached — answering now", budgetCeiling))
 			}
 			if !e.finishNow(ctx, in, rc, history, live, maxSteps, began, &calls, totals) {
+				if ctx.Err() != nil {
+					status, terminal = deadlineOrCancel(ctx)
+					return
+				}
 				errText, terminal = "no answer at the step bound", "run stopped: no answer at the step bound"
 			} else {
 				status, terminal = "completed", "run completed"
@@ -134,15 +162,6 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 		if in.req.maxCalls > 0 && calls >= in.req.maxCalls {
 			errText, terminal = "model call limit reached", "run stopped: model call limit reached"
 			return
-		}
-		for _, en := range run.steers.drain() {
-			if _, err := e.appendUserRow(rc, en.text); err != nil {
-				rc.losses.add("steering user row", err)
-				e.steeringOutcome(ctx, rc, en, "undelivered")
-				continue
-			}
-			live = append(live, schema.UserMessage(en.text))
-			pending = append(pending, en)
 		}
 		msgs := compose(in.req.system, history, in.req.goal, live)
 		tools, err := (bashTool{}).Info(ctx)

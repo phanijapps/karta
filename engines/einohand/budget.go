@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"strings"
 	"sync"
 	"time"
@@ -42,10 +43,10 @@ func (q *grantQueue) setBound(b int) {
 }
 
 // ExtendSteps grants additional steps to a session's live run — the
-// Continue endpoint's seam (the first engine's protocol) — and returns the
-// bound as it will stand once the loop drains the grant. With no live run
-// it is the seam's ErrNoLiveRun.
-func (e *Engine) ExtendSteps(ctx context.Context, sessionID string, additional int) (int, error) {
+// Continue endpoint's seam — and returns the amount actually granted: cut
+// to the ceiling's room once the grants still queued are counted. With no
+// live run it is the seam's ErrNoLiveRun.
+func (e *Engine) ExtendSteps(_ context.Context, sessionID string, additional int) (int, error) {
 	if additional < 1 || additional > 200 {
 		return 0, fmt.Errorf("einohand: a grant is 1-200 steps")
 	}
@@ -60,8 +61,12 @@ func (e *Engine) ExtendSteps(ctx context.Context, sessionID string, additional i
 	if run.grants.closed {
 		return 0, domain.ErrNoLiveRun
 	}
-	run.grants.entries = append(run.grants.entries, additional)
-	return run.grants.bound + additional, nil
+	granted := min(additional, max(0, budgetCeiling-(run.grants.bound+sumInts(run.grants.entries))))
+	if granted == 0 {
+		return 0, fmt.Errorf("einohand: the run is at the step ceiling (%d)", budgetCeiling)
+	}
+	run.grants.entries = append(run.grants.entries, granted)
+	return granted, nil
 }
 
 // Steerer/StepExtender assertion: the engine is both.
@@ -83,43 +88,78 @@ const checkpointInstruction = `Checkpoint: the step budget is spent. Reply with 
 const finishInstruction = `The step budget is spent and no more steps are granted: answer the person now, in text, from what you have.`
 
 // checkpoint asks the model; it reports the grant asked for (0 = finish),
-// the reason, and whether the reply was a decision at all.
-func (e *Engine) checkpoint(ctx context.Context, in driveInput, rc runScope, history []store.Message, live []*schema.Message, maxSteps int, began time.Time) (grant int, reason string, ok bool) {
+// the reason, and whether the reply was a decision at all. The request is
+// a model call — counted, its usage kept — and passes the input guard.
+func (e *Engine) checkpoint(ctx context.Context, in driveInput, rc runScope, history []store.Message, live []*schema.Message, maxSteps int, began time.Time, calls *int, totals *schemaUsage) (grant int, reason string, ok bool) {
 	msgs := compose(in.req.system, history, in.req.goal, live)
 	last := msgs[len(msgs)-1]
 	cp := *last
-	cp.Content = strings.TrimRight(cp.Content, "\n") + "\n\n" + meterLine(maxSteps, maxSteps, requestBytes(msgs, nil), nil, time.Since(began)) + "\n" + checkpointInstruction
+	cp.Content = strings.TrimRight(cp.Content, "\n") + "\n\n" + meterLine(maxSteps, maxSteps, requestBytes(msgs, nil), totals, time.Since(began)) + "\n" + checkpointInstruction
 	msgs[len(msgs)-1] = &cp
-	resp, err := in.chatFree.Generate(ctx, msgs)
+	if limit := e.inputLimit(in.provider.Name, in.req.modelID); limit > 0 {
+		if err := checkRequest(in.req.modelID, limit, msgs, nil); err != nil {
+			e.emit(ctx, rc, domain.EventAgentStep, "engine: "+err.Error())
+			return 0, "", false
+		}
+	}
+	callCtx, stop := e.callContext(ctx, in.req.modelTimeout)
+	resp, err := in.chatFree.Generate(callCtx, msgs)
+	stop()
+	*calls++
 	if err != nil {
+		e.emit(ctx, rc, domain.EventAgentStep, "budget: the checkpoint failed: "+boundTo(err.Error(), 512))
 		return 0, "", false
 	}
+	addUsage(totals, usageOf(resp))
 	var d struct {
-		Decision             string `json:"decision"`
-		AdditionalIterations int    `json:"additional_iterations"`
-		Reason               string `json:"reason"`
+		Decision             string          `json:"decision"`
+		AdditionalIterations json.RawMessage `json:"additional_iterations"`
+		Reason               string          `json:"reason"`
 	}
 	body := resp.Content
 	if i, j := strings.Index(body, "{"), strings.LastIndex(body, "}"); i >= 0 && j > i {
 		body = body[i : j+1]
 	}
-	if json.Unmarshal([]byte(body), &d) != nil || strings.TrimSpace(d.Decision) != "continue" {
+	if json.Unmarshal([]byte(body), &d) != nil || !strings.EqualFold(strings.TrimSpace(d.Decision), "continue") {
 		return 0, "", false
 	}
-	if d.AdditionalIterations < 1 || d.AdditionalIterations > BudgetRequestMax {
-		return 0, d.Reason, true
+	n, ok := iterationsOf(d.AdditionalIterations)
+	if !ok || n < 1 || n > BudgetRequestMax {
+		return 0, strings.TrimSpace(d.Reason), true
 	}
-	return d.AdditionalIterations, strings.TrimSpace(d.Reason), true
+	return n, strings.TrimSpace(d.Reason), true
 }
 
-// finishNow is the run's last step: a tool-free request with the finish
-// instruction; its reply is the answer. False when the model erred.
+// iterationsOf reads the asked-for steps as a number, a float the model
+// wrote (`8.0`) or a quoted number (`"8"`); anything else is not a number.
+func iterationsOf(raw json.RawMessage) (int, bool) {
+	s := strings.TrimSpace(string(raw))
+	if s == "" || s == "null" {
+		return 0, false
+	}
+	s = strings.Trim(s, `"`)
+	var f float64
+	if err := json.Unmarshal([]byte(s), &f); err != nil || f != math.Trunc(f) {
+		return 0, false
+	}
+	return int(f), true
+}
+
+// finishNow is the run's last step: a tool-free request with the meter and
+// the finish instruction; its reply is the answer. False when the model
+// erred or the request cannot fit.
 func (e *Engine) finishNow(ctx context.Context, in driveInput, rc runScope, history []store.Message, live []*schema.Message, maxSteps int, began time.Time, calls *int, totals *schemaUsage) bool {
 	msgs := compose(in.req.system, history, in.req.goal, live)
 	last := msgs[len(msgs)-1]
 	cp := *last
 	cp.Content = strings.TrimRight(cp.Content, "\n") + "\n\n" + meterLine(maxSteps, maxSteps, requestBytes(msgs, nil), totals, time.Since(began)) + "\n" + finishInstruction
 	msgs[len(msgs)-1] = &cp
+	if limit := e.inputLimit(in.provider.Name, in.req.modelID); limit > 0 {
+		if err := checkRequest(in.req.modelID, limit, msgs, nil); err != nil {
+			e.emit(ctx, rc, domain.EventAgentStep, "engine: "+err.Error())
+			return false
+		}
+	}
 	callCtx, stop := e.callContext(ctx, in.req.modelTimeout)
 	resp, err := in.chatFree.Generate(callCtx, msgs)
 	stop()
@@ -137,4 +177,12 @@ func (e *Engine) finishNow(ctx context.Context, in driveInput, rc runScope, hist
 		e.emit(ctx, rc, domain.EventAgentStep, resp.Content)
 	}
 	return true
+}
+
+func sumInts(xs []int) int {
+	n := 0
+	for _, x := range xs {
+		n += x
+	}
+	return n
 }

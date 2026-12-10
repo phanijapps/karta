@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
@@ -205,8 +206,8 @@ func TestThePersonsGrantIsConsumed(t *testing.T) {
 			steps = append(steps, ev.Text)
 		}
 	}
-	if n != 5 {
-		t.Fatalf("granted bound = %d, want 5", n)
+	if n != 3 {
+		t.Fatalf("granted = %d, want the 3 asked for (the contract's \"iterations actually granted\")", n)
 	}
 	if joined := strings.Join(steps, "\n"); !strings.Contains(joined, "granted 3 more steps") {
 		t.Fatalf("the Timeline does not record the grant:\n%s", joined)
@@ -222,3 +223,84 @@ func TestThePersonsGrantIsConsumed(t *testing.T) {
 }
 
 var _ = json.Marshal
+
+// TestASteerBeforeTheBoundReachesTheAnswer (33, reviewer round 1): a
+// steer queued before the bound is in the final request — the person's
+// veto is read where the answer is made.
+func TestASteerBeforeTheBoundReachesTheAnswer(t *testing.T) {
+	release := make(chan struct{})
+	blocked := toolStep("c1", "echo one")
+	blocked.block, blocked.release = true, release
+	h := meteredHarness(t, 1, blocked,
+		scriptStep{text: `{"decision":"finish"}`},
+		scriptStep{text: "stopped as asked"})
+	ch, err := h.run(context.Background(), "do it")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.engine.Steer(context.Background(), "s-"+t.Name(), "stop and summarise now"); err != nil {
+		t.Fatal(err)
+	}
+	close(release)
+	for range ch {
+	}
+	reqs := h.model.requestsOf()
+	for _, i := range []int{1, 2} { // the checkpoint and the final answer
+		if !strings.Contains(strings.Join(contents(reqs[i]), "\n"), "stop and summarise now") {
+			t.Fatalf("request %d does not carry the steer queued before the bound:\n%s", i+1, reqs[i][len(reqs[i])-1].Content)
+		}
+	}
+}
+
+// TestACancelDuringTheFinalAnswerIsACancel (33, reviewer round 1): a run
+// cancelled while the model writes the final answer is recorded as
+// cancelled, not as a failure at the bound.
+func TestACancelDuringTheFinalAnswerIsACancel(t *testing.T) {
+	never := make(chan struct{}) // the final answer never comes
+	h := meteredHarness(t, 1,
+		toolStep("c1", "echo one"),
+		scriptStep{text: `{"decision":"finish"}`},
+		scriptStep{block: true, release: never})
+	ch, err := h.run(context.Background(), "do it")
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		if len(h.model.requestsOf()) >= 3 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if err := h.engine.Cancel(context.Background(), "s-"+t.Name()); err != nil {
+		t.Fatal(err)
+	}
+	var terminal string
+	for ev := range ch {
+		if ev.Kind == domain.EventSession {
+			terminal = ev.Text
+		}
+	}
+	if !strings.Contains(terminal, "cancel") {
+		t.Fatalf("terminal = %q, want a cancellation", terminal)
+	}
+}
+
+// TestTheCheckpointIsAccounted (33, reviewer round 1): the checkpoint is a
+// model call — its usage is on the execution, as every call's is.
+func TestTheCheckpointIsAccounted(t *testing.T) {
+	h := meteredHarness(t, 1,
+		toolStep("c1", "echo one"),
+		scriptStep{text: `{"decision":"finish"}`},
+		scriptStep{text: "the answer"})
+	terminal, _ := runToEnd(t, h)
+	if terminal != "run completed" {
+		t.Fatalf("terminal = %q", terminal)
+	}
+	// the final request's meter counts the checkpoint's output: step 1 (5)
+	// + the checkpoint (5) = 10 out so far — the checkpoint is a model call
+	final := h.model.requestsOf()[2]
+	if last := final[len(final)-1].Content; !strings.Contains(last, "· 10 out so far ·") {
+		t.Fatalf("the final request's meter does not count the checkpoint:\n%s", last)
+	}
+}

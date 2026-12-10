@@ -194,7 +194,9 @@ in one tool-free request, to finish or to ask for up to 16 more steps with
 a reason; a well-formed ask is granted under a ceiling of 96 steps per
 run, every decision is on the Timeline, and the run always ends with the
 model's words. The person can grant steps ahead of the bound with
-`POST /api/sessions/{id}/continue`, and veto by steering.
+`POST /api/sessions/{id}/continue` (the UI shows a Continue control only
+where the engine reports the remaining budget — none does yet), and veto
+by steering: the steer is read by the checkpoint and the final answer.
 
 ## One engine (2026-12-10, change 30)
 
