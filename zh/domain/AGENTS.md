@@ -34,7 +34,9 @@ the workspace is 0 and must stay 0: a type nothing references is not copied.
   `UnhostedWardSourceIdentity`, the ward-recommendation vocabulary and
   `ValidWardName`.
 - `ward.go` — THE WARD SEAM: `WardHost` / `WardProvider` / `WardVault` /
-  `WardTools` / `WardView{Name}` / `WardTransition`. What the engine calls
+  `WardTools` / `WardView{Name, Dir}` (`Dir` for reading, 34) /
+  `WardTransition` / `WardLocator` (the optional seam naming a ward's
+  directory without entering it, 34). What the engine calls
   (05), asked by ward NAME; `WardVault.Index/Detail/Root` were added by
   the daemon's handlers (06) — `Root()` for the two-phase deletion
   coordinator (rule 1's one sanctioned vault write) and the roster's

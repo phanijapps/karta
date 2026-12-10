@@ -22,17 +22,10 @@ import (
 // instructions ride along, matching the operator's first-turn protocol
 // idea.
 func TaskAnalysis(a domain.IntentAnalysis) string {
-	return taskAnalysis(a, false)
+	return taskAnalysis(a)
 }
 
-// TaskAnalysisProgressive is TaskAnalysis for a run whose skills arrive
-// through the `skill` tool (engine-adk-spine D3): the recommended skills
-// are named as one call away, not as provided.
-func TaskAnalysisProgressive(a domain.IntentAnalysis) string {
-	return taskAnalysis(a, true)
-}
-
-func taskAnalysis(a domain.IntentAnalysis, progressive bool) string {
+func taskAnalysis(a domain.IntentAnalysis) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "- Primary intent: %s\n", a.PrimaryIntent)
 	if len(a.HiddenIntents) > 0 {
@@ -42,10 +35,8 @@ func taskAnalysis(a domain.IntentAnalysis, progressive bool) string {
 		fmt.Fprintf(&b, "- Solution path: %s\n", a.SolutionPath)
 	}
 	fmt.Fprintf(&b, "- Complexity: %s (step budget honored by the runtime)\n", string(a.Complexity))
-	if len(a.RecommendedSkills) > 0 && progressive {
-		fmt.Fprintf(&b, "- Skills one call away (load with the karta_skill tool before relying on one): %s\n", strings.Join(a.RecommendedSkills, ", "))
-	} else if len(a.RecommendedSkills) > 0 {
-		fmt.Fprintf(&b, "- Skills provided in context: %s\n", strings.Join(a.RecommendedSkills, ", "))
+	if len(a.RecommendedSkills) > 0 {
+		fmt.Fprintf(&b, "- Skills recommended: %s (the skills section lists them; read a file when a task matches)\n", strings.Join(a.RecommendedSkills, ", "))
 	}
 	if len(a.RecommendedAgents) > 0 {
 		fmt.Fprintf(&b, "- Agents available for delegation: %s\n", strings.Join(a.RecommendedAgents, ", "))
@@ -58,11 +49,7 @@ func taskAnalysis(a domain.IntentAnalysis, progressive bool) string {
 	}
 	fmt.Fprintf(&b, "- Approach: %s — %s\n", string(a.ExecutionStrategy.Approach), a.ExecutionStrategy.Explanation)
 	if a.ExecutionStrategy.Approach == "simple" {
-		if progressive {
-			b.WriteString("\nFast path: answer directly. Load a recommended skill with the karta_skill tool only if the task needs it; do not plan aloud, do not delegate unless the answer truly needs it.\n")
-		} else {
-			b.WriteString("\nFast path: answer directly. The runtime already provided the skills above; do not plan aloud, do not delegate unless the answer truly needs it.\n")
-		}
+		b.WriteString("\nFast path: answer directly. Read a recommended skill's file only if the task needs it; do not plan aloud, do not delegate unless the answer truly needs it.\n")
 	} else {
 		b.WriteString("\nGraph path: plan the steps, delegate self-contained tasks to the recommended agents, and verify each result before the next step.\n")
 	}

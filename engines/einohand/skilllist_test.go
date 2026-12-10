@@ -49,6 +49,10 @@ func TestKartaSkillList(t *testing.T) {
 	if hlp := helpText([]domain.Tool{&skillListTool{}}); !strings.Contains(hlp, "karta skill list") {
 		t.Fatalf("help lacks the verb:\n%s", hlp)
 	}
+	// the family asks for its verb; `help skill` lists it
+	if r := helpForVerb([]domain.Tool{&skillListTool{}}, "skill"); strings.Contains(r.output, "not available") || !strings.Contains(r.output, "karta skill list") {
+		t.Fatalf("karta help skill = %q", r.output)
+	}
 	// none: said so
 	none := (&skillListTool{rows: nil}).Exec(context.Background(), "")
 	if !strings.Contains(none.Output, "No skills") {

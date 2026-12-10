@@ -44,7 +44,7 @@ type engineKit struct {
 	// the session on every enter themselves).
 	ensureWard     func(ctx context.Context, sessionID, ward string) error
 	activeWardName func(sessionID string) string
-	activeWardDir  func(sessionID string) string // the session's hosted ward's directory (34: its skills)
+	activeWardView func(sessionID string) *domain.WardView // the session's hosted ward (34: its skills)
 
 	// chatTools (24): the chat exchange's tools — the engine's one command
 	// tool over the guarded set the chat plane computes.

@@ -128,14 +128,6 @@ escaped advisory data.
 `(*Wrapper).TestAnalysis`, `Packet.Ranked/Capped`, `ReadSettings`. The
 living spec is `openspec/specs/intent-analysis/`.
 
-- `Wrapper.ProgressiveSkills` (engine-adk-spine D3; set by the daemon
-  when `skills.injection: progressive` AND the engine loop is `adk`):
-  the composed prompt NAMES the recommended, provisioned skills
-  (`sysprompt.SkillsProgressive`, `TaskAnalysisProgressive`) instead of
-  inlining bodies, and the names ride `GoalRequest.Skills` so the
-  engine's `skill` tool offers exactly those. False keeps the bodies
-  (`sysprompt.Skills`) — the legacy loop and `skills.injection: bodies`.
-
 - Research continuations use the durable original goal and a bounded advisory
   intent summary without rerunning the analyst or importing historical model
   assignments. A first-goal claim is released if the run fails before start.

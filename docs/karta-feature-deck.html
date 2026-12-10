@@ -315,7 +315,7 @@ max_depth: 0         <span class="c"># may not delegate further</span>
 <!-- 9 -->
 <section class="slide">
   <h2>The system prompt</h2>
-  <p class="sub">Composed from registry sections under <code>~/.zbot/config/prompts/</code>; dynamic sections are appended per surface; skills are provisioned, not fetched.</p>
+  <p class="sub">Composed from registry sections under <code>~/.zbot/config/prompts/</code>; dynamic sections are appended per surface; skills are listed as rows the model reads on demand (34).</p>
   <div class="cols">
     <div>
 <pre><code>~/.zbot/config/prompts/
@@ -330,7 +330,7 @@ max_depth: 0         <span class="c"># may not delegate further</span>
       <ul>
         <li><b>Section failures are loud and typed</b>: a missing or malformed section names the file and the reason instead of silently shortening the prompt.</li>
         <li><b>A fresh home seeds the default persona</b> once (a marker file); the user owns it afterwards.</li>
-        <li><b>Skills are provisioned</b> into the context by the engine's skill middleware, never fetched at run time from the network.</li>
+        <li><b>Skills are rows</b> — name, description, path in the first prompt; the model reads a skill's file when a task matches (34). Nothing is fetched from the network at run time.</li>
       </ul>
       <div class="when"><b>When it works</b> — edits to prompt files hot-reload (debounced); a broken edit is visible in Settings → Logging and on the next run's first event.</div>
     </div>

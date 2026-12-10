@@ -15,7 +15,16 @@ import (
 // skillProvider is a ward provider over a directory of ward directories.
 type skillProvider struct{ root string }
 
-func (v *skillProvider) Root() string                       { return v.root }
+func (v *skillProvider) Root() string { return v.root }
+
+// WardDir is the locator seam: a directory under the root, never entered.
+func (v *skillProvider) WardDir(name string) (string, bool) {
+	dir := filepath.Join(v.root, name)
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		return "", false
+	}
+	return dir, true
+}
 func (v *skillProvider) Vault() domain.WardVault            { return v }
 func (v *skillProvider) NewHost() domain.WardHost           { return &skillHost{p: v} }
 func (v *skillProvider) LocalOnlyWard(string) (bool, error) { return false, nil }
@@ -27,6 +36,9 @@ func (v *skillProvider) Detail(context.Context, string) (domain.WardDetail, erro
 	return domain.WardDetail{}, nil
 }
 
+// entered counts Reenter calls: the boot index must enter nothing.
+var entered int
+
 // skillHost enters wards by directory.
 type skillHost struct {
 	domain.WardHost // only Reenter and Leave are used; the rest must not be
@@ -34,6 +46,7 @@ type skillHost struct {
 }
 
 func (h *skillHost) Reenter(_ context.Context, name string) (*domain.WardView, error) {
+	entered++
 	dir := filepath.Join(h.p.root, name)
 	if _, err := os.Stat(dir); err != nil {
 		return nil, err
@@ -63,8 +76,14 @@ func TestSkillIndexWrittenAtBoot(t *testing.T) {
 	writeSkillMD(t, filepath.Join(vault.root, "thesis", ".agents", "skills", "alpha", "SKILL.md"), "alpha", "the ward's alpha")
 	writeSkillMD(t, filepath.Join(vault.root, "thesis", ".agents", "skills", "beta", "SKILL.md"), "beta", "the ward's beta")
 	writeSkillMD(t, filepath.Join(vault.root, "notes", ".agents", "skills", "gamma", "SKILL.md"), "gamma", "another ward's")
+	// two wards keep one name and no user skill has it: both listed, neither shadowed
+	writeSkillMD(t, filepath.Join(vault.root, "notes", ".agents", "skills", "twin", "SKILL.md"), "twin", "notes' twin")
+	writeSkillMD(t, filepath.Join(vault.root, "thesis", ".agents", "skills", "twin", "SKILL.md"), "twin", "thesis' twin")
 	if _, err := writeSkillIndex(context.Background(), home, vault); err != nil {
 		t.Fatal(err)
+	}
+	if entered != 0 {
+		t.Fatalf("the boot index entered %d ward(s) — it must only locate them", entered)
 	}
 	raw, err := os.ReadFile(SkillIndexPath(home))
 	if err != nil {
@@ -78,8 +97,13 @@ func TestSkillIndexWrittenAtBoot(t *testing.T) {
 	for _, e := range entries {
 		byName[e.Name+"/"+e.Source] = e
 	}
-	if len(entries) != 5 || byName["alpha/user"].Description != "the user's alpha" || byName["beta/ward:thesis"].Location == "" || byName["gamma/ward:notes"].Source != "ward:notes" {
+	if len(entries) != 7 || byName["alpha/user"].Description != "the user's alpha" || byName["beta/ward:thesis"].Location == "" || byName["gamma/ward:notes"].Source != "ward:notes" {
 		t.Fatalf("index = %s", raw)
+	}
+	for _, k := range []string{"twin/ward:thesis", "twin/ward:notes"} {
+		if e, ok := byName[k]; !ok || e.ShadowedBy != "" {
+			t.Fatalf("a ward-vs-ward collision must be listed twice, never shadowed: %s = %+v", k, e)
+		}
 	}
 	if sh := byName["alpha/ward:thesis"]; sh.ShadowedBy != "user" {
 		t.Fatalf("the ward's alpha is not marked shadowed: %+v", sh)
@@ -98,11 +122,11 @@ func TestSkillRowsFollowTheActiveWard(t *testing.T) {
 	vault := &skillProvider{root: t.TempDir()}
 	writeSkillMD(t, filepath.Join(home, "skills", "alpha", "SKILL.md"), "alpha", "the user's alpha")
 	writeSkillMD(t, filepath.Join(vault.root, "thesis", ".agents", "skills", "beta", "SKILL.md"), "beta", "the ward's beta")
-	rows := skillRowsFor(home, func(sessionID string) string {
+	rows := skillRowsFor(home, func(sessionID string) *domain.WardView {
 		if sessionID == "in-thesis" {
-			return filepath.Join(vault.root, "thesis")
+			return &domain.WardView{Name: "thesis", Dir: filepath.Join(vault.root, "thesis")}
 		}
-		return ""
+		return nil
 	})
 	if got := rows("plain"); len(got) != 1 || got[0].Name != "alpha" {
 		t.Fatalf("plain session = %+v", got)

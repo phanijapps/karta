@@ -111,15 +111,17 @@ func (w *wardHosts) active(sessionID string) string {
 	return ""
 }
 
-// dir is the session's active ward's directory ("" when none) — for
-// reading what the ward holds (its skills, 34).
-func (w *wardHosts) dir(sessionID string) string {
-	if h := w.hosts[sessionID]; h != nil {
-		if v := h.Active(); v != nil {
-			return v.Dir
-		}
+// view is the session's active ward's view (nil when none) — for reading
+// what the ward holds (its skills, 34), under the lock like every other
+// map access.
+func (w *wardHosts) view(sessionID string) *domain.WardView {
+	w.mu.Lock()
+	h := w.hosts[sessionID]
+	w.mu.Unlock()
+	if h == nil {
+		return nil
 	}
-	return ""
+	return h.Active()
 }
 
 // drop (30): the session leaves its ward — its host forgets it, so the

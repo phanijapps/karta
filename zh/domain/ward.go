@@ -17,16 +17,25 @@ package domain
 
 import "context"
 
-// WardView is the engine's read of the active ward. Deliberately one
-// field: the engine only ever needs the name (sticky-ward checks, the
-// parallel scheduler's path prefix). Everything else a product knows
-// about its ward stays behind the host's methods (reviewer P2-9).
+// WardView is the engine's read of the active ward: the name (sticky-ward
+// checks, the parallel scheduler's path prefix) and, since 34, the
+// directory — for READING what the ward holds (its skills), never for
+// writing. Everything else a product knows about its ward stays behind
+// the host's methods (reviewer P2-9).
 type WardView struct {
 	Name string
 	// Dir is the ward's directory — for reading what the ward holds (its
 	// skills, 34); never for writing (the daemon writes a ward only through
 	// the deletion coordinator).
 	Dir string
+}
+
+// WardLocator is the optional seam a ward provider implements to name a
+// ward's directory for READING what it holds (its skills, 34) — without
+// entering it: no last_used stamp, no transition, no lint. The provider
+// builds the path from its own root; nobody else does.
+type WardLocator interface {
+	WardDir(name string) (dir string, ok bool)
 }
 
 // WardTransition is one ward enter/switch/create, for the timeline.

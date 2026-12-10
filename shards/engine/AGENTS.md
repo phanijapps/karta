@@ -30,7 +30,7 @@ What that forces, in practice:
   owns the vault; the engine never computes a vault path
   (`LocalOnlyWard(name)` / `LocalOnlyTemplate(arch)` /
   `OrchestratorModel(name)`), never names the product's tool types, and
-  reads only `WardView{Name}`. A ward read is recognised by IDENTITY
+  reads only `WardView{Name, Dir}` (`Dir` for reading the ward's skills, 34). A ward read is recognised by IDENTITY
   against the plane captured once per inventory build (`runInput.wardTools`)
   — never by name, so a forged tool called "read" is not stamped with the
   ward's identity (`ward_read_origin_test`). The "wards" slot is OPTIONAL:

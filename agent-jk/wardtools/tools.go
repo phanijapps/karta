@@ -60,14 +60,30 @@ func (t UseTool) Exec(ctx context.Context, argsJSON string) Result {
 }
 
 // wardSkills is the section the ward's skills get when it keeps any
-// (.agents/skills, 34): one row each, to read when a task matches.
+// (.agents/skills, 34): one row each, to read when a task matches — the
+// ones a user skill of the same name shadows are not offered.
 func wardSkills(view *wardState) string {
+	if view == nil || view.Dir == "" {
+		return ""
+	}
 	entries, _ := registry.ScanSkillDir(filepath.Join(view.Dir, ".agents", "skills"), "ward:"+view.Name)
-	rows := registry.Rows(entries)
+	user, _ := registry.ScanSkillDir(userSkillsDir(), "user")
+	merged, _ := registry.WithUserPrecedence(user, entries)
+	rows := registry.Rows(merged[len(user):]) // the ward's own, less the ones a user skill shadows
 	if rows == "" {
 		return ""
 	}
 	return "\n## Ward skills\n\n" + rows
+}
+
+// userSkillsDir is the user's skills root: the home's top-level `skills`
+// (the registry's), when the home is known.
+func userSkillsDir() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, ".zbot", "skills")
 }
 
 // CreateTool is ward_create(name, archetype): instantiate a mini bot
@@ -118,7 +134,7 @@ func (t CreateTool) Exec(ctx context.Context, argsJSON string) Result {
 	if err != nil {
 		return Result{Err: fmt.Errorf("ward_create: enter after create: %w", err)}
 	}
-	return Result{Output: "Created ward " + name + " (" + archetype + " archetype).\n\n" + Packet(view)}
+	return Result{Output: "Created ward " + name + " (" + archetype + " archetype).\n\n" + Packet(view) + wardSkills(view)}
 }
 
 // instantiate copies .templates/<archetype>/ into <vault>/<name>/:

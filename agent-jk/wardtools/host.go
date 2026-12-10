@@ -75,9 +75,9 @@ func NewHost(vault *wards.Vault) *Host { return &Host{vault: vault} }
 // session without a ward works in that directory instead of being refused.
 func (h *Host) SetRunDir(fn func(sessionID string) string) { h.runDir = fn }
 
-// Active is the engine's name-only view of the hosted ward (the seam's
-// WardView); the rich read (dir, conf, constitution, digest) stays the
-// host's own.
+// Active is the engine's view of the hosted ward (the seam's WardView:
+// name and directory); the rich read (conf, constitution, digest) stays
+// the host's own.
 func (h *Host) Active() *domain.WardView {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -167,7 +167,7 @@ func (h *Host) enterKind(ctx context.Context, name string, created bool) (*wardS
 }
 
 // Reenter makes name the active ward (entering or switching) and returns
-// the engine's name-only view; the rich read is the host's own.
+// the engine's view (name and directory); the rich read is the host's own.
 func (h *Host) Reenter(ctx context.Context, name string) (*domain.WardView, error) {
 	st, err := h.enter(ctx, name)
 	if err != nil {

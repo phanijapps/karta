@@ -45,6 +45,9 @@ var _ domain.WardProvider = wardProvider{}
 func (p wardProvider) Vault() domain.WardVault  { return p.vault }
 func (p wardProvider) NewHost() domain.WardHost { return wardtools.NewHost(p.vault) }
 
+// WardDir is the locator seam (34): a ward's directory for reading.
+func (p wardProvider) WardDir(name string) (string, bool) { return p.vault.WardDir(name) }
+
 // Capabilities is the product's own account of the ward tools for the
 // planes (15): the capability is written where the tools are. The names
 // and descriptions are the same for every host; a host binds the paths —

@@ -1,7 +1,5 @@
 package registry
 
-import ()
-
 // This file implements the registry's write paths (design D1–D3 of the
 // manage-mcps-and-skills change). Invariants:
 //

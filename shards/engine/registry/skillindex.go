@@ -45,9 +45,17 @@ func ScanSkillDir(dir, source string) ([]SkillEntry, []error) {
 	}
 	var out []SkillEntry
 	var errs []error
+	seen := map[string]bool{}
 	for _, e := range entries {
-		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+		if strings.HasPrefix(e.Name(), ".") {
 			continue
+		}
+		if !e.IsDir() {
+			// a symlinked skill directory: followed (a dotfiles-managed
+			// skill is still a skill)
+			if info, err := os.Stat(filepath.Join(dir, e.Name())); err != nil || !info.IsDir() {
+				continue
+			}
 		}
 		skillMD := filepath.Join(dir, e.Name(), "SKILL.md")
 		raw, err := os.ReadFile(skillMD)
@@ -63,8 +71,13 @@ func ScanSkillDir(dir, source string) ([]SkillEntry, []error) {
 			errs = append(errs, fmt.Errorf("skills: %s: %w", skillMD, err))
 			continue
 		}
+		if seen[name] {
+			errs = append(errs, fmt.Errorf("skills: %s: duplicate skill name %q (the first one is kept)", skillMD, name))
+			continue
+		}
+		seen[name] = true
 		sum := sha256.Sum256(raw)
-		out = append(out, SkillEntry{Name: name, Description: desc, Location: skillMD, Source: source,
+		out = append(out, SkillEntry{Name: name, Description: strings.Join(strings.Fields(desc), " "), Location: skillMD, Source: source,
 			ContentHash: hex.EncodeToString(sum[:]), Disabled: SkillIsPersonOnly(string(raw))})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })

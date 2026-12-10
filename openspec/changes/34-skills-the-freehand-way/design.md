@@ -6,11 +6,11 @@ The research kind's `<skills>` section is the index's rows: `Instructions the pe
 ## D2 — The index
 `registry.SkillEntry` — name, description, location (the SKILL.md), source (`user` | `ward:<name>`), content hash (sha256 of SKILL.md), `disabled` (the Agent Skills `disable-model-invocation` flag: person-only, never offered), `shadowed_by`, and the two semantic fields 35 fills; every field always written. `~/.zbot/data/indexes/skills.json` is written once at boot (`boot.writeSkillIndex`): the user's skills (`~/.zbot/skills`) and every ward's (`.agents/skills`), a user skill shadowing a ward skill of the same name (marked in the file, named once in the log). A run's rows are read fresh per run (`skillRowsFor`): the user's plus the session's active ward's — so a skill added after boot is there.
 
-## D3 — A ward's directory through its host
-`WardView.Dir` is new: the host names the ward's directory in its view, for reading (never writing — the interface's rule on `Root()` stands). The boot index enters each ward through a throwaway host; the session's rows take the active host's view.
+## D3 — A ward's directory through its host, or the vault's locator
+`WardView.Dir` is new: the host names the ward's directory in its view, for reading (never writing — the interface's rule on `Root()` stands). The session's rows take the active host's view (under the hosts' lock). The boot index never enters a ward: the provider's optional `WardLocator` seam (`wards.Vault.WardDir`) names the directory — no `last_used` stamp, no transition, no lint — and each ward merges against the user's skills alone, so two wards may keep one name.
 
-## D4 — Entering a ward tells its skills
-`ward_use`'s packet gains `## Ward skills` when the ward keeps any (`.agents/skills`): the same rows, the same flag honoured — the model learns them at the moment they matter, since the prompt was composed before the ward was chosen.
+## D4 — Entering or creating a ward tells its skills
+`ward_use`'s and `ward_create`'s packets gain `## Ward skills` when the ward keeps any (`.agents/skills`): the same rows, the same flag honoured, less the ones a user skill shadows — the model learns them at the moment they matter, since the prompt was composed before the ward was chosen.
 
 ## D5 — `karta skill list`
 An engine-owned tool (`skill_list`) in every run's inventory when the composition root supplies the session's skills: the rows, or "No skills are indexed for this run." `karta skill search` is 35's.

@@ -151,7 +151,8 @@ zh's `go.mod` has no third-party `require`. A boundary that admits
 computes a vault path (`LocalOnlyWard(name)`, `LocalOnlyTemplate(arch)`,
 `OrchestratorModel(name)`), never names the product's tool types (a ward
 read is identity against the plane captured once per inventory), and
-`WardView` is `{Name}`. With no provider bound the slot is off — a goal
+`WardView` is `{Name, Dir}` — `Dir` for reading what the ward holds (its
+skills, 34), never for writing. With no provider bound the slot is off — a goal
 run completes, no ward tool is offered, the intent prompt omits its ward
 step, and an unhosted source history re-authorizes without a host. The
 reference implementation the engine's tests run against is

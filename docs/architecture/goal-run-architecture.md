@@ -98,13 +98,14 @@ The daemon composes the system prompt for the run:
 # --- dynamic sections below ---
 # Context       memory records + knowledge graph, fused recall
 # Task Analysis approach, ward pick, resources, step budget
-# Skills        full bodies of the recommended skills
+# skills        the session's skill rows (name, description, path — 34)
 # Active Ward   the constitution of the ward (slice 3)
 ```
 
-The `<skills>` section (the research kind's `skills` input, 27) is the
-only way a skill enters the run. There is no load_skill tool. The
-runtime provides the skills; the agent does not fetch them.
+The `<skills>` section (the research kind's `skills` input, 27) lists the
+session's skills — name, description, path, one row each (34, the FreeHand
+way); the model reads a skill's file with the shell when a task matches.
+No skill body is ever inlined; there is no load_skill tool.
 
 The `<context>` section uses both chitta domains. The recall seam
 fuses keyword, vector, and graph results. The simple run recalls
@@ -223,7 +224,7 @@ never changes user files, except the one-time template seeding.
  |  |   <method> <protocol> . . . . . . . . . . |  |
  |  | <context>    chitta: memory + graph       |  |
  |  | <task_analysis>  <ward_step>               |  |
- |  | <skills>     provisioned bodies           |  |
+ |  | <skills>     skill rows                   |  |
  |  | Active Ward . . . . . . . . . . (slice 3) |  |
  |  +-------------------------------------------+  |
  |                     |                           |

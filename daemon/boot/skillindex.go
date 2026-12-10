@@ -23,8 +23,9 @@ import (
 func SkillIndexPath(home string) string { return filepath.Join(home, "data", "indexes", "skills.json") }
 
 // writeSkillIndex scans the roots and writes the index; it reports the
-// shadowed names for the boot log. Without a provider only the user's
-// skills are indexed.
+// shadowed names for the boot log. Without a provider (or one without the
+// locator seam) only the user's skills are indexed; a ward's directory
+// comes from the locator — no ward is entered, nothing is stamped.
 func writeSkillIndex(ctx context.Context, home string, provider domain.WardProvider) ([]string, error) {
 	user, errs := registry.ScanSkillDir(filepath.Join(home, "skills"), "user")
 	for _, e := range errs {
@@ -33,14 +34,24 @@ func writeSkillIndex(ctx context.Context, home string, provider domain.WardProvi
 	entries := user
 	var shadowed []registry.SkillEntry
 	if provider != nil {
-		if infos, err := provider.Vault().Index(ctx); err == nil {
-			for _, info := range infos {
-				ward, werrs := scanWardSkills(ctx, provider, info.Name)
-				for _, e := range werrs {
-					log.Printf("zbotd: skills: %v", e)
+		if locator, ok := provider.(domain.WardLocator); ok {
+			if infos, err := provider.Vault().Index(ctx); err != nil {
+				log.Printf("zbotd: skills: ward index: %v (ward skills not indexed)", err)
+			} else {
+				for _, info := range infos {
+					dir, ok := locator.WardDir(info.Name)
+					if !ok {
+						continue
+					}
+					ward, werrs := registry.ScanSkillDir(filepath.Join(dir, ".agents", "skills"), "ward:"+info.Name)
+					for _, e := range werrs {
+						log.Printf("zbotd: skills: %v", e)
+					}
+					// against the user's alone: two wards may keep one name
+					merged, shadow := registry.WithUserPrecedence(user, ward)
+					entries = append(entries, merged[len(user):]...)
+					shadowed = append(shadowed, shadow...)
 				}
-				merged, shadow := registry.WithUserPrecedence(entries, ward)
-				entries, shadowed = merged, append(shadowed, shadow...)
 			}
 		}
 	}
@@ -54,30 +65,26 @@ func writeSkillIndex(ctx context.Context, home string, provider domain.WardProvi
 	return names, nil
 }
 
-// scanWardSkills reads a ward's .agents/skills through a throwaway host
-// (no transition hook: nothing is emitted), then leaves it.
-func scanWardSkills(ctx context.Context, provider domain.WardProvider, name string) ([]registry.SkillEntry, []error) {
-	h := provider.NewHost()
-	view, err := h.Reenter(ctx, name)
-	if err != nil {
-		return nil, []error{fmt.Errorf("skills: ward %s: %w", name, err)}
-	}
-	dir := view.Dir
-	h.Leave()
-	return registry.ScanSkillDir(filepath.Join(dir, ".agents", "skills"), "ward:"+name)
-}
-
 // skillRowsFor is the wrapper's SkillRows: the session's rows, read fresh —
 // the user's skills and the active ward's, the user's winning a collision.
-func skillRowsFor(home string, activeWardDir func(sessionID string) string) func(string) []registry.SkillEntry {
+func skillRowsFor(home string, activeWard func(sessionID string) *domain.WardView) func(string) []registry.SkillEntry {
 	userRoot := filepath.Join(home, "skills")
 	return func(sessionID string) []registry.SkillEntry {
-		user, _ := registry.ScanSkillDir(userRoot, "user")
-		if activeWardDir == nil || activeWardDir(sessionID) == "" {
+		user, errs := registry.ScanSkillDir(userRoot, "user")
+		for _, e := range errs {
+			log.Printf("zbotd: skills: %v", e)
+		}
+		if activeWard == nil {
 			return user
 		}
-		dir := activeWardDir(sessionID)
-		ward, _ := registry.ScanSkillDir(filepath.Join(dir, ".agents", "skills"), "ward:"+filepath.Base(dir))
+		view := activeWard(sessionID)
+		if view == nil || view.Name == "" || view.Dir == "" {
+			return user
+		}
+		ward, werrs := registry.ScanSkillDir(filepath.Join(view.Dir, ".agents", "skills"), "ward:"+view.Name)
+		for _, e := range werrs {
+			log.Printf("zbotd: skills: %v", e)
+		}
 		merged, _ := registry.WithUserPrecedence(user, ward)
 		return merged
 	}

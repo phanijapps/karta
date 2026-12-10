@@ -248,7 +248,7 @@ func (e *Engine) dispatch(ctx context.Context, rc runScope, inv []domain.Tool, h
 		}
 		return toolResult{inner: ToolName, output: mcpToolsText(inv, printable(cmd.Args[0], 60)), started: started}
 	}
-	if _, later := laterVerbs[firstWord(verb)]; later {
+	if _, later := laterVerbs[firstWord(verb)]; later && len(verbLines(inv, firstWord(verb))) == 0 {
 		return refusalResult(ToolName, CodeNotAvailable, fmt.Sprintf("`karta %s` is not available in this build; run `karta help`", verb))
 	}
 	if verbFamilies[cmd.Verb] {

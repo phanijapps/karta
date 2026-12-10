@@ -110,7 +110,7 @@ type Config struct {
 // middleware for ROOT goal runs: router → analysis (the intent-analyst
 // agent's decision: execution row, started + terminal events, token
 // accounting) → sanitize against the live index → compose the run
-// prompt (static persona + Context + Task Analysis + provisioned
+// prompt (static persona + Context + Task Analysis + skill rows
 // Skills) → run with the complexity step budget. Children (the engine's
 // own delegation), Resume, and chat are never analyzed. All analysis
 // failures are non-fatal: the run proceeds without analysis, with an

@@ -29,9 +29,10 @@ Each entry is `key: value`, in array order:
   (re-reads the kind per render: an edit applies to the next request),
   `Validate` (boot's once-over so a broken install never starts).
 - `sysprompt.go` — the dynamic bodies the kinds list as inputs:
-  `TaskAnalysis`, `Skills`, `Context`, `RecallBody`, `WardStep` — no
-  `##` headings, the tag is the heading. Skills enter a run ONLY here:
-  runtime provisioning, no load_skill tool (spec: system-prompt).
+  `TaskAnalysis`, `Context`, `RecallBody`, `WardStep` — no `##` headings,
+  the tag is the heading. Skills are rows from `registry.Rows` (34): the
+  kind's `skills: $skills` section lists them, the model reads a file when
+  a task matches — no body is ever inlined here.
 
 ## Who supplies which input
 
@@ -50,4 +51,4 @@ the eino engine — 31); `rubric`,
 
 `LoadKinds`, `LoadKind`, `ParseKind` (the config translator's check too),
 `Kind.Render`, `DynamicOnly`, `NewRenderer`, `Validate`, `TaskAnalysis`,
-`Skills`, `Context`, `RecallBody`, `WardStep`.
+`Context`, `RecallBody`, `WardStep`.

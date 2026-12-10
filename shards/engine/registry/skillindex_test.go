@@ -110,3 +110,27 @@ func TestSkillIsPersonOnly(t *testing.T) {
 		t.Fatal("the flag is read as the Agent Skills format defines it")
 	}
 }
+
+// TestScanSkillDirEdges (34, round 1): a symlinked skill directory is a
+// skill; a second directory with the same frontmatter name is reported
+// and the first kept; a multi-line description is one row.
+func TestScanSkillDirEdges(t *testing.T) {
+	dir := t.TempDir()
+	writeSkill(t, dir, "alpha", "name: alpha\ndescription: >\n  Does alpha\n  across lines.\n")
+	writeSkill(t, dir, "alpha-copy", "name: alpha\ndescription: A copy.\n")
+	if err := os.Symlink(filepath.Join(dir, "alpha"), filepath.Join(dir, "linked")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	entries, errs := ScanSkillDir(dir, "user")
+	// the copy and the link both carry the name "alpha": two reports, one kept
+	if len(errs) != 2 || !strings.Contains(errs[0].Error(), "duplicate skill name") || !strings.Contains(errs[1].Error(), "duplicate skill name") {
+		t.Fatalf("errs = %v", errs)
+	}
+	names := map[string]bool{}
+	for _, e := range entries {
+		names[e.Name] = true
+	}
+	if !names["alpha"] || len(entries) != 1 || entries[0].Row() != "- alpha: Does alpha across lines. ("+filepath.Join(dir, "alpha", "SKILL.md")+")" {
+		t.Fatalf("entries = %+v", entries)
+	}
+}

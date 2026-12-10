@@ -148,10 +148,12 @@ func helpForVerb(inv []domain.Tool, verb string) toolResult {
 		return toolResult{inner: ToolName, output: strings.Join(lines, "\n"), started: time.Now()}
 	}
 	// a family this build does not offer says so — unless the verb is one
-	// of its real verbs (ward and mcp are verbs now)
+	// of its real verbs (ward and mcp are verbs now), or the family has
+	// some (skill: list is 34's) and was asked for as a family
 	_, inTable := verbTable[verb]
 	_, dynamic := dynamicVerbs[verb]
-	if _, later := laterVerbs[firstWord(shown)]; later && !inTable && !dynamic {
+	family := verb == firstWord(shown) && len(verbLines(inv, verb)) > 0
+	if _, later := laterVerbs[firstWord(shown)]; later && !inTable && !dynamic && !family {
 		return refusalResult(ToolName, CodeNotAvailable, fmt.Sprintf("`karta %s` is not available in this build; run `karta help`", shown))
 	}
 	if verbFamilies[verb] {

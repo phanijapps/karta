@@ -32,8 +32,8 @@ func TestTaskAnalysisBody(t *testing.T) {
 	if strings.Contains(got, "## ") {
 		t.Fatalf("the body carries no markdown heading (the kind's tag is the heading):\n%s", got)
 	}
-	if p := TaskAnalysisProgressive(a); !strings.Contains(p, "karta_skill") || strings.Contains(p, "Skills provided in context") {
-		t.Fatalf("progressive = %s", p)
+	if p := TaskAnalysis(a); !strings.Contains(p, "Skills recommended: clean-code (the skills section lists them") || strings.Contains(p, "provided in context") {
+		t.Fatalf("analysis = %s", p)
 	}
 	a.ExecutionStrategy.Approach = "simple"
 	if !strings.Contains(TaskAnalysis(a), "Fast path: answer directly") {

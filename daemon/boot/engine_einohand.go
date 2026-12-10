@@ -31,7 +31,7 @@ func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *eng
 	hosts := newWardHosts(in.wardProvider, in.db, in.bus, in.paths.Home)
 	kit.ensureWard = hosts.ensure
 	kit.activeWardName = hosts.active
-	kit.activeWardDir = hosts.dir
+	kit.activeWardView = hosts.view
 	kit.runDir = hosts.runDir
 	kit.dropWard, kit.evictWard = hosts.drop, hosts.evict
 	// A budget the router cannot resolve must not become "no guard" (the

@@ -23,6 +23,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
 	"zbot/zh/domain"
 )
 
@@ -52,6 +53,19 @@ func Open(ctx context.Context, vaultRoot string) (*Vault, error) {
 
 // Root reports the vault root path.
 func (v *Vault) Root() string { return v.root }
+
+// WardDir names a ward's directory when the ward exists (a directory
+// under the root); the path is the vault's own to build.
+func (v *Vault) WardDir(name string) (string, bool) {
+	if name == "" || strings.ContainsAny(name, "/\\") || name == "." || name == ".." {
+		return "", false
+	}
+	dir := filepath.Join(v.root, name)
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		return "", false
+	}
+	return dir, true
+}
 
 // Index scans the vault and returns every ward ordered by name. Hidden
 // entries (dot-prefixed: .templates, .git, ...) are vault machinery, not

@@ -1,8 +1,8 @@
 # 34 — tasks
 
-- [ ] 34.1 **Tests first:** `registry.TestScanSkillDir`, `TestSkillRows`, `TestSkillIndexPrecedence`, `TestSkillIsPersonOnly`; `intent.TestWrapperSkillsAreRows`; `boot.TestSkillIndexWrittenAtBoot`, `TestSkillRowsFollowTheActiveWard`; `wardtools.TestWardUseListsTheWardSkills`; `einohand.TestKartaSkillList` — FAIL on `alpha-hand 764baa5` recorded.
-- [ ] 34.2 **The index:** `registry/skillindex.go`; `SkillSpec.DisableModelInvocation` + the frontmatter key.
-- [ ] 34.3 **The prompt:** the wrapper's `SkillRows`; the analysis-recommended bodies removed.
-- [ ] 34.4 **The composition root:** `boot/skillindex.go` (the index at boot, rows per run), the kit's `activeWardDir`, `WardView.Dir` through the hosts, the engine's `SkillsForSession` + `karta skill list`.
-- [ ] 34.5 **The ward packet:** `ward_use` lists the ward's skills.
-- [ ] 34.6 **Records:** the spec deltas (`system-prompt`, `skill-management`), the package documents, plants; the oracle; `zbot-reviewer`.
+- [x] 34.1 **2026-12-10:** nine tests over registry, intent, boot, wardtools, einohand — each exiting 1 on `alpha-hand 764baa5` (ACCEPTANCE). **Tests first:** `registry.TestScanSkillDir`, `TestSkillRows`, `TestSkillIndexPrecedence`, `TestSkillIsPersonOnly`; `intent.TestWrapperSkillsAreRows`; `boot.TestSkillIndexWrittenAtBoot`, `TestSkillRowsFollowTheActiveWard`; `wardtools.TestWardUseListsTheWardSkills`; `einohand.TestKartaSkillList` — FAIL on `alpha-hand 764baa5` recorded.
+- [x] 34.2 **2026-12-10:** `registry/skillindex.go`; `SkillSpec.DisableModelInvocation` + the `disable-model-invocation` and `compatibility` keys; symlinked directories followed, duplicate names reported, descriptions flattened. **The index:** `registry/skillindex.go`; `SkillSpec.DisableModelInvocation` + the frontmatter key.
+- [x] 34.3 **2026-12-10:** `Config.SkillRows`; `promptInputs` takes the session; the analysis-recommended bodies and `GoalRequest.Skills` removed. **The prompt:** the wrapper's `SkillRows`; the analysis-recommended bodies removed.
+- [x] 34.4 **2026-12-10:** `boot/skillindex.go` (the index at boot through the `WardLocator` seam — no ward entered; rows per run from the active ward's view), `WardView.Dir` through the hosts, the engine's `SkillsForSession` + `karta skill list`. **The composition root:** `boot/skillindex.go` (the index at boot, rows per run), the kit's `activeWardDir`, `WardView.Dir` through the hosts, the engine's `SkillsForSession` + `karta skill list`.
+- [x] 34.5 **2026-12-10:** `ward_use` and `ward_create` list the ward's skills, less the ones a user skill shadows. **The ward packet:** `ward_use` lists the ward's skills.
+- [x] 34.6 **2026-12-10:** the spec deltas (`system-prompt` ADDED, MODIFIED, REMOVED; `skill-management` ADDED), the constitution and six package documents, `docs/`; twelve plants. **Records:** the spec deltas (`system-prompt`, `skill-management`), the package documents, plants; the oracle; `zbot-reviewer`.

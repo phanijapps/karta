@@ -22,10 +22,10 @@ pass shards/engine ./registry TestScanSkillDir TestSkillRows TestSkillIndexPrece
 pass shards/engine ./intent TestWrapperSkillsAreRows && echo "AC2 MET"
 ```
 
-## AC3 — the composition root: the index at boot, rows per run
+## AC3 — the composition root: the index at boot, rows per run, the lookup under the lock
 
 ```bash
-pass daemon ./boot TestSkillIndexWrittenAtBoot TestSkillRowsFollowTheActiveWard && echo "AC3 MET"
+pass daemon ./boot TestSkillIndexWrittenAtBoot TestSkillRowsFollowTheActiveWard TestWardHostsViewUnderConcurrency && echo "AC3 MET"
 ```
 
 ## AC4 — the ward packet and the verb
@@ -62,4 +62,31 @@ grep -q 'VERIFY_EXIT=0' /tmp/ac34-verify.log && echo "AC5 MET"
 | 34.4 the verb is in every run inventory | `withSkillList` inverted | `karta skill list = ""` |
 | 34.5 entering a ward tells its skills | `wardSkills` dropped from the packet | `the ward packet does not list the ward's skills` |
 
+| 34.2 a symlinked skill directory is a skill; a duplicate name is reported once per copy; a multi-line description is one row (round 1) | — (the tests written with the fixes; `TestScanSkillDirEdges`) | — |
+| 34.4 the view lookup takes the lock (round 1, P0) | the lock removed | `DATA RACE` ×5 under `-race` (`TestWardHostsViewUnderConcurrency`) |
+| 34.4 the boot index enters nothing (round 1) | a `Reenter` path restored | `the boot index entered N ward(s) — it must only locate them` |
+| 34.4 a ward-vs-ward collision is never "shadowed by user" (round 1) | the per-ward merge against the accumulated set | `a ward-vs-ward collision must be listed twice, never shadowed` |
+
 Each restored byte-identical (`cmp`). Two first attempts at plants did not trip — `false || x` keeps `x`, and a guard whose body produced the same rows either way — the recorded ones change behaviour.
+
+## Review round 1 (`zbot-reviewer`, read-only over 4658938)
+
+1 P0, 3 P1, 10 P2 — all fixed:
+
+| Finding | Fix | Test |
+|---|---|---|
+| P0 `wardHosts.dir` read the hosts map unlocked (a concurrent map read is fatal for the daemon) | the lookup under `w.mu`, as every other access | `TestWardHostsViewUnderConcurrency` (`-race`, the plant: `DATA RACE` ×5) |
+| P1 the boot index merged each ward against the accumulated set — a ward-vs-ward collision read "shadowed by user" | each ward merges against the user's alone; two wards may keep one name | `TestSkillIndexWrittenAtBoot` (the twin case) |
+| P1 the boot sweep entered every ward: `last_used` stamped, `.zbot/config.yaml` written into every ward, a second lint | a side-effect-free locator: `domain.WardLocator` / `wards.Vault.WardDir` (the vault builds the path); no host is entered | `entered != 0` fails the test |
+| P1 `WardView` gained `Dir`; the constitution that said `{Name}` was not updated | the root, kernel and shard documents and both comments say `{Name, Dir}` — `Dir` for reading, never writing; rule 1 lists the skill index | — |
+| P2 `TaskAnalysisProgressive` orphaned; "Skills provided in context" | removed; the text names the `<skills>` rows | `sysprompt` green |
+| P2 `GoalRequest.Skills` a dead seam field | removed | — |
+| P2 `karta skill` / `karta help skill` said "not available" | a family with real verbs lists them | `TestKartaSkillList` |
+| P2 `ScanSkillDir` edges | symlinked directories followed, a duplicate name reported once per copy (the first kept), a description flattened to one row | `TestScanSkillDirEdges` |
+| P2 `compatibility` still refused; per-run scan errors discarded | a sink key; the per-run errors logged | `TestSkillIsPersonOnly`'s decode path |
+| P2 `skillRowsFor`: a double call, the ward's identity from a path | one call; the active ward's `WardView` (name and dir) | `TestSkillRowsFollowTheActiveWard` |
+| P2 vault index failure silently omitted every ward skill | logged ("ward skills not indexed") | — |
+| P2 `wardSkills` offered a shadowed ward skill; `ward_create` had none | the user's shadows removed; `ward_create` lists too | `TestWardUseListsTheWardSkills` |
+| P2 stale docs (the sentence the spec removed) | the shard, kernel, sysprompt, intent documents, the architecture doc, the deck; the delta MODIFIES "Dynamic sections are appended per surface" (31's text with the skills clause) | — |
+
+Recorded, not fixed: `skills.injection` (dead since 30) — 38 retires it with the rest.

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"gopkg.in/yaml.v3"
 )
 
 // SkillSpec is a skill directory (Agent Skills layout) loaded from
@@ -61,7 +63,8 @@ type skillFrontmatter struct {
 	AllowedTools any    `yaml:"allowed-tools"` // sink: packaging key, ignored
 	// DisableModelInvocation keeps the skill person-only (the Agent Skills
 	// format's flag; honored since 34).
-	DisableModelInvocation *bool `yaml:"disable-model-invocation"`
+	DisableModelInvocation *bool     `yaml:"disable-model-invocation"`
+	Compatibility          yaml.Node `yaml:"compatibility"` // the Agent Skills packaging key (any shape), ignored
 }
 
 // SkillIsPersonOnly reports whether a SKILL.md asks to stay out of the

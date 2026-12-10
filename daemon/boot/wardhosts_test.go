@@ -4,7 +4,9 @@ import (
 	"io"
 	"log"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"zbot/shard/engine/config"
@@ -177,4 +179,28 @@ func TestWardHostsDropAndEvict(t *testing.T) {
 	if n != 3 {
 		t.Fatalf("hosts = %d after dropping a session that never hosted, want 3", n)
 	}
+}
+
+// TestWardHostsViewUnderConcurrency (34, reviewer round 1 P0): the view
+// lookup reads the hosts map under the lock while other sessions create
+// their hosts — a race the detector reports as a fatal map read.
+func TestWardHostsViewUnderConcurrency(t *testing.T) {
+	hosts, _, _, _ := wardWorld(t)
+	var wg sync.WaitGroup
+	for i := 0; i < 16; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			sid := "s-" + t.Name() + "-" + strconv.Itoa(i%4)
+			for n := 0; n < 200; n++ {
+				if n%3 == 0 {
+					_ = hosts.host(sid)
+				} else {
+					_ = hosts.view(sid)
+					_ = hosts.active(sid)
+				}
+			}
+		}(i)
+	}
+	wg.Wait()
 }
