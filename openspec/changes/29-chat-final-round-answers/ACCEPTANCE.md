@@ -1,39 +1,48 @@
 # 29 — acceptance
 
 Each AC was run on a clean detached worktree of `main` (`e02e3c2`) with only
-the new test file copied in, before the fix existed; then on the branch.
-`pass` runs `go test -race -count=1` in the named module dir and greps the
-`^--- PASS:` line of each named test.
+the two new test files copied in (`chat_test.go`, `chat_stream_test.go`),
+before the fix existed; then on the branch.
+`pass <module dir> <package> <tests…>` runs `go test -race -count=1 -v` and
+greps the `^--- PASS: <name> (` line of each named test.
 
 ```bash
-pass() ( cd "$1" && go test -race -count=1 -run "^(${2// /|})$" . 2>&1 | grep -E "^--- PASS: (${2// /|}) " ; )
+pass() (
+  dir=$1; pkg=$2; shift 2
+  cd "$dir" || exit 1
+  output=$(GOWORK=off CGO_ENABLED=1 go test -race -count=1 -v -run "^($(printf '%s|' "$@" | sed 's/|$//'))$" "$pkg" 2>&1 || :)
+  if printf '%s\n' "$output" | grep -Eq '^--- FAIL:|^panic:|^FAIL([[:space:]]|$)'; then printf '%s\n' "$output"; exit 1; fi
+  for name in "$@"; do printf '%s\n' "$output" | grep -Eq "^--- PASS: ${name} \(" || exit 1; done
+)
 ```
 
 ## AC1 — a final-round tool call still answers
 
 ```bash
-pass daemon/chat TestSendFinalRoundToolCallStillAnswers TestSendStreamFinalRoundToolCallStillAnswers && echo "AC1 MET"
+pass daemon/chat . TestSendFinalRoundToolCallStillAnswers TestSendStreamFinalRoundToolCallStillAnswers TestSendFinalRoundCallWithStopReasonIsTold TestSendFinalRoundUsageRidesTheAnswer && echo "AC1 MET"
 ```
 
 ## AC2 — the spent answer closes the send
 
 ```bash
-pass daemon/chat TestSendFinalRoundSpentAnswer && echo "AC2 MET"
+pass daemon/chat . TestSendFinalRoundSpentAnswer TestSendFinalRoundTextAfterTheNoteIsTheAnswer TestSendFinalRoundProviderFailureKeepsRows && echo "AC2 MET"
 ```
 
 ## AC3 — a preamble is not the answer
 
 ```bash
-pass daemon/chat TestSendFinalRoundTextWithTheCallIsNotTheAnswer && echo "AC3 MET"
+pass daemon/chat . TestSendFinalRoundTextWithTheCallIsNotTheAnswer && echo "AC3 MET"
 ```
 
 ## Each one FAILED on `main` first
 
 | AC | On `main` | Exit |
 |---|---|---|
-| AC1 | as copied: `chat_test.go: undefined: roundsSpentAnswer` (build); with a stub constant: `send: chat: tool rounds exhausted` | 1 |
-| AC2 | as copied: the same build failure; with the stub: `send: chat: tool rounds exhausted` | 1 |
+| AC1 | as copied: `chat_test.go: undefined: roundsSpentAnswer` (build); with a stub constant: `send: chat: tool rounds exhausted` (sync), `stream send: chat: tool rounds exhausted` (stream), `a stray call with finish_reason stop became the answer`, `send: … exhausted` (usage) | 1 |
+| AC2 | as copied: the same build failure; with the stub: `send: chat: tool rounds exhausted` ×2, `want the typed failure, got chat: tool rounds exhausted` | 1 |
 | AC3 | as copied: the same build failure; with the stub: `send: chat: tool rounds exhausted` | 1 |
+
+Every test exits 1 on `main` — all eight.
 
 `chat: tool rounds exhausted` is the error the owner's Quick Chat showed.
 
@@ -41,10 +50,30 @@ pass daemon/chat TestSendFinalRoundTextWithTheCallIsNotTheAnswer && echo "AC3 ME
 
 | Guard | Plant | What failed |
 |---|---|---|
-| 29.2 the final round carries the note | the note removed from the request | `the final round's request does not end with the note` |
+| 29.2 the final round carries the note | the note removed from the request | `the retry carries 0 notes, want 1` |
+| 29.2 the retry shows the dropped call refused (round 1) | the pair removed from the retry | `the retry carries 0 dropped calls, want 1` |
+| 29.2 a stray call is a call whatever its finish reason (round 1) | decided by `finish_reason` again | `a stray call with finish_reason stop became the answer` |
+| 29.2 text riding the last call is the answer (round 1) | the text replaced by the spent answer | `the text riding the call must be the answer` |
 | 29.2 a final-round call is not executed | the call falls through to execution | `the final round's tool call leaked into the transcript` |
 | 29.2 the model is told once before the spent answer | spent at the first final-round call | `the send must end with the answer` |
 | 29.2 a preamble is not the answer | text riding the first final-round call becomes the answer | `a preamble became the answer` |
 | 29.2 the spent answer is written | an empty answer instead | `the send must end with the spent answer` |
 
 Each restored byte-identical (`cmp`); the package green after.
+
+## Review round 1 (`zbot-reviewer`, read-only over fd2b83c)
+
+No P0/P1; 6 P2, all fixed:
+
+| Finding | Fix | Test |
+|---|---|---|
+| P2-1 design D4 kept the guard, D1 said `==` | both rewritten: the dead guard is removed, the loop is terminal; `>=` on the final round and the retry | — |
+| P2-2 a final-round call under `finish_reason: stop` became the answer | on the final round a call is a call whatever its finish reason | `TestSendFinalRoundCallWithStopReasonIsTold` |
+| P2-3 the retry carried no new information | the retry's request alone shows the dropped assistant call answered by a `tool` message (`No tool can run now — answer in text.`) — a well-formed pair | `TestSendFinalRoundToolCallStillAnswers` (the pair asserted) |
+| P2-4 test gaps | usage rides the answer row; text after the note is the answer; a provider failure on the final round keeps its typed failure and rows; the call count and the single note pinned | `TestSendFinalRoundUsageRidesTheAnswer`, `…TextAfterTheNoteIsTheAnswer`, `…ProviderFailureKeepsRows`, `…ToolCallStillAnswers` |
+| P2-5 a trailing system message was an unverified provider assumption | the note rides the leading system message (the system prompt's last lines, or a leading system message when there is none) — the request shape every call already has | `…ToolCallStillAnswers` (position 0, role system, once) |
+| P2-6 ACCEPTANCE precision | two test files named; the stream fatal line | — |
+
+Not fixed (recorded): a store failure after an intent commits on a
+non-final round still leaves an unpaired call — pre-existing, outside the
+final round.

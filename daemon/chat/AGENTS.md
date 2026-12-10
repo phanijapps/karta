@@ -27,10 +27,12 @@ engine layer generalizes.
   transaction spans a provider call.
 - `Completer` is the seam over the providers chat client (tests inject
   scripted completions). Tool rounds capped at 6; the final round offers
-  no tools and carries a request-only note (29: a model that calls a
-  tool anyway is told once more, then the send ends with words — the
-  model's, or `roundsSpentAnswer` — never `fail`; the call is neither
-  executed nor stored, so replay's call/result pairs stay whole).
+  no tools and carries a request-only note on the leading system
+  message (29: a model that calls a tool anyway — whatever the finish
+  reason — is told once more, its dropped call shown refused in the
+  retry's request alone; the send ends with words — the model's, or
+  `roundsSpentAnswer` — never `fail`; the call is neither executed nor
+  stored, so replay's call/result pairs stay whole). `final_round.go`.
 - Failure semantics: the user row and every committed intermediate row
   persist; no final-answer row on failure; the typed provider failure is
   returned alongside the persisted user row and cursor.

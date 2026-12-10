@@ -48,35 +48,6 @@ const MaxToolRounds = 6
 // HistoryBound bounds the provider context window (rows).
 const HistoryBound = 200
 
-// finalRoundNote is told to the model on the final round (29) — in the
-// request only, never a transcript row: a model that has just made six
-// tool calls in a row keeps asking for a seventh even with no tool
-// offered (glm-5.3 did), and the send used to fail there.
-const finalRoundNote = "Tool rounds for this message are used up: no tool can run now. Answer the person from what you have, in text."
-
-// roundsSpentAnswer is the row the person gets when the model still
-// will not answer after the note: an honest close, not a failed send —
-// the rounds' rows are already theirs.
-const roundsSpentAnswer = "I used up this message's tool rounds without reaching an answer. Send another message and I will continue from what I found."
-
-// answerRow closes the exchange with the model's text (the usage of
-// every call behind it).
-func (s *Service) answerRow(sessionID, root, providerName, model string, res providers.ChatResponse, usage providers.ChatUsage, outcome *SendOutcome, fail func(error) SendOutcome) SendOutcome {
-	assistant, err := s.store.Append(store.Message{
-		ID: s.idGen(), SessionID: sessionID, ExecutionID: root, Role: "assistant",
-		Content: res.Message.Content, Reasoning: res.Message.Reasoning,
-		Provider: providerName, Model: model,
-		PromptTokens: nullInt(usage.PromptTokens), CompletionTokens: nullInt(usage.CompletionTokens),
-	})
-	if err != nil {
-		return fail(err)
-	}
-	s.emitEvent(assistant, root, "")
-	outcome.Rows = append(outcome.Rows, assistant)
-	outcome.EndCursor = assistant.Seq
-	return *outcome
-}
-
 // Delta is one streamed chat fragment (volatile — never persisted).
 type Delta struct {
 	Kind string // "reasoning" | "content"
@@ -282,10 +253,12 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 	}
 
 	// 3. Bounded tool rounds. The final round offers no tools and carries
-	// the note; a tool call there is neither executed nor stored (an
-	// intent without a result would break replay) — the model is asked
-	// once more, then the spent answer closes the exchange (29).
+	// the note; a tool call there — whatever its finish reason — is
+	// neither executed nor stored (an intent without a result would break
+	// replay). The retry's request alone shows the model its call refused;
+	// one more call after that ends with the text or the spent answer (29).
 	told := false
+	var dropped *providers.ChatMessage
 	for round := 0; ; round++ {
 		final := round >= MaxToolRounds
 		offered := toolDefs
@@ -294,7 +267,13 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 		}
 		request := messages
 		if final {
-			request = append(slices.Clone(messages), providers.ChatMessage{Role: "system", Content: finalRoundNote})
+			request = withNote(slices.Clone(messages))
+			if dropped != nil {
+				request = append(request, *dropped)
+				for _, call := range dropped.ToolCalls {
+					request = append(request, providers.ChatMessage{Role: "tool", Content: noToolNow, ToolCallID: call.ID, Name: call.Function.Name})
+				}
+			}
 		}
 		res, err := complete(ctx, request, offered)
 		if err != nil {
@@ -303,7 +282,8 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 		usage.PromptTokens += res.Usage.PromptTokens
 		usage.CompletionTokens += res.Usage.CompletionTokens
 
-		if len(res.Message.ToolCalls) == 0 || res.FinishReason != "tool_calls" {
+		stray := final && len(res.Message.ToolCalls) > 0
+		if !stray && (len(res.Message.ToolCalls) == 0 || res.FinishReason != "tool_calls") {
 			// Final answer row (provenance + request usage + reasoning).
 			return s.answerRow(sessionID, root, providerName, model, res, usage, &outcome, fail)
 		}
@@ -316,6 +296,8 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 				return s.answerRow(sessionID, root, providerName, model, res, usage, &outcome, fail)
 			}
 			told = true
+			m := res.Message
+			dropped = &m
 			continue
 		}
 

@@ -704,12 +704,40 @@ func TestSendFinalRoundToolCallStillAnswers(t *testing.T) {
 	if n := len(out.Rows); n != 1+2*MaxToolRounds+1 {
 		t.Fatalf("rows = %d, want user + %d rounds + the answer", n, MaxToolRounds)
 	}
-	// the last two calls offered no tools, and the last one carried the note
+	// exactly the cap's rounds plus the final round and one retry, the last
+	// two offering no tools
+	if len(fc.seenTools) != MaxToolRounds+2 {
+		t.Fatalf("calls = %d, want %d", len(fc.seenTools), MaxToolRounds+2)
+	}
 	if got := fc.seenTools[len(fc.seenTools)-2:]; got[0] != 0 || got[1] != 0 {
 		t.Fatalf("tools offered on the final round: %v", fc.seenTools)
 	}
-	if m := fc.lastMessages[len(fc.lastMessages)-1]; m.Role != "system" || !strings.Contains(m.Content, "Answer the person") {
-		t.Fatalf("the final round's request does not end with the note: %+v", m)
+	// the note leads the request (merged into the system prompt, or a
+	// leading system message), exactly once
+	notes := 0
+	for i, m := range fc.lastMessages {
+		if strings.Contains(m.Content, "Tool rounds for this message") {
+			notes++
+			if i != 0 || m.Role != "system" {
+				t.Fatalf("the note must be the leading system message, got position %d role %q", i, m.Role)
+			}
+		}
+	}
+	if notes != 1 {
+		t.Fatalf("the retry carries %d notes, want 1", notes)
+	}
+	// the retry shows the model its dropped call, answered: a well-formed pair
+	pairs := 0
+	for i, m := range fc.lastMessages {
+		if m.Role == "assistant" && len(m.ToolCalls) > 0 && m.ToolCalls[0].ID == "c7" {
+			if next := fc.lastMessages[i+1]; next.Role != "tool" || next.ToolCallID != "c7" || !strings.Contains(next.Content, "answer in text") {
+				t.Fatalf("the dropped call is not answered in the retry: %+v", next)
+			}
+			pairs++
+		}
+	}
+	if pairs != 1 {
+		t.Fatalf("the retry carries %d dropped calls, want 1", pairs)
 	}
 	rows, _ := st.Replay(DefaultSessionID, 0, 100)
 	if len(rows) != len(out.Rows) {
@@ -763,5 +791,92 @@ func TestSendFinalRoundTextWithTheCallIsNotTheAnswer(t *testing.T) {
 	}
 	if last := out.Rows[len(out.Rows)-1]; last.Content != "the answer" {
 		t.Fatalf("a preamble became the answer: %+v", last)
+	}
+}
+
+// TestSendFinalRoundCallWithStopReasonIsTold (29, reviewer round 1): a
+// final-round tool call that the provider marks finished ("stop") is
+// still a call — the model is told once more, not handed the preamble.
+func TestSendFinalRoundCallWithStopReasonIsTold(t *testing.T) {
+	stray := toolCallResp("c7", "echo", `{"text":"y"}`)
+	stray.FinishReason = "stop"
+	stray.Message.Content = "Checking one more thing."
+	fc := &fakeCompleter{responses: append(sixToolRounds(), stray, plainResp("the answer"))}
+	svc, _ := newService(t, fc)
+	out := svc.SendIn(context.Background(), DefaultSessionID, "dig", "ollama", "m1")
+	if out.Err != nil {
+		t.Fatalf("send: %v", out.Err)
+	}
+	if last := out.Rows[len(out.Rows)-1]; last.Content != "the answer" || last.ToolCalls != "" {
+		t.Fatalf("a stray call with finish_reason stop became the answer: %+v", last)
+	}
+	if len(fc.seenTools) != MaxToolRounds+2 {
+		t.Fatalf("calls = %d, want %d", len(fc.seenTools), MaxToolRounds+2)
+	}
+}
+
+// TestSendFinalRoundTextAfterTheNoteIsTheAnswer (29, reviewer round 1):
+// after the note, text that rides one more call is the answer.
+func TestSendFinalRoundTextAfterTheNoteIsTheAnswer(t *testing.T) {
+	last := toolCallResp("c8", "echo", `{"text":"z"}`)
+	last.Message.Content = "That is all I have: 3 entries."
+	fc := &fakeCompleter{responses: append(sixToolRounds(),
+		toolCallResp("c7", "echo", `{"text":"y"}`), last)}
+	svc, _ := newService(t, fc)
+	out := svc.SendIn(context.Background(), DefaultSessionID, "dig", "ollama", "m1")
+	if out.Err != nil {
+		t.Fatalf("send: %v", out.Err)
+	}
+	if n := len(out.Rows); n != 1+2*MaxToolRounds+1 {
+		t.Fatalf("rows = %d, want the rounds + the answer", n)
+	}
+	if got := out.Rows[len(out.Rows)-1]; got.Role != "assistant" || got.Content != "That is all I have: 3 entries." || got.ToolCalls != "" {
+		t.Fatalf("the text riding the call must be the answer: %+v", got)
+	}
+}
+
+// TestSendFinalRoundProviderFailureKeepsRows (29, reviewer round 1): a
+// provider failure on the final round is the unchanged typed failure —
+// the rounds' rows stay, no answer row.
+func TestSendFinalRoundProviderFailureKeepsRows(t *testing.T) {
+	fc := &fakeCompleter{responses: append(sixToolRounds(), toolCallResp("c7", "echo", `{"text":"y"}`))}
+	fc.errs = make([]error, len(fc.responses)+1)
+	fc.errs[len(fc.errs)-1] = errProvider // the retry
+	svc, st := newService(t, fc)
+	out := svc.SendIn(context.Background(), DefaultSessionID, "dig", "ollama", "m1")
+	if out.Err == nil || providers.ReasonOf(out.Err) != providers.ReasonUnreachable {
+		t.Fatalf("want the typed failure, got %v", out.Err)
+	}
+	rows, _ := st.Replay(DefaultSessionID, 0, 100)
+	if len(rows) != 1+2*MaxToolRounds {
+		t.Fatalf("rows = %d, want the user row and the committed rounds", len(rows))
+	}
+	if rows[len(rows)-1].Role == "assistant" && rows[len(rows)-1].ToolCalls == "" {
+		t.Fatalf("no answer row on failure: %+v", rows[len(rows)-1])
+	}
+}
+
+// TestSendFinalRoundUsageRidesTheAnswer (29, reviewer round 1): the
+// answer row carries the usage of every call behind it, the dropped one
+// included.
+func TestSendFinalRoundUsageRidesTheAnswer(t *testing.T) {
+	script := append(sixToolRounds(), toolCallResp("c7", "echo", `{"text":"y"}`), plainResp("done"))
+	for i := range script {
+		script[i].Usage = providers.ChatUsage{PromptTokens: int64(100 + i), CompletionTokens: int64(10 + i)}
+	}
+	fc := &fakeCompleter{responses: script}
+	svc, _ := newService(t, fc)
+	out := svc.SendIn(context.Background(), DefaultSessionID, "dig", "ollama", "m1")
+	if out.Err != nil {
+		t.Fatalf("send: %v", out.Err)
+	}
+	last := out.Rows[len(out.Rows)-1]
+	var wantP, wantC int64
+	for _, r := range script {
+		wantP += r.Usage.PromptTokens
+		wantC += r.Usage.CompletionTokens
+	}
+	if !last.PromptTokens.Valid || last.PromptTokens.Int64 != wantP || !last.CompletionTokens.Valid || last.CompletionTokens.Int64 != wantC {
+		t.Fatalf("usage = %v/%v, want %d/%d", last.PromptTokens, last.CompletionTokens, wantP, wantC)
 	}
 }
