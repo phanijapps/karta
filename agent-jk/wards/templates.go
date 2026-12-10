@@ -30,7 +30,9 @@ var templateV1FS embed.FS
 
 // templatesDir is the vault's machinery directory holding the archetype
 // templates. Dot-prefixed so Index skips it; wards.Bootstrap is its only
-// writer, and only for files that do not exist yet.
+// writer — for files that do not exist yet, except that it carries the
+// research template's seed-identical files in place
+// (upgradeResearchTemplate).
 const templatesDir = ".templates"
 
 // gitignoreStarter lands at the vault root on first bootstrap: a hint
@@ -50,7 +52,9 @@ func Archetypes() []string { return []string{"generic", "research"} }
 // files are created with O_EXCL — anything that already exists (a user
 // edit, a concurrent writer, even a dangling symlink) is left untouched
 // — so hand edits and customizations survive re-bootstrap forever
-// (spec scenario).
+// (spec scenario). The one exception is the research template's carry
+// (28): its seed-identical AGENTS.md and ward-conf.yaml are rewritten in
+// place when the tree is still exactly the earlier seed.
 func Bootstrap(ctx context.Context, vaultRoot string) error {
 	tmplDir := filepath.Join(vaultRoot, templatesDir)
 	if err := os.MkdirAll(tmplDir, 0o755); err != nil {
@@ -228,6 +232,9 @@ func upgradeResearchTemplate(ctx context.Context, tmplDir string) (current bool,
 		// unmodified and changed upstream (AGENTS.md, ward-conf.yaml): the
 		// new text lands once, crash-atomically, in the file's own mode
 		info, err := os.Stat(dest)
+		if os.IsNotExist(err) {
+			continue // deleted by the owner: the seeding walk fills it back
+		}
 		if err != nil {
 			return stuck(err)
 		}

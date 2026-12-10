@@ -174,3 +174,14 @@ Round 3 confirmed. 6 P2 + 2 nits, all fixed or recorded:
 | P2-6 the in-flight `removeCarryTemps` edit was untested and unrecorded | the emptied-directory test plants a `.carry-7.tmp` and asserts it gone; this row | `an_empty_directory_is_seeded` |
 | Nit-1 the read-only case's "tree stays v1" is mostly true (map order may drop `apps/.gitkeep` first) | noted; the next writable boot finishes | — |
 | Nit-2 (pre-existing) AGENTS.md said `Bootstrap(root)` and "stdlib only" | `Bootstrap(ctx, root)`; the import list corrected | — |
+
+## Review round 5 (`zbot-reviewer`, read-only over 6c7b351 — closing)
+
+Round 4 confirmed; no P0/P1. 4 P2, all fixed:
+
+| Finding | Fix | Test |
+|---|---|---|
+| P2-1 the package document's import line missed `gopkg.in/yaml.v3` | corrected | — |
+| P2-2 the proposal's "Not in this change" listed "the UI" | "the UI beyond the Settings card's two sentences" | — |
+| P2-3 `templates.go` comments said Bootstrap never rewrites | the carry named as the one exception | — |
+| P2-4 a v1 template whose changed file the owner deleted was left missing (pre-28 re-seeded it) | a missing file is skipped; the seeding walk fills it back | `TestResearchTemplateUpgrade/a_deleted_changed_file_is_seeded` (written first: `still has canonical.md`) |

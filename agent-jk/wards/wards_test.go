@@ -868,6 +868,20 @@ func TestResearchTemplateUpgrade(t *testing.T) {
 			t.Fatal("the leftover temp file stayed")
 		}
 	})
+	t.Run("a deleted changed file is seeded", func(t *testing.T) {
+		// the owner deleted v1's AGENTS.md: the rest carries, the walk fills
+		// the file back (as the write-once seed always did)
+		v := seedVault(t)
+		tmpl := filepath.Join(v.Root(), templatesDir, "research")
+		plantV1(t, tmpl)
+		if err := os.Remove(filepath.Join(tmpl, "AGENTS.md")); err != nil {
+			t.Fatal(err)
+		}
+		if err := Bootstrap(ctx, v.Root()); err != nil {
+			t.Fatal(err)
+		}
+		assertCarried(t, tmpl)
+	})
 	t.Run("carried twice writes nothing", func(t *testing.T) {
 		// a carried tree is current: the next boot rewrites none of its files
 		v := seedVault(t)

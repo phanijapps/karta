@@ -47,7 +47,7 @@ and the work is done by script, which is where the tokens go down.
 
 **Not in this change.** The analyst under eino; the generic archetype;
 the research continuation path (it already tolerates "original purpose
-unavailable"); the UI.
+unavailable"); the UI beyond the Settings card's two sentences.
 
 ## Capabilities
 

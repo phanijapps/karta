@@ -70,7 +70,7 @@ starter (copied under the ward's name on creation).
 
 ## Boundaries
 
-- Imports stdlib and `zbot/zh/domain` only (no `agent-jk/` deps today) —
+- Imports stdlib, `zbot/zh/domain` and `gopkg.in/yaml.v3` only (no `agent-jk/` deps today) —
   sits in the `compaction/hooks/memory/tools/wards` tier of the dependency graph;
   NEVER imports `engine/*`, `server`, or client code.
 - The vault is USER DATA: after bootstrap this package reads it except
