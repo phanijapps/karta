@@ -114,17 +114,34 @@ func (e SkillEntry) Row() string {
 }
 
 // Rows is the <skills> body in the FreeHand shape: one line per skill the
-// model may read; nothing for none.
+// model may read — the ward's first, then the user's, at most RowsMax,
+// with a last line naming the way to the rest (35); nothing for none.
 func Rows(entries []SkillEntry) string {
-	var b strings.Builder
+	var offered []SkillEntry
 	for _, e := range entries {
-		if e.Disabled || e.ShadowedBy != "" {
-			continue
+		if !e.Disabled && e.ShadowedBy == "" {
+			offered = append(offered, e)
 		}
-		if b.Len() == 0 {
-			b.WriteString("Instructions the person keeps for particular kinds of task, one file each. Read a file when your task matches its description.\n")
-		}
+	}
+	if len(offered) == 0 {
+		return ""
+	}
+	// the ward's lead (affinity), the user's follow in their own order
+	sort.SliceStable(offered, func(i, j int) bool {
+		return strings.HasPrefix(offered[i].Source, "ward:") && !strings.HasPrefix(offered[j].Source, "ward:")
+	})
+	more := 0
+	if len(offered) > RowsMax {
+		more = len(offered) - RowsMax
+		offered = offered[:RowsMax]
+	}
+	var b strings.Builder
+	b.WriteString("Instructions the person keeps for particular kinds of task, one file each. Read a file when your task matches its description.\n")
+	for _, e := range offered {
 		b.WriteString(e.Row() + "\n")
+	}
+	if more > 0 {
+		fmt.Fprintf(&b, "… and %d more: `karta skill search \"…\"` lists them.\n", more)
 	}
 	return b.String()
 }

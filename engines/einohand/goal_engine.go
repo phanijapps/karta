@@ -313,5 +313,6 @@ func withSkillList(tools []domain.Tool, rows func(string) []registry.SkillEntry,
 	if rows == nil {
 		return tools
 	}
-	return append(tools, &skillListTool{rows: func() []registry.SkillEntry { return rows(sessionID) }})
+	entries := func() []registry.SkillEntry { return rows(sessionID) }
+	return append(tools, &skillListTool{rows: entries}, &skillSearchTool{rows: entries})
 }

@@ -1,12 +1,15 @@
-# 35 — skill search over the index
+# 35 — skill search
 
 ## Why
-With more than a handful of skills the rows cannot all fit the first prompt; the model needs to find one by meaning.
+34 lists the session's skills in the first prompt — at most sixteen rows, the ward's first — and leaves the rest to a search. With more skills than that (or a skill whose name and description never say what it is for), the model needs a way to find one by meaning.
 
 ## What
-- `semantic_meaning` and `usecases` are written into the index in the background by the cheapest configured model, once per skill version (cached by content hash); offline they stay empty and search falls back to name + description.
-- `karta skill search "query"` ranks skills (BM25 over the four fields now; a vector lane when an embedding producer is on) and prints the rows; `karta help skill` carries the schema.
-- Index rebuilt at boot and on change (fsnotify), never mid-request.
+- `karta skill search "query"`: BM25 over a skill's four text fields — the name (×3), the description (×2), `semantic_meaning` and `usecases` (×1 each; 35b fills the last two) — over the session's rows (the user's and the active ward's); the top eight as rows, or "No skill matches …". A person-only or shadowed skill never matches. `karta help skill` lists both verbs; `karta help skill search` carries the schema.
+- The first prompt's rows are capped at sixteen — the ward's skills lead, the user's follow — with a last line naming `karta skill search` for the rest.
+- The index carries the semantic fields across a rescan while source, location and content hash are unchanged (a skill edited since starts empty), so 35b's work is not lost at boot.
+
+## Split out (35b — skill semantic fields)
+The background writer that fills `semantic_meaning` and `usecases` with the cheapest configured model, once per skill version. A vector lane (when an embedding producer is on) is later.
 
 ## Depends on
 34-skills-the-freehand-way.

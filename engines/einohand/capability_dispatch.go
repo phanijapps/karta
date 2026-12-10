@@ -74,6 +74,7 @@ var verbTable = map[string]verbSpec{
 	"ward read":               {"read", positional("path", "PATH"), "PATH", ""},
 	"ward write":              {"write", positional("path", "PATH"), "PATH", "path"},
 	"skill list":              {SkillListName, noArgs, "", ""},
+	"skill search":            {SkillSearchName, positional("query", "QUERY"), "QUERY", ""},
 }
 
 // ShellInner is the inner capability a plain command runs as (20): the

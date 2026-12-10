@@ -2,8 +2,10 @@ package boot
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
+	"os"
 	"path/filepath"
 
 	"zbot/shard/engine/registry"
@@ -55,6 +57,10 @@ func writeSkillIndex(ctx context.Context, home string, provider domain.WardProvi
 			}
 		}
 	}
+	// the semantic fields (36's writer) survive a rescan while a skill is unchanged
+	if prev, err := readSkillIndex(SkillIndexPath(home)); err == nil {
+		entries = registry.CarrySemantic(prev, entries)
+	}
 	if err := registry.WriteSkillIndex(SkillIndexPath(home), append(entries, shadowed...)); err != nil {
 		return nil, fmt.Errorf("skill index: %w", err)
 	}
@@ -88,4 +94,18 @@ func skillRowsFor(home string, kit *engineKit) func(string) []registry.SkillEntr
 		merged, _ := registry.WithUserPrecedence(user, ward)
 		return merged
 	}
+}
+
+// readSkillIndex reads the index file; a missing or broken file is no
+// previous index.
+func readSkillIndex(path string) ([]registry.SkillEntry, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var entries []registry.SkillEntry
+	if err := json.Unmarshal(raw, &entries); err != nil {
+		return nil, fmt.Errorf("skill index: %w", err)
+	}
+	return entries, nil
 }

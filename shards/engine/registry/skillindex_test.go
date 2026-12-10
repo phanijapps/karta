@@ -181,3 +181,118 @@ func TestLoaderFollowsASymlinkedSkillDir(t *testing.T) {
 		t.Fatalf("skills = %+v", snap.Skills)
 	}
 }
+
+func entry(name, desc string, rest ...string) SkillEntry {
+	e := SkillEntry{Name: name, Description: desc, Location: "/s/" + name + "/SKILL.md", Source: "user"}
+	if len(rest) > 0 {
+		e.SemanticMeaning = rest[0]
+	}
+	if len(rest) > 1 {
+		e.UseCases = rest[1:]
+	}
+	return e
+}
+
+// TestSkillSearch (35): BM25 over the four fields — the name weighs most,
+// the semantic fields least but enough to find a skill its name and
+// description never mention; a person-only or shadowed skill never
+// matches; no match is an empty result.
+func TestSkillSearchRanking(t *testing.T) {
+	entries := []SkillEntry{
+		entry("pdf", "Read, create, or review PDF files.", "document extraction"),
+		entry("book-reader", "Chunk and analyse long documents.", "reading books, studying"),
+		entry("clean-code", "Pragmatic coding standards.", "code quality"),
+		entry("hidden", "PDF secrets.", "", "pdf"),
+	}
+	entries[3].Disabled = true
+	got := Search(entries, "pdf")
+	if len(got) != 1 || got[0].Name != "pdf" {
+		t.Fatalf("pdf = %+v", got)
+	}
+	// the semantic field answers a query the name and description never mention
+	got = Search(entries, "code quality")
+	if len(got) != 1 || got[0].Name != "clean-code" {
+		t.Fatalf("code quality = %+v", got)
+	}
+	got = Search(entries, "studying books")
+	if len(got) != 1 || got[0].Name != "book-reader" {
+		t.Fatalf("studying books = %+v", got)
+	}
+	if got = Search(entries, "quantum chess"); len(got) != 0 {
+		t.Fatalf("no match = %+v", got)
+	}
+	if got = Search(entries, "   "); len(got) != 0 {
+		t.Fatalf("an empty query = %+v", got)
+	}
+	// a person-only skill never matches, by usecase either
+	if got = Search(entries, "secrets"); len(got) != 0 {
+		t.Fatalf("a person-only skill never matches: %+v", got)
+	}
+	// the name weighs most: a name match outranks a description match
+	// listed before it
+	competing := []SkillEntry{entry("y", "a review of things"), entry("review", "nothing")}
+	if got = Search(competing, "review"); len(got) != 2 || got[0].Name != "review" {
+		t.Fatalf("a name match must outrank a description match: %+v", got)
+	}
+}
+
+// TestCarrySemantic (35): the semantic fields survive a rescan while the
+// skill's content hash is unchanged; a changed skill starts empty; a new
+// skill has none.
+func TestCarrySemantic(t *testing.T) {
+	prev := []SkillEntry{
+		{Name: "a", Source: "user", Location: "/s/a/SKILL.md", ContentHash: "h1", SemanticMeaning: "does a", UseCases: []string{"for x"}},
+		{Name: "b", Source: "user", Location: "/s/b/SKILL.md", ContentHash: "h2", SemanticMeaning: "does b"},
+	}
+	next := []SkillEntry{
+		{Name: "a", Source: "user", Location: "/s/a/SKILL.md", ContentHash: "h1"},
+		{Name: "b", Source: "user", Location: "/s/b/SKILL.md", ContentHash: "h3"}, // edited
+		{Name: "c", Source: "user", Location: "/s/c/SKILL.md", ContentHash: "h4"},
+	}
+	got := CarrySemantic(prev, next)
+	if got[0].SemanticMeaning != "does a" || len(got[0].UseCases) != 1 {
+		t.Fatalf("an unchanged skill lost its fields: %+v", got[0])
+	}
+	if got[1].SemanticMeaning != "" {
+		t.Fatalf("an edited skill kept stale fields: %+v", got[1])
+	}
+	if got[2].SemanticMeaning != "" || got[2].ContentHash != "h4" {
+		t.Fatalf("a new skill = %+v", got[2])
+	}
+	if next[0].SemanticMeaning != "" {
+		t.Fatal("the input slice was mutated")
+	}
+}
+
+// TestRowsTrim (35): with more skills than the prompt lists, the ward's
+// come first, the user's fill the rest, and a last line names the way to
+// the rest; at or under the cap nothing changes.
+func TestRowsTrim(t *testing.T) {
+	var entries []SkillEntry
+	for i := 0; i < RowsMax; i++ {
+		entries = append(entries, entry("u"+strings.Repeat("x", i+1), "user skill"))
+	}
+	full := Rows(entries)
+	if strings.Count(full, "\n- ") != RowsMax || strings.Contains(full, "more") {
+		t.Fatalf("at the cap nothing is trimmed:\n%s", full)
+	}
+	entries = append(entries, entry("ward-skill", "the ward's"), entry("last", "over the cap"))
+	for i := range entries {
+		if entries[i].Name == "ward-skill" {
+			entries[i].Source = "ward:thesis"
+		}
+	}
+	tr := Rows(entries)
+	if strings.Count(tr, "\n- ") != RowsMax {
+		t.Fatalf("rows over the cap:\n%s", tr)
+	}
+	if w, u := strings.Index(tr, "- ward-skill:"), strings.Index(tr, "- ux:"); w < 0 || u < 0 || w > u {
+		t.Fatalf("the ward's skills do not lead (or the user's are out of order):\n%s", tr)
+	}
+	if strings.Contains(tr, "- last:") {
+		t.Fatalf("an over-cap skill was listed:\n%s", tr)
+	}
+	if !strings.HasSuffix(tr, "… and 2 more: `karta skill search \"…\"` lists them.\n") {
+		t.Fatalf("the footer does not name the way to the rest:\n%s", tr)
+	}
+}

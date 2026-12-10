@@ -232,3 +232,5 @@ and then noticed at boot.
 ## The skill index (34)
 
 `skillindex.go`: `writeSkillIndex` writes `~/.zbot/data/indexes/skills.json` once at boot — the user's skills and every ward's (`.agents/skills`, entered by nobody: the provider's `WardLocator` seam names the directory, never the vault root in boot's hands), a user skill shadowing a ward skill of the same name (marked, named once in the log). `skillRowsFor` is the wrapper's `SkillRows` and the engine's `SkillsForSession` (`karta skill list`): the user's plus the session's active ward's, read fresh per run through the kit's `activeWardView` (read per run: the engine fills it after the closure is built).
+
+**The semantic fields survive a rescan (35).** `writeSkillIndex` reads the previous index first and `registry.CarrySemantic` copies `semantic_meaning`/`usecases` where source, location and content hash match; 35b's writer fills the empty ones.

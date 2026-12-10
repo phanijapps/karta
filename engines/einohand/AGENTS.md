@@ -173,3 +173,7 @@ is the same model with no tool bound.
 ## `karta skill list` (34)
 
 `skilllist.go`: an engine-owned tool (`skill_list`) in every run's inventory when the composition root supplies `Deps.SkillsForSession` — the session's skill rows (name, description, path), or "No skills are indexed for this run." The model reads a skill with the shell; `karta skill search` is 35's.
+
+## `karta skill search` (35)
+
+`skillsearch.go`: `skill_search`, beside `skill_list` in every run's inventory when the root supplies the session's skills — `registry.Search` over the session's rows, the top eight as plain rows, or "No skill matches …". `karta help skill` lists both verbs.

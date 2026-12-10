@@ -108,6 +108,32 @@ func TestSkillIndexWrittenAtBoot(t *testing.T) {
 	if sh := byName["alpha/ward:thesis"]; sh.ShadowedBy != "user" {
 		t.Fatalf("the ward's alpha is not marked shadowed: %+v", sh)
 	}
+	// the semantic fields carry over an unchanged skill (35), not an edited one
+	prev, _ := readSkillIndex(SkillIndexPath(home))
+	for i := range prev {
+		if prev[i].Name == "alpha" && prev[i].Source == "user" {
+			prev[i].SemanticMeaning, prev[i].UseCases = "does alpha", []string{"for a"}
+		}
+		if prev[i].Name == "beta" {
+			prev[i].SemanticMeaning = "stale"
+			prev[i].ContentHash = "old-hash"
+		}
+	}
+	if err := registry.WriteSkillIndex(SkillIndexPath(home), prev); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := writeSkillIndex(context.Background(), home, vault); err != nil {
+		t.Fatal(err)
+	}
+	after, _ := readSkillIndex(SkillIndexPath(home))
+	for _, e := range after {
+		if e.Name == "alpha" && e.Source == "user" && (e.SemanticMeaning != "does alpha" || len(e.UseCases) != 1) {
+			t.Fatalf("an unchanged skill lost its semantic fields: %+v", e)
+		}
+		if e.Name == "beta" && e.SemanticMeaning != "" {
+			t.Fatalf("an edited skill kept stale fields: %+v", e)
+		}
+	}
 	// the log's names
 	shadowed, err := writeSkillIndex(context.Background(), home, vault)
 	if err != nil || len(shadowed) != 1 || !strings.HasPrefix(shadowed[0], "alpha (ward:") {

@@ -90,3 +90,7 @@ imports config.
 ## The skill index (34)
 
 `skillindex.go`: `SkillEntry` (name, description, location, source, content hash, the person-only flag, shadowing, and the two semantic fields 35 fills), `ScanSkillDir` (a directory of skill directories — a missing SKILL.md is not a skill, a malformed one is reported), `WithUserPrecedence` (a user skill shadows a ward skill of the same name), `Rows` (the FreeHand `<skills>` body: one row per skill the model may read), `WriteSkillIndex` (crash-atomic, 0600). The loader records `DisableModelInvocation` from the Agent Skills `disable-model-invocation` flag.
+
+## Skill search (35)
+
+`skillsearch.go`: `Search(entries, query)` — BM25 over name (×3), description (×2), `semantic_meaning` and `usecases` (×1; 35b's writer fills them), stdlib only, person-only and shadowed skills never offered; `PlainRows` (a list), `CarrySemantic` (the semantic fields survive a rescan while source, location and content hash match). `Rows` (the prompt) caps at `RowsMax` (16), the ward's first, with a footer naming `karta skill search`.
