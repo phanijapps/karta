@@ -48,15 +48,35 @@ grep -q 'VERIFY_EXIT=0' /tmp/ac30-verify.log && grep -q 'hygiene gates: OK' /tmp
 
 ## Each one FAILED on `alpha-hand` first (`556a6a3`, clean detached worktree)
 
-| AC | Before | Exit |
+| AC | Before (`556a6a3`) | Exit |
 |---|---|---|
-| AC1 | (the test written first; on the unchanged code) `engine_loop must be one of "adk", "legacy"` | 1 |
-| AC2 | | |
-| AC3 | | |
-| AC4 | | |
-| AC5 | | |
+| AC1 | the test written first, run on the unchanged config package: `no value of a retired key is validated: config: … engine_loop must be one of "adk", "legacy" (got "bogus")` | 1 |
+| AC2 | closure = `zbot/engine/eino zbot/engine/eino/piece` (no einohand); `engines/` held two modules | 1 |
+| AC3 | five `//go:build einohand` files under `daemon/boot`; no `TestBootMountsEinohand` | 1 |
+| AC4 | ten `product-hand` mentions in `daemon/apiconformance`; four tasks naming "hand" | 1 |
+| AC5 | (the oracle — measured after) | — |
+
+`TestTargetNames` was written after its code (the package's suite is opt-in; `TestMain` now runs the plain unit tests when it is not opted in) — recorded, not claimed as first.
 
 ## Plants
 
 | Guard | Plant | What failed |
 |---|---|---|
+| 30.4 a retired key is not validated | the `engine_loop` check restored | `TestEngineKeysAreRetired` FAIL |
+| 30.2 the wiring is untagged | `//go:build einohand` put back on `engine_einohand.go` | `go build ./boot/`: `wardhosts.go:133:10: undefined: staticProvider` |
+| 30.2 the analyst is off | `analystFor` returns on | `TestBootMountsEinohand` FAIL |
+| 30.4 the old target name maps to the product | `Target()` returns the old name | `Target() with "product-hand" = "product-hand", want "product"` |
+| 30.4 hygiene's positive control | the root pattern names a package that does not exist | `task hygiene` exit 1 |
+| 30.4 the engine list is enforced | `ENFORCED_ENGINES` lists the deleted engine | `task gates` exit 1 |
+| 30.4 gate 6.4's closure check | the check run on the old tree's closure (`eino` only) | both lines fail: `carries no einohand`, `reaches eino` |
+
+Each restored byte-identical (`cmp`).
+
+## Inventory left for later changes (measured, not enforced)
+
+`deadcode` with production roots only (no `-test`) lists 330 names —
+most of it ordinary unused API surface, among it what is alive
+through tests alone — the eino-era machinery whose retirement needs a
+contract change: the synthesis service and its routes, the wrapper's
+analysis path, session state. 38 takes the analyst; the rest is its own
+change when the owner wants it.

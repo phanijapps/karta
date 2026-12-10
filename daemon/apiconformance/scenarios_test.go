@@ -3,6 +3,7 @@ package apiconformance
 import (
 	"context"
 	"encoding/json"
+	"flag"
 	"os"
 	"path/filepath"
 	"testing"
@@ -14,8 +15,12 @@ import (
 // budget gate's `go test ./...` never pays for it.
 func TestMain(m *testing.M) {
 	if !optIn() {
-		println("apiconformance: set ZBOT_CONFORMANCE=1 to run the client conformance suite (task test:conformance)")
-		os.Exit(0)
+		println("apiconformance: set ZBOT_CONFORMANCE=1 to run the client conformance suite (task test:conformance); running its plain unit tests only")
+		// 30: the suite is opt-in; the package's plain unit tests are not
+		if f := flag.Lookup("test.run"); f != nil {
+			_ = f.Value.Set("^TestTargetNames$")
+		}
+		os.Exit(m.Run())
 	}
 	code := m.Run()
 	Cleanup() // the built daemon binary's temp dir
