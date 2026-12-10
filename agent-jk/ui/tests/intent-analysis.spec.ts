@@ -119,7 +119,7 @@ test('a disabled kill-switch and an unreachable daemon show state, never fabrica
   const card = dialog.locator('.capability-card', { hasText: 'Intent Analysis' });
   await expect(card.getByText('Disabled')).toBeVisible();
   await card.getByRole('button', { name: /Intent Analysis/ }).click();
-  await expect(card.getByRole('status').filter({ hasText: 'Limits' })).toContainText('disabled (config.yaml');
+  await expect(card.getByRole('status').filter({ hasText: 'Limits' })).toContainText('off for this build or by config.yaml');
   await expect(card.getByRole('button', { name: 'Test analysis' })).toBeDisabled();
   await page.keyboard.press('Escape');
 

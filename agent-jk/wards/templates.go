@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -55,7 +56,7 @@ func Bootstrap(ctx context.Context, vaultRoot string) error {
 	if err := os.MkdirAll(tmplDir, 0o755); err != nil {
 		return fmt.Errorf("wards: bootstrap vault %s: %w", vaultRoot, err)
 	}
-	researchCurrent, err := upgradeResearchTemplate(tmplDir)
+	researchCurrent, err := upgradeResearchTemplate(ctx, tmplDir)
 	if err != nil {
 		return err
 	}
@@ -92,9 +93,10 @@ func Bootstrap(ctx context.Context, vaultRoot string) error {
 // longer has are removed, the changed ones rewritten crash-atomically,
 // the new ones seed right after. Anything the owner touched or extended
 // is left alone, as is every ward. It reports whether the tree is the
-// current one (absent, carried or fresh) — the seeding walk adds to it
-// only then.
-func upgradeResearchTemplate(tmplDir string) (current bool, err error) {
+// current one (absent, empty, carried or fresh) — the seeding walk adds
+// to it only then. A carry that cannot write leaves the tree as it is,
+// with a notice: boot never fails on it.
+func upgradeResearchTemplate(ctx context.Context, tmplDir string) (current bool, err error) {
 	const root = "templates_v1/research/"
 	dir := filepath.Join(tmplDir, "research")
 	v1 := map[string][]byte{}
@@ -136,10 +138,14 @@ func upgradeResearchTemplate(tmplDir string) (current bool, err error) {
 			unmodified = false // unreadable: not ours to judge
 			return filepath.SkipAll
 		}
-		if d.IsDir() {
-			if path == dir {
-				return nil
+		if path == dir {
+			if !d.IsDir() {
+				unmodified = false // a file where the directory belongs: not ours
+				return filepath.SkipAll
 			}
+			return nil
+		}
+		if d.IsDir() {
 			relDir := filepath.ToSlash(path[len(dir)+1:])
 			holds := func(set map[string][]byte) bool { // a directory with a file of the tree below it
 				for k := range set {
@@ -182,19 +188,28 @@ func upgradeResearchTemplate(tmplDir string) (current bool, err error) {
 	if err != nil {
 		return false, fmt.Errorf("wards: read .templates/research: %w", err)
 	}
-	if !present {
-		return true, nil // nothing seeded yet: the walk seeds the current tree
+	if !present || (unmodified && len(onDisk) == 0) {
+		return true, nil // nothing seeded yet (or an emptied directory): the walk seeds the current tree
 	}
-	if !unmodified || len(onDisk) == 0 {
+	if !unmodified {
 		return false, nil // the owner's: not carried, and not seeded into
 	}
+	// a write that fails below leaves the tree v1 — never a failed boot
+	// (before 28 this template seeded write-once and never blocked one)
+	stuck := func(err error) (bool, error) {
+		log.Printf("zbotd: wards: .templates/research was not carried forward (left as it is): %v", err)
+		return false, nil
+	}
 	for rel, old := range v1 {
+		if err := ctx.Err(); err != nil {
+			return false, fmt.Errorf("wards: carry the research template: %w", err)
+		}
 		dest := filepath.Join(dir, filepath.FromSlash(rel))
 		fresh, inFresh := freshOf[rel]
 		if !inFresh {
 			// the new template no longer has it (the v1 pages and dirs)
 			if err := os.Remove(dest); err != nil && !os.IsNotExist(err) {
-				return true, fmt.Errorf("wards: carry the research template: %w", err)
+				return stuck(fmt.Errorf("remove %s: %w", dest, err))
 			}
 			continue
 		}
@@ -205,27 +220,27 @@ func upgradeResearchTemplate(tmplDir string) (current bool, err error) {
 		// new text lands, crash-atomically, in the file's own mode
 		info, err := os.Stat(dest)
 		if err != nil {
-			return true, fmt.Errorf("wards: carry %s: %w", dest, err)
+			return stuck(err)
 		}
 		mode := info.Mode().Perm()
 		tmp, err := os.CreateTemp(dir, ".carry-*.tmp")
 		if err != nil {
-			return true, fmt.Errorf("wards: carry %s: %w", dest, err)
+			return stuck(err)
 		}
 		tmpName := tmp.Name()
 		defer func() { _ = os.Remove(tmpName) }()
 		if _, err := tmp.Write(fresh); err != nil {
 			tmp.Close()
-			return true, fmt.Errorf("wards: carry %s: %w", dest, err)
+			return stuck(err)
 		}
 		if err := tmp.Close(); err != nil {
-			return true, fmt.Errorf("wards: carry %s: %w", dest, err)
+			return stuck(err)
 		}
 		if err := os.Chmod(tmpName, mode); err != nil {
-			return true, fmt.Errorf("wards: carry %s: %w", dest, err)
+			return stuck(err)
 		}
 		if err := os.Rename(tmpName, dest); err != nil {
-			return true, fmt.Errorf("wards: carry %s: %w", dest, err)
+			return stuck(err)
 		}
 	}
 	for _, sub := range []string{"apps", "reports"} {

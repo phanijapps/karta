@@ -199,7 +199,7 @@
     </p>
 
     {#if error}<p class="muted" role="alert" style="color:var(--ds-color-danger-text)">{error}</p>{/if}
-    {#if saved}<p class="muted" role="status" style="color:var(--ds-color-success-text)">Saved — the next research run analyzes with this model unless a ward's orchestrator model overrides it.</p>{/if}
+    {#if saved}<p class="muted" role="status" style="color:var(--ds-color-success-text)">{eff?.enabled ? "Saved — the next research run analyzes with this model unless a ward's orchestrator model overrides it." : 'Saved. Analysis is off for this build or by config.yaml; nothing uses this selection until it is on.'}</p>{/if}
     <div class="actions">
       <button class="primary" onclick={() => void save()} disabled={saving || !selected || (!dirty && !saved)}>Save changes</button>
       {#if dirty}<button class="secondary" onclick={() => void load()}>Discard</button>{/if}

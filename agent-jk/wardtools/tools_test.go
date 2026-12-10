@@ -740,7 +740,7 @@ func TestWardCreate(t *testing.T) {
 	}
 }
 
-// TestWardCreateFromAnUn-carriedTemplate (28, reviewer round 2): a
+// TestWardCreateFromAnUncarriedTemplate (28, reviewer round 2): a
 // research template the carry refused — the owner's pre-28 tree with an
 // edit — must still create a ward that lints clean: boot adds none of
 // the new entries beside the old ones.

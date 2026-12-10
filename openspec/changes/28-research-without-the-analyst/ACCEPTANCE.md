@@ -87,6 +87,9 @@ test files copied in; each command exactly as written:
 | 28.5 the carry spares an extra directory (round 2) | the directory judge removed | `TestResearchTemplateUpgrade/an_extra_empty_directory` |
 | 28.5 the carry spares a symlink (round 2) | the regular-file check removed | `TestResearchTemplateUpgrade/a_symlinked_file` |
 | 28.5 the carry keeps the file's mode (round 2) | `Chmod(0o644)` restored | `TestResearchTemplateUpgrade/mode_kept` |
+| 28.5 a file where the directory belongs is not a panic (round 3) | — (the test was written first: `slice bounds out of range`) | `TestResearchTemplateUpgrade/a_file_where_the_directory_belongs` |
+| 28.5 an empty directory is seeded (round 3) | — (written first: `the carried template lacks AGENTS.md`) | `TestResearchTemplateUpgrade/an_empty_directory_is_seeded` |
+| 28.5 a carry that cannot write never fails boot (round 3) | the write error returned instead of noticed | `boot must live: open …/.carry-*.tmp: permission denied` |
 | 28.5 the carry spares an empty extra file (round 1) | an unknown file compared to nil (`bytes.Equal([]byte{}, nil)`) | `TestResearchTemplateUpgrade/an_empty_extra_file: an untouched template lost canonical.md` |
 | 28.5 a research ward gets wiki only (round 1) | `MigrateV2`'s research exemption disabled | `a research ward gained reports` |
 | 28.4 a marked home seeds the hand protocol (round 1) | a home marked by 27 skips the seeding | `a marked home did not seed the hand protocol (0 bytes)` |
@@ -139,3 +142,20 @@ platform, is the owner's and is never rewritten; `hand-research.md`
 seeds before the translated kinds are validated (a standalone file;
 benign). Noted: the told budget is the step budget; a lower
 `execution.max_model_calls` is not reflected in the sentence.
+
+## Review round 3 (`zbot-reviewer`, read-only over 2fe227e)
+
+No P0/P1; 9 P2 + 1 nit, all fixed or recorded:
+
+| Finding | Fix | Test |
+|---|---|---|
+| P2-1 a file (or symlink) where `.templates/research` belongs panicked the walk | the root's type judged first: not ours, nothing seeded, boot lives | `TestResearchTemplateUpgrade/a_file_where_the_directory_belongs` (written first: the panic) |
+| P2-2 an emptied directory was never seeded | no files of anyone's → seeded like an absent one | `TestResearchTemplateUpgrade/an_empty_directory_is_seeded` (written first) |
+| P2-3 a carry write error failed boot where pre-28 boot lived | noticed, tree left v1, nothing seeded into it | `TestResearchTemplateUpgrade/a_read-only_directory_is_left_as_it_is` (plant tripped) |
+| P2-4 tasks said "src optional" | every entry a required node | — |
+| P2-5 design D5 duplicated a clause and lacked the walk's skip | rewritten | — |
+| P2-6 a test comment did not start with the function's name | fixed | — |
+| P2-7 the carry did no `ctx` check | `upgradeResearchTemplate(ctx, …)` checks between files | — |
+| P2-8 the Settings card's "Saved —" sentence promised an analysis on the hand build | gated on `eff.enabled` | `pnpm check`, `tests/intent-analysis.spec.ts` |
+| P2-9 `analysisBypassedRow` dropped the stream's error channel | `replayed` + the error surfaced | — |
+| Nit `.carry-*.tmp` exempt tree-wide, cleaned root-only | noted (the carry only ever writes them at the root) | — |

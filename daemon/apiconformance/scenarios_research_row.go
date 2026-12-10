@@ -15,11 +15,12 @@ import (
 func analysisBypassedRow(ctx context.Context, d *Driver, sessionID string) error {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	frames, _, stop, err := d.Stream(ctx, sessionID)
+	frames, errs, stop, err := d.Stream(ctx, sessionID)
 	if err != nil {
 		return err
 	}
 	defer stop()
+	replayed := false
 	bypassed := false
 	for f := range frames {
 		if f.Event == "analysis_bypassed" {
@@ -38,8 +39,19 @@ func analysisBypassedRow(ctx context.Context, d *Driver, sessionID string) error
 			bypassed = true
 		}
 		if f.Event == "replay_done" {
+			replayed = true
 			break
 		}
+	}
+	if !replayed {
+		select {
+		case err := <-errs:
+			if err != nil {
+				return fmt.Errorf("the events stream ended before replay_done: %w", err)
+			}
+		default:
+		}
+		return fmt.Errorf("the events stream closed before replay_done")
 	}
 	if !bypassed {
 		return fmt.Errorf("the session's replay carries no analysis_bypassed row")

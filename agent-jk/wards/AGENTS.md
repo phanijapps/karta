@@ -36,8 +36,10 @@ an empty file, a directory or a symlink (the dropped pages and dirs are
 removed, the changed files rewritten crash-atomically in their own
 mode, the new ones seed right after); an edited template is never
 touched, and none of the new entries are seeded beside its old ones —
-a ward created from it lints against its own conf. Every ward is never
-touched. `generic` keeps its canonical
+a ward created from it lints against its own conf. An empty directory
+is seeded; a file where the directory belongs, or a carry that cannot
+write, leaves things as they are with a notice — boot never fails on
+it. Every ward is never touched. `generic` keeps its canonical
 starter (copied under the ward's name on creation).
 
 ## Responsibility

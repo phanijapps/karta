@@ -843,6 +843,61 @@ func TestResearchTemplateUpgrade(t *testing.T) {
 			}
 		},
 	}
+	t.Run("an empty directory is seeded", func(t *testing.T) {
+		// an owner emptied it, or a crash left it so: the current tree seeds
+		v := seedVault(t)
+		tmpl := filepath.Join(v.Root(), templatesDir, "research")
+		if err := os.RemoveAll(tmpl); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(tmpl, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := Bootstrap(ctx, v.Root()); err != nil {
+			t.Fatal(err)
+		}
+		assertCarried(t, tmpl)
+	})
+	t.Run("a file where the directory belongs", func(t *testing.T) {
+		// not ours to judge and not a panic: boot lives, nothing is seeded
+		v := seedVault(t)
+		tmpl := filepath.Join(v.Root(), templatesDir, "research")
+		if err := os.RemoveAll(tmpl); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(tmpl, []byte("mine\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := Bootstrap(ctx, v.Root()); err != nil {
+			t.Fatalf("boot must live: %v", err)
+		}
+		if raw, _ := os.ReadFile(tmpl); string(raw) != "mine\n" {
+			t.Fatalf("the file was replaced: %q", raw)
+		}
+	})
+	t.Run("a read-only directory is left as it is", func(t *testing.T) {
+		// a v1 template the carry cannot rewrite: boot lives, the tree stays
+		// v1, nothing is seeded — a ward still creates from it
+		if os.Geteuid() == 0 {
+			t.Skip("root writes through a read-only mode")
+		}
+		v := seedVault(t)
+		tmpl := filepath.Join(v.Root(), templatesDir, "research")
+		plantV1(t, tmpl)
+		if err := os.Chmod(tmpl, 0o500); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(tmpl, 0o755) })
+		if err := Bootstrap(ctx, v.Root()); err != nil {
+			t.Fatalf("boot must live: %v", err)
+		}
+		if _, err := os.Stat(filepath.Join(tmpl, "canonical.md")); err != nil {
+			t.Fatalf("the v1 tree did not stay: %v", err)
+		}
+		if _, err := os.Stat(filepath.Join(tmpl, "src")); err == nil {
+			t.Fatal("the un-carried tree was seeded into")
+		}
+	})
 	for name, plant := range untouched {
 		t.Run(name, func(t *testing.T) {
 			v := seedVault(t)
