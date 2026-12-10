@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -46,6 +47,35 @@ const MaxToolRounds = 6
 
 // HistoryBound bounds the provider context window (rows).
 const HistoryBound = 200
+
+// finalRoundNote is told to the model on the final round (29) — in the
+// request only, never a transcript row: a model that has just made six
+// tool calls in a row keeps asking for a seventh even with no tool
+// offered (glm-5.3 did), and the send used to fail there.
+const finalRoundNote = "Tool rounds for this message are used up: no tool can run now. Answer the person from what you have, in text."
+
+// roundsSpentAnswer is the row the person gets when the model still
+// will not answer after the note: an honest close, not a failed send —
+// the rounds' rows are already theirs.
+const roundsSpentAnswer = "I used up this message's tool rounds without reaching an answer. Send another message and I will continue from what I found."
+
+// answerRow closes the exchange with the model's text (the usage of
+// every call behind it).
+func (s *Service) answerRow(sessionID, root, providerName, model string, res providers.ChatResponse, usage providers.ChatUsage, outcome *SendOutcome, fail func(error) SendOutcome) SendOutcome {
+	assistant, err := s.store.Append(store.Message{
+		ID: s.idGen(), SessionID: sessionID, ExecutionID: root, Role: "assistant",
+		Content: res.Message.Content, Reasoning: res.Message.Reasoning,
+		Provider: providerName, Model: model,
+		PromptTokens: nullInt(usage.PromptTokens), CompletionTokens: nullInt(usage.CompletionTokens),
+	})
+	if err != nil {
+		return fail(err)
+	}
+	s.emitEvent(assistant, root, "")
+	outcome.Rows = append(outcome.Rows, assistant)
+	outcome.EndCursor = assistant.Seq
+	return *outcome
+}
 
 // Delta is one streamed chat fragment (volatile — never persisted).
 type Delta struct {
@@ -251,14 +281,22 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 		return s.completer.ChatCompletion(ctx, p, model, token, messages, offered)
 	}
 
-	// 3. Bounded tool rounds.
-	for round := 0; round <= MaxToolRounds; round++ {
-		offerTools := round < MaxToolRounds // final round: no tools, force an answer
+	// 3. Bounded tool rounds. The final round offers no tools and carries
+	// the note; a tool call there is neither executed nor stored (an
+	// intent without a result would break replay) — the model is asked
+	// once more, then the spent answer closes the exchange (29).
+	told := false
+	for round := 0; ; round++ {
+		final := round >= MaxToolRounds
 		offered := toolDefs
-		if !offerTools {
+		if final {
 			offered = nil
 		}
-		res, err := complete(ctx, messages, offered)
+		request := messages
+		if final {
+			request = append(slices.Clone(messages), providers.ChatMessage{Role: "system", Content: finalRoundNote})
+		}
+		res, err := complete(ctx, request, offered)
 		if err != nil {
 			return fail(err)
 		}
@@ -267,19 +305,18 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 
 		if len(res.Message.ToolCalls) == 0 || res.FinishReason != "tool_calls" {
 			// Final answer row (provenance + request usage + reasoning).
-			assistant, err := s.store.Append(store.Message{
-				ID: s.idGen(), SessionID: sessionID, ExecutionID: root, Role: "assistant",
-				Content: res.Message.Content, Reasoning: res.Message.Reasoning,
-				Provider: providerName, Model: model,
-				PromptTokens: nullInt(usage.PromptTokens), CompletionTokens: nullInt(usage.CompletionTokens),
-			})
-			if err != nil {
-				return fail(err)
+			return s.answerRow(sessionID, root, providerName, model, res, usage, &outcome, fail)
+		}
+		if final {
+			if told {
+				// the note changed nothing: text, if any, is the answer
+				if strings.TrimSpace(res.Message.Content) == "" {
+					res = providers.ChatResponse{Message: providers.ChatMessage{Role: "assistant", Content: roundsSpentAnswer}, FinishReason: "stop"}
+				}
+				return s.answerRow(sessionID, root, providerName, model, res, usage, &outcome, fail)
 			}
-			s.emitEvent(assistant, root, "")
-			outcome.Rows = append(outcome.Rows, assistant)
-			outcome.EndCursor = assistant.Seq
-			return outcome
+			told = true
+			continue
 		}
 
 		// Persist the assistant tool-call INTENT before executing.
@@ -322,9 +359,6 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 			messages = append(messages, providers.ChatMessage{Role: "tool", Content: content, ToolCallID: call.ID, Name: call.Function.Name})
 		}
 	}
-	// Unreachable: the final round offers no tools, so the loop always
-	// returns inside it; keep a typed guard anyway.
-	return fail(fmt.Errorf("chat: tool rounds exhausted"))
 }
 
 // windowToChatMessages maps a HistoryWindow to provider messages; the

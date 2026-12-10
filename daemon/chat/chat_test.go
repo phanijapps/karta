@@ -666,3 +666,102 @@ func TestChatWindowSkipsScriptRows(t *testing.T) {
 		t.Fatal("the shell step's own row must still be replayed (paired with its call)")
 	}
 }
+
+// sixToolRounds scripts the cap: a tool call on every offered round.
+func sixToolRounds() []providers.ChatResponse {
+	var rs []providers.ChatResponse
+	for _, id := range []string{"c1", "c2", "c3", "c4", "c5", "c6"} {
+		rs = append(rs, toolCallResp(id, "echo", `{"text":"x"}`))
+	}
+	return rs
+}
+
+// TestSendFinalRoundToolCallStillAnswers (29): a model that calls a tool
+// on the final round — none are offered — is told once, and its next text
+// is the answer. The send never fails there: the rounds' rows are already
+// the person's, and a failed send left them as a ghost run with an error
+// toast ("chat: tool rounds exhausted").
+func TestSendFinalRoundToolCallStillAnswers(t *testing.T) {
+	fc := &fakeCompleter{responses: append(sixToolRounds(),
+		toolCallResp("c7", "echo", `{"text":"y"}`), // the final round, no tools offered
+		plainResp("from what I gathered: 42"),
+	)}
+	svc, st := newService(t, fc)
+	out := svc.SendIn(context.Background(), DefaultSessionID, "dig", "ollama", "m1")
+	if out.Err != nil {
+		t.Fatalf("send: %v", out.Err)
+	}
+	last := out.Rows[len(out.Rows)-1]
+	if last.Role != "assistant" || last.ToolCalls != "" || last.Content != "from what I gathered: 42" {
+		t.Fatalf("the send must end with the answer: %+v", last)
+	}
+	// the refused call is neither executed nor stored: no intent without a result
+	for _, r := range out.Rows {
+		if r.ToolCallID == "c7" || strings.Contains(r.ToolCalls, `"c7"`) {
+			t.Fatalf("the final round's tool call leaked into the transcript: %+v", r)
+		}
+	}
+	if n := len(out.Rows); n != 1+2*MaxToolRounds+1 {
+		t.Fatalf("rows = %d, want user + %d rounds + the answer", n, MaxToolRounds)
+	}
+	// the last two calls offered no tools, and the last one carried the note
+	if got := fc.seenTools[len(fc.seenTools)-2:]; got[0] != 0 || got[1] != 0 {
+		t.Fatalf("tools offered on the final round: %v", fc.seenTools)
+	}
+	if m := fc.lastMessages[len(fc.lastMessages)-1]; m.Role != "system" || !strings.Contains(m.Content, "Answer the person") {
+		t.Fatalf("the final round's request does not end with the note: %+v", m)
+	}
+	rows, _ := st.Replay(DefaultSessionID, 0, 100)
+	if len(rows) != len(out.Rows) {
+		t.Fatalf("the note or the refused call was stored: %d rows, want %d", len(rows), len(out.Rows))
+	}
+	for _, r := range rows {
+		if strings.Contains(r.Content, "Tool rounds for this message") {
+			t.Fatalf("the note is request-only, not a transcript row: %+v", r)
+		}
+	}
+}
+
+// TestSendFinalRoundSpentAnswer (29): a model that still calls a tool
+// after the note gets the spent answer — an honest row, not a failed send.
+func TestSendFinalRoundSpentAnswer(t *testing.T) {
+	fc := &fakeCompleter{responses: append(sixToolRounds(),
+		toolCallResp("c7", "echo", `{"text":"y"}`),
+		toolCallResp("c8", "echo", `{"text":"z"}`), // after the note: still a tool call, no text
+	)}
+	svc, st := newService(t, fc)
+	out := svc.SendIn(context.Background(), DefaultSessionID, "dig", "ollama", "m1")
+	if out.Err != nil {
+		t.Fatalf("send: %v", out.Err)
+	}
+	last := out.Rows[len(out.Rows)-1]
+	if last.Role != "assistant" || last.ToolCalls != "" || last.Content != roundsSpentAnswer {
+		t.Fatalf("the send must end with the spent answer: %+v", last)
+	}
+	if len(fc.seenTools) != MaxToolRounds+2 {
+		t.Fatalf("calls = %d, want %d tool rounds + the final round + one retry", len(fc.seenTools), MaxToolRounds)
+	}
+	rows, _ := st.Replay(DefaultSessionID, 0, 100)
+	for _, row := range rows {
+		if row.ToolCallID == "c7" || row.ToolCallID == "c8" || strings.Contains(row.ToolCalls, `"c7"`) || strings.Contains(row.ToolCalls, `"c8"`) {
+			t.Fatalf("an unexecuted call reached the transcript: %+v", row)
+		}
+	}
+}
+
+// TestSendFinalRoundTextWithTheCallIsNotTheAnswer (29): text that rides
+// along a final-round tool call is a preamble, not the answer — the note
+// comes first.
+func TestSendFinalRoundTextWithTheCallIsNotTheAnswer(t *testing.T) {
+	preamble := toolCallResp("c7", "echo", `{"text":"y"}`)
+	preamble.Message.Content = "Let me check one more thing."
+	fc := &fakeCompleter{responses: append(sixToolRounds(), preamble, plainResp("the answer"))}
+	svc, _ := newService(t, fc)
+	out := svc.SendIn(context.Background(), DefaultSessionID, "dig", "ollama", "m1")
+	if out.Err != nil {
+		t.Fatalf("send: %v", out.Err)
+	}
+	if last := out.Rows[len(out.Rows)-1]; last.Content != "the answer" {
+		t.Fatalf("a preamble became the answer: %+v", last)
+	}
+}

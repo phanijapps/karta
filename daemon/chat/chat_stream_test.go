@@ -438,3 +438,34 @@ func TestSendStreamAirtightInvariant(t *testing.T) {
 		t.Fatalf("durable events: %+v", events)
 	}
 }
+
+// TestSendStreamFinalRoundToolCallStillAnswers (29): the streamed path
+// shares the loop — a tool call on the final round (none offered) is
+// dropped, the model is told once more, and the streamed send ends with
+// the answer row.
+func TestSendStreamFinalRoundToolCallStillAnswers(t *testing.T) {
+	t.Parallel()
+	var scripts [][]providers.ChatStreamDelta
+	for i := 0; i < MaxToolRounds+1; i++ { // six rounds, then the final round's stray call
+		scripts = append(scripts, []providers.ChatStreamDelta{{Kind: providers.DeltaContent, Text: "\x00tool_calls"}})
+	}
+	scripts = append(scripts, []providers.ChatStreamDelta{{Kind: providers.DeltaContent, Text: "the answer"}})
+	fc := &fakeStreamCompleter{scripts: scripts}
+	svc := newStreamService(t, fc, eventbus.New())
+	out := svc.SendStreamIn(context.Background(), DefaultSessionID, "dig", "p", "m", nil)
+	if out.Err != nil {
+		t.Fatalf("stream send: %v", out.Err)
+	}
+	if n := len(out.Rows); n != 1+2*MaxToolRounds+1 {
+		t.Fatalf("rows = %d, want user + %d rounds + the answer", n, MaxToolRounds)
+	}
+	if last := out.Rows[len(out.Rows)-1]; last.Role != "assistant" || last.Content != "the answer" || last.ToolCalls != "" {
+		t.Fatalf("the streamed send must end with the answer: %+v", last)
+	}
+	fc.mu.Lock()
+	calls := fc.calls
+	fc.mu.Unlock()
+	if calls != MaxToolRounds+2 {
+		t.Fatalf("calls = %d, want %d", calls, MaxToolRounds+2)
+	}
+}
