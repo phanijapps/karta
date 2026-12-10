@@ -78,10 +78,12 @@ func Bootstrap(ctx context.Context, vaultRoot string) error {
 }
 
 // upgradeResearchTemplate carries the research archetype forward (28): a
-// vault whose .templates/research is still exactly the pre-28 seed — every
-// file byte-identical, nothing extra — gets the new tree (the files the
-// new template no longer has are removed; the new ones seed right after);
-// anything the owner touched is left alone, as is every ward.
+// vault whose .templates/research holds only pre-28 files, each still
+// byte-identical to the seed (or already the new text — a carry that was
+// interrupted resumes), gets the new tree: the files the new template no
+// longer has are removed, the changed ones rewritten crash-atomically,
+// the new ones seed right after. Anything the owner touched or extended
+// is left alone, as is every ward.
 func upgradeResearchTemplate(tmplDir string) error {
 	const root = "templates_v1/research/"
 	dir := filepath.Join(tmplDir, "research")
@@ -99,6 +101,20 @@ func upgradeResearchTemplate(tmplDir string) error {
 	}); err != nil {
 		return fmt.Errorf("wards: walk the earlier research template: %w", err)
 	}
+	freshOf := map[string][]byte{}
+	if err := fs.WalkDir(templateFS, "templates/research", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		raw, err := templateFS.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		freshOf[filepath.ToSlash(path[len("templates/research/"):])] = raw
+		return nil
+	}); err != nil {
+		return fmt.Errorf("wards: walk the research template: %w", err)
+	}
 	onDisk := map[string]bool{}
 	unmodified := true
 	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
@@ -106,32 +122,41 @@ func upgradeResearchTemplate(tmplDir string) error {
 			if os.IsNotExist(err) && path == dir {
 				return filepath.SkipAll // nothing seeded yet
 			}
-			return err
+			unmodified = false // unreadable: not ours to judge
+			return filepath.SkipAll
 		}
 		if d.IsDir() {
 			return nil
 		}
 		rel := filepath.ToSlash(path[len(dir)+1:])
 		raw, err := os.ReadFile(path)
-		if err != nil || !bytes.Equal(raw, v1[rel]) {
+		if err != nil {
 			unmodified = false
 			return filepath.SkipAll
 		}
-		onDisk[rel] = true
+		old, inV1 := v1[rel]
+		fresh, inFresh := freshOf[rel]
+		switch {
+		case inV1 && bytes.Equal(raw, old), inFresh && bytes.Equal(raw, fresh):
+			onDisk[rel] = true // the seed's, or already carried
+		default:
+			unmodified = false // an extra or empty file, or the owner's edit
+			return filepath.SkipAll
+		}
 		return nil
 	})
 	if err != nil {
 		return fmt.Errorf("wards: read .templates/research: %w", err)
 	}
 	if !unmodified || len(onDisk) == 0 {
-		return nil // absent, already carried, or the owner's (an extra file fails the per-file comparison)
+		return nil // absent, already carried, or the owner's
 	}
 	for rel, old := range v1 {
 		dest := filepath.Join(dir, filepath.FromSlash(rel))
-		fresh, err := templateFS.ReadFile("templates/research/" + rel)
-		if err != nil {
+		fresh, inFresh := freshOf[rel]
+		if !inFresh {
 			// the new template no longer has it (the v1 pages and dirs)
-			if err := os.Remove(dest); err != nil {
+			if err := os.Remove(dest); err != nil && !os.IsNotExist(err) {
 				return fmt.Errorf("wards: carry the research template: %w", err)
 			}
 			continue
@@ -162,7 +187,7 @@ func upgradeResearchTemplate(tmplDir string) error {
 		}
 	}
 	for _, sub := range []string{"apps", "reports"} {
-		_ = os.Remove(filepath.Join(dir, sub)) // empty now; not an error when absent
+		_ = os.Remove(filepath.Join(dir, sub)) // empty now; not an error when absent (or already removed)
 	}
 	return nil
 }

@@ -8,6 +8,7 @@ import (
 	"log"
 	"testing"
 
+	"zbot/engine/einohand"
 	"zbot/shard/engine/config"
 	"zbot/shard/engine/providers"
 	"zbot/shard/engine/registry"
@@ -52,6 +53,12 @@ func TestHandBuildMountsEinohand(t *testing.T) {
 	}
 	if kit.catalog == nil || kit.budget == nil || kit.activeWardName == nil {
 		t.Fatalf("the kit is incomplete: %+v", kit)
+	}
+	// 28: no analyst on the hand build — the switch and the budget
+	on := true
+	sw := analystFor(config.Config{Intent: config.IntentConfig{Enabled: &on}}, kit.engineName, kit.defaultSteps)
+	if sw.on || sw.reason != handBuildBypass || sw.steps != einohand.DefaultMaxSteps || kit.defaultSteps != einohand.DefaultMaxSteps {
+		t.Fatalf("the hand build's analyst switch = %+v (kit.defaultSteps %d)", sw, kit.defaultSteps)
 	}
 	// 20: the hand build keeps session hosts, so ensureWard, bindWards and
 	// runDir are set; the eino-only machinery stays off

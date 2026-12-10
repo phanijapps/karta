@@ -391,10 +391,10 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// The Intent Analysis card: the wrapped engine is the probe, the
 	// config dir locates the settings file, config.yaml's kill-switch
 	// shows in the derivation.
-	if wrapper, ok := runEngine.(*intent.Wrapper); ok {
-		daemonSrv.SetIntentTester(wrapper)
+	if wrapper, ok := runEngine.(*intent.Wrapper); ok && kit.engineName != "einohand" {
+		daemonSrv.SetIntentTester(wrapper) // the hand build has no analyst to probe
 	}
-	daemonSrv.SetIntentEnabled(cfg.Intent.On())
+	daemonSrv.SetIntentEnabled(cfg.Intent.On() && kit.engineName != "einohand")
 	daemonSrv.SetIntentConfigDir(paths.ConfigDir(""))
 	// Probed MCP tools flow into the resource index (bounded context:
 	// indexing is best-effort, never blocks the probe response).

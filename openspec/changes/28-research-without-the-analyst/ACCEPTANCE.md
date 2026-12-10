@@ -81,6 +81,32 @@ test files copied in; each command exactly as written:
 | 28.4 the migration carries | the match inverted | `the pre-28 lines were not carried` |
 | 28.4 the migration spares an owner's kind | every kind rewritten | `an owner's kind was rewritten` (the test's edited kind) |
 | 28.5 the carry spares an edited template | `unmodified` ignored | `an edited template was rewritten` |
-| 28.5 the carry spares a template with an extra file | the per-file comparison's fallback | `an extra file fails the comparison: unmodified=false` (the walk compares every file to v1; an unknown file is never equal) — the redundant length check was removed |
+| 28.5 the carry spares a template with an extra file | the per-file comparison's fallback | `an untouched template's AGENTS.md was rewritten` (the walk compares every file to v1 or the new text) — the redundant length check was removed |
+| 28.5 the carry spares an empty extra file (round 1) | an unknown file compared to nil (`bytes.Equal([]byte{}, nil)`) | `TestResearchTemplateUpgrade/an_empty_extra_file: an untouched template lost canonical.md` |
+| 28.5 a research ward gets wiki only (round 1) | `MigrateV2`'s research exemption disabled | `a research ward gained reports` |
+| 28.4 a marked home seeds the hand protocol (round 1) | a home marked by 27 skips the seeding | `a marked home did not seed the hand protocol (0 bytes)` |
+| 28.2 a session without an analysis is titled (round 1) | the goal's-first-line fallback removed | `titled = ""` |
 
 Each restored byte-identical (`cmp`); the touched packages green after.
+
+## Review round 1 (`zbot-reviewer`, read-only over c7fb0a7)
+
+1 P1, 12 P2. Every fix failing-test-first; re-verified by running.
+
+| Finding | Fix | Test |
+|---|---|---|
+| P1-1 `hand-research.md` never seeds into a home the 27 build marked (the migration names a file that does not exist) | seeds under its own marker `.hand-research-seeded` before the kinds marker's return | `TestHandResearchSeedsOnAMarkedHome` |
+| P2-1 `budget` supplied only when > 0 | always supplied; empty skips the section | `TestResearchKindTellsTheBudget` (eino case) |
+| P2-2 no rendered-prompt test | a kind-level render: `<budget>` told, the hand protocol from the file, no `<task_analysis>`; conformance asserts the same on the real prompt | `TestResearchKindTellsTheBudget`, `research.shell-by-default` |
+| P2-3 no wiring test per build | `analystFor(cfg, engine, defaultSteps)` — the switch is one pure function | `TestHandBuildMountsEinohand`, the eino mount test |
+| P2-4 `MigrateV2` added `reports/`/`apps/` to a research ward at boot | a research ward gets `wiki/` only; the ward-v2 delta amended | `TestMigrateV2LeavesResearchWardsFourThings` |
+| P2-5 "the linter skips dot-entries" was false | `.attachments` is a required node; the three comments corrected | `TestLintMatchesDotEntries` |
+| P2-6 (a) an empty extra file passed the comparison (b) the carry was not resumable (c) a read error failed boot | known-file check; every file compared to v1 or the new text; an unreadable entry is "not ours to judge" | `TestResearchTemplateUpgrade/{an_empty_extra_file,resumed}` |
+| P2-7 the upgrade test's cases ran on an already carried template | rebuilt from the v1 tree, one vault per case | `TestResearchTemplateUpgrade` |
+| P2-8 os `auto` only; mode forced; a blank line without comments; a boot notice claimed | both os shapes, mode kept, no blank line; the notice removed from the design | `TestResearchKindMigratesWithoutOSLine`, the marked-home test |
+| P2-9 conformance proved the absence only | the fake's system message must carry the budget, the hand protocol, `karta ward create`; no `<task_analysis>` | `research.shell-by-default` |
+| P2-10 no auto-title on the hand build | titled from the goal's first line | `TestAnalysisOffSkipsTheAnalyst` |
+| P2-11 the Settings card reported the analyst on, and its probe called it | `SetIntentEnabled` off and no tester on the hand build (503 "not wired") | by reading + the eino mount test |
+| P2-12 nits | the proposal quotes the prompt as written; the bypass reason no longer doubles ("analysis bypassed — the hand build: …"); `lint_test` and `shell_test` comments; the contract description names the hand build (description-only, `task codegen`) | — |
+
+Not taken: pinning `templates_v1` to `main`'s bytes by test (the reviewer verified all ten files' text by reading; a test cannot see another tree).

@@ -51,6 +51,21 @@ const handResearchBody = "# Research on the hand build\n\n" +
 	"printing a summary — never a file at a time; never a document in the\n" +
 	"output. Check your work with a script too (links resolve, counts match).\n"
 
+// handResearchSeedMarker gates the one-time seeding of hand-research.md.
+const handResearchSeedMarker = ".hand-research-seeded"
+
+// seedHandResearch publishes config/prompts/hand-research.md once per home
+// (create-if-absent), whatever marked the kinds before.
+func seedHandResearch(ctx context.Context, paths Paths, prompts string) error {
+	if prompts == "" || markerExists(paths.Home, handResearchSeedMarker) {
+		return nil
+	}
+	if err := seedBytes(ctx, filepath.Join(prompts, HandResearchPromptName), []byte(handResearchBody)); err != nil {
+		return err
+	}
+	return dropMarker(filepath.Join(paths.Home, handResearchSeedMarker))
+}
+
 // migrateResearchKind carries a seeded research kind forward (28): the
 // shipped lines move — `protocol` becomes eino's, the hand build's
 // protocol and budget lines join — only while the file's lines are still
@@ -63,17 +78,16 @@ func migrateResearchKind(kinds string, goos string) error {
 	}
 	osName, err := osSectionFor("auto", goos)
 	if err != nil {
-		return fmt.Errorf("config: %s: %w", path, err)
+		osName = "" // an unknown platform: the kinds shipped without an os line
 	}
-	old := []string{"- role!: role.md", "- soul: soul.md", "- os: " + osName + ".md", "- eino.tools: tools.md", "- protocol: research-protocol.md",
+	rest := []string{"- eino.tools: tools.md", "- protocol: research-protocol.md",
 		"- method: method.md", "- context: $recall", "- task_analysis: $task_analysis", "- eino.ward_step: $ward_step", "- einohand.ward_step: $karta_ward_step",
 		"- skills: $skills", "- eino.roster: $roster"}
-	new := []string{"- role!: role.md", "- soul: soul.md", "- os: " + osName + ".md", "- eino.tools: tools.md", "- eino.protocol: research-protocol.md",
-		"- method: method.md", "- einohand.protocol: " + HandResearchPromptName, "- einohand.budget: $budget",
-		"- context: $recall", "- task_analysis: $task_analysis", "- eino.ward_step: $ward_step", "- einohand.ward_step: $karta_ward_step",
-		"- skills: $skills", "- eino.roster: $roster"}
-	var head []string // the shipped comment header stays
-	var have []string
+	hand := []string{"- einohand.protocol: " + HandResearchPromptName, "- einohand.budget: $budget"}
+	// the os line as the home shipped it: auto → os-<goos>; none → no line
+	// (an explicit other platform never carried a home on this machine)
+	variants := [][]string{withOS(osName, rest), withoutOS(rest)}
+	var head, have []string // the shipped comment header stays
 	for _, l := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
 		if l == "" || strings.HasPrefix(l, "#") {
 			head = append(head, l)
@@ -81,10 +95,37 @@ func migrateResearchKind(kinds string, goos string) error {
 		}
 		have = append(have, l)
 	}
-	if strings.Join(have, "\n") != strings.Join(old, "\n") {
+	joined := strings.Join(have, "\n")
+	matched := -1
+	for i, v := range variants {
+		if joined == strings.Join(v, "\n") {
+			matched = i
+			break
+		}
+	}
+	if matched < 0 {
 		return nil // already carried, or the owner's
 	}
-	out := strings.TrimRight(strings.Join(head, "\n"), "\n") + "\n" + strings.Join(new, "\n") + "\n"
+	old := variants[matched]
+	// the new lines: eino's protocol, the hand lines after method
+	new := make([]string, 0, len(old)+len(hand))
+	for _, l := range old {
+		if l == "- protocol: research-protocol.md" {
+			l = "- eino.protocol: research-protocol.md"
+		}
+		new = append(new, l)
+		if l == "- method: method.md" {
+			new = append(new, hand...)
+		}
+	}
+	info, err := os.Stat(path) // the rewritten file keeps the owner's mode
+	if err != nil {
+		return fmt.Errorf("config: %s: %w", path, err)
+	}
+	out := strings.Join(new, "\n") + "\n"
+	if h := strings.TrimRight(strings.Join(head, "\n"), "\n"); h != "" {
+		out = h + "\n" + out
+	}
 	tmp, err := os.CreateTemp(kinds, ".research-*.tmp")
 	if err != nil {
 		return fmt.Errorf("config: %s: %w", path, err)
@@ -98,7 +139,7 @@ func migrateResearchKind(kinds string, goos string) error {
 	if err := tmp.Close(); err != nil {
 		return fmt.Errorf("config: %s: %w", path, err)
 	}
-	if err := os.Chmod(tmpName, 0o600); err != nil {
+	if err := os.Chmod(tmpName, info.Mode().Perm()); err != nil {
 		return fmt.Errorf("config: %s: %w", path, err)
 	}
 	if err := os.Rename(tmpName, path); err != nil {
@@ -106,6 +147,17 @@ func migrateResearchKind(kinds string, goos string) error {
 	}
 	return nil
 }
+
+// withOS / withoutOS are the shipped research kinds around the os line.
+func withOS(osName string, rest []string) []string {
+	head := []string{"- role!: role.md", "- soul: soul.md"}
+	if osName != "" {
+		head = append(head, "- os: "+osName+".md")
+	}
+	return append(head, rest...)
+}
+
+func withoutOS(rest []string) []string { return withOS("", rest) }
 
 // PlanProtocolBody is the embedded plan protocol: what the analyst must add
 // to its contract for goal execution. The seeded intent-plan.md carries the
@@ -146,6 +198,11 @@ func seedPromptKinds(ctx context.Context, paths Paths, sp SystemPromptConfig) er
 		return err
 	}
 	if err := migrateResearchKind(sysprompt.KindsDir(prompts), runtime.GOOS); err != nil {
+		return err
+	}
+	// 28: the hand build's research guidance seeds under its own marker, on
+	// every kind of home (a home marked by 27 never sees the loop below)
+	if err := seedHandResearch(ctx, paths, prompts); err != nil {
 		return err
 	}
 	if markerExists(paths.Home, promptKindsSeedMarker) {

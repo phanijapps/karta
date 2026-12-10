@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-// researchConf is the seeded research archetype's conf (mirrors
-// templates/research/ward-conf.yaml) used to build lint fixtures.
+// researchConf is the pre-28 research archetype's conf (the eleven-entry
+// layout; used to build lint fixtures).
 const researchConf = `
 archetype: research
 layout:
@@ -223,4 +223,28 @@ layout:
 			t.Fatalf("hidden entries must be tolerated, got %+v", findings)
 		}
 	})
+}
+
+// TestLintMatchesDotEntries (28): a layout node may name a dot entry —
+// the research template's .attachments — and the linter matches it like
+// any other (only unclaimed entries skip dot names).
+func TestLintMatchesDotEntries(t *testing.T) {
+	conf, err := ParseConf([]byte("archetype: research\nlayout:\n  kind: directory\n  children:\n    - { id: attachments, match: .attachments, kind: directory }\n"), "ward-conf.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	findings, err := Lint(context.Background(), dir, "w", &conf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(findings) != 1 || findings[0].NodeID != "attachments" {
+		t.Fatalf("a missing .attachments must be the one finding; got %+v", findings)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, ".attachments"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if findings, err = Lint(context.Background(), dir, "w", &conf); err != nil || len(findings) != 0 {
+		t.Fatalf("a present .attachments must lint clean; got %+v, %v", findings, err)
+	}
 }

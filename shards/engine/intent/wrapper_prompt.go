@@ -47,8 +47,12 @@ func (w *Wrapper) promptInputs(ctx context.Context, goal string, a domain.Intent
 	}
 	// the budget the engine will apply: the analysis's when there is one,
 	// else the default — told to the model either way (28)
+	// told whenever there is one (an empty result skips the section — the
+	// input is always supplied, as every research input is)
 	if n := w.budgetFor(a); n > 0 {
 		inputs["budget"] = func() (string, error) { return fmt.Sprintf("Step budget: %d steps.", n), nil }
+	} else {
+		inputs["budget"] = func() (string, error) { return "", nil }
 	}
 	return inputs
 }

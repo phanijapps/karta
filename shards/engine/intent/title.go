@@ -23,3 +23,10 @@ func SlugTitle(intent string) string {
 	}
 	return strings.TrimSpace(b.String())
 }
+
+// firstLine is the goal's first line: the title source when no analysis
+// named the session (the hand build, a bypass).
+func firstLine(goal string) string {
+	goal, _, _ = strings.Cut(goal, "\n")
+	return goal
+}

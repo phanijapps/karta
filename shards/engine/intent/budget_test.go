@@ -2,9 +2,13 @@ package intent
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"zbot/shard/engine/registry"
+	"zbot/shard/engine/sysprompt"
 	"zbot/zh/domain"
 )
 
@@ -18,7 +22,9 @@ func TestAnalysisOffSkipsTheAnalyst(t *testing.T) {
 	w.Cfg.Enabled = false
 	w.Cfg.BypassReason = "the hand build: the model picks its own ward, plan and tools"
 	w.Cfg.DefaultSteps = 32
-	ch, err := w.RunGoal(context.Background(), domain.GoalRequest{SessionID: "s-off", Goal: "research the wiki", Model: "fake/m"})
+	var titled string
+	w.Cfg.TitleSession = func(_, title string) { titled = title }
+	ch, err := w.RunGoal(context.Background(), domain.GoalRequest{SessionID: "s-off", Goal: "research the wiki\nwith the journal", Model: "fake/m"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,6 +49,57 @@ func TestAnalysisOffSkipsTheAnalyst(t *testing.T) {
 	eng.mu.Unlock()
 	if maxSteps != 0 {
 		t.Fatalf("MaxSteps = %d; an unbudgeted run hands the engine 0 (its default)", maxSteps)
+	}
+	if titled != "research the wiki" {
+		t.Fatalf("without an analysis the session is titled from the goal's first line; titled = %q", titled)
+	}
+}
+
+// TestResearchKindTellsTheBudget (28): the seeded research kind's hand
+// lines render — the budget told, the hand protocol from the prompt
+// file, no analysis section without an analysis — and under eino, where
+// the budget input is empty without an analysis, a kind listing it
+// renders without a "no supplier" error (the input is always supplied).
+func TestResearchKindTellsTheBudget(t *testing.T) {
+	dir := t.TempDir()
+	hand := "- role!: role.md\n- einohand.protocol: hand-research.md\n- einohand.budget: $budget\n- task_analysis: $task_analysis\n"
+	eino := "- role!: role.md\n- eino.budget: $budget\n- task_analysis: $task_analysis\n"
+	for name, kind := range map[string]string{"hand": hand, "eino": eino} {
+		if err := os.MkdirAll(filepath.Join(dir, name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name, "research.yaml"), []byte(kind), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	prompts := map[string]registry.Prompt{"role": {Name: "role", Raw: "I am Karta."}, "hand-research": {Name: "hand-research", Raw: "Wards are optional. Do the work by script."}}
+	snap := func() registry.Snapshot {
+		s := snapFn(wrapSnap())()
+		s.Prompts = prompts
+		return s
+	}
+	w := newWrapper(&fakeCompleter{}, wrapSnap(), nil)
+	w.Cfg.DefaultSteps = 32
+	cases := []struct{ engine, kindDir, want string }{
+		{"einohand", filepath.Join(dir, "hand"), "<budget>\nStep budget: 32 steps.\n</budget>"},
+		{"eino", filepath.Join(dir, "eino"), ""},
+	}
+	for _, c := range cases {
+		engine, kindDir, want := c.engine, c.kindDir, c.want
+		r := sysprompt.NewRenderer(kindDir, engine, snap, nil)
+		out, err := r.Render("research", w.promptInputs(context.Background(), "goal", domain.IntentAnalysis{}), false)
+		if err != nil {
+			t.Fatalf("%s: %v", engine, err)
+		}
+		if want != "" && !strings.Contains(out, want) {
+			t.Fatalf("%s: the budget is not told: %q in %q", engine, want, out)
+		}
+		if engine == "einohand" && !strings.Contains(out, "<protocol>\nWards are optional. Do the work by script.\n</protocol>") {
+			t.Fatalf("the hand protocol is not rendered:\n%s", out)
+		}
+		if strings.Contains(out, "<task_analysis>") || strings.Contains(out, "<budget></budget>") {
+			t.Fatalf("%s: an empty section rendered:\n%s", engine, out)
+		}
 	}
 }
 

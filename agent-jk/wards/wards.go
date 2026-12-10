@@ -322,7 +322,8 @@ var v2Homes = map[string]bool{"wiki": true, "reports": true, "apps": true}
 // MigrateV2 carries existing wards to the v2 layout, additively:
 // wiki/, reports/, apps/ created (write-once starters) and
 // .zbot/config.yaml seeded when absent. NOTHING is moved or
-// overwritten — the v1 roles keep their meaning.
+// overwritten — the v1 roles keep their meaning. A research ward (28)
+// is four things: it gets wiki/ only.
 func MigrateV2(ctx context.Context, vaultRoot string) error {
 	entries, err := os.ReadDir(vaultRoot)
 	if err != nil {
@@ -336,7 +337,13 @@ func MigrateV2(ctx context.Context, vaultRoot string) error {
 			continue
 		}
 		wardDir := filepath.Join(vaultRoot, e.Name())
-		for _, home := range []string{"wiki", "reports", "apps"} {
+		homes := []string{"wiki", "reports", "apps"}
+		if raw, err := os.ReadFile(filepath.Join(wardDir, confFile)); err == nil {
+			if conf, err := ParseConf(raw, filepath.Join(e.Name(), confFile)); err == nil && conf.Archetype == "research" {
+				homes = homes[:1]
+			}
+		}
+		for _, home := range homes {
 			if err := os.MkdirAll(filepath.Join(wardDir, home), 0o755); err != nil {
 				return fmt.Errorf("wards: migrate v2 %s/%s: %w", e.Name(), home, err)
 			}

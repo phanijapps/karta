@@ -26,7 +26,7 @@ identity fields.
 
 `templates/research/` is `AGENTS.md`, `ward-conf.yaml`, `wiki/` (the
 deliverable), `src/` (sources), `.attachments/` (images and files; the
-linter skips dot-entries, so it is optional in the conf) plus the ward's
+linter matches it like any other entry) plus the ward's
 `.zbot/config.yaml` — from the eleven-entry v1 tree. `templates_v1/`
 embeds that earlier tree for comparison only:
 `upgradeResearchTemplate` carries a vault's `.templates/research`
@@ -57,8 +57,8 @@ starter (copied under the ward's name on creation).
   naming the field.
 - **Linter** — `Lint(dir, name, conf)`: walk a ward's tree against its
   conf → typed findings (`missing_required`, `unexpected_entry`,
-  `format_mismatch`; `{ward}` expands to the ward name; dot-entries are
-  tolerated).
+  `format_mismatch`; `{ward}` expands to the ward name; a node may name
+  a dot entry — only unclaimed entries skip dot names).
 
 ## Boundaries
 

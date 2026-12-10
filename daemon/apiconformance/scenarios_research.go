@@ -89,6 +89,7 @@ func scenarioResearchShellByDefault(ctx context.Context, d *Driver) error {
 	defer func() { _ = os.Remove(filepath.Join(d.daemon.home, "config", "providers", "fake.yaml")) }()
 	step := 0
 	analysisCalls := 0 // requests with no tools: the intent analysis (28: none on the hand build)
+	systemPrompt := "" // the run's first system message: the budget and the hand protocol are told there
 	var mu sync.Mutex
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasSuffix(r.URL.Path, "/chat/completions") {
@@ -99,6 +100,10 @@ func scenarioResearchShellByDefault(ctx context.Context, d *Driver) error {
 			Tools []struct {
 				Function struct{ Name string } `json:"function"`
 			} `json:"tools"`
+			Messages []struct {
+				Role    string `json:"role"`
+				Content string `json:"content"`
+			} `json:"messages"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			http.Error(w, "bad request", http.StatusBadRequest)
@@ -112,6 +117,14 @@ func scenarioResearchShellByDefault(ctx context.Context, d *Driver) error {
 		}
 		mu.Lock()
 		defer mu.Unlock()
+		if hasBash && systemPrompt == "" {
+			for _, m := range req.Messages {
+				if m.Role == "system" {
+					systemPrompt = m.Content
+					break
+				}
+			}
+		}
 		if !hasBash {
 			// eino's run, or the intent analysis (no tools): finish plainly / fail the analysis
 			if len(req.Tools) == 0 {
@@ -203,6 +216,16 @@ func scenarioResearchShellByDefault(ctx context.Context, d *Driver) error {
 		return fmt.Errorf("the hand build made %d analysis call(s) before the run — 28 retired the analyst there", analysed)
 	}
 	if Target() == "product-hand" {
+		// what the model is told instead: the budget, and the ward guidance
+		// as text (a ward is for work worth keeping; work by script)
+		for _, want := range []string{"<budget>\nStep budget: ", "</budget>", "<protocol>", "Do the work by script", "karta ward create"} {
+			if !strings.Contains(systemPrompt, want) {
+				return fmt.Errorf("the hand build's system prompt lacks %q", want)
+			}
+		}
+		if strings.Contains(systemPrompt, "<task_analysis>") {
+			return fmt.Errorf("the hand build's system prompt carries a task analysis without an analyst")
+		}
 		log.Printf("apiconformance: research.shell-by-default: analysis bypassed on the hand build (no analysis call reached the model)")
 	}
 	return nil

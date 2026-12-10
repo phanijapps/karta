@@ -667,14 +667,10 @@ func TestResearchTemplateIsFourEntries(t *testing.T) {
 	}
 }
 
-// TestResearchTemplateUpgrade (28): a vault whose .templates/research is
-// still the pre-28 seed is carried forward; an edited one is untouched, as
-// is every ward.
-func TestResearchTemplateUpgrade(t *testing.T) {
-	ctx := context.Background()
-	v := seedVault(t)
-	tmpl := filepath.Join(v.Root(), templatesDir, "research")
-	// put the pre-28 seed back, as an older home has it
+// plantV1 puts the pre-28 research seed back into a vault's templates
+// directory, as an older home has it.
+func plantV1(t *testing.T, tmpl string) {
+	t.Helper()
 	if err := os.RemoveAll(tmpl); err != nil {
 		t.Fatal(err)
 	}
@@ -694,17 +690,11 @@ func TestResearchTemplateUpgrade(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	// an existing ward keeps its own layout whatever happens to the template
-	ward := filepath.Join(v.Root(), "stock-analysis")
-	if err := os.MkdirAll(ward, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(ward, "canonical.md"), []byte("# old\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := Bootstrap(ctx, v.Root()); err != nil {
-		t.Fatal(err)
-	}
+}
+
+// assertCarried checks a templates/research that was carried forward.
+func assertCarried(t *testing.T, tmpl string) {
+	t.Helper()
 	for _, gone := range []string{"canonical.md", "log.md", "plan.md", "spec.md", "apps", "reports"} {
 		if _, err := os.Stat(filepath.Join(tmpl, gone)); !os.IsNotExist(err) {
 			t.Fatalf("the carried template still has %s", gone)
@@ -718,30 +708,126 @@ func TestResearchTemplateUpgrade(t *testing.T) {
 	if raw, _ := os.ReadFile(filepath.Join(tmpl, "AGENTS.md")); !strings.Contains(string(raw), "Four things") {
 		t.Fatalf("AGENTS.md was not carried:\n%s", raw)
 	}
-	if raw, _ := os.ReadFile(filepath.Join(ward, "canonical.md")); string(raw) != "# old\n" {
-		t.Fatalf("a ward was touched: %q", raw)
+}
+
+// assertNotCarried checks a templates/research the carry left alone: the
+// v1 pages are still there and no file was rewritten. (The seeding walk
+// still fills the files 28 adds — src/, .attachments/ — beside them, as
+// it always filled a new upstream file; only the carry rewrites.)
+func assertNotCarried(t *testing.T, tmpl string) {
+	t.Helper()
+	for _, still := range []string{"canonical.md", "log.md", "plan.md", "spec.md", "apps", "reports"} {
+		if _, err := os.Stat(filepath.Join(tmpl, still)); err != nil {
+			t.Fatalf("an untouched template lost %s: %v", still, err)
+		}
 	}
-	// a template the owner added to is theirs: the carry leaves everything
-	if err := os.WriteFile(filepath.Join(tmpl, "my-notes.md"), []byte("# mine\n"), 0o644); err != nil {
+	v1, _ := templateV1FS.ReadFile("templates_v1/research/AGENTS.md")
+	if raw, _ := os.ReadFile(filepath.Join(tmpl, "AGENTS.md")); !bytes.Equal(raw, v1) {
+		t.Fatalf("an untouched template's AGENTS.md was rewritten:\n%s", raw)
+	}
+}
+
+// TestResearchTemplateUpgrade (28): a vault whose .templates/research is
+// the pre-28 seed is carried forward (and an interrupted carry resumes);
+// one the owner edited, extended — even with an empty file — is untouched,
+// as is every ward.
+func TestResearchTemplateUpgrade(t *testing.T) {
+	ctx := context.Background()
+	t.Run("carried", func(t *testing.T) {
+		v := seedVault(t)
+		tmpl := filepath.Join(v.Root(), templatesDir, "research")
+		plantV1(t, tmpl)
+		// an existing ward keeps its own layout whatever happens to the template
+		ward := filepath.Join(v.Root(), "stock-analysis")
+		if err := os.MkdirAll(ward, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(ward, "canonical.md"), []byte("# old\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := Bootstrap(ctx, v.Root()); err != nil {
+			t.Fatal(err)
+		}
+		assertCarried(t, tmpl)
+		if raw, _ := os.ReadFile(filepath.Join(ward, "canonical.md")); string(raw) != "# old\n" {
+			t.Fatalf("a ward was touched: %q", raw)
+		}
+	})
+	t.Run("resumed", func(t *testing.T) {
+		// a carry interrupted after AGENTS.md landed: the next boot finishes it
+		v := seedVault(t)
+		tmpl := filepath.Join(v.Root(), templatesDir, "research")
+		plantV1(t, tmpl)
+		fresh, _ := templateFS.ReadFile("templates/research/AGENTS.md")
+		if err := os.WriteFile(filepath.Join(tmpl, "AGENTS.md"), fresh, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := Bootstrap(ctx, v.Root()); err != nil {
+			t.Fatal(err)
+		}
+		assertCarried(t, tmpl)
+	})
+	untouched := map[string]func(t *testing.T, tmpl string){
+		"an extra file": func(t *testing.T, tmpl string) {
+			if err := os.WriteFile(filepath.Join(tmpl, "my-notes.md"), []byte("# mine\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"an empty extra file": func(t *testing.T, tmpl string) {
+			if err := os.WriteFile(filepath.Join(tmpl, ".DS_Store"), nil, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"an edited conf": func(t *testing.T, tmpl string) {
+			edited, _ := templateV1FS.ReadFile("templates_v1/research/ward-conf.yaml")
+			if err := os.WriteFile(filepath.Join(tmpl, "ward-conf.yaml"), append(edited, "# mine\n"...), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		},
+	}
+	for name, plant := range untouched {
+		t.Run(name, func(t *testing.T) {
+			v := seedVault(t)
+			tmpl := filepath.Join(v.Root(), templatesDir, "research")
+			plantV1(t, tmpl)
+			plant(t, tmpl)
+			if err := Bootstrap(ctx, v.Root()); err != nil {
+				t.Fatal(err)
+			}
+			assertNotCarried(t, tmpl)
+		})
+	}
+}
+
+// TestMigrateV2LeavesResearchWardsFourThings (28): a research ward is
+// AGENTS.md, wiki/, src/, .attachments/ — the v2 homes (reports/, apps/)
+// are not added to it at boot; other wards still get them.
+func TestMigrateV2LeavesResearchWardsFourThings(t *testing.T) {
+	root := t.TempDir()
+	conf, _ := templateFS.ReadFile("templates/research/ward-conf.yaml")
+	for name, archetype := range map[string][]byte{"notes": nil, "thesis": conf} {
+		ward := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Join(ward, ".zbot"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if archetype != nil {
+			if err := os.WriteFile(filepath.Join(ward, confFile), archetype, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := MigrateV2(context.Background(), root); err != nil {
 		t.Fatal(err)
 	}
-	carried, _ := os.ReadFile(filepath.Join(tmpl, "AGENTS.md"))
-	if err := Bootstrap(ctx, v.Root()); err != nil {
-		t.Fatal(err)
+	for _, home := range []string{"reports", "apps"} {
+		if _, err := os.Stat(filepath.Join(root, "notes", home)); err != nil {
+			t.Fatalf("a plain ward still gets %s: %v", home, err)
+		}
+		if _, err := os.Stat(filepath.Join(root, "thesis", home)); !os.IsNotExist(err) {
+			t.Fatalf("a research ward gained %s", home)
+		}
 	}
-	if raw, _ := os.ReadFile(filepath.Join(tmpl, "AGENTS.md")); !bytes.Equal(raw, carried) {
-		t.Fatalf("a template with an extra file was rewritten:\n%s", raw)
-	}
-	// an edited template is never touched: the owner's conf stays
-	edited := "archetype: research\n# mine\nlayout:\n  kind: directory\n  children: []\n"
-	if err := os.WriteFile(filepath.Join(tmpl, "ward-conf.yaml"), []byte(edited), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	_ = os.Remove(filepath.Join(tmpl, "src/.gitkeep"))
-	if err := Bootstrap(ctx, v.Root()); err != nil {
-		t.Fatal(err)
-	}
-	if raw, _ := os.ReadFile(filepath.Join(tmpl, "ward-conf.yaml")); string(raw) != edited {
-		t.Fatalf("an edited template was rewritten:\n%s", raw)
+	if _, err := os.Stat(filepath.Join(root, "thesis", "wiki")); err != nil {
+		t.Fatalf("a research ward gets wiki/: %v", err)
 	}
 }

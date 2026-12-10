@@ -27,6 +27,25 @@ import (
 	"zbot/zh/eventbus"
 )
 
+// analystSwitch is the wrapper's analysis switch for this build: on eino
+// it is config.yaml's; on the hand build (28) the analyst never runs —
+// the model picks its own ward, plan and tools — and a run's budget is
+// the engine's default, told to the model.
+type analystSwitch struct {
+	on     bool
+	reason string
+	steps  int
+}
+
+const handBuildBypass = "the hand build: the model picks its own ward, plan and tools"
+
+func analystFor(cfg config.Config, engineName string, defaultSteps int) analystSwitch {
+	if engineName == "einohand" {
+		return analystSwitch{on: false, reason: handBuildBypass, steps: defaultSteps}
+	}
+	return analystSwitch{on: cfg.Intent.On()}
+}
+
 // wireIntentMiddleware returns the engine goal runs use.
 // intentDeps is what the intent recipe needs from the composition root
 // that is not itself a piece. The registry, memory and engine arrive as
@@ -55,8 +74,8 @@ type intentDeps struct {
 // providers the piece read through its committed view. This is wiring, so
 // it lives here in the composition root; intentpiece owns the lifecycle.
 func intentRecipe(live intentpiece.Live, d intentDeps) (*intent.Wrapper, func(), error) {
-	cfg, reg, db, bus, eng, alayaSys, provStore, catalog, wardVault, configDir, ctx :=
-		d.cfg, live.Registry, d.db, d.bus, live.Engine, live.Memory, d.provStore, d.catalog, d.wardVault, d.configDir, d.ctx
+	cfg, reg, db, bus, eng, alayaSys, provStore, catalog, wardVault, configDir, ctx := d.cfg, live.Registry, d.db, d.bus, live.Engine, live.Memory, d.provStore, d.catalog, d.wardVault, d.configDir, d.ctx
+	analyst := analystFor(cfg, d.kit.engineName, d.kit.defaultSteps)
 	// The slot carries the seam; the concrete engine is the composition
 	// root's business, asserted here once (18). The wrapper takes the seam.
 	validateModel := modelrouting.PreferredModelValidator(catalog, provStore, cfg.Providers)
@@ -121,11 +140,9 @@ func intentRecipe(live intentpiece.Live, d intentDeps) (*intent.Wrapper, func(),
 			return memOnly, knowledge
 		},
 		Cfg: intent.Config{
-			// 28: the hand build has no analyst — the model picks its own ward,
-			// plan and tools; the budget is the engine's default, told to it
-			Enabled:      cfg.Intent.On() && d.kit.engineName != "einohand",
-			BypassReason: "analysis bypassed on the hand build: the model picks its own ward, plan and tools",
-			DefaultSteps: d.kit.defaultSteps,
+			Enabled:      analyst.on,
+			BypassReason: analyst.reason,
+			DefaultSteps: analyst.steps,
 			ModelCatalog: func() []intent.CatalogEntry {
 				return modelrouting.IntentModelCatalog(catalog, provStore, cfg.Providers)
 			},

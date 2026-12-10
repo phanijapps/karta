@@ -342,3 +342,97 @@ func TestResearchKindMigrates(t *testing.T) {
 		t.Fatalf("an owner's kind was rewritten:\n%s", again)
 	}
 }
+
+// TestHandResearchSeedsOnAMarkedHome: a home the 27 build marked never
+// enters the seeding loop, so the hand build's guidance seeds under its
+// own marker — and the migrated kind renders it (reviewer P1-1).
+func TestHandResearchSeedsOnAMarkedHome(t *testing.T) {
+	paths := NewPaths(t.TempDir())
+	if err := os.MkdirAll(paths.ConfigDir(""), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := Bootstrap(context.Background(), paths); err != nil {
+		t.Fatal(err)
+	}
+	prompts := paths.ConfigDir("prompts")
+	body := filepath.Join(prompts, HandResearchPromptName)
+	rp := filepath.Join(sysprompt.KindsDir(prompts), sysprompt.KindResearch+".yaml")
+	seeded, _ := os.ReadFile(rp)
+	// a 27 home: marked, the file absent, the kind pre-28, mode 0644
+	old := strings.Replace(string(seeded), "- eino.protocol: research-protocol.md\n", "- protocol: research-protocol.md\n", 1)
+	old = strings.Replace(old, "- einohand.protocol: "+HandResearchPromptName+"\n- einohand.budget: $budget\n", "", 1)
+	if err := os.Remove(body); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(paths.Home, handResearchSeedMarker)); err != nil { // 28 never ran here
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(rp, []byte(old), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(rp, 0o644); err != nil { // WriteFile keeps an existing file's mode
+		t.Fatal(err)
+	}
+	if err := Bootstrap(context.Background(), paths); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(body); string(got) != handResearchBody {
+		t.Fatalf("a marked home did not seed the hand protocol (%d bytes)", len(got))
+	}
+	info, err := os.Stat(rp)
+	if err != nil || info.Mode().Perm() != 0o644 {
+		t.Fatalf("the carried kind lost its mode: %v %v", info, err)
+	}
+	// the migrated kind names the seeded file (the rendered prompt is
+	// proven end to end by the conformance scenario on the hand build)
+	if raw, _ := os.ReadFile(filepath.Join(sysprompt.KindsDir(prompts), sysprompt.KindResearch+".yaml")); !strings.Contains(string(raw), "- einohand.protocol: "+HandResearchPromptName+"\n") {
+		t.Fatalf("the carried kind does not name the hand protocol:\n%s", raw)
+	}
+	// the body is the owner's once written: never rewritten
+	mine := handResearchBody + "\n(my line)\n"
+	if err := os.WriteFile(body, []byte(mine), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := Bootstrap(context.Background(), paths); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(body); string(got) != mine {
+		t.Fatal("the owner's hand protocol was rewritten")
+	}
+}
+
+// TestResearchKindMigratesWithoutOSLine: a home that shipped `os: none`
+// carries too, and a kind without comments gets no leading blank line.
+func TestResearchKindMigratesWithoutOSLine(t *testing.T) {
+	paths := NewPaths(t.TempDir())
+	if err := os.MkdirAll(paths.ConfigDir(""), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := Bootstrap(context.Background(), paths); err != nil {
+		t.Fatal(err)
+	}
+	prompts := paths.ConfigDir("prompts")
+	rp := filepath.Join(sysprompt.KindsDir(prompts), sysprompt.KindResearch+".yaml")
+	seeded, _ := os.ReadFile(rp)
+	// the pre-28 kind with no os line and no comments
+	var old []string
+	for _, l := range strings.Split(string(seeded), "\n") {
+		if l == "" || strings.HasPrefix(l, "#") || strings.HasPrefix(l, "- os:") || l == "- einohand.protocol: "+HandResearchPromptName || l == "- einohand.budget: $budget" {
+			continue
+		}
+		old = append(old, strings.Replace(l, "- eino.protocol:", "- protocol:", 1))
+	}
+	if err := os.WriteFile(rp, []byte(strings.Join(old, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := Bootstrap(context.Background(), paths); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(rp)
+	if strings.HasPrefix(string(got), "\n") {
+		t.Fatalf("a kind without comments gained a leading blank line:\n%q", got)
+	}
+	if !strings.Contains(string(got), "- einohand.budget: $budget") || !strings.Contains(string(got), "- eino.protocol: research-protocol.md") {
+		t.Fatalf("a kind without an os line was not carried:\n%s", got)
+	}
+}

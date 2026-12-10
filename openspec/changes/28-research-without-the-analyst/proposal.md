@@ -27,7 +27,7 @@ and the work is done by script, which is where the tokens go down.
 - **The budget is a default the model is told.** Without an analysis the
   step budget is the engine's default (32); the wrapper supplies a `budget`
   input and the hand build's research kind lists it: *"Step budget: 32
-  shell steps — a step is one script."*
+  steps."* (a step is one model turn — usually one command)
 - **Plain commands get their own bound**: 64 KiB for a script; a mediated
   `karta` command keeps 16 KiB. Today's seven-step builder is one step.
 - **The research kind on the hand build** carries the ward guidance as a

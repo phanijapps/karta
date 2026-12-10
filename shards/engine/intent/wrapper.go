@@ -263,10 +263,15 @@ func (w *Wrapper) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan d
 	}
 
 	// 2b) Auto-title: an untitled research session takes its name from
-	// the first analysis's primary intent (user titles always win —
-	// the daemon's TitleSession checks the row).
-	if analysis.PrimaryIntent != "" && w.Cfg.TitleSession != nil && req.SessionID != "" {
-		if title := SlugTitle(analysis.PrimaryIntent); title != "" {
+	// the first analysis's primary intent, or without an analysis (the
+	// hand build, a bypass) from the goal's first line (user titles
+	// always win — the daemon's TitleSession checks the row).
+	if w.Cfg.TitleSession != nil && req.SessionID != "" {
+		source := analysis.PrimaryIntent
+		if source == "" {
+			source = firstLine(req.Goal)
+		}
+		if title := SlugTitle(source); title != "" {
 			w.Cfg.TitleSession(req.SessionID, title)
 		}
 	}

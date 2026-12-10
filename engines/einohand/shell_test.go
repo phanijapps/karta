@@ -733,7 +733,7 @@ func TestWardEnterGuardedByLocalOnlyPolicy(t *testing.T) {
 // step; a mediated `karta …` line keeps the parser's 16 KiB bound.
 func TestScriptBound(t *testing.T) {
 	sh := &scriptShell{}
-	// a 40 KiB script: four hundred lines that each write a line of a file
+	// a 40 KiB script: two thousand lines that each write a line of a file
 	script := "true\n" + strings.Repeat("echo line >> big.txt\n", 2000) // 42 KiB
 	if len(script) < 40<<10 || len(script) > 64<<10 {
 		t.Fatalf("script size %d", len(script))

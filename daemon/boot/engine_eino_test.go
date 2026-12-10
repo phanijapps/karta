@@ -48,6 +48,13 @@ func TestDefaultBuildMountsEino(t *testing.T) {
 	if !ok || eng == nil || eng.Name() != "eino" {
 		t.Fatalf("the seam holds %v, want eino", eng)
 	}
+	// 28: on eino the switch is config.yaml's; no default budget is told
+	// (the analysis sets the budget)
+	for _, on := range []bool{true, false} {
+		if sw := analystFor(config.Config{Intent: config.IntentConfig{Enabled: &on}}, kit.engineName, kit.defaultSteps); sw.on != on || sw.reason != "" || sw.steps != 0 {
+			t.Fatalf("eino's analyst switch with enabled=%v = %+v", on, sw)
+		}
+	}
 	if kit.chatTools != nil {
 		t.Error("the default build keeps the chat exchange's typed tools")
 	}
