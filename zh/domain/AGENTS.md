@@ -71,7 +71,7 @@ the workspace is 0 and must stay 0: a type nothing references is not copied.
 
 - `capability.go` (15): the capability seam — a `Capability` (name, provider,
   planes, the model-facing text, declared policies) and the
-  `CapabilityRegistry` the pieces publish into; `RenderRoster`/`WithRoster`
+  `CapabilityRegistry` the pieces publish into; the roster renderer (gone with the eino engine, 31)
   render a prompt's tool roster from exactly the tools a plane offers, so
   "advertised == offered" is a property of the design. `WardTools.Provider()`
   and the optional `CapabilityPublisher` a ward provider implements.

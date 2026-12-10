@@ -280,8 +280,8 @@ func TestShellTool(t *testing.T) {
 
 	t.Run("refuses without a ward", func(t *testing.T) {
 		res := sh.Exec(ctx, `{"command":"pwd"}`)
-		if res.Err == nil || !strings.Contains(res.Err.Error(), "ward_use") {
-			t.Fatalf("want typed refusal naming ward_use, got %v", res.Err)
+		if res.Err == nil || !strings.Contains(res.Err.Error(), "karta ward use") {
+			t.Fatalf("want typed refusal naming `karta ward use`, got %v", res.Err)
 		}
 	})
 
@@ -658,8 +658,8 @@ func TestShellWithoutAWardRunsInTheRunDirectory(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("no run on the context: the first engine's refusal", func(t *testing.T) {
-		if res := sh.Exec(ctx, `{"command":"pwd"}`); res.Err == nil || !strings.Contains(res.Err.Error(), "ward_use") {
-			t.Fatalf("want the refusal naming ward_use, got %v", res.Err)
+		if res := sh.Exec(ctx, `{"command":"pwd"}`); res.Err == nil || !strings.Contains(res.Err.Error(), "karta ward use") {
+			t.Fatalf("want the refusal naming `karta ward use`, got %v", res.Err)
 		}
 	})
 	runCtx := domain.WithRunScope(ctx, domain.RunScope{SessionID: "s-20", ExecutionID: "exec-root-s-20"})

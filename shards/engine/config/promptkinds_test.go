@@ -244,7 +244,8 @@ func TestKindsMigrateToOneEngine(t *testing.T) {
 	}
 	current, _ := os.ReadFile(filepath.Join(kindsDir(paths), "research.yaml"))
 	currentQuick, _ := os.ReadFile(filepath.Join(kindsDir(paths), "quick_chat.yaml"))
-	head := strings.Join(strings.Split(string(current), "\n")[:5], "\n") + "\n" // the shipped comments
+	head := strings.Join(strings.Split(string(current), "\n")[:5], "\n") + "\n"                                         // the shipped comments
+	oldHead := strings.Replace(head, "# section); ", "# section); "+strings.Replace(engineClause, "; ", "", 1)+"; ", 1) // the header 27–30 shipped
 	osName, _ := osSectionFor("auto", "linux")
 	cases := map[string]struct{ quick, research, wantResearch, wantQuick string }{
 		"28's shape": {
@@ -270,6 +271,24 @@ func TestKindsMigrateToOneEngine(t *testing.T) {
 			wantResearch: "- role!: my-role.md\n- protocol: my-protocol.md\n- method: method.md\n- budget: $budget\n- alpha: alpha.md\n- ward_step: $ward_step\n",
 			wantQuick:    "- role!: my-role.md\n- method: method.md\n",
 		},
+		"no method line": {
+			quick:        head + "- role!: role.md\n- eino.roster: $roster\n",
+			research:     head + "- role!: role.md\n- protocol: research-protocol.md\n- context: $recall\n- eino.roster: $roster\n",
+			wantResearch: "- role!: role.md\n- protocol: " + HandResearchPromptName + "\n- budget: $budget\n- context: $recall\n",
+			wantQuick:    "- role!: role.md\n",
+		},
+		"a comment after the method": {
+			quick:        head + "- role!: role.md\n- eino.roster: $roster\n",
+			research:     head + "- role!: role.md\n- method: method.md\n# the dynamic sections\n- context: $recall\n- eino.roster: $roster\n",
+			wantResearch: "- role!: role.md\n- method: method.md\n- protocol: " + HandResearchPromptName + "\n- budget: $budget\n- context: $recall\n",
+			wantQuick:    "- role!: role.md\n",
+		},
+		"the two-engine header": {
+			quick:        oldHead + "- role!: role.md\n- method: method.md\n- eino.roster: $roster\n",
+			research:     oldHead + "- role!: role.md\n- method: method.md\n- protocol: research-protocol.md\n- context: $recall\n- eino.roster: $roster\n",
+			wantResearch: "- role!: role.md\n- method: method.md\n- protocol: " + HandResearchPromptName + "\n- budget: $budget\n- context: $recall\n",
+			wantQuick:    "- role!: role.md\n- method: method.md\n",
+		},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -292,7 +311,7 @@ func TestKindsMigrateToOneEngine(t *testing.T) {
 			if gotLines := linesOf(string(got)); strings.Join(gotLines, "") != c.wantResearch {
 				t.Fatalf("research.yaml = %q, want %q", gotLines, c.wantResearch)
 			}
-			if !strings.HasPrefix(string(got), strings.TrimSpace(head)+"\n") {
+			if strings.Contains(string(got), "engine.key:") || (name != "the two-engine header" && !strings.HasPrefix(string(got), strings.TrimSpace(head)+"\n")) {
 				t.Fatalf("the shipped comments did not stay:\n%s", got)
 			}
 			if info, err := os.Stat(rp); err != nil || info.Mode().Perm() != 0o600 {
@@ -304,6 +323,12 @@ func TestKindsMigrateToOneEngine(t *testing.T) {
 			}
 			if _, err := sysprompt.ParseKind(sysprompt.KindResearch, got); err != nil {
 				t.Fatalf("the carried kind must parse: %v", err)
+			}
+			if name == "a comment after the method" {
+				c, b, x := strings.Index(string(got), "# the dynamic sections"), strings.Index(string(got), "- budget: $budget"), strings.Index(string(got), "- context: $recall")
+				if !(b < c && c < x) { // the inserted static lines go above the comment, the comment stays above its dynamic section
+					t.Fatalf("the owner's comment moved away from its section:\n%s", got)
+				}
 			}
 			// idempotent: the next boot rewrites nothing
 			past := time.Now().Add(-2 * time.Hour)

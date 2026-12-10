@@ -137,7 +137,7 @@ func (t ShellTool) Exec(ctx context.Context, args string) Result {
 		// context) or a policy, the first engine's rule holds
 		scope, inRun := domain.RunScopeFrom(ctx)
 		if !inRun || t.Host.runDir == nil {
-			return Result{Err: fmt.Errorf("shell: no active ward and no run directory — call ward_use(name=...) first")}
+			return Result{Err: fmt.Errorf("shell: no active ward and no run directory — run `karta ward use NAME` first")}
 		}
 		dir := t.Host.runDir(scope.SessionID)
 		if err := os.MkdirAll(dir, 0o755); err != nil {

@@ -18,13 +18,13 @@ Each entry is `key: value`, in array order:
   at request time; empty → no section; `$` needs no YAML quotes), or
   inline text written after `|` (a literal block — a plain multi-word
   value is an error, never text).
-- a tag renders once per engine: two engines may share a name, a bare
+- a tag renders once, a bare
   key and a namespaced one may not; `!` on an input is a parse error.
 
 ## Responsibility
 
 - `kinds.go` — `LoadKinds`/`LoadKind` (parse + validate), `Kind.Render`
-  (tags in order; another engine's sections skipped; typed `KindError`
+  (tags in order; nothing skipped; typed `KindError`
   naming the kind, the section and the file or input), `Renderer`
   (re-reads the kind per render: an edit applies to the next request),
   `Validate` (boot's once-over so a broken install never starts).
@@ -37,8 +37,8 @@ Each entry is `key: value`, in array order:
 
 `recall`, `task_analysis`, `ward_step`, `skills` — the goal-run wrapper
 (`shards/engine/intent`); `recall` — Quick Chat's composer
-(`daemon/boot/researchpath.go`); no `roster` input (gone with the eino
-engine filled the marker with its inventory); `rubric`,
+(`daemon/boot/researchpath.go`); no `roster` input (gone with
+the eino engine); `rubric`,
 `plan_protocol` — the analyst.
 
 ## Boundaries

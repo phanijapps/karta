@@ -20,9 +20,9 @@ import (
 )
 
 // The chat plane offers the guarded tools, end to end: the lean exchange's
-// request carries exactly the capability plane's chat tools as definitions
-// (the model is told what it has by the definitions themselves; the
-// prompt roster section went with the eino engine, 31).
+// request offers the capability plane's guarded `memory_remember` as a
+// definition, and the persona reaches the system message (the prompt
+// roster section went with the eino engine, 31).
 func TestChatPlaneOffersTheGuardedTools(t *testing.T) {
 	ctx := t.Context()
 	home := t.TempDir()
@@ -139,7 +139,6 @@ func chatForTest(t *testing.T, ctx context.Context, home, mcps string, adopt fun
 	svc.SetPromptComposer(func(context.Context, string) (string, error) {
 		return "## Role\n\nYou are Karta.\n\n## Custom\n\nx", nil
 	})
-	svc.SetCapabilities(mounted.caps)
 	wireChatToolPlane(svc, wardProvider, mounted.caps, db, bus, kit, providers.NewCatalog())
 	return svc, fc, sys
 }

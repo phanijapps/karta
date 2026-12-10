@@ -218,8 +218,8 @@ guards apply as inner tools; the prompt carries no `<roster>` section
 `config/prompts/kinds/<kind>.yaml` — one YAML array per prompt kind, each
 entry `key: value` rendered as `<key>…</key>` (`shards/engine/sysprompt`).
 Boot validates the kinds once (a broken install never starts) and builds
-one `Renderer` for the engine (`engineName`): no input is pre-supplied, so
-an `eino.*` section is skipped (the seeded kinds lose them in 31).
+one `Renderer`; no input is pre-supplied. An engine-prefixed key is a
+boot failure (31: the kinds' migration carries the shipped ones first).
 Research runs render the `research` kind in the intent wrapper
 (`RenderResearch`: dynamic sections only for agent-named runs); Quick Chat
 renders `quick_chat` as its ONE system message, the recall inside it as

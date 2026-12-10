@@ -139,9 +139,11 @@ func seedPromptKinds(ctx context.Context, paths Paths, sp SystemPromptConfig) er
 }
 
 // seededKinds builds the two kinds: the shipped arrays for a default (or
-// absent) selection; a non-default retired selection translated in the
-// retired order — role, soul, os, tools (eino-only), custom — then the
-// method and the dynamic sections.
+// absent) selection; a non-default retired selection translated as role,
+// soul, os, method, protocol, budget, then its custom files (minus eino's
+// protocol) and the dynamic sections. (A 27 home with the same selection,
+// carried by migrateOneEngine, keeps its custom lines where they were —
+// before the method.)
 func seededKinds(sp SystemPromptConfig, goos string) (quick, research []byte, err error) {
 	if len(sp.Custom) == 0 && sp.Role == "" && sp.Soul == "" && sp.OS == "" && sp.Tools == "" {
 		sp = shippedSelection // a home that never set the key
@@ -227,68 +229,91 @@ func migrateOneEngineFile(name, path string) error {
 	return nil
 }
 
+// engineClause is the shipped header's engine sentence (27–30), dropped by the
+// carry: the key form it describes no longer parses.
+const engineClause = "; " + string(rune(96)) + "engine.key:" + string(rune(96)) + " only when that engine runs"
+
 // oneEngineLines is the line-wise carry; it reports whether anything moved.
-// Pass one moves lines; pass two — the research kind only — puts the
-// engine's protocol and the budget back when the shipped eino ones were
-// the only ones (after the method).
+// Pass one moves lines (and drops the shipped header's engine clause, a
+// key form that no longer parses); pass two — the research kind only —
+// puts the engine's protocol and the budget back when the shipped eino
+// ones were the only ones: after the last static section before the first
+// dynamic one, a run of comments kept above them.
 func oneEngineLines(kind, raw string) (string, bool) {
 	lines := strings.Split(strings.TrimRight(raw, "\n"), "\n")
 	out := make([]string, 0, len(lines)+2)
 	changed := false
 	for _, l := range lines {
 		t := strings.TrimSpace(l)
+		if strings.HasPrefix(t, "# section); ") && strings.Contains(t, engineClause[3:]) {
+			out = append(out, strings.Replace(t, engineClause, "", 1))
+			changed = true
+			continue
+		}
 		if !strings.HasPrefix(t, "- eino.") && !strings.HasPrefix(t, "- einohand.") && t != "- protocol: research-protocol.md" {
 			out = append(out, l)
 			continue
 		}
-		changed = true
 		key, value, _ := strings.Cut(strings.TrimPrefix(t, "- "), ": ")
 		switch {
 		case key == "eino.tools", key == "eino.roster", key == "eino.ward_step", key == "protocol", key == "eino.protocol" && value == "research-protocol.md":
 			// gone with the engine (its shipped protocol comes back as the engine's own, below)
+			changed = true
 		case key == "einohand.ward_step":
 			out = append(out, "- ward_step: $ward_step")
+			changed = true
 		case key == "einohand.protocol", key == "eino.protocol":
 			out = append(out, "- protocol: "+value)
+			changed = true
 		case key == "einohand.budget":
 			out = append(out, "- budget: "+value)
+			changed = true
 		default:
-			out = append(out, l) // an unknown engine prefix: the parser refuses it by name
+			out = append(out, l) // an unknown engine prefix: left for the parser to refuse by name
 		}
 	}
 	if !changed {
 		return raw, false
 	}
-	has := func(line string) bool {
-		for _, o := range out {
-			if strings.TrimSpace(o) == line {
-				return true
-			}
-		}
-		return false
-	}
 	if kind != sysprompt.KindResearch {
 		return strings.Join(out, "\n") + "\n", true
 	}
-	if !has("- protocol: "+HandResearchPromptName) && !hasLinePrefix(out, "- protocol:") {
-		at := len(out)
-		for i, o := range out {
-			if strings.TrimSpace(o) == "- method: method.md" {
-				at = i + 1
-			}
-		}
-		out = append(out[:at], append([]string{"- protocol: " + HandResearchPromptName}, out[at:]...)...)
+	if !hasLinePrefix(out, "- protocol:") {
+		out = insert(out, staticEnd(out), "- protocol: "+HandResearchPromptName)
 	}
 	if !hasLinePrefix(out, "- budget:") {
-		at := len(out)
-		for i, o := range out {
-			if strings.HasPrefix(strings.TrimSpace(o), "- protocol:") {
-				at = i + 1
-			}
-		}
-		out = append(out[:at], append([]string{"- budget: $budget"}, out[at:]...)...)
+		at := staticEnd(out) // after the protocol just placed (a static section)
+		out = insert(out, at, "- budget: $budget")
 	}
 	return strings.Join(out, "\n") + "\n", true
+}
+
+// staticEnd is where the static sections end: after the last `- file`
+// line before the first `- $input` line, keeping the comments that sit
+// right above that boundary above it; with no dynamic section, the end.
+func staticEnd(out []string) int {
+	firstDynamic := -1
+	for i, o := range out {
+		if strings.HasPrefix(strings.TrimSpace(o), "- ") && strings.Contains(o, ": $") {
+			firstDynamic = i
+			break
+		}
+	}
+	if firstDynamic < 0 {
+		return len(out)
+	}
+	at := firstDynamic
+	for at > 0 && strings.HasPrefix(strings.TrimSpace(out[at-1]), "#") {
+		at--
+	}
+	return at
+}
+
+func insert(lines []string, at int, line string) []string {
+	lines = append(lines, "")
+	copy(lines[at+1:], lines[at:])
+	lines[at] = line
+	return lines
 }
 
 func hasLinePrefix(lines []string, prefix string) bool {

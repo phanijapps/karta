@@ -17,9 +17,6 @@ import (
 	"zbot/zh/domain"
 )
 
-// engineName is the engine's name — the one this product has.
-const engineName = "einohand"
-
 // mountEngine constructs einohand, publishes it on the seam slot from the
 // root scope (it has no piece of its own: nothing to withdraw at
 // shutdown), and fills the kit with what this build has.

@@ -57,9 +57,6 @@ func TestBootMountsEinohand(t *testing.T) {
 	if sw := analystFor(kit.defaultSteps); sw.on || sw.reason != analystBypassReason || sw.steps != einohand.DefaultMaxSteps || kit.defaultSteps != einohand.DefaultMaxSteps {
 		t.Fatalf("the analyst switch = %+v (kit.defaultSteps %d)", sw, kit.defaultSteps)
 	}
-	if engineName != eng.Name() {
-		t.Fatalf("engineName = %q, want the mounted engine's %q", engineName, eng.Name())
-	}
 	// 20/30: session hosts — ensureWard, runDir, and the two droppers the
 	// leave/delete routes need
 	if kit.ensureWard == nil || kit.runDir == nil || kit.dropWard == nil || kit.evictWard == nil {

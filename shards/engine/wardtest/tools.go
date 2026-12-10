@@ -111,7 +111,7 @@ func (t wardShellTool) Exec(ctx context.Context, args string) domain.Result {
 	v := t.h.view
 	t.h.mu.Unlock()
 	if v == nil {
-		return domain.Result{Err: fmt.Errorf("shell: no active ward — call ward_use(name=...) first")}
+		return domain.Result{Err: fmt.Errorf("shell: no active ward — run `karta ward use NAME` first")}
 	}
 	timeout := 120 * time.Second
 	if in.Timeout > 0 {

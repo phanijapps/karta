@@ -96,7 +96,6 @@ type Service struct {
 	resolve   CredentialResolver
 	completer Completer
 	toolProv  domain.Provider
-	caps      *domain.CapabilityRegistry // the planes' capabilities (15); nil renders from tool defs
 	bus       *eventbus.Bus
 
 	sendMu     sync.Mutex // serializes whole exchanges (never holds a db tx over a provider call)
@@ -191,10 +190,8 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 	if err != nil {
 		return fail(err)
 	}
-	// The roster first (15): the tools this exchange offers decide what
-	// the prompt may tell the model — the roster section is rendered from
-	// the same list the model gets, so the two cannot disagree. (14: the
-	// persona promised memory_remember while this roster withheld it.)
+	// The tools this exchange offers are the model's own definitions (the
+	// prompt's roster section went with the eino engine, 31).
 	toolProv := s.toolProv
 	if s.extraTools != nil {
 		if extra := s.extraTools(); len(extra) > 0 {

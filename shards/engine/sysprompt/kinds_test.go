@@ -22,7 +22,7 @@ func writeKinds(t *testing.T, files map[string]string) string {
 }
 
 // TestKindRender (27): a kind is an ordered YAML array of sections; each
-// renders as a tag; engine-namespaced sections skip on other engines;
+// renders as a tag; ;
 // an empty dynamic result skips; dynamic-only renders the dynamics.
 func TestKindRender(t *testing.T) {
 	dir := writeKinds(t, map[string]string{

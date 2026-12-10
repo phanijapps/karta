@@ -79,7 +79,6 @@ func TestNoSnapshotRequestThroughBootListProviderRefreshAndRun(t *testing.T) {
 	fc := &capturingCompleter{}
 	svc := chat.NewStoreBacked(db, ps, fc, listProv{}, bus, nil)
 	svc.SetPromptComposer(func(context.Context, string) (string, error) { return "## Role\n\nYou are Karta.\n", nil })
-	svc.SetCapabilities(mounted.caps)
 	wireChatToolPlane(svc, nil, mounted.caps, db, bus, &engineKit{}, providers.NewCatalog())
 
 	api := server.New(ps, providers.NewClient(), catalog, svc, nil, bus, db, nil, nil, nil, nil, "test")

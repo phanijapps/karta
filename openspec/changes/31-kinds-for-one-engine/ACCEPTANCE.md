@@ -39,7 +39,7 @@ pass shards/engine ./intent TestWardStepInSection TestResearchKindTellsTheBudget
 ## AC5 — no prefixed key, no roster machinery in the tree
 
 ```bash
-[ "$(grep -rn 'ToolRosterMarker\|WithRoster\|RosterNames\|KartaWardStep\|karta_ward_step' --include='*.go' zh shards daemon agent-jk engines | wc -l)" = 0 ] && echo "AC5 MET"
+[ "$(grep -rn 'ToolRosterMarker\|WithRoster\|RosterNames\|KartaWardStep\|karta_ward_step\|RenderRoster' --include='*.go' zh shards daemon agent-jk engines | grep -v '_test.go' | wc -l)" = 0 ] && echo "AC5 MET"
 ```
 
 ## AC6 — the oracle
@@ -56,7 +56,7 @@ grep -q 'VERIFY_EXIT=0' /tmp/ac31-verify.log && echo "AC6 MET"
 | AC2 | `--- FAIL: TestPromptKindsSeed` (the seeded kind carried `eino.*`/`einohand.*` lines) | 1 |
 | AC3 | `TestKindsMigrateToOneEngine`/`TestHandResearchSeedsOnAMarkedHome` did not exist (`undefined` — the config package's build under AC2's run) | 1 |
 | AC4 | the intent package's build failed (`too many arguments in call to sysprompt.NewRenderer`; `KartaWardStep`) | 1 |
-| AC5 | 35 references to the roster machinery and `karta_ward_step` in the tree | 1 |
+| AC5 | 22 references to the roster machinery, `karta_ward_step` and `RenderRoster` in non-test Go (the migration's test inputs carry the old grammar on purpose) | 1 |
 | AC6 | (the oracle — measured after) | — |
 
 ## Plants
@@ -71,3 +71,19 @@ grep -q 'VERIFY_EXIT=0' /tmp/ac31-verify.log && echo "AC6 MET"
 | 31.3 the ward step line is carried | `einohand.ward_step` dropped instead of unprefixed | `research.yaml = […]` without `- ward_step` |
 
 Each restored byte-identical (`cmp`); the three packages green after.
+
+## Review round 1 (`zbot-reviewer`, read-only over 49f2bee)
+
+No P0; 1 P1, 8 P2 — all fixed:
+
+| Finding | Fix | Test |
+|---|---|---|
+| P1 the `system-prompt` delta left "Dynamic sections are appended per surface" (28's text: two engine-specific ward steps, the roster marker) and "The persona" (27's: the research protocol keeps its place) unmodified | both MODIFIED in the delta: one ward step carrying the engine's verb, no roster; the engine's protocol takes the research protocol's place | — |
+| P2 D3's pass two: protocol/budget landed at the file's end without a method line, below a comment placed after the method; the shipped two-engine header survived the carry; a file whose only match was an unknown prefix was rewritten byte-identically | inserted after the last static section before the first dynamic one, comments kept above it; the header's engine clause dropped by content; `changed` only when a line moved | `TestKindsMigrateToOneEngine/{no_method_line,a_comment_after_the_method,the_two-engine_header}` |
+| P2 `seededKinds`' comment described the retired order its code did not follow | the comment tells the code's order, and the fresh-vs-carried difference | — |
+| P2 AC5's grep counted the migration's test inputs | non-test files only; the before-count re-taken with the same scope (32) | — |
+| P2 records: unticked tasks, the `# Research` heading claimed (30 had already done it), the proposal's stale bullets | ticked / struck with reason / rewritten | — |
+| P2 stale documents and comments naming the removed machinery (boot, kernel, sysprompt ×3, a test comment, chat ×2, the architecture doc) | one sweep | — |
+| P2 dead plumbing: `chat.Service.caps`/`SetCapabilities` (write-only), `boot.engineName` (its own assertion), `RenderRoster` and friends (tests only) | deleted with their tests; `Capability`'s roster fields inventoried for 34/38 | the packages' suites |
+| P2 the rewritten chat-plane test under-asserted its comment | the comment states the two facts it proves | — |
+| P2 (pre-existing) `shell`'s no-ward error named `ward_use(name=...)`; the eino-era seeds contradict `hand-research.md` if re-listed | the string names `karta ward use NAME`; the seed retirement named in D4 (38) | — |

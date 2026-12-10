@@ -51,12 +51,10 @@ prompt kind under `~/.zbot/config/prompts/kinds/` — `quick_chat.yaml`,
 - os: os-linux.md
 - method: method.md
 - context: $recall   # a section the daemon fills per request; empty = no section
-- eino.roster: $roster   # only when the eino engine runs: the tools it offers
 ```
 
-A key may carry an engine prefix (`eino.roster: $roster` — only when the
-eino engine runs) and `!` (the section must resolve or the exchange
-fails). A value is a prompt file, `$input`, or inline text after `|`.
+A key is `name` or `name!` (the section must resolve or the exchange
+fails; no engine prefix — one engine, 31). A value is a prompt file, `$input`, or inline text after `|`.
 The research kind adds the research protocol and the inputs the goal-run
 wrapper fills (`$task_analysis`, `$ward_step`, `$skills`); the analyst's
 kind carries its rubric and the plan protocol. Deleting a line removes
