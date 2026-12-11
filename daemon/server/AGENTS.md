@@ -62,7 +62,8 @@ COMPOSER (rule 6.4), not a shard. Never imports clients or UI code.
 - MCP/skill handlers (registry_handlers.go): mutations run through
   `registry.Registry` write paths (serialized with its watcher);
   listings carry bounded per-file `load_errors`; `PATCH` is full-replace
-  (PUT semantics). Error mapping (`writeRegistryError`):
+  (PUT semantics; the manifest's `description:` is carried — see below).
+  Error mapping (`writeRegistryError`):
   not_found → 404; duplicate_name (name OR occupied target path) → 409;
   invalid_name/invalid_manifest → 400; capacity → 409
   `mcp_limit`/`skill_limit`; io_error/unconfigured → 500. The MCP test

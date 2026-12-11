@@ -87,3 +87,7 @@ No P0; 1 P1, 3 P2 — all fixed:
 | P2 the `MCPBody` fallback and a boot comment kept the old wording | both updated | — |
 | P2 the second `keepMCPDescription` call site (the edit-as-JSON replace) had no test; the rename checked only the snapshot | the test drives the replace and reads the renamed file | `TestMcpUpdateKeepsTheDescription` — plant: the replace's call removed → `after the edit-as-JSON replace: the manifest lost its description` |
 | P2 records: "six package documents" (seven); D4 did not name the mapper; D2's "like every input's" | all three | — |
+
+## Review round 3 (`zbot-reviewer`, read-only over 90d0471 — closing)
+
+No P0, no P1, 3 P2 (records and a test comment) — fixed: `tasks.md` counts eight package documents; the replace step's pasted entry now carries a `description` of its own, so it proves the drop-then-keep the comment describes; two phrasings name both update paths exactly.

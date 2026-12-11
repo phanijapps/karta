@@ -68,7 +68,9 @@ func TestMcpUpdateKeepsTheDescription(t *testing.T) {
 	// an edit-as-JSON replace: the mapper does not know the key (it warns
 	// "ignored unknown key"), so the manifest's current line is kept
 	if code, body := mustDo(t, daemon, "POST", "/api/mcps/import", map[string]any{
-		"document":    "{\"mcpServers\":{\"brave2\":{\"command\":\"brave-mcp\",\"args\":[\"--quiet\"]}}}",
+		// the pasted entry carries a description of its own: the mapper drops
+		// the key, and the manifest's current line is what stays
+		"document":    "{\"mcpServers\":{\"brave2\":{\"command\":\"brave-mcp\",\"args\":[\"--quiet\"],\"description\":\"pasted\"}}}",
 		"replaceName": "brave2",
 	}); code != http.StatusOK {
 		t.Fatalf("import replace: %d %s", code, body)
