@@ -70,7 +70,7 @@ type Deps struct {
 	// that means (the guard: nothing to refuse).
 	InputBudget func(provider, modelID string) int
 	// ContextPolicyFor is the context policy a send consults for the model
-	// (37): nil = the input guard over InputBudget.
+	// (37): nil = the standard policy, `compaction.One` (the guard and the clearing, 39).
 	ContextPolicyFor func(provider, modelID string) compaction.ContextPolicy
 	// MaxSteps is the default step bound; SystemPrompt the default prompt.
 	MaxSteps     int

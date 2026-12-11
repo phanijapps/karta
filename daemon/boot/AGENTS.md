@@ -240,6 +240,6 @@ and then noticed at boot.
 
 **The MCP lines (36).** `mcpsection.go`: `mcpServerLines(snapshot, caps)` — the configured, enabled servers in name order, each with its `description:` or a summary of the tools the research plane's `mcp` capability offers under it (`mcpToolSummary`), else `no tools listed for this run`. `intentRecipe` hands it to the wrapper as `MCPServers` (read per run); `intentDeps.caps` carries the plate's registry. Quick Chat is unchanged — it offers MCP tools as native tool definitions.
 
-**The context policies (37).** `contextpolicy.go`: `contextPoliciesFor(cfg.Compaction, compaction.KnownPolicies(), logf)` is the mapping handed to the engine as `Deps.ContextPolicyFor` through `engineMountInputs.contextPolicies` — today the input guard for every model, a model mapped only when `compaction.freehand_models` names a policy that exists.
+**The context policies (37).** `contextpolicy.go`: `contextPoliciesFor(cfg.Compaction, compaction.KnownPolicies(), logf)` is the mapping handed to the engine as `Deps.ContextPolicyFor` through `engineMountInputs.contextPolicies` — the standard policy (`compaction.One` since 39) for every model, a model mapped only when `compaction.freehand_models` names a policy that exists.
 
 **One context policy on both planes (39).** `chatpolicy.go`: `wireChatContextPolicy` installs the chat's policy (`chat.ClearingPolicy`) and its ceiling (the kit's budget, read per send; unresolvable = nothing cleared); the engine's comes through its `ContextPolicyFor` seam, `compaction.One` the default.

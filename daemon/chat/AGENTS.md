@@ -38,7 +38,7 @@ engine layer generalizes.
   returned alongside the persisted user row and cursor.
 - `SyncIn` pages one session's transcript for clients (page cursor =
   last delivered seq, never the database tail).
-- Imports store + providers + tools + eventbus + domain; never imports
+- Imports store + providers + compaction (39) + tools + eventbus + domain; never imports
   the server or any client code.
 
 **The exchange offers its tools as definitions.** The tool set is

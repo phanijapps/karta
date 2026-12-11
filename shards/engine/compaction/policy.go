@@ -7,9 +7,9 @@ import (
 )
 
 // The context-policy seam (37). Before every send the hand loop asks the
-// run's context policy; today the only policy is the input guard, moved
-// behind the seam unchanged. The owner's compaction policies — chosen per
-// model at runtime — join `KnownPolicies` later; `compaction.freehand_models`
+// run's context policy — since 39 `One`, the input guard plus the clearing
+// of junk; the owner's further policies, chosen per model at runtime, join
+// `KnownPolicies`; `compaction.freehand_models`
 // already names a policy per model and is read now, used when one exists.
 
 // Request is what the engine asks about: the model and the request as the
@@ -68,7 +68,7 @@ func (p *Policies) Set(model string, pol ContextPolicy) {
 // For is the policy a send consults.
 func (p *Policies) For(provider, modelID string) ContextPolicy {
 	if p == nil {
-		return InputGuard{}
+		return One{}
 	}
 	if pol, ok := p.byModel[provider+"/"+modelID]; ok {
 		return pol
@@ -78,7 +78,7 @@ func (p *Policies) For(provider, modelID string) ContextPolicy {
 
 // PoliciesFromConfig reads `compaction.freehand_models`: each model gets
 // the policy named for it when that policy exists; a name that is no
-// policy yet is said once (the input guard applies until it is).
+// policy yet is said once (the default policy applies).
 func PoliciesFromConfig(cfg config.CompactionConfig, known map[string]ContextPolicy, logf func(string, ...any)) *Policies {
 	p := NewPolicies(One{})
 	names := make([]string, 0, len(cfg.FreehandModels))
@@ -93,7 +93,7 @@ func PoliciesFromConfig(cfg config.CompactionConfig, known map[string]ContextPol
 			continue
 		}
 		if logf != nil {
-			logf("compaction.freehand_models: %s names policy %q: no such policy yet — the input guard applies", model, name)
+			logf("compaction.freehand_models: %s names policy %q: no such policy yet — the default policy applies", model, name)
 		}
 	}
 	return p

@@ -164,18 +164,19 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 			return
 		}
 		msgs := compose(in.req.system, history, in.req.goal, live)
-		msgs = e.clearContext(ctx, in, rc, e.inputLimit(in.provider.Name, in.req.modelID), msgs) // junk cleared before the guard (39)
+		limit := e.inputLimit(in.provider.Name, in.req.modelID)
 		tools, err := (bashTool{}).Info(ctx)
 		if err != nil {
 			errText = err.Error()
 			return
 		}
+		msgs = e.clearContext(ctx, in, rc, limit, msgs, []*schema.ToolInfo{tools}) // junk cleared before the guard (39)
 		if step > 1 {
 			// the meter (32, FreeHand style): after every step the next
 			// request ends with one line saying where the run stands
 			msgs[len(msgs)-1] = metered(msgs[len(msgs)-1], meterLine(step-1, maxSteps, requestBytes(msgs, []*schema.ToolInfo{tools}), totals, time.Since(began)))
 		}
-		if err := e.checkRequest(in.provider.Name, in.req.modelID, e.inputLimit(in.provider.Name, in.req.modelID), msgs, []*schema.ToolInfo{tools}); err != nil {
+		if err := e.checkRequest(in.provider.Name, in.req.modelID, limit, msgs, []*schema.ToolInfo{tools}); err != nil {
 			errText = err.Error()
 			e.emit(ctx, rc, domain.EventAgentStep, "engine: "+err.Error())
 			return

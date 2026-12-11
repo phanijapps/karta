@@ -48,8 +48,8 @@ func TestPoliciesRouteAModel(t *testing.T) {
 		t.Fatal("the mapping ignored the provider")
 	}
 	var none *Policies
-	if _, ok := none.For("zai", "glm-5.3").(InputGuard); !ok {
-		t.Fatal("a nil registry is not the input guard")
+	if _, ok := none.For("zai", "glm-5.3").(One); !ok { // the default since 39
+		t.Fatal("a nil registry is not the standard policy")
 	}
 	_ = p.For("zai", "glm-5.3").Check(Request{Model: "glm-5.3", Limit: 7, Bytes: 9})
 	if len(fake.calls) != 1 || fake.calls[0] != (Request{Model: "glm-5.3", Limit: 7, Bytes: 9}) {

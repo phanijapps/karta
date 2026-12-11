@@ -3,7 +3,7 @@ package boot
 // The context-policy seam, wired (37): the composition root maps the models
 // `compaction.freehand_models` names to the policies that exist (today the
 // input guard alone), and the engine asks that mapping before every send.
-// A name that is no policy yet is said once at boot; the guard applies.
+// A name that is no policy yet is said once at boot; the default policy applies.
 
 import (
 	"zbot/shard/engine/compaction"

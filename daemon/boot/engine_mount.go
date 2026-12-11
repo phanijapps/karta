@@ -30,7 +30,7 @@ type engineMountInputs struct {
 	// skillRows is the session's skills (34): the engine's `karta skill list`.
 	skillRows func(sessionID string) []registry.SkillEntry
 	// contextPolicies is the context policy per model (37); nil = the
-	// engine's input guard alone.
+	// engine's standard policy, `compaction.One` (39).
 	contextPolicies func(provider, modelID string) compaction.ContextPolicy
 	paths           config.Paths
 }

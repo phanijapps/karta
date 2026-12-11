@@ -1,10 +1,12 @@
 # agent-engine delta (39)
 
+Supersedes 37's "the input guard SHALL be the default policy": the default is the guard plus the clearing below, on both planes.
+
 ## ADDED Requirements
 
 ### Requirement: Context is cleared when junk fills it
 
-Before every model request — the step's, the budget checkpoint's and the final answer's — the engine SHALL apply the one context policy: when the request's estimate reaches half the model's input limit, the OLDEST tool results SHALL be cleared (their bodies replaced by a stub that names the size that was there) until the estimate is under 30% of the limit; the newest four tool results SHALL stay; the persona, the person's words and the model's own messages SHALL never be cleared. The input guard SHALL see the cleared request. Every clearing SHALL emit `compaction_triggered` with the strategy, the estimates before and after. The stored rows SHALL keep their full text — the clearing is the model's, not the person's. A model with no known limit SHALL clear nothing.
+Before every model request — the step's, the budget checkpoint's and the final answer's — the engine SHALL apply the one context policy: when the request's estimate reaches half the model's input limit, the OLDEST tool results SHALL be cleared (their bodies replaced by a stub that names the size that was there) until the estimate is under 30% of the limit; the newest four tool results SHALL stay, and so shall every tool result the model has not read yet (those after its last message); the persona, the person's words and the model's own messages SHALL never be cleared. The input guard SHALL see the cleared request. Every clearing SHALL emit `compaction_triggered` with the strategy, the estimates before and after. The stored rows SHALL keep their full text — the clearing is the model's, not the person's. A model with no known limit SHALL clear nothing.
 
 #### Scenario: A run goes on where it used to fail
 - **WHEN** a run's tool results grow until a request would exceed the model's input limit
@@ -15,5 +17,5 @@ Before every model request — the step's, the budget checkpoint's and the final
 - **THEN** the stored tool rows still carry their full output
 
 #### Scenario: Nothing to clear
-- **WHEN** a request is under half the limit, or holds no tool result older than the newest four
+- **WHEN** a request is under half the limit, or holds no read tool result older than the newest four
 - **THEN** nothing is cleared and no event is emitted

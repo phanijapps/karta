@@ -290,9 +290,10 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// The semantic fields (35b): the cheapest configured model writes them in
 	// the background; a run's rows start it again when a new skill appears.
 	semantic := newSemanticWriter(ctx, home, kit, provStore, cfg.Skills.SemanticModel)
-	skillRows := skillRowsFor(home, kit, semantic) // lazy: the engine assigns activeWardView in mountEngine, below
+	skillRows := skillRowsFor(home, kit, semantic)                                                // lazy: the engine assigns activeWardView in mountEngine, below
+	contextPolicies := contextPoliciesFor(cfg.Compaction, compaction.KnownPolicies(), log.Printf) // the one registry both planes ask (39)
 	if err := mounted.mountEngine(ctx, engineMountInputs{reg: reg, provStore: provStore, db: db, bus: bus, caps: mounted.caps, skillRows: skillRows, wardProvider: wardProvider, paths: paths,
-		contextPolicies: contextPoliciesFor(cfg.Compaction, compaction.KnownPolicies(), log.Printf)}, kit); err != nil {
+		contextPolicies: contextPolicies}, kit); err != nil {
 		return err
 	}
 	catalog := kit.catalog
@@ -313,7 +314,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// recall rides inside as the context section).
 	wireLeanChat(chatSvc, alayaSys, renderer)
 	// The context policy (39): the same clearing the engine applies, over the chat's messages.
-	wireChatContextPolicy(chatSvc, kit)
+	wireChatContextPolicy(chatSvc, kit, contextPolicies)
 
 	// Resource index: registry snapshot + probed MCP tools → alaya
 	// reserved kinds; reconciled on boot (the coalescing worker's

@@ -6,13 +6,15 @@ import "fmt"
 // planes. The owner's rule: when the context fills with junk it is
 // cleared. Junk is a tool result — a shell dump, a file, an MCP answer:
 // the model has read it, its own messages around it say what it found,
-// and re-reading it costs on every later step. So when the request's
-// estimate reaches Threshold of the model's input limit, the OLDEST tool
-// results are cleared — their bodies replaced by a stub — until the
-// estimate is under Target; the newest Keep stay. The persona, the
-// person's words and the model's own are never touched. No model call:
-// the policy is arithmetic over sizes, the same on both planes, and the
-// clearing is the model's — the stored transcript keeps every byte.
+// and re-reading it costs on every later step. So when a request's
+// estimate reaches Threshold of the model's input limit, the OLDEST read
+// tool results are cleared — their bodies replaced by a stub — until the
+// estimate is under Target; the newest Keep stay, and so does every tool
+// result the model has not read yet (those after its last message). The
+// persona, the person's words and the model's own are never touched. No
+// model call: the policy is arithmetic over sizes, the same on both
+// planes, and the clearing is the model's — the stored transcript keeps
+// every byte.
 
 // The defaults; variables so a later change can tune them by measurement.
 var (
@@ -21,11 +23,19 @@ var (
 	ClearKeep      = 4   // the newest tool results stay
 )
 
-// Message is a message as the policy sees it: its role and its size in
-// bytes — the measure the input guard uses, before the token estimate.
+// The roles the policy tells apart.
+const (
+	RoleTool = "tool"
+	RoleDef  = "tool-def" // a tool definition's bytes: overhead, never a candidate
+)
+
+// Message is a message as the policy sees it: its role, its size in bytes
+// (measured as the input guard measures a request), and whether it is
+// already a stub — a cleared row is never cleared again.
 type Message struct {
-	Role  string // "system", "user", "assistant", "tool"
-	Bytes int
+	Role    string
+	Bytes   int
+	Cleared bool
 }
 
 // ClearingPlan is what one planning pass decided.
@@ -78,44 +88,52 @@ func EstimateTokens(bytes int) int {
 	return (bytes+2)/3 + requestHeadroom
 }
 
-// Stub is what a cleared tool result becomes.
+// Stub is what a cleared tool result becomes; it names the size that was
+// there. A result shorter than its stub is never cleared.
 func Stub(bytes int) string {
 	return fmt.Sprintf("%sa tool result of %d bytes — the context was filling; the assistant's messages around it say what it found, and the command can be run again]", ClearedPrefix, bytes)
 }
 
 // Plan says which tool results to clear, given the model's input limit
-// (0 = unknown: nothing) and the request's messages in order. It never
-// clears the newest Keep tool results, and stops once the estimate is
-// under Target.
+// and the request's messages in order. Nothing when the limit is unknown
+// or no request could ever fit it (the guard's own case); nothing under
+// the threshold. Candidates are the READ tool results — those before the
+// model's last message — that are not already stubs; the newest Keep of
+// all the tool results stay; the rest clear oldest first until the
+// estimate is under Target or a row would not shrink.
 func (c Clearing) Plan(limit int, msgs []Message) ClearingPlan {
 	var plan ClearingPlan
 	total := 0
-	var tools []int // tool-result indexes, oldest first
+	var tools []int // every tool result, oldest first
+	lastAssistant := -1
 	for i, m := range msgs {
 		total += m.Bytes
-		if m.Role == "tool" {
+		switch m.Role {
+		case RoleTool:
 			tools = append(tools, i)
+		case "assistant":
+			lastAssistant = i
 		}
 	}
 	plan.Before = EstimateTokens(total)
 	plan.After = plan.Before
-	if limit <= 0 {
+	if limit <= requestHeadroom || float64(plan.Before) < float64(limit)*c.threshold() {
 		return plan
 	}
-	if float64(plan.Before) < float64(limit)*c.threshold() {
-		return plan
-	}
+	// the newest Keep of all the tool results stay, by position
+	keepFrom := len(tools) - c.keep() // the tool results at or after this position stay (the newest Keep)
 	target := float64(limit) * c.target()
-	// newest Keep stay; clear the rest oldest first until under the target
-	after := plan.Before
-	clearable := len(tools) - c.keep()
+	afterBytes := total
 	for k, i := range tools {
-		if k >= clearable || float64(after) <= target {
+		if k >= keepFrom || i > lastAssistant || msgs[i].Cleared || msgs[i].Bytes <= len(Stub(msgs[i].Bytes)) {
+			continue
+		}
+		if float64(EstimateTokens(afterBytes)) <= target {
 			break
 		}
+		afterBytes = afterBytes - msgs[i].Bytes + len(Stub(msgs[i].Bytes))
 		plan.Clear = append(plan.Clear, i)
-		after -= EstimateTokens(msgs[i].Bytes)
 	}
-	plan.After = after
+	plan.After = EstimateTokens(afterBytes)
 	return plan
 }

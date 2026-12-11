@@ -40,8 +40,12 @@ func TestClearingPlan(t *testing.T) {
 	if !reflect.DeepEqual(p.Clear, []int{3, 5, 7, 9}) {
 		t.Fatalf("clear = %v (roles %v)", p.Clear, roles(msgs))
 	}
-	if p.Before <= p.After || p.After >= p.Before {
+	if p.After < 0 || p.After >= p.Before {
 		t.Fatalf("before=%d after=%d", p.Before, p.After)
+	}
+	// the estimate after counts each stub's bytes (a stub is not free) and never double-counts the headroom
+	if want := EstimateTokens(25800 - 4*(kb-len(Stub(kb)))); p.After != want {
+		t.Fatalf("after=%d want=%d", p.After, want)
 	}
 	// no limit (unknown): nothing is cleared — the guard refuses nothing either
 	if p := c.Plan(0, msgs); len(p.Clear) != 0 {
@@ -51,6 +55,26 @@ func TestClearingPlan(t *testing.T) {
 	small := []Message{{Role: "system", Bytes: kb}, {Role: "tool", Bytes: kb}}
 	if p := c.Plan(60000, small); len(p.Clear) != 0 {
 		t.Fatalf("cleared under the threshold: %v", p.Clear)
+	}
+	// unread results stay: tool results after the model's last message are
+	// never cleared — the model has not seen them yet
+	// (two read results before the model's last message, five unread after it)
+	tail := []Message{{Role: "user", Bytes: kb * 20}, {Role: "tool", Bytes: kb * 20}, {Role: "tool", Bytes: kb * 20}, {Role: "assistant", Bytes: 300}}
+	for i := 0; i < 5; i++ {
+		tail = append(tail, Message{Role: "tool", Bytes: kb * 20})
+	}
+	if p := c.Plan(10000, tail); !reflect.DeepEqual(p.Clear, []int{1, 2}) || p.After < 0 || p.After >= p.Before {
+		t.Fatalf("unread results: %+v", p)
+	}
+	// a stub is never cleared again, and a row that would not shrink is left
+	stubs := []Message{{Role: "user", Bytes: kb * 20}, {Role: "assistant", Bytes: 300}, {Role: "tool", Bytes: 154, Cleared: true}, {Role: "tool", Bytes: 100}, {Role: "tool", Bytes: kb}, {Role: "tool", Bytes: kb}, {Role: "tool", Bytes: kb}, {Role: "tool", Bytes: kb}, {Role: "assistant", Bytes: 300}}
+	// (the 100-byte row at 3 would not shrink: left as it is)
+	if p := (Clearing{Keep: 2}).Plan(10000, stubs); !reflect.DeepEqual(p.Clear, []int{4, 5}) || p.After < 0 || p.After >= p.Before {
+		t.Fatalf("stubs and short rows: %+v", p)
+	}
+	// a limit no request could ever fit clears nothing (the guard's own case)
+	if p := c.Plan(1, stubs); len(p.Clear) != 0 {
+		t.Fatalf("a fail-closed limit cleared: %v", p.Clear)
 	}
 	// only tool results are candidates: a context of assistant words over the threshold clears nothing
 	words := []Message{{Role: "user", Bytes: kb * 20}}

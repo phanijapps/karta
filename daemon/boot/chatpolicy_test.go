@@ -6,10 +6,14 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"zbot/daemon/chat"
+	"zbot/shard/engine/compaction"
+	"zbot/shard/engine/config"
 	"zbot/shard/engine/providers"
 	"zbot/shard/engine/store"
+	"zbot/zh/domain"
 	"zbot/zh/eventbus"
 )
 
@@ -27,7 +31,16 @@ func TestChatContextPolicyIsWired(t *testing.T) {
 	}
 	resolve := func(context.Context, providers.Provider) (string, error) { return "", nil }
 	fc := &chatRecordingCompleter{}
-	svc := chat.New(st, lookup, resolve, fc, emptyProvider{}, eventbus.New(), nil)
+	bus := eventbus.New()
+	t.Cleanup(bus.Close)
+	live := make(chan domain.TimelineEvent, 16)
+	sub := bus.Subscribe(context.Background(), chat.DefaultSessionID)
+	go func() {
+		for evt := range sub.Events() {
+			live <- evt
+		}
+	}()
+	svc := chat.New(st, lookup, resolve, fc, emptyProvider{}, bus, nil)
 	svc.SetPromptComposer(func(context.Context, string) (string, error) { return "<role>Karta.</role>", nil })
 	kit := &engineKit{budget: func(provider, model string) (int, error) {
 		if model == "known" {
@@ -35,7 +48,7 @@ func TestChatContextPolicyIsWired(t *testing.T) {
 		}
 		return 0, fmt.Errorf("unresolvable")
 	}}
-	wireChatContextPolicy(svc, kit)
+	wireChatContextPolicy(svc, kit, compaction.PoliciesFromConfig(config.CompactionConfig{}, compaction.KnownPolicies(), nil).For)
 	sid := chat.DefaultSessionID
 	if _, err := st.EnsureSession(sid, "chat"); err != nil {
 		t.Fatal(err)
@@ -57,6 +70,23 @@ func TestChatContextPolicyIsWired(t *testing.T) {
 	}
 	if cleared := countCleared(fc.last); cleared == 0 {
 		t.Fatalf("the wired policy cleared nothing: %d tool rows", countTools(fc.last))
+	}
+	// the live frame carries the text and the stats (not a blank frame)
+	deadline := time.After(2 * time.Second)
+	for seen := false; !seen; {
+		var evt domain.TimelineEvent
+		select {
+		case evt = <-live:
+		case <-deadline:
+			t.Fatal("no live clearing frame")
+		}
+		if evt.Kind != domain.EventCompactionTriggered {
+			continue // the send's own frames come first
+		}
+		seen = true
+		if !strings.Contains(evt.Text, "cleared") || evt.Compaction == nil || evt.Compaction.Strategy != "clear" || evt.Compaction.MessagesBefore == 0 {
+			t.Fatalf("the live clearing frame: %+v", evt)
+		}
 	}
 	fc.last = nil
 	if out := svc.SendIn(context.Background(), sid, "hi", "p", "unknown"); out.Err != nil {
