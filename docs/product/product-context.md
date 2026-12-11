@@ -124,8 +124,9 @@ run starts on its first model call; the research prompt carries the ward
 guidance as text (a ward is for work worth keeping — `karta ward list`,
 `karta ward use`, `karta ward create`) and states the step budget; the
 Timeline shows `analysis_bypassed` naming why. The analyst's Settings
-card and endpoints are gone (38a); its bypassed machinery stays wired
-until 38b retires it.
+card and endpoints are gone (38a) and so is its machinery (38b): no
+decision precedes a run, no `analysis_*` event is written; intent analysis
+returns inside the session as a skill.
 A research ward is four things — `AGENTS.md`, `wiki/`, `src/`,
 `.attachments/` — and the work is done by script.
 

@@ -2,7 +2,6 @@ package engine_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -76,13 +75,6 @@ func TestPrepareResearchIntentCleansFailedOversizedFirstClaim(t *testing.T) {
 	}
 }
 
-type intentFixtureCompleter struct{ calls int }
-
-func (f *intentFixtureCompleter) Complete(context.Context, string, string, string, string) (string, error) {
-	f.calls++
-	return `{"primary_intent":"research-task","hidden_intents":[],"solution_path":"Investigate the original task","complexity":"M","recommended_skills":[],"recommended_agents":[],"recommended_mcp_tools":[],"ward_recommendation":{"action":"create_new","ward_name":"research","reason":"domain"},"execution_strategy":{"approach":"simple","explanation":"one task"}}`, nil
-}
-
 type intentFixtureEngine struct {
 	db       *store.Store
 	requests []domain.GoalRequest
@@ -118,44 +110,21 @@ func TestResearchIntentEndToEndAcrossContinuationAndRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	completer := &intentFixtureCompleter{}
 	engine := &intentFixtureEngine{db: db}
 	makeWrapper := func(db *store.Store) *intent.Wrapper {
-		return &intent.Wrapper{Engine: engine, Analyzer: &intent.Analyzer{Completer: completer}, Cfg: intent.Config{
-			Enabled: true, BindModel: func(context.Context, string) (string, string, error) { return "fingerprint", "cloud", nil },
+		return &intent.Wrapper{Engine: engine, Cfg: intent.Config{
+			BindModel:      func(context.Context, string) (string, string, error) { return "fingerprint", "cloud", nil },
 			RenderResearch: func(sysprompt.Inputs, bool) (string, error) { return "<role>I am Karta.</role>", nil },
+			AbortResearchStart: func(sid, _ string, owner bool) {
+				if owner {
+					if err := db.DiscardUnstartedResearchClaim(sid, "x"); err != nil {
+						t.Error(err)
+					}
+				}
+			},
 			PrepareResearchIntent: func(sid, goal string) (bool, bool, string, *domain.IntentAnalysisPayload, error) {
 				out, err := db.PrepareResearchIntent(sid, goal)
 				return out.Research, out.Owner, out.Goal, out.Analysis, err
-			},
-			CommitOriginalAnalysis: func(goal string, ev domain.TimelineEvent) error {
-				if err := db.AppendResearchAnalysis(goal, ev); err != nil {
-					return err
-				}
-				state, err := db.ResearchIntent(ev.SessionID)
-				if err != nil {
-					return fmt.Errorf("read published analysis state: %w", err)
-				}
-				if state == nil || state.EventID != ev.ID || state.Availability != "available" {
-					return fmt.Errorf("published analysis lacks committed original state: %+v", state)
-				}
-				return nil
-			},
-			BeginAnalysis: func(sid, goal, _ string) string {
-				id, e := db.CreateAnalysisExecution(sid, "intent-analyst", goal)
-				if e != nil {
-					t.Error(e)
-				}
-				return id
-			},
-			Emit: func(ev domain.TimelineEvent) {
-				payload, e := json.Marshal(map[string]any{"intent_analysis": ev.IntentAnalysis})
-				if e != nil {
-					t.Error(e)
-				}
-				if e = db.AppendEvent(store.Event{ID: ev.ID, SessionID: ev.SessionID, ExecutionID: ev.ExecutionID, Kind: string(ev.Kind), Payload: string(payload)}); e != nil {
-					t.Error(e)
-				}
 			},
 		}}
 	}
@@ -170,11 +139,10 @@ func TestResearchIntentEndToEndAcrossContinuationAndRestart(t *testing.T) {
 	w := makeWrapper(db)
 	run(w, "Research the original question")
 	run(w, "Focus on the second issue")
-	if completer.calls != 1 {
-		t.Fatalf("analyst calls=%d", completer.calls)
-	}
 	original, err := db.ResearchIntent("research")
-	if err != nil || original == nil || original.Availability != "available" || original.EventID == "" {
+	// the session's purpose is its original goal, claimed on the first
+	// send; no analysis is made or recorded since the analyst left (38b)
+	if err != nil || original == nil || original.Availability != "unavailable" || original.Goal != "Research the original question" || original.EventID != "" {
 		t.Fatalf("original: %+v %v", original, err)
 	}
 	if err = db.Close(); err != nil {
@@ -188,9 +156,6 @@ func TestResearchIntentEndToEndAcrossContinuationAndRestart(t *testing.T) {
 	engine.db = db
 	w = makeWrapper(db)
 	run(w, "Finish the report")
-	if completer.calls != 1 {
-		t.Fatalf("analyst repeated after restart: %d", completer.calls)
-	}
 	history, err := db.Events("research", "", 100)
 	if err != nil {
 		t.Fatal(err)
@@ -204,11 +169,11 @@ func TestResearchIntentEndToEndAcrossContinuationAndRestart(t *testing.T) {
 			bypassed++
 		}
 	}
-	if completed != 1 || bypassed != 2 {
-		t.Fatalf("analysis event history: completed=%d bypassed=%d", completed, bypassed)
+	if completed != 0 || bypassed != 0 {
+		t.Fatalf("analysis event history: completed=%d bypassed=%d (none since the analyst left)", completed, bypassed)
 	}
 	last := engine.requests[len(engine.requests)-1]
-	if last.Goal != "Finish the report" || !strings.Contains(last.SystemPrompt, "Research the original question") || !strings.Contains(last.SystemPrompt, "research-task") {
+	if last.Goal != "Finish the report" || !strings.Contains(last.SystemPrompt, "Research the original question") {
 		t.Fatalf("continuation lost purpose: %+v", last)
 	}
 	if len(last.PlanSteps) != 0 || len(last.ModelAssignments) != 0 {

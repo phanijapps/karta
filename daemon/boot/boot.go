@@ -308,9 +308,6 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	renderResearch := func(inputs sysprompt.Inputs, dynamicOnly bool) (string, error) {
 		return renderer.Render(sysprompt.KindResearch, inputs, dynamicOnly)
 	}
-	renderAnalysis := func(inputs sysprompt.Inputs) (string, error) {
-		return renderer.Render(sysprompt.KindIntentAnalysis, inputs, false)
-	}
 	// Quick Chat: its kind is the exchange's one system message (the
 	// recall rides inside as the context section).
 	wireLeanChat(chatSvc, alayaSys, renderer)
@@ -328,8 +325,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// recipe is wiring and stays here; intentpiece owns the lifecycle.
 	intentOut, err := mounted.mountIntent(ctx, intentDeps{
 		cfg: cfg, db: db, bus: bus, provStore: provStore, catalog: catalog,
-		wardVault: wardVault, resIndex: resIndex, renderResearch: renderResearch, renderAnalysis: renderAnalysis, kit: kit, skillRows: skillRows, caps: mounted.caps,
-		configDir: paths.ConfigDir(""), ctx: ctx,
+		wardVault: wardVault, renderResearch: renderResearch, kit: kit, skillRows: skillRows, caps: mounted.caps,
 	}, intentRecipe)
 	if err != nil {
 		return err

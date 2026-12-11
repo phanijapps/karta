@@ -49,7 +49,7 @@ What that forces, in practice:
 **Harness entry points (deadcode allowlist, by name).** 07 kept 05's
 promise: the ten names recorded then (`BindRoutingModel`,
 `ResolvedCloudModel`, `RestoreCatalog` + `LoadEntry`/`OnSet`,
-`NewMemoryGuard`, `NewWardGuard`, `WardOrchestratorModel`, `KnownMCP`,
+`NewMemoryGuard`, `NewWardGuard`, `WardOrchestratorModel`,
 `IsUnknown`) are reachable from `daemon/cmd/zbotd`; 08 made
 `modelrouting.NewWardGuard` (the chat plane's ward-tool guard) reachable
 through the product's chat ward plane. Measured from the workspace root

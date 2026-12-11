@@ -1,11 +1,7 @@
 package domain
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
-	"regexp"
-	"strings"
 )
 
 // IntentAnalysis is the typed contract one pre-execution intent call
@@ -63,35 +59,6 @@ type IntentTestResult struct {
 	Analysis     *IntentAnalysisPayload
 }
 
-// ParseIntentAnalysis strictly decodes ONE flat JSON contract: no
-// envelope, no unknown fields, no trailing values, and the required
-// semantic fields present (primary_intent, complexity, approach, ward
-// action, ward name). A response that is empty, partial, null, or
-// followed by more JSON is a typed error — the caller retries or
-// degrades; a malformed response must never influence execution as if
-// it were a valid analysis.
-func ParseIntentAnalysis(raw string) (IntentAnalysis, error) {
-	var a IntentAnalysis
-	dec := json.NewDecoder(bytes.NewReader([]byte(raw)))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&a); err != nil {
-		return IntentAnalysis{}, fmt.Errorf("intent: parse contract: %w", err)
-	}
-	if dec.More() {
-		return IntentAnalysis{}, fmt.Errorf("intent: parse contract: trailing data after the JSON object")
-	}
-	if err := a.requiredFields(); err != nil {
-		return IntentAnalysis{}, err
-	}
-	if err := ValidateIntentPlan(a.PlanSteps); err != nil {
-		return IntentAnalysis{}, fmt.Errorf("intent: invalid plan: %w", err)
-	}
-	if err := ValidateIntentModelProposals(a.ModelProposals, a.PlanSteps); err != nil {
-		return IntentAnalysis{}, fmt.Errorf("intent: invalid model proposals: %w", err)
-	}
-	return a, nil
-}
-
 // StepBudget returns the engine step budget for the complexity
 // (S=4, M=8, L=16, XL=24). An unknown complexity is an error — the
 // caller degrades to the engine default.
@@ -107,26 +74,6 @@ func (c IntentComplexity) StepBudget() (int, error) {
 		return 24, nil
 	}
 	return 0, fmt.Errorf("intent: unknown complexity %q", string(c))
-}
-
-// requiredFields validates the contract's mandatory semantics.
-func (a IntentAnalysis) requiredFields() error {
-	if strings.TrimSpace(a.PrimaryIntent) == "" {
-		return fmt.Errorf("intent: contract missing primary_intent")
-	}
-	if _, err := a.Complexity.StepBudget(); err != nil {
-		return fmt.Errorf("intent: contract missing/invalid complexity")
-	}
-	if a.ExecutionStrategy.Approach != ApproachSimple && a.ExecutionStrategy.Approach != ApproachGraph {
-		return fmt.Errorf("intent: contract missing/invalid execution_strategy.approach")
-	}
-	if a.WardRecommendation.Action != WardUseExisting && a.WardRecommendation.Action != WardCreateNew {
-		return fmt.Errorf("intent: contract missing/invalid ward_recommendation.action")
-	}
-	if strings.TrimSpace(a.WardRecommendation.WardName) == "" {
-		return fmt.Errorf("intent: contract missing ward_recommendation.ward_name")
-	}
-	return nil
 }
 
 const (
@@ -158,25 +105,4 @@ const (
 	MaxExplanationLen   = 2048
 	MaxWardReasonLen    = 1024
 	MaxWardArchetypeLen = 64
-)
-
-var planIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
-
-// Where the analysis model's context window came from — the one
-// resolution chain, in order (the engine owns it; the kernel names it).
-const (
-	// WindowFile — the operator's model_limits.yaml entry.
-	WindowFile IntentWindowSource = "file"
-	// WindowOllama — discovered from the provider (Ollama /api/show).
-	WindowOllama IntentWindowSource = "ollama"
-	// WindowCatalog — declared by the model-metadata vendor the provider
-	// is bound to.
-	WindowCatalog IntentWindowSource = "catalog"
-	// WindowTable — the residual built-in limits table (local families).
-	WindowTable IntentWindowSource = "table"
-	// WindowCatalogMin — the model-metadata catalog's cross-vendor
-	// minimum, the smallest context any vendor publishes for the id.
-	WindowCatalogMin IntentWindowSource = "catalog-min"
-	// WindowFallback — nobody declares a window: the 128K default.
-	WindowFallback IntentWindowSource = "fallback"
 )

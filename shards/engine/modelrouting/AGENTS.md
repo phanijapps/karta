@@ -17,10 +17,12 @@ func the engine or the intent router calls back.
   qualify — an unstamped entry under the provider it is listed with (the
   analyst's tool gate below is the stricter rule, and stays); an embedding
   model never wins.
-- `catalog_policy.go` — `IntentModelCatalog` (ranked, fingerprint-verified
-  entries for the intent analyst), `ModelProposalValidator` and
-  `PinnedModelPolicy` (fail-closed admission: "a pin cannot raise a local
-  selection to cloud"), `ResolvedModelTier` and friends.
+- `catalog_policy.go` — `ModelProposalValidator`,
+  `PreferredModelValidator` and `PinnedModelPolicy` (fail-closed
+  admission: "a pin cannot raise a local selection to cloud") and
+  `ResolvedModelTier` and friends. Since 38b (the analyst left) these
+  have no production caller — tests keep them honest for the agents
+  work ahead (F7); `IntentModelCatalog`, the analyst's menu, is gone.
   Every surface here is gated on a non-empty endpoint
   fingerprint, which only Ollama's report stamps — so a model on a
   non-Ollama provider is excluded before tools are consulted. The

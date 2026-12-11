@@ -52,10 +52,10 @@ func TestBootMountsEinohand(t *testing.T) {
 	if kit.catalog == nil || kit.budget == nil || kit.activeWardName == nil {
 		t.Fatalf("the kit is incomplete: %+v", kit)
 	}
-	// 28/30: no pre-run analyst — the switch is off with the reason, and
-	// the budget is the engine's default, told to the model
-	if sw := analystFor(kit.defaultSteps); sw.on || sw.reason != analystBypassReason || sw.steps != einohand.DefaultMaxSteps || kit.defaultSteps != einohand.DefaultMaxSteps {
-		t.Fatalf("the analyst switch = %+v (kit.defaultSteps %d)", sw, kit.defaultSteps)
+	// 28/30/38b: no pre-run analyst — the budget is the engine's
+	// default, told to the model
+	if kit.defaultSteps != einohand.DefaultMaxSteps {
+		t.Fatalf("kit.defaultSteps = %d, want the engine's default %d", kit.defaultSteps, einohand.DefaultMaxSteps)
 	}
 	// 20/30: session hosts — ensureWard, runDir, and the two droppers the
 	// leave/delete routes need

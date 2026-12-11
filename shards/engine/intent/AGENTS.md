@@ -1,139 +1,44 @@
 # shards/engine/intent
 
-The pre-execution intent middleware for ROOT goal runs: a deterministic
-router (pure greetings bypass), the **intent-analyst agent** — a
-registered system agent making one validated decision per run with token
-accounting and a started/terminal event trail — and the engine decorator
-that injects the Task Analysis context and the complexity step budget.
-28/30: no pre-run analyst — `Enabled` off with a
-`BypassReason` ("the model picks its own ward, plan and tools"); no
-decision call, the typed bypass on the Timeline, and the `budget` input
-states `DefaultSteps` (the engine's default; with an analysis, the
-complexity's). The run's prompt is the `research` kind
-(`Cfg.RenderResearch`, 27): the wrapper supplies the inputs `recall`,
-`task_analysis`, `ward_step`,
-`skills` (`promptInputs`), dynamic sections only for agent-named runs,
-and checks the kind before the analysis spends a model call.
-Chat and child runs are NEVER analyzed. Decision document:
-`docs/architecture/intent-analysis-enhancement-plan.md` (S1 =
-intent-analyst-agent).
+The wrapper every ROOT goal run goes through (the compose piece
+`intentpiece` holds it). Since 38b it has one job: compose the run from
+the research kind and hand it to the engine.
 
-The runtime adds the goal-plan response protocol to the selected rubric —
-from the seeded `config/prompts/intent-plan.md`, else the embedded
-paragraph (`config.PlanProtocolBody`); the analyst's prompt is the
-`intent_analysis` kind (`Analyzer.RenderPrompt`; nil composes the same
-`<rubric>` + `<plan_protocol>` tags; a kind that cannot be rendered
-degrades to them and `OnPromptDegraded` tells the composition root's
-log) (27).
-Optional plan steps are bounded and checked for duplicate IDs, unknown or
-cyclic dependencies before they are passed to the engine. The host owns
-lifecycle state; a model response cannot mark a step complete.
+- `wrapper.go` — `RunGoal`: validate the budget, bind the run's model
+  (`bindRootSelection`: the bound ward's orchestrator model when none is
+  given, an agent-named run's pinned model — frozen —, the session's
+  local-only rule, then the routing fingerprint and tier), check the
+  prompt kind (a broken kind fails the run before anything else),
+  prepare a research session's durable purpose (`PrepareResearchIntent`,
+  released by `AbortResearchStart` if the run cannot start), title an
+  untitled session from the goal's first line, render the prompt, and
+  run the engine with the engine's default step budget. The engine's
+  stream is forwarded as it is. `Resume`, `IsLive`, `Name`,
+  `Cancel`, `Steer` and `ExtendSteps` (33) pass through.
+- `wrapper_prompt.go` — `promptInputs`: the kind's dynamic inputs —
+  `recall` (memory and knowledge lines from alaya), `skills` (34: the
+  session's rows), `mcp` (36: the configured servers, read only when the
+  kind lists the section), `budget` (28: the engine's default, told).
+  `emptyInputs` checks a kind with no dynamic section rendered.
+- `model_routing.go` — the model rules above (`applyOrchestrator`,
+  `applyLocalPolicy`, `bindRootSelection`).
+- `title.go` — `SlugTitle`; `forward.go`, `wrapper_deadline.go` — the
+  pass-throughs and the goal deadline.
 
-## The intent-analyst agent (analyst.go)
+A research continuation carries its session's original goal as user
+data, and — for a session analyzed before the analyst left — that
+analysis as advisory text only: no plan, resource or model assignment in
+it is authority.
 
-`AnalystAgentName` is the registry's reserved `intent-analyst`
-(`registry.IsSystemAgent`): a seeded, user-owned `AgentSpec` (tools: [],
-max_depth: 0) that Settings lists, the engine never delegates to, and
-the analyst never catalogues for itself. The spec binds two things per
-run: the **rubric** (an inline body carrying all four slot markers →
-the prompt the spec references → the seeded `intent-analysis` prompt →
-the embedded `default_prompt.md`; any broken candidate falls through)
-and the **model override**. `Settings` is the daemon-managed
-`~/.zbot/config/intent-analysis.json` (provider, model,
-reasoning_effort, deadline_seconds, max_attempts) read PER RUN; no
-token knobs.
+**The pre-run analyst left (38b).** There is no analyzer, router, packet
+or decision call in this package; no `analysis_*` event is emitted. What
+remains elsewhere on purpose: the `analysis_*` timeline kinds and
+`IntentAnalysisPayload` (durable replay of old rows; the contract keeps
+them until 38c), the resource index (data for the future session skill),
+the `intent_analysis` prompt kind and its seeds (38c), the
+`intent_analysis.*` config keys (parsed, unread).
 
-## The decision (analyzer.go)
-
-`Analyzer.Analyze(ctx, goal, packet, provider, model, Limits)` returns a
-`Decision` (contract + attempts + tokens + prompt size + trimming
-flags) or a typed `AnalysisUnavailable` — never a tool loop. ≤
-`MaxAttempts` CORRECTION-FEEDBACK completions (default 3); an explicit
-settings deadline is honored, and no deadline is imposed by default; validation against the packet's
-ID sets with a last-parsed fallback. The analyst asks for
-`reasoning_effort=low` — a classification, not a reasoning task — only
-where the model itself lists it (`Config.EffortLevels`: the bound
-model-metadata vendor's declaration, `shards/engine/modelsdev`; unknown
-= the provider's default); an explicit setting goes to every model.
-Until 16 this was a rule on the provider's NAME (`zai`) and a model
-prefix — a fact web-searched once and frozen. The daemon (daemon/boot)
-warns when an agent's declared effort is not among its pinned model's
-levels.
-
-**Limits are the model's own** (`Limits{ContextWindow, Source,
-OutputLimit}`, resolved by the daemon through the one chain in
-providers.ResolveWindow: the operator's file → Ollama's report → the
-bound model-metadata vendor → the residual table → the catalog's
- cross-vendor minimum → the 128K default). The request carries
-`max_tokens` = the bound vendor's declared output limit when known
-(`Config.OutputLimit`), else the window — an input bound, not an output
-cap. The
-composed prompt is measured (~4 chars/token) and the per-kind packet
-caps (`DefaultCaps` 20/20/20/64, caps.go) shrink ONLY when it would
-exceed `window − OutputReserve(4k)` — `Caps.Shrink` scales
-proportionally to the floors, then the request echo gives way;
-`Decision.Trimmed` records it. A known window ≤ the reserve, or a rubric
-that alone exceeds the budget, is a typed failure before any call; the
-correction block's size is reserved up front and every attempt
-re-measures. A failure after billed attempts still returns the spent
-`Decision` (tokens/attempts ride the failed event and the row). One robustness exception: a provider 4xx (`ErrRequestRejected`)
-retries the SAME attempt once without max_tokens (`MaxTokensDropped`)
-— a provider whose output cap is below what was asked would otherwise
-lose analysis entirely. Usage rides the optional `UsageCompleter` seam (the
-daemon's llmCaller); plain fakes read as zero.
-
-## The wrapper (wrapper.go + analysis.go)
-
-`RunGoal` (the wrapper is ALWAYS installed — the kill-switch only
-disables analysis): ward orchestrator model (`applyOrchestrator`, returned) →
-persona → analysis or bypass → sanitize → composed prompt → engine.
-Model precedence (`analysisTarget`) is ONE chain: the ward's model when
-a ward orchestrates, else the Settings card → agent spec `model` →
-config.yaml `intent_analysis.model` → the run's model → a named agent's
-own `model`. Events go
-through `Config.Emit` (the daemon's durable-first path):
-`analysis_started` then exactly one terminal kind —
-`analysis_completed{contract, tokens, ms, attempts, trimmed}`,
-`analysis_bypassed{reason}`, `analysis_failed{reason, attempts}` —
-emitted BEFORE the run when the session id is known (an ad-hoc run's
-terminal event waits for the engine-assigned id). Every analysis event
-is attributed: `Agent: intent-analyst` + the analyst's execution id
-(a bypass is the wrapper's call about the ROOT run: agent root, the
-root execution id). The dedicated
-execution row opens through `Config.BeginAnalysis` (the daemon's
-`store.CreateAnalysisExecution`, parented under the root) and closes
-through `Config.FinishAnalysis` with the status and token usage.
-`TestAnalysis(ctx, goal)` is the probe the Settings card used (the card
-left in 38a; the tests still drive it): the same pipeline,
-no session/row/events.
-
-## The context packet
-
-`packet.go` builds the analyzer's context: the FULL host roster
-(registry skills/agents/MCPs + ward vault, system agents excluded) with
-descriptions, ranked by the semantic recall's per-kind hit order,
-capped 20/20/20/64 (`DefaultCaps`), with the user request embedded as
-escaped advisory data.
-
-## Boundaries
-
-- Decorates `domain.AgentEngine` from the OUTSIDE; never imports the
-  engine package, server, client code, or `providers` (the window
-  arrives through `Config.Window`; usage through the Completer seams).
-- Analysis never executes tools and never browses.
-
-## Key entrypoints
-
-`Router.Bypass`, `(*Analyzer).Analyze`, `(*Wrapper).RunGoal`,
-`(*Wrapper).TestAnalysis`, `Packet.Ranked/Capped`, `ReadSettings`. The
-living spec is `openspec/specs/intent-analysis/`.
-
-- Research continuations use the durable original goal and a bounded advisory
-  intent summary without rerunning the analyst or importing historical model
-  assignments. A first-goal claim is released if the run fails before start.
-
-## Skills are rows (34)
-
-`Config.SkillRows func(sessionID) []registry.SkillEntry` supplies the research kind's `<skills>` section as the FreeHand rows — name, description, path; the model reads a file when a task matches. The analysis-recommended bodies (inlined or progressive) are gone with the analyst that recommended them; nil or empty rows skip the section.
-
-**MCP servers in the research prompt (36).** `Wrapper.MCPServers func() []sysprompt.MCPServer` is the composition root's seam (read per run: the manifests and the roster live); `promptInputs` supplies the `mcp` input from `sysprompt.MCPBody` — empty or no seam, the section is skipped. The wrapper builds the prompt before the engine admits a run's tools, so the lines say which servers exist; `karta mcp tools SERVER` answers for the run.
+Tests: `wrapper_test.go` (the kind's sections, the orchestrator pin, the
+skills rows, continuations, research admission, the deadline, grants),
+`local_policy_test.go` (the model rules), `budget_test.go`, `kinds_test.go`,
+`mcp_test.go` (36), `noanalyst_test.go` (38b).

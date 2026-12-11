@@ -81,7 +81,7 @@ func TestCatalogBindingWarningIsWiredIntoTheRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, call := range []string{"reportCatalogBindings(provStore, logf)", "reportBindings()", "provStore.SetOnSnapshotChange(", "watchAgentEffort(reg, analysisEffortLevels(catalog), logf)", "provStore.CatalogError()"} {
+	for _, call := range []string{"reportCatalogBindings(provStore, logf)", "reportBindings()", "provStore.SetOnSnapshotChange(", "watchAgentEffort(reg, modelEffortLevels(catalog), logf)", "provStore.CatalogError()"} {
 		if !strings.Contains(string(src), call) {
 			t.Errorf("wireCatalogReports does not call %s — the warning would be a function nobody calls", call)
 		}

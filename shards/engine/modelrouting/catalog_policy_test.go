@@ -41,14 +41,6 @@ func TestModelProposalPolicy(t *testing.T) {
 			t.Fatalf("selected %q, candidate %q: %v", tc.selected, tc.model, err)
 		}
 	}
-	entries := IntentModelCatalog(catalog, store, nil)
-	if len(entries) != 4 || entries[0].ID != "p/cloud" {
-		t.Fatalf("cloud should sort first: %+v", entries)
-	}
-	entries = IntentModelCatalog(catalog, store, []config.ProviderConfig{{Name: "p", PreferTier: "local"}})
-	if len(entries) != 4 || entries[0].ID != "p/local" {
-		t.Fatalf("local preference ignored: %+v", entries)
-	}
 	proposal := domain.IntentModelProposal{Agent: "researcher", Model: "p/local"}
 	if err := PreferredModelValidator(catalog, store, nil)(context.Background(), "", proposal); err == nil {
 		t.Fatal("unpinned root ignored cloud preference")
@@ -86,9 +78,6 @@ func TestModelProposalPolicy(t *testing.T) {
 	t.Cleanup(remote.Close)
 	if ModelIsLocal(catalog, remote)("p/local") {
 		t.Fatal("stale locality survived endpoint change")
-	}
-	if got := IntentModelCatalog(catalog, remote, nil); len(got) != 0 {
-		t.Fatalf("stale endpoint models offered to analyst: %+v", got)
 	}
 	if err := ModelProposalValidator(catalog, remote)(context.Background(), "p/local", domain.IntentModelProposal{Agent: "worker", Model: "p/local", Reason: "work"}); err == nil {
 		t.Fatal("stale assignment accepted")

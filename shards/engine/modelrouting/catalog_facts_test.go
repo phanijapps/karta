@@ -45,7 +45,7 @@ func enrichedCatalog(t *testing.T) (*providers.Store, *providers.Catalog, []conf
 // this evidence: making 427 OpenRouter ids eligible would evict the
 // operator's own models from the analyst's 32-slot menu.
 func TestANonOllamaModelIsStillRefusedUntilSelectionLands(t *testing.T) {
-	store, catalog, configs := enrichedCatalog(t)
+	store, catalog, _ := enrichedCatalog(t)
 	catalog.Set("zai", []providers.Model{{ID: "glm-5.3"}})
 	m, ok := catalog.Lookup("zai", "glm-5.3")
 	if !ok || m.CatalogTools == nil || !*m.CatalogTools {
@@ -57,13 +57,6 @@ func TestANonOllamaModelIsStillRefusedUntilSelectionLands(t *testing.T) {
 	err := ModelProposalValidator(catalog, store)(context.Background(), "", domain.IntentModelProposal{Agent: "researcher", Model: "zai/glm-5.3", Reason: "probe"})
 	if err == nil || !strings.Contains(err.Error(), "not in provider catalog") {
 		t.Fatalf("a non-Ollama model must still be refused at the fingerprint gate; got %v", err)
-	}
-	// The candidate list the analyst sees is likewise unchanged: no
-	// non-Ollama entry enters it.
-	for _, c := range IntentModelCatalog(catalog, store, configs) {
-		if strings.HasPrefix(c.ID, "zai/") {
-			t.Fatalf("a non-Ollama model entered the analyst's menu: %+v", c)
-		}
 	}
 }
 

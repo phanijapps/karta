@@ -1,8 +1,9 @@
 package boot
 
-// The intent analyst's model caller (the llmCaller the recipe hands the
-// intent wrapper) and the analysis window it is given.
-// Split from boot.go for the 500-LOC budget; behaviour unchanged.
+// The effort seam — the levels a model accepts, read from the bound
+// model-metadata vendor — and the agent effort warnings reported at
+// mount and on every agent change. The analyst's window and output
+// seams left with it (38b). Split from boot.go for the 500-LOC budget.
 
 import (
 	"fmt"
@@ -14,42 +15,17 @@ import (
 	"zbot/shard/engine/modelsdev"
 	"zbot/shard/engine/providers"
 	"zbot/shard/engine/registry"
-	"zbot/zh/domain"
 )
 
-// analysisWindow is the wrapper's limits seam: the catalog's window for
-// the model (Ollama-discovered or persisted), the limits table, then
-// the fallback — the one resolution chain, with its source.
-func analysisWindow(store *providers.Store, catalog *providers.Catalog) func(provider, model string) (int, domain.IntentWindowSource) {
-	return func(provider, model string) (int, domain.IntentWindowSource) {
-		window, source := providers.ResolveWindow(catalog.ModelOrID(provider, model), store.Limits())
-		return window, domain.IntentWindowSource(source)
-	}
-}
-
-// analysisEffortLevels is the wrapper's effort seam: the levels the
-// bound model-metadata vendor declares for the model (nil = unknown, or
-// only a cross-vendor match — the smallest answer is not a capability).
-func analysisEffortLevels(catalog *providers.Catalog) func(provider, model string) []string {
+// modelEffortLevels is the effort seam: the levels the bound
+// model-metadata vendor declares for the model (nil = unknown, or only a
+// cross-vendor match — the smallest answer is not a capability).
+func modelEffortLevels(catalog *providers.Catalog) func(provider, model string) []string {
 	return func(provider, model string) []string {
 		if m := catalog.ModelOrID(provider, model); m.CatalogScope == modelsdev.ScopeBound {
 			return m.CatalogEffortLevels
 		}
 		return nil
-	}
-}
-
-// analysisOutputLimit is the wrapper's output seam: the max output the
-// bound model-metadata vendor declares for the model (0 = unknown, or
-// only a cross-vendor match — the smallest answer could be too small for
-// the decision itself). The analyst asks for it as max_tokens instead of
-// the context window, an input bound.
-func analysisOutputLimit(catalog *providers.Catalog) func(provider, model string) int {
-	return func(provider, model string) int {
-		if m := catalog.ModelOrID(provider, model); m.CatalogScope == modelsdev.ScopeBound {
-			return m.CatalogOutput
-		}
-		return 0
 	}
 }
 

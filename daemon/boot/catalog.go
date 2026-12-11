@@ -55,7 +55,7 @@ func catalogBindingWarnings(list []providers.Provider, ix *modelsdev.Index) []st
 // one engine: they describe providers and agents, not an engine.
 func wireCatalogReports(reg *registry.Registry, provStore *providers.Store, catalog *providers.Catalog, name string) {
 	logf := func(format string, args ...any) { log.Printf(name+": "+format, args...) }
-	reportEfforts := watchAgentEffort(reg, analysisEffortLevels(catalog), logf)
+	reportEfforts := watchAgentEffort(reg, modelEffortLevels(catalog), logf)
 	reportBindings := reportCatalogBindings(provStore, logf)
 	reportBindings()
 	provStore.SetOnSnapshotChange(func() { reportBindings(); reportEfforts() })

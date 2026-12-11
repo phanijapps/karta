@@ -20,12 +20,15 @@ func (w *Wrapper) applyOrchestrator(req *domain.GoalRequest) string {
 	return m
 }
 
-func (w *Wrapper) bindRootSelection(ctx context.Context, req *domain.GoalRequest) (string, string, error) {
-	wardModel := w.applyOrchestrator(req)
+// bindRootSelection settles the run's model: the ward's orchestrator pin,
+// an agent-named run's pinned model (frozen), the session's local-only
+// policy, then the routing fingerprint and tier of the model chosen.
+func (w *Wrapper) bindRootSelection(ctx context.Context, req *domain.GoalRequest) error {
+	w.applyOrchestrator(req)
 	if req.Agent != "" {
 		spec, ok := w.snapshot().Agents[req.Agent]
 		if !ok {
-			return "", "", fmt.Errorf("intent: unknown agent %q", req.Agent)
+			return fmt.Errorf("intent: unknown agent %q", req.Agent)
 		}
 		req.FreezeAgentModel = true
 		if req.Model == "" && spec.Model != "" {
@@ -33,64 +36,21 @@ func (w *Wrapper) bindRootSelection(ctx context.Context, req *domain.GoalRequest
 		}
 	}
 	if err := w.applyLocalPolicy(req); err != nil {
-		return "", "", err
+		return err
 	}
 	if req.Model != "" && w.Cfg.BindModel != nil {
 		fingerprint, tier, err := w.Cfg.BindModel(ctx, req.Model)
 		if err != nil {
-			return "", "", fmt.Errorf("intent: bind selected model: %w", err)
+			return fmt.Errorf("intent: bind selected model: %w", err)
 		}
 		req.ProviderFingerprint = fingerprint
 		req.BoundModelTier = tier
-		return wardModel, tier, nil
 	}
-	return wardModel, "", nil
+	return nil
 }
 
-func (w *Wrapper) authorizeModels(ctx context.Context, req domain.GoalRequest, proposals []domain.IntentModelProposal, drops []string) ([]domain.IntentModelProposal, []string) {
-	selected := req.Model
-	if selected == "" && req.Agent != "" {
-		selected = w.snapshot().Agents[req.Agent].Model
-	}
-	accepted := make([]domain.IntentModelProposal, 0, len(proposals))
-	// Validate the root first so child suggestions cannot raise an
-	// analyst-selected local root to cloud.
-	ordered := make([]domain.IntentModelProposal, 0, len(proposals))
-	for _, p := range proposals {
-		if p.Agent == "root" && p.StepID == "" {
-			ordered = append(ordered, p)
-		}
-	}
-	for _, p := range proposals {
-		if p.Agent != "root" || p.StepID != "" {
-			ordered = append(ordered, p)
-		}
-	}
-	for _, proposal := range ordered {
-		if req.LocalOnly && (w.Cfg.ModelIsLocal == nil || !w.Cfg.ModelIsLocal(proposal.Model)) {
-			drops = append(drops, "model:"+proposal.Model+": local-only ward")
-			continue
-		}
-		if w.Cfg.ValidateModelProposal == nil {
-			drops = append(drops, "model:"+proposal.Model+": validation unavailable")
-			continue
-		}
-		validationSelection := selected
-		if req.LocalOnly && validationSelection == "" {
-			validationSelection = proposal.Model
-		}
-		if err := w.Cfg.ValidateModelProposal(ctx, validationSelection, proposal); err != nil {
-			drops = append(drops, "model:"+proposal.Model+": "+err.Error())
-			continue
-		}
-		accepted = append(accepted, proposal)
-		if selected == "" && proposal.Agent == "root" && proposal.StepID == "" {
-			selected = proposal.Model
-		}
-	}
-	return accepted, drops
-}
-
+// applyLocalPolicy applies the session's local-only rule: a local-only
+// history requires a known local model.
 func (w *Wrapper) applyLocalPolicy(req *domain.GoalRequest) error {
 	if w.Cfg.LocalOnly == nil {
 		return nil
@@ -108,19 +68,4 @@ func (w *Wrapper) applyLocalPolicy(req *domain.GoalRequest) error {
 		return fmt.Errorf("session's local-only history requires a known local model; clear the session before using a cloud model")
 	}
 	return nil
-}
-
-func (w *Wrapper) selectRootModel(req *domain.GoalRequest, proposals []domain.IntentModelProposal) {
-	if req.Model != "" {
-		if req.ModelSource == "" {
-			req.ModelSource = "user"
-		}
-		return
-	}
-	for _, p := range proposals {
-		if p.Agent == "root" && p.StepID == "" {
-			req.Model, req.ModelSource, req.ModelReason = p.Model, "intent", "Selected for the task by intent analysis."
-			return
-		}
-	}
 }

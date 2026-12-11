@@ -36,8 +36,7 @@ func TestWrapperRendersMCPServers(t *testing.T) {
 		{"listed", []sysprompt.MCPServer{{Name: "brave-mcp", Purpose: "Web search"}}, "- brave-mcp — Web search"},
 		{"none", nil, ""},
 	} {
-		fc := &fakeCompleter{responses: []string{wrapperContract}}
-		w := newWrapper(fc, wrapSnap(), nil)
+		w := newWrapper(wrapSnap())
 		w.Cfg.RenderResearch = func(inputs sysprompt.Inputs, dynamicOnly bool) (string, error) {
 			return r.Render("research", inputs, dynamicOnly)
 		}
@@ -62,8 +61,7 @@ func TestWrapperRendersMCPServers(t *testing.T) {
 // seam is a reconcile, not a free read — a kind without the `mcp` line
 // never asks for it.
 func TestWrapperReadsMCPServersOnlyForTheSection(t *testing.T) {
-	fc := &fakeCompleter{responses: []string{wrapperContract}}
-	w := newWrapper(fc, wrapSnap(), nil) // the test kind lists no mcp section
+	w := newWrapper(wrapSnap()) // the test kind lists no mcp section
 	calls := 0
 	w.MCPServers = func() []sysprompt.MCPServer { calls++; return nil }
 	if _, err := w.RunGoal(context.Background(), domain.GoalRequest{SessionID: "s-lazy", Goal: "research the weather"}); err != nil {

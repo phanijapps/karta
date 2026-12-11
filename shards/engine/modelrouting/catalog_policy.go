@@ -21,99 +21,14 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"sort"
 	"strings"
 	"time"
 	"unicode"
 
-	"zbot/shard/engine/config"
-	"zbot/shard/engine/intent"
 	"zbot/shard/engine/providers"
 	"zbot/shard/engine/store"
 	"zbot/zh/domain"
 )
-
-// IntentModelCatalog supplies metadata only; it never resolves credentials.
-func IntentModelCatalog(catalog *providers.Catalog, store *providers.Store, configs []config.ProviderConfig) []intent.CatalogEntry {
-	if catalog == nil || store == nil {
-		return nil
-	}
-	models := catalog.Snapshot().Models
-	preferences := make(map[string]string, len(configs))
-	for _, cfg := range configs {
-		preferences[cfg.Name] = cfg.PreferTier
-	}
-	type candidate struct {
-		model providers.CatalogModel
-		tier  string
-	}
-	providerViews := make(map[string]providers.Provider)
-	missing := make(map[string]bool)
-	candidates := make([]candidate, 0, len(models))
-	for _, model := range models {
-		provider, ok := providerViews[model.Provider]
-		if !ok && !missing[model.Provider] {
-			var err error
-			provider, err = store.Lookup(model.Provider)
-			if err != nil {
-				missing[model.Provider] = true
-				continue
-			}
-			providerViews[model.Provider] = provider
-		}
-		if missing[model.Provider] || model.ProviderFingerprint == "" || model.ProviderFingerprint != providers.Fingerprint(provider) {
-			continue
-		}
-		tier := model.Tier
-		if tier != "local" && tier != "cloud" {
-			tier = provider.Locality
-		}
-		candidates = append(candidates, candidate{model: model, tier: tier})
-	}
-	sort.SliceStable(candidates, func(i, j int) bool {
-		rank := func(provider, tier string) int {
-			preferred := preferences[provider]
-			if preferred == "" {
-				preferred = "cloud"
-			}
-			if tier == preferred {
-				return 0
-			}
-			if tier == "local" || tier == "cloud" {
-				return 1
-			}
-			return 2
-		}
-		left, right := candidates[i], candidates[j]
-		if rank(left.model.Provider, left.tier) != rank(right.model.Provider, right.tier) {
-			return rank(left.model.Provider, left.tier) < rank(right.model.Provider, right.tier)
-		}
-		return left.model.Provider+"/"+left.model.ID < right.model.Provider+"/"+right.model.ID
-	})
-	out := make([]intent.CatalogEntry, 0, len(candidates))
-	for _, candidate := range candidates {
-		m := candidate.model
-		id := m.Provider + "/" + m.ID
-		if len(id) > 384 || !SafeModelID(id) {
-			continue
-		}
-		tools := "unknown"
-		if m.ToolsKnown {
-			if m.SupportsTools {
-				tools = "supported"
-			} else {
-				tools = "unsupported"
-			}
-		}
-		tier := candidate.tier
-		if tier == "" {
-			tier = "unknown"
-		}
-		window, _, _ := providers.Resolve(providers.Model{ID: m.ID, ContextWindow: m.ContextWindow, CatalogScope: m.CatalogScope, CatalogContext: m.CatalogContext, CatalogContextMin: m.CatalogContextMin}, store.Limits())
-		out = append(out, intent.CatalogEntry{ID: id, Description: fmt.Sprintf("tier=%s, tools=%s, context=%d", tier, tools, window)})
-	}
-	return out
-}
 
 // ModelProposalValidator fails closed if catalog capability or locality is
 // unknown: model suggestions are refused, never defaulted. Explicit

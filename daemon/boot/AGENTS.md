@@ -105,40 +105,38 @@ the live MCP tools on one sticky host for the default session, composes
 `ward_entered`/`ward_created` (attempted-durable-first) for that
 session. Research sessions run the engine's own sticky hosts.
 
-## Intent middleware wiring (intentwiring.go)
+## Goal-run wiring (intentwiring.go)
 
-`wireIntentMiddleware` (intent-analyst-agent S1) builds the wrapped
-engine every goal run uses: the intent-analyst agent's decision with
-its execution row (`store.CreateAnalysisExecution` / `FinishExecution`),
-the durable-first `analysis_*` event emission, the per-run Settings
-read (`intent.ReadSettings`), and the model-derived limits seam
-(`analysisWindow`: `catalog.ModelOrID` → `providers.ResolveWindow`).
-  **28/30: no pre-run analyst** — `analystFor` is off (`analystBypassReason`:
-  "the model picks its own ward, plan and tools"), the wrapper emits
-  `analysis_bypassed` naming why, no decision call is made, and the
-  `budget` input states the engine's default step budget
-  (`kit.defaultSteps` = einohand's `DefaultMaxSteps`). The analyst's
-  Settings card and endpoints left in 38a; its bypassed machinery stays
-  wired until 38b retires it.
+`intentRecipe` builds the wrapped engine every goal run uses (the compose
+piece `intentpiece` holds it): the research kind's inputs — the skills
+rows (34), the MCP lines (36), the recall (alaya's fused recall, minus
+resource records; graph-lane hits double as knowledge) — the run's model
+rules (`WardLocalOnly`, `ModelIsLocal`, `BindRoutingModel`, the ward's
+orchestrator model), the engine's default step budget told to the model
+(`kit.defaultSteps` = einohand's `DefaultMaxSteps`), the session titled
+from its goal's first line, and the research-purpose seams
+(`PrepareResearchIntent`, `AbortResearchStart`). **38b: the pre-run
+analyst's machinery left** — no analyzer, no decision call, no
+`analysis_*` event, no settings file; a run starts on its first model
+call and the model picks its own ward, plan and tools (28/30).
+`catalog.go` restores/persists the model catalog (ids + context
+windows). The wrapper is ALWAYS installed; the ward orchestrator model
+still applies.
   `wireCatalogFacts` installs the store's enricher on the catalog (the
   snapshot's facts ride every catalog read; nothing routes on them), and
   `catalogBindingWarnings` reports a `catalog:` declaration that names
   no catalog vendor — a warning, never an error.
-  `watchAgentEffort` (analyst.go) does the same for an agent's
-  `reasoning_effort` its pinned model does not list — at mount and on
-  every agent entry change, each warning once. Both warnings are LOG
-  LINES (the daemon's log), like every other load warning here; nothing
-  else surfaces them. `reportCatalogBindings` and the effort report run
-  again when the active snapshot changes (`Store.SetOnSnapshotChange`),
-  and `Store.CatalogError()` is logged at mount so a broken pin is never
-  silent. `analysisEffortLevels` and `analysisOutputLimit` are the
-  analyst's seams into the snapshot (bound matches only). The catalog's
-  HTTP client is the store's own (`providers.NewCatalogClient`), swapped
-  by the boot traffic test before any store exists.
-`catalog.go` restores/persists the model catalog (ids + context
-windows) around the wrapper. The wrapper is ALWAYS installed: the
-config.yaml kill-switch is not read (no analysis runs; 38 retires the machinery) (`analysis_bypassed`
-still fires; the ward orchestrator model still applies).
+  `watchAgentEffort` (analyst.go — the effort seam that stays) does the
+  same for an agent's `reasoning_effort` its pinned model does not list
+  — at mount and on every agent entry change, each warning once. Both
+  warnings are LOG LINES (the daemon's log), like every other load
+  warning here; nothing else surfaces them. `reportCatalogBindings` and
+  the effort report run again when the active snapshot changes
+  (`Store.SetOnSnapshotChange`), and `Store.CatalogError()` is logged at
+  mount so a broken pin is never silent. `modelEffortLevels` is the seam
+  into the snapshot (bound matches only). The catalog's HTTP client is
+  the store's own (`providers.NewCatalogClient`), swapped by the boot
+  traffic test before any store exists.
 
 ## Tests
 
