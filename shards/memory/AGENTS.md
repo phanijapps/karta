@@ -68,7 +68,6 @@ Do not delete a name to quiet a single-module run; do not invent a caller
 either.
 
 **Capabilities (15):** the memory piece publishes `alaya.System.Capabilities`
-at On — `memory` and `knowledge`, each with the guidance the model reads
-(the text moved here from the prompt seed file, which had listed these
-tools by hand while the chat plane withheld them). Both planes — research
+at On — `memory` and `knowledge`, each tool describing itself (the
+model-facing text fields left in 38d). Both planes — research
 and chat — are named, so a chat model told it can remember can.

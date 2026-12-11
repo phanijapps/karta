@@ -11,11 +11,11 @@ import (
 	"unicode"
 )
 
-// SkillsConfig is the skill index's semantic model (35b); `injection` (the
-// old progressive/bodies switch) is retired (38d) — parsed, never read.
-// overrides the model that writes the skill index's
-// semantic fields: "provider/model", or absent — the cheapest configured
-// model (a local one is free, else the lowest published input price).
+// SkillsConfig is the skill-index settings: `semantic_model` (35b) overrides the model that writes the
+// skill index's semantic fields — "provider/model", or absent, the
+// cheapest configured model (a local one is free, else the lowest
+// published input price); `injection` (the old progressive/bodies switch)
+// is retired (38d) — parsed, never read.
 type SkillsConfig struct {
 	Injection     string `yaml:"injection,omitempty"` // retired (38d): parsed for the boot notice, never read
 	SemanticModel string `yaml:"semantic_model"`

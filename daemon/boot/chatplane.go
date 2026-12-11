@@ -86,8 +86,8 @@ func wireChatToolPlane(chatSvc *chat.Service, wards domain.WardProvider, caps *d
 		seen := map[string]bool{}
 		for _, c := range caps.For(domain.PlaneChat) {
 			var tools []domain.Tool
-			// A plane-owned capability is a declaration (names,
-			// descriptions, prompt); its tools are bound to the instance
+			// A plane-owned capability is a declaration (its provider and
+			// planes); its tools are bound to the instance
 			// this plane owns — the sticky host — never the declaration's.
 			// With no host, the capability offers nothing here.
 			if c.PlaneOwned {

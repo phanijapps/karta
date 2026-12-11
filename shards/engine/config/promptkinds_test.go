@@ -14,9 +14,9 @@ import (
 	"zbot/shard/engine/sysprompt"
 )
 
-// TestPromptKindsSeed (27): a fresh home seeds the three kinds and the
-// plan protocol, write-once — a later edit or deletion sticks; the seeded
-// kinds load and validate.
+// TestPromptKindsSeed (27): a fresh home seeds the two kinds, write-once
+// (38d: no analyst kind, no plan protocol) — a later edit or deletion
+// sticks; the seeded kinds load and validate.
 // linesOf is a kind's section lines, comments and blanks aside.
 func linesOf(raw string) []string {
 	var out []string

@@ -706,9 +706,10 @@ func TestDelegationMaxDepth(t *testing.T) {
 	}
 }
 
-// skills.injection + compaction.summarizer + compaction.tool_result_cap
-// (engine-adk-spine): absent keys = progressive / the run's own model /
-// the 12 KB cap; explicit values load; unknown values fail loudly.
+// compaction.summarizer + compaction.tool_result_cap + skills.semantic_model:
+// absent keys = the run's own model / the 12 KB cap / the cheapest
+// configured model; explicit values load; unknown values fail loudly
+// (`skills.injection` is retired — 38d).
 func TestContextBudgetKnobs(t *testing.T) {
 	paths := NewPaths(t.TempDir())
 	writeConfig(t, paths, "engine: eino\nserver:\n    address: 127.0.0.1:9999\n")

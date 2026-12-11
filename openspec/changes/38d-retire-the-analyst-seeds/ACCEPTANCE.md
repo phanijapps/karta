@@ -59,3 +59,7 @@ No P0; 2 P1, 6 P2 — all fixed:
 | P2 the analyst-file boot notice was inline, untested, and matched a directory | `retiredAnalystSeedNotice` (a file, not a directory) with its test | `TestRetiredKeysNotice` |
 | P2 stale documents and comments in seven package documents and nine files; the gates allowlist named two deleted files | all updated | — |
 | P2 the `config-plane` delta lost the honesty-contract sentence and carried a pre-relocation path | restored; the path is `skills/<name>/SKILL.md` | — |
+
+## Review round 2 (`zbot-reviewer`, read-only over 3e46294 — closing)
+
+No P0, no P1, 2 P2 (comments and documents) — fixed: ten comment and document lines round 1 had missed or left as broken sentences (the knobs test's doc comment, `boot.go`'s ward-capability comment, the memory and builtin `Capabilities` comments, the domain's capability line, `SkillsConfig`'s comment, the shard and memory documents, the kinds test's comment, the chat plane's comment); the two ACCEPTANCE rows are true as written.

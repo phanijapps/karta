@@ -1,3 +1,4 @@
+**Tools derive from the capability registry (15).** The engine's inventory (`engines/einohand`) has as its base the registry's research plane — minus plane-owned capabilities, whose tools the run's own host supplies (the ward seam; 15's review: the declaration's throwaway tools once shadowed the guarded plane) — and the MCP capability arrives through it, live (the separate MCP seam then feeds only MCPToolNames and the admission). No prompt roster is rendered (the eino engine's roster section went with it — 30/31): the model is told what it has by the tool definitions. `Capability`'s model-facing text fields left in 38d — a tool describes itself.
 # shard/engine
 
 The engine-capability shard: what an engine runs on and what wraps it —
@@ -80,4 +81,3 @@ dominate. The engine's own suite is `task test:engines` (`engines/einohand`).
 `boundary_test.go` (package `engine_test`) walks the full `-test` closure
 standalone — the same check as the gate, inside `task test:shards`.
 
-**Tools derive from the capability registry (15).** The engine's inventory (`engines/einohand`) has as its base the registry's research plane — minus plane-owned capabilities, whose tools the run's own host supplies (the ward seam; 15's review: the declaration's throwaway tools once shadowed the guarded plane) — and the MCP capability arrives through it, live (the separate MCP seam then feeds only MCPToolNames and the admission). No prompt roster is rendered (the eino engine's roster section went with it — 30/31): the model is told what it has by the tool definitions. `Capability`'s `Title`/`Prompt`/`Descriptions` (the roster's sources) have no reader; they go with 34 or 38.

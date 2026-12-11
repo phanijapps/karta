@@ -82,10 +82,8 @@ func descriptionOf(schema map[string]any) string {
 }
 
 // Capabilities is the memory system's own account of its tools, for the
-// planes to derive rosters and prompts from (15): memory and knowledge,
-// each with the guidance the model reads. The text moved here from the
-// prompt seed file, which had listed these tools by hand while the chat
-// plane withheld them — "unknown tool memory_remember".
+// planes to derive their rosters from (15): memory and knowledge, each
+// tool describing itself (the model-facing text fields left in 38d).
 func (s *System) Capabilities(fallback domain.AlayaHostContext) []domain.Capability {
 	prov := s.ToolProvider(fallback)
 	planes := []string{domain.PlaneResearch, domain.PlaneChat}

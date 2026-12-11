@@ -266,9 +266,9 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	}
 
 	// The product's ward host publishes its own capability (15): the
-	// account of the ward tools is the product's — names, descriptions,
-	// prompt — and the root only relays it into the registry. A daemon
-	// with no ward provider publishes none, and its prompts offer none.
+	// account of the ward tools is the product's — their provider and
+	// planes (the text fields left in 38d) — and the root only relays it
+	// into the registry. A daemon with no ward provider publishes none.
 	if cp, ok := wardProvider.(domain.CapabilityPublisher); ok {
 		for _, c := range cp.Capabilities() {
 			mounted.caps.Publish(c)
