@@ -26,10 +26,9 @@ import (
 // chatTrip answers chat completions with one JSON object naming the
 // skill and records every request's model.
 type chatTrip struct {
-	hits    atomic.Int32
-	mu      sync.Mutex
-	models  []string
-	prompts []string
+	hits   atomic.Int32
+	mu     sync.Mutex
+	models []string
 }
 
 func (c *chatTrip) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -55,14 +54,8 @@ func (c *chatTrip) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			name, _, _ = strings.Cut(line, "\n")
 		}
 	}
-	var prompt strings.Builder
-	for _, m := range body.Messages {
-		prompt.WriteString(m.Content)
-		prompt.WriteString("\n")
-	}
 	c.mu.Lock()
 	c.models = append(c.models, body.Model)
-	c.prompts = append(c.prompts, prompt.String())
 	c.mu.Unlock()
 	answer, _ := json.Marshal(map[string]any{
 		"semantic_meaning": "what " + name + " is for",
@@ -102,11 +95,8 @@ func newSemanticFixture(t *testing.T) *semanticFixture {
 		t.Fatal(err)
 	}
 	t.Cleanup(store.Close)
-	provider, _ := store.Lookup("p")
+	// a non-Ollama provider's listing is never stamped (round 1, P1-1)
 	models := []providers.Model{{ID: "m", ToolsKnown: true, SupportsTools: true}, {ID: "pricier", ToolsKnown: true, SupportsTools: true}}
-	for i := range models {
-		models[i].ProviderFingerprint = providers.Fingerprint(provider)
-	}
 	return &semanticFixture{home: home, trip: trip, store: store, kit: &engineKit{}, models: models}
 }
 
@@ -159,8 +149,8 @@ func TestSkillSemanticWriterAsksTheCheapestModel(t *testing.T) {
 	if _, err := writeSkillIndex(ctx, f.home, nil); err != nil {
 		t.Fatal(err)
 	}
-	// no snapshot is loaded here, so nothing publishes a price: the
-	// override names the model; the cheaper one of the two
+	// the bundled snapshot is loaded, but a loopback address binds to no
+	// vendor — nothing publishes a price; the override names the model
 	w := newSemanticWriter(ctx, f.home, f.kit, f.store, "p/m")
 	rows := skillRowsFor(f.home, f.kit, w)
 	rows("s") // a run starts the writer in the background; nothing waits
@@ -207,6 +197,7 @@ func TestSkillSemanticWriterWithoutAModelAsksNothing(t *testing.T) {
 	if e := f.byName(t, "alpha"); e.SemanticMeaning != "" {
 		t.Fatalf("filled without a model: %+v", e)
 	}
+	// a run starts a drain that finds no model and ends (nothing is asked)
 	// an override naming no configured provider is no model either
 	w = newSemanticWriter(ctx, f.home, f.kit, f.store, "nope/m")
 	skillRowsFor(f.home, f.kit, w)("s")

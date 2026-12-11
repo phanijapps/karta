@@ -19,6 +19,11 @@ func TestSkillsSemanticModel(t *testing.T) {
 	if cfg, err = Load(paths); err != nil || cfg.Skills.SemanticModel != "p/m" {
 		t.Fatalf("set: %q %v", cfg.Skills.SemanticModel, err)
 	}
+	// a model id may carry a slash of its own
+	writeConfig(t, paths, "server:\n    address: 127.0.0.1:9999\nskills:\n    semantic_model: openrouter/openai/gpt-4o\n")
+	if cfg, err = Load(paths); err != nil || cfg.Skills.SemanticModel != "openrouter/openai/gpt-4o" {
+		t.Fatalf("a routed id: %q %v", cfg.Skills.SemanticModel, err)
+	}
 	for _, bad := range []string{"just-a-name", "p/", "/m"} {
 		writeConfig(t, paths, "server:\n    address: 127.0.0.1:9999\nskills:\n    semantic_model: "+bad+"\n")
 		if _, err = Load(paths); err == nil || !strings.Contains(err.Error(), "skills.semantic_model") {

@@ -54,8 +54,9 @@ func applyContextBudgetDefaults(cfg *Config, file string) error {
 			return fmt.Errorf("config: %s: compaction.summarizer must be a qualified provider/model-id (got %q)", file, ref)
 		}
 	}
+	// the model id may itself carry a slash (openrouter/openai/gpt-4o)
 	if ref := cfg.Skills.SemanticModel; ref != "" {
-		if p, m, ok := strings.Cut(ref, "/"); !ok || p == "" || m == "" || strings.Contains(m, "/") {
+		if p, m, ok := strings.Cut(ref, "/"); !ok || p == "" || m == "" {
 			return fmt.Errorf("config: %s: skills.semantic_model must be a qualified provider/model-id (got %q)", file, ref)
 		}
 	}

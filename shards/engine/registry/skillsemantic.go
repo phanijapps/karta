@@ -79,6 +79,15 @@ func (w *SemanticWriter) Enabled() bool {
 	return w != nil && w.Pick != nil && w.Ask != nil
 }
 
+// ctx is the daemon's context; a writer built without one runs under
+// the background's.
+func (w *SemanticWriter) ctx() context.Context {
+	if w.Ctx != nil {
+		return w.Ctx
+	}
+	return context.Background()
+}
+
 // Ensure starts the writer in the background when an offered row lacks
 // its meaning and was never asked about. It never blocks: a run's rows
 // call it and move on.
@@ -111,29 +120,38 @@ func (w *SemanticWriter) Run(seen []SkillEntry) {
 	w.running = true
 	w.stats.Runs++
 	w.mu.Unlock()
-	defer func() {
-		w.mu.Lock()
-		w.running = false
-		w.mu.Unlock()
-	}()
 	model, whyNot := w.Pick()
 	if model == "" {
 		w.sayNoModelOnce(whyNot)
+		w.stop()
 		return
 	}
 	for first := true; ; first = false {
+		// the exit is one critical section with the queue check: rows queued
+		// while this drain ran are seen here or by the drain that starts
+		// after — never lost between the two
 		w.mu.Lock()
+		if len(w.queued) == 0 && !first {
+			w.running = false
+			w.mu.Unlock()
+			return
+		}
 		batch := w.queued
 		w.queued = nil
 		w.mu.Unlock()
-		if len(batch) == 0 && !first {
-			return
-		}
 		w.fill(model, batch)
-		if w.Ctx.Err() != nil {
+		if w.ctx().Err() != nil {
+			w.stop()
 			return
 		}
 	}
+}
+
+// stop ends this drain; rows left queued wait for the next one.
+func (w *SemanticWriter) stop() {
+	w.mu.Lock()
+	w.running = false
+	w.mu.Unlock()
 }
 
 func (w *SemanticWriter) sayNoModelOnce(whyNot string) {
@@ -142,7 +160,7 @@ func (w *SemanticWriter) sayNoModelOnce(whyNot string) {
 	w.noModelSaid = true
 	w.mu.Unlock()
 	if !said {
-		w.logf("zbotd: skills: no model writes the semantic fields (%s); set skills.semantic_model: provider/model to name one", whyNot)
+		w.logf("zbotd: skills: no model writes the semantic fields: %s", whyNot)
 	}
 }
 
@@ -195,17 +213,19 @@ func (w *SemanticWriter) fill(model string, seen []SkillEntry) {
 	var failures []string
 	for i := range entries {
 		e := &entries[i]
-		if e.Disabled || e.SemanticMeaning != "" {
+		// a person-only skill is never offered; a shadowed one is not while it
+		// is shadowed (described at the boot after it is not)
+		if e.Disabled || e.ShadowedBy != "" || e.SemanticMeaning != "" {
 			continue
 		}
-		if w.Ctx.Err() != nil {
+		if w.ctx().Err() != nil {
 			break // the daemon stops: not a failure, asked again next start
 		}
 		if !w.claim(e.ContentHash) { // asked about once per daemon lifetime
 			continue
 		}
 		meaning, usecases, why, used := w.describe(model, e)
-		if w.Ctx.Err() != nil {
+		if w.ctx().Err() != nil {
 			break
 		}
 		tokens += used
@@ -218,6 +238,7 @@ func (w *SemanticWriter) fill(model string, seen []SkillEntry) {
 			done++
 			if err := WriteSkillIndex(w.Index, entries); err != nil {
 				w.logf("zbotd: skills: index not written (%s kept no fields): %v", e.Name, err)
+				e.SemanticMeaning, e.UseCases = "", nil // a later write must not land them
 				failed, done = failed+1, done-1
 				failures = append(failures, e.Name+": the index was not written")
 			}
@@ -249,10 +270,10 @@ func (w *SemanticWriter) describe(model string, e *SkillEntry) (meaning string, 
 	if timeout <= 0 {
 		timeout = SemanticTimeout
 	}
-	ctx, cancel := context.WithTimeout(w.Ctx, timeout)
+	ctx, cancel := context.WithTimeout(w.ctx(), timeout)
 	defer cancel()
 	text, tokens, err := w.Ask(ctx, model, SemanticPrompt(e.Name, e.Description, string(raw)))
-	if w.Ctx.Err() != nil {
+	if w.ctx().Err() != nil {
 		return "", nil, "", 0
 	}
 	if err != nil {
@@ -281,6 +302,42 @@ func (w *SemanticWriter) logf(format string, args ...any) {
 		return
 	}
 	log.Printf(format, args...)
+}
+
+// jsonObjects returns every balanced `{…}` span of the text, outermost
+// first, skipping braces inside strings.
+func jsonObjects(text string) []string {
+	var spans []string
+	for i := 0; i < len(text); i++ {
+		if text[i] != '{' {
+			continue
+		}
+		depth, inString, escaped := 0, false, false
+		for j := i; j < len(text); j++ {
+			c := text[j]
+			switch {
+			case escaped:
+				escaped = false
+			case inString && c == '\\':
+				escaped = true
+			case c == '"':
+				inString = !inString
+			case inString:
+			case c == '{':
+				depth++
+			case c == '}':
+				depth--
+				if depth == 0 {
+					spans = append(spans, text[i:j+1])
+					i = j // past this object; its nested braces are not candidates
+				}
+			}
+			if depth == 0 {
+				break
+			}
+		}
+	}
+	return spans
 }
 
 // mergeSeenSkills adds what a run saw and the index lacks (a skill
@@ -352,21 +409,42 @@ func cutAtLine(body string, max int) string {
 	return head
 }
 
-// ParseSemantic reads the model's answer: one JSON object, bare or in a
-// code fence with prose around it, with semantic_meaning (required) and
-// usecases (a list, or one phrase). Overlong text is cut, not refused.
+// ParseSemantic reads the model's answer: one JSON object — bare, in a
+// code fence, or after prose and thinking that may hold braces of its
+// own — with semantic_meaning (required) and usecases (a list, or one
+// phrase). Of several objects the LAST with a meaning is the answer (a
+// draft precedes it; "Actually:" introduces it). Overlong text is cut,
+// not refused.
 func ParseSemantic(answer string) (meaning string, usecases []string, err error) {
-	text := strings.TrimSpace(answer)
-	if i, j := strings.Index(text, "{"), strings.LastIndex(text, "}"); i >= 0 && j > i {
-		text = text[i : j+1]
+	spans := jsonObjects(answer)
+	var out, last semanticAnswer
+	var lastErr error
+	found := false
+	for _, span := range spans {
+		if lastErr = json.Unmarshal([]byte(span), &last); lastErr != nil {
+			continue // a brace of the prose, or a malformed object
+		}
+		if strings.TrimSpace(last.SemanticMeaning) != "" {
+			out, found = last, true // a draft may precede it: the last one wins
+		}
 	}
-	var out struct {
-		SemanticMeaning string          `json:"semantic_meaning"`
-		UseCases        json.RawMessage `json:"usecases"`
+	if !found {
+		if lastErr == nil {
+			lastErr = errors.New("no semantic_meaning")
+		}
+		return "", nil, fmt.Errorf("no JSON object with a semantic_meaning in the answer: %w", lastErr)
 	}
-	if err := json.Unmarshal([]byte(text), &out); err != nil {
-		return "", nil, fmt.Errorf("not a JSON object: %w", err)
-	}
+	return out.fields()
+}
+
+// semanticAnswer is the object the model is asked for.
+type semanticAnswer struct {
+	SemanticMeaning string          `json:"semantic_meaning"`
+	UseCases        json.RawMessage `json:"usecases"`
+}
+
+// fields validates and normalizes the answer.
+func (out semanticAnswer) fields() (meaning string, usecases []string, err error) {
 	meaning = cutRunes(collapse(out.SemanticMeaning), SemanticMeaningMax)
 	if meaning == "" {
 		return "", nil, errors.New("no semantic_meaning")

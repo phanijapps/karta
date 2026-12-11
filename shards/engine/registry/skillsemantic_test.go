@@ -135,8 +135,21 @@ func TestParseSemantic(t *testing.T) {
 	if len([]rune(u[0])) != 120 {
 		t.Fatalf("a usecase keeps %d runes", len([]rune(u[0])))
 	}
+	// a thinking model's prose may hold braces of its own before the object
+	m, u, err = ParseSemantic("Let me see {not json, just thinking}. Also {\"note\": \"a brace in a string: }\"} …\nHere: {\"semantic_meaning\":\"M2\",\"usecases\":[\"x\"]}")
+	if err != nil || m != "M2" || len(u) != 1 {
+		t.Fatalf("after braces in prose: %q %q %v", m, u, err)
+	}
+	// a brace inside a string, before the meaning: still one object
+	if m, _, err = ParseSemantic(`{"note": "a brace in a string: }", "semantic_meaning": "M3"}`); err != nil || m != "M3" {
+		t.Fatalf("a brace in a string: %q %v", m, err)
+	}
+	// the last fenced block, after an earlier one
+	if m, _, err = ParseSemantic("```\n{\"semantic_meaning\":\"first\"}\n```\nActually:\n```json\n{\"semantic_meaning\":\"second\"}\n```"); err != nil || m != "second" {
+		t.Fatalf("two fences: %q %v", m, err)
+	}
 	// nothing to find, or no meaning
-	for _, bad := range []string{``, `no json here`, `{"usecases":["a"]}`, `{"semantic_meaning":"   "}`, `{"semantic_meaning":42}`} {
+	for _, bad := range []string{``, `no json here`, `{"usecases":["a"]}`, `{"semantic_meaning":"   "}`, `{"semantic_meaning":42}`, `{unbalanced`} {
 		if _, _, err := ParseSemantic(bad); err == nil {
 			t.Fatalf("%q parsed", bad)
 		}
@@ -179,13 +192,22 @@ func TestSemanticWriterFillsOnlyTheEmptyOnes(t *testing.T) {
 		e.ContentHash = "h-" + name
 		return e
 	}
-	entries := []SkillEntry{at(entry("alpha", "a", "known"), "alpha"), at(entry("beta", "b"), "beta"), at(func() SkillEntry { e := entry("hidden", "h"); e.Disabled = true; return e }(), "hidden")}
+	// a shadowed ward skill is indexed but not offered while it is shadowed
+	shadowed := at(func() SkillEntry {
+		e := entry("beta", "the ward's beta")
+		e.Source, e.ShadowedBy = "ward:thesis", "user"
+		return e
+	}(), "ward-beta")
+	entries := []SkillEntry{at(entry("alpha", "a", "known"), "alpha"), at(entry("beta", "b"), "beta"), at(func() SkillEntry { e := entry("hidden", "h"); e.Disabled = true; return e }(), "hidden"), shadowed}
 	f := newFakeWriter(t, entries...)
 	f.w.Run(nil)
 
 	after, err := ReadSkillIndex(f.w.Index)
-	if err != nil || len(after) != 3 {
+	if err != nil || len(after) != 4 {
 		t.Fatalf("index after: %+v %v", after, err)
+	}
+	if after[3].SemanticMeaning != "" {
+		t.Fatalf("a shadowed skill was asked about: %+v", after[3])
 	}
 	if after[0].SemanticMeaning != "known" || after[1].SemanticMeaning != "what beta is for" || len(after[1].UseCases) != 1 || after[2].SemanticMeaning != "" {
 		t.Fatalf("filled: %+v", after)
@@ -384,5 +406,72 @@ func TestSemanticWriterStopsOnCancel(t *testing.T) {
 	}
 	if e, _ := f.skill("a"); e.SemanticMeaning != "" {
 		t.Fatalf("written after the cancel: %+v", e)
+	}
+}
+
+func TestSemanticWriterDefaultsItsContext(t *testing.T) {
+	// a writer built without a context runs under the background's (round 1,
+	// P2-2): nothing panics in a goroutine nobody watches
+	beta := entry("beta", "b")
+	beta.Location = filepath.Join(t.TempDir(), "beta", "SKILL.md")
+	if err := os.MkdirAll(filepath.Dir(beta.Location), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(beta.Location, []byte("---\n---\nbody\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f := newFakeWriter(t, beta)
+	f.w.Ctx = nil
+	f.w.Run(nil)
+	if st := f.w.Stats(); st.Filled != 1 || st.Runs != 1 {
+		t.Fatalf("stats = %+v", st)
+	}
+}
+
+func TestSemanticWriterWriteFailureKeepsNoFields(t *testing.T) {
+	// the index cannot be written after the first answer, and can again after
+	// the second: the file must hold only what was written — never a field a
+	// failed write left in memory (round 1, P2-4)
+	dir := t.TempDir()
+	index := filepath.Join(dir, "indexes", "skills.json")
+	var entries []SkillEntry
+	for _, name := range []string{"a", "b"} {
+		p := filepath.Join(filepath.Dir(dir), "skills", name, "SKILL.md")
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("---\n---\nbody\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		e := entry(name, "d")
+		e.Location, e.ContentHash = p, "h-"+name
+		entries = append(entries, e)
+	}
+	f := newFakeWriter(t, entries...)
+	f.w.Index = index
+	if err := WriteSkillIndex(index, entries); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(filepath.Dir(index), 0o755) })
+	reads := 0
+	f.w.ReadFile = func(path string) ([]byte, error) {
+		reads++
+		mode := os.FileMode(0o500) // a's answer cannot be written…
+		if reads > 1 {
+			mode = 0o755 // …b's can
+		}
+		if err := os.Chmod(filepath.Dir(index), mode); err != nil {
+			return nil, err
+		}
+		return os.ReadFile(path)
+	}
+	f.w.Run(nil)
+	st := f.w.Stats()
+	if st.Filled != 1 || st.Failed != 1 || len(st.Failures) != 1 || !strings.Contains(st.Failures[0], "a: the index was not written") {
+		t.Fatalf("stats = %+v", st)
+	}
+	after, err := ReadSkillIndex(index)
+	if err != nil || len(after) != 2 || after[0].SemanticMeaning != "" || after[1].SemanticMeaning != "what b is for" {
+		t.Fatalf("the file holds a field a failed write left: %+v %v", after, err)
 	}
 }

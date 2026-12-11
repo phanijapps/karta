@@ -15,11 +15,14 @@ import (
 // model; else a local-tier model is free (the smallest window among
 // them); else the lowest input price the model-metadata snapshot
 // publishes. A model that publishes no price never wins by price, and
-// an embedding model never wins at all — it answers no chat.
+// an embedding model never wins at all — it answers no chat. Only the
+// models of the providers configured right now qualify: an entry whose
+// fingerprint was stamped by another configuration is stale; an unstamped
+// one (every non-Ollama provider's listing) belongs to the provider it is
+// listed under.
 
 // CheapestConfigured names the model ("provider/model"), or "" and the
-// reason nothing was chosen. Only the models of providers configured
-// right now qualify (the catalog entry's fingerprint must match).
+// reason nothing was chosen.
 func CheapestConfigured(catalog *providers.Catalog, store *providers.Store, override string) (string, string) {
 	if catalog == nil || store == nil {
 		return "", "no model is configured"
@@ -27,8 +30,8 @@ func CheapestConfigured(catalog *providers.Catalog, store *providers.Store, over
 	var models []pricedModel
 	for _, m := range catalog.Snapshot().Models {
 		provider, err := store.Lookup(m.Provider)
-		if err != nil || m.ProviderFingerprint == "" || m.ProviderFingerprint != providers.Fingerprint(provider) {
-			continue
+		if err != nil || (m.ProviderFingerprint != "" && m.ProviderFingerprint != providers.Fingerprint(provider)) {
+			continue // no such provider, or an entry another configuration stamped
 		}
 		tier := m.Tier
 		if tier != "local" && tier != "cloud" {
@@ -118,15 +121,17 @@ func publishedPrice(store *providers.Store) func(provider, id string) (float64, 
 	}
 }
 
-// catalogPrice is one bound model's published input price (per million
-// tokens); a zero or absent cost is "none published".
+// catalogPrice is a bound model's published input price (per million
+// tokens): the first of the binding's vendors that both lists the model
+// and publishes a cost — a plan's endpoint may carry none while its
+// sibling's entry does. A zero or absent cost is "none published".
 func catalogPrice(ix *modelsdev.Index, b modelsdev.Binding, id string) (float64, bool) {
-	if ix.Nil() {
-		return 0, false
+	for _, vendor := range b.Vendors {
+		m, ok := ix.Model(vendor, id)
+		if !ok || m.Cost == nil || m.Cost.Input <= 0 {
+			continue
+		}
+		return m.Cost.Input, true
 	}
-	r := ix.Lookup(b, id, 0)
-	if r.Scope != modelsdev.ScopeBound || r.Model == nil || r.Model.Cost == nil || r.Model.Cost.Input <= 0 {
-		return 0, false
-	}
-	return r.Model.Cost.Input, true
+	return 0, false
 }

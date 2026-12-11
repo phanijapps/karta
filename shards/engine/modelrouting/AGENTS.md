@@ -14,7 +14,9 @@ func the engine or the intent router calls back.
   a local-tier model (free, the smallest window), else the lowest input
   price the model-metadata snapshot publishes (`catalogPrice`, through the
   provider's binding). Only the current configuration's catalog entries
-  qualify; an embedding model never wins.
+  qualify — an unstamped entry under the provider it is listed with (the
+  analyst's tool gate below is the stricter rule, and stays); an embedding
+  model never wins.
 - `catalog_policy.go` — `IntentModelCatalog` (ranked, fingerprint-verified
   entries for the intent analyst), `ModelProposalValidator` and
   `PinnedModelPolicy` (fail-closed admission: "a pin cannot raise a local

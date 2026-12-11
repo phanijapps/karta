@@ -13,7 +13,7 @@ pass() (
 ## AC1 — the writer
 
 ```bash
-pass shards/engine ./registry TestParseSemantic TestSemanticPromptTrimsTheBodyAtALine TestSemanticWriterFillsOnlyTheEmptyOnes TestSemanticWriterAsksOncePerSkillVersion TestSemanticWriterEnsureIsSingleFlight TestSemanticWriterMergesRowsSeenAfterBoot TestSemanticWriterWithoutAModel TestSemanticWriterStopsOnCancel && echo "AC1 MET"
+pass shards/engine ./registry TestParseSemantic TestSemanticPromptTrimsTheBodyAtALine TestSemanticWriterFillsOnlyTheEmptyOnes TestSemanticWriterAsksOncePerSkillVersion TestSemanticWriterEnsureIsSingleFlight TestSemanticWriterMergesRowsSeenAfterBoot TestSemanticWriterWithoutAModel TestSemanticWriterStopsOnCancel TestSemanticWriterDefaultsItsContext TestSemanticWriterWriteFailureKeepsNoFields && echo "AC1 MET"
 ```
 
 ## AC2 — the model
@@ -68,3 +68,20 @@ grep -q 'VERIFY_EXIT=0' /tmp/ac35b-verify.log && echo "AC5 MET"
 | 35b.3 a malformed semantic_model fails naming the key | the validation disabled | `"just-a-name" loaded: <nil>` |
 
 Each restored byte-identical (`cmp`); every package green after.
+
+## Review round 1 (`zbot-reviewer`, read-only over 9d7fe76)
+
+No P0; 2 P1, 8 P2 — all fixed:
+
+| Finding | Fix | Test |
+|---|---|---|
+| P1-1 every non-Ollama provider was excluded, automatic and override: only an Ollama-stamped catalog entry qualified, so the owner's `zai`/`openrouter` could never write or be named | an unstamped entry (every non-Ollama listing) qualifies under its provider; a stamped one still must match | fixtures no longer stamp by hand; plant: `override: "" "no configured model qualifies…"` |
+| P1-2 the boot drain raced `mountEngine` on `kit.catalog` (a data race; a no-op that spent the once-only line on a false reason) | the drain starts after the mount restored the catalog | by construction (no `boot.Run` test exists — recorded, not planted) |
+| P2-1 lost wakeup between a drain's last empty check and its exit | the exit is one critical section with the queue check | by reading (a race, not planted) |
+| P2-2 a nil `Ctx` panicked in a goroutine | `ctx()` defaults to the background's | `TestSemanticWriterDefaultsItsContext` — plant: the default removed → `panic: runtime error: invalid memory address or nil pointer dereference` |
+| P2-3 `fill` described shadowed entries nothing offers | skipped while shadowed | `TestSemanticWriterFillsOnlyTheEmptyOnes` — plant: `… beta: cannot read …/ward-beta/SKILL.md` |
+| P2-4 a failed index write kept the claim and left the fields in memory for a later write | the fields are cleared on a failed write | `TestSemanticWriterWriteFailureKeepsNoFields` — plant: `the file holds a field a failed write left` |
+| P2-5 `skills.semantic_model` refused a routed id (`openrouter/openai/gpt-4o`) | a slash in the model id loads | `TestSkillsSemanticModel` — plant: `a routed id: "" … must be a qualified provider/model-id` |
+| P2-6 the brace span was fragile (a thinking model's braces) | every balanced span, strings respected; of the objects with a meaning the last wins | `TestParseSemantic` — plants: `a brace in a string: "" … unexpected end of JSON input`; `two fences: "first"` |
+| P2-7 `catalogPrice` read only the binding's first vendor | every vendor of the binding is asked | `TestCatalogPrice` — plant: `the sibling's price: 0 false` |
+| P2-8 hygiene: the hint printed twice; an unused recorded field; three inaccurate comments | all four | — |

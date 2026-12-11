@@ -288,12 +288,12 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// The semantic fields (35b): the cheapest configured model writes them in
 	// the background; a run's rows start it again when a new skill appears.
 	semantic := newSemanticWriter(ctx, home, kit, provStore, cfg.Skills.SemanticModel)
-	go semantic.Run(nil)
 	skillRows := skillRowsFor(home, kit, semantic) // lazy: the engine assigns activeWardView in mountEngine, below
 	if err := mounted.mountEngine(ctx, engineMountInputs{reg: reg, provStore: provStore, db: db, bus: bus, caps: mounted.caps, skillRows: skillRows, wardProvider: wardProvider, paths: paths}, kit); err != nil {
 		return err
 	}
 	catalog := kit.catalog
+	go semantic.Run(nil) // after the mount: the pick reads the catalog the mount restored
 	wireCatalogReports(reg, provStore, catalog, prod.Name)
 	// Prompt kinds (27): every surface renders its kind live (an edit
 	// applies to the next request, a broken edit fails that request; the

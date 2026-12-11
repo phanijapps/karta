@@ -83,6 +83,14 @@ func TestCatalogPrice(t *testing.T) {
 			"priced-nil": {ID: "priced-nil"},
 		}},
 	}}, modelsdev.Meta{Source: "test"})
+	// a plan's endpoint lists the model without a cost; its sibling's entry does
+	plan := modelsdev.NewIndex(&modelsdev.Document{Vendors: map[string]*modelsdev.Vendor{
+		"plan": {ID: "plan", Models: map[string]*modelsdev.Model{"c": {ID: "c"}}},
+		"paid": {ID: "paid", Models: map[string]*modelsdev.Model{"c": {ID: "c", Cost: &modelsdev.Cost{Input: 0.4}}}},
+	}}, modelsdev.Meta{Source: "test"})
+	if pr, ok := catalogPrice(plan, modelsdev.Binding{Vendors: []string{"plan", "paid"}}, "c"); !ok || pr != 0.4 {
+		t.Fatalf("the sibling's price: %v %v", pr, ok)
+	}
 	if p, ok := catalogPrice(ix, modelsdev.Binding{Vendors: []string{"v"}, How: modelsdev.BindExplicit}, "m"); !ok || p != 0.25 {
 		t.Fatalf("bound: %v %v", p, ok)
 	}
@@ -115,15 +123,14 @@ func TestCheapestConfiguredOverARealStore(t *testing.T) {
 	}
 	t.Cleanup(store.Close)
 	catalog := providers.NewCatalog()
-	provider, _ := store.Lookup("p")
-	models := []providers.Model{{ID: "m", ToolsKnown: true, SupportsTools: true}}
-	for i := range models {
-		models[i].ProviderFingerprint = providers.Fingerprint(provider)
-	}
-	catalog.Set("p", models)
+	// a non-Ollama provider's listing is never stamped — its models are the
+	// provider's own all the same
+	catalog.Set("p", []providers.Model{{ID: "m", ToolsKnown: true, SupportsTools: true}})
 
+	// the bundled snapshot is loaded, but a loopback address binds to no
+	// vendor: nothing publishes a price
 	if got, why := CheapestConfigured(catalog, store, ""); got != "" || !strings.Contains(why, "skills.semantic_model") {
-		t.Fatalf("no snapshot: %q %q", got, why)
+		t.Fatalf("no price: %q %q", got, why)
 	}
 	if got, why := CheapestConfigured(catalog, store, "p/m"); got != "p/m" || why != "" {
 		t.Fatalf("override: %q %q", got, why)
