@@ -2,6 +2,8 @@ package boot
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -24,5 +26,21 @@ func TestRetiredKeysNotice(t *testing.T) {
 	retiredKeysNotice([]string{"skills.injection"}, logf)
 	if len(lines) != 2 || !strings.HasSuffix(lines[1], "remove it") {
 		t.Fatalf("one key: %q", lines[1])
+	}
+	// the analyst's agent file, when a home still has it (38d)
+	agents := t.TempDir()
+	logf2 := func(format string, args ...any) { lines = append(lines, fmt.Sprintf(format, args...)) }
+	retiredAnalystSeedNotice(agents, logf2)
+	if err := os.WriteFile(filepath.Join(agents, "intent-analyst.md"), []byte("---\nname: intent-analyst\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	retiredAnalystSeedNotice(agents, logf2)
+	other := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(other, "intent-analyst.md"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	retiredAnalystSeedNotice(other, logf2)
+	if len(lines) != 3 || !strings.Contains(lines[2], "agents/intent-analyst.md is the retired pre-run analyst's seed") {
+		t.Fatalf("the analyst-file notice: %q", lines)
 	}
 }

@@ -72,7 +72,8 @@ the workspace is 0 and must stay 0: a type nothing references is not copied.
   origin vocabulary, pure budget constants.
 
 - `capability.go` (15): the capability seam — a `Capability` (name, provider,
-  planes, declared policies; its model-facing text fields have no reader
+  planes, declared policies (its model-facing text fields left in 38d — a
+tool describes itself)
   since the roster renderer left with the eino engine, 31) and the
   `CapabilityRegistry` the pieces publish into: a plane's tools come from
   exactly the capabilities published for it. `WardTools.Provider()` and the

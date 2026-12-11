@@ -1,8 +1,9 @@
 // Package sysprompt composes Karta's system prompts from prompt kinds
 // (kinds.go): one YAML array per prompt kind under config/prompts/kinds/,
 // every section rendered as a tag. This file holds the dynamic sections'
-// bodies — the goal-run wrapper's Task Analysis, Skills, Ward step and the
-// recall Context — which the kinds list as named inputs. Failures are
+// bodies — the goal-run wrapper's skills rows, the MCP lines and the
+// recall Context — which the kinds list as named inputs (the analyst's
+// Task Analysis and Ward step left in 38d). Failures are
 // loud and typed (spec: system-prompt).
 //
 // Boundaries: imports registry + domain (downward, like chat; config

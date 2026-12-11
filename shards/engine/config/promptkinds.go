@@ -13,8 +13,8 @@ import (
 )
 
 // Prompt kinds (27): one YAML array per prompt kind under
-// config/prompts/kinds/, write-once under .prompt-kinds-seeded, and the
-// plan protocol file beside the other prompts. A home that still carries
+// config/prompts/kinds/, write-once under .prompt-kinds-seeded (the two
+// kinds; the analyst's kind and plan protocol left in 38d). A home that still carries
 // the retired `system_prompt:` key gets that selection translated into
 // the two kinds before they are written — once; afterwards the key is
 // ignored (boot says so).
@@ -67,7 +67,7 @@ const kindsHeader = `# Each line is one section, top to bottom: ` + "`key: file`
 
 // shippedSelection is the selection the kinds are seeded with: the
 // retired key's shipped values (Default no longer writes the key).
-var shippedSelection = SystemPromptConfig{Role: "role", Soul: "soul", OS: "auto"}
+var shippedSelection = SystemPromptConfig{Role: "role", Soul: "soul", OS: "auto", Tools: "tools", Custom: []string{"research-protocol"}} // the pre-27 shipped shape: SystemPromptIsDefault compares against it; the seeding ignores Tools and research-protocol
 
 // SystemPromptIsDefault reports whether the retired system_prompt key is
 // absent or carries the shipped selection: such a home seeds the kinds as
@@ -82,9 +82,9 @@ func sameSelection(a, b SystemPromptConfig) bool {
 	return a.Role == b.Role && a.Soul == b.Soul && a.OS == b.OS && a.Tools == b.Tools && slices.Equal(a.Custom, b.Custom)
 }
 
-// seedPromptKinds publishes the three kinds and the plan protocol once per
-// home (create-if-absent, crash-atomic), translating a non-default retired
-// system_prompt selection into the two kinds first.
+// seedPromptKinds publishes the two kinds once per home
+// (create-if-absent, crash-atomic), translating a non-default retired
+// system_prompt selection into them first.
 func seedPromptKinds(ctx context.Context, paths Paths, sp SystemPromptConfig) error {
 	prompts := paths.ConfigDir("prompts")
 	if prompts == "" {
@@ -182,7 +182,7 @@ func seededKinds(sp SystemPromptConfig, goos string) (quick, research []byte, er
 // name. A file without such a line is never written; a rewritten one keeps
 // its mode, crash-atomically.
 func migrateOneEngine(kinds string) error {
-	for _, name := range []string{sysprompt.KindResearch, sysprompt.KindQuickChat} {
+	for _, name := range []string{sysprompt.KindResearch, sysprompt.KindQuickChat, "intent_analysis"} { // the analyst's kind too: an old home's file may still carry engine prefixes (38d)
 		path := filepath.Join(kinds, name+".yaml")
 		if err := migrateOneEngineFile(name, path); err != nil {
 			return err

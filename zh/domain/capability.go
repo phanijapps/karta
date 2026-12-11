@@ -16,8 +16,9 @@ const (
 var AllPlanes = []string{PlaneResearch, PlaneChat, PlaneDelegation}
 
 // Capability is what a piece that provides tools publishes about them: the
-// piece's own account, in one place, of what it offers, where, and what the
-// model should read. It is a pure value — the piece that implements the
+// piece's own account, in one place, of what it offers and where (the
+// model-facing text fields left in 38d — a tool describes itself). It is a
+// pure value — the piece that implements the
 // tools writes it, the composition root never does.
 //
 // Before this existed, four lists described Karta's tools (the providers,

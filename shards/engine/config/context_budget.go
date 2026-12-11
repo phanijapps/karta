@@ -11,12 +11,9 @@ import (
 	"unicode"
 )
 
-// SkillsConfig selects how provisioned skills reach a model (decision D3):
-// progressive = names + descriptions in a `skill` tool, bodies loaded on
-// demand (ADK spine only); bodies = full SKILL.md bodies in the prompt (the
-// pre-migration behavior, and always on the legacy loop).
-//
-// semantic_model (35b) overrides the model that writes the skill index's
+// SkillsConfig is the skill index's semantic model (35b); `injection` (the
+// old progressive/bodies switch) is retired (38d) — parsed, never read.
+// overrides the model that writes the skill index's
 // semantic fields: "provider/model", or absent — the cheapest configured
 // model (a local one is free, else the lowest published input price).
 type SkillsConfig struct {

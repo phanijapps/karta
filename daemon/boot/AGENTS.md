@@ -148,8 +148,8 @@ under the shards + daemon. If logic ever grows here (argument parsing
 beyond flags, startup heuristics), move it to a package and test it there.
 
 **The root mounts pieces, not tool lists (15).** Every piece that provides
-tools publishes a `domain.Capability` — its provider, its planes, the text
-the model reads — into the plate's capability registry at its mount: the
+tools publishes a `domain.Capability` — its provider and its planes (the
+model-facing text fields left in 38d) — into the plate's capability registry at its mount: the
 tools piece (builtins, the live MCP roster), the memory piece (memory,
 knowledge), and the product's ward host through the `CapabilityPublisher`
 relay. The planes derive from it: the engine's research inventory reads
@@ -189,9 +189,11 @@ engine's socket and exits with the reply's code (`--json -` and
 session host (20 — bound on enter, re-entered at the next run); a
 session leaving its ward drops it from its host; deleting a ward
 evicts every host sitting in it; the research kind's
-`skills.injection` is
-ignored (skills arrive as index rows, 34), a config that still names
-`engine:`/`engine_loop:` hears it once (retired, ignored), and an
+`skills.injection` and
+`intent_analysis:` are retired (skills arrive as index rows, 34; no
+analyst, 38b) — a config that still names them, or `engine:`/`engine_loop:`,
+hears it once (`RetiredConfigKeys`, `retiredkeys.go`; an old home's
+`agents/intent-analyst.md` likewise), and an
 unresolvable input budget fails runs closed (a one-byte ceiling, said
 once).
 
@@ -222,7 +224,7 @@ boot failure (31: the kinds' migration carries the shipped ones first).
 Research runs render the `research` kind in the intent wrapper
 (`RenderResearch`: dynamic sections only for agent-named runs); Quick Chat
 renders `quick_chat` as its ONE system message, the recall inside it as
-`<context>` (`wireLeanChat`). The analyst's `intent_analysis` kind is no longer rendered (38b; its seed is 38c's). A
+`<context>` (`wireLeanChat`). The analyst's `intent_analysis` kind is no longer rendered (38b) or seeded (38d). A
 non-default retired `system_prompt:` key is translated once by bootstrap
 and then noticed at boot.
 

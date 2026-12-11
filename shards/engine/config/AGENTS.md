@@ -65,10 +65,12 @@ in the dependency graph (nothing here imports registry/eventbus/engine).
   positive overrides take precedence, while child deadlines cannot extend
   the goal deadline.
 - Prompt kinds (27, `promptkinds.go`): bootstrap seeds
-  `config/prompts/kinds/{quick_chat,research,intent_analysis}.yaml` and
-  `config/prompts/intent-plan.md` write-once under `.prompt-kinds-seeded`,
-  translating a non-default retired `system_prompt:` selection into the
-  two kinds first (`SystemPromptIsDefault` tells boot to say so). The
+  `config/prompts/kinds/{quick_chat,research}.yaml` write-once under
+  `.prompt-kinds-seeded`, translating a non-default retired
+  `system_prompt:` selection into the two kinds first
+  (`SystemPromptIsDefault` tells boot to say so; 38d: the analyst's
+  `intent_analysis.yaml` and `intent-plan.md` are no longer seeded —
+  `migrateOneEngine` still visits an old home's file). The
   key itself is no longer read for composition. 28/31: the seeded research
   kind carries the engine's protocol (`protocol: hand-research.md` —
   wards are optional, the verbs, the four-entry layout, work by script)
@@ -78,14 +80,9 @@ in the dependency graph (nothing here imports registry/eventbus/engine).
   go, the `einohand.` ones lose their prefix, eino's shipped protocol
   yields to the engine's own with the budget beside it; an owner's other
   lines stay; a current file is never rewritten; a rewritten one keeps
-  its mode). `tools.md` and `research-protocol.md` are still seeded
-  (owner files, write-once) and listed by no kind.
-- The intent analyst (intent-analyst-agent S1) seeds from
-  `seedassets/system-agents/` into `~/.zbot/agents/intent-analyst.md`
-  under its OWN marker (`.intent-analyst-seeded`, `seedIntentAnalyst`
-  runs first in `seedExamples`): homes already marked by the roster
-  change receive it on upgrade exactly once; afterwards edits and
-  deletions stick like every other seed.
+  its mode). 38d: `tools.md`, `research-protocol.md`, the analyst's
+  rubric and plan protocol and its system agent are no longer seeded;
+  a home that has them keeps them.
 
 - The context budget knobs live in `context_budget.go` (engine-adk-spine
   slice 1): `skills.semantic_model` (35b: optional provider/model that

@@ -122,11 +122,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// and `skills.injection` (38d — no pre-run analyst; skill rows, never
 	// bodies).
 	retiredKeysNotice(cfg.RetiredConfigKeys(), func(format string, args ...any) { log.Printf("%s: "+format, append([]any{prod.Name}, args...)...) })
-	// 38d: the analyst's agent seed is retired too; a home that still has
-	// the file is told once (seeds never delete a user's file).
-	if analyst := filepath.Join(paths.AgentsDir, "intent-analyst.md"); fileExists(analyst) {
-		log.Printf("%s: agents/intent-analyst.md is the retired pre-run analyst's seed — delete it", prod.Name)
-	}
+	retiredAnalystSeedNotice(paths.AgentsDir, func(format string, args ...any) { log.Printf("%s: "+format, append([]any{prod.Name}, args...)...) })
 	// The prompt kinds are validated before anything else is wired: a
 	// broken kind must keep a broken install from starting (27).
 	if err := sysprompt.Validate(sysprompt.KindsDir(paths.ConfigDir("prompts")), sysprompt.KindQuickChat, sysprompt.KindResearch); err != nil {

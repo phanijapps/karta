@@ -1,8 +1,9 @@
 # shards/engine/sysprompt
 
 Composes Karta's system prompts from **prompt kinds** (27): one YAML array
-per prompt kind under `config/prompts/kinds/` (`quick_chat`, `research`,
-`intent_analysis`), every section rendered as a tag. This package is the
+per prompt kind under `config/prompts/kinds/` (`quick_chat`, `research`;
+an old home's `intent_analysis` is rendered by nobody), every section
+rendered as a tag. This package is the
 one mechanism where there were three (a config struct with `##` headings,
 the analyst's hard-coded paragraph).
 
@@ -29,18 +30,20 @@ Each entry is `key: value`, in array order:
   (re-reads the kind per render: an edit applies to the next request),
   `Validate` (boot's once-over so a broken install never starts).
 - `sysprompt.go` — the dynamic bodies the kinds list as inputs:
-  `TaskAnalysis`, `Context`, `RecallBody`, `WardStep` — no `##` headings,
+  `Context`, `RecallBody` (the analyst's `TaskAnalysis`/`WardStep` left in
+  38d) — no `##` headings,
   the tag is the heading. Skills are rows from `registry.Rows` (34): the
   kind's `skills: $skills` section lists them, the model reads a file when
   a task matches — no body is ever inlined here.
 
 ## Who supplies which input
 
-`recall`, `task_analysis`, `ward_step`, `skills` — the goal-run wrapper
+`recall`, `skills`, `mcp`, `budget` — the goal-run wrapper
 (`shards/engine/intent`); `recall` — Quick Chat's composer
-(`daemon/boot/researchpath.go`); no `roster` input (gone with
-the eino engine — 31); `rubric`,
-`plan_protocol` — the analyst.
+(`daemon/boot/researchpath.go`); no `roster`, `task_analysis`, `ward_step`,
+`rubric` or `plan_protocol` input any more (the eino engine's roster went
+in 31; the analyst's in 38b/38d — an old home's kind lines for them
+supply nothing and render nothing).
 
 ## Boundaries
 
@@ -50,8 +53,8 @@ the eino engine — 31); `rubric`,
 ## Key entrypoints
 
 `LoadKinds`, `LoadKind`, `ParseKind` (the config translator's check too),
-`Kind.Render`, `DynamicOnly`, `NewRenderer`, `Validate`, `TaskAnalysis`,
-`Context`, `RecallBody`, `WardStep`.
+`Kind.Render`, `DynamicOnly`, `NewRenderer`, `Validate`, `Context`,
+`RecallBody`.
 
 ## MCP servers in the first prompt (36)
 

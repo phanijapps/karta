@@ -61,8 +61,10 @@ var (
 	fileStemRe = regexp.MustCompile(`^[a-z0-9_-]+(?:\.md)?$`)
 )
 
-// The kinds directory under a prompts directory, and the three kinds the
-// product composes (boot requires them; a home may add more).
+// The kinds directory under a prompts directory, and the two kinds the
+// product composes (boot requires them; a home may add more — an old
+// home's `intent_analysis.yaml` is carried by the migration and rendered
+// by nobody).
 const (
 	KindDirName   = "kinds"
 	KindQuickChat = "quick_chat"

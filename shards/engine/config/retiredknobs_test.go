@@ -4,6 +4,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 )
 
 // TestAnalystAndSkillsKnobsAreRetired (38d): `intent_analysis:` and
@@ -32,5 +34,19 @@ func TestAnalystAndSkillsKnobsAreRetired(t *testing.T) {
 	if cfg, err = Load(paths); err != nil || len(cfg.RetiredConfigKeys()) != 0 {
 		t.Fatalf("a clean home: %q %v", cfg.RetiredConfigKeys(), err)
 	}
-	_ = strings.TrimSpace
+	// what pre-38d Default() wrote — `enabled: true` — is a retired key too
+	writeConfig(t, paths, "server:\n    address: 127.0.0.1:9999\nintent_analysis:\n    enabled: true\nengine_loop: adk\n")
+	if cfg, err = Load(paths); err != nil || !reflect.DeepEqual(cfg.RetiredConfigKeys(), []string{"engine_loop", "intent_analysis"}) {
+		t.Fatalf("a pre-38d default: %q %v", cfg.RetiredConfigKeys(), err)
+	}
+	// the default file no longer discovers them
+	raw, err := yaml.Marshal(Default())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, gone := range []string{"intent_analysis", "injection"} {
+		if strings.Contains(string(raw), gone) {
+			t.Fatalf("the default file still names %q: %s", gone, raw)
+		}
+	}
 }

@@ -100,7 +100,7 @@ func TestBootstrapFirstRunCreatesStructureOnly(t *testing.T) {
 			t.Fatalf("ReadDir %s: %v", dir, err)
 		}
 		if dir == paths.ConfigDir("prompts") {
-			if len(entries) != 10 { // role, soul, three os files, method, hand-research, delegation-handoff, compaction (38d: tools, intent-analysis, intent-plan and research-protocol no longer seed)
+			if len(entries) != 10 { // role, soul, three os files, method, hand-research, delegation-handoff, compaction + the kinds/ dir (38d: tools, intent-analysis, intent-plan and research-protocol no longer seed)
 				t.Fatalf("prompt seed count: %d", len(entries))
 			}
 			continue
@@ -713,8 +713,8 @@ func TestContextBudgetKnobs(t *testing.T) {
 	paths := NewPaths(t.TempDir())
 	writeConfig(t, paths, "engine: eino\nserver:\n    address: 127.0.0.1:9999\n")
 	cfg, err := Load(paths)
-	if err != nil {
-		t.Fatal(err)
+	if err != nil || cfg.Compaction.ToolResultCap != DefaultToolResultCap || cfg.Compaction.Summarizer != "" || cfg.Skills.SemanticModel != "" {
+		t.Fatalf("absent keys must default: cap=%d summarizer=%q semantic_model=%q %v", cfg.Compaction.ToolResultCap, cfg.Compaction.Summarizer, cfg.Skills.SemanticModel, err)
 	}
 	writeConfig(t, paths, "engine: eino\nserver:\n    address: 127.0.0.1:9999\nskills:\n    semantic_model: q/n\ncompaction:\n    max_context_tokens: 64000\n    reserve_output_tokens: 4096\n    summarizer: ollama/glm-5.3-flash:cloud\n    tool_result_cap: 4096\n")
 	cfg, err = Load(paths)

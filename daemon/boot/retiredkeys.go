@@ -2,6 +2,7 @@ package boot
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -24,7 +25,15 @@ func pluralKeys(n int) string {
 	return "them"
 }
 
-func fileExists(path string) bool {
-	_, err := os.Stat(path)
-	return err == nil
+// retiredAnalystSeedNotice names the pre-run analyst's agent seed when a
+// home still has the file (38d): the seeds never delete a user's file,
+// so the boot says once that it is retired. A directory of that name is
+// not the seed.
+func retiredAnalystSeedNotice(agentsDir string, logf func(string, ...any)) {
+	path := filepath.Join(agentsDir, "intent-analyst.md")
+	info, err := os.Stat(path)
+	if err != nil || info.IsDir() {
+		return
+	}
+	logf("agents/intent-analyst.md is the retired pre-run analyst's seed — delete it")
 }

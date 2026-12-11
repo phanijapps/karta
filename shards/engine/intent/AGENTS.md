@@ -34,8 +34,9 @@ it is authority.
 or decision call in this package; no `analysis_*` event is emitted. What
 remains elsewhere on purpose: the domain's analysis types (the database's
 rows; off the wire since 38c), the resource index (data for the future
-session skill), the `intent_analysis` prompt kind and its seeds (38d),
-the `intent_analysis.*` config keys (parsed, unread).
+session skill), an old home's `intent_analysis` prompt kind file (no
+longer seeded or rendered — 38d), the `intent_analysis.*` config keys
+(retired: parsed, named once at boot, unread — 38d).
 
 Tests: `wrapper_test.go` (the kind's sections, the orchestrator pin, the
 skills rows, continuations, research admission, the deadline, grants),

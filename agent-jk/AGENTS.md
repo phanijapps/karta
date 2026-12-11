@@ -72,6 +72,7 @@ zbotd; `wards.unwired` is the inverse. `task hygiene` measures this
 module in every row. The deadcode row allowlists no name (30).
 
 - `wardProvider.Capabilities()` (15): the product publishes the ward tools'
-  capability — names, descriptions, prompt are the product's account; the
+  capability — its provider and planes are the product's account (38d took
+  the text fields); the
   root relays it into the registry. The chat plane binds those tools to
   its sticky host; a research run uses its own host's.
