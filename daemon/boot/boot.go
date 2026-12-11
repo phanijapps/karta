@@ -117,14 +117,19 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	if err != nil {
 		return err // Load errors already name config.yaml and the detail.
 	}
-	// 30: one engine — a home that still names `engine`/`engine_loop` hears
-	// it once; the keys are ignored.
-	if cfg.Engine != "" || cfg.EngineLoop != "" {
-		log.Printf("%s: config.yaml: engine: and engine_loop: are retired — einohand is the engine; remove them", prod.Name)
+	// A home that still names a retired key hears it once; the keys are
+	// parsed, never read: `engine`/`engine_loop` (30), `intent_analysis`
+	// and `skills.injection` (38d — no pre-run analyst; skill rows, never
+	// bodies).
+	retiredKeysNotice(cfg.RetiredConfigKeys(), func(format string, args ...any) { log.Printf("%s: "+format, append([]any{prod.Name}, args...)...) })
+	// 38d: the analyst's agent seed is retired too; a home that still has
+	// the file is told once (seeds never delete a user's file).
+	if analyst := filepath.Join(paths.AgentsDir, "intent-analyst.md"); fileExists(analyst) {
+		log.Printf("%s: agents/intent-analyst.md is the retired pre-run analyst's seed — delete it", prod.Name)
 	}
 	// The prompt kinds are validated before anything else is wired: a
 	// broken kind must keep a broken install from starting (27).
-	if err := sysprompt.Validate(sysprompt.KindsDir(paths.ConfigDir("prompts")), sysprompt.KindQuickChat, sysprompt.KindResearch, sysprompt.KindIntentAnalysis); err != nil {
+	if err := sysprompt.Validate(sysprompt.KindsDir(paths.ConfigDir("prompts")), sysprompt.KindQuickChat, sysprompt.KindResearch); err != nil {
 		return err
 	}
 

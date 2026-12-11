@@ -29,10 +29,10 @@ func TestRegistryPublishReplaceForProviderFor(t *testing.T) {
 	if got := r.For(PlaneChat); got != nil {
 		t.Fatalf("empty registry offers %v", got)
 	}
-	r.Publish(Capability{Name: "memory", Title: "memory", Provider: listProvider{tools: capTools("memory_remember")}})
-	r.Publish(Capability{Name: "delegation", Title: "delegation", Planes: []string{PlaneDelegation}, Provider: listProvider{tools: capTools("delegate_a")}})
-	r.Publish(Capability{Name: "memory", Title: "memory v2", Provider: listProvider{tools: capTools("memory_remember", "memory_recall")}}) // a remount replaces
-	if len(r.For(PlaneChat)) != 1 || r.For(PlaneChat)[0].Title != "memory v2" {
+	r.Publish(Capability{Name: "memory", Provider: listProvider{tools: capTools("memory_remember")}})
+	r.Publish(Capability{Name: "delegation", Planes: []string{PlaneDelegation}, Provider: listProvider{tools: capTools("delegate_a")}})
+	r.Publish(Capability{Name: "memory", Provider: listProvider{tools: capTools("memory_remember", "memory_recall")}}) // a remount replaces
+	if len(r.For(PlaneChat)) != 1 || r.For(PlaneChat)[0].Name != "memory" {
 		t.Fatalf("chat sees %v", r.For(PlaneChat))
 	}
 	if len(r.For(PlaneDelegation)) != 2 {
@@ -44,7 +44,7 @@ func TestRegistryPublishReplaceForProviderFor(t *testing.T) {
 	}
 	// Live: a capability whose provider changes answers for what it holds now.
 	live := &liveProvider{}
-	r.Publish(Capability{Name: "mcp", Title: "mcp", Provider: live})
+	r.Publish(Capability{Name: "mcp", Provider: live})
 	if names := toolNames(r.ProviderFor(PlaneChat).Tools()); len(names) != 2 {
 		t.Fatalf("mcp holds nothing yet: %v", names)
 	}

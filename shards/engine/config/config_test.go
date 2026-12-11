@@ -100,7 +100,7 @@ func TestBootstrapFirstRunCreatesStructureOnly(t *testing.T) {
 			t.Fatalf("ReadDir %s: %v", dir, err)
 		}
 		if dir == paths.ConfigDir("prompts") {
-			if len(entries) != 14 { // role, soul, os-*-packs, tools, intent-analysis, intent-plan, research-protocol, delegation-handoff, compaction, method, hand-research + kinds/
+			if len(entries) != 10 { // role, soul, three os files, method, hand-research, delegation-handoff, compaction (38d: tools, intent-analysis, intent-plan and research-protocol no longer seed)
 				t.Fatalf("prompt seed count: %d", len(entries))
 			}
 			continue
@@ -124,8 +124,8 @@ func TestBootstrapFirstRunCreatesStructureOnly(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadDir %s: %v", paths.AgentsDir, err)
 	}
-	// Six example agents plus the seeded intent analyst.
-	if len(agents) != 7 {
+	// Six example agents — no system agent since the analyst's seed left (38d).
+	if len(agents) != 6 {
 		t.Fatalf("agents seed count: %d", len(agents))
 	}
 	// The default file parses back as the typed defaults.
@@ -683,30 +683,6 @@ func TestBootstrapMigratesLegacyAgentsOnExistingInstall(t *testing.T) {
 	}
 }
 
-// An absent intent_analysis key (config files predating the change)
-// means ON — a plain bool would silently disable analysis on every
-// existing install (live-smoke finding); explicit false is the only
-// kill-switch.
-func TestIntentAbsentKeyMeansOn(t *testing.T) {
-	_, paths := tempHome(t)
-	writeConfig(t, paths, "engine: eino\nserver:\n    address: 127.0.0.1:1\ncompaction:\n    max_context_tokens: 10\n    reserve_output_tokens: 2\n")
-	cfg, err := Load(paths)
-	if err != nil {
-		t.Fatalf("Load: %v", err)
-	}
-	if !cfg.Intent.On() {
-		t.Fatal("absent intent_analysis key must default ON")
-	}
-	writeConfig(t, paths, "engine: eino\nserver:\n    address: 127.0.0.1:1\ncompaction:\n    max_context_tokens: 10\n    reserve_output_tokens: 2\nintent_analysis:\n    enabled: false\n")
-	cfg, err = Load(paths)
-	if err != nil {
-		t.Fatalf("Load: %v", err)
-	}
-	if cfg.Intent.On() {
-		t.Fatal("explicit enabled:false must be the kill-switch")
-	}
-}
-
 // delegation.max_depth: absent = the hold (1); a negative value is a
 // loud config error; an explicit value is kept.
 func TestDelegationMaxDepth(t *testing.T) {
@@ -740,17 +716,10 @@ func TestContextBudgetKnobs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Skills.Injection != SkillsProgressive || cfg.Compaction.ToolResultCap != DefaultToolResultCap || cfg.Compaction.Summarizer != "" {
-		t.Fatalf("absent keys must default: skills=%q cap=%d summarizer=%q", cfg.Skills.Injection, cfg.Compaction.ToolResultCap, cfg.Compaction.Summarizer)
-	}
-	writeConfig(t, paths, "engine: eino\nserver:\n    address: 127.0.0.1:9999\nskills:\n    injection: bodies\ncompaction:\n    max_context_tokens: 64000\n    reserve_output_tokens: 4096\n    summarizer: ollama/glm-5.3-flash:cloud\n    tool_result_cap: 4096\n")
+	writeConfig(t, paths, "engine: eino\nserver:\n    address: 127.0.0.1:9999\nskills:\n    semantic_model: q/n\ncompaction:\n    max_context_tokens: 64000\n    reserve_output_tokens: 4096\n    summarizer: ollama/glm-5.3-flash:cloud\n    tool_result_cap: 4096\n")
 	cfg, err = Load(paths)
-	if err != nil || cfg.Skills.Injection != SkillsBodies || cfg.Compaction.Summarizer != "ollama/glm-5.3-flash:cloud" || cfg.Compaction.ToolResultCap != 4096 {
+	if err != nil || cfg.Skills.SemanticModel != "q/n" || cfg.Compaction.Summarizer != "ollama/glm-5.3-flash:cloud" || cfg.Compaction.ToolResultCap != 4096 {
 		t.Fatalf("explicit knobs: %+v %v", cfg, err)
-	}
-	writeConfig(t, paths, "engine: eino\nserver:\n    address: 127.0.0.1:9999\nskills:\n    injection: inline\n")
-	if _, err = Load(paths); err == nil || !strings.Contains(err.Error(), "skills.injection") {
-		t.Fatalf("unknown skills.injection must fail loudly naming the key: %v", err)
 	}
 	writeConfig(t, paths, "engine: eino\nserver:\n    address: 127.0.0.1:9999\ncompaction:\n    max_context_tokens: 64000\n    reserve_output_tokens: 4096\n    summarizer: not-a-qualified-ref\n")
 	if _, err = Load(paths); err == nil || !strings.Contains(err.Error(), "summarizer") {

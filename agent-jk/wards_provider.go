@@ -65,9 +65,8 @@ func (p wardProvider) WardDir(name string) (string, bool) { return p.vault.WardD
 func (p wardProvider) Capabilities() []domain.Capability {
 	tools := wardtools.NewHost(p.vault).Tools()
 	return []domain.Capability{{
-		Name: "ward", Title: "ward", Provider: tools.Provider(),
+		Name: "ward", Provider: tools.Provider(),
 		Planes:     []string{domain.PlaneResearch, domain.PlaneChat},
 		PlaneOwned: true, // a declaration: a plane binds the tools to ITS host (the engine per run, the chat plane to its sticky host)
-		Prompt:     "Ward-scoped file tools and shell execution act inside the active ward only; `karta ward list` lists the wards, `karta ward use NAME` enters one.",
 	}}
 }

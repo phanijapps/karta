@@ -18,25 +18,8 @@ import (
 // skill seeds tuned from the operator's ~/Documents/zbot set. Seeded
 // write-once — user-owned after first write.
 //
-//go:embed seedassets/agents seedassets/skills seedassets/prompts seedassets/system-agents
+//go:embed seedassets/agents seedassets/skills seedassets/prompts
 var seedFS embed.FS
-
-// intentAnalystSeedMarker gates the one-time intent-analyst seed
-// (intent-analyst-agent S1): its OWN marker, separate from the example
-// roster's, so homes already marked by the roster change receive the
-// analyst on upgrade exactly once; afterwards edits and deletions stick.
-const intentAnalystSeedMarker = ".intent-analyst-seeded"
-
-// seedIntentAnalyst publishes the system agent once per home.
-func seedIntentAnalyst(ctx context.Context, paths Paths) error {
-	if paths.AgentsDir == "" || markerExists(paths.Home, intentAnalystSeedMarker) {
-		return nil // no destination wired (unit helpers) / already seeded
-	}
-	if err := seedAsset(ctx, filepath.Join(paths.AgentsDir, "intent-analyst.md"), "seedassets/system-agents/intent-analyst.md"); err != nil {
-		return err
-	}
-	return dropMarker(filepath.Join(paths.Home, intentAnalystSeedMarker))
-}
 
 // seedExamples seeds the example roster: agents into agents/, skills
 // into the top-level skills/ root (relocate-skills-hooks). Every file is published
@@ -44,11 +27,6 @@ func seedIntentAnalyst(ctx context.Context, paths Paths) error {
 // edit, a concurrent writer) is left untouched, and the seedRoster
 // marker keeps deleted examples from resurrecting.
 func seedExamples(ctx context.Context, paths Paths) error {
-	// The system agent first: it must land even when the roster/persona
-	// branches below return early on an already-marked home.
-	if err := seedIntentAnalyst(ctx, paths); err != nil {
-		return err
-	}
 	// The compaction summary prompt (retain-session-history): lands once on
 	// every home, fresh or marked, under its own marker so a later deletion
 	// by the operator sticks. It is the summarizer's FORMAT only — never
@@ -69,14 +47,6 @@ func seedExamples(ctx context.Context, paths Paths) error {
 	// The reasoning-effort upgrade of unmodified builder seeds (D5).
 	if !markerExists(paths.Home, agentEffortSeedMarker) {
 		if err := upgradeAgentSeedsEffort(ctx, paths); err != nil {
-			return err
-		}
-	}
-	// The roster upgrade of an unedited tools.md (15): until the installed
-	// copy is neither a seeded pre-15 body nor the operator's — the marker
-	// records the first cut, whose match was narrower than the variants.
-	if !markerExists(paths.Home, toolsRosterSeedMarker) || installedToolsPromptIsPrevious(paths) {
-		if err := upgradeToolsPrompt(ctx, paths); err != nil {
 			return err
 		}
 	}

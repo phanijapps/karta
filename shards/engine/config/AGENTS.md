@@ -88,9 +88,9 @@ in the dependency graph (nothing here imports registry/eventbus/engine).
   deletions stick like every other seed.
 
 - The context budget knobs live in `context_budget.go` (engine-adk-spine
-  slice 1): `skills.injection` (`progressive` default | `bodies`),
-  `skills.semantic_model` (35b: optional provider/model that writes the
-  skill index's semantic fields; empty = the cheapest configured model),
+  slice 1): `skills.semantic_model` (35b: optional provider/model that
+  writes the skill index's semantic fields; empty = the cheapest configured
+  model),
   `compaction.tool_result_cap` (legacy setting, still parsed; the daemon does not apply it under exact-evidence policy), and
   `compaction.summarizer` (optional provider/model; empty = the run's own
   model). Absent keys default; unknown values fail loudly. The builder
@@ -101,3 +101,5 @@ in the dependency graph (nothing here imports registry/eventbus/engine).
 **The MCP section joins a home's research kind (36).** The seeded research kind ends `- skills: $skills` then `- mcp: $mcp`. A home whose `research.yaml` still ends with the shipped dynamic tail (context, task_analysis, ward_step, skills) and names no `mcp` line anywhere gains that last line once (`migrateMCPSection`, on a marked home too; `rewriteKindFile` keeps the mode, crash-atomically). An owner-shaped file is never written — the owner adds the line.
 
 **`compaction.freehand_models` (37).** `provider/model-id: policy` — the context policy the hand loop asks before every send, per model. Keys are qualified model ids and names single words (validated in `applyContextBudgetDefaults`, naming the key); read at boot by the composition root, a name that is no policy yet is said once and the input guard applies.
+
+**The analyst's seeds and knobs are retired (38d).** `retired.go`: `IntentConfig` and `SkillsConfig.Injection` are parsed, never read or validated; `Config.RetiredConfigKeys()` names `engine`, `engine_loop`, `intent_analysis` and `skills.injection` for the one boot notice. `seedPromptKinds` seeds the two kinds only (no `intent_analysis.yaml`, no `intent-plan.md`); `seedExamples` writes no system agent; the `tools.md` upgrade and its embedded files are gone; `promptkinds_migrate.go` still carries a home's kinds forward. A home that already has `agents/intent-analyst.md` keeps it and hears once at boot.

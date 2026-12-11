@@ -91,25 +91,11 @@ func (s *System) Capabilities(fallback domain.AlayaHostContext) []domain.Capabil
 	planes := []string{domain.PlaneResearch, domain.PlaneChat}
 	return []domain.Capability{
 		{
-			Name: "memory", Title: "memory (alaya)", Provider: prov, Planes: planes,
-			Prompt: "What you store here outlives the session. Recall before you research a topic you may have seen; store only what matters later.",
-			Descriptions: map[string]string{
-				ToolRemember: "store a durable fact. Use only for knowledge that matters across sessions; do not store ephemeral values.",
-				ToolRecall:   "find prior knowledge by query — a ranked hybrid search over memory records.",
-				ToolRevise:   "correct a memory: replace one active record (the only retirement path).",
-				ToolHistory:  "inspect a memory's change history.",
-			},
+			Name: "memory", Provider: prov, Planes: planes,
 			Policies: []string{"local-only-write"},
 		},
 		{
-			Name: "knowledge", Title: "knowledge graph", Provider: prov, Planes: planes,
-			Prompt: "The knowledge graph — people, projects, tools and the typed links between them.",
-			Descriptions: map[string]string{
-				ToolConnect:      "record one typed, directed relationship between two entities; idempotent.",
-				ToolFindEntities: "find entities by name, alias or type.",
-				ToolSchema:       "explain the ontology — the registry's types, read-only.",
-				ToolAbout:        "read one entity's dossier: aliases, referencing records, its neighborhood.",
-			},
+			Name: "knowledge", Provider: prov, Planes: planes,
 			Policies: []string{"local-only-write"},
 		},
 	}

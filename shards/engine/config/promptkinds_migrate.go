@@ -272,9 +272,3 @@ func seedBytes(ctx context.Context, dest string, content []byte) error {
 	_ = os.Remove(tmpName) // the content lives at dest now
 	return nil
 }
-
-// intentAnalysisKind is the analyst's kind: the rubric it renders, then
-// the plan protocol it supplies (the seeded file, else the embedded text).
-func intentAnalysisKind() []byte {
-	return []byte("# The intent analyst's prompt: the rubric it renders, then the plan protocol.\n" + kindsHeader + "\n- rubric: $rubric\n- plan_protocol: $plan_protocol\n")
-}

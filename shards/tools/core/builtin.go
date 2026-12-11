@@ -92,15 +92,10 @@ func HasStableBuiltin(p domain.Provider, class string) bool {
 // tools, offered everywhere, described here.
 func Capabilities() domain.Capability {
 	return domain.Capability{
-		Name: "builtin", Title: "builtin", Provider: BuiltinProvider{},
+		Name: "builtin", Provider: BuiltinProvider{},
 		// Not on the chat plane: the lean surface offers no clock or echo
 		// (operator direction, daemon/boot/AGENTS.md) — the capability
 		// says so itself now, where before only the root's wiring did.
 		Planes: []string{domain.PlaneResearch, domain.PlaneDelegation},
-		Prompt: "The harness's own tools — small and always present.",
-		Descriptions: map[string]string{
-			"clock.now": "current UTC time.",
-			"echo":      "returns text (a test seam).",
-		},
 	}
 }

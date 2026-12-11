@@ -37,14 +37,10 @@ func TestPromptKindsSeed(t *testing.T) {
 		t.Fatal(err)
 	}
 	kinds := filepath.Join(paths.ConfigDir("prompts"), PromptKindsDirName)
-	for _, f := range []string{"quick_chat.yaml", "research.yaml", "intent_analysis.yaml"} {
+	for _, f := range []string{"quick_chat.yaml", "research.yaml"} {
 		if _, err := os.Stat(filepath.Join(kinds, f)); err != nil {
 			t.Fatalf("kind %s not seeded: %v", f, err)
 		}
-	}
-	plan, err := os.ReadFile(filepath.Join(paths.ConfigDir("prompts"), PlanProtocolPromptName))
-	if err != nil || !strings.Contains(string(plan), PlanProtocolBody) {
-		t.Fatalf("plan protocol seed: %v %q", err, plan)
 	}
 	if err := sysprompt.Validate(kinds); err != nil {
 		t.Fatalf("seeded kinds do not validate: %v", err)
@@ -150,7 +146,7 @@ func TestRetiredSystemPromptKeyTranslated(t *testing.T) {
 		t.Fatal(err)
 	}
 	kinds := filepath.Join(paths.ConfigDir("prompts"), PromptKindsDirName)
-	for _, f := range []string{"quick_chat.yaml", "research.yaml", "intent_analysis.yaml"} {
+	for _, f := range []string{"quick_chat.yaml", "research.yaml"} {
 		_ = os.Remove(filepath.Join(kinds, f))
 	}
 	if err := os.Remove(filepath.Join(home, promptKindsSeedMarker)); err != nil {

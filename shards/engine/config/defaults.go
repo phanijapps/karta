@@ -22,10 +22,9 @@ func Default() Config {
 		Execution:  defaultExecutionConfig(),
 		Server:     ServerConfig{Address: "127.0.0.1:8787"},
 		Compaction: CompactionConfig{ToolResultCap: DefaultToolResultCap},
-		Skills:     SkillsConfig{Injection: SkillsProgressive},
+		Skills:     SkillsConfig{},
 		Wards:      WardsConfig{VaultRoot: ""}, // empty = OS-aware ~/Documents/wards (wards.ResolveVaultRoot)
-		Intent:     IntentConfig{Enabled: boolPtrLocal(true)},
-		Providers:  []ProviderConfig{}, // marshals as `providers: []` so the key is discoverable
+		Providers:  []ProviderConfig{},         // marshals as `providers: []` so the key is discoverable
 		Alaya: AlayaConfig{
 			Provider:  "local",
 			Embedding: AlayaEmbeddingConfig{Model: DefaultAlayaEmbeddingModel, Dim: DefaultAlayaEmbeddingDim},

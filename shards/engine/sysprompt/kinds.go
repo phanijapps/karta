@@ -64,10 +64,9 @@ var (
 // The kinds directory under a prompts directory, and the three kinds the
 // product composes (boot requires them; a home may add more).
 const (
-	KindDirName        = "kinds"
-	KindQuickChat      = "quick_chat"
-	KindResearch       = "research"
-	KindIntentAnalysis = "intent_analysis"
+	KindDirName   = "kinds"
+	KindQuickChat = "quick_chat"
+	KindResearch  = "research"
 )
 
 // KindsDir is the kinds directory under a prompts directory.

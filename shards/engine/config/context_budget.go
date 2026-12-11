@@ -20,15 +20,9 @@ import (
 // semantic fields: "provider/model", or absent — the cheapest configured
 // model (a local one is free, else the lowest published input price).
 type SkillsConfig struct {
-	Injection     string `yaml:"injection"`
+	Injection     string `yaml:"injection,omitempty"` // retired (38d): parsed for the boot notice, never read
 	SemanticModel string `yaml:"semantic_model"`
 }
-
-// Skill injection modes.
-const (
-	SkillsProgressive = "progressive"
-	SkillsBodies      = "bodies"
-)
 
 // DefaultToolResultCap is the in-run cap on one tool result (bytes). The
 // solar run's five shell dumps were 25–38 KB each and rode every later
@@ -38,19 +32,13 @@ const (
 const DefaultToolResultCap = 12 * 1024
 
 // applyContextBudgetDefaults fills absent keys and rejects unknown or
-// malformed values (strict decode): skills.injection, skills.semantic_model
+// malformed values (strict decode): skills.semantic_model
 // and compaction.summarizer (each a qualified provider/model-id),
 // compaction.freehand_models (a qualified model → a one-word policy
 // name), compaction.tool_result_cap. The summarizer has no default — empty IS the
 // run's own model; the semantic model empty IS the cheapest configured one.
+// `skills.injection` is retired (38d): parsed, never read, never validated.
 func applyContextBudgetDefaults(cfg *Config, file string) error {
-	switch cfg.Skills.Injection {
-	case "":
-		cfg.Skills.Injection = SkillsProgressive // absent key: on-demand skills on the spine
-	case SkillsProgressive, SkillsBodies:
-	default:
-		return fmt.Errorf("config: %s: skills.injection must be one of %q, %q (got %q)", file, SkillsProgressive, SkillsBodies, cfg.Skills.Injection)
-	}
 	if ref := cfg.Compaction.Summarizer; ref != "" {
 		if p, m, ok := strings.Cut(ref, "/"); !ok || p == "" || m == "" || strings.Contains(m, "/") {
 			return fmt.Errorf("config: %s: compaction.summarizer must be a qualified provider/model-id (got %q)", file, ref)

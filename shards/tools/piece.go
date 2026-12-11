@@ -103,9 +103,8 @@ func (p *Piece) On(ctx context.Context, view compose.View, scope *compose.Scope)
 		p.Capabilities.Publish(core.Capabilities())
 		if exec != nil {
 			p.Capabilities.Publish(domain.Capability{
-				Name: "mcp", Title: "MCP servers", Provider: exec,
+				Name: "mcp", Provider: exec,
 				Planes: []string{domain.PlaneResearch, domain.PlaneChat},
-				Prompt: "Tools from the operator's MCP servers; each carries the description its server lists for it. A server that is not live offers nothing.",
 			})
 		}
 	}

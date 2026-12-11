@@ -25,11 +25,6 @@ const promptKindsSeedMarker = ".prompt-kinds-seeded"
 // PromptKindsDirName is the kinds directory under config/prompts/.
 const PromptKindsDirName = sysprompt.KindDirName
 
-// PlanProtocolPromptName is the seeded plan protocol under config/prompts/
-// (the analyst appends it to its rubric; the embedded PlanProtocolBody is
-// the fallback when the file is absent).
-const PlanProtocolPromptName = "intent-plan.md"
-
 // HandResearchPromptName is the one engine's research guidance (28): wards
 // are optional, the three verbs, the four-entry layout, work by script.
 const HandResearchPromptName = "hand-research.md"
@@ -65,11 +60,6 @@ func seedHandResearch(ctx context.Context, paths Paths, prompts string) error {
 	return dropMarker(filepath.Join(paths.Home, handResearchSeedMarker))
 }
 
-// PlanProtocolBody is the embedded plan protocol: what the analyst must add
-// to its contract for goal execution. The seeded intent-plan.md carries the
-// same words, editable.
-const PlanProtocolBody = "For goal execution, include plan_steps in the response: an array of up to 64 objects, each with id, task, depends_on (step IDs), acceptance_criteria (specific checkable criteria), and optional agent from Relevant Agents or root. Use [] if a plan is not useful. Dependencies must reference other steps and form an acyclic graph. Do not claim any step is already complete."
-
 const kindsHeader = `# Each line is one section, top to bottom: ` + "`key: file`" + ` renders <key>…</key> with the body of
 # config/prompts/<file>.md; ` + "`key: $input`" + ` renders a section the daemon fills at request time (empty → no
 # section); ` + "`key!`" + ` must resolve or the run fails.
@@ -77,7 +67,7 @@ const kindsHeader = `# Each line is one section, top to bottom: ` + "`key: file`
 
 // shippedSelection is the selection the kinds are seeded with: the
 // retired key's shipped values (Default no longer writes the key).
-var shippedSelection = SystemPromptConfig{Role: "role", Soul: "soul", OS: "auto", Tools: "tools", Custom: []string{"research-protocol"}}
+var shippedSelection = SystemPromptConfig{Role: "role", Soul: "soul", OS: "auto"}
 
 // SystemPromptIsDefault reports whether the retired system_prompt key is
 // absent or carries the shipped selection: such a home seeds the kinds as
@@ -135,8 +125,6 @@ func seedPromptKinds(ctx context.Context, paths Paths, sp SystemPromptConfig) er
 	for file, body := range map[string][]byte{
 		filepath.Join(kinds, "quick_chat.yaml"):        quick,
 		filepath.Join(kinds, "research.yaml"):          research,
-		filepath.Join(kinds, "intent_analysis.yaml"):   intentAnalysisKind(),
-		filepath.Join(prompts, PlanProtocolPromptName): []byte("# Plan protocol\n\n" + PlanProtocolBody + "\n"),
 		filepath.Join(prompts, HandResearchPromptName): []byte(handResearchBody),
 	} {
 		if err := seedBytes(ctx, file, body); err != nil {
@@ -194,7 +182,7 @@ func seededKinds(sp SystemPromptConfig, goos string) (quick, research []byte, er
 // name. A file without such a line is never written; a rewritten one keeps
 // its mode, crash-atomically.
 func migrateOneEngine(kinds string) error {
-	for _, name := range []string{sysprompt.KindResearch, sysprompt.KindQuickChat, sysprompt.KindIntentAnalysis} {
+	for _, name := range []string{sysprompt.KindResearch, sysprompt.KindQuickChat} {
 		path := filepath.Join(kinds, name+".yaml")
 		if err := migrateOneEngineFile(name, path); err != nil {
 			return err

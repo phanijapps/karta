@@ -124,7 +124,8 @@ run starts on its first model call; the research prompt carries the ward
 guidance as text (a ward is for work worth keeping — `karta ward list`,
 `karta ward use`, `karta ward create`) and states the step budget.
 No analysis event is written for a run (38b), none is exposed since the
-contract's 0.13.0 (38c): the `analysis_*` rows of older Timelines stay in
+contract's 0.13.0 (38c), a fresh home receives no analyst seed and the
+`intent_analysis:`/`skills.injection:` keys are retired (38d): the `analysis_*` rows of older Timelines stay in
 the database and are never replayed. The research surface's chip reads
 **Run details** — the run's model, the original research purpose, the
 goal plan and its progress.

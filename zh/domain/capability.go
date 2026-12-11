@@ -36,14 +36,6 @@ type Capability struct {
 	Provider Provider
 	// Planes names where the capability is offered. Empty means every plane.
 	Planes []string
-	// Title heads the capability's part of a prompt roster — the section
-	// the eino engine rendered (gone, 31); written by the publishers, read
-	// by nobody until the skill index (34) or 38 takes or retires it.
-	Title string
-	// Prompt is the capability's own guidance for the model, as Title.
-	Prompt string
-	// Descriptions is one line per tool, keyed by tool name — as Title.
-	Descriptions map[string]string
 	// Policies the capability declares for its tools (follow-up C applies
 	// them; today the planes apply the ward and memory guards themselves).
 	Policies []string
