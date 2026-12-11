@@ -8,16 +8,14 @@ import (
 )
 
 // applyOrchestrator applies the bound ward's model pin when present.
-func (w *Wrapper) applyOrchestrator(req *domain.GoalRequest) string {
+func (w *Wrapper) applyOrchestrator(req *domain.GoalRequest) {
 	if w.Cfg.OrchestratorModel == nil || req.SessionID == "" {
-		return ""
+		return
 	}
-	m := w.Cfg.OrchestratorModel(req.SessionID)
-	if m != "" && req.Model == "" {
+	if m := w.Cfg.OrchestratorModel(req.SessionID); m != "" && req.Model == "" {
 		req.Model = m
 		req.ModelSource = "ward"
 	}
-	return m
 }
 
 // bindRootSelection settles the run's model: the ward's orchestrator pin,

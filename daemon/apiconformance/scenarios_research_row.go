@@ -2,17 +2,17 @@ package apiconformance
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
 )
 
-// analysisBypassedRow (28) opens a fresh events stream for a finished
-// session and reads its replay: the Timeline must carry an
-// `analysis_bypassed` row whose reason names no pre-run analyst — the durable
-// record, not the scenario's own log line.
-func analysisBypassedRow(ctx context.Context, d *Driver, sessionID string) error {
+// noAnalysisRow (38b; it was analysisBypassedRow, 28) opens a fresh
+// events stream for a finished session and reads its replay: the Timeline
+// must carry no `analysis_*` row at all — the pre-run analyst left, and a
+// run's own rows are the whole trail (the durable record, not the
+// scenario's own log line).
+func noAnalysisRow(ctx context.Context, d *Driver, sessionID string) error {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	frames, errs, stop, err := d.Stream(ctx, sessionID)
@@ -21,22 +21,10 @@ func analysisBypassedRow(ctx context.Context, d *Driver, sessionID string) error
 	}
 	defer stop()
 	replayed := false
-	bypassed := false
+	analysis := ""
 	for f := range frames {
-		if f.Event == "analysis_bypassed" {
-			var payload struct {
-				IntentAnalysis struct {
-					Status string `json:"status"`
-					Reason string `json:"reason"`
-				} `json:"intent_analysis"`
-			}
-			if err := json.Unmarshal([]byte(f.Data), &payload); err != nil {
-				return fmt.Errorf("analysis_bypassed frame: %w", err)
-			}
-			if payload.IntentAnalysis.Status != "bypassed" || !strings.Contains(payload.IntentAnalysis.Reason, "the model picks its own ward") {
-				return fmt.Errorf("analysis_bypassed frame = %s", f.Data)
-			}
-			bypassed = true
+		if strings.HasPrefix(f.Event, "analysis_") {
+			analysis = f.Event
 		}
 		if f.Event == "replay_done" {
 			replayed = true
@@ -53,8 +41,8 @@ func analysisBypassedRow(ctx context.Context, d *Driver, sessionID string) error
 		}
 		return fmt.Errorf("the events stream closed before replay_done")
 	}
-	if !bypassed {
-		return fmt.Errorf("the session's replay carries no analysis_bypassed row")
+	if analysis != "" {
+		return fmt.Errorf("the session's replay carries a %s row — no analysis precedes a run since the analyst left", analysis)
 	}
 	return nil
 }

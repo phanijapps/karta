@@ -37,11 +37,20 @@ func (w *Wrapper) promptInputs(ctx context.Context, sessionID, goal string) sysp
 	return inputs
 }
 
+// retiredInputs are the analyst's two inputs (38b): supplied as empty
+// on every run, so a kind that still lists them renders without the
+// sections and without an error — the kind migration removes the lines.
+var retiredInputs = []string{"task_analysis", "ward_step"}
+
 // emptyInputs supplies every research input as empty: the kind and its
 // files are checked, no dynamic section renders.
 func (w *Wrapper) emptyInputs() sysprompt.Inputs {
 	empty := func() (string, error) { return "", nil }
-	return sysprompt.Inputs{"recall": empty, "skills": empty, "mcp": empty, "budget": empty}
+	inputs := sysprompt.Inputs{"recall": empty, "skills": empty, "mcp": empty, "budget": empty}
+	for _, name := range retiredInputs {
+		inputs[name] = empty
+	}
+	return inputs
 }
 
 func (w *Wrapper) snapshot() registry.Snapshot {

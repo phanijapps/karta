@@ -115,9 +115,9 @@ func TestResearchIntentEndToEndAcrossContinuationAndRestart(t *testing.T) {
 		return &intent.Wrapper{Engine: engine, Cfg: intent.Config{
 			BindModel:      func(context.Context, string) (string, string, error) { return "fingerprint", "cloud", nil },
 			RenderResearch: func(sysprompt.Inputs, bool) (string, error) { return "<role>I am Karta.</role>", nil },
-			AbortResearchStart: func(sid, _ string, owner bool) {
+			AbortResearchStart: func(sid, goal string, owner bool) {
 				if owner {
-					if err := db.DiscardUnstartedResearchClaim(sid, "x"); err != nil {
+					if err := db.DiscardUnstartedResearchClaim(sid, goal); err != nil {
 						t.Error(err)
 					}
 				}

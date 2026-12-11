@@ -54,8 +54,8 @@ func TestPromptKindsSeed(t *testing.T) {
 	// 31: one engine — no eino lines, no engine prefixes; the engine's
 	// protocol and the told budget after the method
 	wantOrder := []string{"- role!: role.md\n", "- soul: soul.md\n", "- os: " + osName + ".md\n", "- method: method.md\n",
-		"- protocol: " + HandResearchPromptName + "\n", "- budget: $budget\n", "- context: $recall\n", "- task_analysis: $task_analysis\n",
-		"- ward_step: $ward_step\n", "- skills: $skills\n", "- mcp: $mcp\n"}
+		"- protocol: " + HandResearchPromptName + "\n", "- budget: $budget\n", "- context: $recall\n",
+		"- skills: $skills\n", "- mcp: $mcp\n"}
 	if got := linesOf(string(research)); strings.Join(got, "|") != strings.Join(wantOrder, "|") {
 		t.Fatalf("research.yaml = %q", got)
 	}
@@ -251,25 +251,25 @@ func TestKindsMigrateToOneEngine(t *testing.T) {
 	cases := map[string]struct{ quick, research, wantResearch, wantQuick string }{
 		"28's shape": {
 			quick:        head + "- role!: role.md\n- soul: soul.md\n- os: " + osName + ".md\n- method: method.md\n- context: $recall\n- eino.roster: $roster\n",
-			research:     head + "- role!: role.md\n- soul: soul.md\n- os: " + osName + ".md\n- eino.tools: tools.md\n- eino.protocol: research-protocol.md\n- method: method.md\n- einohand.protocol: " + HandResearchPromptName + "\n- einohand.budget: $budget\n- context: $recall\n- task_analysis: $task_analysis\n- eino.ward_step: $ward_step\n- einohand.ward_step: $karta_ward_step\n- skills: $skills\n- eino.roster: $roster\n",
+			research:     head + "- role!: role.md\n- soul: soul.md\n- os: " + osName + ".md\n- eino.tools: tools.md\n- eino.protocol: research-protocol.md\n- method: method.md\n- einohand.protocol: " + HandResearchPromptName + "\n- einohand.budget: $budget\n- context: $recall\n- eino.ward_step: $ward_step\n- einohand.ward_step: $karta_ward_step\n- skills: $skills\n- eino.roster: $roster\n",
 			wantResearch: strings.Join(linesOf(string(current)), ""), wantQuick: strings.Join(linesOf(string(currentQuick)), ""),
 		},
 		"27's shape": {
 			quick:        head + "- role!: role.md\n- method: method.md\n- context: $recall\n- eino.roster: $roster\n",
-			research:     head + "- role!: role.md\n- method: method.md\n- protocol: research-protocol.md\n- context: $recall\n- task_analysis: $task_analysis\n- eino.ward_step: $ward_step\n- einohand.ward_step: $karta_ward_step\n- skills: $skills\n- eino.roster: $roster\n",
-			wantResearch: "- role!: role.md\n- method: method.md\n- protocol: " + HandResearchPromptName + "\n- budget: $budget\n- context: $recall\n- task_analysis: $task_analysis\n- ward_step: $ward_step\n- skills: $skills\n- mcp: $mcp\n",
+			research:     head + "- role!: role.md\n- method: method.md\n- protocol: research-protocol.md\n- context: $recall\n- eino.ward_step: $ward_step\n- einohand.ward_step: $karta_ward_step\n- skills: $skills\n- eino.roster: $roster\n",
+			wantResearch: "- role!: role.md\n- method: method.md\n- protocol: " + HandResearchPromptName + "\n- budget: $budget\n- context: $recall\n- skills: $skills\n- mcp: $mcp\n",
 			wantQuick:    "- role!: role.md\n- method: method.md\n- context: $recall\n",
 		},
 		"the pre-20 shape": {
 			quick:        head + "- role!: role.md\n- method: method.md\n- context: $recall\n- eino.roster: $roster\n",
-			research:     head + "- role!: role.md\n- method: method.md\n- protocol: research-protocol.md\n- context: $recall\n- task_analysis: $task_analysis\n- ward_step: $ward_step\n- skills: $skills\n- eino.roster: $roster\n",
-			wantResearch: "- role!: role.md\n- method: method.md\n- protocol: " + HandResearchPromptName + "\n- budget: $budget\n- context: $recall\n- task_analysis: $task_analysis\n- ward_step: $ward_step\n- skills: $skills\n- mcp: $mcp\n",
+			research:     head + "- role!: role.md\n- method: method.md\n- protocol: research-protocol.md\n- context: $recall\n- skills: $skills\n- eino.roster: $roster\n",
+			wantResearch: "- role!: role.md\n- method: method.md\n- protocol: " + HandResearchPromptName + "\n- budget: $budget\n- context: $recall\n- skills: $skills\n- mcp: $mcp\n",
 			wantQuick:    "- role!: role.md\n- method: method.md\n- context: $recall\n",
 		},
 		"an owner's selection": {
 			quick:        head + "- role!: my-role.md\n- method: method.md\n- eino.roster: $roster\n",
 			research:     head + "- role!: my-role.md\n- eino.tools: my-tools.md\n- eino.protocol: my-protocol.md\n- method: method.md\n- einohand.budget: $budget\n- alpha: alpha.md\n- einohand.ward_step: $karta_ward_step\n",
-			wantResearch: "- role!: my-role.md\n- protocol: my-protocol.md\n- method: method.md\n- budget: $budget\n- alpha: alpha.md\n- ward_step: $ward_step\n",
+			wantResearch: "- role!: my-role.md\n- protocol: my-protocol.md\n- method: method.md\n- budget: $budget\n- alpha: alpha.md\n",
 			wantQuick:    "- role!: my-role.md\n- method: method.md\n",
 		},
 		"no method line": {
@@ -293,7 +293,7 @@ func TestKindsMigrateToOneEngine(t *testing.T) {
 		"eino's protocol beside the hand's": {
 			quick:        head + "- role!: role.md\n- eino.roster: $roster\n",
 			research:     head + "- role!: role.md\n- eino.protocol: my-protocol.md\n- method: method.md\n- einohand.protocol: " + HandResearchPromptName + "\n- einohand.budget: $budget\n- context: $recall\n- einohand.ward_step: $karta_ward_step\n",
-			wantResearch: "- role!: role.md\n- protocol: " + HandResearchPromptName + "\n- method: method.md\n- budget: $budget\n- context: $recall\n- ward_step: $ward_step\n", // the hand's line takes eino's place, in place
+			wantResearch: "- role!: role.md\n- protocol: " + HandResearchPromptName + "\n- method: method.md\n- budget: $budget\n- context: $recall\n", // the hand's line takes eino's place, in place
 			wantQuick:    "- role!: role.md\n",
 		},
 		"a required protocol, twice": {

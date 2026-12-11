@@ -210,8 +210,8 @@ OS keyring              <span class="c">provider credential VALUES only — neve
 POST /api/goals
 { "session_id": "sess_7", "goal": "Compare the three pricing
   proposals in spec.md and recommend one with receipts." }</code></pre>
-      <div class="when"><b>When it works</b> — (no pre-run analyst since 28/30: the model picks its own ward, plan and tools; `analysis_bypassed` on the Timeline says so) —</div>
-      <div class="when not"><b>When it does not</b> — a trivial request is routed <i>around</i> analysis by design (the router bypass); a ward-less session has no ward tools.</div>
+      <div class="when"><b>When it works</b> — (no pre-run analyst since 28/30: the model picks its own ward, plan and tools; the machinery left in 38b) —</div>
+      <div class="when not"><b>When it does not</b> — a ward-less session has no ward tools.</div>
     </div>
   </div>
 </section>
@@ -302,11 +302,11 @@ max_depth: 0         <span class="c"># may not delegate further</span>
     <div>
       <h3>How & when</h3>
       <ul>
-        <li><b>Router bypass</b>: trivial work skips analysis entirely (cost and latency stay near zero for "hi").</li>
-        <li><b>Resources are discovered semantically</b> — skills, agents and MCP tools are matched by meaning, not just names.</li>
-        <li><b>Token limits derive from the selected model</b>; the analyst's model follows one precedence chain (agent &gt; config &gt; default) — <code>analysis.precedence</code> is a declared conformance gap (deferred).</li>
+        <li><b>No pre-run analyst</b> (28/30, 38b): a run starts on its first model call; intent analysis returns inside the session as a skill.</li>
+        <li><b>The resource index stays</b> — skills, agents and MCP tools indexed by meaning for that skill to read.</li>
+        <li><b>Old rows replay</b> — the <code>analysis_*</code> kinds and their payload stay in the contract for the Timelines that carry them (38c retires the rest).</li>
       </ul>
-      <div class="when not"><b>Non-fatal by spec</b> — an analysis failure never blocks the run; it is an observable event.</div>
+      <div class="when not"><b>Non-fatal by spec</b> — nothing precedes a run that could fail it; a broken prompt kind fails the run loudly before any model call.</div>
     </div>
   </div>
 </section>

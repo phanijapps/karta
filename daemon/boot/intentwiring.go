@@ -21,10 +21,8 @@ import (
 	zbotstore "zbot/shard/engine/store"
 	"zbot/shard/engine/sysprompt"
 	"zbot/zh/domain"
-	"zbot/zh/eventbus"
 )
 
-// wireIntentMiddleware returns the engine goal runs use.
 // intentDeps is what the intent recipe needs from the composition root
 // that is not itself a piece. The registry, memory and engine arrive as
 // live values read through the plate (intentpiece.Live), not from here.
@@ -32,10 +30,9 @@ type intentDeps struct {
 	kit       *engineKit
 	cfg       config.Config
 	db        *zbotstore.Store
-	bus       *eventbus.Bus
 	provStore *providers.Store
 	catalog   *providers.Catalog
-	wardVault domain.WardVault // nil without a provider: no ward index, no ward step in the prompt
+	wardVault domain.WardVault // nil without a provider: no ward orchestrator, no local-only rule
 	// skillRows is the session's skills for the research kind's <skills>
 	// section (34): the index's rows, read fresh per run.
 	skillRows func(sessionID string) []registry.SkillEntry
@@ -52,10 +49,7 @@ type intentDeps struct {
 // view. This is wiring, so it lives here in the composition root;
 // intentpiece owns the lifecycle.
 func intentRecipe(live intentpiece.Live, d intentDeps) (*intent.Wrapper, func(), error) {
-	reg, db, bus, eng, alayaSys, provStore, catalog, wardVault := live.Registry, d.db, d.bus, live.Engine, live.Memory, d.provStore, d.catalog, d.wardVault
-	_ = bus
-	// The slot carries the seam; the concrete engine is the composition
-	// root's business, asserted here once (18). The wrapper takes the seam.
+	reg, db, eng, alayaSys, provStore, catalog, wardVault := live.Registry, d.db, live.Engine, live.Memory, d.provStore, d.catalog, d.wardVault
 	wrapper := &intent.Wrapper{
 		Engine:   eng,
 		Snapshot: reg.Snapshot,
@@ -107,6 +101,7 @@ func intentRecipe(live intentpiece.Live, d intentDeps) (*intent.Wrapper, func(),
 			return memOnly, knowledge
 		},
 		Cfg: intent.Config{
+			RenderResearch:  d.renderResearch,   // the research kind (27): a run's prompt
 			DefaultSteps:    d.kit.defaultSteps, // the engine's default, told to the model (28)
 			LocalOnly:       modelrouting.WardLocalOnly(wardVault, db, d.kit.activeWardName),
 			ModelIsLocal:    modelrouting.ModelIsLocal(catalog, provStore),

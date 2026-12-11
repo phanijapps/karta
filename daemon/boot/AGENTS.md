@@ -15,7 +15,7 @@ each FRESH and drives it through the generated client.
 
 **Wards (08):** bound iff `Config.Wards` is set. With a provider the
 recipe wires every ward seam — the engine's session hosts, the
-server's vault (the ward routes mount), the intent wrapper's ward index,
+server's vault (the ward routes mount), the goal runs' research purpose,
 the chat plane's sticky host + guarded ward tools (`NewWardGuard`) +
 ward events on the Timeline + the active-ward section, the leave/delete
 routes' droppers (30), and the staged-deletion
@@ -189,7 +189,7 @@ engine's socket and exits with the reply's code (`--json -` and
 session host (20 — bound on enter, re-entered at the next run); a
 session leaving its ward drops it from its host; deleting a ward
 evicts every host sitting in it; the research kind's
-`ward_step: $ward_step` names `karta ward use`, `skills.injection` is
+`skills.injection` is
 ignored (skills arrive as index rows, 34), a config that still names
 `engine:`/`engine_loop:` hears it once (retired, ignored), and an
 unresolvable input budget fails runs closed (a one-byte ceiling, said
@@ -222,7 +222,7 @@ boot failure (31: the kinds' migration carries the shipped ones first).
 Research runs render the `research` kind in the intent wrapper
 (`RenderResearch`: dynamic sections only for agent-named runs); Quick Chat
 renders `quick_chat` as its ONE system message, the recall inside it as
-`<context>` (`wireLeanChat`); the analyst renders `intent_analysis`. A
+`<context>` (`wireLeanChat`). The analyst's `intent_analysis` kind is no longer rendered (38b; its seed is 38c's). A
 non-default retired `system_prompt:` key is translated once by bootstrap
 and then noticed at boot.
 

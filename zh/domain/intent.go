@@ -1,9 +1,5 @@
 package domain
 
-import (
-	"fmt"
-)
-
 // IntentAnalysis is the typed contract one pre-execution intent call
 // produces for a ROOT goal run. It classifies the task, bounds the run
 // (complexity → step budget), recommends registry resources, picks the
@@ -40,42 +36,6 @@ type IntentPlanStep struct {
 	Agent              string   `json:"agent,omitempty"`
 }
 
-// IntentTestResult is one operator probe's outcome (Settings → Advanced →
-// Intent Analysis → Test analysis): the real packet and decision with
-// its cost — no session, no execution row, no timeline events.
-type IntentTestResult struct {
-	Status        IntentAnalysisStatus // analyzed | failed
-	Reason        string
-	Model         string
-	ContextWindow int
-	WindowSource  IntentWindowSource
-	Attempts      int
-	TokensIn      int64
-	TokensOut     int64
-	DurationMS    int64
-	Trimmed       bool
-	// PacketTokens estimates the composed prompt (rubric + request).
-	PacketTokens int
-	Analysis     *IntentAnalysisPayload
-}
-
-// StepBudget returns the engine step budget for the complexity
-// (S=4, M=8, L=16, XL=24). An unknown complexity is an error — the
-// caller degrades to the engine default.
-func (c IntentComplexity) StepBudget() (int, error) {
-	switch c {
-	case ComplexityS:
-		return 4, nil
-	case ComplexityM:
-		return 8, nil
-	case ComplexityL:
-		return 16, nil
-	case ComplexityXL:
-		return 24, nil
-	}
-	return 0, fmt.Errorf("intent: unknown complexity %q", string(c))
-}
-
 const (
 	// ApproachSimple runs the root alone with its provisions.
 	ApproachSimple ExecutionApproach = "simple"
@@ -84,25 +44,13 @@ const (
 )
 
 const (
-	// ComplexityS is a small task (4-step budget).
+	// ComplexityS is the smallest complexity a recorded analysis may carry.
 	ComplexityS IntentComplexity = "S"
-	// ComplexityM is a medium task (8-step budget).
+	// ComplexityM is a medium one.
 	ComplexityM IntentComplexity = "M"
-	// ComplexityL is a large task (16-step budget).
+	// ComplexityL is a large one.
 	ComplexityL IntentComplexity = "L"
-	// ComplexityXL is an extra-large task (24-step budget).
+	// ComplexityXL is the largest. They set no budget since 38b (the
+	// analyst left); replay reads them.
 	ComplexityXL IntentComplexity = "XL"
-)
-
-// Contract bounds (the wire payload's declared limits): lists and
-// strings the analyst may produce at most this much of. Enforced by
-// clamping in Sanitize — an over-long advisory text is trimmed, never a
-// reason to fail a decision.
-const (
-	MaxHiddenIntents    = 12
-	MaxHiddenIntentLen  = 512
-	MaxSolutionPathLen  = 2048
-	MaxExplanationLen   = 2048
-	MaxWardReasonLen    = 1024
-	MaxWardArchetypeLen = 64
 )

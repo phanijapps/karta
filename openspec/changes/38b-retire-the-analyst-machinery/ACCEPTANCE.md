@@ -13,7 +13,7 @@ pass() (
 ## AC1 — no analysis rides a run; the kept rules hold
 
 ```bash
-pass shards/engine ./intent TestRunGoalEmitsNoAnalysisEvent TestLocalOnlyRejectsCloud TestAgentPinIsBoundBeforeTheRun TestExplicitLocalSelectionIsNotRaised TestContinuationReusesOriginalWithoutAnalystOrOldPlan TestResearchAdmissionDoesNotClaimRejectedModelAndCleansFailedStart TestWrapperForwardsGrants TestBudgetInputNamesTheBudget && pass shards/engine ./seams TestResearchIntentEndToEndAcrossContinuationAndRestart && echo "AC1 MET"
+pass shards/engine ./intent TestRunGoalEmitsNoAnalysisEvent TestLocalOnlyRejectsCloud TestAgentPinIsBoundBeforeTheRun TestExplicitLocalSelectionIsNotRaised TestContinuationReusesOriginalWithoutAnalystOrOldPlan TestResearchAdmissionDoesNotClaimRejectedModelAndCleansFailedStart TestWrapperForwardsGrants TestBudgetInputNamesTheBudget && pass shards/engine ./seams TestResearchIntentEndToEndAcrossContinuationAndRestart && pass shards/engine ./config TestKindsLoseTheRetiredInputs TestKindsGainTheMCPSection && pass daemon ./boot TestIntentRecipeWiresThePrompt && echo "AC1 MET"
 ```
 
 ## AC2 — nothing of the analyst is reachable
@@ -41,3 +41,27 @@ grep -q 'VERIFY_EXIT=0' /tmp/ac38b-verify.log && echo "AC3 MET"
 | Guard | Plant | What failed |
 |---|---|---|
 | 38b.2 no analysis event rides a run | a bypassed event forwarded after the engine's first | `the stream must be the engine's own: […]` |
+| 38b.3 the recipe wires the prompt | `RenderResearch` left out of the wrapper's config | `the wrapper's wiring: renderer=false steps=48 engine=true snapshot=true` |
+
+## The verify round (`task verify` on `27d8281` failed at the CLI's product conformance)
+
+Three defects the tree's own suites could not see, all fixed before any merge:
+
+| Defect | Found by | Fix | Test |
+|---|---|---|---|
+| the recipe handed the wrapper no `RenderResearch` — every product goal run failed "no prompt renderer wired" | the product conformance (`research.one-schema-run`) | `RenderResearch: d.renderResearch` | `TestIntentRecipeWiresThePrompt` — plant: `renderer=false …` |
+| a home's research kind still listed `task_analysis`/`ward_step`, now without a supplier — the renderer refused the kind | the product conformance | the two inputs supplied as empty; `migrateRetiredInputs` removes the lines once (before 36's carry, whose tail is `context`, `skills`) | `TestARetiredInputRendersNothing`, `TestKindsLoseTheRetiredInputs` |
+| the scenario `research.shell-by-default` demanded an `analysis_bypassed` row | the product conformance | it asserts no `analysis_*` row | the scenario |
+
+## Review round 1 (`zbot-reviewer`, read-only over 27d8281)
+
+3 P0 (the three above — already fixed in the working tree when the review read it), 1 P1, 5 P2 — all fixed:
+
+| Finding | Fix | Test |
+|---|---|---|
+| P1 the rewritten stream forwarder returned on the caller's `ctx.Done()`: the server's request context dies at the 201, so the lease would release early and a run past 64 events would deadlock the engine's buffer | the loop drains `events` to the engine's closure, as the base did (the send is best-effort) | by reading (the server's lease test is the conformance's) |
+| P2 dead remnants: `StepBudget`, `IntentTestResult`, the `Max*` clamp consts; `config/intent.go`'s two consts | removed; the complexity values' comments say what they are now | deadcode 0 |
+| P2 an unused `bus` in `intentDeps`; `applyOrchestrator` returned a string nobody read | removed; returns nothing | — |
+| P2 production-dead helpers kept alive by tests only | recorded in D3 (modelrouting's validators, the store's analysis writes, `sysprompt.TaskAnalysis`/`WardStep`) | — |
+| P2 test gaps: no unit test titled a session or checked `DefaultSteps → MaxSteps`; the seams fixture passed `"x"` for the goal | `TestRunGoalEmitsNoAnalysisEvent` asserts both; the fixture forwards the goal | — |
+| P2 stale analyst/bypass mentions in the product record, the feature deck, the boot and shard documents, two boot comments | all updated | — |

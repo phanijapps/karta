@@ -1,7 +1,7 @@
 # shard/engine
 
 The engine-capability shard: what an engine runs on and what wraps it —
-intent analysis and recovery, synthesis,
+the goal runs' wrapper, recovery, synthesis,
 hooks, compaction, model routing, the resource index, the system prompt —
 AND the kernel it dragged in (`store`, `registry`, `providers`, `config`,
 `noclobber`), which live here rather than in zh because they need
@@ -35,10 +35,10 @@ What that forces, in practice:
   — never by name, so a forged tool called "read" is not stamped with the
   ward's identity (`ward_read_origin_test`). The "wards" slot is OPTIONAL:
   with no `WardProvider` bound, a goal run completes, no ward tool is
-  offered, the intent prompt omits its ward step, the exported guards
+  offered, the exported guards
   (`WithWardSourceIdentity`/`Commit`) behave like the product host's nil
   branch, and an unhosted source history re-authorizes without a host
-  (`TestAnyCombinationWards`, `TestPromptOmitsWardStepWithoutWardIndex`,
+  (`TestAnyCombinationWards`,
   `TestWardGuardsWithoutHost`, `TestUnhostedHistorySurvivesProviderUnbinding`).
 - **Provenance is the store's.** A native fetch or ward read records its
   source identity (`WardSourceIdentity`) — the UNHOSTED identity when no

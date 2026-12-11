@@ -32,8 +32,8 @@ func TestKindsGainTheMCPSection(t *testing.T) {
 		t.Fatalf("the shipped research kind does not end with the skills and mcp lines:\n%s", current)
 	}
 	previous := strings.Replace(string(current), "- mcp: $mcp\n", "", 1)
-	ownerTail := strings.Replace(previous, "- task_analysis: $task_analysis\n", "", 1)
-	withKey := "- mcp: $mcp\n" + previous // the owner put it first; a second line must not join it
+	ownerTail := strings.Replace(previous, "- skills: $skills\n", "- skills: $skills\n- alpha: alpha.md\n", 1) // a static section after the tail: owner-shaped
+	withKey := "- mcp: $mcp\n" + previous                                                                      // the owner put it first; a second line must not join it
 	write := func(name, body string, mode os.FileMode) string {
 		p := filepath.Join(kinds, name)
 		if err := os.WriteFile(p, []byte(body), mode); err != nil {

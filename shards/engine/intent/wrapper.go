@@ -211,11 +211,14 @@ func (w *Wrapper) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan d
 			defer cancelDeadline()
 		}
 		defer close(out)
+		// drained to the engine's closure even when the caller's context
+		// ends first (the server's request context dies at the 201): the
+		// engine's 64-event buffer must never block a detached run, and the
+		// session lease is released when the stream ends, not before
 		for e := range events {
 			select {
 			case out <- e:
 			case <-ctx.Done():
-				return
 			}
 		}
 	}()

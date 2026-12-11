@@ -218,10 +218,10 @@ func scenarioResearchShellByDefault(ctx context.Context, d *Driver) error {
 		return fmt.Errorf("the one engine's system prompt carries a task analysis without an analyst")
 	}
 	// the Timeline's durable row, replayed by a fresh stream
-	if err := analysisBypassedRow(ctx, d, created.JSON201.Id); err != nil {
-		return err
+	if err := noAnalysisRow(ctx, d, created.JSON201.Id); err != nil {
+		return fmt.Errorf("research.shell-by-default: %w", err)
 	}
-	log.Printf("apiconformance: research.shell-by-default: analysis bypassed: no pre-run analyst (no analysis call reached the model)")
+	log.Printf("apiconformance: research.shell-by-default: no analysis row — the pre-run analyst left (38b)")
 	return nil
 }
 

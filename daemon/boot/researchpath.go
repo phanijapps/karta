@@ -27,7 +27,7 @@ func wireSessionModel(chatSvc *chat.Service, kit *engineKit, runEngine domain.Ag
 // (inherit the picker default).
 // wireResearchPath routes research-SESSION sends through the engine's
 // full pipeline (the session model, add-chat-modes): the wrapped engine
-// (intent analysis → composed prompt → bounded run) executes the send
+// (the wrapper composes the prompt → the engine's bounded run) executes the send
 // in the SAME session's transcript; the outcome is every row the run
 // appended. The exchange completes as a unit — the engine pipeline is
 // not a token stream.
@@ -66,7 +66,7 @@ func wireResearchPath(chatSvc *chat.Service, kit *engineKit, runEngine domain.Ag
 			// The run never started, so the engine never took ownership of
 			// the root row SendIn reopened as 'running' (a model that does
 			// not resolve, a context already cancelled because the browser
-			// closed during analysis). Close it here or it reads as a live
+			// closed before the run started). Close it here or it reads as a live
 			// run forever — the orphan class of 2026-12-01.
 			return failBeforeStart(err)
 		}

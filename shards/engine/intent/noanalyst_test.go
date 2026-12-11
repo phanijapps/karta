@@ -14,10 +14,15 @@ import (
 // analysis ran), no started or terminal analysis ever. Built directly,
 // not through the harness, so the claim reads on any base.
 func TestRunGoalEmitsNoAnalysisEvent(t *testing.T) {
+	var titled []string
 	w := &Wrapper{
 		Engine:   &fakeEngine{},
 		Snapshot: snapFn(wrapSnap()),
-		Cfg:      Config{RenderResearch: func(sysprompt.Inputs, bool) (string, error) { return "<role>I am Karta.</role>", nil }},
+		Cfg: Config{
+			RenderResearch: func(sysprompt.Inputs, bool) (string, error) { return "<role>I am Karta.</role>", nil },
+			DefaultSteps:   32, // the engine's default, passed as the run's budget
+			TitleSession:   func(_, title string) { titled = append(titled, title) },
+		},
 	}
 	events, err := w.RunGoal(context.Background(), domain.GoalRequest{SessionID: "s-" + t.Name(), Goal: "research the weather", Model: "p/m"})
 	if err != nil {
@@ -36,7 +41,11 @@ func TestRunGoalEmitsNoAnalysisEvent(t *testing.T) {
 			t.Fatalf("an analysis event rode the run: %+v", ev)
 		}
 	}
-	if req := w.Engine.(*fakeEngine).lastReq; req.MaxSteps != 0 || len(req.PlanSteps) != 0 || len(req.ModelAssignments) != 0 {
+	if req := w.Engine.(*fakeEngine).lastReq; req.MaxSteps != 32 || len(req.PlanSteps) != 0 || len(req.ModelAssignments) != 0 {
 		t.Fatalf("the run request: %+v", req)
+	}
+	// kept (38): the session is titled from the goal's first line
+	if len(titled) != 1 || titled[0] != "research the weather" {
+		t.Fatalf("titled = %q", titled)
 	}
 }
