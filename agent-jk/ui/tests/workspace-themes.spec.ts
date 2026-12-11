@@ -47,7 +47,7 @@ async function mockResearch(page: Page) {
     { id: 't1', seq: 3, role: 'tool', tool_name: 'ward_use', tool_call_id: 'c1', content: 'ACTIVE WARD: stock-analysis', created_at: NOW },
     { id: 'a2', seq: 4, role: 'assistant', content: 'NVIDIA holds [90–98% of share](https://example.com).', created_at: NOW },
   ], next_cursor: 4, truncated: false }) }));
-  await page.route((url) => /^\/api\/sessions\/[^/]+\/state$/.test(url.pathname), (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: 'r-stock', type: 'research', status: 'running', ward: 'stock-analysis', updated_at: NOW }, executions: [], intent_analysis: { status: 'analyzed', primary_intent: 'comparative-research', complexity: 'M', approach: 'graph', step_budget: 8, ward_name: 'stock-analysis', recommended_skills: ['pdf'] } }) }));
+  await page.route((url) => /^\/api\/sessions\/[^/]+\/state$/.test(url.pathname), (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: 'r-stock', type: 'research', status: 'running', ward: 'stock-analysis', updated_at: NOW }, executions: [] }) }));
   await page.route((url) => url.pathname === '/api/sessions/r-stock/events', (r) => r.fulfill({ status: 200, contentType: 'text/event-stream', body: [
     'event: ward_entered\ndata: ' + JSON.stringify({ id: 'w1', kind: 'ward_entered', text: '📁 entered stock-analysis', ward: { name: 'stock-analysis', action: 'use_existing' } }),
     'event: delegation_started\ndata: ' + JSON.stringify({ id: 'd1', kind: 'delegation_started', text: 'research-agent', delegation: { child_agent: 'research-agent', task: 'market share estimates', execution_id: 'x1' } }),

@@ -73,3 +73,7 @@ No P0; 2 P1, 3 P2 — all fixed:
 | P1-1 `replay_done.last_event_id` wiped to "" on an exact page multiple (an empty tail page returned a zero cursor) and named a SKIPPED retired row when retired rows trailed the delivered ones | the cursor starts at the id it was given; the boundary frame names the last frame DELIVERED (`lastID`), the store cursor pages | `TestReplayDoneOnAnExactPage` (100 rows → `evt-x099`, count 100); `replay_done` asserted in the two replay tests — plant: the store cursor passed to `writeReplayDone` → `replay_done = map[count:1 last_event_id:evt-l]` |
 | P1-2 ACCEPTANCE: AC1 omitted the round-1 tests and the plant table its second row | AC1 names seven server tests; three plant rows | — |
 | P2 one contract description missed (`ChatSendRequest.session_id`); retired keys left in four Playwright state mocks; two stale comments | all fixed; codegen re-run | — |
+
+## Review round 3 (`zbot-reviewer`, read-only over 45f8f24 — closing)
+
+No P0, no P1, 1 P2 — fixed: two Playwright state mocks (`steering`, `workspace-themes`) still carried the retired `intent_analysis` key inline; both stripped.

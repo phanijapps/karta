@@ -18,7 +18,7 @@ async function mountResearch(page: Page, running: boolean, live: { steers: Array
     { id: 'u1', seq: 1, role: 'user', content: 'AMD vs NVIDIA?', created_at: NOW },
     { id: 'a1', seq: 2, role: 'assistant', content: 'Pulling the filings first.', tool_calls: JSON.stringify([{ id: 'c1', function: { name: 'ward_use', arguments: JSON.stringify({ name: 'stock-analysis' }) } }]), created_at: NOW },
   ], next_cursor: 2, truncated: false }) }));
-  await page.route((url) => /^\/api\/sessions\/[^/]+\/state$/.test(url.pathname), (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: 'r-stock', type: 'research', status: running ? 'running' : 'completed', ward: 'stock-analysis', updated_at: NOW }, executions: [], intent_analysis: { status: 'analyzed', primary_intent: 'comparative-research', complexity: 'M', approach: 'graph', step_budget: 8, ward_name: 'stock-analysis', recommended_skills: [] } }) }));
+  await page.route((url) => /^\/api\/sessions\/[^/]+\/state$/.test(url.pathname), (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: 'r-stock', type: 'research', status: running ? 'running' : 'completed', ward: 'stock-analysis', updated_at: NOW }, executions: [] }) }));
   await page.route((url) => /\/events$/.test(url.pathname), (r) => r.fulfill({ status: 200, contentType: 'text/event-stream', body: '' }));
   await page.route((url) => /\/steer$/.test(url.pathname), (route) => {
     live.steers.push({ id: route.request().url().split('/api/sessions/')[1].split('/')[0], body: JSON.parse(route.request().postData() || '{}') });
