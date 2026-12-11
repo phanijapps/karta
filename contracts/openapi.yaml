@@ -6,7 +6,9 @@ info:
     The local-first HTTP/SSE contract between the zbotd daemon and its
     clients (web UI, Wails desktop shell, Bubbletea CLI, future channels).
     Single source of truth: handlers and clients are generated from this
-    file. Evolution is additive within a major version.
+    file. Evolution is additive within a major version; before 1.0.0 a
+    breaking change bumps the minor (0.12.0 removed the analyst's
+    endpoints).
 servers:
   - url: http://127.0.0.1:8787
     description: Local daemon (loopback only)

@@ -180,15 +180,3 @@ func (w *Wrapper) TestAnalysis(ctx context.Context, goal string) TestResult {
 	res.Analysis.Dropped = drops // the probe reports drops like the event does
 	return res
 }
-
-// PacketEstimate sizes the composed prompt for a default packet on the
-// sample goal — the Settings derivation's "packet N tokens" (no model
-// call; recall runs to rank the packet exactly as a run would).
-func (w *Wrapper) PacketEstimate(ctx context.Context) int {
-	pkt := w.buildPacket(ctx, SampleGoal)
-	prompt, err := w.Analyzer.renderPacketPrompt(pkt)
-	if err != nil {
-		return 0
-	}
-	return estimateTokens(len(prompt) + len(RequestBlock(SampleGoal)))
-}

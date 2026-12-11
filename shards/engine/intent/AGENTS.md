@@ -103,9 +103,9 @@ root execution id). The dedicated
 execution row opens through `Config.BeginAnalysis` (the daemon's
 `store.CreateAnalysisExecution`, parented under the root) and closes
 through `Config.FinishAnalysis` with the status and token usage.
-`TestAnalysis(ctx, goal)` is the Settings card's probe: the same
-pipeline, no session/row/events; `PacketEstimate` sizes the default
-packet for the derivation line.
+`TestAnalysis(ctx, goal)` is the probe the Settings card used (the card
+left in 38a; the tests still drive it): the same pipeline,
+no session/row/events.
 
 ## The context packet
 

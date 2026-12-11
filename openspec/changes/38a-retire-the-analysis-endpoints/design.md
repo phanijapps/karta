@@ -10,4 +10,4 @@ The five schemas had no other reference; `IntentAnalysisPayload`, `IntentAnalysi
 The card is deleted with its client wrappers and its spec; `Advanced.svelte` loses one line. No Playwright test replaces it — the owner's rule: backend, not UI testing. `svelte-check` and the build prove the tree compiles; a grep proves no reference survives.
 
 ## D4 — What stays, on purpose
-The wrapper's bypassed analysis path, `config.ReadIntentSettings` and the `intent-analysis.json` file it reads, the config keys `intent_analysis.*`, the seeds (`tools.md`, `research-protocol.md`, `intent-analysis.md`, the intent-analyst agent) and `Capability.Title/Prompt/Descriptions`: 38b and 38c. Each removal keeps the tree green on its own.
+The wrapper's bypassed analysis path (`TestAnalysis` still has its tests; `PacketEstimate` went with the derivation that called it), `config.ReadIntentSettings` and the `intent-analysis.json` file it reads, the config keys `intent_analysis.*`, the seeds (`tools.md`, `research-protocol.md`, `intent-analysis.md`, the intent-analyst agent) and `Capability.Title/Prompt/Descriptions`: 38b and 38c. Each removal keeps the tree green on its own.

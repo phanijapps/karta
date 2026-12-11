@@ -72,7 +72,7 @@ type Server struct {
 	alaya    AlayaReader // the memory browse reads (nil = 503)
 	// home is the daemon's resolved home (SetHome, from the composition
 	// root): every home-derived path the server writes resolves under it —
-	// ui.yaml, ui.epoch, distillation.json, the intent settings — so the
+	// ui.yaml, ui.epoch, distillation.json — so the
 	// daemon's --home flag reaches every file (daemon-parity-2 D-N1). Unset
 	// (tests, older wiring) falls back to ZBOT_HOME → ~/.zbot.
 	home string

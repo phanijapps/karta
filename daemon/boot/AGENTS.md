@@ -117,8 +117,9 @@ read (`intent.ReadSettings`), and the model-derived limits seam
   "the model picks its own ward, plan and tools"), the wrapper emits
   `analysis_bypassed` naming why, no decision call is made, and the
   `budget` input states the engine's default step budget
-  (`kit.defaultSteps` = einohand's `DefaultMaxSteps`). The Settings card
-  says off and no probe is wired (retiring the analyst's machinery is 38).
+  (`kit.defaultSteps` = einohand's `DefaultMaxSteps`). The analyst's
+  Settings card and endpoints left in 38a; its bypassed machinery stays
+  wired until 38b retires it.
   `wireCatalogFacts` installs the store's enricher on the catalog (the
   snapshot's facts ride every catalog read; nothing routes on them), and
   `catalogBindingWarnings` reports a `catalog:` declaration that names

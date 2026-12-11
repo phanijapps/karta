@@ -123,10 +123,11 @@ Pre-execution intent analysis runs as a real agent: the **Intent Analyst** (`~/.
 run starts on its first model call; the research prompt carries the ward
 guidance as text (a ward is for work worth keeping — `karta ward list`,
 `karta ward use`, `karta ward create`) and states the step budget; the
-Timeline shows `analysis_bypassed` naming why. The analyst's machinery
-stays wired but never runs (retiring it is change 38).
+Timeline shows `analysis_bypassed` naming why. The analyst's Settings
+card and endpoints are gone (38a); its bypassed machinery stays wired
+until 38b retires it.
 A research ward is four things — `AGENTS.md`, `wiki/`, `src/`,
-`.attachments/` — and the work is done by script. Its Settings card and endpoints are gone (38a); the machinery behind them retires next (38b).
+`.attachments/` — and the work is done by script.
 
 **Memory is visible (memory-browse)**: Memory has its own workspace in the
 main navigation beside Wards. *Records* shows what an agent's
