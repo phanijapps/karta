@@ -1,8 +1,10 @@
 package config
 
 import (
+	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -34,5 +36,34 @@ func TestKindsLoseTheRetiredInputs(t *testing.T) {
 	}
 	if again, _ := os.ReadFile(path); string(again) != string(after) {
 		t.Fatalf("a second pass changed the file:\n%s", again)
+	}
+}
+
+// TestAPre36KindLandsOnTheCurrentShape (38b, review round 2): a marked
+// home whose research kind still ends with the old four-line tail
+// (context, task_analysis, ward_step, skills) and no `mcp` line runs both
+// migrations in order — the retired inputs leave, then the MCP section
+// joins — and lands on context, skills, mcp.
+func TestAPre36KindLandsOnTheCurrentShape(t *testing.T) {
+	ctx := context.Background()
+	paths := NewPaths(t.TempDir())
+	if err := os.MkdirAll(paths.ConfigDir(""), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := Bootstrap(ctx, paths); err != nil {
+		t.Fatal(err)
+	}
+	kinds := kindsDir(paths)
+	current, _ := os.ReadFile(filepath.Join(kinds, "research.yaml"))
+	pre36 := strings.Replace(string(current), "- mcp: $mcp\n", "- task_analysis: $task_analysis\n- ward_step: $ward_step\n", 1)
+	if err := os.WriteFile(filepath.Join(kinds, "research.yaml"), []byte(pre36), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := seedPromptKinds(ctx, paths, SystemPromptConfig{}); err != nil {
+		t.Fatal(err)
+	}
+	after, _ := os.ReadFile(filepath.Join(kinds, "research.yaml"))
+	if lines := linesOf(string(after)); strings.Join(lines, "|") != strings.Join(linesOf(string(current)), "|") {
+		t.Fatalf("a pre-36 kind did not land on the current shape:\n%s", after)
 	}
 }

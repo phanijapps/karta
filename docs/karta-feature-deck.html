@@ -184,10 +184,10 @@ OS keyring              <span class="c">provider credential VALUES only — neve
 <!-- 5 -->
 <section class="slide">
   <h2>Chat — research sessions</h2>
-  <p class="sub">Two session types, no mode toggle: <code>chat</code> and <code>research</code>. Both carry the persona; research adds the pipeline (intent analysis → planned steps → skills/agents/MCPs → report).</p>
+  <p class="sub">Two session types, no mode toggle: <code>chat</code> and <code>research</code>. Both carry the persona; research adds the pipeline (the research prompt → the model's own plan, wards, skills and MCP servers → report).</p>
   <div class="flow">
     <div class="box">create <small>POST /api/sessions {type:"research", agent?}</small></div><span class="arrow">→</span>
-    <div class="box">intent analysis <small>runs first; gates the approach</small></div><span class="arrow">→</span>
+    <div class="box">research prompt <small>composed from the kind; no analyst since 38b</small></div><span class="arrow">→</span>
     <div class="box">root run <small>goal-oriented, tool-calling, cancellable</small></div><span class="arrow">→</span>
     <div class="box">delegations <small>depth-granted children</small></div><span class="arrow">→</span>
     <div class="box">report + answer <small>separated threads</small></div>
@@ -210,7 +210,7 @@ OS keyring              <span class="c">provider credential VALUES only — neve
 POST /api/goals
 { "session_id": "sess_7", "goal": "Compare the three pricing
   proposals in spec.md and recommend one with receipts." }</code></pre>
-      <div class="when"><b>When it works</b> — (no pre-run analyst since 28/30: the model picks its own ward, plan and tools; the machinery left in 38b) —</div>
+      <div class="when"><b>When it works</b> — (no pre-run analyst since 28/30: the model picks its own ward, plan and tools; the machinery left in 38b)</div>
       <div class="when not"><b>When it does not</b> — a ward-less session has no ward tools.</div>
     </div>
   </div>

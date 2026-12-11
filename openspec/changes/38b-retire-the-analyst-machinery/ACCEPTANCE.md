@@ -13,7 +13,7 @@ pass() (
 ## AC1 — no analysis rides a run; the kept rules hold
 
 ```bash
-pass shards/engine ./intent TestRunGoalEmitsNoAnalysisEvent TestLocalOnlyRejectsCloud TestAgentPinIsBoundBeforeTheRun TestExplicitLocalSelectionIsNotRaised TestContinuationReusesOriginalWithoutAnalystOrOldPlan TestResearchAdmissionDoesNotClaimRejectedModelAndCleansFailedStart TestWrapperForwardsGrants TestBudgetInputNamesTheBudget && pass shards/engine ./seams TestResearchIntentEndToEndAcrossContinuationAndRestart && pass shards/engine ./config TestKindsLoseTheRetiredInputs TestKindsGainTheMCPSection && pass daemon ./boot TestIntentRecipeWiresThePrompt && echo "AC1 MET"
+pass shards/engine ./intent TestRunGoalEmitsNoAnalysisEvent TestARetiredInputRendersNothing TestLocalOnlyRejectsCloud TestAgentPinIsBoundBeforeTheRun TestExplicitLocalSelectionIsNotRaised TestContinuationReusesOriginalWithoutAnalystOrOldPlan TestResearchAdmissionDoesNotClaimRejectedModelAndCleansFailedStart TestWrapperForwardsGrants TestBudgetInputNamesTheBudget && pass shards/engine ./seams TestResearchIntentEndToEndAcrossContinuationAndRestart && pass shards/engine ./config TestKindsLoseTheRetiredInputs TestAPre36KindLandsOnTheCurrentShape TestKindsGainTheMCPSection && pass daemon ./boot TestIntentRecipeWiresThePrompt && echo "AC1 MET"
 ```
 
 ## AC2 — nothing of the analyst is reachable
@@ -42,6 +42,7 @@ grep -q 'VERIFY_EXIT=0' /tmp/ac38b-verify.log && echo "AC3 MET"
 |---|---|---|
 | 38b.2 no analysis event rides a run | a bypassed event forwarded after the engine's first | `the stream must be the engine's own: […]` |
 | 38b.3 the recipe wires the prompt | `RenderResearch` left out of the wrapper's config | `the wrapper's wiring: renderer=false steps=48 engine=true snapshot=true` |
+| 38b.3 the retired inputs leave before the MCP carry | the two migrations swapped | `a pre-36 kind did not land on the current shape` |
 
 ## The verify round (`task verify` on `27d8281` failed at the CLI's product conformance)
 
@@ -65,3 +66,7 @@ Three defects the tree's own suites could not see, all fixed before any merge:
 | P2 production-dead helpers kept alive by tests only | recorded in D3 (modelrouting's validators, the store's analysis writes, `sysprompt.TaskAnalysis`/`WardStep`) | — |
 | P2 test gaps: no unit test titled a session or checked `DefaultSteps → MaxSteps`; the seams fixture passed `"x"` for the goal | `TestRunGoalEmitsNoAnalysisEvent` asserts both; the fixture forwards the goal | — |
 | P2 stale analyst/bypass mentions in the product record, the feature deck, the boot and shard documents, two boot comments | all updated | — |
+
+## Review round 2 (`zbot-reviewer`, read-only over 1fdcf93 — closing)
+
+No P0, no P1, 3 P2 — all fixed: two broken sentences from the doc edits and five documents still describing the analyst (config, resource-index and intent-piece documents, a test comment, the product record, the feature deck's slide 5); the records said the retired inputs were "the owner's to drop" where the wrapper supplies them empty and the migration drops them, AC1 omitted `TestARetiredInputRendersNothing`, D4/D5 were out of order; the chained pre-36 migration had no direct test — `TestAPre36KindLandsOnTheCurrentShape` pins the order.

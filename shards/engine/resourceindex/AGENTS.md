@@ -1,6 +1,6 @@
 # shards/engine/resourceindex
 
-The semantic resource index for intent analysis (change
+The semantic resource index (built for the pre-run analyst; since 38b it has no reader — the session skill that brings intent analysis back is its reader) (change
 `add-intent-analysis`): registry skills + delegatable agents + probed
 MCP tools, embedded as alaya records of RESERVED kinds
 (`resource_skill` / `resource_agent` / `resource_mcp_tool`,

@@ -2,7 +2,7 @@
 // — the first piece that NEEDS other pieces.
 //
 // Goal runs never go straight to the engine: they go through intent.Wrapper,
-// which analyses the goal first (routing, wards, memory recall, the research
+// which composes the run's prompt from the research kind (routing, wards, memory recall, the research
 // intent), then drives the engine. This piece builds that wrapper and
 // publishes it on the "goal_engine" slot as the engine goal runs use.
 //
@@ -13,7 +13,7 @@
 // COMMITTED VIEW and hands them, typed, to the root's Configure recipe.
 //
 // The recipe is wiring and stays in the composition root; this file owns
-// the lifecycle. See engines/eino/piece for the same seam. Everything the recipe
+// the lifecycle. See daemon/boot/intentwiring.go for the same seam. Everything the recipe
 // needs that is not a piece (config, store, bus, catalog, ward vault, the
 // resource indexer) arrives as Deps from the root.
 //

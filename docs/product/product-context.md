@@ -103,7 +103,7 @@ When Karta reclaims an oversized model context, it protects the original and cur
 
 Historical (the pre-run analyst left in 38b): when intent analysis suggests models for jobs, Karta checks the discovered catalog, tool support, provider configuration and the selected model's locality before using a suggestion. An agent's configured model takes precedence; a suggestion that fails validation falls back to the parent's model before the child starts. Refresh the provider's model list in Settings to discover Ollama's reported capabilities and remote-model metadata. In Settings, an operator can also declare a provider's default locality when discovery does not report one; a known per-model locality takes precedence. Changing the provider endpoint clears its declaration. Unknown capabilities or locality are not treated as permission to route; a local or unknown root selection cannot raise a child to a cloud model. The analysis details show suggestions and rejected choices, while each delegation shows the actual model selection when available.
 
-A ward can set `local_only: true` in its `.zbot/config.yaml` to require known local models for the run and its children. Select that ward before starting research; Karta refuses mid-run entry because model selection has already occurred. Intent analysis and model-based compaction are bypassed for these runs. The session remains restricted after leaving the ward until its transcript is cleared, and Quick Chat applies the same restriction. Restricted sessions are excluded from background distillation and cannot write to Karta's shared memory or knowledge graph. This setting governs model routing and Karta's own memory tools; it does not disable separately permitted network tools or arbitrary shell commands.
+A ward can set `local_only: true` in its `.zbot/config.yaml` to require known local models for the run and its children. Select that ward before starting research; Karta refuses mid-run entry because model selection has already occurred. No intent analysis precedes these runs (38b), and model-based compaction is bypassed for them. The session remains restricted after leaving the ward until its transcript is cleared, and Quick Chat applies the same restriction. Restricted sessions are excluded from background distillation and cannot write to Karta's shared memory or knowledge graph. This setting governs model routing and Karta's own memory tools; it does not disable separately permitted network tools or arbitrary shell commands.
 
 Approved HTTP source reads may be reused in the same session for up to 30 seconds. Reused results show their retrieval time and SHA-256 digest, and every request still passes its current tool permissions and hooks. Failed, denied, redirected, cookie-bearing and non-cacheable responses are not retained. Clearing or deleting the session revokes its source index; clearing waits until the session is idle.
 
@@ -122,7 +122,7 @@ Pre-execution intent analysis is retired: it ran as a real agent (the **Intent A
 **There is no pre-run analyst** (28, and one engine since 30): a research
 run starts on its first model call; the research prompt carries the ward
 guidance as text (a ward is for work worth keeping — `karta ward list`,
-`karta ward use`, `karta ward create`) and states the step budget; the
+`karta ward use`, `karta ward create`) and states the step budget.
 No analysis event is written for a run (38b); the `analysis_*` rows of
 older Timelines replay.
 A research ward is four things — `AGENTS.md`, `wiki/`, `src/`,

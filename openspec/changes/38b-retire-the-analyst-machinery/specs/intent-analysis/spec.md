@@ -22,7 +22,7 @@
 
 ### Requirement: Analysis injects as a prompt section and gates approach
 
-**Reason**: the `task_analysis` input and the plan instructions are gone from the wrapper; the research kind's lines are the owner's to drop (the input is no longer supplied).
+**Reason**: the `task_analysis` input and the plan instructions are gone from the wrapper; the wrapper supplies the two inputs as empty so a kind that still lists them renders; the kind migration removes the shipped lines once.
 
 **Migration**: a kind that still lists `task_analysis: $task_analysis` renders no section.
 

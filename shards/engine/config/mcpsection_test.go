@@ -9,8 +9,8 @@ import (
 )
 
 // TestKindsGainTheMCPSection (36): a home whose research.yaml carries the
-// shipped dynamic tail — context, task_analysis, ward_step, skills, last
-// — and no `mcp` line gains `- mcp: $mcp` once, at the end; the file's
+// shipped dynamic tail — context, skills, last (since 38b dropped the
+// analyst's two inputs) — and no `mcp` line gains `- mcp: $mcp` once, at the end; the file's
 // comments and mode are kept. A file that already names the key, one
 // whose tail the owner changed, and the quick-chat kind are never
 // written.

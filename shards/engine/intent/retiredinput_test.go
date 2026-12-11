@@ -15,7 +15,7 @@ import (
 // TestARetiredInputRendersNothing (38b, verify round): a research kind
 // that still lists the analyst's inputs (`task_analysis`, `ward_step`)
 // renders without them and without an error — the daemon supplies them
-// as empty until the kind migration removes the lines (38c).
+// as empty; the kind migration (`migrateRetiredInputs`) removes the lines once.
 func TestARetiredInputRendersNothing(t *testing.T) {
 	dir := t.TempDir()
 	kind := "- role!: role\n- context: $recall\n- task_analysis: $task_analysis\n- ward_step: $ward_step\n- skills: $skills\n"

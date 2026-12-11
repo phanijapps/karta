@@ -4,7 +4,7 @@ The intent-analysis middleware as a compose piece — **the first piece that
 Needs other pieces.**
 
 Goal runs never go straight to the engine: they go through `intent.Wrapper`,
-which analyses the goal first (routing, wards, memory recall, the research
+which composes the run's prompt from the research kind (routing, wards, memory recall, the research
 intent) then drives the engine. This piece builds that wrapper and publishes
 it on the `"goal_engine"` slot.
 
