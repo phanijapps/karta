@@ -132,7 +132,7 @@ func TestSessionsListAndShow(t *testing.T) {
 	f := &fakeAPI{
 		sessions: &c.SessionList{Sessions: []c.SessionSummary{{Id: "r1", Type: "research", Ward: &ward, Status: "completed", Title: &title, UpdatedAt: time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)}}, Truncated: true, NextCursor: sp("100")},
 		states: map[string]*c.SessionState{"r1": {
-			Session:        c.Session{Id: "r1", Type: "research", Status: "completed", Ward: &ward},
+			Session: c.Session{Id: "r1", Type: "research", Status: "completed", Ward: &ward},
 		}},
 		tail: &c.ChatSync{Messages: []c.ChatMessage{{Seq: 1, Role: "user", Content: "hi\nthere"}, {Seq: 2, Role: "assistant", Content: "hello"}}},
 	}
