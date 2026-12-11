@@ -15,6 +15,11 @@ type CompactionConfig struct {
 	// (context_budget.go).
 	Summarizer    string `yaml:"summarizer,omitempty"`
 	ToolResultCap int    `yaml:"tool_result_cap,omitempty"`
+	// FreehandModels (37) names the context policy per model —
+	// `provider/model-id: policy` — the loop consults before every send.
+	// Read today; a name that is no policy yet is said once at boot and
+	// the input guard applies (the owner's policies join later).
+	FreehandModels map[string]string `yaml:"freehand_models,omitempty"`
 }
 
 // warnDeprecatedTokenKnobs tells the operator that the two compaction

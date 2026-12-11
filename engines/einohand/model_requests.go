@@ -81,10 +81,22 @@ func requestBytes(msgs []*schema.Message, tools []*schema.ToolInfo) int {
 	return n
 }
 
-// checkRequest applies the input guard when a budget is known; an
-// oversized request fails BEFORE the provider is called.
-func checkRequest(modelID string, limit int, msgs []*schema.Message, tools []*schema.ToolInfo) error {
-	return compaction.CheckRequest(modelID, limit, requestBytes(msgs, tools))
+// checkRequest asks the run's context policy — the input guard unless the
+// composition root maps the model to another (37); an oversized request
+// fails BEFORE the provider is called.
+func (e *Engine) checkRequest(provider, modelID string, limit int, msgs []*schema.Message, tools []*schema.ToolInfo) error {
+	return e.contextPolicyFor(provider, modelID).Check(compaction.Request{Model: modelID, Limit: limit, Bytes: requestBytes(msgs, tools)})
+}
+
+// contextPolicyFor is the policy a send consults: the root's mapping,
+// else the input guard.
+func (e *Engine) contextPolicyFor(provider, modelID string) compaction.ContextPolicy {
+	if e.deps.ContextPolicyFor != nil {
+		if pol := e.deps.ContextPolicyFor(provider, modelID); pol != nil {
+			return pol
+		}
+	}
+	return compaction.InputGuard{}
 }
 
 // bindTools is the one WithTools call: exactly one definition, ever.

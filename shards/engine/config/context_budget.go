@@ -8,6 +8,7 @@ package config
 import (
 	"fmt"
 	"strings"
+	"unicode"
 )
 
 // SkillsConfig selects how provisioned skills reach a model (decision D3):
@@ -39,7 +40,8 @@ const DefaultToolResultCap = 12 * 1024
 // applyContextBudgetDefaults fills absent keys and rejects unknown or
 // malformed values (strict decode): skills.injection, skills.semantic_model
 // and compaction.summarizer (each a qualified provider/model-id),
-// compaction.tool_result_cap. The summarizer has no default — empty IS the
+// compaction.freehand_models (a qualified model → a one-word policy
+// name), compaction.tool_result_cap. The summarizer has no default — empty IS the
 // run's own model; the semantic model empty IS the cheapest configured one.
 func applyContextBudgetDefaults(cfg *Config, file string) error {
 	switch cfg.Skills.Injection {
@@ -55,6 +57,14 @@ func applyContextBudgetDefaults(cfg *Config, file string) error {
 		}
 	}
 	// the model id may itself carry a slash (openrouter/openai/gpt-4o)
+	for model, policy := range cfg.Compaction.FreehandModels {
+		if p, m, ok := strings.Cut(model, "/"); !ok || p == "" || m == "" {
+			return fmt.Errorf("config: %s: compaction.freehand_models keys are qualified provider/model-ids (got %q)", file, model)
+		}
+		if policy == "" || strings.IndexFunc(policy, unicode.IsSpace) >= 0 {
+			return fmt.Errorf("config: %s: compaction.freehand_models[%s] names a policy (got %q)", file, model, policy)
+		}
+	}
 	if ref := cfg.Skills.SemanticModel; ref != "" {
 		if p, m, ok := strings.Cut(ref, "/"); !ok || p == "" || m == "" {
 			return fmt.Errorf("config: %s: skills.semantic_model must be a qualified provider/model-id (got %q)", file, ref)

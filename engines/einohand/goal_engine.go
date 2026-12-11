@@ -17,6 +17,7 @@ import (
 	einoopenai "github.com/cloudwego/eino-ext/components/model/openai"
 	"github.com/cloudwego/eino/components/model"
 
+	"zbot/shard/engine/compaction"
 	"zbot/shard/engine/providers"
 	"zbot/shard/engine/registry"
 	"zbot/shard/engine/store"
@@ -64,8 +65,13 @@ type Deps struct {
 	Snapshot func() registry.Snapshot
 	// Hooks is the hook runner (nil = no hooks).
 	Hooks domain.HookRunner
-	// InputBudget is the model's input ceiling in bytes; nil or 0 = no guard.
+	// InputBudget is the model's input ceiling in tokens, as the input guard
+	// estimates them; nil or 0 = unknown — the context policy decides what
+	// that means (the guard: nothing to refuse).
 	InputBudget func(provider, modelID string) int
+	// ContextPolicyFor is the context policy a send consults for the model
+	// (37): nil = the input guard over InputBudget.
+	ContextPolicyFor func(provider, modelID string) compaction.ContextPolicy
 	// MaxSteps is the default step bound; SystemPrompt the default prompt.
 	MaxSteps     int
 	SystemPrompt string

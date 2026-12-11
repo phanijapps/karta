@@ -99,3 +99,5 @@ in the dependency graph (nothing here imports registry/eventbus/engine).
   `upgradeAgentSeeds` is the shared once-per-home rewrite).
 
 **The MCP section joins a home's research kind (36).** The seeded research kind ends `- skills: $skills` then `- mcp: $mcp`. A home whose `research.yaml` still ends with the shipped dynamic tail (context, task_analysis, ward_step, skills) and names no `mcp` line anywhere gains that last line once (`migrateMCPSection`, on a marked home too; `rewriteKindFile` keeps the mode, crash-atomically). An owner-shaped file is never written — the owner adds the line.
+
+**`compaction.freehand_models` (37).** `provider/model-id: policy` — the context policy the hand loop asks before every send, per model. Keys are qualified model ids and names single words (validated in `applyContextBudgetDefaults`, naming the key); read at boot by the composition root, a name that is no policy yet is said once and the input guard applies.

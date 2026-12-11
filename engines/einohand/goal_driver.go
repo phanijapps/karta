@@ -174,12 +174,10 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 			// request ends with one line saying where the run stands
 			msgs[len(msgs)-1] = metered(msgs[len(msgs)-1], meterLine(step-1, maxSteps, requestBytes(msgs, []*schema.ToolInfo{tools}), totals, time.Since(began)))
 		}
-		if limit := e.inputLimit(in.provider.Name, in.req.modelID); limit > 0 {
-			if err := checkRequest(in.req.modelID, limit, msgs, []*schema.ToolInfo{tools}); err != nil {
-				errText = err.Error()
-				e.emit(ctx, rc, domain.EventAgentStep, "engine: "+err.Error())
-				return
-			}
+		if err := e.checkRequest(in.provider.Name, in.req.modelID, e.inputLimit(in.provider.Name, in.req.modelID), msgs, []*schema.ToolInfo{tools}); err != nil {
+			errText = err.Error()
+			e.emit(ctx, rc, domain.EventAgentStep, "engine: "+err.Error())
+			return
 		}
 		callCtx, stop := e.callContext(ctx, in.req.modelTimeout)
 		for _, en := range pending {

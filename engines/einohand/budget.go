@@ -89,18 +89,16 @@ const finishInstruction = `The step budget is spent and no more steps are grante
 
 // checkpoint asks the model; it reports the grant asked for (0 = finish),
 // the reason, and whether the reply was a decision at all. The request is
-// a model call — counted, its usage kept — and passes the input guard.
+// a model call — counted, its usage kept — and passes the context policy.
 func (e *Engine) checkpoint(ctx context.Context, in driveInput, rc runScope, history []store.Message, live []*schema.Message, maxSteps int, began time.Time, calls *int, totals *schemaUsage) (grant int, reason string, ok bool) {
 	msgs := compose(in.req.system, history, in.req.goal, live)
 	last := msgs[len(msgs)-1]
 	cp := *last
 	cp.Content = strings.TrimRight(cp.Content, "\n") + "\n\n" + meterLine(maxSteps, maxSteps, requestBytes(msgs, nil), totals, time.Since(began)) + "\n" + checkpointInstruction
 	msgs[len(msgs)-1] = &cp
-	if limit := e.inputLimit(in.provider.Name, in.req.modelID); limit > 0 {
-		if err := checkRequest(in.req.modelID, limit, msgs, nil); err != nil {
-			e.emit(ctx, rc, domain.EventAgentStep, "engine: "+err.Error())
-			return 0, "", false
-		}
+	if err := e.checkRequest(in.provider.Name, in.req.modelID, e.inputLimit(in.provider.Name, in.req.modelID), msgs, nil); err != nil {
+		e.emit(ctx, rc, domain.EventAgentStep, "engine: "+err.Error())
+		return 0, "", false
 	}
 	callCtx, stop := e.callContext(ctx, in.req.modelTimeout)
 	resp, err := in.chatFree.Generate(callCtx, msgs)
@@ -154,11 +152,9 @@ func (e *Engine) finishNow(ctx context.Context, in driveInput, rc runScope, hist
 	cp := *last
 	cp.Content = strings.TrimRight(cp.Content, "\n") + "\n\n" + meterLine(maxSteps, maxSteps, requestBytes(msgs, nil), totals, time.Since(began)) + "\n" + finishInstruction
 	msgs[len(msgs)-1] = &cp
-	if limit := e.inputLimit(in.provider.Name, in.req.modelID); limit > 0 {
-		if err := checkRequest(in.req.modelID, limit, msgs, nil); err != nil {
-			e.emit(ctx, rc, domain.EventAgentStep, "engine: "+err.Error())
-			return false
-		}
+	if err := e.checkRequest(in.provider.Name, in.req.modelID, e.inputLimit(in.provider.Name, in.req.modelID), msgs, nil); err != nil {
+		e.emit(ctx, rc, domain.EventAgentStep, "engine: "+err.Error())
+		return false
 	}
 	callCtx, stop := e.callContext(ctx, in.req.modelTimeout)
 	resp, err := in.chatFree.Generate(callCtx, msgs)

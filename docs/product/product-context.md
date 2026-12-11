@@ -210,7 +210,10 @@ shell and typed refusals; skills as index rows, the meter and the
 model-decided budget arrive with changes 31–35 on the alpha-hand line,
 and 35b has the cheapest configured model describe each skill for the
 search (`karta skill search`, which the skills section itself names as the
-way to find a skill by what it is for), in the background;
+way to find a skill by what it is for), in the background —
+`skills.semantic_model` names another model when wanted;
 36 lists the configured MCP servers in the first prompt, one line each
-(`description:` in a server's manifest says what it is for) — `skills.semantic_model`
-names another model when wanted.
+(`description:` in a server's manifest says what it is for);
+37 puts the context policy behind a seam — the input guard today, a
+policy per model (`compaction.freehand_models`) when the owner's
+compaction policies exist.

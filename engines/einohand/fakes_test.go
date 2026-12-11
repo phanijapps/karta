@@ -11,6 +11,7 @@ import (
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 
+	"zbot/shard/engine/compaction"
 	"zbot/shard/engine/providers"
 	"zbot/shard/engine/registry"
 	"zbot/shard/engine/store"
@@ -205,17 +206,18 @@ func (q *scriptQueue) take() []scriptStep {
 }
 
 type harness struct {
-	t      *testing.T
-	engine *Engine
-	model  *fakeModel
-	st     *store.Store
-	bus    *eventbus.Bus
-	hooks  *fakeHooks
-	tools  []domain.Tool
-	agent  *registry.AgentSpec
-	budget func(string, string) int
-	perRun *scriptQueue
-	runDir func(string) string // the run directory per session (20); nil = none
+	t         *testing.T
+	engine    *Engine
+	model     *fakeModel
+	st        *store.Store
+	bus       *eventbus.Bus
+	hooks     *fakeHooks
+	tools     []domain.Tool
+	agent     *registry.AgentSpec
+	budget    func(string, string) int
+	policyFor func(string, string) compaction.ContextPolicy
+	perRun    *scriptQueue
+	runDir    func(string) string // the run directory per session (20); nil = none
 }
 
 func newHarness(t *testing.T, script ...scriptStep) *harness {
@@ -237,7 +239,7 @@ func (h *harness) start() *Engine {
 	}
 	d := Deps{
 		Providers: fakeProviders{}, Store: h.st, Bus: busOr(h.bus), Tools: fakeProvider{tools: h.tools},
-		InputBudget: h.budget, RunDir: h.runDir,
+		InputBudget: h.budget, RunDir: h.runDir, ContextPolicyFor: h.policyFor,
 		NewModel: func(context.Context, providers.Provider, string, string) (model.ToolCallingChatModel, error) {
 			if h.perRun != nil {
 				// the contract fixture: one fresh scripted model per run, so

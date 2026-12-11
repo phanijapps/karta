@@ -57,6 +57,7 @@ func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *eng
 		WardHost:         hosts.host,
 		Snapshot:         in.reg.Snapshot,
 		Hooks:            &hooks.Runner{Snapshot: in.reg.Snapshot},
+		ContextPolicyFor: in.contextPolicies,
 		InputBudget: func(providerName, modelID string) int {
 			n, err := kit.budget(providerName, modelID)
 			if err != nil {

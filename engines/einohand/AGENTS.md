@@ -179,3 +179,5 @@ is the same model with no tool bound.
 `skillsearch.go`: `skill_search`, beside `skill_list` in every run's inventory when the root supplies the session's skills — `registry.Search` over the session's rows — the top eight as plain rows (a longer result ends with the count of the rest, naming `karta skill list`; a miss names it too). `karta help skill` lists both verbs.
 
 **MCP in the first prompt (36).** Nothing in the engine moved: `karta mcp tools SERVER` and `karta mcp call SERVER TOOL --json {…}` are as they were. The research kind's `<mcp>` section now lists the configured servers before the first step, so the model no longer has to guess them from `karta help`.
+
+**The context policy before every send (37).** `Engine.checkRequest(provider, modelID, limit, msgs, tools)` asks `contextPolicyFor` — `Deps.ContextPolicyFor` (the root's mapping), else the input guard — and is the only place a request is refused before the provider; the main loop, the checkpoint and the finish request call it. The refusal text and its `agent_step` are unchanged; a nil `ContextPolicyFor` is the guard over `InputBudget`.

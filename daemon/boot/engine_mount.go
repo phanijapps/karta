@@ -3,6 +3,7 @@ package boot
 import (
 	"context"
 
+	"zbot/shard/engine/compaction"
 	"zbot/shard/engine/config"
 	"zbot/shard/engine/modelrouting"
 	"zbot/shard/engine/providers"
@@ -28,7 +29,10 @@ type engineMountInputs struct {
 	wardProvider domain.WardProvider // nil: no wards in this daemon
 	// skillRows is the session's skills (34): the engine's `karta skill list`.
 	skillRows func(sessionID string) []registry.SkillEntry
-	paths     config.Paths
+	// contextPolicies is the context policy per model (37); nil = the
+	// engine's input guard alone.
+	contextPolicies func(provider, modelID string) compaction.ContextPolicy
+	paths           config.Paths
 }
 
 // engineKit is what the engine's wiring hands back: the engine (already

@@ -35,6 +35,7 @@ import (
 	"zbot/daemon/scheduler"
 	"zbot/daemon/server"
 	"zbot/daemon/skillhub"
+	"zbot/shard/engine/compaction"
 	"zbot/shard/engine/config"
 	"zbot/shard/engine/intent"
 	"zbot/shard/engine/modelrouting"
@@ -289,7 +290,8 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// the background; a run's rows start it again when a new skill appears.
 	semantic := newSemanticWriter(ctx, home, kit, provStore, cfg.Skills.SemanticModel)
 	skillRows := skillRowsFor(home, kit, semantic) // lazy: the engine assigns activeWardView in mountEngine, below
-	if err := mounted.mountEngine(ctx, engineMountInputs{reg: reg, provStore: provStore, db: db, bus: bus, caps: mounted.caps, skillRows: skillRows, wardProvider: wardProvider, paths: paths}, kit); err != nil {
+	if err := mounted.mountEngine(ctx, engineMountInputs{reg: reg, provStore: provStore, db: db, bus: bus, caps: mounted.caps, skillRows: skillRows, wardProvider: wardProvider, paths: paths,
+		contextPolicies: contextPoliciesFor(cfg.Compaction, compaction.KnownPolicies(), log.Printf)}, kit); err != nil {
 		return err
 	}
 	catalog := kit.catalog
