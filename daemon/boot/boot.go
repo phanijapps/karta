@@ -326,7 +326,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// recipe is wiring and stays here; intentpiece owns the lifecycle.
 	intentOut, err := mounted.mountIntent(ctx, intentDeps{
 		cfg: cfg, db: db, bus: bus, provStore: provStore, catalog: catalog,
-		wardVault: wardVault, resIndex: resIndex, renderResearch: renderResearch, renderAnalysis: renderAnalysis, kit: kit, skillRows: skillRows,
+		wardVault: wardVault, resIndex: resIndex, renderResearch: renderResearch, renderAnalysis: renderAnalysis, kit: kit, skillRows: skillRows, caps: mounted.caps,
 		configDir: paths.ConfigDir(""), ctx: ctx,
 	}, intentRecipe)
 	if err != nil {

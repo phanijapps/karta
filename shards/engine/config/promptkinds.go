@@ -104,6 +104,11 @@ func seedPromptKinds(ctx context.Context, paths Paths, sp SystemPromptConfig) er
 	if err := migrateOneEngine(sysprompt.KindsDir(prompts)); err != nil {
 		return err
 	}
+	// 36: the MCP section joins a research kind that still carries the
+	// shipped dynamic tail — a marked home too
+	if err := migrateMCPSection(sysprompt.KindsDir(prompts)); err != nil {
+		return err
+	}
 	// 28: the one engine's research guidance seeds under its own marker, on
 	// every kind of home (a home marked by 27 never sees the loop below)
 	if err := seedHandResearch(ctx, paths, prompts); err != nil {
@@ -171,7 +176,8 @@ func seededKinds(sp SystemPromptConfig, goos string) (quick, research []byte, er
 		}
 		r = append(r, "- "+stem(c)+": "+file(c, c))
 	}
-	r = append(r, "- context: $recall", "- task_analysis: $task_analysis", "- ward_step: $ward_step", "- skills: $skills")
+	r = append(r, "- context: $recall", "- task_analysis: $task_analysis", "- ward_step: $ward_step", "- skills: $skills",
+		"- mcp: $mcp") // the configured MCP servers, one line each (36)
 	quick = []byte("# Quick Chat's system prompt.\n" + kindsHeader + "\n" + strings.Join(q, "\n") + "\n")
 	research = []byte("# A root goal run's system prompt (agent-named runs get the $ sections alone).\n" + kindsHeader + "\n" + strings.Join(r, "\n") + "\n")
 	return quick, research, nil
@@ -203,6 +209,11 @@ func migrateOneEngineFile(name, path string) error {
 	if !changed {
 		return nil
 	}
+	return rewriteKindFile(path, out)
+}
+
+// rewriteKindFile writes a carried kind crash-atomically, keeping its mode.
+func rewriteKindFile(path, out string) error {
 	info, err := os.Stat(path)
 	if err != nil {
 		return nil // vanished: nothing to carry
@@ -227,6 +238,57 @@ func migrateOneEngineFile(name, path string) error {
 		return fmt.Errorf("config: %s: %w", path, err)
 	}
 	return nil
+}
+
+// mcpTail is the research kind's shipped dynamic tail (27–35), its last
+// four section lines. A home whose file ends with them and names no `mcp`
+// line gains one (36); a file the owner shaped differently is never
+// written — the owner adds the line.
+var mcpTail = []string{"- context: $recall", "- task_analysis: $task_analysis", "- ward_step: $ward_step", "- skills: $skills"}
+
+// migrateMCPSection carries a home's research kind to 36's: `- mcp: $mcp`
+// after the last section line, once.
+func migrateMCPSection(kinds string) error {
+	path := filepath.Join(kinds, sysprompt.KindResearch+".yaml")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil // absent: seeded below
+	}
+	out, changed := mcpSectionLines(string(raw))
+	if !changed {
+		return nil
+	}
+	return rewriteKindFile(path, out)
+}
+
+// mcpSectionLines is the line-wise carry; it reports whether anything moved.
+func mcpSectionLines(raw string) (string, bool) {
+	lines := strings.Split(strings.TrimRight(raw, "\n"), "\n")
+	tail := make([]string, 0, len(mcpTail))
+	last := -1
+	for i, l := range lines {
+		t := strings.TrimSpace(l)
+		if t == "" || strings.HasPrefix(t, "#") {
+			continue
+		}
+		if k, _, ok := strings.Cut(strings.TrimPrefix(t, "- "), ":"); ok && strings.TrimSuffix(k, "!") == "mcp" {
+			return raw, false // already there, wherever the owner put it
+		}
+		last = i
+		tail = append(tail, t)
+		if len(tail) > len(mcpTail) {
+			tail = tail[1:]
+		}
+	}
+	if len(tail) != len(mcpTail) {
+		return raw, false
+	}
+	for i := range mcpTail {
+		if tail[i] != mcpTail[i] {
+			return raw, false
+		}
+	}
+	return strings.Join(insert(lines, last+1, "- mcp: $mcp"), "\n") + "\n", true
 }
 
 // engineClause is the shipped header's engine sentence (27–30), dropped by

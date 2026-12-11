@@ -54,7 +54,7 @@ func validateMCP(spec MCPSpec) *MutationError {
 // decode compatible). Only a DISABLED server writes `enabled: false` —
 // enabled manifests stay clean and absent-means-enabled round-trips.
 func marshalMCP(spec MCPSpec) ([]byte, error) {
-	file := mcpFileSpec{Command: spec.Command, Args: spec.Args, Env: spec.Env, URL: spec.URL}
+	file := mcpFileSpec{Command: spec.Command, Args: spec.Args, Env: spec.Env, URL: spec.URL, Description: spec.Description}
 	if spec.Disabled {
 		f := false
 		file.Enabled = &f

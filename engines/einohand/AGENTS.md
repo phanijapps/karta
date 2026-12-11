@@ -177,3 +177,5 @@ is the same model with no tool bound.
 ## `karta skill search` (35)
 
 `skillsearch.go`: `skill_search`, beside `skill_list` in every run's inventory when the root supplies the session's skills — `registry.Search` over the session's rows — the top eight as plain rows (a longer result ends with the count of the rest, naming `karta skill list`; a miss names it too). `karta help skill` lists both verbs.
+
+**MCP in the first prompt (36).** Nothing in the engine moved: `karta mcp tools SERVER` and `karta mcp call SERVER TOOL --json {…}` are as they were. The research kind's `<mcp>` section now lists the configured servers before the first step, so the model no longer has to guess them from `karta help`.

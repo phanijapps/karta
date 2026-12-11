@@ -135,3 +135,5 @@ living spec is `openspec/specs/intent-analysis/`.
 ## Skills are rows (34)
 
 `Config.SkillRows func(sessionID) []registry.SkillEntry` supplies the research kind's `<skills>` section as the FreeHand rows — name, description, path; the model reads a file when a task matches. The analysis-recommended bodies (inlined or progressive) are gone with the analyst that recommended them; nil or empty rows skip the section.
+
+**MCP servers in the research prompt (36).** `Wrapper.MCPServers func() []sysprompt.MCPServer` is the composition root's seam (read per run: the manifests and the roster live); `promptInputs` supplies the `mcp` input from `sysprompt.MCPBody` — empty or no seam, the section is skipped. The wrapper builds the prompt before the engine admits a run's tools, so the lines say which servers exist; `karta mcp tools SERVER` answers for the run.

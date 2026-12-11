@@ -40,6 +40,12 @@ func (w *Wrapper) promptInputs(ctx context.Context, sessionID, goal string, a do
 		entries := w.SkillRows(sessionID)
 		inputs["skills"] = func() (string, error) { return registry.Rows(entries), nil }
 	}
+	// the MCP servers (36): the configured ones, one line each, whatever the
+	// analysis said; none or no seam: the section is skipped
+	if w.MCPServers != nil {
+		servers := w.MCPServers()
+		inputs["mcp"] = func() (string, error) { return sysprompt.MCPBody(servers), nil }
+	}
 	// the budget the engine will apply: the analysis's when there is one,
 	// else the default (28) — told to the model whenever there is one; an
 	// empty result skips the section (the input is always supplied, as
@@ -67,7 +73,7 @@ func (w *Wrapper) budgetFor(a domain.IntentAnalysis) int {
 // files are checked, no dynamic section renders.
 func (w *Wrapper) emptyInputs() sysprompt.Inputs {
 	empty := func() (string, error) { return "", nil }
-	return sysprompt.Inputs{"recall": empty, "task_analysis": empty, "ward_step": empty, "skills": empty, "budget": empty}
+	return sysprompt.Inputs{"recall": empty, "task_analysis": empty, "ward_step": empty, "skills": empty, "mcp": empty, "budget": empty}
 }
 
 func (w *Wrapper) snapshot() registry.Snapshot {

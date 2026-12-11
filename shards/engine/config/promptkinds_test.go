@@ -55,7 +55,7 @@ func TestPromptKindsSeed(t *testing.T) {
 	// protocol and the told budget after the method
 	wantOrder := []string{"- role!: role.md\n", "- soul: soul.md\n", "- os: " + osName + ".md\n", "- method: method.md\n",
 		"- protocol: " + HandResearchPromptName + "\n", "- budget: $budget\n", "- context: $recall\n", "- task_analysis: $task_analysis\n",
-		"- ward_step: $ward_step\n", "- skills: $skills\n"}
+		"- ward_step: $ward_step\n", "- skills: $skills\n", "- mcp: $mcp\n"}
 	if got := linesOf(string(research)); strings.Join(got, "|") != strings.Join(wantOrder, "|") {
 		t.Fatalf("research.yaml = %q", got)
 	}
@@ -257,13 +257,13 @@ func TestKindsMigrateToOneEngine(t *testing.T) {
 		"27's shape": {
 			quick:        head + "- role!: role.md\n- method: method.md\n- context: $recall\n- eino.roster: $roster\n",
 			research:     head + "- role!: role.md\n- method: method.md\n- protocol: research-protocol.md\n- context: $recall\n- task_analysis: $task_analysis\n- eino.ward_step: $ward_step\n- einohand.ward_step: $karta_ward_step\n- skills: $skills\n- eino.roster: $roster\n",
-			wantResearch: "- role!: role.md\n- method: method.md\n- protocol: " + HandResearchPromptName + "\n- budget: $budget\n- context: $recall\n- task_analysis: $task_analysis\n- ward_step: $ward_step\n- skills: $skills\n",
+			wantResearch: "- role!: role.md\n- method: method.md\n- protocol: " + HandResearchPromptName + "\n- budget: $budget\n- context: $recall\n- task_analysis: $task_analysis\n- ward_step: $ward_step\n- skills: $skills\n- mcp: $mcp\n",
 			wantQuick:    "- role!: role.md\n- method: method.md\n- context: $recall\n",
 		},
 		"the pre-20 shape": {
 			quick:        head + "- role!: role.md\n- method: method.md\n- context: $recall\n- eino.roster: $roster\n",
 			research:     head + "- role!: role.md\n- method: method.md\n- protocol: research-protocol.md\n- context: $recall\n- task_analysis: $task_analysis\n- ward_step: $ward_step\n- skills: $skills\n- eino.roster: $roster\n",
-			wantResearch: "- role!: role.md\n- method: method.md\n- protocol: " + HandResearchPromptName + "\n- budget: $budget\n- context: $recall\n- task_analysis: $task_analysis\n- ward_step: $ward_step\n- skills: $skills\n",
+			wantResearch: "- role!: role.md\n- method: method.md\n- protocol: " + HandResearchPromptName + "\n- budget: $budget\n- context: $recall\n- task_analysis: $task_analysis\n- ward_step: $ward_step\n- skills: $skills\n- mcp: $mcp\n",
 			wantQuick:    "- role!: role.md\n- method: method.md\n- context: $recall\n",
 		},
 		"an owner's selection": {

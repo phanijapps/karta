@@ -8,11 +8,14 @@ package domain
 
 // MCPSpec is one MCP server manifest's spec.
 type MCPSpec struct {
-	Command  string            `yaml:"command,omitempty"`
-	Args     []string          `yaml:"args,omitempty"`
-	Env      map[string]string `yaml:"env,omitempty"`
-	URL      string            `yaml:"url,omitempty"`
-	Disabled bool              `yaml:"-"`
+	Command string            `yaml:"command,omitempty"`
+	Args    []string          `yaml:"args,omitempty"`
+	Env     map[string]string `yaml:"env,omitempty"`
+	URL     string            `yaml:"url,omitempty"`
+	// Description is the operator's one line on what the server is for —
+	// the first prompt's MCP section shows it (36).
+	Description string `yaml:"description,omitempty"`
+	Disabled    bool   `yaml:"-"`
 
 	Path string `yaml:"-"`
 }

@@ -123,6 +123,10 @@ type Wrapper struct {
 	Wards    WardIndex
 	RecallFn Recall
 	Cfg      Config
+	// MCPServers names the configured MCP servers for the research kind's
+	// <mcp> section (36), read per run; nil = no section.
+	MCPServers func() []sysprompt.MCPServer
+
 	// SkillRows is the session's skills as the index records them (34, the
 	// FreeHand way): the prompt lists each one's name, description and path,
 	// and the model reads the file when a task matches — nothing of a skill

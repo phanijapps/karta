@@ -108,6 +108,11 @@ way); the model reads a skill's file with the shell when a task matches,
 and finds one by what it is for with `karta skill search` when no row does
 (35, 35c). No skill body is ever inlined; there is no load_skill tool.
 
+The `<mcp>` section (36) lists the configured, enabled MCP servers — one
+line each, `name — purpose` (the manifest's `description:`, else a summary
+of the live roster's tools) — and names the two verbs, `karta mcp tools
+SERVER` and `karta mcp call SERVER TOOL --json {…}`, which are unchanged.
+
 The `<context>` section uses both chitta domains. The recall seam
 fuses keyword, vector, and graph results. The simple run recalls
 memory only. The goal run recalls memory and knowledge.

@@ -24,7 +24,10 @@ type mcpFileSpec struct {
 	Args    []string          `yaml:"args,omitempty"`
 	Env     map[string]string `yaml:"env,omitempty"`
 	URL     string            `yaml:"url,omitempty"`
-	Enabled *bool             `yaml:"enabled,omitempty"`
+	// Description is the operator's one line on what the server is for
+	// (36); the daemon's rewrites keep it.
+	Description string `yaml:"description,omitempty"`
+	Enabled     *bool  `yaml:"enabled,omitempty"`
 }
 
 // loadMCPs loads config/mcps/*.yaml manifests keyed by file stem.
@@ -48,7 +51,7 @@ func loadMCPs(snap *Snapshot, dir string, errs *[]LoadError) {
 		}
 		spec := MCPSpec{
 			Command: file.Command, Args: file.Args, Env: file.Env, URL: file.URL,
-			Disabled: file.Enabled != nil && !*file.Enabled,
+			Description: file.Description, Disabled: file.Enabled != nil && !*file.Enabled,
 		}
 		// At-least-one transport: stdio (command) and/or streamable http
 		// (url); declaring neither is the only invalid combination.

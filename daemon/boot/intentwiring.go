@@ -58,7 +58,10 @@ type intentDeps struct {
 	// skillRows is the session's skills for the research kind's <skills>
 	// section (34): the index's rows, read fresh per run.
 	skillRows func(sessionID string) []registry.SkillEntry
-	resIndex  *resourceindex.Indexer
+	// caps is the plate's capability registry: the research plane's MCP
+	// roster for the <mcp> section (36).
+	caps     *domain.CapabilityRegistry
+	resIndex *resourceindex.Indexer
 	// renderResearch composes a goal run's prompt from the research kind;
 	// renderAnalysis the analyst's prompt from the intent_analysis kind (27).
 	renderResearch func(inputs sysprompt.Inputs, dynamicOnly bool) (string, error)
@@ -94,7 +97,10 @@ func intentRecipe(live intentpiece.Live, d intentDeps) (*intent.Wrapper, func(),
 		// bodies through the engine's skill tool — only on the ADK spine;
 		// the legacy loop (and skills.injection: bodies) keeps full bodies.
 		SkillRows: d.skillRows,
-		Wards:     wardIndex(ctx, wardVault, d.kit),
+		MCPServers: func() []sysprompt.MCPServer { // read per run: the roster and the manifests live
+			return mcpServerLines(reg.Snapshot(), d.caps)
+		},
+		Wards: wardIndex(ctx, wardVault, d.kit),
 		RecallFn: func(ctx context.Context, goal string) ([]string, []string) {
 			// Memory: fused recall minus resource-index records.
 			page, err := alayaSys.Recall(ctx, domain.RecallRequest{Query: goal, Limit: 8}, domain.AlayaHostContext{Source: domain.SourceAgent, AgentID: "root"})

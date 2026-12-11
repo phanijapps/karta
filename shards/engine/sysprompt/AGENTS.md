@@ -52,3 +52,7 @@ the eino engine — 31); `rubric`,
 `LoadKinds`, `LoadKind`, `ParseKind` (the config translator's check too),
 `Kind.Render`, `DynamicOnly`, `NewRenderer`, `Validate`, `TaskAnalysis`,
 `Context`, `RecallBody`, `WardStep`.
+
+## MCP servers in the first prompt (36)
+
+`mcp.go`: `MCPServer{Name, Purpose}` and `MCPBody` — the `<mcp>` body of the research kind's `mcp: $mcp` line: a first line saying the tools are reached through `karta`, one line per configured server (`- name — purpose`), a last line naming `karta mcp tools SERVER` and `karta mcp call SERVER TOOL --json {…}`. The verbs are the engine's, unchanged; none, no body.
