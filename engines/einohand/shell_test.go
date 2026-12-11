@@ -306,7 +306,7 @@ func TestScriptCallsAreRecordedNotReplayed(t *testing.T) {
 		t.Fatalf("tool messages in the model's request = %d, want the shell step's alone", toolMsgs)
 	}
 	// and a later compose over the session's history skips them too
-	msgs := compose("", rows, "", nil)
+	msgs := compose("", historyMessages(rows), "", nil)
 	for _, m := range msgs {
 		if m.Role == schema.Tool && strings.Contains(m.Content, "SECRET-BODY") {
 			t.Fatal("compose replayed a script row")

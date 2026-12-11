@@ -46,13 +46,12 @@ func rowToMessage(r store.Message) *schema.Message {
 	return nil
 }
 
-// compose builds the request: system, history, the goal, the live tail.
-func compose(system string, history []store.Message, goal string, live []*schema.Message) []*schema.Message {
+// historyMessages is the session's earlier rows as the model's messages,
+// built once per run: the same pointers serve every step, so a stub the
+// context policy writes (39) sticks for the run.
+func historyMessages(rows []store.Message) []*schema.Message {
 	var out []*schema.Message
-	if strings.TrimSpace(system) != "" {
-		out = append(out, schema.SystemMessage(system))
-	}
-	for _, r := range history {
+	for _, r := range rows {
 		if r.Role == "tool" && strings.HasPrefix(r.ToolCallID, "script:") {
 			continue // a call a script made: the person's record, never the model's message (20)
 		}
@@ -60,6 +59,16 @@ func compose(system string, history []store.Message, goal string, live []*schema
 			out = append(out, m)
 		}
 	}
+	return out
+}
+
+// compose builds the request: system, history, the goal, the live tail.
+func compose(system string, history []*schema.Message, goal string, live []*schema.Message) []*schema.Message {
+	var out []*schema.Message
+	if strings.TrimSpace(system) != "" {
+		out = append(out, schema.SystemMessage(system))
+	}
+	out = append(out, history...)
 	if goal != "" {
 		out = append(out, schema.UserMessage(goal))
 	}

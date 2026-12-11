@@ -3,8 +3,8 @@ The in-run context compaction policy behind `domain.Compactor` — the
 backend constitution's Compaction Rule made real. Framework-free: it
 operates on `domain.Message` and `domain.TokenBudget` only; engine
 adapters bridge it (the eino engine had one; since 37 the engine asks the
-context-policy seam — `policy.go` below — whose default is `CheckRequest`,
-the input guard).
+context-policy seam — `policy.go` below — whose default since 39 is `One`:
+the input guard's refusal plus the clearing of junk, `clearing.go` below).
 - `Service` implements `ShouldCompact` (over budget − reserve) and
   `Compact`: the leading instruction messages stay verbatim, a previous
   pass's summary is folded into the next one (`IsInstruction`), the
@@ -37,7 +37,7 @@ the input guard).
 
 ## The context-policy seam (37)
 
-`policy.go`: `ContextPolicy` — `Check(Request) error` today, `Compact(history)` with the first policy that has one — is what the hand loop asks before every send. `InputGuard` is the guard that was (`CheckRequest`, unchanged) and the default; `Request{Model, Limit, Bytes}` is the request as the guard measures it (limit 0 = unknown: the policy decides). `Policies` maps a model's qualified name to a policy and gives every other model the default (a nil `Policies` is the input guard); `KnownPolicies()` is the set `compaction.freehand_models` may name, a fresh map each call; `PoliciesFromConfig` reads the key in sorted order and says once, naming the key, a name that is no policy yet. The engine's `checkRequest` is the one caller; the composition root wires the mapping.
+`policy.go`: `ContextPolicy` — `Check(Request) error` today, `Compact(history)` with the first policy that has one — is what the hand loop asks before every send. `InputGuard` is the guard that was (`CheckRequest`, unchanged; `One` adds the clearing and is the default); `Request{Model, Limit, Bytes}` is the request as the guard measures it (limit 0 = unknown: the policy decides). `Policies` maps a model's qualified name to a policy and gives every other model the default (a nil `Policies` is `One`); `KnownPolicies()` is the set `compaction.freehand_models` may name, a fresh map each call; `PoliciesFromConfig` reads the key in sorted order and says once, naming the key, a name that is no policy yet. The engine's `checkRequest` is the one caller; the composition root wires the mapping.
 
 ## The first policy (39)
 

@@ -62,9 +62,17 @@ func (e *Engine) clearContext(ctx context.Context, in driveInput, rc runScope, l
 	return msgs
 }
 
-// described measures one message as the input guard does, and marks a
-// stub as cleared.
+// described measures one message as the input guard does, the size it
+// would have once cleared, and marks a stub as cleared.
 func described(m *schema.Message) compaction.Message {
 	b, _ := json.Marshal(m)
-	return compaction.Message{Role: string(m.Role), Bytes: len(b), Cleared: strings.HasPrefix(m.Content, clearedPrefix)}
+	d := compaction.Message{Role: string(m.Role), Bytes: len(b), Cleared: strings.HasPrefix(m.Content, clearedPrefix)}
+	if m.Role == schema.Tool && !d.Cleared {
+		cp := *m
+		cp.Content = compaction.Stub(len(m.Content))
+		if sb, err := json.Marshal(&cp); err == nil {
+			d.StubBytes = len(sb)
+		}
+	}
+	return d
 }

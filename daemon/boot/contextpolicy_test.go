@@ -15,7 +15,7 @@ func (b bootPolicy) Check(compaction.Request) error { return nil }
 
 // TestContextPoliciesAtBoot (37): the composition root maps the models
 // `compaction.freehand_models` names to the policies that exist; a name
-// that is no policy yet is said once and the input guard applies.
+// that is no policy yet is said once and the default policy applies.
 func TestContextPoliciesAtBoot(t *testing.T) {
 	known := compaction.KnownPolicies()
 	known["loose"] = bootPolicy{"loose"}

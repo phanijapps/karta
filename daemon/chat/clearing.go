@@ -12,6 +12,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -29,16 +30,27 @@ type ContextPolicy func(provider, model string, limit int, msgs []providers.Chat
 // mapped to a policy that clears (`compaction.Cleaner`) clears; one
 // mapped to the bare guard does not.
 func ClearingPolicy(forModel func(provider, model string) compaction.ContextPolicy) ContextPolicy {
+	if forModel == nil {
+		forModel = (*compaction.Policies)(nil).For // the standard policy
+	}
 	return func(providerName, model string, limit int, msgs []providers.ChatMessage, toolDefs []providers.ChatToolDef) ([]int, int, int) {
 		pol := forModel(providerName, model)
 		c, ok := pol.(compaction.Cleaner)
 		if !ok {
-			return nil, 0, 0
+			return nil, 0, 0 // a model mapped to the bare guard clears nothing
 		}
 		desc := make([]compaction.Message, 0, len(msgs)+1)
 		for i := range msgs {
 			b, _ := json.Marshal(msgs[i])
-			desc = append(desc, compaction.Message{Role: msgs[i].Role, Bytes: len(b), Cleared: strings.HasPrefix(msgs[i].Content, compaction.ClearedPrefix)})
+			d := compaction.Message{Role: msgs[i].Role, Bytes: len(b), Cleared: strings.HasPrefix(msgs[i].Content, compaction.ClearedPrefix)}
+			if msgs[i].Role == "tool" && !d.Cleared {
+				cp := msgs[i]
+				cp.Content = compaction.Stub(len(cp.Content))
+				if sb, err := json.Marshal(cp); err == nil {
+					d.StubBytes = len(sb)
+				}
+			}
+			desc = append(desc, d)
 		}
 		if n := toolDefBytes(toolDefs); n > 0 {
 			desc = append(desc, compaction.Message{Role: compaction.RoleDef, Bytes: n})
@@ -80,6 +92,7 @@ func (s *Service) clearContext(ctx context.Context, sessionID, execID, provider,
 	if len(cleared) == 0 {
 		return msgs
 	}
+	msgs = slices.Clone(msgs) // an earlier round's request keeps its own rows
 	for _, i := range cleared {
 		msgs[i].Content = compaction.Stub(len(msgs[i].Content))
 	}

@@ -72,6 +72,12 @@ func TestClearingPlan(t *testing.T) {
 	if p := (Clearing{Keep: 2}).Plan(10000, stubs); !reflect.DeepEqual(p.Clear, []int{4, 5}) || p.After < 0 || p.After >= p.Before {
 		t.Fatalf("stubs and short rows: %+v", p)
 	}
+	// a row's size once cleared is measured like its size: a short result whose
+	// stub (with its framing) would be bigger is left; a long one counts the stub's size, not the bare text's
+	framed := []Message{{Role: "user", Bytes: kb * 20}, {Role: "assistant", Bytes: 300}, {Role: "tool", Bytes: kb * 5, StubBytes: 240}, {Role: "tool", Bytes: 180, StubBytes: 233}, {Role: "tool", Bytes: kb * 5}, {Role: "tool", Bytes: kb * 5}, {Role: "tool", Bytes: kb * 5}, {Role: "tool", Bytes: kb * 5}, {Role: "assistant", Bytes: 300}}
+	if p := (Clearing{Keep: 4}).Plan(10000, framed); !reflect.DeepEqual(p.Clear, []int{2}) || p.After != EstimateTokens(20*kb+600+5*kb*5+180-5*kb+240) {
+		t.Fatalf("framed stubs: %+v want after %d", p, EstimateTokens(20*kb+600+5*kb*5+180-5*kb+240))
+	}
 	// a limit no request could ever fit clears nothing (the guard's own case)
 	if p := c.Plan(1, stubs); len(p.Clear) != 0 {
 		t.Fatalf("a fail-closed limit cleared: %v", p.Clear)

@@ -27,21 +27,10 @@ func TestChatClearsOldToolResults(t *testing.T) {
 	svc.SetContextPolicy(ClearingPolicy(func(_, _ string) compaction.ContextPolicy { return compaction.One{} }))
 	svc.SetInputBudget(func(_, _ string) int { return 10000 })
 	sid := DefaultSessionID
-	if _, err := st.EnsureSession(sid, "chat"); err != nil {
+	if err := seedToolHistory(t, st, sid); err != nil {
 		t.Fatal(err)
 	}
-	big := strings.Repeat("x", 3000) // ≈ 1000 tokens a result
-	for i := 1; i <= 6; i++ {
-		call := fmt.Sprintf(`[{"id":"c%d","type":"function","function":{"name":"bash","arguments":"{}"}}]`, i)
-		for _, m := range []store.Message{
-			{ID: fmt.Sprintf("a%d", i), SessionID: sid, ExecutionID: "exec-root-" + sid, Role: "assistant", Content: "", ToolCalls: call},
-			{ID: fmt.Sprintf("t%d", i), SessionID: sid, ExecutionID: "exec-root-" + sid, Role: "tool", ToolCallID: fmt.Sprintf("c%d", i), ToolName: "bash", Content: big},
-		} {
-			if _, err := st.Append(m); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
+	big := strings.Repeat("x", 3000)
 	if out := svc.SendIn(context.Background(), sid, "hi", "p", "m"); out.Err != nil {
 		t.Fatalf("send: %v", out.Err)
 	}
@@ -59,7 +48,8 @@ func TestChatClearsOldToolResults(t *testing.T) {
 			t.Fatalf("a tool message is neither stub nor intact: %.60q", m.Content)
 		}
 	}
-	if cleared == 0 || kept < 2 || cleared+kept != 6 {
+	// six results: the newest four stay, the two oldest are stubs
+	if cleared != 2 || kept != 4 {
 		t.Fatalf("the request: cleared=%d kept=%d", cleared, kept)
 	}
 	// oldest cleared, newest intact
@@ -153,7 +143,7 @@ func TestChatClearsBetweenRounds(t *testing.T) {
 		}
 	}
 	if unread == nil || unread.Content != bigBashOutput {
-		t.Fatalf("the unread result was cleared or lost: %.60q", unread)
+		t.Fatalf("the unread result was cleared or lost: %+v", unread)
 	}
 }
 
@@ -162,14 +152,34 @@ type bigBash struct{}
 
 var bigBashOutput = strings.Repeat("z", 15000)
 
-func (bigBash) Name() string { return "bash" }
-
 func (bigBash) Def() domain.Def {
 	return domain.Def{Name: "bash", Description: "run a command", ParamsJSON: `{"type":"object","properties":{"command":{"type":"string"}}}`}
 }
 
 func (bigBash) Exec(context.Context, string) domain.Result {
 	return domain.Result{Output: bigBashOutput}
+}
+
+// seedToolHistory stores six read tool exchanges (a 3000-byte result each)
+// in the chat session, as an earlier send leaves them.
+func seedToolHistory(t *testing.T, st *store.Store, sid string) error {
+	t.Helper()
+	if _, err := st.EnsureSession(sid, "chat"); err != nil {
+		return err
+	}
+	big := strings.Repeat("x", 3000) // ≈ 1000 tokens a result
+	for i := 1; i <= 6; i++ {
+		call := fmt.Sprintf(`[{"id":"c%d","type":"function","function":{"name":"bash","arguments":"{}"}}]`, i)
+		for _, m := range []store.Message{
+			{ID: fmt.Sprintf("a%d", i), SessionID: sid, ExecutionID: "exec-root-" + sid, Role: "assistant", Content: "", ToolCalls: call},
+			{ID: fmt.Sprintf("t%d", i), SessionID: sid, ExecutionID: "exec-root-" + sid, Role: "tool", ToolCallID: fmt.Sprintf("c%d", i), ToolName: "bash", Content: big},
+		} {
+			if _, err := st.Append(m); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func countCleared(msgs []providers.ChatMessage) int {
@@ -190,4 +200,59 @@ func countTools(msgs []providers.ChatMessage) int {
 		}
 	}
 	return n
+}
+
+// TestAModelOnTheBareGuardClearsNothing (review round 2, P2-6): the one
+// registry decides — a model mapped to the bare input guard
+// (`compaction.freehand_models: model: input-guard`) is sent as composed
+// on the chat plane too, and no event is emitted; a nil registry is the
+// standard policy.
+func TestAModelOnTheBareGuardClearsNothing(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		forModel func(string, string) compaction.ContextPolicy
+		cleared  int
+	}{
+		{"input-guard", func(_, _ string) compaction.ContextPolicy { return compaction.InputGuard{} }, 0},
+		{"nil registry", nil, 2},
+	} {
+		fc := &fakeCompleter{responses: []providers.ChatResponse{plainResp("ok")}}
+		svc, st := newService(t, fc)
+		svc.SetPromptComposer(func(context.Context, string) (string, error) { return "<role>Karta.</role>", nil })
+		svc.SetContextPolicy(ClearingPolicy(tc.forModel))
+		svc.SetInputBudget(func(_, _ string) int { return 10000 })
+		if err := seedToolHistory(t, st, DefaultSessionID); err != nil {
+			t.Fatal(err)
+		}
+		if out := svc.SendIn(context.Background(), DefaultSessionID, "hi", "p", "m"); out.Err != nil {
+			t.Fatalf("%s: send: %v", tc.name, out.Err)
+		}
+		if n := countCleared(fc.lastMessages); n != tc.cleared {
+			t.Fatalf("%s: cleared %d tool rows, want %d", tc.name, n, tc.cleared)
+		}
+	}
+}
+
+// TestClearContextLeavesTheCallersRowsAlone (review round 2, P2-4): a
+// cleared request is a new slice — an earlier round's request (which a
+// completer may still hold) keeps its rows as it sent them.
+func TestClearContextLeavesTheCallersRowsAlone(t *testing.T) {
+	svc, st := newService(t, &fakeCompleter{})
+	if _, err := st.EnsureSession(DefaultSessionID, "chat"); err != nil {
+		t.Fatal(err)
+	}
+	svc.SetContextPolicy(ClearingPolicy(nil))
+	svc.SetInputBudget(func(_, _ string) int { return 10000 })
+	big := strings.Repeat("x", 3000)
+	owned := make([]providers.ChatMessage, 0, 20) // spare capacity: an append would share this array
+	for i := 1; i <= 6; i++ {
+		owned = append(owned, providers.ChatMessage{Role: "assistant"}, providers.ChatMessage{Role: "tool", ToolCallID: fmt.Sprintf("c%d", i), Content: big})
+	}
+	cleared := svc.clearContext(context.Background(), DefaultSessionID, "exec-root-"+DefaultSessionID, "p", "m", owned, nil)
+	if n := countCleared(cleared); n != 2 {
+		t.Fatalf("cleared %d", n)
+	}
+	if &cleared[0] == &owned[0] || countCleared(owned) != 0 {
+		t.Fatal("the caller's rows were stubbed in place")
+	}
 }

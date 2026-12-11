@@ -44,7 +44,7 @@ func KnownPolicies() map[string]ContextPolicy {
 }
 
 // Policies maps a model ("provider/model-id") to its policy; a model with
-// none gets the default. A nil registry is the input guard.
+// none gets the default. A nil registry is `One`.
 type Policies struct {
 	def     ContextPolicy
 	byModel map[string]ContextPolicy

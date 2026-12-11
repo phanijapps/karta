@@ -11,7 +11,6 @@ import (
 
 	"github.com/cloudwego/eino/schema"
 
-	"zbot/shard/engine/store"
 	"zbot/zh/domain"
 )
 
@@ -90,7 +89,7 @@ const finishInstruction = `The step budget is spent and no more steps are grante
 // checkpoint asks the model; it reports the grant asked for (0 = finish),
 // the reason, and whether the reply was a decision at all. The request is
 // a model call — counted, its usage kept — and passes the context policy.
-func (e *Engine) checkpoint(ctx context.Context, in driveInput, rc runScope, history []store.Message, live []*schema.Message, maxSteps int, began time.Time, calls *int, totals *schemaUsage) (grant int, reason string, ok bool) {
+func (e *Engine) checkpoint(ctx context.Context, in driveInput, rc runScope, history []*schema.Message, live []*schema.Message, maxSteps int, began time.Time, calls *int, totals *schemaUsage) (grant int, reason string, ok bool) {
 	msgs := compose(in.req.system, history, in.req.goal, live)
 	limit := e.inputLimit(in.provider.Name, in.req.modelID)
 	msgs = e.clearContext(ctx, in, rc, limit, msgs, nil) // junk cleared before the guard (39)
@@ -148,7 +147,7 @@ func iterationsOf(raw json.RawMessage) (int, bool) {
 // finishNow is the run's last step: a tool-free request with the meter and
 // the finish instruction; its reply is the answer. False when the model
 // erred or the request cannot fit.
-func (e *Engine) finishNow(ctx context.Context, in driveInput, rc runScope, history []store.Message, live []*schema.Message, maxSteps int, began time.Time, calls *int, totals *schemaUsage) bool {
+func (e *Engine) finishNow(ctx context.Context, in driveInput, rc runScope, history []*schema.Message, live []*schema.Message, maxSteps int, began time.Time, calls *int, totals *schemaUsage) bool {
 	msgs := compose(in.req.system, history, in.req.goal, live)
 	limit := e.inputLimit(in.provider.Name, in.req.modelID)
 	msgs = e.clearContext(ctx, in, rc, limit, msgs, nil) // junk cleared before the guard (39)

@@ -30,12 +30,22 @@ const (
 )
 
 // Message is a message as the policy sees it: its role, its size in bytes
-// (measured as the input guard measures a request), and whether it is
-// already a stub — a cleared row is never cleared again.
+// (measured as the input guard measures a request), its size once cleared
+// (StubBytes, measured the same way; zero = the bare stub's length), and
+// whether it is already a stub — a cleared row is never cleared again.
 type Message struct {
-	Role    string
-	Bytes   int
-	Cleared bool
+	Role      string
+	Bytes     int
+	StubBytes int
+	Cleared   bool
+}
+
+// stubLen is the row's size once cleared.
+func (m Message) stubLen() int {
+	if m.StubBytes > 0 {
+		return m.StubBytes
+	}
+	return len(Stub(m.Bytes))
 }
 
 // ClearingPlan is what one planning pass decided.
@@ -89,7 +99,7 @@ func EstimateTokens(bytes int) int {
 }
 
 // Stub is what a cleared tool result becomes; it names the size that was
-// there. A result shorter than its stub is never cleared.
+// there. A row that would not shrink by it is never cleared.
 func Stub(bytes int) string {
 	return fmt.Sprintf("%sa tool result of %d bytes — the context was filling; the assistant's messages around it say what it found, and the command can be run again]", ClearedPrefix, bytes)
 }
@@ -125,13 +135,14 @@ func (c Clearing) Plan(limit int, msgs []Message) ClearingPlan {
 	target := float64(limit) * c.target()
 	afterBytes := total
 	for k, i := range tools {
-		if k >= keepFrom || i > lastAssistant || msgs[i].Cleared || msgs[i].Bytes <= len(Stub(msgs[i].Bytes)) {
-			continue
+		stub := msgs[i].stubLen()
+		if k >= keepFrom || i > lastAssistant || msgs[i].Cleared || msgs[i].Bytes <= stub {
+			continue // kept, unread, a stub already, or a row that would not shrink
 		}
 		if float64(EstimateTokens(afterBytes)) <= target {
 			break
 		}
-		afterBytes = afterBytes - msgs[i].Bytes + len(Stub(msgs[i].Bytes))
+		afterBytes = afterBytes - msgs[i].Bytes + stub
 		plan.Clear = append(plan.Clear, i)
 	}
 	plan.After = EstimateTokens(afterBytes)

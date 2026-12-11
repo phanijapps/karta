@@ -95,7 +95,7 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 		errText = "goal could not be persisted"
 		return
 	}
-	history := e.history(rc, goalRow.Seq)
+	history := historyMessages(e.history(rc, goalRow.Seq)) // once per run: stubs stick (39)
 	var live []*schema.Message
 	var pending []steerEntry
 	began := time.Now()

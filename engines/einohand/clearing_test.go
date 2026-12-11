@@ -2,6 +2,8 @@ package einohand
 
 import (
 	"context"
+	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -118,5 +120,62 @@ func TestJunkIsClearedAtTheCheckpoint(t *testing.T) {
 	// both carry the stub — the same policy as the loop
 	if n := len(reqs); n < 2 || cleared(reqs[n-1]) != 1 || cleared(reqs[n-2]) != 1 {
 		t.Fatalf("requests=%d last cleared=%d previous cleared=%d", n, cleared(reqs[n-1]), cleared(reqs[n-2]))
+	}
+}
+
+// TestJunkInAResumedHistoryIsClearedOnce (review round 2): the session's
+// earlier rows are the model's messages for the whole run — a stub written
+// into them sticks, so each request clears NEW junk only (one event per
+// request that cleared, none repeated) — and the final answer's own
+// request (the ceiling reached, no checkpoint) is cleared the same way.
+func TestJunkInAResumedHistoryIsClearedOnce(t *testing.T) {
+	big := "head -c 3000 /dev/zero | tr '\\0' x"
+	steps := []scriptStep{toolStep("c1", big), toolStep("c2", big), toolStep("c3", big), toolStep("c4", big), toolStep("c5", big), toolStep("c6", big),
+		scriptStep{text: `{"decision":"finish"}`}, scriptStep{text: "first answer"},
+		toolStep("c7", big), toolStep("c8", big), scriptStep{text: "the answer"}}
+	h := meteredHarness(t, 6, steps...)
+	sid := "s-" + t.Name()
+	// the first run fills the session with six exchanges (no ceiling on its context yet)
+	first, err := h.run(context.Background(), "do it once")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if events := drain(t, first); events[len(events)-1].Text != "run completed" {
+		t.Fatalf("the first run: %q", events[len(events)-1].Text)
+	}
+	rows, _ := h.st.Replay(sid, 0, 100)
+	if n := len(rows); n < 14 {
+		t.Fatalf("the first run left %d rows", n)
+	}
+	old := budgetCeiling
+	budgetCeiling = 2
+	t.Cleanup(func() { budgetCeiling = old })
+	h.engine.deps.InputBudget = func(_, _ string) int { return 6000 } // the second run's first request (≈7k with the history) would fail the guard
+	ch, err := h.engine.RunGoal(context.Background(), domain.GoalRequest{SessionID: sid, Goal: "do it again", Model: "fake/m", MaxSteps: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	events := drain(t, ch)
+	if last := events[len(events)-1]; last.Kind != domain.EventSession || last.Text != "run completed" {
+		t.Fatalf("terminal = %s %q", last.Kind, last.Text)
+	}
+	var cleared []int
+	for _, ev := range events {
+		if ev.Kind != domain.EventCompactionTriggered {
+			continue
+		}
+		var n int
+		if _, err := fmt.Sscanf(ev.Text, "context: cleared %d tool results", &n); err != nil {
+			t.Fatalf("the event's text: %q", ev.Text)
+		}
+		cleared = append(cleared, n)
+	}
+	// step 1: the history's six → the two oldest; step 2: the one new old-enough row; the final answer: one more
+	if !reflect.DeepEqual(cleared, []int{2, 1, 1}) {
+		t.Fatalf("cleared per request: %v", cleared)
+	}
+	rows, _ = h.st.Replay(sid, 0, 200)
+	if last := rows[len(rows)-1]; last.Role != "assistant" || last.Content != "the answer" {
+		t.Fatalf("the second run did not answer at the ceiling: %+v", last)
 	}
 }
