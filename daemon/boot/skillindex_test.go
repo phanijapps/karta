@@ -156,7 +156,7 @@ func TestSkillRowsFollowTheActiveWard(t *testing.T) {
 	writeSkillMD(t, filepath.Join(vault.root, "thesis", ".agents", "skills", "beta", "SKILL.md"), "beta", "the ward's beta")
 	// the kit's view is nil until the engine fills it (the P0 of round 2)
 	kit := &engineKit{}
-	rows := skillRowsFor(home, kit)
+	rows := skillRowsFor(home, kit, nil)
 	if got := rows("in-thesis"); len(got) != 1 {
 		t.Fatalf("before the engine fills the kit a ward session gets the user's rows only: %+v", got)
 	}

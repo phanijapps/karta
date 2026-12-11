@@ -2,7 +2,6 @@ package boot
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log"
 	"os"
@@ -80,7 +79,9 @@ func writeSkillIndex(ctx context.Context, home string, provider domain.WardProvi
 
 // skillRowsFor is the wrapper's SkillRows: the session's rows, read fresh —
 // the user's skills and the active ward's, the user's winning a collision.
-func skillRowsFor(home string, kit *engineKit) func(string) []registry.SkillEntry {
+// semantic (35b) is started by a run's rows when one of them lacks its
+// meaning; nil or disabled is no writer.
+func skillRowsFor(home string, kit *engineKit, semantic *registry.SemanticWriter) func(string) []registry.SkillEntry {
 	userRoot := filepath.Join(home, "skills")
 	// the index's semantic fields ride along on every path (35): search
 	// ranks by them, in a ward or out of one
@@ -107,20 +108,12 @@ func skillRowsFor(home string, kit *engineKit) func(string) []registry.SkillEntr
 			}
 			rows, _ = registry.WithUserPrecedence(user, ward)
 		}
-		return overlay(rows)
+		rows = overlay(rows)
+		semantic.Ensure(rows) // background: nothing waits for it
+		return rows
 	}
 }
 
 // readSkillIndex reads the index file; a missing or broken file is no
 // previous index.
-func readSkillIndex(path string) ([]registry.SkillEntry, error) {
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	var entries []registry.SkillEntry
-	if err := json.Unmarshal(raw, &entries); err != nil {
-		return nil, fmt.Errorf("skill index: %w", err)
-	}
-	return entries, nil
-}
+func readSkillIndex(path string) ([]registry.SkillEntry, error) { return registry.ReadSkillIndex(path) }

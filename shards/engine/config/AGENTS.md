@@ -89,6 +89,8 @@ in the dependency graph (nothing here imports registry/eventbus/engine).
 
 - The context budget knobs live in `context_budget.go` (engine-adk-spine
   slice 1): `skills.injection` (`progressive` default | `bodies`),
+  `skills.semantic_model` (35b: optional provider/model that writes the
+  skill index's semantic fields; empty = the cheapest configured model),
   `compaction.tool_result_cap` (legacy setting, still parsed; the daemon does not apply it under exact-evidence policy), and
   `compaction.summarizer` (optional provider/model; empty = the run's own
   model). Absent keys default; unknown values fail loudly. The builder

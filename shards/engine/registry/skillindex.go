@@ -146,6 +146,19 @@ func Rows(entries []SkillEntry) string {
 	return b.String()
 }
 
+// ReadSkillIndex reads the index; a missing file is os.ErrNotExist.
+func ReadSkillIndex(path string) ([]SkillEntry, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var entries []SkillEntry
+	if err := json.Unmarshal(raw, &entries); err != nil {
+		return nil, fmt.Errorf("skill index: %w", err)
+	}
+	return entries, nil
+}
+
 // WriteSkillIndex writes the index crash-atomically, 0600 (the owner's).
 func WriteSkillIndex(path string, entries []SkillEntry) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {

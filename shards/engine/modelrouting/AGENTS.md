@@ -9,6 +9,12 @@ untested behind `main`'s package boundary. It is POLICY, not wiring: every
 function is pure over `(providers.Catalog, providers.Store)` and returns a
 func the engine or the intent router calls back.
 
+- `cheapest.go` — `CheapestConfigured`: the model a small background job
+  uses (the skill index's semantic fields, 35b): an operator's override, else
+  a local-tier model (free, the smallest window), else the lowest input
+  price the model-metadata snapshot publishes (`catalogPrice`, through the
+  provider's binding). Only the current configuration's catalog entries
+  qualify; an embedding model never wins.
 - `catalog_policy.go` — `IntentModelCatalog` (ranked, fingerprint-verified
   entries for the intent analyst), `ModelProposalValidator` and
   `PinnedModelPolicy` (fail-closed admission: "a pin cannot raise a local

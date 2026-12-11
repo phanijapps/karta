@@ -1,0 +1,44 @@
+package boot
+
+// The skill index's semantic fields, wired (35b). The writer is the
+// registry's (one completion per skill version, background only); boot
+// names the model — the cheapest configured one, or the operator's
+// `skills.semantic_model` — and places the call through the provider's
+// own endpoint with the credential resolved per call. The catalog is
+// read per pick: mountEngine fills it after the writer is built.
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"zbot/shard/engine/modelrouting"
+	"zbot/shard/engine/providers"
+	"zbot/shard/engine/registry"
+)
+
+func newSemanticWriter(ctx context.Context, home string, kit *engineKit, store *providers.Store, override string) *registry.SemanticWriter {
+	completer := providers.NewChatClient()
+	return &registry.SemanticWriter{
+		Index: SkillIndexPath(home),
+		Ctx:   ctx,
+		Pick: func() (string, string) {
+			return modelrouting.CheapestConfigured(kit.catalog, store, override)
+		},
+		Ask: func(ctx context.Context, model, prompt string) (string, int, error) {
+			name, id, ok := strings.Cut(model, "/")
+			if !ok || name == "" || id == "" {
+				return "", 0, fmt.Errorf("skills: not a qualified model: %q", model)
+			}
+			provider, token, err := store.ResolvedLookup(ctx, name)
+			if err != nil {
+				return "", 0, err
+			}
+			res, err := completer.ChatCompletion(ctx, provider, id, token, []providers.ChatMessage{{Role: "user", Content: prompt}}, nil)
+			if err != nil {
+				return "", 0, err
+			}
+			return res.Message.Content, int(res.Usage.PromptTokens + res.Usage.CompletionTokens), nil
+		},
+	}
+}

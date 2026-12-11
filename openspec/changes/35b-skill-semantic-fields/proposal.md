@@ -1,13 +1,13 @@
 # 35b — the skill index's semantic fields
 
 ## Why
-35's search ranks by meaning over two fields the index does not fill yet: `semantic_meaning` and `usecases`. The owner's rule: the cheapest configured model writes them, once per skill version (cached by content hash); offline they stay empty and search falls back to name + description.
+35's search ranks a skill by what it is FOR — `semantic_meaning` and `usecases` — and nothing fills them: the index carries empty fields, so search falls back to name + description. The owner's rule: the cheapest configured model writes them, once per skill version.
 
 ## What
-- A background pass after boot (and on the registry's change signal, never mid-request): for every indexed skill whose `semantic_meaning` is empty — new, or edited since (the hash changed; 35's carry dropped the old fields) — the cheapest configured model reads the SKILL.md and answers one JSON object: `{"semantic_meaning": "…", "usecases": ["…"]}`; the entry is updated and the index rewritten.
-- "Cheapest configured": by published cost over the configured providers' models (the models.dev snapshot's input price; a local provider is free), else `skills.semantic_model: provider/model` when set, else no writer.
-- Bounded: one skill at a time, a per-skill timeout, a capped prompt (the frontmatter and the first lines of the body); a refusal or a malformed answer leaves the fields empty and is logged once.
+- `registry.SemanticWriter`: at boot, in the background, and again whenever a run's rows name a skill it has not seen — for every indexed skill whose meaning is empty (new, or edited since: 35's carry dropped the old fields) the model reads the SKILL.md (its first 4 KiB) and answers one JSON object; the entry is updated and the index rewritten after each answer. One skill at a time, 60 s per answer, never on a request's path.
+- The model: `skills.semantic_model: provider/model` when it names a configured model; else the cheapest configured one — a local-tier model is free (the smallest window among them), else the lowest input price the model-metadata snapshot publishes. Nothing qualifies: one line at boot naming the key, and no writer.
+- A refusal, a timeout or an unusable answer leaves the fields empty and is named once; that skill version is not asked again until the next daemon start.
 - Later: a vector lane in `Search` when an embedding producer is on.
 
 ## Depends on
-35-skill-search (the carry, the fields).
+35-skill-search (the carry, the fields, the run-time reader).

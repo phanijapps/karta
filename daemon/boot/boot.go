@@ -285,7 +285,11 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	} else if len(shadowed) > 0 {
 		log.Printf("%s: skills: a user skill shadows %s (the user's is offered)", prod.Name, strings.Join(shadowed, ", "))
 	}
-	skillRows := skillRowsFor(home, kit) // lazy: the engine assigns activeWardView in mountEngine, below
+	// The semantic fields (35b): the cheapest configured model writes them in
+	// the background; a run's rows start it again when a new skill appears.
+	semantic := newSemanticWriter(ctx, home, kit, provStore, cfg.Skills.SemanticModel)
+	go semantic.Run(nil)
+	skillRows := skillRowsFor(home, kit, semantic) // lazy: the engine assigns activeWardView in mountEngine, below
 	if err := mounted.mountEngine(ctx, engineMountInputs{reg: reg, provStore: provStore, db: db, bus: bus, caps: mounted.caps, skillRows: skillRows, wardProvider: wardProvider, paths: paths}, kit); err != nil {
 		return err
 	}

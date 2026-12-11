@@ -14,8 +14,13 @@ import (
 // progressive = names + descriptions in a `skill` tool, bodies loaded on
 // demand (ADK spine only); bodies = full SKILL.md bodies in the prompt (the
 // pre-migration behavior, and always on the legacy loop).
+//
+// semantic_model (35b) overrides the model that writes the skill index's
+// semantic fields: "provider/model", or absent — the cheapest configured
+// model (a local one is free, else the lowest published input price).
 type SkillsConfig struct {
-	Injection string `yaml:"injection"`
+	Injection     string `yaml:"injection"`
+	SemanticModel string `yaml:"semantic_model"`
 }
 
 // Skill injection modes.
@@ -32,9 +37,10 @@ const (
 const DefaultToolResultCap = 12 * 1024
 
 // applyContextBudgetDefaults fills absent keys and rejects unknown or
-// malformed values (strict decode): skills.injection, compaction.summarizer
-// (a qualified provider/model-id), compaction.tool_result_cap. The
-// summarizer has no default — empty IS the run's own model.
+// malformed values (strict decode): skills.injection, skills.semantic_model
+// and compaction.summarizer (each a qualified provider/model-id),
+// compaction.tool_result_cap. The summarizer has no default — empty IS the
+// run's own model; the semantic model empty IS the cheapest configured one.
 func applyContextBudgetDefaults(cfg *Config, file string) error {
 	switch cfg.Skills.Injection {
 	case "":
@@ -46,6 +52,11 @@ func applyContextBudgetDefaults(cfg *Config, file string) error {
 	if ref := cfg.Compaction.Summarizer; ref != "" {
 		if p, m, ok := strings.Cut(ref, "/"); !ok || p == "" || m == "" || strings.Contains(m, "/") {
 			return fmt.Errorf("config: %s: compaction.summarizer must be a qualified provider/model-id (got %q)", file, ref)
+		}
+	}
+	if ref := cfg.Skills.SemanticModel; ref != "" {
+		if p, m, ok := strings.Cut(ref, "/"); !ok || p == "" || m == "" || strings.Contains(m, "/") {
+			return fmt.Errorf("config: %s: skills.semantic_model must be a qualified provider/model-id (got %q)", file, ref)
 		}
 	}
 	switch {

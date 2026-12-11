@@ -207,4 +207,7 @@ the window launches it. There is no engine setting — `engine:` and
 `engine_loop:` in config.yaml are retired and ignored (boot says so once).
 A goal session runs with one tool, memory and knowledge verbs, the ward
 shell and typed refusals; skills as index rows, the meter and the
-model-decided budget arrive with changes 31–35 on the alpha-hand line.
+model-decided budget arrive with changes 31–35 on the alpha-hand line,
+and 35b has the cheapest configured model describe each skill for the
+search (`karta skill search`), in the background — `skills.semantic_model`
+names another model when wanted.

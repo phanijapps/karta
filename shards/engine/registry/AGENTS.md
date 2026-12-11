@@ -94,3 +94,7 @@ imports config.
 ## Skill search (35)
 
 `skillsearch.go`: `Search(entries, query)` — a term's presence per field, weighted (name ×3, description ×2, `semantic_meaning` and `usecases` ×1; 35b's writer fills them), times a smoothed IDF; stdlib only, person-only and shadowed skills never offered; `ListRows` (a list: the introduction + every row, uncapped), `PlainRows` (the rows alone), `CarrySemantic` (the semantic fields survive a rescan while source, location and content hash match). `Rows` (the prompt) caps at `RowsMax` (16), the ward's first, with a footer naming `karta skill search`.
+
+## The semantic fields' writer (35b)
+
+`skillsemantic.go`: `SemanticWriter` fills the index's empty `semantic_meaning`/`usecases` — one completion per skill version, in the background. Its seams are `Pick` (the model, asked per drain) and `Ask` (one completion); boot names the model and places the call. `Ensure(rows)` is what a run's rows call: a non-blocking check that starts a drain; one drain at a time (callers coalesce, rows queue), stopped by the daemon's context. `mergeSeenSkills` adds a skill installed since boot and replaces an edited version; `SemanticPrompt` sends the first 4 KiB of SKILL.md; `ParseSemantic` reads one JSON object (bare or fenced) and cuts, never refuses, overlong text. A skill version is asked about once per daemon start (`attempted`, keyed by content hash); the index file is the cache across starts (35's carry).
