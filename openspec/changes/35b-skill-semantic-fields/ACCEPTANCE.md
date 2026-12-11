@@ -96,3 +96,7 @@ No P0, no P1; 4 P2 — all fixed:
 | P2-2 in the steady no-model state every run's rows were queued and never drained | a no-model drain drops the queue (every run offers its rows again) | `TestSemanticWriterWithoutAModel` — plant: the queue kept → `3 row sets kept by no-model drains` |
 | P2-3 a test comment said "nothing starts" where a drain starts and ends | reworded | — |
 | P2-4 records: `tasks.md`'s test count; `registry/AGENTS.md` behind D6 and silent on the context; a "providers that are not Ollama" scenario; D5 on the override needing the listing | all four | — |
+
+## Review round 3 (`zbot-reviewer`, read-only over 563d67c — closing)
+
+No P0, no P1, 1 P2 — fixed: the new tail of `TestSemanticWriterWithoutAModel` synchronized on a 50 ms sleep (a false fail only, under a starved scheduler); it polls under the writer's lock to a 5 s bound now, with the same failure line. The registry's document says a no-model drain drops the queue.

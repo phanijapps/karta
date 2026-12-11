@@ -378,14 +378,20 @@ func TestSemanticWriterWithoutAModel(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		f.w.Ensure([]SkillEntry{entry("gamma", "g")})
 	}
-	// the drains coalesce (one to three of them); each ends at the no-model exit
+	// the drains coalesce (one to three of them); each ends at the no-model
+	// exit, which drops the queue — bounded poll: no sleep to assume
 	waitForSemantic(t, func() bool { return f.w.Stats().Runs > before })
-	time.Sleep(50 * time.Millisecond)
-	f.w.mu.Lock()
-	queued := len(f.w.queued)
-	f.w.mu.Unlock()
-	if queued != 0 {
-		t.Fatalf("%d row sets kept by no-model drains", queued)
+	kept := -1
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+		f.w.mu.Lock()
+		kept = len(f.w.queued)
+		f.w.mu.Unlock()
+		if kept == 0 {
+			break
+		}
+	}
+	if kept != 0 {
+		t.Fatalf("%d row sets kept by no-model drains", kept)
 	}
 	if len(f.asks) != 0 || len(f.notes) != 1 {
 		t.Fatalf("asks = %q notes = %q", f.asks, f.notes)
