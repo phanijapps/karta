@@ -13,7 +13,7 @@ pass() (
 ## AC1 — the search ranks by meaning
 
 ```bash
-pass shards/engine ./registry TestSkillSearchRanking TestRowsTrim TestListRowsIsNeverCapped && echo "AC1 MET"
+pass shards/engine ./registry TestSkillSearchRanking TestRowsTrim TestListRowsIsNeverCapped && pass agent-jk ./wardtools TestWardUsePacketIsNeverCapped && echo "AC1 MET"
 ```
 
 ## AC2 — the semantic fields survive a rescan
@@ -47,7 +47,7 @@ grep -q 'VERIFY_EXIT=0' /tmp/ac35-verify.log && echo "AC4 MET"
 
 | Guard | Plant | What failed |
 |---|---|---|
-| 35.2 the name weighs most | every field weight 1 | `a name match must outrank a description match: [y …]` |
+| 35.2 the name weighs most | every field weight 1 | `a name match must outrank a description match and a repeated usecase: [y …]` |
 | 35.2 a person-only skill never matches | the disabled check removed | `pdf = [pdf …, hidden …]` |
 | 35.2 the prompt caps its rows | the cap disabled | `rows over the cap` |
 | 35.4 an edited skill starts empty | the hash ignored in the carry | `an edited skill kept stale fields` (registry) / `an unchanged skill lost its semantic fields` (boot) |
@@ -70,3 +70,17 @@ No P0; 2 P1, 7 P2 — all fixed:
 | P2-4 shadowed entries never carried their semantic fields | carried too | by reading |
 | P2-5 stale change numbers and comments (the writer is 35b's, not 35/36) | seven places | — |
 | P2-6 records: the plant row's text; the top-8 cap and the miss's `karta skill list` untested | both asserted; the row corrected | `TestKartaSkillSearch` |
+
+## Review round 2 (`zbot-reviewer`, read-only over c21c7e3)
+
+No P0; 1 P1, 6 P2 — all fixed:
+
+| Finding | Fix | Test |
+|---|---|---|
+| P1-1 the overlay was ward-only: both early returns (`return user`) skipped it, so every unhosted goal run's rows carried no semantic fields | one exit: `rows` built on either path, `return overlay(rows)` | `TestSkillRowsFollowTheActiveWard`: `rows("plain")` carries alpha's fields; an edited skill's start empty — plant: no overlay → `a run's rows do not carry the index's semantic fields` |
+| P2-1 design D2 contradicted itself (`PlainRows` "the ward packet") | `PlainRows` is what `ListRows` builds on | — |
+| P2-2 package documents: wardtools said `Rows` (capped); boot named one verb and no run-time reader; registry's `Rows` uncapped | all three | — |
+| P2-3 "BM25" in the tool comment and a stale test header | presence per field × smoothed IDF, everywhere | — |
+| P2-4 records: a plant row's text; no AC ran `TestWardUsePacketIsNeverCapped`; `tasks.md` trailing labels; test gaps — the shadowed carry, an engine hit reachable by the name alone | AC1 runs the wardtools test; the shadowed case in `TestSkillIndexWrittenAtBoot` (plant: the shadowed not carried → `a shadowed skill lost its semantic fields`); the engine's hit reachable only through the meaning (`yfinance-workflows`, "market data pulls") | by the two tests |
+| P2-5 the delta pinned neither "a list is never capped" nor the run-time reader | the requirement gains both; scenario "A list is never capped"; "Found by meaning" in a session with no ward | — |
+| P2-6 the top-eight truncation was silent; a sysprompt comment "the skills section lists them" | `… and N more matched: `karta skill list` lists them all.`; the comment names the search | `TestKartaSkillSearch` (eight rows — plant: uncapped → `the search lists at most eight`) |

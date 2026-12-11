@@ -82,28 +82,32 @@ func writeSkillIndex(ctx context.Context, home string, provider domain.WardProvi
 // the user's skills and the active ward's, the user's winning a collision.
 func skillRowsFor(home string, kit *engineKit) func(string) []registry.SkillEntry {
 	userRoot := filepath.Join(home, "skills")
+	// the index's semantic fields ride along on every path (35): search
+	// ranks by them, in a ward or out of one
+	overlay := func(rows []registry.SkillEntry) []registry.SkillEntry {
+		if prev, err := readSkillIndex(SkillIndexPath(home)); err == nil {
+			return registry.CarrySemantic(prev, rows)
+		}
+		return rows
+	}
 	return func(sessionID string) []registry.SkillEntry { // the kit's fields are read per run: the engine fills them after this is built
 		user, errs := registry.ScanSkillDir(userRoot, "user")
 		for _, e := range errs {
 			log.Printf("zbotd: skills: %v", e)
 		}
-		if kit == nil || kit.activeWardView == nil {
-			return user
+		rows := user
+		var view *domain.WardView
+		if kit != nil && kit.activeWardView != nil {
+			view = kit.activeWardView(sessionID)
 		}
-		view := kit.activeWardView(sessionID)
-		if view == nil || view.Name == "" || view.Dir == "" {
-			return user
+		if view != nil && view.Name != "" && view.Dir != "" {
+			ward, werrs := registry.ScanSkillDir(filepath.Join(view.Dir, ".agents", "skills"), "ward:"+view.Name)
+			for _, e := range werrs {
+				log.Printf("zbotd: skills: %v", e)
+			}
+			rows, _ = registry.WithUserPrecedence(user, ward)
 		}
-		ward, werrs := registry.ScanSkillDir(filepath.Join(view.Dir, ".agents", "skills"), "ward:"+view.Name)
-		for _, e := range werrs {
-			log.Printf("zbotd: skills: %v", e)
-		}
-		merged, _ := registry.WithUserPrecedence(user, ward)
-		// the index's semantic fields ride along (35): search ranks by them
-		if prev, err := readSkillIndex(SkillIndexPath(home)); err == nil {
-			merged = registry.CarrySemantic(prev, merged)
-		}
-		return merged
+		return overlay(rows)
 	}
 }
 

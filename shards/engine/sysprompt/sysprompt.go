@@ -36,7 +36,7 @@ func taskAnalysis(a domain.IntentAnalysis) string {
 	}
 	fmt.Fprintf(&b, "- Complexity: %s (step budget honored by the runtime)\n", string(a.Complexity))
 	if len(a.RecommendedSkills) > 0 {
-		fmt.Fprintf(&b, "- Skills recommended: %s (the skills section lists them; read a file when a task matches)\n", strings.Join(a.RecommendedSkills, ", "))
+		fmt.Fprintf(&b, "- Skills recommended: %s (the skills section or `karta skill search` finds them; read a file when a task matches)\n", strings.Join(a.RecommendedSkills, ", "))
 	}
 	if len(a.RecommendedAgents) > 0 {
 		fmt.Fprintf(&b, "- Agents available for delegation: %s\n", strings.Join(a.RecommendedAgents, ", "))

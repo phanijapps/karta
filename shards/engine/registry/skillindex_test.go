@@ -193,7 +193,7 @@ func entry(name, desc string, rest ...string) SkillEntry {
 	return e
 }
 
-// TestSkillSearch (35): BM25 over the four fields — the name weighs most,
+// TestSkillSearchRanking (35): a term's presence per field × a smoothed IDF — the name weighs most,
 // the semantic fields least but enough to find a skill its name and
 // description never mention; a person-only or shadowed skill never
 // matches; no match is an empty result.

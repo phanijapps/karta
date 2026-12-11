@@ -118,6 +118,9 @@ func TestSkillIndexWrittenAtBoot(t *testing.T) {
 			prev[i].SemanticMeaning = "stale"
 			prev[i].ContentHash = "old-hash"
 		}
+		if prev[i].Name == "alpha" && strings.HasPrefix(prev[i].Source, "ward:") {
+			prev[i].SemanticMeaning = "the ward's alpha, shadowed"
+		}
 	}
 	if err := registry.WriteSkillIndex(SkillIndexPath(home), prev); err != nil {
 		t.Fatal(err)
@@ -132,6 +135,9 @@ func TestSkillIndexWrittenAtBoot(t *testing.T) {
 		}
 		if e.Name == "beta" && e.SemanticMeaning != "" {
 			t.Fatalf("an edited skill kept stale fields: %+v", e)
+		}
+		if e.Name == "alpha" && strings.HasPrefix(e.Source, "ward:") && e.SemanticMeaning != "the ward's alpha, shadowed" {
+			t.Fatalf("a shadowed skill lost its semantic fields: %+v", e)
 		}
 	}
 	// the log's names
@@ -192,6 +198,19 @@ func TestSkillRowsFollowTheActiveWard(t *testing.T) {
 	for _, e := range rows("in-thesis") {
 		if e.Name == "alpha" && e.Source == "user" && (e.SemanticMeaning != "what alpha is for" || len(e.UseCases) != 1) {
 			t.Fatalf("a run's rows do not carry the index's semantic fields: %+v", e)
+		}
+	}
+	// a plain session's rows carry them too (round 2: every path)
+	for _, e := range rows("plain") {
+		if e.Name == "alpha" && (e.SemanticMeaning != "what alpha is for" || len(e.UseCases) != 1) {
+			t.Fatalf("a plain session's rows do not carry the index's semantic fields: %+v", e)
+		}
+	}
+	// a skill edited since starts empty: the hash is the key
+	writeSkillMD(t, filepath.Join(home, "skills", "alpha", "SKILL.md"), "alpha", "the user's alpha, edited")
+	for _, e := range rows("plain") {
+		if e.Name == "alpha" && (e.SemanticMeaning != "" || len(e.UseCases) != 0) {
+			t.Fatalf("an edited skill kept the old semantic fields: %+v", e)
 		}
 	}
 }

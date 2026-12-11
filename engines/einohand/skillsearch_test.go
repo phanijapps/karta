@@ -32,7 +32,7 @@ func TestKartaSkillSearch(t *testing.T) {
 	h.engine.deps.SkillsForSession = func(string) []registry.SkillEntry {
 		return []registry.SkillEntry{
 			{Name: "alpha", Description: "Nothing about markets.", Location: "/s/alpha/SKILL.md", Source: "user"},
-			{Name: "yfinance-market-analysis", Description: "yfinance workflows.", SemanticMeaning: "market data pulls", Location: "/s/y/SKILL.md", Source: "user"},
+			{Name: "yfinance-workflows", Description: "yfinance workflows.", SemanticMeaning: "market data pulls", Location: "/s/y/SKILL.md", Source: "user"},
 		}
 	}
 	ch, err := h.engine.RunGoal(context.Background(), domain.GoalRequest{SessionID: "s-" + t.Name(), Goal: "find one", Model: "fake/m"})
@@ -46,7 +46,9 @@ func TestKartaSkillSearch(t *testing.T) {
 		}
 	}
 	lines := strings.Split(strings.TrimSpace(out), "\n")
-	if len(lines) != 1 || !strings.HasPrefix(lines[0], "- yfinance-market-analysis: ") {
+	// "market data" is in no name or description here — only the meaning
+	// carries it (round 2): the hit proves the semantic fields reached Search
+	if len(lines) != 1 || !strings.HasPrefix(lines[0], "- yfinance-workflows: ") {
 		t.Fatalf("karta skill search = %q", out)
 	}
 	// no match: said so, and the rows are still listed by `skill list`

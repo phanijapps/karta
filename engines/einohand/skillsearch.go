@@ -9,9 +9,10 @@ import (
 	"zbot/zh/domain"
 )
 
-// `karta skill search QUERY` (35): the session's skills ranked by BM25 over
-// name, description and the two semantic fields the background writer fills
-// — the way to the skills the first prompt's rows did not list.
+// `karta skill search QUERY` (35): the session's skills ranked by a term's
+// presence per field (name, description and the two semantic fields 35b's
+// writer fills) times a smoothed IDF — the way to the skills the first
+// prompt's rows did not list. The top eight; the rest are counted.
 type skillSearchTool struct {
 	rows func() []registry.SkillEntry
 }
@@ -38,11 +39,17 @@ func (t *skillSearchTool) Exec(_ context.Context, argsJSON string) domain.Result
 		entries = t.rows()
 	}
 	hits := registry.Search(entries, args.Query)
+	more := 0
 	if len(hits) > 8 {
+		more = len(hits) - 8
 		hits = hits[:8]
 	}
 	if len(hits) == 0 {
 		return domain.Result{Output: "No skill matches " + fmt.Sprintf("%q", args.Query) + ". `karta skill list` lists them all.\n"}
 	}
-	return domain.Result{Output: registry.PlainRows(hits)}
+	out := registry.PlainRows(hits)
+	if more > 0 {
+		out += fmt.Sprintf("… and %d more matched: `karta skill list` lists them all.\n", more)
+	}
+	return domain.Result{Output: out}
 }
