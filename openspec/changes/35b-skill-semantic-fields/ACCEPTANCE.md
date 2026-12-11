@@ -13,7 +13,7 @@ pass() (
 ## AC1 — the writer
 
 ```bash
-pass shards/engine ./registry TestParseSemantic TestSemanticPromptTrimsTheBodyAtALine TestSemanticWriterFillsOnlyTheEmptyOnes TestSemanticWriterAsksOncePerSkillVersion TestSemanticWriterEnsureIsSingleFlight TestSemanticWriterMergesRowsSeenAfterBoot TestSemanticWriterWithoutAModel TestSemanticWriterStopsOnCancel TestSemanticWriterDefaultsItsContext TestSemanticWriterWriteFailureKeepsNoFields && echo "AC1 MET"
+pass shards/engine ./registry TestParseSemantic TestSemanticPromptTrimsTheBodyAtALine TestSemanticWriterFillsOnlyTheEmptyOnes TestSemanticWriterAsksOncePerSkillVersion TestSemanticWriterEnsureIsSingleFlight TestSemanticWriterMergesRowsSeenAfterBoot TestSemanticWriterWithoutAModel TestSemanticWriterStopsOnCancel TestSemanticWriterRequiresAContext TestSemanticWriterWriteFailureKeepsNoFields && echo "AC1 MET"
 ```
 
 ## AC2 — the model
@@ -78,7 +78,7 @@ No P0; 2 P1, 8 P2 — all fixed:
 | P1-1 every non-Ollama provider was excluded, automatic and override: only an Ollama-stamped catalog entry qualified, so the owner's `zai`/`openrouter` could never write or be named | an unstamped entry (every non-Ollama listing) qualifies under its provider; a stamped one still must match | fixtures no longer stamp by hand; plant: `override: "" "no configured model qualifies…"` |
 | P1-2 the boot drain raced `mountEngine` on `kit.catalog` (a data race; a no-op that spent the once-only line on a false reason) | the drain starts after the mount restored the catalog | by construction (no `boot.Run` test exists — recorded, not planted) |
 | P2-1 lost wakeup between a drain's last empty check and its exit | the exit is one critical section with the queue check | by reading (a race, not planted) |
-| P2-2 a nil `Ctx` panicked in a goroutine | `ctx()` defaults to the background's | `TestSemanticWriterDefaultsItsContext` — plant: the default removed → `panic: runtime error: invalid memory address or nil pointer dereference` |
+| P2-2 a nil `Ctx` panicked in a goroutine | a writer without a context is no writer (`Enabled` requires it; no `context.Background()` — rule 2.2's gate refused the first fix, a default context, by file and line) | `TestSemanticWriterRequiresAContext` — plant: the check removed → `a writer without a context claims to be enabled` |
 | P2-3 `fill` described shadowed entries nothing offers | skipped while shadowed | `TestSemanticWriterFillsOnlyTheEmptyOnes` — plant: `… beta: cannot read …/ward-beta/SKILL.md` |
 | P2-4 a failed index write kept the claim and left the fields in memory for a later write | the fields are cleared on a failed write | `TestSemanticWriterWriteFailureKeepsNoFields` — plant: `the file holds a field a failed write left` |
 | P2-5 `skills.semantic_model` refused a routed id (`openrouter/openai/gpt-4o`) | a slash in the model id loads | `TestSkillsSemanticModel` — plant: `a routed id: "" … must be a qualified provider/model-id` |

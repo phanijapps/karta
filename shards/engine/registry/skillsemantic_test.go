@@ -409,22 +409,20 @@ func TestSemanticWriterStopsOnCancel(t *testing.T) {
 	}
 }
 
-func TestSemanticWriterDefaultsItsContext(t *testing.T) {
-	// a writer built without a context runs under the background's (round 1,
-	// P2-2): nothing panics in a goroutine nobody watches
-	beta := entry("beta", "b")
-	beta.Location = filepath.Join(t.TempDir(), "beta", "SKILL.md")
-	if err := os.MkdirAll(filepath.Dir(beta.Location), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(beta.Location, []byte("---\n---\nbody\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	f := newFakeWriter(t, beta)
+func TestSemanticWriterRequiresAContext(t *testing.T) {
+	// a writer built without a context is no writer (round 1, P2-2; go-rules
+	// 2.2 — the writer starts no context of its own): nothing panics in a
+	// goroutine nobody watches, nothing is asked
+	f := newFakeWriter(t, entry("beta", "b"))
 	f.w.Ctx = nil
+	if f.w.Enabled() {
+		t.Fatal("a writer without a context claims to be enabled")
+	}
+	f.w.Ensure([]SkillEntry{entry("beta", "b")})
 	f.w.Run(nil)
-	if st := f.w.Stats(); st.Filled != 1 || st.Runs != 1 {
-		t.Fatalf("stats = %+v", st)
+	time.Sleep(20 * time.Millisecond)
+	if st := f.w.Stats(); st.Runs != 0 || len(f.asks) != 0 {
+		t.Fatalf("stats = %+v asks = %q", st, f.asks)
 	}
 }
 

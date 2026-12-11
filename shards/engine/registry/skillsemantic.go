@@ -54,8 +54,10 @@ type SemanticStats struct {
 	Failures []string // "name: why", one per failed skill version
 }
 
-// SemanticWriter fills the index file's empty semantic fields. Nil Pick
-// or Ask is no writer: every method is a no-op (a nil writer too).
+// SemanticWriter fills the index file's empty semantic fields. Nil Ctx,
+// Pick or Ask is no writer: every method is a no-op (a nil writer too).
+// The context is the daemon's — the one place a background drain gets
+// its cancellation from (go-rules 2.2: the writer starts none of its own).
 type SemanticWriter struct {
 	Index string // the index file
 	Ctx   context.Context
@@ -76,16 +78,7 @@ type SemanticWriter struct {
 
 // Enabled reports whether a model can be asked at all.
 func (w *SemanticWriter) Enabled() bool {
-	return w != nil && w.Pick != nil && w.Ask != nil
-}
-
-// ctx is the daemon's context; a writer built without one runs under
-// the background's.
-func (w *SemanticWriter) ctx() context.Context {
-	if w.Ctx != nil {
-		return w.Ctx
-	}
-	return context.Background()
+	return w != nil && w.Ctx != nil && w.Pick != nil && w.Ask != nil
 }
 
 // Ensure starts the writer in the background when an offered row lacks
@@ -140,7 +133,7 @@ func (w *SemanticWriter) Run(seen []SkillEntry) {
 		w.queued = nil
 		w.mu.Unlock()
 		w.fill(model, batch)
-		if w.ctx().Err() != nil {
+		if w.Ctx.Err() != nil {
 			w.stop()
 			return
 		}
@@ -218,14 +211,14 @@ func (w *SemanticWriter) fill(model string, seen []SkillEntry) {
 		if e.Disabled || e.ShadowedBy != "" || e.SemanticMeaning != "" {
 			continue
 		}
-		if w.ctx().Err() != nil {
+		if w.Ctx.Err() != nil {
 			break // the daemon stops: not a failure, asked again next start
 		}
 		if !w.claim(e.ContentHash) { // asked about once per daemon lifetime
 			continue
 		}
 		meaning, usecases, why, used := w.describe(model, e)
-		if w.ctx().Err() != nil {
+		if w.Ctx.Err() != nil {
 			break
 		}
 		tokens += used
@@ -270,10 +263,10 @@ func (w *SemanticWriter) describe(model string, e *SkillEntry) (meaning string, 
 	if timeout <= 0 {
 		timeout = SemanticTimeout
 	}
-	ctx, cancel := context.WithTimeout(w.ctx(), timeout)
+	ctx, cancel := context.WithTimeout(w.Ctx, timeout)
 	defer cancel()
 	text, tokens, err := w.Ask(ctx, model, SemanticPrompt(e.Name, e.Description, string(raw)))
-	if w.ctx().Err() != nil {
+	if w.Ctx.Err() != nil {
 		return "", nil, "", 0
 	}
 	if err != nil {
