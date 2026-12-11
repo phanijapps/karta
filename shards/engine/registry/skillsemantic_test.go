@@ -144,6 +144,12 @@ func TestParseSemantic(t *testing.T) {
 	if m, _, err = ParseSemantic(`{"note": "a brace in a string: }", "semantic_meaning": "M3"}`); err != nil || m != "M3" {
 		t.Fatalf("a brace in a string: %q %v", m, err)
 	}
+	// a later object without a meaning is no answer, and lends nothing to
+	// the one before it (round 2: Unmarshal keeps the fields a span lacks)
+	m, u, err = ParseSemantic("{\"semantic_meaning\":\"M\",\"usecases\":[\"one\",\"two\"]} then {\"usecases\":[\"x\"]}")
+	if err != nil || m != "M" || len(u) != 2 {
+		t.Fatalf("a trailing object without a meaning: %q %q %v", m, u, err)
+	}
 	// the last fenced block, after an earlier one
 	if m, _, err = ParseSemantic("```\n{\"semantic_meaning\":\"first\"}\n```\nActually:\n```json\n{\"semantic_meaning\":\"second\"}\n```"); err != nil || m != "second" {
 		t.Fatalf("two fences: %q %v", m, err)
@@ -366,9 +372,21 @@ func TestSemanticWriterWithoutAModel(t *testing.T) {
 	if len(f.notes) != 1 || !strings.Contains(f.notes[0], "no model is configured") {
 		t.Fatalf("the note is said once: %q", f.notes)
 	}
-	// and nothing starts for a run's rows either
-	f.w.Ensure([]SkillEntry{entry("gamma", "g")})
-	time.Sleep(20 * time.Millisecond)
+	// a run starts a drain that finds no model and ends — without keeping
+	// the run's rows (round 2, P2-2: a steady no-model state must not collect)
+	before := f.w.Stats().Runs
+	for i := 0; i < 3; i++ {
+		f.w.Ensure([]SkillEntry{entry("gamma", "g")})
+	}
+	// the drains coalesce (one to three of them); each ends at the no-model exit
+	waitForSemantic(t, func() bool { return f.w.Stats().Runs > before })
+	time.Sleep(50 * time.Millisecond)
+	f.w.mu.Lock()
+	queued := len(f.w.queued)
+	f.w.mu.Unlock()
+	if queued != 0 {
+		t.Fatalf("%d row sets kept by no-model drains", queued)
+	}
 	if len(f.asks) != 0 || len(f.notes) != 1 {
 		t.Fatalf("asks = %q notes = %q", f.asks, f.notes)
 	}

@@ -85,3 +85,14 @@ No P0; 2 P1, 8 P2 — all fixed:
 | P2-6 the brace span was fragile (a thinking model's braces) | every balanced span, strings respected; of the objects with a meaning the last wins | `TestParseSemantic` — plants: `a brace in a string: "" … unexpected end of JSON input`; `two fences: "first"` |
 | P2-7 `catalogPrice` read only the binding's first vendor | every vendor of the binding is asked | `TestCatalogPrice` — plant: `the sibling's price: 0 false` |
 | P2-8 hygiene: the hint printed twice; an unused recorded field; three inaccurate comments | all four | — |
+
+## Review round 2 (`zbot-reviewer`, read-only over 43e1fac — after the rule 2.2 fix)
+
+No P0, no P1; 4 P2 — all fixed:
+
+| Finding | Fix | Test |
+|---|---|---|
+| P2-1 `ParseSemantic` reused one answer struct across spans: a trailing object without a meaning still read the earlier one's meaning (Unmarshal keeps the fields a span lacks) | each span decoded into a fresh value | `TestParseSemantic` — plant: the shared value back → `a trailing object without a meaning: "M" ["x"] <nil>` |
+| P2-2 in the steady no-model state every run's rows were queued and never drained | a no-model drain drops the queue (every run offers its rows again) | `TestSemanticWriterWithoutAModel` — plant: the queue kept → `3 row sets kept by no-model drains` |
+| P2-3 a test comment said "nothing starts" where a drain starts and ends | reworded | — |
+| P2-4 records: `tasks.md`'s test count; `registry/AGENTS.md` behind D6 and silent on the context; a "providers that are not Ollama" scenario; D5 on the override needing the listing | all four | — |

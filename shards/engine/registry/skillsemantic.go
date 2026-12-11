@@ -116,7 +116,11 @@ func (w *SemanticWriter) Run(seen []SkillEntry) {
 	model, whyNot := w.Pick()
 	if model == "" {
 		w.sayNoModelOnce(whyNot)
-		w.stop()
+		// the queued rows go with this drain: every run offers its rows again
+		w.mu.Lock()
+		w.queued = nil
+		w.running = false
+		w.mu.Unlock()
 		return
 	}
 	for first := true; ; first = false {
@@ -410,15 +414,16 @@ func cutAtLine(body string, max int) string {
 // not refused.
 func ParseSemantic(answer string) (meaning string, usecases []string, err error) {
 	spans := jsonObjects(answer)
-	var out, last semanticAnswer
+	var out semanticAnswer
 	var lastErr error
 	found := false
 	for _, span := range spans {
-		if lastErr = json.Unmarshal([]byte(span), &last); lastErr != nil {
+		var a semanticAnswer // fresh each time: Unmarshal keeps fields a span lacks
+		if lastErr = json.Unmarshal([]byte(span), &a); lastErr != nil {
 			continue // a brace of the prose, or a malformed object
 		}
-		if strings.TrimSpace(last.SemanticMeaning) != "" {
-			out, found = last, true // a draft may precede it: the last one wins
+		if strings.TrimSpace(a.SemanticMeaning) != "" {
+			out, found = a, true // a draft may precede it: the last one that carries a meaning wins
 		}
 	}
 	if !found {

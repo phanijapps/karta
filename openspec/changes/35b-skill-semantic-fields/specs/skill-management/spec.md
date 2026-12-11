@@ -18,6 +18,10 @@ The daemon SHALL fill each indexed skill's `semantic_meaning` and `usecases` in 
 - **WHEN** no configured model can be chosen
 - **THEN** one line names `skills.semantic_model` and no request is made
 
+#### Scenario: Providers that are not Ollama
+- **WHEN** the only configured providers list their models without a fingerprint (every non-Ollama listing)
+- **THEN** their models qualify — the override names one, and the cheapest by published price is chosen
+
 #### Scenario: A skill installed after boot
 - **WHEN** a run's rows name a skill the index lacks
 - **THEN** the next drain adds it to the index and fills its fields, without the run waiting
