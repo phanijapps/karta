@@ -1730,7 +1730,8 @@ paths:
       description: |
         The OpenAI-compatible channel (OpenWebUI first): advertises the
         Karta "models" — each maps to a session TYPE. `karta-research`
-        runs the full pipeline (intent analysis, wards, delegation);
+        runs the full pipeline (wards, skills, delegation — no pre-run
+        analyst since 38b);
         `karta-chat` runs the lean exchange.
       security:
         - bearerAuth: []
@@ -1860,8 +1861,8 @@ paths:
       description: |
         Creates a NEW research session (a shell — type `research`, no
         ward binding) and returns it. The session model: research
-        sessions start empty; intent analysis moves them into wards via
-        the model's own ward_use/ward_create calls. The one chat session
+        sessions start empty; the model moves them into wards via its
+        own ward calls. The one chat session
         (`default`) always exists and is never created here.
       requestBody:
         content:
@@ -4045,7 +4046,7 @@ components:
           type: string
           maxLength: 128
           description: The ACTING agent — `root`, a named root agent, the
-            delegated sub-agent's name, or `intent-analyst`. Carried on
+            delegated sub-agent's name. Carried on
             every frame, replayed or live.
         execution_id:
           $ref: '#/components/schemas/Id'

@@ -86,8 +86,6 @@ func (m *Model) applyFrame(f sse.Frame) {
 	case "compaction_triggered":
 		l.mark = "✂"
 		l.dim = true
-	case "analysis_started", "analysis_completed", "analysis_bypassed", "analysis_failed":
-		l.mark = "✦"
 	case "alaya_tool_invoked":
 		l.mark = "◈"
 	case "ward_entered", "ward_created":

@@ -286,7 +286,7 @@ max_depth: 0         <span class="c"># may not delegate further</span>
   <p class="sub">No analyst runs before a root run (28/30); its endpoints and card left in 38a, its machinery in 38b, and intent analysis returns inside the session as a skill.</p>
   <div class="cols">
     <div>
-<pre><code>GET /api/sessions/sess_7/state          <span class="c"># intent_analysis: the session's last analysis — none is made on this engine (28/30); old rows replay</span>
+<pre><code>GET /api/sessions/sess_7/state          <span class="c"># original_research_intent: { goal, analysis_availability } — no analysis is made or exposed (38b/38c)</span>
 {
   "primary_intent": "choose a pricing model",
   "hidden_intents": ["convince the CFO"],
@@ -304,7 +304,7 @@ max_depth: 0         <span class="c"># may not delegate further</span>
       <ul>
         <li><b>No pre-run analyst</b> (28/30, 38b): a run starts on its first model call; intent analysis returns inside the session as a skill.</li>
         <li><b>The resource index stays</b> — skills, agents and MCP tools indexed by meaning for that skill to read.</li>
-        <li><b>Old rows replay</b> — the <code>analysis_*</code> kinds and their payload stay in the contract for the Timelines that carry them (38c retires the rest).</li>
+        <li><b>Old rows stay, unseen</b> — the analyst's rows remain in an older home's database and are never replayed; the contract (0.13.0) carries no analysis kind or payload.</li>
       </ul>
       <div class="when not"><b>Non-fatal by spec</b> — nothing precedes a run that could fail it; a broken prompt kind fails the run loudly before any model call.</div>
     </div>
@@ -824,7 +824,7 @@ alaya:
         <li><span class="tag warn">by design</span> The web client sends no bearer: a daemon that requires a token refuses registry changes from the browser (the card says so); decide from the CLI or a loopback daemon.</li>
         <li><span class="tag warn">by design</span> Wards are read-only in the UI; sandboxed execution is a future slice.</li>
         <li><span class="tag warn">by design</span> Relation-type proposals, rename and graph traversal are slice 3 (<code>distill-relations</code>).</li>
-        <li><span class="tag bad">gap</span> <code>chat.default-model</code> — the one open contract gap; <code>analysis.precedence</code> deferred; <code>tokenizer.cache-location</code> partial.</li>
+        <li><span class="tag bad">gap</span> <code>chat.default-model</code> — the one open contract gap; <code>tokenizer.cache-location</code> partial.</li>
       </ul>
     </div>
     <div>

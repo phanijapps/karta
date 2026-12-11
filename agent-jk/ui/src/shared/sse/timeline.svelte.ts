@@ -25,7 +25,7 @@ export type TimelineEvent = {
   id: string;
   kind: TimelineEventKind | string;
   text: string;
-  /** The acting agent ("root", a sub-agent's name, "intent-analyst") and
+  /** The acting agent ("root" or a sub-agent's name) and
    *  its execution — every frame, replayed or live. */
   agent?: string;
   executionId?: string;
@@ -64,7 +64,8 @@ const MAX_SEEN_IDS = 1000;
 // replay), or at the latest after REPLAY_MAX_MS — a stream whose frames
 // never fall quiet still publishes and continues live. Consumers never
 // see an empty view or the OLDEST history flash by during a reconnect.
-// Consumers that must see EVERY frame (Chat's analysis handling) use
+// Consumers that must see EVERY frame (the session entity's state
+// refresh) use
 // onFrame(), which is fed before any display bound applies.
 const REPLAY_QUIET_MS = 150;
 const REPLAY_MAX_MS = 2000;
@@ -294,7 +295,7 @@ export function createTimeline() {
 
   /** Observe every NEW frame (after dedupe), independent of the display
    *  bound — for consumers whose correctness must not depend on the
-   *  200-frame view (Chat's terminal-analysis handling). Returns an off
+   *  200-frame view (the session entity's run-start refresh). Returns an off
    *  function. Listeners are not called for frames that arrived before
    *  they subscribed (a replay re-delivers those, deduped by id). */
   function onFrame(listener: (ev: TimelineEvent) => void): () => void {

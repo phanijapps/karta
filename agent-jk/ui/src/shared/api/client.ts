@@ -319,8 +319,9 @@ export async function listSessions(
   }
 }
 
-/** The session-state surface: session row + LATEST intent analysis
- * (the analysis card and context panel render from this). */
+/** The session-state surface: the session row, a research session's
+ * original intent, its executions, the goal plan and progress (the
+ * run-details popover and the Work tab render from this). */
 export type SessionStateResponse =
   operations["getSessionState"]["responses"][200]["content"]["application/json"];
 export const SESSION_STATE_ROUTE = "/api/sessions/{sessionId}/state" as const satisfies keyof paths;

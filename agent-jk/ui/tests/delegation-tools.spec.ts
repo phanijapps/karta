@@ -68,7 +68,6 @@ async function mockDaemon(page: Page, laterWork = 0) {
     const sid = new URL(route.request().url()).pathname.split('/')[3];
     const body: Record<string, unknown> = { session: { id: sid, type: sid === 'default' ? 'chat' : 'research', status: 'completed', ward: sid === 'default' ? undefined : 'stock-analysis', updated_at: NOW } };
     if (sid === SID) {
-      body.intent_analysis = { status: 'analyzed', primary_intent: 'analyze-inr-usd-pressures', complexity: 'M', step_budget: 8, approach: 'graph', ward_name: 'stock-analysis' };
       body.executions = EXECUTIONS;
     }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });

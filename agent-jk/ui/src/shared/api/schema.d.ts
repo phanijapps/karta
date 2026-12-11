@@ -975,7 +975,8 @@ export interface paths {
          * OpenAI-compatible model list (the Karta session types)
          * @description The OpenAI-compatible channel (OpenWebUI first): advertises the
          *     Karta "models" — each maps to a session TYPE. `karta-research`
-         *     runs the full pipeline (intent analysis, wards, delegation);
+         *     runs the full pipeline (wards, skills, delegation — no pre-run
+         *     analyst since 38b);
          *     `karta-chat` runs the lean exchange.
          */
         get: operations["listOpenAiModels"];
@@ -1049,8 +1050,8 @@ export interface paths {
          * Create a research session
          * @description Creates a NEW research session (a shell — type `research`, no
          *     ward binding) and returns it. The session model: research
-         *     sessions start empty; intent analysis moves them into wards via
-         *     the model's own ward_use/ward_create calls. The one chat session
+         *     sessions start empty; the model moves them into wards via its
+         *     own ward calls. The one chat session
          *     (`default`) always exists and is never created here.
          */
         post: operations["createSession"];
@@ -2026,7 +2027,7 @@ export interface components {
             id: components["schemas"]["Id"];
             session_id: components["schemas"]["Id"];
             parent_id?: components["schemas"]["Id"];
-            /** @description The ACTING agent — `root`, a named root agent, the delegated sub-agent's name, or `intent-analyst`. Carried on every frame, replayed or live. */
+            /** @description The ACTING agent — `root`, a named root agent, the delegated sub-agent's name. Carried on every frame, replayed or live. */
             agent?: string;
             execution_id?: components["schemas"]["Id"];
             kind: components["schemas"]["TimelineEventKind"];

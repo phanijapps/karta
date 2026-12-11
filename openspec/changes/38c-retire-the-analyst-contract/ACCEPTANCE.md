@@ -45,3 +45,19 @@ grep -q 'VERIFY_EXIT=0' /tmp/ac38c-verify.log && echo "AC3 MET"
 ## The UI round (Playwright, the tree's own suite)
 
 The first run failed twelve specs: a careless cut in `Chat.svelte` had removed the effect that opens the right panel for a research session — restored. Then the popover: its original-purpose section had lost the availability notes (restored, minus the payload); the (i) stayed disabled for a run with only a model selection (the run's model is telemetry too); the run details were not there mid-run (a run's first step frame re-reads the state once). Eight specs whose subject was the analyst's live chip (decision ordering ×7, the stale-decision chip) were deleted; the rest read "Run details". 261 passed.
+
+## Review round 1 (`zbot-reviewer`, read-only over ab4d70c)
+
+1 P0, 4 P1, 6 P2 — all fixed:
+
+| Finding | Fix | Test |
+|---|---|---|
+| P0 the replay paged by delivered frames: a page with a retired row ended the replay early, and an all-retired page looped on the same cursor (found by the author's own check before the review returned; the first cut of the fix had the loop) | `dbSessionEventsPage` returns the cursor (the last row read, delivered or skipped) and whether the store may hold more | `TestReplayPagesPastRetiredRows` — plant: `the row after a page of retired rows never reached the client` |
+| P1 AC2's grep matched the author's own comments | the comments reworded | AC2 |
+| P1 deleting `intent_stream_test.go` dropped `TestSSEFramesAttributed` (attribution was not the analyst's) | restored in `sse_frames_test.go`, with the analysis row asserted absent | `TestSSEFramesAttributed` |
+| P1 the run-details facts list lost its CSS and rendered empty without a model | shown only with a model; the former `.analysis-meta` rules under `.analysis-facts` | Playwright (261) |
+| P1 living docs contradicted 38c (the product record's "rows replay", the deck's state sample and "old rows replay" line and a deferred gap, the frontend shell's decision-ordering protocol) | all updated | — |
+| P2 the TUI's retired switch case; the live SSE path unguarded; an unused import, an unused helper, a reconnect edge in the mid-run refresh (a replayed previous-turn step) | the case removed; `isRetiredKind` on the live path too; the refresh gated by the frame's stamp against the run's start; the helper removed | — |
+| P2 user-facing copy still advertised intent analysis and provisioned skills; stale comments in `client.ts` and `timeline.svelte.ts` | reworded | — |
+| P2 stale Go doc comments on three edited daemon files | updated | — |
+| P2 contract descriptions, the conformance manifest's obsolete `analysis.precedence` gap, the intent package document, two architecture docs, retired keys in Playwright mocks | all updated; codegen re-run (descriptions are contract) | — |

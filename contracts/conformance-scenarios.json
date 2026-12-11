@@ -259,11 +259,6 @@
   ],
   "gaps": [
     {
-      "id": "analysis.precedence",
-      "derived": "Newest-decision arbitration by execution identity then nanosecond stamps (entities/session/session.svelte.ts:134–166). DEFERRED (web-replay-parity): the arbitration is the contract's documented protocol (ui-preferences D-P5 — SessionState.intent_analysis_event names the snapshot's decision); a monotonic seq on live frames would thread the store rowid through six engine persist sites, two chat sites and the domain event. The TUI re-implements the documented comparison if it shows the live chip.",
-      "fix": "A monotonic analysis_seq on SessionState and the analysis frames."
-    },
-    {
       "id": "tokenizer.cache-location",
       "derived": "PARTIALLY closed (daemon-parity-2): the embedding cache is under the home; the tokenizer library creates its cache dir at ITS package init from $HOME/.cache (GO_TOKENIZER overrides) — `zbot daemon start` and the conformance fixture pin it under the home, but a directly launched zbotd still creates an empty ~/.cache/tokenizer.",
       "fix": "Vendor/patch sugarme/tokenizer's init (like third_party/go-ladybug) so the dir follows the daemon home."

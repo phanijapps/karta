@@ -1,8 +1,8 @@
 package server
 
 // The session SSE stream's frame helpers: the event shape, the
-// durable-replay row → frame mapping (including the legacy
-// intent_analysis → analysis_* kind translation), and the writer.
+// durable-replay row → frame mapping (the pre-run analyst's retired rows
+// are skipped, 38c), and the writer.
 // Extracted from engine_handlers.go (LOC budget).
 
 import (
@@ -27,9 +27,6 @@ type sseEvent struct {
 	// acting agent and its execution — run-legibility.
 	Agent       string
 	ExecutionID string
-	// Intent carries the analysis payload for the analysis_* kinds (both
-	// replay and live paths).
-	// Ward carries the ward transition payload for ward_entered /
 	// ward_created events.
 	Ward *domain.WardEventPayload
 	// Delegation carries the lifecycle payload for delegation_started /
@@ -115,7 +112,7 @@ func writeReplayDone(w http.ResponseWriter, lastID string, count int) {
 	_, _ = fmt.Fprintf(w, "event: replay_done\ndata: %s\n\n", data)
 }
 
-// dbSessionEvents maps one page of persisted rows to frames, skipping
+// dbSessionEventsPage maps one page of persisted rows to frames, skipping
 // the analyst's retired rows (38c): the four `analysis_*` kinds and the
 // legacy `intent_analysis` one stay in the database and never reach a
 // client. The cursor is the last row READ (delivered or skipped) and

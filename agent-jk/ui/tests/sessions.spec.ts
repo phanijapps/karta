@@ -573,7 +573,7 @@ test('a live research run shows its latest thinking in the thread; the run detai
   let sendStarted = false;
   await page.route((url) => url.pathname === '/api/sessions/r-stock/state', (route) => route.fulfill({ json: {
     session: { id: 'r-stock', type: 'research', status: 'running', updated_at: NOW },
-    ...(sendStarted ? { original_research_intent: { goal: 'The original live question', analysis_availability: 'available', analysis: { status: 'analyzed', primary_intent: 'nvda-check' } } } : {}),
+    ...(sendStarted ? { original_research_intent: { goal: 'The original live question', analysis_availability: 'available' } } : {}),
   } }));
   await page.route((url) => url.pathname === '/api/chat/messages', (route) => {
     if (route.request().method() === 'GET') return route.fallback();

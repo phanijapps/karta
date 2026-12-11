@@ -3795,7 +3795,7 @@ type SynthesisRetryStarted struct {
 
 // TimelineEvent defines model for TimelineEvent.
 type TimelineEvent struct {
-	// Agent The ACTING agent — `root`, a named root agent, the delegated sub-agent's name, or `intent-analyst`. Carried on every frame, replayed or live.
+	// Agent The ACTING agent — `root`, a named root agent, the delegated sub-agent's name. Carried on every frame, replayed or live.
 	Agent *string `json:"agent,omitempty"`
 
 	// AlayaToolInvoked One alaya tool invocation (memory_* / knowledge_* tools) — the observable heartbeat of the alaya capability.

@@ -74,7 +74,6 @@ export async function mockDaemon(page: Page) {
     const sid = new URL(route.request().url()).pathname.split('/')[3];
     const body: Record<string, unknown> = { session: { id: sid, type: sid === 'default' ? 'chat' : 'research', status: 'completed', ward: sid === 'default' ? undefined : 'stock-analysis', updated_at: NOW } };
     if (sid === INR) {
-      body.intent_analysis = { status: 'analyzed', primary_intent: 'analyze-inr-usd-pressures', complexity: 'M', step_budget: 8, approach: 'graph', ward_name: 'stock-analysis' };
       body.executions = EXECUTIONS;
     }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
@@ -499,9 +498,9 @@ test('a stale state response never overwrites newer run totals', async ({ page }
     inrStateCalls++;
     if (inrStateCalls === 1) {
       await new Promise((r) => setTimeout(r, 600));
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: INR, type: 'research', status: 'completed', ward: 'stock-analysis', updated_at: NOW }, intent_analysis: { status: 'analyzed', primary_intent: 'stale', complexity: 'S', step_budget: 4 } }) });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: INR, type: 'research', status: 'completed', ward: 'stock-analysis', updated_at: NOW } }) });
     }
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: INR, type: 'research', status: 'completed', ward: 'stock-analysis', updated_at: NOW }, intent_analysis: { status: 'analyzed', primary_intent: 'analyze-inr-usd-pressures', complexity: 'M', step_budget: 8 }, executions: EXECUTIONS }) });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: INR, type: 'research', status: 'completed', ward: 'stock-analysis', updated_at: NOW }, executions: EXECUTIONS }) });
   });
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
@@ -543,7 +542,7 @@ test('interleaved children nest under their own delegation by execution, not by 
     { id: 't5', seq: 13, role: 'tool', agent: 'root', execution_id: 'exec-root', tool_name: 'read', tool_call_id: 'c5', content: 'r', created_at: NOW },
     { id: 'af', seq: 14, role: 'assistant', agent: 'root', execution_id: 'exec-root', content: 'Done.', created_at: NOW },
   ];
-  await page.route((url) => url.pathname === `/api/sessions/${SID}/state`, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: SID, type: 'research', status: 'completed', ward: 'stock-analysis', updated_at: NOW }, intent_analysis: { status: 'analyzed', primary_intent: 'inter', complexity: 'S', step_budget: 4 } }) }));
+  await page.route((url) => url.pathname === `/api/sessions/${SID}/state`, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: SID, type: 'research', status: 'completed', ward: 'stock-analysis', updated_at: NOW } }) }));
   await page.route((url) => url.pathname === `/api/sessions/${SID}/events`, (route) => route.fulfill({ status: 200, contentType: 'text/event-stream', body: '' }));
   await page.route((url) => url.pathname === '/api/chat/messages', (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
@@ -609,7 +608,7 @@ test('a legacy run with two delegations in one step and a report between intent 
     { id: 't4', seq: 12, role: 'tool', agent: 'root', execution_id: 'exec-root', tool_name: 'write', tool_call_id: 'c4', content: 'wrote', created_at: NOW },
     { id: 'af', seq: 13, role: 'assistant', agent: 'root', execution_id: 'exec-root', content: 'Done. The briefing is at outputs/brief.md.', created_at: NOW },
   ];
-  await page.route((url) => url.pathname === `/api/sessions/${SID}/state`, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: SID, type: 'research', status: 'completed', ward: 'stock-analysis', updated_at: NOW }, intent_analysis: { status: 'analyzed', primary_intent: 'legacy-shape', complexity: 'L', step_budget: 16 } }) }));
+  await page.route((url) => url.pathname === `/api/sessions/${SID}/state`, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: SID, type: 'research', status: 'completed', ward: 'stock-analysis', updated_at: NOW } }) }));
   await page.route((url) => url.pathname === `/api/sessions/${SID}/events`, (route) => route.fulfill({ status: 200, contentType: 'text/event-stream', body: '' }));
   await page.route((url) => url.pathname === '/api/chat/messages', (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
@@ -671,7 +670,7 @@ test('a mixed id / id-less result sequence never strands a turn open', async ({ 
     { id: 'u2', seq: 6, role: 'user', agent: 'root', execution_id: 'exec-root', content: 'second goal', created_at: NOW },
     { id: 'ag', seq: 7, role: 'assistant', agent: 'root', execution_id: 'exec-root', content: 'Final answer two.', created_at: NOW },
   ];
-  await page.route((url) => url.pathname === `/api/sessions/${SID}/state`, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: SID, type: 'research', status: 'completed', ward: 'stock-analysis', updated_at: NOW }, intent_analysis: { status: 'analyzed', primary_intent: 'mixed', complexity: 'S', step_budget: 4 } }) }));
+  await page.route((url) => url.pathname === `/api/sessions/${SID}/state`, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: SID, type: 'research', status: 'completed', ward: 'stock-analysis', updated_at: NOW } }) }));
   await page.route((url) => url.pathname === `/api/sessions/${SID}/events`, (route) => route.fulfill({ status: 200, contentType: 'text/event-stream', body: '' }));
   await page.route((url) => url.pathname === '/api/chat/messages', (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
@@ -701,7 +700,6 @@ test('synthesis retry uses the saved attempt and reports completion without repe
   await page.route((url) => url.pathname === `/api/sessions/${INR}/state`, (route) => route.fulfill({
     status: 200, contentType: 'application/json', body: JSON.stringify({
       session: { id: INR, type: 'research', status: 'failed', ward: 'stock-analysis', updated_at: NOW },
-      intent_analysis: { status: 'analyzed', primary_intent: 'analyze-inr-usd-pressures', complexity: 'M', step_budget: 8 },
       executions: EXECUTIONS,
       synthesis_candidate: { attempt_id: 'attempt-saved', execution_id: 'exec-root-r-inr', status: 'failed' },
     }),

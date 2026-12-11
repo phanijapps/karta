@@ -48,9 +48,13 @@ memory records and the knowledge graph.
 | System prompt | The same composed sections as the chat, plus dynamic sections. |
 | eventbus | It takes each event to the Timeline and to all clients. |
 
-## Phase 1: intent analysis (before the run)
+## Phase 1: intent analysis (before the run) — RETIRED (38a–38c)
 
-The intent analysis runs before the engine starts. It has these steps:
+> The pre-run analyst no longer exists: no decision precedes a run (38b), its
+> contract surface is gone (38c), and intent analysis returns inside the
+> session as a skill. The steps below are the record of what ran.
+
+The intent analysis ran before the engine started. It had these steps:
 
 1. A deterministic router checks the goal. Trivial goals bypass the
    analysis. Examples: a greeting, or one quick fact.

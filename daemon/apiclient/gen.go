@@ -3798,7 +3798,7 @@ type SynthesisRetryStarted struct {
 
 // TimelineEvent defines model for TimelineEvent.
 type TimelineEvent struct {
-	// Agent The ACTING agent — `root`, a named root agent, the delegated sub-agent's name, or `intent-analyst`. Carried on every frame, replayed or live.
+	// Agent The ACTING agent — `root`, a named root agent, the delegated sub-agent's name. Carried on every frame, replayed or live.
 	Agent *string `json:"agent,omitempty"`
 
 	// AlayaToolInvoked One alaya tool invocation (memory_* / knowledge_* tools) — the observable heartbeat of the alaya capability.
@@ -5092,8 +5092,8 @@ type ClientInterface interface {
 	//
 	// Creates a NEW research session (a shell — type `research`, no
 	// ward binding) and returns it. The session model: research
-	// sessions start empty; intent analysis moves them into wards via
-	// the model's own ward_use/ward_create calls. The one chat session
+	// sessions start empty; the model moves them into wards via its
+	// own ward calls. The one chat session
 	// (`default`) always exists and is never created here.
 	//
 	// Takes any type of body and a specified content type.
@@ -5105,8 +5105,8 @@ type ClientInterface interface {
 	//
 	// Creates a NEW research session (a shell — type `research`, no
 	// ward binding) and returns it. The session model: research
-	// sessions start empty; intent analysis moves them into wards via
-	// the model's own ward_use/ward_create calls. The one chat session
+	// sessions start empty; the model moves them into wards via its
+	// own ward calls. The one chat session
 	// (`default`) always exists and is never created here.
 	//
 	// Takes a body of the `application/json` content type.
@@ -5549,7 +5549,8 @@ type ClientInterface interface {
 	//
 	// The OpenAI-compatible channel (OpenWebUI first): advertises the
 	// Karta "models" — each maps to a session TYPE. `karta-research`
-	// runs the full pipeline (intent analysis, wards, delegation);
+	// runs the full pipeline (wards, skills, delegation — no pre-run
+	// analyst since 38b);
 	// `karta-chat` runs the lean exchange.
 	//
 	// Corresponds with GET /v1/models (the `ListOpenAiModels` operationId).
@@ -6675,8 +6676,8 @@ func (c *Client) ListSessions(ctx context.Context, params *ListSessionsParams, r
 //
 // Creates a NEW research session (a shell — type `research`, no
 // ward binding) and returns it. The session model: research
-// sessions start empty; intent analysis moves them into wards via
-// the model's own ward_use/ward_create calls. The one chat session
+// sessions start empty; the model moves them into wards via its
+// own ward calls. The one chat session
 // (`default`) always exists and is never created here.
 //
 // Takes any type of body and a specified content type.
@@ -6698,8 +6699,8 @@ func (c *Client) CreateSessionWithBody(ctx context.Context, contentType string, 
 //
 // Creates a NEW research session (a shell — type `research`, no
 // ward binding) and returns it. The session model: research
-// sessions start empty; intent analysis moves them into wards via
-// the model's own ward_use/ward_create calls. The one chat session
+// sessions start empty; the model moves them into wards via its
+// own ward calls. The one chat session
 // (`default`) always exists and is never created here.
 //
 // Takes a body of the `application/json` content type.
@@ -7542,7 +7543,8 @@ func (c *Client) OpenAiChatCompletion(ctx context.Context, body OpenAiChatComple
 //
 // The OpenAI-compatible channel (OpenWebUI first): advertises the
 // Karta "models" — each maps to a session TYPE. `karta-research`
-// runs the full pipeline (intent analysis, wards, delegation);
+// runs the full pipeline (wards, skills, delegation — no pre-run
+// analyst since 38b);
 // `karta-chat` runs the lean exchange.
 //
 // Corresponds with GET /v1/models (the `ListOpenAiModels` operationId).
@@ -11073,8 +11075,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// Creates a NEW research session (a shell — type `research`, no
 	// ward binding) and returns it. The session model: research
-	// sessions start empty; intent analysis moves them into wards via
-	// the model's own ward_use/ward_create calls. The one chat session
+	// sessions start empty; the model moves them into wards via its
+	// own ward calls. The one chat session
 	// (`default`) always exists and is never created here.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -11086,8 +11088,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// Creates a NEW research session (a shell — type `research`, no
 	// ward binding) and returns it. The session model: research
-	// sessions start empty; intent analysis moves them into wards via
-	// the model's own ward_use/ward_create calls. The one chat session
+	// sessions start empty; the model moves them into wards via its
+	// own ward calls. The one chat session
 	// (`default`) always exists and is never created here.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -11562,7 +11564,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// The OpenAI-compatible channel (OpenWebUI first): advertises the
 	// Karta "models" — each maps to a session TYPE. `karta-research`
-	// runs the full pipeline (intent analysis, wards, delegation);
+	// runs the full pipeline (wards, skills, delegation — no pre-run
+	// analyst since 38b);
 	// `karta-chat` runs the lean exchange.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -16565,8 +16568,8 @@ func (c *ClientWithResponses) ListSessionsWithResponse(ctx context.Context, para
 //
 // Creates a NEW research session (a shell — type `research`, no
 // ward binding) and returns it. The session model: research
-// sessions start empty; intent analysis moves them into wards via
-// the model's own ward_use/ward_create calls. The one chat session
+// sessions start empty; the model moves them into wards via its
+// own ward calls. The one chat session
 // (`default`) always exists and is never created here.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -16584,8 +16587,8 @@ func (c *ClientWithResponses) CreateSessionWithBodyWithResponse(ctx context.Cont
 //
 // Creates a NEW research session (a shell — type `research`, no
 // ward binding) and returns it. The session model: research
-// sessions start empty; intent analysis moves them into wards via
-// the model's own ward_use/ward_create calls. The one chat session
+// sessions start empty; the model moves them into wards via its
+// own ward calls. The one chat session
 // (`default`) always exists and is never created here.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -17300,7 +17303,8 @@ func (c *ClientWithResponses) OpenAiChatCompletionWithResponse(ctx context.Conte
 //
 // The OpenAI-compatible channel (OpenWebUI first): advertises the
 // Karta "models" — each maps to a session TYPE. `karta-research`
-// runs the full pipeline (intent analysis, wards, delegation);
+// runs the full pipeline (wards, skills, delegation — no pre-run
+// analyst since 38b);
 // `karta-chat` runs the lean exchange.
 //
 // Returns a wrapper object for the known response body format(s).

@@ -16,7 +16,7 @@ import {
   type SessionView,
 } from '../../shared/api/client';
 import { createTimeline, type Timeline, type GoalPlan } from '../../shared/sse/timeline.svelte';
-import { parseStamp, type Stamp } from '../timeline-event/stamps';
+import { parseStamp, stampBefore, type Stamp } from '../timeline-event/stamps';
 
 /** One UNIQUE ward row: the ward plus its sessions (recency-ordered —
  * index 0 is the last executed). The warden (ward-<name>) is tagged. */
@@ -214,8 +214,13 @@ export function createSessions() {
       if (!ev.replayed) void loadState(activeId);
     }
     if (ev.kind === 'agent_step' && run !== null && !stateRefreshedForRun) {
-      stateRefreshedForRun = true;
-      void loadState(activeId);
+      // a replayed step of a PREVIOUS turn (stamped before this run began)
+      // is not the run's first step; a frame without a stamp counts as the run's
+      const at = ev.timestamp ? parseStamp(ev.timestamp) : null;
+      if (at === null || !stampBefore(at, run.at)) {
+        stateRefreshedForRun = true;
+        void loadState(activeId);
+      }
     }
     if (ev.kind === 'session' && ev.text === 'Synthesis retry started' && !ev.replayed) void loadRoster();
   }));
@@ -344,14 +349,6 @@ export function createSessions() {
     snapshotPlan = state.goal_plan;
     snapshotProgress = state.goal_progress;
 		synthesisCandidate = state.synthesis_candidate;
-  }
-
-  async function refreshOriginalPurpose(sessionId: string) {
-    const mine = ++purposeGeneration;
-    const state = await getSessionState(sessionId);
-    if (sessionId === activeId && mine === purposeGeneration && state !== null) {
-      originalResearchIntent = state.original_research_intent;
-    }
   }
 
   /** Switch the active session (loads its transcript on first visit). */

@@ -5,8 +5,9 @@ import (
 	"zbot/shard/engine/store"
 )
 
-// originalResearchIntent exposes only durable original state; latest per-run
-// analysis remains a separate field in the session response.
+// originalResearchIntent exposes the durable original state: the goal and
+// whether an analysis was recorded before the analyst left (38c — none is
+// made or exposed since).
 func (s *Server) originalResearchIntent(sessionID string) (*apigen.OriginalResearchIntent, error) {
 	if err := s.db.RecoverLegacyResearchIntent(sessionID); err != nil {
 		return nil, err

@@ -32,11 +32,10 @@ it is authority.
 
 **The pre-run analyst left (38b).** There is no analyzer, router, packet
 or decision call in this package; no `analysis_*` event is emitted. What
-remains elsewhere on purpose: the `analysis_*` timeline kinds and
-`IntentAnalysisPayload` (durable replay of old rows; the contract keeps
-them until 38c), the resource index (data for the future session skill),
-the `intent_analysis` prompt kind and its seeds (38c), the
-`intent_analysis.*` config keys (parsed, unread).
+remains elsewhere on purpose: the domain's analysis types (the database's
+rows; off the wire since 38c), the resource index (data for the future
+session skill), the `intent_analysis` prompt kind and its seeds (38d),
+the `intent_analysis.*` config keys (parsed, unread).
 
 Tests: `wrapper_test.go` (the kind's sections, the orchestrator pin, the
 skills rows, continuations, research admission, the deadline, grants),

@@ -436,7 +436,7 @@
     if (!isResearch) return sessions.model === '' ? 'Pick a model first…' : 'Message Karta';
     if (sending && sessions.activeId === sendSessionId) return 'Steer the running research — read at its next step…';
     if (sessions.isRunning(sessions.activeId)) return 'Steer the running research — read at its next step…';
-    return ward ? `Continue researching in ${ward}…` : 'Research question — the pipeline analyzes, enters wards, delegates…';
+    return ward ? `Continue researching in ${ward}…` : 'Research question — the run picks its wards and tools, delegates…';
   });
 </script>
 
@@ -484,8 +484,7 @@
     {#if isResearch}
       <!-- Run details: an (i) button opening the popover with the
            session's run telemetry — the goal plan, progress and the
-           original purpose. (The Task Analysis chip left with the
-           analyst, 38c.) -->
+           original purpose. (The pre-run analyst's chip left in 38c.) -->
       <div class="analysis-chip-row">
         <span class="analysis-chip">
           <Microscope size={13} aria-hidden="true" />
@@ -512,12 +511,12 @@
             <strong>Run details</strong>
             <button type="button" class="icon-button pop-close" aria-label="Close run details" onclick={() => void closeAnalysis()}><X size={16} /></button>
           </header>
-          <dl class="analysis-facts">
-            {#if rootTelemetry?.model}
+          {#if rootTelemetry?.model}
+            <dl class="analysis-facts">
               <div><dt>Model</dt><dd>{rootTelemetry.model} ({modelSelection(rootTelemetry.model_source)})</dd></div>
               {#if rootTelemetry.model_reason}<div><dt>Selection reason</dt><dd>{rootTelemetry.model_reason}</dd></div>{/if}
-            {/if}
-          </dl>
+            </dl>
+          {/if}
           {#if sessions.originalResearchIntent}
             <section class="analysis-section" aria-label="Original research purpose">
               <h4>Original research purpose</h4>
@@ -582,7 +581,7 @@
         <Sparkles size={28} strokeWidth={1.2} />
         {#if isResearch}
           <h3>A research session</h3>
-          <p class="muted">Ask a research question — intent analysis runs, skills are provisioned, wards and delegation come into play. Everything stays local.</p>
+          <p class="muted">Ask a research question — the run picks its wards and skills, and delegates as needed. Everything stays local.</p>
         {:else}
           <h3>A conversation that stays yours</h3>
           <p class="muted">One persistent conversation — every message is kept locally, forever. Pick a model above.</p>
@@ -760,7 +759,7 @@
     </form>
     <p class="composer-note">
       {#if isResearch}
-        Research · full pipeline — intent analysis, ward tools, delegation, budgets.
+        Research · full pipeline — wards, skills, delegation, the step budget.
       {:else}
         Quick chat · lean — replies come from your selected model via your local daemon, saved locally forever.
       {/if}
@@ -865,7 +864,7 @@
   .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--ds-color-muted); }
   .thinking summary { cursor: pointer; display: inline-flex; gap: .35rem; align-items: center; list-style: none; }
 
-  /* Task Analysis: compact chip + (i) popover (fed by session state) */
+  /* Run details: compact chip + (i) popover (fed by session state) */
   .analysis-chip-row { display: flex; justify-self: start; max-width: min(48rem, 90%); }
   .analysis-chip { position: relative; display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .4rem .3rem .65rem; border-radius: 999px; border: 1px solid var(--accent, var(--ds-color-accent)); background: var(--ds-color-surface); color: var(--ds-color-accent-text); font-size: .76rem; }
 
@@ -885,12 +884,10 @@
   .analysis-popover .analysis-prose { margin: 0; font-size: .8rem; line-height: 1.45; }
 
   .analysis-popover .pop-close { margin-left: auto; }
-
-  /* Dropped chips: explicit label + strikethrough carry the state —
-   * NO opacity reduction (whole-element alpha breaks text contrast in
-   * the light theme). */
-  /* Dropped chips: full-contrast text + strikethrough + the ✕ label carry
-     the state (muted text on the tinted chip failed AA in light theme). */
+  .analysis-popover .analysis-facts { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; margin: 0; font-size: .8rem; }
+  .analysis-popover .analysis-facts div { display: contents; }
+  .analysis-popover .analysis-facts dt { color: var(--ds-color-muted); font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; }
+  .analysis-popover .analysis-facts dd { margin: 0; }
 
   /* Delegation tree */
   /* The live work stream */

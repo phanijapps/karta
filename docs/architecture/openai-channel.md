@@ -2,7 +2,7 @@
 
 Karta's daemon speaks a small OpenAI-compatible surface so OpenWebUI
 (or any OpenAI-shaped client) can chat with the full Karta pipeline —
-wards, intent analysis, delegation — as the backend. Conversations
+wards, skills, delegation — as the backend (no pre-run analyst since 38b). Conversations
 there become sessions here and appear in Karta's sidebar with the
 complete analysis surface (the Task Analysis card until 38c; the run-details
 popover and context panel since).
@@ -23,7 +23,7 @@ popover and context panel since).
 
 | Model           | Session type | Pipeline                                        |
 | --------------- | ------------ | ----------------------------------------------- |
-| `karta-research`| research     | intent analysis (context packet), wards, delegation, budgets |
+| `karta-research`| research     | wards, skills, delegation, budgets |
 | `karta-chat`    | chat         | the lean exchange (persona + memory recall)     |
 
 The actual LLM is the daemon's configured default model (the header

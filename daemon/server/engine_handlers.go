@@ -380,9 +380,10 @@ func (s *Server) ResumeSession(w http.ResponseWriter, r *http.Request, sessionId
 	writeError(w, http.StatusNotImplemented, "not_yet", "resume is not yet implemented — interactive goals arrive with the next engine change")
 }
 
-// GetSessionState reads the session row plus its LATEST intent
-// analysis (the state surface: the UI's Task Analysis card and the
-// context panel render from this — never transcript parsing).
+// GetSessionState reads the session row, a research session's original
+// intent, its executions, the goal plan and progress (the state surface:
+// the UI's run-details popover and the Work tab render from this — never
+// transcript parsing).
 func (s *Server) GetSessionState(w http.ResponseWriter, r *http.Request, sessionId apigen.SessionId) {
 	if s.db == nil {
 		writeError(w, http.StatusServiceUnavailable, "unavailable", "session store not wired")
