@@ -10,4 +10,4 @@ Standing guidance belongs to the kind's section, built once at run start; the us
 `ListRows` is what the model gets after it asked for a list (`karta skill list`) or entered a ward: a pointer to the search there says nothing new.
 
 ## D4 — What this supersedes at archive
-34's `system-prompt` delta ("Skills are listed, read on demand") pins the section's sentence "and nothing else". Since 35 the section also ends with a footer for left-out rows, and since 35c its first line names the search; the lists keep 34's sentence. At archive the requirement's sentence is 35c's first line, with the footer and the plain lists.
+34's `system-prompt` delta ("Skills are listed, read on demand") pins the section's sentence "and nothing else". Since 35 the section also ends with a footer for left-out rows, and since 35c its first line names the search; the lists keep 34's sentence. At archive the requirement reads: the section's first line is 35c's, a footer names the rest when rows are left out, and the lists keep 34's plain sentence.
