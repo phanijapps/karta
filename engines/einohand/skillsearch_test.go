@@ -68,8 +68,8 @@ func TestKartaSkillSearch(t *testing.T) {
 	}
 	capped := (&skillSearchTool{rows: func() []registry.SkillEntry { return many }}).Exec(context.Background(), `{"query":"market"}`)
 	// eight rows, then the count of the rest — a truncation speaks
-	lines := strings.Split(strings.TrimRight(capped.Output, "\n"), "\n")
-	if len(lines) != 9 || strings.Count(capped.Output, "\n- ") != 7 || !strings.HasSuffix(lines[8], "… and 4 more matched: `karta skill list` lists them all.") {
+	cappedLines := strings.Split(strings.TrimRight(capped.Output, "\n"), "\n")
+	if len(cappedLines) != 9 || strings.Count(capped.Output, "\n- ") != 7 || !strings.HasSuffix(cappedLines[8], "… and 4 more matched: `karta skill list` lists them all.") {
 		t.Fatalf("the search lists at most eight and counts the rest: %q", capped.Output)
 	}
 	if hlp := helpForVerb([]domain.Tool{&skillListTool{}, &skillSearchTool{}}, "skill"); !strings.Contains(hlp.output, "karta skill search") || !strings.Contains(hlp.output, "karta skill list") {
