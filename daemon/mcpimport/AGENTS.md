@@ -15,3 +15,5 @@ reach the spec; auth is never trusted).
   `daemon/server` (they exercise the HTTP contract).
 - Imports registry only (plus stdlib); never imports server or client
   code.
+
+**A pasted `description:` is dropped (36).** The mapper knows the manifest's transport keys only; a `description` in a pasted server is `ignored unknown key` and does not reach the spec. On an edit-as-JSON replace the server keeps the manifest's current line (`keepMCPDescription`); teaching the mapper the key belongs with the contract follow-up.

@@ -4,7 +4,7 @@
 
 ### Requirement: MCP servers are in the first prompt
 
-The research kind's `mcp` section SHALL list the configured, enabled MCP servers — one line each, `name — purpose` — under a first line saying their tools are reached through `karta`, and a last line naming `karta mcp tools SERVER` and `karta mcp call SERVER TOOL`. The purpose SHALL be the server's `description:` when it has one, else a summary of the tools the live roster offers under it, else `tools not listed yet`; a line SHALL never claim a tool the roster does not hold. With no server the section SHALL be skipped. The verbs SHALL be unchanged.
+The research kind's `mcp` section SHALL list the configured, enabled MCP servers — one line each, `name — purpose` — under a first line saying their tools are reached through `karta`, and a last line naming `karta mcp tools SERVER` and `karta mcp call SERVER TOOL`. The purpose SHALL be the server's `description:` when it has one, else a summary of the tools the live roster offers under it, else `no tools listed for this run`; a line SHALL never claim a tool the roster does not hold. With no server the section SHALL be skipped. The verbs SHALL be unchanged.
 
 #### Scenario: Servers are listed
 - **WHEN** a home configures two enabled servers, one with a description

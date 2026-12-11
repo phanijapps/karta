@@ -48,7 +48,7 @@ func mcpServerLines(snap registry.Snapshot, caps *domain.CapabilityRegistry) []s
 }
 
 // mcpToolSummary names a server's tools under its typed prefix — the
-// first three, then a count — or says the roster does not list them yet.
+// first three, then a count — or says no tools are listed for this run.
 func mcpToolSummary(roster []domain.Tool, server string) string {
 	prefix := "mcp_" + server + "_"
 	var tools []string

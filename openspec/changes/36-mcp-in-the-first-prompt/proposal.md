@@ -5,7 +5,7 @@
 
 ## What
 - The research kind gains `mcp: $mcp`: the configured, enabled servers, one line each — `name — purpose` — under a first line that says their tools are reached through `karta`, and a last line naming the two verbs (unchanged). No servers: no section.
-- The purpose is the operator's new `description:` line in the server's manifest; without one, a summary of the tools the live roster offers under the server (`9 tools: brave_web_search, …`); a server not live yet says `tools not listed yet`.
+- The purpose is the operator's new `description:` line in the server's manifest; without one, a summary of the tools the live roster offers under the server (`9 tools: brave_web_search, …`); a server whose tools are not offered says `no tools listed for this run`.
 - A home whose research kind still carries the shipped dynamic tail gains the line once, at the end; an owner-shaped file is never written (the owner adds `- mcp: $mcp`).
 - Not here: Quick Chat (it offers MCP tools as native tool definitions — unchanged), ward allowlists, results on disk, a semantic MCP index.
 

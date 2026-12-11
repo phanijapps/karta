@@ -76,3 +76,14 @@ No P0; 1 P1, 5 P2 — all fixed:
 | P2 the first line promised more than a run may get; "not listed yet" read as "will be" for a dead server | "the tools a run may use are reached through…"; `no tools listed for this run` | `TestMCPBody`, `TestMCPServerLines` |
 | P2 a multi-line `description:` broke the one-line row | the purpose is collapsed to one line | `TestMCPServerLines` — plant: `a folded description: …` |
 | P2 records: "twelve plants" for eleven rows; stale comments (the wrapper's two lists, the retired `Capability.Prompt` text, the temp prefix) | fourteen rows; the comments say the current thing | — |
+
+## Review round 2 (`zbot-reviewer`, read-only over 4047ca7 — closing)
+
+No P0; 1 P1, 3 P2 — all fixed:
+
+| Finding | Fix | Test |
+|---|---|---|
+| P1 the normative delta and the proposal still said the retired `tools not listed yet` | both say `no tools listed for this run` | — |
+| P2 the `MCPBody` fallback and a boot comment kept the old wording | both updated | — |
+| P2 the second `keepMCPDescription` call site (the edit-as-JSON replace) had no test; the rename checked only the snapshot | the test drives the replace and reads the renamed file | `TestMcpUpdateKeepsTheDescription` — plant: the replace's call removed → `after the edit-as-JSON replace: the manifest lost its description` |
+| P2 records: "six package documents" (seven); D4 did not name the mapper; D2's "like every input's" | all three | — |

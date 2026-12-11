@@ -27,7 +27,7 @@ func MCPBody(servers []MCPServer) string {
 	for _, s := range servers {
 		purpose := s.Purpose
 		if purpose == "" {
-			purpose = "tools not listed yet"
+			purpose = "no tools listed for this run"
 		}
 		b.WriteString("- " + s.Name + " — " + purpose + "\n")
 	}

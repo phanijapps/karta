@@ -63,4 +63,15 @@ func TestMcpUpdateKeepsTheDescription(t *testing.T) {
 	if renamed.Description != "Web search through Brave" {
 		t.Fatalf("the rename lost the description: %+v", renamed)
 	}
+	manifest = renamed.Path
+	hasLine("after the rename")
+	// an edit-as-JSON replace: the mapper does not know the key (it warns
+	// "ignored unknown key"), so the manifest's current line is kept
+	if code, body := mustDo(t, daemon, "POST", "/api/mcps/import", map[string]any{
+		"document":    "{\"mcpServers\":{\"brave2\":{\"command\":\"brave-mcp\",\"args\":[\"--quiet\"]}}}",
+		"replaceName": "brave2",
+	}); code != http.StatusOK {
+		t.Fatalf("import replace: %d %s", code, body)
+	}
+	hasLine("after the edit-as-JSON replace")
 }
