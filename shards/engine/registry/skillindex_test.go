@@ -321,3 +321,20 @@ func TestRowsTrim(t *testing.T) {
 		t.Fatalf("the footer does not name the way to the rest:\n%s", tr)
 	}
 }
+
+// TestRowsNameTheSearch (35c): the first prompt's rows say how to find a
+// skill by what it is for — with few rows too, not only when rows are
+// left out (the NFL run: thirteen rows, none a match, and no word about
+// the search). A list — `karta skill list`, the ward packet — is already
+// a list: it keeps the plain sentence.
+func TestRowsNameTheSearch(t *testing.T) {
+	entries := []SkillEntry{entry("alpha", "Does alpha."), entry("beta", "Does beta.")}
+	rows := Rows(entries)
+	intro, _, _ := strings.Cut(rows, "\n")
+	if !strings.Contains(intro, `karta skill search "`) || !strings.Contains(intro, "what it is for") {
+		t.Fatalf("the prompt's rows do not name the search:\n%s", rows)
+	}
+	if list := ListRows(entries); strings.Contains(list, "skill search") {
+		t.Fatalf("a list needs no pointer:\n%s", list)
+	}
+}

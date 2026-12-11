@@ -431,7 +431,8 @@ func TestWrapperSkillsAreRows(t *testing.T) {
 	eng.mu.Lock()
 	sp := eng.lastReq.SystemPrompt
 	eng.mu.Unlock()
-	for _, want := range []string{"<skills>", "Instructions the person keeps for particular kinds of task", "- clean-code: Pragmatic coding standards. (/home/u/.zbot/skills/clean-code/SKILL.md)"} {
+	// 35c: the section points at the search by meaning, with two rows only
+	for _, want := range []string{"<skills>", "Instructions the person keeps for particular kinds of task", `karta skill search "`, "- clean-code: Pragmatic coding standards. (/home/u/.zbot/skills/clean-code/SKILL.md)"} {
 		if !strings.Contains(sp, want) {
 			t.Fatalf("prompt missing %q:\n%s", want, sp)
 		}

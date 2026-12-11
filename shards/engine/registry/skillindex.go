@@ -136,7 +136,9 @@ func Rows(entries []SkillEntry) string {
 		offered = offered[:RowsMax]
 	}
 	var b strings.Builder
-	b.WriteString("Instructions the person keeps for particular kinds of task, one file each. Read a file when your task matches its description.\n")
+	// The pointer to the search is in the first line, whatever the count:
+	// a run with thirteen rows and no match had no word about it (35c).
+	b.WriteString("Instructions the person keeps for particular kinds of task, one file each. Read a file when your task matches its description; when no row does, `karta skill search \"what you need\"` finds one by what it is for.\n")
 	for _, e := range offered {
 		b.WriteString(e.Row() + "\n")
 	}

@@ -209,5 +209,6 @@ A goal session runs with one tool, memory and knowledge verbs, the ward
 shell and typed refusals; skills as index rows, the meter and the
 model-decided budget arrive with changes 31–35 on the alpha-hand line,
 and 35b has the cheapest configured model describe each skill for the
-search (`karta skill search`), in the background — `skills.semantic_model`
+search (`karta skill search`, which the skills section itself names as the
+way to find a skill by what it is for), in the background — `skills.semantic_model`
 names another model when wanted.
