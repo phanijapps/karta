@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -126,5 +127,53 @@ func TestSessionStateCarriesNoAnalysis(t *testing.T) {
 	}
 	if len(original) != 2 {
 		t.Fatalf("the original intent carries more than the goal and its availability: %v", original)
+	}
+}
+
+// TestReplayPagesPastRetiredRows (38c, review round 1): a page of the
+// replay that is all retired rows must not end the replay — the rows
+// after it still reach the client (the cursor is the last row READ,
+// delivered or not, and the loop continues while the store has more).
+func TestReplayPagesPastRetiredRows(t *testing.T) {
+	t.Parallel()
+	db, err := zbotstore.Open(t.TempDir() + "/pages.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if _, err := db.EnsureSession("sess-p", "research"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 150; i++ {
+		if err := db.AppendEvent(zbotstore.Event{ID: fmt.Sprintf("evt-a%03d", i), SessionID: "sess-p", Kind: string(domain.EventAnalysisBypassed), Payload: `{"intent_analysis":{"status":"bypassed"}}`}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.AppendEvent(zbotstore.Event{ID: "evt-last", SessionID: "sess-p", Kind: string(domain.EventSession), Payload: `{"text":"goal: after the analyst"}`}); err != nil {
+		t.Fatal(err)
+	}
+	srv := New(nil, nil, nil, nil, nil, eventbus.New(), db, nil, nil, nil, nil, "test")
+	daemon := httptest.NewServer(srv.Routes())
+	defer daemon.Close()
+	var sb strings.Builder
+	ctx, cancel := context.WithTimeout(context.Background(), 800*time.Millisecond)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, daemon.URL+"/api/sessions/sess-p/events", nil)
+	res, err := daemon.Client().Do(req)
+	if err == nil {
+		defer res.Body.Close()
+		sc := bufio.NewScanner(res.Body)
+		for sc.Scan() {
+			sb.WriteString(sc.Text() + "\n")
+		}
+	} else if !errors.Is(err, context.DeadlineExceeded) && !strings.Contains(err.Error(), "context deadline exceeded") {
+		t.Fatalf("GET events: %v", err)
+	}
+	body := sb.String()
+	if !strings.Contains(body, "after the analyst") {
+		t.Fatalf("the row after a page of retired rows never reached the client:\n%s", body)
+	}
+	if strings.Contains(body, "event: analysis_") {
+		t.Fatalf("a retired row reached the client:\n%s", body)
 	}
 }

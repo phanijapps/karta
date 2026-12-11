@@ -115,16 +115,20 @@ func writeReplayDone(w http.ResponseWriter, lastID string, count int) {
 	_, _ = fmt.Fprintf(w, "event: replay_done\ndata: %s\n\n", data)
 }
 
-// dbSessionEvents maps persisted rows to frames, skipping the analyst's
-// retired rows (38c): the four `analysis_*` kinds and the legacy
-// `intent_analysis` one stay in the database and never reach a client.
-func (s *Server) dbSessionEvents(sessionID, afterID string, limit int) ([]sseEvent, error) {
+// dbSessionEvents maps one page of persisted rows to frames, skipping
+// the analyst's retired rows (38c): the four `analysis_*` kinds and the
+// legacy `intent_analysis` one stay in the database and never reach a
+// client. The cursor is the last row READ (delivered or skipped) and
+// `more` says the store may hold further rows — a page that is all
+// retired rows must not end a replay (the rows after it still replay).
+func (s *Server) dbSessionEventsPage(sessionID, afterID string, limit int) (out []sseEvent, cursor string, more bool, err error) {
 	storeEvents, err := s.db.Events(sessionID, afterID, limit)
 	if err != nil {
-		return nil, err
+		return nil, afterID, false, err
 	}
-	out := make([]sseEvent, 0, len(storeEvents))
+	out = make([]sseEvent, 0, len(storeEvents))
 	for _, e := range storeEvents {
+		cursor = e.ID // every row read advances the cursor, retired ones too
 		var payload struct {
 			Text               string                      `json:"text"`
 			Agent              string                      `json:"agent"`
@@ -152,5 +156,11 @@ func (s *Server) dbSessionEvents(sessionID, afterID string, limit int) ([]sseEve
 		ev := sseEvent{ID: e.ID, SessionID: e.SessionID, Kind: kind, Text: payload.Text, Ward: payload.Ward, Agent: agent, ExecutionID: e.ExecutionID, Delegation: payload.Delegation, SessionState: payload.SessionState, ExecutionTelemetry: payload.ExecutionTelemetry, GoalPlan: payload.GoalPlan, GoalProgress: payload.GoalProgress, EvidenceReview: payload.EvidenceReview, Steering: payload.Steering, Timestamp: ts}
 		out = append(out, ev)
 	}
-	return out, nil
+	return out, cursor, len(storeEvents) == limit, nil
+}
+
+// dbSessionEvents is one page's frames.
+func (s *Server) dbSessionEvents(sessionID, afterID string, limit int) ([]sseEvent, error) {
+	out, _, _, err := s.dbSessionEventsPage(sessionID, afterID, limit)
+	return out, err
 }

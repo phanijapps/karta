@@ -44,16 +44,16 @@ func (s *Server) StreamSessionEvents(w http.ResponseWriter, r *http.Request, ses
 	afterID := ""
 	replayed := 0
 	for {
-		events, err := s.dbSessionEvents(string(sessionId), afterID, 100)
+		events, cursor, more, err := s.dbSessionEventsPage(string(sessionId), afterID, 100)
 		if err != nil {
 			break
 		}
 		for _, evt := range events {
 			writeSSE(w, evt)
-			afterID = evt.ID
 			replayed++
 		}
-		if len(events) < 100 {
+		afterID = cursor // the last row read, delivered or skipped (38c)
+		if !more {
 			break
 		}
 	}
