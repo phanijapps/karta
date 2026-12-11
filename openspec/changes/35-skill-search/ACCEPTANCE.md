@@ -84,3 +84,7 @@ No P0; 1 P1, 6 P2 — all fixed:
 | P2-4 records: a plant row's text; no AC ran `TestWardUsePacketIsNeverCapped`; `tasks.md` trailing labels; test gaps — the shadowed carry, an engine hit reachable by the name alone | AC1 runs the wardtools test; the shadowed case in `TestSkillIndexWrittenAtBoot` (plant: the shadowed not carried → `a shadowed skill lost its semantic fields`); the engine's hit reachable only through the meaning (`yfinance-workflows`, "market data pulls") | by the two tests |
 | P2-5 the delta pinned neither "a list is never capped" nor the run-time reader | the requirement gains both; scenario "A list is never capped"; "Found by meaning" in a session with no ward | — |
 | P2-6 the top-eight truncation was silent; a sysprompt comment "the skills section lists them" | `… and N more matched: `karta skill list` lists them all.`; the comment names the search | `TestKartaSkillSearch` (eight rows — plant: uncapped → `the search lists at most eight`) |
+
+## Review round 3 (`zbot-reviewer`, read-only over 63347a5 — closing)
+
+No P0, no P1, 3 P2 (records only) — all fixed: `tasks.md`'s counts (twelve plants, three rounds); design D2 said `PlainRows` twice (merged); the engine's package document predates the search's footer (now says it).

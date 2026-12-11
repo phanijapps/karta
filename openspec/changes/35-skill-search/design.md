@@ -7,8 +7,8 @@ A run's rows overlay the index's semantic fields (`CarrySemantic` over the fresh
 
 ## D2 — One rows function for the prompt, one for lists
 
-`ListRows` (the introduction + every offered row) serves `karta skill list` and the ward packet; `PlainRows` the search results. (Round 1: the cap had leaked into the lists by editing `Rows` in place.)
-`Rows` (the prompt section): the ward's rows lead, the user's follow, at most `RowsMax` (16), then `… and N more: karta skill search "…" lists them.` `PlainRows` is the rows alone (the search results, and what `ListRows` builds on): a list is a list.
+`ListRows` (the introduction + every offered row) serves `karta skill list` and the ward packet; `PlainRows` is the rows alone — the search results, and what `ListRows` builds on. A list is a list. (Round 1: the cap had leaked into both lists by editing `Rows` in place.)
+`Rows` (the prompt section): the ward's rows lead, the user's follow, at most `RowsMax` (16), then `… and N more: karta skill search "…" lists them.`
 
 ## D3 — The verb
 `skill search QUERY` → `skill_search`, positional one argument (a quoted phrase is one argument), in every run's inventory beside `skill list` when the composition root supplies the session's skills. The top eight; a longer result ends with `… and N more matched: `karta skill list` lists them all.`; a miss names `karta skill list`.
