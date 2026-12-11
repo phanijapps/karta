@@ -82,7 +82,6 @@ export async function mockDaemon(page: Page) {
   // The live stream replays the delegation lifecycle (durable replay).
   await page.route((url) => url.pathname === `/api/sessions/${INR}/events`, (route) => {
     const frames = [
-      'event: analysis_completed\ndata: ' + JSON.stringify({ id: 'e0', kind: 'analysis_completed', agent: 'intent-analyst', execution_id: 'exec-intent-1', text: 'Task Analysis: analyze-inr-usd-pressures', intent_analysis: { status: 'analyzed', primary_intent: 'analyze-inr-usd-pressures', complexity: 'M', step_budget: 8 } }),
       'event: delegation_started\ndata: ' + JSON.stringify({ id: 'e1', kind: 'delegation_started', agent: 'research-agent', execution_id: CHILD_RESEARCH, text: 'Delegated to research-agent: research INR pressures', delegation: { child_agent: 'research-agent', task: 'research INR pressures', execution_id: CHILD_RESEARCH } }),
       'event: delegation_completed\ndata: ' + JSON.stringify({ id: 'e2', kind: 'delegation_completed', agent: 'research-agent', execution_id: CHILD_RESEARCH, text: 'research-agent finished (completed)', delegation: { child_agent: 'research-agent', task: 'research INR pressures', execution_id: CHILD_RESEARCH, tokens_in: 1102, tokens_out: 7961, duration_ms: 84000, status: 'completed' } }),
       'event: delegation_started\ndata: ' + JSON.stringify({ id: 'e3', kind: 'delegation_started', agent: 'builder-agent', execution_id: CHILD_BUILDER, text: 'Delegated to builder-agent: build charts', delegation: { child_agent: 'builder-agent', task: 'build charts', execution_id: CHILD_BUILDER } }),
@@ -97,7 +96,7 @@ export async function openInrSession(page: Page) {
   const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
   // Selecting the ward activates its LAST EXECUTED session — the INR run.
   await nav.locator('.ward-row', { hasText: 'stock-analysis' }).click({ force: true });
-  await expect(page.locator('.analysis-chip')).toContainText('analyze-inr-usd-pressures');
+  await expect(page.locator('.analysis-chip')).toContainText('Run details');
 }
 
 test('undelivered steering survives replay and stays in its session draft', async ({ page }) => {
@@ -319,16 +318,16 @@ test('delegation telemetry replays with unknown usage and updates from live even
   await dialog.getByRole('button', { name: 'Close delegation' }).click();
   await send('execution_telemetry', { id: 'root-selection', kind: 'execution_telemetry', agent: 'root', execution_id: 'exec-root-r-inr',
     execution_telemetry: { ...payload, model: 'provider/root', model_source: 'user', model_reason: 'Explicit selection' } });
-  await page.getByRole('button', { name: 'Task analysis details' }).click();
+  await page.getByRole('button', { name: 'Run details', exact: true }).click();
   await expect(page.getByText('provider/root (Selected by you)')).toBeVisible();
   await expect(page.getByText('Explicit selection')).toBeVisible();
-  await page.getByRole('button', { name: 'Close task analysis' }).click();
+  await page.getByRole('button', { name: 'Close run details' }).click();
   const plan = { execution_id: 'exec-root-r-inr', revision: 1, steps: [{ id: 'research', task: 'Check sources', depends_on: [], acceptance_criteria: ['Cite evidence'], status: 'pending', agent: 'research-agent' }] };
   await send('plan_created', { id: 'plan-1', kind: 'plan_created', execution_id: plan.execution_id, goal_plan: { plan } });
-  // Plan and provisional progress are telemetry: shown in the Task Analysis
+  // Plan and provisional progress are telemetry: shown in the run details
   // dialog, never in the main content area.
-  await page.getByRole('button', { name: 'Task analysis details' }).click();
-  const planCard = page.getByRole('dialog', { name: 'Task Analysis' });
+  await page.getByRole('button', { name: 'Run details', exact: true }).click();
+  const planCard = page.getByRole('dialog', { name: 'Run details' });
   await expect(planCard).toContainText('Check sources');
   await expect(planCard).toContainText('Cite evidence');
   await expect(page.getByText('Goal plan')).toHaveCount(1); // only the dialog's heading, never a content block
@@ -509,7 +508,7 @@ test('a stale state response never overwrites newer run totals', async ({ page }
   await nav.locator('.ward-row', { hasText: 'stock-analysis' }).click({ force: true }); // selects INR → stale fetch #1 pending
   await nav.locator('.session.child', { hasText: 'Older run' }).click();
   await nav.locator('.session.child', { hasText: 'INR vs USD' }).click(); // fetch #2 (fresh) lands before #1
-  await expect(page.locator('.analysis-chip')).toContainText('analyze-inr-usd-pressures');
+  await expect(page.locator('.analysis-chip')).toContainText('Run details');
   if ((await page.getByRole('complementary', { name: 'Session context' }).count()) === 0) {
     await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
   }
@@ -520,7 +519,7 @@ test('a stale state response never overwrites newer run totals', async ({ page }
   // Wait out the stale response: the totals and the analysis must stand.
   await page.waitForTimeout(900);
   await expect(work.locator('footer.run-foot')).toContainText('Session: 1M prompt');
-  await expect(page.locator('.analysis-chip')).toContainText('analyze-inr-usd-pressures');
+  await expect(page.locator('.analysis-chip')).toContainText('Run details');
 });
 
 test('interleaved children nest under their own delegation by execution, not by order', async ({ page }) => {
@@ -558,7 +557,7 @@ test('interleaved children nest under their own delegation by execution, not by 
   const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
   await nav.locator('.ward-row', { hasText: 'stock-analysis' }).click({ force: true });
   await nav.locator('.session.child', { hasText: 'Interleaved children' }).click();
-  await expect(page.locator('.analysis-chip')).toContainText('inter');
+  await expect(page.locator('.analysis-chip')).toContainText('Run details');
   if ((await page.getByRole('complementary', { name: 'Session context' }).count()) === 0) {
     await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
   }
@@ -627,7 +626,7 @@ test('a legacy run with two delegations in one step and a report between intent 
   ], truncated: false }) }));
   await page.goto('/');
   await page.getByRole('navigation', { name: 'Workspace navigation' }).locator('.ward-row', { hasText: 'stock-analysis' }).click({ force: true });
-  await expect(page.locator('.analysis-chip')).toContainText('legacy-shape');
+  await expect(page.locator('.analysis-chip')).toContainText('Run details');
   const main = page.getByRole('main');
   // ONE turn: one user bubble, both pills resolved, one answer.
   await expect(main.getByLabel('Your message')).toHaveCount(1);
@@ -688,7 +687,7 @@ test('a mixed id / id-less result sequence never strands a turn open', async ({ 
   ], truncated: false }) }));
   await page.goto('/');
   await page.getByRole('navigation', { name: 'Workspace navigation' }).locator('.ward-row', { hasText: 'stock-analysis' }).click({ force: true });
-  await expect(page.locator('.analysis-chip')).toContainText('mixed');
+  await expect(page.locator('.analysis-chip')).toContainText('Run details');
   const main = page.getByRole('main');
   await expect(main.getByLabel('Your message')).toHaveCount(2);
   await expect(main.getByRole('article', { name: 'Final answer' })).toHaveCount(2);

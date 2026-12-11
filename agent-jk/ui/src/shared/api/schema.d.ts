@@ -1091,19 +1091,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read the session's state (row + latest intent analysis)
-         * @description The session-model state surface: the session row plus the
-         *     session's LATEST terminal intent analysis (read from the persisted
-         *     analysis_completed / analysis_bypassed / analysis_failed events —
-         *     status, reason, the FULL contract: primary intent, hidden intents,
-         *     solution path, complexity, budget, approach and explanation, ward
-         *     action/name/archetype/reason, recommended skills/agents/MCP tools,
-         *     dropped names, and the decision's model, tokens, duration and
-         *     attempts). The chat
-         *     surface's Task Analysis card and the context panel render from
-         *     THIS, never by parsing transcript rows. Sessions without an
-         *     analysis (chat sessions, fresh shells) carry no intent_analysis
-         *     block.
+         * Read the session's state (row + original research intent)
+         * @description The session-model state surface: the session row plus a research
+         *     session's original intent — its goal and the availability of an
+         *     analysis recorded before the pre-run analyst was retired (38b/38c;
+         *     no analysis is made or exposed since: the `analysis_*` rows of old
+         *     sessions are never replayed and carry no payload on the wire).
          */
         get: operations["getSessionState"];
         put?: never;
@@ -1722,8 +1715,6 @@ export interface components {
         SessionState: {
             session: components["schemas"]["Session"];
             original_research_intent?: components["schemas"]["OriginalResearchIntent"];
-            intent_analysis?: components["schemas"]["IntentAnalysisPayload"];
-            intent_analysis_event?: components["schemas"]["IntentAnalysisEvent"];
             goal_plan?: components["schemas"]["GoalPlan"];
             goal_progress?: components["schemas"]["GoalProgress"];
             synthesis_candidate?: components["schemas"]["SynthesisCandidate"];
@@ -1735,9 +1726,6 @@ export interface components {
             goal: string;
             /** @enum {string} */
             analysis_availability: "available" | "unavailable" | "ambiguous";
-            analysis?: components["schemas"]["IntentAnalysisPayload"];
-            analysis_event_id?: components["schemas"]["Id"];
-            analysis_execution_id?: components["schemas"]["Id"];
         };
         SessionExecution: {
             id: components["schemas"]["Id"];
@@ -1985,13 +1973,6 @@ export interface components {
                 scheme?: "system" | "light" | "dark";
             };
         };
-        /** @description The terminal analysis event the state's `intent_analysis` came from — its durable identity, so a client orders decisions by identity rather than by arrival time. */
-        IntentAnalysisEvent: {
-            id: components["schemas"]["Id"];
-            execution_id: string;
-            /** Format: date-time */
-            timestamp: string;
-        };
         /**
          * @description How a model's metadata was found in the model-metadata catalog — through the configured provider's binding (`bound`, the vendor's own declaration, full metadata) or across vendors (`cross`, the smallest limits anyone publishes for this exact id, no tool support). Absent when nothing matched.
          * @enum {string}
@@ -2037,10 +2018,10 @@ export interface components {
          */
         WindowSource: "ollama" | "file" | "catalog" | "table" | "catalog-min" | "fallback";
         /**
-         * @description Mirrors the domain TimelineEventKind set. The analysis trail is `analysis_started` followed by exactly one terminal kind (`analysis_completed`, `analysis_bypassed`, `analysis_failed`); the pre-existing `intent_analysis` kind is gone (durable replay translates legacy rows to the terminal kind by status).
+         * @description Mirrors the domain TimelineEventKind set. The analyst's four `analysis_*` kinds are retired (38c) — rows already stored stay in the database and are never replayed.
          * @enum {string}
          */
-        TimelineEventKind: "session" | "agent_step" | "delegation" | "delegation_queued" | "delegation_dequeued" | "delegation_started" | "delegation_completed" | "tool_call" | "hook_decision" | "compaction_triggered" | "alaya_tool_invoked" | "chat_delta" | "analysis_started" | "analysis_completed" | "analysis_bypassed" | "analysis_failed" | "ward_entered" | "ward_created" | "post_created" | "follow_granted" | "post_reposted" | "post_pinned" | "post_closed" | "execution_telemetry" | "goal_progress" | "plan_created" | "plan_updated" | "plan_step_started" | "plan_step_completed" | "plan_step_failed" | "plan_step_cancelled";
+        TimelineEventKind: "session" | "agent_step" | "delegation" | "delegation_queued" | "delegation_dequeued" | "delegation_started" | "delegation_completed" | "tool_call" | "hook_decision" | "compaction_triggered" | "alaya_tool_invoked" | "chat_delta" | "ward_entered" | "ward_created" | "post_created" | "follow_granted" | "post_reposted" | "post_pinned" | "post_closed" | "execution_telemetry" | "goal_progress" | "plan_created" | "plan_updated" | "plan_step_started" | "plan_step_completed" | "plan_step_failed" | "plan_step_cancelled";
         TimelineEvent: {
             id: components["schemas"]["Id"];
             session_id: components["schemas"]["Id"];
@@ -2059,8 +2040,6 @@ export interface components {
             /** @description Carries the metadata for the five post_* and follow_granted kinds. Never a post body: a private feed's content is readable only through the feed's visibility rules. */
             session_state?: components["schemas"]["SessionStatePayload"];
             alaya_tool_invoked?: components["schemas"]["AlayaToolInvokedPayload"];
-            /** @description Carries the analysis payload for the four `analysis_*` kinds (the property keeps its name for the session-state and card consumers). */
-            intent_analysis?: components["schemas"]["IntentAnalysisPayload"];
             ward?: components["schemas"]["WardEventPayload"];
             execution_telemetry?: components["schemas"]["ExecutionTelemetry"];
             goal_plan?: components["schemas"]["GoalPlanEvent"];
@@ -2085,66 +2064,6 @@ export interface components {
             last_event_id: string;
             /** @description How many durable events were replayed. */
             count: number;
-        };
-        /** @description Analyst suggestion only; the host must validate it before routing. */
-        IntentModelProposal: {
-            agent: string;
-            step_id?: string;
-            model: string;
-            reason: string;
-        };
-        /** @description One pre-execution intent analysis outcome for a root goal run — started (the call is in flight), analyzed (with the contract summary and its cost), bypassed (trivial goal, disabled, or no pre-run analyst — one engine, the model picks its own ward, plan and tools), or failed (non-fatal; the run proceeds). */
-        IntentAnalysisPayload: {
-            /** @enum {string} */
-            status: "started" | "analyzed" | "bypassed" | "failed";
-            /** @description Why the analysis was bypassed or failed; absent for a successful analysis. */
-            reason?: string;
-            /** @description The resolved analysis model as `provider/model`. */
-            model?: string;
-            /** @description The output mode the analyst used (`text_json`). */
-            mode?: string;
-            /** @description The resolved context window in tokens. */
-            context_window?: number;
-            /** @description Where the window came from. */
-            window_source?: components["schemas"]["WindowSource"];
-            /** @description Prompt tokens summed over every attempt. */
-            tokens_in?: number;
-            /** @description Completion tokens summed over every attempt. */
-            tokens_out?: number;
-            /** @description Wall-clock duration of the whole decision. */
-            duration_ms?: number;
-            /** @description Completion attempts made (correction retries included). */
-            attempts?: number;
-            /** @description The safety valve fired — packet caps shrank to fit `window - 4000`. */
-            trimmed?: boolean;
-            primary_intent?: string;
-            /** @enum {string} */
-            complexity?: "S" | "M" | "L" | "XL";
-            /** @description The engine step budget derived from complexity. */
-            step_budget?: number;
-            /** @enum {string} */
-            approach?: "simple" | "graph";
-            /** @enum {string} */
-            ward_action?: "use_existing" | "create_new";
-            ward_name?: string;
-            /** @description The validated skill names the analysis recommended for the run (the skills section lists them as rows). */
-            recommended_skills?: string[];
-            /** @description The validated agent names recommended for delegation. */
-            recommended_agents?: string[];
-            /** @description Bounded analyst suggestions; not model selections or authorization. */
-            model_proposals?: components["schemas"]["IntentModelProposal"][];
-            /** @description Actionable unstated expectations the analyst read into the request (the v1 contract's hidden intents). */
-            hidden_intents?: string[];
-            /** @description The analyst's high-level solution path (the v1 string; S2 replaces it with a structured plan). */
-            solution_path?: string;
-            /** @description Why the analyst chose the approach and ward. */
-            explanation?: string;
-            /** @description The validated MCP tool names recommended for the run (advisory until the orchestrator mounts them). */
-            recommended_mcp_tools?: string[];
-            ward_archetype?: string;
-            ward_reason?: string;
-            /** @description Recommended names the runtime dropped because they are not in the index (drop-and-warn). */
-            dropped?: string[];
         };
         /** @description One alaya tool invocation (memory_* / knowledge_* tools) — the observable heartbeat of the alaya capability. */
         AlayaToolInvokedPayload: {

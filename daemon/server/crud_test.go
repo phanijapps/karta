@@ -393,58 +393,27 @@ func TestSessionState(t *testing.T) {
 		t.Fatalf("session row: %v", body)
 	}
 
-	// Persist analyses; the LATEST TERMINAL one wins (a later started
-	// event never shadows the last completed decision), and a legacy
-	// intent_analysis row still reads as a terminal analysis.
-	persist := func(id, kind, intent string) {
+	// The analyst's rows — the four analysis kinds and the legacy
+	// intent_analysis one — never reach the state (38c): persisted, they
+	// stay the database's.
+	persist := func(id, kind string) {
 		t.Helper()
-		payload, _ := json.Marshal(map[string]any{"text": "t", "intent_analysis": map[string]any{
-			"status": "analyzed", "primary_intent": intent, "complexity": "M",
-			"step_budget": 8, "approach": "graph", "tokens_in": 900,
-			"recommended_skills": []string{"pdf"}, "recommended_agents": []string{"research-agent"},
-			"hidden_intents": []string{"unstated expectation"}, "solution_path": "step one, step two", "explanation": "why",
-		}})
+		payload, _ := json.Marshal(map[string]any{"text": "t", "intent_analysis": map[string]any{"status": "analyzed", "primary_intent": id}})
 		if err := db.AppendEvent(store.Event{ID: "evt-test-" + id, SessionID: sid, Kind: kind, Payload: string(payload)}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	persist("first-intent", "analysis_completed", "first-intent")
-	persist("second-intent", "analysis_completed", "second-intent")
-	persist("in-flight", "analysis_started", "in-flight")
+	persist("first-intent", "analysis_completed")
+	persist("in-flight", "analysis_started")
+	persist("legacy", "intent_analysis")
 	code, body = mutate(t, "GET", url+"/api/sessions/"+sid+"/state", nil)
 	if code != http.StatusOK {
 		t.Fatalf("state: %d", code)
 	}
-	ia := body["intent_analysis"].(map[string]any)
-	if ia["primary_intent"] != "second-intent" {
-		t.Fatalf("latest terminal analysis must win: %v", ia)
-	}
-	// The decision's durable identity rides along (ui-preferences D-P5).
-	if iae, _ := body["intent_analysis_event"].(map[string]any); iae["id"] != "evt-test-second-intent" || iae["execution_id"] != "" {
-		t.Fatalf("intent_analysis_event must name the latest terminal row: %v", body["intent_analysis_event"])
-	} else if _, err := time.Parse(time.RFC3339Nano, iae["timestamp"].(string)); err != nil {
-		t.Fatalf("intent_analysis_event.timestamp: %v", err)
-	}
-	if ia["tokens_in"] != float64(900) {
-		t.Fatalf("cost fields ride the state block: %v", ia)
-	}
-	// The full v1 contract rides the state block (intent-analysis-detail).
-	if hi, _ := ia["hidden_intents"].([]any); len(hi) != 1 || ia["solution_path"] != "step one, step two" || ia["explanation"] != "why" {
-		t.Fatalf("the analyst's full decision must reach session state: %v", ia)
-	}
-	skills, _ := ia["recommended_skills"].([]any)
-	if len(skills) != 1 || skills[0] != "pdf" {
-		t.Fatalf("recommended skills: %v", ia)
-	}
-	// A legacy row appended LAST is still a terminal analysis for the
-	// state surface (an upgraded home's last pre-upgrade decision).
-	persist("legacy", "intent_analysis", "legacy-intent")
-	code, body = mutate(t, "GET", url+"/api/sessions/"+sid+"/state", nil)
-	if code != http.StatusOK {
-		t.Fatalf("state: %d", code)
-	}
-	if ia := body["intent_analysis"].(map[string]any); ia["primary_intent"] != "legacy-intent" {
-		t.Fatalf("legacy rows read as terminal state: %v", ia)
+	for _, gone := range []string{"intent_analysis", "intent_analysis_event", "first-intent", "legacy"} {
+		if raw, _ := json.Marshal(body); strings.Contains(string(raw), gone) {
+			t.Fatalf("a retired analysis reached the state (%q): %s", gone, raw)
+		}
 	}
 
 	// Unknown session: 404.

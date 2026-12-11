@@ -8,7 +8,8 @@ Research sessions have bookmarkable `/research/<session-id>` paths. The app rest
 
 The delegation details drawer displays the latest attributed execution phase, model, elapsed time, deadline budget and completed-call usage from `execution_telemetry` events. The daemon persists each phase snapshot and includes the latest snapshot in session state; the shared stream rebuilds its per-execution view in replay order. Missing usage and budgets remain explicitly unknown or unavailable. Delegation pills show queued calls until a slot becomes available or the call is cancelled.
 
-The task analysis panel shows the root model, selection source and available
+The run-details popover (the task analysis panel until the analyst left,
+38c) shows the root model, selection source and available
 reason. Each delegation's details show the same fields for that child; an
 unavailable selection reason is left unknown and a rejected assignment is
 identified as a fallback rather than presented as the selected model.

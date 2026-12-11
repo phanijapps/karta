@@ -1,9 +1,6 @@
 package server
 
 import (
-	"encoding/json"
-	"fmt"
-
 	"zbot/daemon/server/apigen"
 	"zbot/shard/engine/store"
 )
@@ -22,21 +19,6 @@ func (s *Server) originalResearchIntent(sessionID string) (*apigen.OriginalResea
 		return nil, nil
 	}
 	result := &apigen.OriginalResearchIntent{Goal: item.Goal, AnalysisAvailability: apigen.OriginalResearchIntentAnalysisAvailability(item.Availability)}
-	if item.AnalysisJSON != "" {
-		var analysis apigen.IntentAnalysisPayload
-		if err := json.Unmarshal([]byte(item.AnalysisJSON), &analysis); err != nil {
-			return nil, fmt.Errorf("decode original research analysis: %w", err)
-		}
-		result.Analysis = &analysis
-	}
-	if item.EventID != "" {
-		id := apigen.Id(item.EventID)
-		result.AnalysisEventId = &id
-	}
-	if item.ExecutionID != "" {
-		id := apigen.Id(item.ExecutionID)
-		result.AnalysisExecutionId = &id
-	}
 	return result, nil
 }
 

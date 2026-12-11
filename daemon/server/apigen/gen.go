@@ -462,90 +462,6 @@ func (e HookAction) Valid() bool {
 	}
 }
 
-// Defines values for IntentAnalysisPayloadApproach.
-const (
-	IntentAnalysisPayloadApproachGraph  IntentAnalysisPayloadApproach = "graph"
-	IntentAnalysisPayloadApproachSimple IntentAnalysisPayloadApproach = "simple"
-)
-
-// Valid indicates whether the value is a known member of the IntentAnalysisPayloadApproach enum.
-func (e IntentAnalysisPayloadApproach) Valid() bool {
-	switch e {
-	case IntentAnalysisPayloadApproachGraph:
-		return true
-	case IntentAnalysisPayloadApproachSimple:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for IntentAnalysisPayloadComplexity.
-const (
-	L  IntentAnalysisPayloadComplexity = "L"
-	M  IntentAnalysisPayloadComplexity = "M"
-	S  IntentAnalysisPayloadComplexity = "S"
-	XL IntentAnalysisPayloadComplexity = "XL"
-)
-
-// Valid indicates whether the value is a known member of the IntentAnalysisPayloadComplexity enum.
-func (e IntentAnalysisPayloadComplexity) Valid() bool {
-	switch e {
-	case L:
-		return true
-	case M:
-		return true
-	case S:
-		return true
-	case XL:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for IntentAnalysisPayloadStatus.
-const (
-	IntentAnalysisPayloadStatusAnalyzed IntentAnalysisPayloadStatus = "analyzed"
-	IntentAnalysisPayloadStatusBypassed IntentAnalysisPayloadStatus = "bypassed"
-	IntentAnalysisPayloadStatusFailed   IntentAnalysisPayloadStatus = "failed"
-	IntentAnalysisPayloadStatusStarted  IntentAnalysisPayloadStatus = "started"
-)
-
-// Valid indicates whether the value is a known member of the IntentAnalysisPayloadStatus enum.
-func (e IntentAnalysisPayloadStatus) Valid() bool {
-	switch e {
-	case IntentAnalysisPayloadStatusAnalyzed:
-		return true
-	case IntentAnalysisPayloadStatusBypassed:
-		return true
-	case IntentAnalysisPayloadStatusFailed:
-		return true
-	case IntentAnalysisPayloadStatusStarted:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for IntentAnalysisPayloadWardAction.
-const (
-	CreateNew   IntentAnalysisPayloadWardAction = "create_new"
-	UseExisting IntentAnalysisPayloadWardAction = "use_existing"
-)
-
-// Valid indicates whether the value is a known member of the IntentAnalysisPayloadWardAction enum.
-func (e IntentAnalysisPayloadWardAction) Valid() bool {
-	switch e {
-	case CreateNew:
-		return true
-	case UseExisting:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for KnowledgeTypeConflictCode.
 const (
 	AcceptedLimit       KnowledgeTypeConflictCode = "accepted_limit"
@@ -1328,19 +1244,19 @@ func (e ProvisionalFindingStatus) Valid() bool {
 
 // Defines values for RecallLane.
 const (
-	RecallLaneGraph   RecallLane = "graph"
-	RecallLaneKeyword RecallLane = "keyword"
-	RecallLaneVector  RecallLane = "vector"
+	Graph   RecallLane = "graph"
+	Keyword RecallLane = "keyword"
+	Vector  RecallLane = "vector"
 )
 
 // Valid indicates whether the value is a known member of the RecallLane enum.
 func (e RecallLane) Valid() bool {
 	switch e {
-	case RecallLaneGraph:
+	case Graph:
 		return true
-	case RecallLaneKeyword:
+	case Keyword:
 		return true
-	case RecallLaneVector:
+	case Vector:
 		return true
 	default:
 		return false
@@ -1795,10 +1711,6 @@ func (e SynthesisCandidateUnavailableReason) Valid() bool {
 const (
 	TimelineEventKindAgentStep           TimelineEventKind = "agent_step"
 	TimelineEventKindAlayaToolInvoked    TimelineEventKind = "alaya_tool_invoked"
-	TimelineEventKindAnalysisBypassed    TimelineEventKind = "analysis_bypassed"
-	TimelineEventKindAnalysisCompleted   TimelineEventKind = "analysis_completed"
-	TimelineEventKindAnalysisFailed      TimelineEventKind = "analysis_failed"
-	TimelineEventKindAnalysisStarted     TimelineEventKind = "analysis_started"
 	TimelineEventKindChatDelta           TimelineEventKind = "chat_delta"
 	TimelineEventKindCompactionTriggered TimelineEventKind = "compaction_triggered"
 	TimelineEventKindDelegation          TimelineEventKind = "delegation"
@@ -1832,14 +1744,6 @@ func (e TimelineEventKind) Valid() bool {
 	case TimelineEventKindAgentStep:
 		return true
 	case TimelineEventKindAlayaToolInvoked:
-		return true
-	case TimelineEventKindAnalysisBypassed:
-		return true
-	case TimelineEventKindAnalysisCompleted:
-		return true
-	case TimelineEventKindAnalysisFailed:
-		return true
-	case TimelineEventKindAnalysisStarted:
 		return true
 	case TimelineEventKindChatDelta:
 		return true
@@ -2761,102 +2665,6 @@ type HookDecision struct {
 // Id defines model for Id.
 type Id = string
 
-// IntentAnalysisEvent The terminal analysis event the state's `intent_analysis` came from — its durable identity, so a client orders decisions by identity rather than by arrival time.
-type IntentAnalysisEvent struct {
-	ExecutionId string    `json:"execution_id"`
-	Id          Id        `json:"id"`
-	Timestamp   time.Time `json:"timestamp"`
-}
-
-// IntentAnalysisPayload One pre-execution intent analysis outcome for a root goal run — started (the call is in flight), analyzed (with the contract summary and its cost), bypassed (trivial goal, disabled, or no pre-run analyst — one engine, the model picks its own ward, plan and tools), or failed (non-fatal; the run proceeds).
-type IntentAnalysisPayload struct {
-	Approach *IntentAnalysisPayloadApproach `json:"approach,omitempty"`
-
-	// Attempts Completion attempts made (correction retries included).
-	Attempts   *int                             `json:"attempts,omitempty"`
-	Complexity *IntentAnalysisPayloadComplexity `json:"complexity,omitempty"`
-
-	// ContextWindow The resolved context window in tokens.
-	ContextWindow *int `json:"context_window,omitempty"`
-
-	// Dropped Recommended names the runtime dropped because they are not in the index (drop-and-warn).
-	Dropped *[]string `json:"dropped,omitempty"`
-
-	// DurationMs Wall-clock duration of the whole decision.
-	DurationMs *int `json:"duration_ms,omitempty"`
-
-	// Explanation Why the analyst chose the approach and ward.
-	Explanation *string `json:"explanation,omitempty"`
-
-	// HiddenIntents Actionable unstated expectations the analyst read into the request (the v1 contract's hidden intents).
-	HiddenIntents *[]string `json:"hidden_intents,omitempty"`
-
-	// Mode The output mode the analyst used (`text_json`).
-	Mode *string `json:"mode,omitempty"`
-
-	// Model The resolved analysis model as `provider/model`.
-	Model *string `json:"model,omitempty"`
-
-	// ModelProposals Bounded analyst suggestions; not model selections or authorization.
-	ModelProposals *[]IntentModelProposal `json:"model_proposals,omitempty"`
-	PrimaryIntent  *string                `json:"primary_intent,omitempty"`
-
-	// Reason Why the analysis was bypassed or failed; absent for a successful analysis.
-	Reason *string `json:"reason,omitempty"`
-
-	// RecommendedAgents The validated agent names recommended for delegation.
-	RecommendedAgents *[]string `json:"recommended_agents,omitempty"`
-
-	// RecommendedMcpTools The validated MCP tool names recommended for the run (advisory until the orchestrator mounts them).
-	RecommendedMcpTools *[]string `json:"recommended_mcp_tools,omitempty"`
-
-	// RecommendedSkills The validated skill names the analysis recommended for the run (the skills section lists them as rows).
-	RecommendedSkills *[]string `json:"recommended_skills,omitempty"`
-
-	// SolutionPath The analyst's high-level solution path (the v1 string; S2 replaces it with a structured plan).
-	SolutionPath *string                     `json:"solution_path,omitempty"`
-	Status       IntentAnalysisPayloadStatus `json:"status"`
-
-	// StepBudget The engine step budget derived from complexity.
-	StepBudget *int `json:"step_budget,omitempty"`
-
-	// TokensIn Prompt tokens summed over every attempt.
-	TokensIn *int `json:"tokens_in,omitempty"`
-
-	// TokensOut Completion tokens summed over every attempt.
-	TokensOut *int `json:"tokens_out,omitempty"`
-
-	// Trimmed The safety valve fired — packet caps shrank to fit `window - 4000`.
-	Trimmed       *bool                            `json:"trimmed,omitempty"`
-	WardAction    *IntentAnalysisPayloadWardAction `json:"ward_action,omitempty"`
-	WardArchetype *string                          `json:"ward_archetype,omitempty"`
-	WardName      *string                          `json:"ward_name,omitempty"`
-	WardReason    *string                          `json:"ward_reason,omitempty"`
-
-	// WindowSource Where the window came from.
-	WindowSource *WindowSource `json:"window_source,omitempty"`
-}
-
-// IntentAnalysisPayloadApproach defines model for IntentAnalysisPayload.Approach.
-type IntentAnalysisPayloadApproach string
-
-// IntentAnalysisPayloadComplexity defines model for IntentAnalysisPayload.Complexity.
-type IntentAnalysisPayloadComplexity string
-
-// IntentAnalysisPayloadStatus defines model for IntentAnalysisPayload.Status.
-type IntentAnalysisPayloadStatus string
-
-// IntentAnalysisPayloadWardAction defines model for IntentAnalysisPayload.WardAction.
-type IntentAnalysisPayloadWardAction string
-
-// IntentModelProposal Analyst suggestion only; the host must validate it before routing.
-type IntentModelProposal struct {
-	Agent  string  `json:"agent"`
-	Model  string  `json:"model"`
-	Reason string  `json:"reason"`
-	StepId *string `json:"step_id,omitempty"`
-}
-
 // KnowledgeType defines model for KnowledgeType.
 type KnowledgeType struct {
 	Aliases   []string   `json:"aliases"`
@@ -3377,11 +3185,7 @@ type OpenAiModelListObject string
 
 // OriginalResearchIntent defines model for OriginalResearchIntent.
 type OriginalResearchIntent struct {
-	// Analysis One pre-execution intent analysis outcome for a root goal run — started (the call is in flight), analyzed (with the contract summary and its cost), bypassed (trivial goal, disabled, or no pre-run analyst — one engine, the model picks its own ward, plan and tools), or failed (non-fatal; the run proceeds).
-	Analysis             *IntentAnalysisPayload                     `json:"analysis,omitempty"`
 	AnalysisAvailability OriginalResearchIntentAnalysisAvailability `json:"analysis_availability"`
-	AnalysisEventId      *Id                                        `json:"analysis_event_id,omitempty"`
-	AnalysisExecutionId  *Id                                        `json:"analysis_execution_id,omitempty"`
 
 	// Goal The original user goal, retained independently of follow-up runs.
 	Goal string `json:"goal"`
@@ -3727,13 +3531,7 @@ type SessionState struct {
 	GoalPlan *GoalPlan `json:"goal_plan,omitempty"`
 
 	// GoalProgress Attributed provisional work; it does not establish factual verification.
-	GoalProgress *GoalProgress `json:"goal_progress,omitempty"`
-
-	// IntentAnalysis One pre-execution intent analysis outcome for a root goal run — started (the call is in flight), analyzed (with the contract summary and its cost), bypassed (trivial goal, disabled, or no pre-run analyst — one engine, the model picks its own ward, plan and tools), or failed (non-fatal; the run proceeds).
-	IntentAnalysis *IntentAnalysisPayload `json:"intent_analysis,omitempty"`
-
-	// IntentAnalysisEvent The terminal analysis event the state's `intent_analysis` came from — its durable identity, so a client orders decisions by identity rather than by arrival time.
-	IntentAnalysisEvent    *IntentAnalysisEvent    `json:"intent_analysis_event,omitempty"`
+	GoalProgress           *GoalProgress           `json:"goal_progress,omitempty"`
 	OriginalResearchIntent *OriginalResearchIntent `json:"original_research_intent,omitempty"`
 	Session                Session                 `json:"session"`
 	SynthesisCandidate     *SynthesisCandidate     `json:"synthesis_candidate,omitempty"`
@@ -4022,10 +3820,7 @@ type TimelineEvent struct {
 	Hook         *HookDecision `json:"hook,omitempty"`
 	Id           Id            `json:"id"`
 
-	// IntentAnalysis Carries the analysis payload for the four `analysis_*` kinds (the property keeps its name for the session-state and card consumers).
-	IntentAnalysis *IntentAnalysisPayload `json:"intent_analysis,omitempty"`
-
-	// Kind Mirrors the domain TimelineEventKind set. The analysis trail is `analysis_started` followed by exactly one terminal kind (`analysis_completed`, `analysis_bypassed`, `analysis_failed`); the pre-existing `intent_analysis` kind is gone (durable replay translates legacy rows to the terminal kind by status).
+	// Kind Mirrors the domain TimelineEventKind set. The analyst's four `analysis_*` kinds are retired (38c) — rows already stored stay in the database and are never replayed.
 	Kind      TimelineEventKind `json:"kind"`
 	ParentId  *Id               `json:"parent_id,omitempty"`
 	SessionId Id                `json:"session_id"`
@@ -4046,7 +3841,7 @@ type TimelineEvent struct {
 	Ward *WardEventPayload `json:"ward,omitempty"`
 }
 
-// TimelineEventKind Mirrors the domain TimelineEventKind set. The analysis trail is `analysis_started` followed by exactly one terminal kind (`analysis_completed`, `analysis_bypassed`, `analysis_failed`); the pre-existing `intent_analysis` kind is gone (durable replay translates legacy rows to the terminal kind by status).
+// TimelineEventKind Mirrors the domain TimelineEventKind set. The analyst's four `analysis_*` kinds are retired (38c) — rows already stored stay in the database and are never replayed.
 type TimelineEventKind string
 
 // ToolCallPayload defines model for ToolCallPayload.
@@ -4738,7 +4533,7 @@ type ServerInterface interface {
 	// ResumeSession Resume a waiting session with user input
 	// (POST /api/sessions/{sessionId}/resume)
 	ResumeSession(w http.ResponseWriter, r *http.Request, sessionId SessionId)
-	// GetSessionState Read the session's state (row + latest intent analysis)
+	// GetSessionState Read the session's state (row + original research intent)
 	// (GET /api/sessions/{sessionId}/state)
 	GetSessionState(w http.ResponseWriter, r *http.Request, sessionId SessionId)
 	// SteerSession Send a message into a session's active run
@@ -5080,7 +4875,7 @@ func (_ Unimplemented) ResumeSession(w http.ResponseWriter, r *http.Request, ses
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetSessionState Read the session's state (row + latest intent analysis)
+// GetSessionState Read the session's state (row + original research intent)
 // (GET /api/sessions/{sessionId}/state)
 func (_ Unimplemented) GetSessionState(w http.ResponseWriter, r *http.Request, sessionId SessionId) {
 	w.WriteHeader(http.StatusNotImplemented)

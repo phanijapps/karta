@@ -270,10 +270,6 @@ export async function refreshProviderModels(
 
 /** One transcript row from the daemon. */
 export type ChatMessage = components["schemas"]["ChatMessage"];
-/** The intent-analysis event payload (timeline SSE + session state). */
-export type IntentAnalysisPayload =
-  components["schemas"]["IntentAnalysisPayload"];
-
 /** Page one session's transcript: next_cursor is the last DELIVERED
  * seq. Empty sessionId = the quick chat (default). */
 export async function syncChatMessages(
@@ -325,8 +321,6 @@ export async function listSessions(
 
 /** The session-state surface: session row + LATEST intent analysis
  * (the analysis card and context panel render from this). */
-export type SessionAnalysis =
-  components["schemas"]["IntentAnalysisPayload"];
 export type SessionStateResponse =
   operations["getSessionState"]["responses"][200]["content"]["application/json"];
 export const SESSION_STATE_ROUTE = "/api/sessions/{sessionId}/state" as const satisfies keyof paths;

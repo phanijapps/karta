@@ -133,7 +133,6 @@ func TestSessionsListAndShow(t *testing.T) {
 		sessions: &c.SessionList{Sessions: []c.SessionSummary{{Id: "r1", Type: "research", Ward: &ward, Status: "completed", Title: &title, UpdatedAt: time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)}}, Truncated: true, NextCursor: sp("100")},
 		states: map[string]*c.SessionState{"r1": {
 			Session:        c.Session{Id: "r1", Type: "research", Status: "completed", Ward: &ward},
-			IntentAnalysis: &c.IntentAnalysisPayload{PrimaryIntent: sp("compare GPUs")},
 		}},
 		tail: &c.ChatSync{Messages: []c.ChatMessage{{Seq: 1, Role: "user", Content: "hi\nthere"}, {Seq: 2, Role: "assistant", Content: "hello"}}},
 	}
@@ -142,7 +141,7 @@ func TestSessionsListAndShow(t *testing.T) {
 		t.Fatalf("list: %q %v", out, err)
 	}
 	out, err = run(t, f, "sessions", "show", "r1")
-	if err != nil || !strings.Contains(out, "ward stock-analysis") || !strings.Contains(out, "intent analysis: compare GPUs") ||
+	if err != nil || !strings.Contains(out, "ward stock-analysis") ||
 		!strings.Contains(out, "[1] user hi ⏎ there") || !strings.Contains(out, "[2] assistant hello") {
 		t.Fatalf("show (the tail in one request): %q %v", out, err)
 	}

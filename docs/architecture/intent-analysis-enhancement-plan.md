@@ -1,5 +1,7 @@
 # Intent Analysis — Enhancement Plan
 
+> **Retired (38a–38c, 2026-12-11).** The pre-run analyst's endpoints, machinery and contract surface are gone; intent analysis returns inside the session as a skill. This plan is kept as the record of what was built and why.
+
 > Research-driven: agentzero's shipped subsystem (Study A, 1,100 lines
 > read), Karta's current implementation (Study B), and external work
 > verified live (Study C — sources in §7). Decision document for the

@@ -30,8 +30,7 @@ trio: bubbletea v1, lipgloss v1, bubbles — pulled transitively).
   directly.
 - **What it renders** (D-T3): every contract kind with a mark; the
   `replay_done` control frame marks the boundary once (`── live ──`);
-  frames dedupe by id (the stated seam obligation). The analysis chip shows
-  the LAST terminal decision in stream order — the stream is the truth in
-  this slice. The composer's default model is the catalog's first entry
+  frames dedupe by id (the stated seam obligation). The analyst's rows
+  never reach the stream (38c) — the stream is the truth in this slice. The composer's default model is the catalog's first entry
   (the web picker's last-used endpoint is not in the contract —
   `chat.default-model` in the manifest).

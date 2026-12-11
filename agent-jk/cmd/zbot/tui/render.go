@@ -23,13 +23,12 @@ func (m *Model) applyFrame(f sse.Frame) {
 		return
 	}
 	var ev struct {
-		ID         string                   `json:"id"`
-		Kind       string                   `json:"kind"`
-		Text       string                   `json:"text"`
-		Agent      string                   `json:"agent"`
-		Intent     *c.IntentAnalysisPayload `json:"intent_analysis"`
-		Delegation *json.RawMessage         `json:"delegation"`
-		Tool       string                   `json:"tool"`
+		ID         string           `json:"id"`
+		Kind       string           `json:"kind"`
+		Text       string           `json:"text"`
+		Agent      string           `json:"agent"`
+		Delegation *json.RawMessage `json:"delegation"`
+		Tool       string           `json:"tool"`
 		ToolCall   *struct {
 			Tool string `json:"tool"`
 		} `json:"tool_call"`
@@ -89,9 +88,6 @@ func (m *Model) applyFrame(f sse.Frame) {
 		l.dim = true
 	case "analysis_started", "analysis_completed", "analysis_bypassed", "analysis_failed":
 		l.mark = "✦"
-		if ev.Intent != nil {
-			l.text = "analysis: " + string(ev.Intent.Status) + intentOf(ev.Intent)
-		}
 	case "alaya_tool_invoked":
 		l.mark = "◈"
 	case "ward_entered", "ward_created":
@@ -105,13 +101,6 @@ func (m *Model) applyFrame(f sse.Frame) {
 	}
 	m.lines = append(m.lines, l)
 	m.trim()
-}
-
-func intentOf(p *c.IntentAnalysisPayload) string {
-	if p.PrimaryIntent != nil && *p.PrimaryIntent != "" {
-		return " · " + *p.PrimaryIntent
-	}
-	return ""
 }
 
 // appendAssistant streams a delta into the pending assistant line.

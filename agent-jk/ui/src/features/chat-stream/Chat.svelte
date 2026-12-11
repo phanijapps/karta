@@ -8,12 +8,11 @@
   import { onDestroy, tick, untrack } from 'svelte';
   import { ArrowUp, Brain, Sparkles, Microscope, FolderOpen, RefreshCw, Info, X, Users } from '@lucide/svelte';
   import { sendChatMessage, streamChatMessage, continueSession, steerSession, retrySynthesis } from '../../shared/api/client';
-  import { costText, fmtTokens } from '../../entities/timeline-event/analysisText';
   import DelegationSlideout from './DelegationSlideout.svelte';
   import { delegationGroups, openDelegationTracker, parseCalls, type DelegationGroup } from './steps';
   import { renderMarkdown } from '../../shared/markdown/render';
   import type { Sessions } from '../../entities/session/session.svelte';
-  import type { ChatMessage, IntentAnalysisPayload } from '../../shared/api/client';
+  import type { ChatMessage } from '../../shared/api/client';
   import { withPendingTurn, awaitingRow, PENDING_TURN_KEY } from './pending-turn';
   import { isDelegationTool } from './delegation';
   import { steeringDelivered } from '../../shared/sse/steering-status';
@@ -168,23 +167,6 @@
     }
     return undefined;
   });
-  // Live analysis: the terminal SSE analysis_* events render the card
-  // the moment the decision lands (mid-run), not at completion. The
-  // started event only feeds the work stream.
-  // Live analysis: the session entity applies every terminal analysis
-  // frame from the session's stream (it outlives this view) and counts
-  // THIS run's decisions in `analysisEpoch`. Pending from send start until
-  // one lands — the chip shows "Analyzing…" instead of the previous
-  // decision. A session switch or a remount clears the pending state.
-  let analysisPending = $state(false);
-  // A session switch drops the previous session's stream (the entity
-  // reconnects for the new one) — nothing of ours is pending at open.
-  $effect(() => {
-    sessions.activeId;
-    sessions.isResearch;
-    sessions.analysisEpoch; // this run's decision landed
-    analysisPending = false;
-  });
   // Research sessions show their work in the right sidebar: open it
   // (on wide screens) every time a research session becomes active (the
   // session id and the type are tracked). The callback is UNTRACKED: the
@@ -194,6 +176,8 @@
     sessions.activeId; // every research session activation, not just the type flip
     if (sessions.isResearch) untrack(() => onresearch?.());
   });
+  // A session switch drops the previous session's stream (the entity
+  // reconnects for the new one) — nothing of ours is pending at open.
   const canSend = $derived(draft.trim() !== '' && !sending);
   // The message most recently handed to a live run, shown until its row lands.
   let pendingSteer = $state('');
@@ -286,21 +270,17 @@
     openDelegation = null;
     pillTrigger?.focus();
   }
-  // The Task Analysis popover (the (i) chip): open state + the
+  // The run-details popover (the (i) chip): open state + the
   // trigger ref for focus return on close.
   let analysisOpen = $state(false);
   let analysisTrigger = $state<HTMLButtonElement | null>(null);
-  const analysisAvailable = $derived(isResearch && !analysisPending && sessions.analysis !== null && !['bypassed', 'started'].includes((sessions.analysis as Record<string, any>).status));
-  const analysisCost = $derived(costText((sessions.analysis ?? {}) as Partial<IntentAnalysisPayload>));
-  // The analyst's full decision (hidden intents, solution path, resources,
-  // ward reason, explanation) for the popover's detail sections.
-  const ia = $derived((sessions.analysis ?? {}) as Partial<IntentAnalysisPayload>);
   // The goal plan, provisional progress and the original purpose are run
-  // telemetry: they live in the Task Analysis dialog, never in the main
+  // telemetry: they live in the run-details dialog, never in the main
   // content area.
   const hasRunTelemetry = $derived(
     isResearch
       && (sessions.originalResearchIntent !== undefined
+        || (rootTelemetry?.model ?? '') !== ''
         || (sessions.goalPlan?.steps.length ?? 0) > 0
         || (sessions.goalProgress?.findings.length ?? 0) > 0
         || (sessions.goalProgress?.unresolved.length ?? 0) > 0),
@@ -370,9 +350,6 @@
     }
     if (sessions.activeId !== sessionId) return;
     sending = true;
-    // Unconditional: the session's type may still be resolving — the chip
-    // (research only) must never flash the previous decision during a run.
-    analysisPending = true;
     streaming = true;
     reasoning = '';
     content = '';
@@ -399,10 +376,6 @@
         } finally {
           clearInterval(rosterTick);
         }
-        // A run that never reached its analysis (persona failure,
-        // transport error) emits no terminal event: release the pending
-        // state so the previous decision shows again.
-        if (!result?.ok) analysisPending = false;
       } else {
         try {
           result = await streamChatMessage(text, sessions.model, (d) => {
@@ -509,147 +482,48 @@
       </div>
     {/if}
     {#if isResearch}
-      <!-- Task Analysis: a compact chip + (i) — the analysis popover
-           (intent, complexity, budget, approach, ward, skills, dropped,
-           degradation reason) fed by SESSION STATE + the live SSE
-           event. Shown for every research session, pending or not. -->
+      <!-- Run details: an (i) button opening the popover with the
+           session's run telemetry — the goal plan, progress and the
+           original purpose. (The Task Analysis chip left with the
+           analyst, 38c.) -->
       <div class="analysis-chip-row">
-        <span class="analysis-chip" class:pending={!analysisAvailable}>
+        <span class="analysis-chip">
           <Microscope size={13} aria-hidden="true" />
-          {#if analysisAvailable}
-            <span class="chip-intent">{(sessions.analysis as Record<string, any>).primary_intent || 'Analysis'}</span>
-            {#if (sessions.analysis as Record<string, any>).complexity}
-              <span class="badge complexity" data-complexity={(sessions.analysis as Record<string, any>).complexity}>{(sessions.analysis as Record<string, any>).complexity}</span>
-            {/if}
-            {#if (sessions.analysis as Record<string, any>).ward_name}
-              <span class="badge ward"><FolderOpen size={11} aria-hidden="true" /> {(sessions.analysis as Record<string, any>).ward_name}</span>
-            {/if}
-          {:else}
-            <!-- Text only, never animated: during a run the chip must not
-                 show the PREVIOUS decision (workspace-panels G3 F5), so it
-                 says the run is analyzing; the live card under the message
-                 is the one voice that MOVES. -->
-            <span class="chip-intent muted">{analysisPending ? 'Analyzing…' : (sessions.analysis?.status === 'bypassed' && sessions.analysis.reason === 'research continuation reuses original session purpose') ? 'Original purpose reused' : 'No analysis yet'}</span>
-          {/if}
+          <span class="chip-intent">Run details</span>
           <button
             type="button"
             class="info-btn"
             bind:this={analysisTrigger}
-            aria-label="Task analysis details"
+            aria-label="Run details"
             aria-expanded={analysisOpen}
             aria-controls="analysis-popover"
-            disabled={!analysisAvailable && !hasRunTelemetry}
+            disabled={!hasRunTelemetry}
             onclick={() => (analysisOpen = !analysisOpen)}
           ><Info size={14} aria-hidden="true" /></button>
         </span>
       </div>
     {/if}
-    {#if analysisOpen && (analysisAvailable || hasRunTelemetry)}
+    {#if analysisOpen && hasRunTelemetry}
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
       <div class="analysis-popover-wrap" role="presentation">
-        <div id="analysis-popover" class="analysis-popover" role="dialog" aria-label="Task Analysis" tabindex="-1" onkeydown={(e) => { if (e.key === 'Escape') void closeAnalysis(); }}>
+        <div id="analysis-popover" class="analysis-popover" role="dialog" aria-label="Run details" tabindex="-1" onkeydown={(e) => { if (e.key === 'Escape') void closeAnalysis(); }}>
           <header class="analysis-head">
             <Microscope size={16} aria-hidden="true" />
-            <strong>Task Analysis</strong>
-            {#if analysisAvailable}
-              {#if (sessions.analysis as Record<string, any>).approach}
-                <span class="badge approach">{(sessions.analysis as Record<string, any>).approach}</span>
-              {/if}
-              {#if (sessions.analysis as Record<string, any>).complexity}
-                <span class="badge complexity" data-complexity={(sessions.analysis as Record<string, any>).complexity}>{(sessions.analysis as Record<string, any>).complexity}</span>
-              {/if}
-              {#if (sessions.analysis as Record<string, any>).ward_action}
-                <span class="badge ward"><FolderOpen size={11} aria-hidden="true" /> {(sessions.analysis as Record<string, any>).ward_name} · {(sessions.analysis as Record<string, any>).ward_action}</span>
-              {/if}
-            {/if}
-            <button type="button" class="icon-button pop-close" aria-label="Close task analysis" onclick={() => void closeAnalysis()}><X size={16} /></button>
+            <strong>Run details</strong>
+            <button type="button" class="icon-button pop-close" aria-label="Close run details" onclick={() => void closeAnalysis()}><X size={16} /></button>
           </header>
-          {#if analysisAvailable}
-          <dl class="analysis-meta">
-            {#if (sessions.analysis as Record<string, any>).primary_intent}
-              <div><dt>Intent</dt><dd>{(sessions.analysis as Record<string, any>).primary_intent}</dd></div>
-            {/if}
-            {#if (sessions.analysis as Record<string, any>).step_budget}
-              <div><dt>Budget</dt><dd>{(sessions.analysis as Record<string, any>).step_budget} steps</dd></div>
-            {/if}
-            <div><dt>Status</dt><dd>{(sessions.analysis as Record<string, any>).status}</dd></div>
-            {#if (sessions.analysis as Record<string, any>).model}
-              <div><dt>Analysis model</dt><dd>{(sessions.analysis as Record<string, any>).model}</dd></div>
-            {/if}
+          <dl class="analysis-facts">
             {#if rootTelemetry?.model}
-              <div><dt>Run model</dt><dd>{rootTelemetry.model} ({modelSelection(rootTelemetry.model_source)})</dd></div>
+              <div><dt>Model</dt><dd>{rootTelemetry.model} ({modelSelection(rootTelemetry.model_source)})</dd></div>
               {#if rootTelemetry.model_reason}<div><dt>Selection reason</dt><dd>{rootTelemetry.model_reason}</dd></div>{/if}
             {/if}
-            {#if analysisCost}
-              <div><dt>Cost</dt><dd>{analysisCost}</dd></div>
-            {/if}
-            {#if (sessions.analysis as Record<string, any>).context_window}
-              <div><dt>Window</dt><dd>{fmtTokens((sessions.analysis as Record<string, any>).context_window)}{(sessions.analysis as Record<string, any>).window_source ? ` (${(sessions.analysis as Record<string, any>).window_source})` : ''}{(sessions.analysis as Record<string, any>).trimmed ? ' · packet trimmed to fit' : ''}</dd></div>
-            {/if}
           </dl>
-          {/if}
-          <!-- The analyst's full decision: what it read into the request,
-               how it plans to proceed, and why. -->
-          {#if ia.hidden_intents?.length || ia.explanation}
-            <section class="analysis-section" aria-label="What the analyst saw">
-              <h4>What the analyst saw</h4>
-              {#if ia.hidden_intents?.length}
-                <ul class="analysis-list">
-                  {#each ia.hidden_intents as h}<li>{h}</li>{/each}
-                </ul>
-              {/if}
-              {#if ia.explanation}<p class="analysis-prose">{ia.explanation}</p>{/if}
-            </section>
-          {/if}
-          {#if ia.solution_path}
-            <section class="analysis-section" aria-label="Solution path">
-              <h4>Solution path</h4>
-              <p class="analysis-prose">{ia.solution_path}</p>
-            </section>
-          {/if}
-          {#if ia.model_proposals?.length}
-            <section class="analysis-section" aria-label="Model suggestions">
-              <h4>Model suggestions</h4>
-              <p class="muted small">Suggestions are checked against settings; actual models appear with each delegation.</p>
-              <ul class="analysis-list">
-                {#each ia.model_proposals as proposal}
-                  <li>{proposal.agent}{proposal.step_id ? ` · ${proposal.step_id}` : ''}: {proposal.model} — {proposal.reason}</li>
-                {/each}
-              </ul>
-            </section>
-          {/if}
-          {#if ia.recommended_skills?.length || ia.recommended_agents?.length || ia.recommended_mcp_tools?.length || ia.dropped?.length}
-            <section class="analysis-section" aria-label="Resources">
-              <h4>Resources</h4>
-              <div class="skills-row">
-                {#each ia.recommended_skills ?? [] as s}
-                  <span class="skill-chip" title="Provisioned for the run (the skills section)">{s}</span>
-                {/each}
-                {#each ia.recommended_agents ?? [] as s}
-                  <span class="skill-chip agent" title="Recommended for delegation">{s}</span>
-                {/each}
-                {#each ia.recommended_mcp_tools ?? [] as s}
-                  <span class="skill-chip mcp" title="Recommended MCP tool — advisory until the orchestrator mounts recommendations">⚙ {s}</span>
-                {/each}
-                {#if ia.recommended_mcp_tools?.length}<span class="muted small">MCP tools are recommendations only — not mounted for the run yet.</span>{/if}
-                {#each ia.dropped ?? [] as s}
-                  <span class="skill-chip dropped" title="Recommended but not in the index — dropped">{s} ✕ dropped</span>
-                {/each}
-              </div>
-            </section>
-          {/if}
-          {#if ia.ward_reason}
-            <p class="muted analysis-note">Ward — {ia.ward_reason}{ia.ward_archetype ? ` (${ia.ward_archetype} archetype)` : ''}</p>
-          {/if}
-          {#if analysisAvailable && (sessions.analysis as Record<string, any>).status === 'failed' && (sessions.analysis as Record<string, any>).reason}
-            <p class="muted analysis-note">Analysis degraded: {(sessions.analysis as Record<string, any>).reason}</p>
-          {/if}
           {#if sessions.originalResearchIntent}
             <section class="analysis-section" aria-label="Original research purpose">
               <h4>Original research purpose</h4>
               <p class="analysis-prose">{sessions.originalResearchIntent.goal}</p>
               {#if sessions.originalResearchIntent.analysis_availability === 'available'}
-                <p class="muted small">Original analysis: {sessions.originalResearchIntent.analysis?.primary_intent || 'Available'}</p>
+                <p class="muted small">Original analysis: recorded before the pre-run analyst was retired.</p>
               {:else if sessions.originalResearchIntent.analysis_availability === 'ambiguous'}
                 <p class="muted small">Original analysis could not be reliably attributed.</p>
               {:else}
@@ -994,13 +868,12 @@
   /* Task Analysis: compact chip + (i) popover (fed by session state) */
   .analysis-chip-row { display: flex; justify-self: start; max-width: min(48rem, 90%); }
   .analysis-chip { position: relative; display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .4rem .3rem .65rem; border-radius: 999px; border: 1px solid var(--accent, var(--ds-color-accent)); background: var(--ds-color-surface); color: var(--ds-color-accent-text); font-size: .76rem; }
-  .analysis-chip.pending { border-color: var(--ds-color-border); color: var(--ds-color-muted); }
+
   .analysis-chip .chip-intent { max-width: 22rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; }
-  .analysis-chip .chip-intent.muted { font-weight: 400; }
+
   /* Badges on the chip inherit its accent — the green ward badge on the
      indigo chip failed AA contrast in the light theme. */
-  .analysis-chip .badge, .analysis-chip .badge.ward,
-  .analysis-popover .badge.ward { color: inherit; border-color: currentColor; }
+
   .analysis-chip .info-btn { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; border: 1px solid currentColor; background: transparent; color: inherit; cursor: pointer; }
   .analysis-chip .info-btn:disabled { opacity: .4; cursor: not-allowed; }
   .analysis-chip .info-btn:hover:not(:disabled), .analysis-chip .info-btn[aria-expanded="true"] { background: var(--ds-color-accent); color: var(--ds-color-on-accent); }
@@ -1010,34 +883,15 @@
   .analysis-popover .analysis-section h4 { margin: 0; font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; color: var(--ds-color-muted); }
   .analysis-popover .analysis-list { margin: 0; padding-left: 1.1rem; font-size: .8rem; display: grid; gap: .15rem; }
   .analysis-popover .analysis-prose { margin: 0; font-size: .8rem; line-height: 1.45; }
-  .analysis-popover .skill-chip.agent { border-color: var(--ds-color-accent); }
-  .analysis-popover .skill-chip.mcp { border-style: dashed; }
+
   .analysis-popover .pop-close { margin-left: auto; }
-  .analysis-popover .analysis-meta { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; margin: 0; font-size: .8rem; }
-  .analysis-popover .analysis-meta div { display: contents; }
-  .analysis-popover .analysis-meta dt { color: var(--ds-color-muted); font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; }
-  .analysis-popover .analysis-meta dd { margin: 0; }
-  .analysis-popover .analysis-note { margin: 0; font-size: .76rem; }
-  .badge { display: inline-flex; align-items: center; gap: .25rem; font-size: .7rem; padding: .15rem .55rem; border-radius: 999px; border: 1px solid var(--ds-color-border); }
-  .badge.approach { color: var(--ds-color-accent-text); }
-  .badge.complexity { font-weight: 600; }
-  .badge.complexity[data-complexity='S'] { color: var(--ds-color-success-text); }
-  .badge.complexity[data-complexity='M'] { color: var(--ds-color-accent-text); }
-  .badge.complexity[data-complexity='L'] { color: var(--ds-color-danger-text); }
-  .badge.complexity[data-complexity='XL'] { color: var(--ds-color-danger-text); font-weight: 700; }
-  .badge.ward { color: var(--ds-color-success-text); }
-  .analysis-meta { display: flex; gap: 1.5rem; flex-wrap: wrap; margin: 0; font-size: .8rem; }
-  .analysis-meta div { display: grid; gap: .1rem; }
-  .analysis-meta dt { color: var(--ds-color-muted); font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; }
-  .analysis-meta dd { margin: 0; }
-  .skills-row { display: flex; gap: .35rem; flex-wrap: wrap; }
-  .skill-chip { display: inline-flex; align-items: center; gap: .25rem; font-size: .7rem; padding: .12rem .5rem; border-radius: 6px; background: var(--ds-color-accent-soft); color: var(--ds-color-accent-text); border: 1px solid color-mix(in oklch, var(--accent) 25%, transparent); }
+
   /* Dropped chips: explicit label + strikethrough carry the state —
    * NO opacity reduction (whole-element alpha breaks text contrast in
    * the light theme). */
   /* Dropped chips: full-contrast text + strikethrough + the ✕ label carry
      the state (muted text on the tinted chip failed AA in light theme). */
-  .skill-chip.dropped { color: var(--ds-color-text); text-decoration: line-through; }
+
   /* Delegation tree */
   /* The live work stream */
   .composer-region { padding: .75rem clamp(.75rem, 3vw, 2rem) .5rem; display: grid; gap: .4rem; border-top: 1px solid var(--ds-color-border); background: var(--ds-color-sidebar); min-width: 0; max-width: 100%; overflow: hidden; }

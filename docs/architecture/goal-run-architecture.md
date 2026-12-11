@@ -97,7 +97,7 @@ The daemon composes the system prompt for the run:
 # <Custom>*     (static, in order)
 # --- dynamic sections below ---
 # Context       memory records + knowledge graph, fused recall
-# Task Analysis approach, ward pick, resources, step budget
+# budget        the step budget, told (28) — no Task Analysis since 38b
 # skills        the session's skill rows (name, description, path — 34)
 # Active Ward   the constitution of the ward (slice 3)
 ```

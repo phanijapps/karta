@@ -12,13 +12,11 @@ import {
   listWards,
   syncChatMessages,
   type ChatMessage,
-  type SessionAnalysis,
   type SessionExecution,
   type SessionView,
 } from '../../shared/api/client';
 import { createTimeline, type Timeline, type GoalPlan } from '../../shared/sse/timeline.svelte';
-import { isTerminalAnalysisKind } from '../timeline-event/analysisText';
-import { parseStamp, stampAfter, stampBefore, type Stamp } from '../timeline-event/stamps';
+import { parseStamp, type Stamp } from '../timeline-event/stamps';
 
 /** One UNIQUE ward row: the ward plus its sessions (recency-ordered —
  * index 0 is the last executed). The warden (ward-<name>) is tagged. */
@@ -50,10 +48,6 @@ export function createSessions() {
   let wards = $state<{ name: string; title?: string }[]>([]);
   // The EXPANDED ward (its sessions render under it). Null = collapsed.
   let expandedWard = $state<string | null>(null);
-  // The ACTIVE session's latest intent analysis (the state surface —
-  // the analysis card and the context panel render from this, never
-  // from transcript parsing).
-  let analysis = $state<SessionAnalysis | null>(null);
   let originalResearchIntent = $state<import('../../shared/api/schema').components['schemas']['OriginalResearchIntent'] | undefined>();
   // The session's execution rows (root, analyst, children) with their
   // cost — the Work tab's run footer (run-legibility).
@@ -61,12 +55,8 @@ export function createSessions() {
   let snapshotPlan = $state<GoalPlan | undefined>();
   let snapshotProgress = $state<import('../../shared/sse/timeline.svelte').GoalProgress | undefined>();
 	let synthesisCandidate = $state<import('../../shared/api/schema').components['schemas']['SynthesisCandidate'] | undefined>();
-  // Analysis generation: only the LATEST request's response may land
-  // (switching sessions mid-fetch must not leak another session's
-  // analysis into the active card/panel).
-  let analysisGeneration = 0;
-  // Guards the executions/cost read independently of live analysis
-  // events: only the NEWEST state response may write them.
+  // Guards the executions/cost read: only the NEWEST state response may
+  // write them.
   let stateGeneration = 0;
   let purposeGeneration = 0;
   let sendError = $state('');
@@ -133,34 +123,9 @@ export function createSessions() {
     timeline.connect(id);
     return () => timeline.close();
   });
-  // Terminal analysis frames are consumed HERE, above the views: the
-  // stream outlives Chat, so a decision that lands while another view is
-  // open is applied all the same, and no view keeps a growing dedupe set
-  // (the timeline dedupes each connection). `analysis` is the newest known
-  // decision; `analysisEpoch` counts THIS run's decisions — the moment one
-  // lands, a pending chip can clear. The run is the one a view started in
-  // THIS session (`beginRun`); a run of another session never counts.
-  //
-  // Ordering is by IDENTITY first, then by EVENT TIME (ui-preferences
-  // D-P5): the state snapshot names the terminal event its decision came
-  // from (`SessionState.intent_analysis_event`), so a frame from THAT
-  // execution is the snapshot's own decision (skipped — already shown),
-  // and every other frame is ordered by its stamp against `analysisAt`,
-  // the stamp of the newest decision known — the snapshot's event or the
-  // newest applied frame. A frame applies only when stamped at or after
-  // it (a reconnect re-delivers history, possibly a partial replay; whether
-  // a frame is old is a fact of its stamp, not of its arrival, and no
-  // replay/live boundary on the wire is needed). A snapshot yields to a
-  // decision already applied that is NEWER than the snapshot's own event
-  // (one that landed while it was in flight). No request-time watermark,
-  // no grace: the daemon stamps an event before it persists it, and the
-  // snapshot's event time is exactly the boundary. A snapshot without the
-  // identity (an older daemon) falls back to watermarking at the request.
-  // Stamps carry the daemon's nanosecond precision (timeline-event/stamps).
+  // The run a view started in the active session (the anchor for
+  // "live" reads of the timeline); null after a switch.
   let run: { session: string; at: Stamp } | null = null;
-  let analysisAt: Stamp | null = null; // the newest decision known
-  let snapshotExecution: string | null = null;
-  let analysisEpoch = $state(0);
   /** Bumped when live rows are appended to the active transcript (so
    *  derived views re-run without replacing the array identity twice). */
   let transcriptEpoch = $state(0);
@@ -226,16 +191,7 @@ export function createSessions() {
   function scheduleTerminalRefresh() {
     setTimeout(() => { refreshPending = true; void refreshTranscript(); }, 400);
   }
-  let analysisRefreshTimer: ReturnType<typeof setTimeout> | null = null;
-  function scheduleAnalysisRefresh(sessionId: string) {
-    if (analysisRefreshTimer !== null) clearTimeout(analysisRefreshTimer);
-    analysisRefreshTimer = setTimeout(() => {
-      analysisRefreshTimer = null;
-      if (sessionId === activeId) void refreshOriginalPurpose(sessionId);
-    }, 120);
-  }
   $effect(() => () => {
-    if (analysisRefreshTimer !== null) clearTimeout(analysisRefreshTimer);
     purposeGeneration++;
   });
   $effect(() => timeline.onFrame((ev) => {
@@ -255,25 +211,26 @@ export function createSessions() {
     // manual reload (2026-12-01).
     if (ev.kind === 'session' && /completed|failed|cancelled|partial/i.test(ev.text ?? '')) {
       void loadRoster();
-      if (!ev.replayed) void loadAnalysis(activeId);
+      if (!ev.replayed) void loadState(activeId);
+    }
+    if (ev.kind === 'agent_step' && run !== null && !stateRefreshedForRun) {
+      stateRefreshedForRun = true;
+      void loadState(activeId);
     }
     if (ev.kind === 'session' && ev.text === 'Synthesis retry started' && !ev.replayed) void loadRoster();
-    if (!isTerminalAnalysisKind(ev.kind) || !ev.intentAnalysis) return;
-    const at = parseStamp(ev.timestamp);
-    if (run !== null && run.session === activeId && (at === null || !stampBefore(at, run.at))) analysisEpoch++;
-    if (snapshotExecution !== null && ev.executionId === snapshotExecution) return; // the snapshot's own decision, already shown
-    if (at && analysisAt && stampBefore(at, analysisAt)) return; // an older decision than the one known
-    analysis = ev.intentAnalysis as SessionAnalysis;
-    if (at) analysisAt = at;
-    // The original purpose and terminal event commit together. Replay is
-    // heuristic, so refresh even for accepted frames tagged as replayed.
-    if (ev.kind === 'analysis_completed') scheduleAnalysisRefresh(activeId);
   }));
   /** A send started in the ACTIVE session: terminal frames stamped before
    *  this moment (or from another session) are previous runs' decisions. */
   function beginRun() {
     run = { session: activeId, at: { ms: Date.now(), ns: 0 } };
+    stateRefreshedForRun = false; // the run's first live step re-reads the state
   }
+  // A run claims the session's purpose and opens its execution rows as
+  // it starts: the first step frame a run's stream delivers (replayed
+  // or live — a reconnect re-delivers the run's own steps) re-reads the
+  // state once, so the run details (the original purpose, the plan) are
+  // there mid-run.
+  let stateRefreshedForRun = true;
 
   let deletionEpoch = 0;
   const deletedAt = new Map<string, number>();
@@ -364,7 +321,7 @@ export function createSessions() {
       }
       await loadRoster();
       await loadTranscript(activeId);
-      await loadAnalysis(activeId);
+      await loadState(activeId);
     } catch {
       sendError = 'daemon';
     } finally {
@@ -372,32 +329,21 @@ export function createSessions() {
     }
   }
 
-  /** Refresh the active session's analysis from the state surface (a
-   *  snapshot that names its terminal event). */
-  async function loadAnalysis(sessionId: string) {
-    const mine = ++analysisGeneration;
+  /** Load the active session's state: the original research purpose, the
+   *  execution rows, the goal plan and progress. */
+  async function loadState(sessionId: string) {
     const mineState = ++stateGeneration;
     const minePurpose = ++purposeGeneration;
-    const requestedAt = Date.now(); // the fallback watermark when a snapshot names no event
     const state = await getSessionState(sessionId);
     if (sessionId !== activeId) return; // switched away
     if (mineState !== stateGeneration) return; // a newer state response won (no stale totals)
     if (state === null) return; // a FAILED request is not a snapshot: keep what is known
-    // The cost always applies (a live analysis event cannot invalidate it).
+    // The original purpose and the terminal event commit together.
     if (minePurpose === purposeGeneration) originalResearchIntent = state.original_research_intent;
     executions = state.executions ?? [];
     snapshotPlan = state.goal_plan;
     snapshotProgress = state.goal_progress;
 		synthesisCandidate = state.synthesis_candidate;
-    if (mine !== analysisGeneration) return; // an external apply won (applyLiveAnalysis)
-    const event = state.intent_analysis_event;
-    const snapshotAt = event?.timestamp ? parseStamp(event.timestamp) : { ms: requestedAt, ns: 0 };
-    if (!snapshotAt) return;
-    // Yield to a decision already applied that is NEWER than the snapshot's own event.
-    if (analysisAt && stampAfter(analysisAt, snapshotAt)) return;
-    analysis = state.intent_analysis ?? null;
-    analysisAt = snapshotAt;
-    snapshotExecution = event?.execution_id || null;
   }
 
   async function refreshOriginalPurpose(sessionId: string) {
@@ -411,20 +357,15 @@ export function createSessions() {
   /** Switch the active session (loads its transcript on first visit). */
   async function select(sessionId: string) {
     if (sessionId === activeId) return;
-    if (analysisRefreshTimer !== null) clearTimeout(analysisRefreshTimer);
-    analysisRefreshTimer = null;
     activeId = sessionId;
     sendError = '';
-    analysis = null;
     originalResearchIntent = undefined;
-    analysisAt = null;
-    snapshotExecution = null;
-    run = null; // the previous session's run is not this one's
+    run = null;
+    stateRefreshedForRun = true; // the previous session's run is not this one's
     executions = [];
     snapshotPlan = undefined;
 		snapshotProgress = undefined;
 		synthesisCandidate = undefined;
-    analysisGeneration++; // pending state fetches for the old session are stale
     purposeGeneration++;
     if (!(sessionId in transcripts)) {
       try {
@@ -433,7 +374,7 @@ export function createSessions() {
         sendError = 'daemon';
       }
     }
-    void loadAnalysis(sessionId);
+    void loadState(sessionId);
   }
 
   /** Select a WARD (its unique row): expand it and activate its LAST
@@ -500,18 +441,10 @@ export function createSessions() {
       cursors = { ...cursors, [sessionId]: cursor };
       transcripts = { ...transcripts, [sessionId]: [...seen] };
       await loadRoster();
-      await loadAnalysis(sessionId);
+      await loadState(sessionId);
     } catch {
       /* next load() surfaces daemon state */
     }
-  }
-
-  /** Apply a LIVE intent-analysis event (the SSE surface): the card
-   * renders the moment analysis lands, not at run completion. */
-  function applyLiveAnalysis(payload: Record<string, unknown> | undefined) {
-    if (!payload) return;
-    analysisGeneration++; // a pending state fetch is now stale
-    analysis = payload as SessionAnalysis;
   }
 
   /** Leave the active session's ward (clears the binding; the session
@@ -531,15 +464,9 @@ export function createSessions() {
     cursors = { ...cursors, [sessionId]: 0 };
     if (sessionId === activeId) {
       // Ignore a state request started before the clear completed.
-      if (analysisRefreshTimer !== null) clearTimeout(analysisRefreshTimer);
-      analysisRefreshTimer = null;
-      analysisGeneration++;
       stateGeneration++;
       purposeGeneration++;
-      analysis = null;
       originalResearchIntent = undefined;
-      analysisAt = null;
-      snapshotExecution = null;
     }
   }
 
@@ -593,16 +520,13 @@ export function createSessions() {
     set model(value: string) { model = value; },
     get loading() { return loading; },
     get rosterError() { return rosterError; },
-    get analysis() { return analysis; },
     get originalResearchIntent() { return originalResearchIntent; },
     get executions() { return executions; },
     get goalPlan() { return timeline.goalPlan ?? snapshotPlan; },
     get goalProgress() { return timeline.goalProgress ?? snapshotProgress; },
 		get synthesisCandidate() { return synthesisCandidate; },
     get timeline() { return timeline; },
-    applyLiveAnalysis,
     beginRun,
-    get analysisEpoch() { return analysisEpoch; },
     /** When the run of the ACTIVE session began (epoch ms), or null: the
      *  anchor for "live" reads of the timeline — only frames received at
      *  or after it belong to this run (the previous run's narration must

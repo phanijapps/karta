@@ -380,23 +380,6 @@ func (s *Server) ResumeSession(w http.ResponseWriter, r *http.Request, sessionId
 	writeError(w, http.StatusNotImplemented, "not_yet", "resume is not yet implemented — interactive goals arrive with the next engine change")
 }
 
-// legacyAnalysisKind picks the terminal analysis kind for a legacy
-// intent_analysis row from its status (a missing status reads as
-// completed — the row existed, so an analysis was recorded).
-func legacyAnalysisKind(p *domain.IntentAnalysisPayload) string {
-	if p == nil {
-		return string(domain.EventAnalysisCompleted)
-	}
-	switch p.Status {
-	case domain.IntentStatusBypassed:
-		return string(domain.EventAnalysisBypassed)
-	case domain.IntentStatusFailed:
-		return string(domain.EventAnalysisFailed)
-	default:
-		return string(domain.EventAnalysisCompleted)
-	}
-}
-
 // GetSessionState reads the session row plus its LATEST intent
 // analysis (the state surface: the UI's Task Analysis card and the
 // context panel render from this — never transcript parsing).
@@ -467,29 +450,6 @@ func (s *Server) GetSessionState(w http.ResponseWriter, r *http.Request, session
 				view.FinishedAt = &e.FinishedAt
 			}
 			*state.Executions = append(*state.Executions, view)
-		}
-	}
-	// The three terminal kinds plus the legacy pre-upgrade kind: an
-	// upgraded home's last pre-upgrade analysis still reads as state.
-	if ev, err := s.db.LatestEventOfKind(sid, string(domain.EventAnalysisCompleted), string(domain.EventAnalysisBypassed), string(domain.EventAnalysisFailed), legacyIntentAnalysisKind); err != nil {
-		writeError(w, http.StatusInternalServerError, "internal", err.Error())
-		return
-	} else if ev != nil {
-		var persisted struct {
-			IntentAnalysis *apigen.IntentAnalysisPayload `json:"intent_analysis"`
-		}
-		if err := json.Unmarshal([]byte(ev.Payload), &persisted); err == nil && persisted.IntentAnalysis != nil {
-			state.IntentAnalysis = persisted.IntentAnalysis
-			// The decision's durable identity rides along (ui-preferences
-			// D-P5): a client orders decisions by it — event id, the
-			// analyst's execution, the event's own time — instead of by
-			// arrival time. A row whose time does not parse yields no
-			// identity (the client falls back to time ordering).
-			if at, err := time.Parse(time.RFC3339Nano, ev.CreatedAt); err == nil {
-				state.IntentAnalysisEvent = &apigen.IntentAnalysisEvent{
-					Id: apigen.Id(ev.ID), ExecutionId: ev.ExecutionID, Timestamp: at,
-				}
-			}
 		}
 	}
 	writeJSON(w, http.StatusOK, state)

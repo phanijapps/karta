@@ -96,7 +96,7 @@ async function openSession(page: Page) {
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
   await nav.locator('.ward-row', { hasText: 'stock-analysis' }).click({ force: true });
-  await expect(page.locator('.analysis-chip')).toContainText('analyze-inr-usd-pressures');
+  await expect(page.locator('.analysis-chip')).toContainText('Run details');
 }
 
 test('replayed handoff keeps provenance and details after later work fills the Timeline', async ({ page }) => {

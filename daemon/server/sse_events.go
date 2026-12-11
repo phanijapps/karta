@@ -29,7 +29,6 @@ type sseEvent struct {
 	ExecutionID string
 	// Intent carries the analysis payload for the analysis_* kinds (both
 	// replay and live paths).
-	Intent *domain.IntentAnalysisPayload
 	// Ward carries the ward transition payload for ward_entered /
 	// ward_created events.
 	Ward *domain.WardEventPayload
@@ -50,11 +49,13 @@ type sseEvent struct {
 // durable rows still carry it.
 const legacyIntentAnalysisKind = "intent_analysis"
 
-// isAnalysisKind reports whether a timeline kind belongs to the
-// analysis trail (started + the three terminal kinds).
-func isAnalysisKind(kind domain.TimelineEventKind) bool {
+// isRetiredKind reports whether a stored kind belongs to the pre-run
+// analyst's trail — its four `analysis_*` kinds and the legacy
+// `intent_analysis` one. Retired (38c): such rows stay in the database
+// and are never replayed; the rest of a session's Timeline is.
+func isRetiredKind(kind string) bool {
 	switch kind {
-	case domain.EventAnalysisStarted, domain.EventAnalysisCompleted, domain.EventAnalysisBypassed, domain.EventAnalysisFailed:
+	case string(domain.EventAnalysisStarted), string(domain.EventAnalysisCompleted), string(domain.EventAnalysisBypassed), string(domain.EventAnalysisFailed), legacyIntentAnalysisKind:
 		return true
 	}
 	return false
@@ -73,9 +74,6 @@ func writeSSE(w http.ResponseWriter, e sseEvent) {
 	}
 	if e.ExecutionID != "" {
 		body["execution_id"] = e.ExecutionID
-	}
-	if e.Intent != nil {
-		body["intent_analysis"] = e.Intent
 	}
 	if e.Delegation != nil {
 		body["delegation"] = e.Delegation
@@ -117,10 +115,9 @@ func writeReplayDone(w http.ResponseWriter, lastID string, count int) {
 	_, _ = fmt.Fprintf(w, "event: replay_done\ndata: %s\n\n", data)
 }
 
-// dbSessionEvents maps persisted rows to frames: a legacy
-// `intent_analysis` row becomes the terminal analysis kind its recorded
-// status names, so pre-upgrade sessions keep rendering their analysis
-// card.
+// dbSessionEvents maps persisted rows to frames, skipping the analyst's
+// retired rows (38c): the four `analysis_*` kinds and the legacy
+// `intent_analysis` one stay in the database and never reach a client.
 func (s *Server) dbSessionEvents(sessionID, afterID string, limit int) ([]sseEvent, error) {
 	storeEvents, err := s.db.Events(sessionID, afterID, limit)
 	if err != nil {
@@ -129,30 +126,22 @@ func (s *Server) dbSessionEvents(sessionID, afterID string, limit int) ([]sseEve
 	out := make([]sseEvent, 0, len(storeEvents))
 	for _, e := range storeEvents {
 		var payload struct {
-			Text               string                        `json:"text"`
-			Agent              string                        `json:"agent"`
-			IntentAnalysis     *domain.IntentAnalysisPayload `json:"intent_analysis"`
-			Ward               *domain.WardEventPayload      `json:"ward"`
-			Delegation         *domain.DelegationPayload     `json:"delegation"`
-			SessionState       *domain.SessionStatePayload   `json:"session_state"`
-			ExecutionTelemetry *domain.ExecutionTelemetry    `json:"execution_telemetry"`
-			GoalPlan           *domain.GoalPlanEvent         `json:"goal_plan"`
-			GoalProgress       *domain.GoalProgress          `json:"goal_progress"`
-			EvidenceReview     *domain.EvidenceReview        `json:"evidence_review"`
-			Steering           *domain.SteeringEvent         `json:"steering"`
+			Text               string                      `json:"text"`
+			Agent              string                      `json:"agent"`
+			Ward               *domain.WardEventPayload    `json:"ward"`
+			Delegation         *domain.DelegationPayload   `json:"delegation"`
+			SessionState       *domain.SessionStatePayload `json:"session_state"`
+			ExecutionTelemetry *domain.ExecutionTelemetry  `json:"execution_telemetry"`
+			GoalPlan           *domain.GoalPlanEvent       `json:"goal_plan"`
+			GoalProgress       *domain.GoalProgress        `json:"goal_progress"`
+			EvidenceReview     *domain.EvidenceReview      `json:"evidence_review"`
+			Steering           *domain.SteeringEvent       `json:"steering"`
+		}
+		if isRetiredKind(e.Kind) {
+			continue
 		}
 		_ = json.Unmarshal([]byte(e.Payload), &payload)
 		kind := e.Kind
-		if e.Kind == legacyIntentAnalysisKind {
-			// legacy/flat storage: the payload itself may be the analysis JSON
-			if payload.IntentAnalysis == nil {
-				var p domain.IntentAnalysisPayload
-				if json.Unmarshal([]byte(e.Payload), &p) == nil {
-					payload.IntentAnalysis = &p
-				}
-			}
-			kind = legacyAnalysisKind(payload.IntentAnalysis)
-		}
 		// Attribution: the payload's agent when it carries one, else the
 		// execution's agent from the join (rows that predate it).
 		agent := payload.Agent
@@ -161,9 +150,6 @@ func (s *Server) dbSessionEvents(sessionID, afterID string, limit int) ([]sseEve
 		}
 		ts, _ := time.Parse(time.RFC3339Nano, e.CreatedAt)
 		ev := sseEvent{ID: e.ID, SessionID: e.SessionID, Kind: kind, Text: payload.Text, Ward: payload.Ward, Agent: agent, ExecutionID: e.ExecutionID, Delegation: payload.Delegation, SessionState: payload.SessionState, ExecutionTelemetry: payload.ExecutionTelemetry, GoalPlan: payload.GoalPlan, GoalProgress: payload.GoalProgress, EvidenceReview: payload.EvidenceReview, Steering: payload.Steering, Timestamp: ts}
-		if isAnalysisKind(domain.TimelineEventKind(kind)) {
-			ev.Intent = payload.IntentAnalysis
-		}
 		out = append(out, ev)
 	}
 	return out, nil

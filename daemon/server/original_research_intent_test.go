@@ -28,7 +28,7 @@ func TestOriginalResearchIntentStateIsOptionalAndIndependent(t *testing.T) {
 		t.Fatal(err)
 	}
 	v, err = s.originalResearchIntent("research")
-	if err != nil || v == nil || v.Goal != "Original purpose" || v.AnalysisAvailability != "unavailable" || v.Analysis != nil {
+	if err != nil || v == nil || v.Goal != "Original purpose" || v.AnalysisAvailability != "unavailable" {
 		t.Fatalf("state: %+v %v", v, err)
 	}
 	raw, err := json.Marshal(v)
@@ -77,13 +77,20 @@ func TestSessionStateKeepsOriginalAcrossLaterBypass(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("state %d: %v", code, state)
 	}
+	// the goal and the availability of an analysis recorded before the
+	// analyst left survive later runs; the payload itself is not on the
+	// wire (38c), and the retired rows never surface as state
 	original, ok := state["original_research_intent"].(map[string]any)
-	if !ok || original["goal"] != "original question" || original["analysis_availability"] != "available" || original["analysis_event_id"] != "analysis-first" {
+	if !ok || original["goal"] != "original question" || original["analysis_availability"] != "available" {
 		t.Fatalf("original: %v", state)
 	}
-	latest, ok := state["intent_analysis"].(map[string]any)
-	if !ok || latest["status"] != "bypassed" {
-		t.Fatalf("latest: %v", state)
+	for _, gone := range []string{"analysis", "analysis_event_id", "analysis_execution_id"} {
+		if _, has := original[gone]; has {
+			t.Fatalf("the original intent carries %q: %v", gone, original)
+		}
+	}
+	if _, has := state["intent_analysis"]; has {
+		t.Fatalf("a retired analysis reached the state: %v", state["intent_analysis"])
 	}
 }
 

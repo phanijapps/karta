@@ -149,3 +149,5 @@ the generated `ModelCatalog`, status included.
   `tests/_live/karta-shots.mjs` screenshots an existing research session
   (thread + Work tab, slideout, Context tab, Settings → Agents) — the
   signoff evidence; no run is started.
+
+**The analyst's surface left (38c).** The Task Analysis chip, popover sections, the context panel's analysis trail and "skills in use", and the session entity's decision ordering are gone with the contract's `analysis_*` kinds and `IntentAnalysisPayload`. The chip reads **Run details**: the run's model and selection source, the original research purpose (goal + availability), the goal plan and provisional progress. `shared/ui/format.ts` holds `fmtTokens` (the former `entities/timeline-event/analysisText.ts`). A run's first step frame re-reads the state once, so the details are there mid-run.

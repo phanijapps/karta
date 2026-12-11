@@ -103,9 +103,6 @@ func newSessionsShowCmd(api apiProvider) *cobra.Command {
 			if st.Session.Ward != nil {
 				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "ward %s\n", *st.Session.Ward)
 			}
-			if ia := st.IntentAnalysis; ia != nil {
-				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "intent analysis: %s · complexity %s · approach %s\n", strv(ia.PrimaryIntent), strv(ia.Complexity), strv(ia.Approach))
-			}
 			if st.Executions != nil {
 				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "executions: %d\n", len(*st.Executions))
 				for _, e := range *st.Executions {

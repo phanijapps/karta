@@ -61,8 +61,9 @@ const TRANSCRIPTS: Record<string, unknown[]> = {
   ],
 };
 
-/** Session-state mock: research sessions carry an analysis; the quick
- * chat carries none (lean — analysis never runs). */
+/** Session-state mock: research sessions carry their original purpose
+ * (the run-details popover's telemetry); the quick chat carries none
+ * (lean — no analyst runs, 38b/38c). */
 async function mockStates(page: Page) {
   await page.route((url) => /^\/api\/sessions\/[^/]+\/state$/.test(url.pathname), (route) => {
     const sid = new URL(route.request().url()).pathname.split('/')[3];
@@ -72,18 +73,7 @@ async function mockStates(page: Page) {
       : { id: sid, type: 'research', status: 'completed', ward: 'stock-analysis', updated_at: NOW };
     const body: Record<string, unknown> = { session };
     if (sid !== 'default') {
-      body.intent_analysis = {
-        status: 'analyzed',
-        primary_intent: 'comparative-research',
-        complexity: 'M',
-        step_budget: 8,
-        approach: 'graph',
-        ward_action: 'use_existing',
-        ward_name: 'stock-analysis',
-        recommended_skills: ['pdf', 'clean-code'],
-        recommended_agents: ['research-agent'],
-        dropped: ['duckduckgo'],
-      };
+      body.original_research_intent = { goal: 'comparative-research', analysis_availability: 'unavailable' };
     }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   });
@@ -318,21 +308,17 @@ test('sidebar groups sessions and switching swaps the transcript @scenario:sessi
   await expect(chatGroup.getByRole('button', { name: /Quick Chat/ })).not.toHaveAttribute('aria-current', 'true');
   await expect(page.getByLabel('Your message')).toContainText('AMD vs NVIDIA?');
   await expect(page.getByLabel('Active ward')).toContainText('stock-analysis');
-  // Task Analysis: a compact CHIP (intent + complexity + ward from
-  // session state) with an (i) that opens the detail popover — intent,
-  // budget, provisioned skills, dropped names. Escape closes and
-  // returns focus to the (i).
+  // Run details: a compact chip with an (i) that opens the popover with
+  // the session's telemetry — the original research purpose. Escape
+  // closes and returns focus to the (i). (The Task Analysis chip left
+  // with the analyst, 38c.)
   const chip = page.locator('.analysis-chip');
-  await expect(chip).toContainText('comparative-research');
-  await expect(chip).toContainText('stock-analysis');
-  await expect(page.getByRole('dialog', { name: 'Task Analysis' })).toHaveCount(0);
-  const info = page.getByRole('button', { name: 'Task analysis details' });
+  await expect(chip).toContainText('Run details');
+  await expect(page.getByRole('dialog', { name: 'Run details' })).toHaveCount(0);
+  const info = page.getByRole('button', { name: 'Run details', exact: true });
   await info.click();
-  const pop = page.getByRole('dialog', { name: 'Task Analysis' });
-  await expect(pop).toContainText('8 steps');
-  await expect(pop).toContainText('pdf');
-  await expect(pop.getByText('duckduckgo ✕ dropped')).toBeVisible();
-  await expect(pop).toContainText('analyzed');
+  const pop = page.getByRole('dialog', { name: 'Run details' });
+  await expect(pop.getByRole('region', { name: 'Original research purpose' })).toContainText('comparative-research');
   await page.keyboard.press('Escape');
   await expect(pop).toHaveCount(0);
   await expect(info).toBeFocused();
@@ -342,11 +328,11 @@ test('sidebar groups sessions and switching swaps the transcript @scenario:sessi
   await expect(work).toContainText('Delegated research-agent');
   await expect(page.getByRole('main').getByRole('button', { name: /Delegated/ })).toHaveCount(0);
 
-  // Back to quick chat: lean again, no ward bar, no analysis card.
+  // Back to quick chat: lean again, no ward bar, no run-details chip.
   await chatGroup.getByRole('button', { name: /Quick Chat/ }).click();
   await expect(page.getByLabel('Your message')).toContainText('quick hello');
   await expect(page.getByLabel('Active ward')).toHaveCount(0);
-  await expect(page.locator('.analysis-chip')).toHaveCount(0); // chat: no analysis chip
+  await expect(page.locator('.analysis-chip')).toHaveCount(0); // chat: no run-details chip
 });
 
 test('new research creates a shell and activates it @scenario:sessions.create', async ({ page }) => {
@@ -389,7 +375,7 @@ test('new research creates a shell and activates it @scenario:sessions.create', 
   await expect(page.getByRole('radiogroup')).toHaveCount(0);
 });
 
-test('context tab: ward card + skills + agents for a ward-bound session; none for chat', async ({ page }) => {
+test('context tab: ward card + agents for a ward-bound session; none for chat', async ({ page }) => {
   await mockBase(page);
   await mockSessions(page);
   await mockTranscripts(page);
@@ -421,8 +407,7 @@ test('context tab: ward card + skills + agents for a ward-bound session; none fo
   // (asserted above) and, when the session wrote files, its deliverables.
   const wardRegion = ctx.getByRole('region', { name: 'Ward', exact: true });
   await expect(wardRegion).toBeVisible();
-  await expect(ctx.getByRole('region', { name: 'Skills', exact: true })).toContainText('pdf');
-  await expect(ctx.getByRole('region', { name: 'Skills', exact: true })).toContainText('clean-code');
+  await expect(ctx.getByRole('region', { name: 'Skills', exact: true })).toHaveCount(0); // the analyst's recommended skills left (38c)
   await expect(ctx.getByRole('region', { name: 'Agents', exact: true })).toContainText('research-agent');
 
   // Quick chat: the panel lands on Context with no ward card, and the
@@ -580,7 +565,7 @@ test('unique ward rows: expand + latest selected; empty wards ensure their warde
   expect(ensured).toBe(1);
 });
 
-test('a live research run shows its latest thinking in the thread; the analysis lands in the chip mid-run @scenario:events.opens', async ({ page }) => {
+test('a live research run shows its latest thinking in the thread; the run details open from the chip @scenario:events.opens', async ({ page }) => {
   await mockBase(page);
   await mockSessions(page);
   await mockTranscripts(page);
@@ -598,15 +583,10 @@ test('a live research run shows its latest thinking in the thread; the analysis 
   await page.route((url) => url.pathname === '/api/sessions/r-stock/events', (route) => {
     // Before the send the stream carries only the PREVIOUS run's events
     // (durable replay); once the send starts the new run's events arrive
-    // live: started (work-stream row only — never the chip) then
-    // completed (the chip lands from the terminal event).
-    const past = [
-      'event: analysis_completed\ndata: ' + JSON.stringify({ id: 'p1', kind: 'analysis_completed', text: 't', intent_analysis: { status: 'analyzed', primary_intent: 'prior-run', complexity: 'S', step_budget: 4, approach: 'simple' } }),
-    ];
+    // live. (No analysis frames since the analyst left, 38c.)
+    const past: string[] = [];
     const frames = sendStarted ? [
       ...past,
-      'event: analysis_started\ndata: ' + JSON.stringify({ id: 'e0', kind: 'analysis_started', text: 'Intent analysis started — zai/glm-5.3-flash (window 128000, table)', intent_analysis: { status: 'started', model: 'zai/glm-5.3-flash', context_window: 128000, window_source: 'table' } }),
-      'event: analysis_completed\ndata: ' + JSON.stringify({ id: 'e1', kind: 'analysis_completed', text: 't', intent_analysis: { status: 'analyzed', primary_intent: 'nvda-check', hidden_intents: ['compare against AMD', 'flag export-control risk'], solution_path: 'pull filings, compare margins, write the brief', complexity: 'M', step_budget: 8, approach: 'graph', explanation: 'filings plus news need the research agent', recommended_skills: ['pdf'], recommended_agents: ['research-agent'], recommended_mcp_tools: ['brave-mcp'], ward_name: 'stock-analysis', ward_archetype: 'research', ward_reason: 'equity research belongs here', tokens_in: 1200, tokens_out: 180, duration_ms: 900, attempts: 1, model: 'zai/glm-5.3-flash', context_window: 128000, window_source: 'table' } }),
       'event: agent_step\ndata: ' + JSON.stringify({ id: 'e2', kind: 'agent_step', text: 'Entering the ward and staging the search.' }),
       'event: agent_step\ndata: ' + JSON.stringify({ id: 'e3', kind: 'agent_step', text: 'Reading the prior brief before searching.' }),
       'event: tool_call\ndata: ' + JSON.stringify({ id: 'e4', kind: 'tool_call', text: 'mcp_brave-mcp_brave_web_search' }),
@@ -624,76 +604,16 @@ test('a live research run shows its latest thinking in the thread; the analysis 
   await expect(working).toBeVisible();
   await expect(working).toContainText('Reading the prior brief before searching.');
   await expect(working).not.toContainText('Entering the ward and staging');
-  // The analysis chip lands mid-run from the TERMINAL event, with its
-  // cost in the popover.
-  await expect(page.locator('.analysis-chip')).toContainText('nvda-check');
-  await page.getByRole('button', { name: 'Task analysis details' }).click();
-  const popover = page.getByRole('dialog', { name: 'Task Analysis' });
+  // The run-details chip is there for a research session; its popover
+  // opens from the (i).
+  await expect(page.locator('.analysis-chip')).toContainText('Run details');
+  await page.getByRole('button', { name: 'Run details', exact: true }).click();
+  const popover = page.getByRole('dialog', { name: 'Run details' });
   // The original purpose is telemetry: it lives in the dialog, never in the
   // main content area.
   await expect(popover.getByRole('region', { name: 'Original research purpose' })).toContainText('The original live question');
   // The label occurs exactly once -- the dialog's heading -- never as a content block.
   await expect(page.getByText('Original research purpose')).toHaveCount(1);
-  await expect(popover).toContainText('1.2k in / 180 out');
-  await expect(popover).toContainText('900 ms');
-  await expect(popover).toContainText('zai/glm-5.3-flash');
-  // The analyst's FULL decision: hidden intents, explanation, solution
-  // path, resources, the ward reason.
-  const seen = popover.getByRole('region', { name: 'What the analyst saw' });
-  await expect(seen.getByRole('listitem')).toHaveText(['compare against AMD', 'flag export-control risk']);
-  await expect(seen).toContainText('filings plus news need the research agent');
-  await expect(popover.getByRole('region', { name: 'Solution path' })).toContainText('pull filings, compare margins, write the brief');
-  const resources = popover.getByRole('region', { name: 'Resources' });
-  await expect(resources).toContainText('research-agent');
-  await expect(resources).toContainText('brave-mcp');
-  await expect(popover).toContainText('Ward — equity research belongs here (research archetype)');
-  // The Work tab carries the analyst's trail with the decision's cost.
-  const work = page.getByRole('tabpanel', { name: 'Work' });
-  await expect(work.getByRole('region', { name: 'Task analysis' })).toContainText('Analysis started · zai/glm-5.3-flash');
-  await expect(work.getByRole('region', { name: 'Task analysis' })).toContainText('nvda-check · M · budget 8 · 1.2k in / 180 out · 900 ms · 1 attempt');
-});
-
-test('a second run in an analyzed session shows Analyzing… instead of the stale decision', async ({ page }) => {
-  await mockBase(page);
-  await mockSessions(page);
-  await mockTranscripts(page);
-  await mockStates(page); // the session state carries the previous analysis
-  let sendStarted = false;
-  await page.route((url) => url.pathname === '/api/chat/messages', (route) => {
-    if (route.request().method() === 'GET') return route.fallback();
-    sendStarted = true;
-    return new Promise(() => {}); // the run never completes
-  });
-  // The stream (open since the session opened) carries the OLD terminal
-  // event and, once the run starts, the NEW run's started event — never
-  // the new decision. The mocked response ends, so the EventSource
-  // reconnects (~3 s) and the route serves the second batch: the test
-  // WAITS for that delivery — the replayed OLD terminal event must not
-  // release the pending state (workspace-panels G3 F5).
-  await page.route((url) => url.pathname === '/api/sessions/r-stock/events', (route) => {
-    const frames = [
-      'event: analysis_completed\ndata: ' + JSON.stringify({ id: 'old', kind: 'analysis_completed', text: 't', timestamp: NOW, intent_analysis: { status: 'analyzed', primary_intent: 'comparative-research', complexity: 'M', step_budget: 8, approach: 'graph' } }),
-    ];
-    if (sendStarted) {
-      frames.push('event: analysis_started\ndata: ' + JSON.stringify({ id: 'new', kind: 'analysis_started', text: 's', timestamp: new Date().toISOString(), intent_analysis: { status: 'started', model: 'zai/glm-5.3-flash' } }));
-      // A visible marker of the second delivery: the thread's live narration
-      // shows the latest agent_step — seeing it proves the replay was
-      // published and processed, so the chip assertion below is meaningful.
-      frames.push('event: agent_step\ndata: ' + JSON.stringify({ id: 'new-step', kind: 'agent_step', text: 'second delivery landed', timestamp: new Date().toISOString() }));
-    }
-    return route.fulfill({ status: 200, contentType: 'text/event-stream', body: frames.join('\n\n') + '\n\n' });
-  });
-  await page.goto('/');
-  await page.getByRole('navigation', { name: 'Workspace navigation' }).locator('.ward-row').click();
-  await expect(page.locator('.analysis-chip')).toContainText('comparative-research');
-  await page.getByLabel('Research question').fill('second run');
-  await page.getByLabel('Research question').press('Enter');
-  // The stale decision hides behind the pending state for the whole run.
-  await expect(page.locator('.analysis-chip')).toContainText('Analyzing');
-  await expect(page.locator('.analysis-chip')).not.toContainText('comparative-research');
-  await expect(page.getByLabel('Assistant is working')).toContainText('second delivery landed', { timeout: 10_000 }); // the replay landed mid-run and was processed
-  await expect(page.locator('.analysis-chip')).toContainText('Analyzing');
-  await expect(page.locator('.analysis-chip')).not.toContainText('comparative-research');
 });
 
 test('leaving a ward: the strip offers Leave (non-warden), clears the binding, focus returns to the composer @scenario:wards.leave-and-delete', async ({ page }) => {
@@ -877,7 +797,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 700 
   });
 }
 
-test('original research purpose remains separate from a bypassed follow-up and clears on session switch', async ({ page }) => {
+test('original research purpose stays in the run details and clears on session switch', async ({ page }) => {
   await mockBase(page);
   await mockSessions(page);
   await mockTranscripts(page);
@@ -886,30 +806,28 @@ test('original research purpose remains separate from a bypassed follow-up and c
     status: 200, contentType: 'application/json', body: JSON.stringify({
       session: { id: 'r-stock', type: 'research', status: 'completed', ward: 'stock-analysis', updated_at: NOW },
       original_research_intent: { goal: 'Compare chips using the original constraints.', analysis_availability: 'available', analysis: { status: 'analyzed', primary_intent: 'chip-comparison' } },
-      intent_analysis: { status: 'bypassed', reason: 'research continuation reuses original session purpose' },
     }),
   }));
   await page.goto('/research/r-stock');
   // Analysis was bypassed, so the dialog opens on run telemetry alone and
   // shows the original purpose there — never in the main content area.
-  const details = page.getByRole('button', { name: 'Task analysis details' });
+  const details = page.getByRole('button', { name: 'Run details', exact: true });
   await expect(details).toBeEnabled();
   await details.click();
-  const purpose = page.getByRole('dialog', { name: 'Task Analysis' }).getByRole('region', { name: 'Original research purpose' });
+  const purpose = page.getByRole('dialog', { name: 'Run details' }).getByRole('region', { name: 'Original research purpose' });
   await expect(purpose).toContainText('Compare chips using the original constraints.');
-  await expect(purpose).toContainText('Original analysis: chip-comparison');
-  await expect(page.getByText('Original purpose reused')).toBeVisible();
+  await expect(purpose).toContainText('recorded before the pre-run analyst was retired');
   // The label occurs exactly once -- the dialog's heading -- never as a content block.
   await expect(page.getByText('Original research purpose')).toHaveCount(1);
   await page.reload();
-  await page.getByRole('button', { name: 'Task analysis details' }).click();
-  await expect(page.getByRole('dialog', { name: 'Task Analysis' }).getByRole('region', { name: 'Original research purpose' })).toContainText('Compare chips using the original constraints.');
+  await page.getByRole('button', { name: 'Run details', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Run details' }).getByRole('region', { name: 'Original research purpose' })).toContainText('Compare chips using the original constraints.');
   await page.getByRole('navigation', { name: /Workspace navigation/ }).getByText('Cloud Pricing').click();
   await expect(page.getByRole('region', { name: 'Original research purpose' })).toHaveCount(0);
-  const after = page.getByRole('button', { name: 'Task analysis details' });
+  const after = page.getByRole('button', { name: 'Run details', exact: true });
   if (await after.isEnabled()) {
     await after.click();
-    await expect(page.getByRole('dialog', { name: 'Task Analysis' }).getByRole('region', { name: 'Original research purpose' })).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Run details' }).getByRole('region', { name: 'Original research purpose' })).toHaveCount(0);
   }
 });
 

@@ -1,14 +1,14 @@
 openapi: 3.1.0
 info:
   title: z-Bot Daemon API
-  version: 0.12.0
+  version: 0.13.0
   description: |
     The local-first HTTP/SSE contract between the zbotd daemon and its
     clients (web UI, Wails desktop shell, Bubbletea CLI, future channels).
     Single source of truth: handlers and clients are generated from this
     file. Evolution is additive within a major version; before 1.0.0 a
     breaking change bumps the minor (0.12.0 removed the analyst's
-    endpoints).
+    endpoints; 0.13.0 its event kinds, payload and state fields).
 servers:
   - url: http://127.0.0.1:8787
     description: Local daemon (loopback only)
@@ -1971,20 +1971,13 @@ paths:
   /api/sessions/{sessionId}/state:
     get:
       operationId: getSessionState
-      summary: Read the session's state (row + latest intent analysis)
+      summary: Read the session's state (row + original research intent)
       description: |
-        The session-model state surface: the session row plus the
-        session's LATEST terminal intent analysis (read from the persisted
-        analysis_completed / analysis_bypassed / analysis_failed events —
-        status, reason, the FULL contract: primary intent, hidden intents,
-        solution path, complexity, budget, approach and explanation, ward
-        action/name/archetype/reason, recommended skills/agents/MCP tools,
-        dropped names, and the decision's model, tokens, duration and
-        attempts). The chat
-        surface's Task Analysis card and the context panel render from
-        THIS, never by parsing transcript rows. Sessions without an
-        analysis (chat sessions, fresh shells) carry no intent_analysis
-        block.
+        The session-model state surface: the session row plus a research
+        session's original intent — its goal and the availability of an
+        analysis recorded before the pre-run analyst was retired (38b/38c;
+        no analysis is made or exposed since: the `analysis_*` rows of old
+        sessions are never replayed and carry no payload on the wire).
       parameters:
         - $ref: '#/components/parameters/SessionId'
       responses:
@@ -3346,10 +3339,6 @@ components:
           $ref: '#/components/schemas/Session'
         original_research_intent:
           $ref: '#/components/schemas/OriginalResearchIntent'
-        intent_analysis:
-          $ref: '#/components/schemas/IntentAnalysisPayload'
-        intent_analysis_event:
-          $ref: '#/components/schemas/IntentAnalysisEvent'
         goal_plan:
           $ref: '#/components/schemas/GoalPlan'
         goal_progress:
@@ -3376,12 +3365,6 @@ components:
         analysis_availability:
           type: string
           enum: [available, unavailable, ambiguous]
-        analysis:
-          $ref: '#/components/schemas/IntentAnalysisPayload'
-        analysis_event_id:
-          $ref: '#/components/schemas/Id'
-        analysis_execution_id:
-          $ref: '#/components/schemas/Id'
 
     SessionExecution:
       type: object
@@ -3958,23 +3941,6 @@ components:
               type: string
               enum: [system, light, dark]
 
-    IntentAnalysisEvent:
-      type: object
-      additionalProperties: false
-      description: The terminal analysis event the state's `intent_analysis`
-        came from — its durable identity, so a client orders decisions by
-        identity rather than by arrival time.
-      required: [id, execution_id, timestamp]
-      properties:
-        id:
-          $ref: '#/components/schemas/Id'
-        execution_id:
-          type: string
-          maxLength: 128
-        timestamp:
-          type: string
-          format: date-time
-
     ModelMetadataScope:
       type: string
       description: How a model's metadata was found in the model-metadata
@@ -4059,12 +4025,10 @@ components:
 
     TimelineEventKind:
       type: string
-      description: Mirrors the domain TimelineEventKind set. The analysis
-        trail is `analysis_started` followed by exactly one terminal kind
-        (`analysis_completed`, `analysis_bypassed`, `analysis_failed`);
-        the pre-existing `intent_analysis` kind is gone (durable replay
-        translates legacy rows to the terminal kind by status).
-      enum: [session, agent_step, delegation, delegation_queued, delegation_dequeued, delegation_started, delegation_completed, tool_call, hook_decision, compaction_triggered, alaya_tool_invoked, chat_delta, analysis_started, analysis_completed, analysis_bypassed, analysis_failed, ward_entered, ward_created, post_created, follow_granted, post_reposted, post_pinned, post_closed, execution_telemetry, goal_progress, plan_created, plan_updated, plan_step_started, plan_step_completed, plan_step_failed, plan_step_cancelled]
+      description: Mirrors the domain TimelineEventKind set. The analyst's
+        four `analysis_*` kinds are retired (38c) — rows already stored
+        stay in the database and are never replayed.
+      enum: [session, agent_step, delegation, delegation_queued, delegation_dequeued, delegation_started, delegation_completed, tool_call, hook_decision, compaction_triggered, alaya_tool_invoked, chat_delta, ward_entered, ward_created, post_created, follow_granted, post_reposted, post_pinned, post_closed, execution_telemetry, goal_progress, plan_created, plan_updated, plan_step_started, plan_step_completed, plan_step_failed, plan_step_cancelled]
 
     TimelineEvent:
       type: object
@@ -4109,11 +4073,6 @@ components:
             only through the feed's visibility rules.
         alaya_tool_invoked:
           $ref: '#/components/schemas/AlayaToolInvokedPayload'
-        intent_analysis:
-          $ref: '#/components/schemas/IntentAnalysisPayload'
-          description: Carries the analysis payload for the four
-            `analysis_*` kinds (the property keeps its name for the
-            session-state and card consumers).
         ward:
           $ref: '#/components/schemas/WardEventPayload'
         execution_telemetry:
@@ -4172,157 +4131,6 @@ components:
           type: integer
           minimum: 0
           description: How many durable events were replayed.
-    IntentModelProposal:
-      type: object
-      additionalProperties: false
-      description: Analyst suggestion only; the host must validate it before routing.
-      required: [agent, model, reason]
-      properties:
-        agent:
-          type: string
-          minLength: 1
-          maxLength: 128
-        step_id:
-          type: string
-          maxLength: 128
-        model:
-          type: string
-          minLength: 1
-          maxLength: 384
-        reason:
-          type: string
-          minLength: 1
-          maxLength: 512
-
-    IntentAnalysisPayload:
-      type: object
-      description: One pre-execution intent analysis outcome for a root
-        goal run — started (the call is in flight), analyzed (with the
-        contract summary and its cost), bypassed (trivial goal, disabled,
-        or no pre-run analyst — one engine, the model picks its own ward,
-        plan and tools), or failed (non-fatal; the run proceeds).
-      additionalProperties: false
-      required: [status]
-      properties:
-        status:
-          type: string
-          enum: [started, analyzed, bypassed, failed]
-        reason:
-          type: string
-          maxLength: 1024
-          description: Why the analysis was bypassed or failed; absent
-            for a successful analysis.
-        model:
-          type: string
-          maxLength: 384
-          description: The resolved analysis model as `provider/model`.
-        mode:
-          type: string
-          maxLength: 32
-          description: The output mode the analyst used (`text_json`).
-        context_window:
-          type: integer
-          minimum: 1
-          description: The resolved context window in tokens.
-        window_source:
-          $ref: '#/components/schemas/WindowSource'
-          description: Where the window came from.
-        tokens_in:
-          type: integer
-          minimum: 0
-          description: Prompt tokens summed over every attempt.
-        tokens_out:
-          type: integer
-          minimum: 0
-          description: Completion tokens summed over every attempt.
-        duration_ms:
-          type: integer
-          minimum: 0
-          description: Wall-clock duration of the whole decision.
-        attempts:
-          type: integer
-          minimum: 0
-          description: Completion attempts made (correction retries included).
-        trimmed:
-          type: boolean
-          description: The safety valve fired — packet caps shrank to fit
-            `window - 4000`.
-        primary_intent:
-          type: string
-          maxLength: 256
-        complexity:
-          type: string
-          enum: [S, M, L, XL]
-        step_budget:
-          type: integer
-          minimum: 1
-          description: The engine step budget derived from complexity.
-        approach:
-          type: string
-          enum: [simple, graph]
-        ward_action:
-          type: string
-          enum: [use_existing, create_new]
-        ward_name:
-          type: string
-          maxLength: 64
-        recommended_skills:
-          type: array
-          description: The validated skill names the analysis recommended
-            for the run (the skills section lists them as rows).
-          items:
-            type: string
-            maxLength: 256
-        recommended_agents:
-          type: array
-          description: The validated agent names recommended for
-            delegation.
-          items:
-            type: string
-            maxLength: 256
-        model_proposals:
-          type: array
-          maxItems: 64
-          description: Bounded analyst suggestions; not model selections or authorization.
-          items:
-            $ref: '#/components/schemas/IntentModelProposal'
-        hidden_intents:
-          type: array
-          maxItems: 12
-          description: Actionable unstated expectations the analyst read
-            into the request (the v1 contract's hidden intents).
-          items:
-            type: string
-            maxLength: 512
-        solution_path:
-          type: string
-          maxLength: 2048
-          description: The analyst's high-level solution path (the v1
-            string; S2 replaces it with a structured plan).
-        explanation:
-          type: string
-          maxLength: 2048
-          description: Why the analyst chose the approach and ward.
-        recommended_mcp_tools:
-          type: array
-          description: The validated MCP tool names recommended for the
-            run (advisory until the orchestrator mounts them).
-          items:
-            type: string
-            maxLength: 256
-        ward_archetype:
-          type: string
-          maxLength: 64
-        ward_reason:
-          type: string
-          maxLength: 1024
-        dropped:
-          type: array
-          description: Recommended names the runtime dropped because
-            they are not in the index (drop-and-warn).
-          items:
-            type: string
-            maxLength: 256
 
     AlayaToolInvokedPayload:
       type: object

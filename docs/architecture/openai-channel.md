@@ -4,7 +4,8 @@ Karta's daemon speaks a small OpenAI-compatible surface so OpenWebUI
 (or any OpenAI-shaped client) can chat with the full Karta pipeline —
 wards, intent analysis, delegation — as the backend. Conversations
 there become sessions here and appear in Karta's sidebar with the
-complete analysis surface (Task Analysis card, context panel).
+complete analysis surface (the Task Analysis card until 38c; the run-details
+popover and context panel since).
 
 ## Endpoints
 
@@ -57,7 +58,8 @@ should always set it.
 2. Pick `karta-research` for full-pipeline chats, `karta-chat` for
    quick questions.
 3. Conversations appear in Karta's sidebar under Research (or the
-   ward's bot once a ward is entered) — with the Task Analysis card
+   ward's bot once a ward is entered) — with the run-details popover (the
+   Task Analysis card until 38c)
    and context panel.
 
 ## Limits (v1)

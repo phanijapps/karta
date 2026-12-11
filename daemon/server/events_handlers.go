@@ -72,9 +72,6 @@ func (s *Server) StreamSessionEvents(w http.ResponseWriter, r *http.Request, ses
 			flusher.Flush()
 		case evt := <-busCh:
 			live := sseEvent{ID: evt.ID, SessionID: evt.SessionID, Kind: string(evt.Kind), Text: evt.Text, Ward: evt.Ward, Agent: evt.Agent, ExecutionID: evt.ExecutionID, Delegation: evt.Delegation, SessionState: evt.SessionState, ExecutionTelemetry: evt.ExecutionTelemetry, GoalPlan: evt.GoalPlan, GoalProgress: evt.GoalProgress, EvidenceReview: evt.EvidenceReview, Steering: evt.Steering, Timestamp: evt.Timestamp}
-			if isAnalysisKind(evt.Kind) {
-				live.Intent = evt.IntentAnalysis
-			}
 			writeSSE(w, live)
 			flusher.Flush()
 		}

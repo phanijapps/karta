@@ -9,7 +9,7 @@
   import WorkSteps from './WorkSteps.svelte';
   import { renderMarkdown } from '../../shared/markdown/render';
   import { fmtDuration } from '../../entities/timeline-event/duration';
-  import { fmtTokens } from '../../entities/timeline-event/analysisText';
+  import { fmtTokens } from '../../shared/ui/format';
   import { taskGist, type DelegationGroup } from './steps';
   import type { SessionExecution } from '../../shared/api/client';
   import type { ExecutionTelemetry } from '../../shared/sse/timeline.svelte';

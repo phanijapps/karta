@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { X, FolderOpen, Layers, Users, ListTree, Microscope, FileText } from '@lucide/svelte';
+  import { X, FolderOpen, Users, ListTree, FileText } from '@lucide/svelte';
   import { getWard, type Ward } from '../shared/api/client';
   import type { Sessions } from '../entities/session/session.svelte';
   import WorkSteps from '../features/chat-stream/WorkSteps.svelte';
@@ -10,7 +10,7 @@
   import { deriveLive } from '../features/chat-stream/live-activity';
   import LiveNarration from '../features/chat-stream/LiveNarration.svelte';
   import type { DelegationPayload, Timeline } from '../shared/sse/timeline.svelte';
-  import { analysisText, fmtTokens, isAnalysisKind } from '../entities/timeline-event/analysisText';
+  import { fmtTokens } from '../shared/ui/format';
   import { fmtDuration } from '../entities/timeline-event/duration';
   import { PANEL_TABS, RIGHT, type PanelTab } from './layout-rules';
   import type { Layout } from './layout.svelte';
@@ -113,17 +113,6 @@
     return { tokensIn: sum('tokens_in'), tokensOut: sum('tokens_out'), delegations: ex.filter((e) => e.role === 'delegated').length, elapsedMs: elapsed, count: ex.length };
   });
   type DelegationCard = { execId: string; agent: string; task: string; status: string; tokensIn: number; tokensOut: number; durationMs: number; handoff?: DelegationPayload['handoff']; at: number };
-  // The intent analyst's trail (analysis_started → one terminal event,
-  // with the decision's cost) — the run's first observable steps.
-  const analysisLines = $derived.by(() => {
-    const out: { id: string; kind: string; text: string; at: number }[] = [];
-    for (const ev of live.events) {
-      if (!isAnalysisKind(ev.kind)) continue;
-      const text = analysisText(ev);
-      if (text) out.push({ id: ev.id, kind: ev.kind, text, at: Date.parse(ev.timestamp ?? '') || ev.receivedAt || 0 });
-    }
-    return out;
-  });
   // The live turn's latest intent row (auto-opens in the step view).
   // Context usage per execution (root + children), folded from the live
   // timeline's engine lines; recomputed only when the events array changes.
@@ -181,13 +170,6 @@
       });
   });
 
-  // Provisioned skills come from the SESSION STATE surface (the latest
-  // intent analysis); the delegation roster derives from the transcript
-  // (delegate tool-call intents name the agents that actually ran).
-  const analysis = $derived<Record<string, any> | null>(
-    sessions.analysis as Record<string, any> | null,
-  );
-  const skills = $derived<string[]>((analysis?.recommended_skills as string[]) ?? []);
   // Deliverables: the files the session's delegations actually wrote, from
   // the host-verified artifact receipts on their handoffs (WRITE_OBSERVED
   // = the run wrote it; PRESENT = it exists). The ward layout only indexes
@@ -304,20 +286,15 @@
     return out;
   });
 
-  // Analysis lines and delegations belong to the TURN they happened in:
-  // the latest turn whose user row precedes them in time. Rendered inside
-  // that turn, they collapse with it instead of piling up at the bottom.
+  // Delegations belong to the TURN they happened in: the latest turn whose
+  // user row precedes them in time. Rendered inside that turn, they
+  // collapse with it instead of piling up at the bottom.
   const turnStarts = $derived(workTurns.map((t) => ({ key: t.key, at: t.user?.created_at ? Date.parse(t.user.created_at) : 0 })));
   function turnKeyFor(at: number): string | undefined {
     let best: { key: string; at: number } | undefined;
     for (const t of turnStarts) if (t.at <= at && (!best || t.at > best.at)) best = t;
     return best?.key;
   }
-  const analysisByTurn = $derived.by<Record<string, typeof analysisLines>>(() => {
-    const out: Record<string, typeof analysisLines> = {};
-    for (const a of analysisLines) { const k = turnKeyFor(a.at); if (k) (out[k] ??= []).push(a); }
-    return out;
-  });
   const delegationsByTurn = $derived.by<Record<string, DelegationCard[]>>(() => {
     const out: Record<string, DelegationCard[]> = {};
     for (const d of delegations) { const k = turnKeyFor(d.at) ?? turnStarts[turnStarts.length - 1]?.key; if (k) (out[k] ??= []).push(d); }
@@ -421,7 +398,6 @@
           </section>
         {/if}
         {#each turnsNewestFirst as turn, i (turn.key)}
-          {@const aLines = analysisByTurn[turn.key] ?? []}
           {@const dCards = delegationsByTurn[turn.key] ?? []}
           {@const isOpen = turn.live || i === 0}
           <!-- Every turn is a native disclosure: the live / latest one open,
@@ -434,13 +410,6 @@
               <span class="turn-meta muted">{turnStepCount(turn.rows)} steps{dCards.length ? ` · ${dCards.length} delegation${dCards.length > 1 ? 's' : ''}` : ''}</span>
             </summary>
             <div class="turn-body">
-              {#if aLines.length}
-                <section class="analysis" aria-label="Task analysis">
-                  {#each aLines as a (a.id)}
-                    <p class="ward-line analysis-line" class:failed={a.kind === 'analysis_failed'}><Microscope size={12} aria-hidden="true" /> {a.text}</p>
-                  {/each}
-                </section>
-              {/if}
               <WorkSteps messages={turn.rows} liveTurnId={turn.live ? (turn.liveTurnId ?? liveTurnId) : undefined} usage={contextUsage} bind:open={layout.right.expandedSteps} bind:autoOpened={layout.right.autoOpened} />
               {#if dCards.length}
                 <section class="delegations" aria-label="Delegations">
@@ -522,14 +491,6 @@
         <p class="muted small">No ward yet — the agent enters one when the research calls for it.</p>
       </section>
     {/if}
-    {#if skills.length}
-      <section class="ctx-section" aria-label="Skills">
-        <p class="ctx-title"><Layers size={12} aria-hidden="true" /> Skills in use</p>
-        {#each skills as s (s)}
-          <p class="ctx-row"><span class="dot agent" aria-hidden="true"></span> {s}</p>
-        {/each}
-      </section>
-    {/if}
     <section class="ctx-section" aria-label="Agents">
       <p class="ctx-title"><Users size={12} aria-hidden="true" /> Agents <span class="muted">· {agents.length ? agentSummary.total : 'none yet'}</span></p>
       {#if agentSummary.groups.length}
@@ -571,7 +532,7 @@
   .work-turn[open] > summary::before { content: '▾'; }
   .work-turn > summary:focus-visible { outline: 2px solid var(--ds-color-focus); outline-offset: -2px; border-radius: 6px; }
   .turn-body { display: grid; gap: .35rem; padding: .1rem 0 .5rem .9rem; }
-  .analysis { display: grid; gap: .15rem; }
+
   .delegations { display: grid; }
   /* Session tab: ward link, deliverables, grouped agents. */
   .ward-link { color: var(--ds-color-text); text-decoration: underline; text-decoration-color: var(--ds-color-border-strong); text-underline-offset: 2px; }
@@ -627,7 +588,7 @@
   .ward-card .name { margin: 0; font-weight: 600; color: var(--ds-color-success-text); }
   .ward-card .type { margin: 0; font-size: 0.72rem; color: var(--ds-color-muted); }
   .ward-card .desc { margin: 0; font-size: 0.76rem; color: var(--ds-color-text); }
-  .ctx-row { display: flex; align-items: center; gap: var(--ds-space-2); margin: 0; padding: var(--ds-space-1) var(--ds-space-2); border: 1px solid var(--ds-color-border); border-radius: 6px; background: var(--ds-color-surface); font-size: 0.78rem; }
+
   .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
   .dot.agent { background: var(--ds-color-success); }
   .muted { color: var(--ds-color-muted); }

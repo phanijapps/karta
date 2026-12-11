@@ -127,9 +127,11 @@ COMPOSER (rule 6.4), not a shard. Never imports clients or UI code.
   stable id, reply = final assistant row, typed failures carry the
   OpenAI error shape (busy → 409). Optional bearer (`SetV1Token`,
   server.api_token); unset keeps loopback.
-- Session state (`GetSessionState`): the session row + LATEST
-  intent_analysis (read from persisted events) — the UI's analysis
-  card and context panel render from this, never transcript parsing.
+- Session state (`GetSessionState`): the session row + a research
+  session's original intent (the goal and the analysis availability —
+  no analysis is exposed since 38c) + the executions, the goal plan and
+  progress; the UI's run-details popover and the Work tab render from
+  this, never transcript parsing.
 - Session CRUD (add-chat-modes): `GET /api/sessions` lists the roster
   (type + ward binding, recency-ordered — the sidebar's grouping data;
   cursor = offset), `POST /api/sessions` creates research shells, and
@@ -164,15 +166,10 @@ COMPOSER (rule 6.4), not a shard. Never imports clients or UI code.
   `POST /api/sessions/{id}/leave-ward` (204/404/409 default) clears
   the binding and calls the wired `wardDropper` (the engine's host
   reset).
-- Intent analysis (sse_events.go, events_handlers.go): the `analysis_*`
-  timeline kinds and `IntentAnalysisPayload` on the SSE surface and in
-  session state — durable replay (`dbSessionEvents`) translates legacy
-  `intent_analysis` rows to the terminal kind their status names, and
-  session state reads the latest terminal analysis (legacy rows
-  included). The Settings card's endpoints (`GET/PUT
-  /api/intent-analysis`, `POST /api/intent-analysis/test`) left with the
-  card (38a); the kinds and the payload retire with the analyst's
-  machinery (38b).
+- Retired rows (sse_events.go): the pre-run analyst's four `analysis_*`
+  kinds and the legacy `intent_analysis` one stay in an older home's
+  database and are never replayed (`isRetiredKind`, 38c); the contract
+  (0.13.0) carries no analysis payload, on the stream or in the state.
 - Run legibility: SSE frames carry `agent`, `execution_id` and the
   `delegation` payload on both paths (replay: `payload.agent`, else the
   executions join); `chatView` carries `agent` ("root" for legacy rows)

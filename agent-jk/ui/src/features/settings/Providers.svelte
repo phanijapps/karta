@@ -18,7 +18,7 @@
     type CatalogRefreshResult,
     type Model,
   } from '../../shared/api/client';
-  import { fmtTokens } from '../../entities/timeline-event/analysisText';
+  import { fmtTokens } from '../../shared/ui/format';
 
   // Live, read-only-on-config / managed-on-files provider view.
   type LoadState =

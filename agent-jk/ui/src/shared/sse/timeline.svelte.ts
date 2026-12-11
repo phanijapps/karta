@@ -6,7 +6,6 @@
 // so closing the panel changes nothing about the connection. Every event
 // carries a stable id (reconnect replay dedupes).
 import type { components } from "../api/schema";
-import type { IntentAnalysisPayload } from "../api/client";
 import { RecentIds } from "./recent-ids";
 import { applySteering, type SteeringEvent, type SteeringRecord } from './steering-status';
 
@@ -30,7 +29,6 @@ export type TimelineEvent = {
    *  its execution — every frame, replayed or live. */
   agent?: string;
   executionId?: string;
-  intentAnalysis?: IntentAnalysisPayload | Record<string, unknown>;
   ward?: WardEventPayload;
   delegation?: DelegationPayload;
   executionTelemetry?: ExecutionTelemetry;
@@ -183,7 +181,6 @@ export function createTimeline() {
           timestamp?: unknown;
           agent?: string;
           execution_id?: string;
-          intent_analysis?: IntentAnalysisPayload;
           ward?: WardEventPayload;
           delegation?: DelegationPayload;
           execution_telemetry?: ExecutionTelemetry;
@@ -197,7 +194,6 @@ export function createTimeline() {
           text: raw.text ?? "",
           agent: raw.agent,
           executionId: raw.execution_id,
-          intentAnalysis: raw.intent_analysis,
           ward: raw.ward,
           delegation: raw.delegation,
           executionTelemetry: raw.execution_telemetry,
@@ -231,10 +227,6 @@ export function createTimeline() {
       "hook_decision",
       "compaction_triggered",
       "alaya_tool_invoked",
-      "analysis_started",
-      "analysis_completed",
-      "analysis_bypassed",
-      "analysis_failed",
       "ward_entered",
       "ward_created",
     ];

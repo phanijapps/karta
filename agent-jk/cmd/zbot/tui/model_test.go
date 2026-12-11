@@ -103,7 +103,6 @@ func TestThreadReplayBoundaryAndDedupe(t *testing.T) {
 	m.Update(framesMsg{id: "r-stock", frames: []sse.Frame{
 		frame("agent_step", `{"id":"e1","kind":"agent_step","text":"reading the ward"}`),
 		frame("tool_call", `{"id":"e2","kind":"tool_call","text":"clock_now","agent":"root"}`),
-		frame("analysis_completed", `{"id":"e3","kind":"analysis_completed","intent_analysis":{"status":"analyzed","primary_intent":"compare GPUs"}}`),
 		frame("agent_step", `{"id":"e1","kind":"agent_step","text":"reading the ward"}`), // a repeat
 	}})
 	if m.live {
@@ -118,7 +117,7 @@ func TestThreadReplayBoundaryAndDedupe(t *testing.T) {
 		t.Fatal("the control frame must mark the boundary")
 	}
 	view := m.View()
-	if strings.Count(view, "reading the ward") != 1 || !strings.Contains(view, "live ──") || !strings.Contains(view, "live step") || !strings.Contains(view, "compare GPUs") {
+	if strings.Count(view, "reading the ward") != 1 || !strings.Contains(view, "live ──") || !strings.Contains(view, "live step") {
 		t.Fatalf("view:\n%s", view)
 	}
 }
