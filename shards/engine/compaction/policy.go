@@ -20,8 +20,9 @@ type Request struct {
 	Bytes int
 }
 
-// ContextPolicy is consulted before every send. Today it only checks;
-// a Compact(history) joins with the first policy that has one.
+// ContextPolicy is consulted before every send: `Check` refuses an oversized
+// request; a policy that clears also implements `Cleaner` (`clearing.go`),
+// which the send asks first.
 type ContextPolicy interface {
 	Check(Request) error
 }

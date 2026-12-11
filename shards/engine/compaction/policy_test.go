@@ -33,7 +33,7 @@ func TestInputGuardIsCheckRequest(t *testing.T) {
 
 // TestPoliciesRouteAModel (37): a model mapped to a policy gets it — by
 // its qualified name — and every other model the default; a nil registry
-// is the input guard. The request reaches the policy as measured.
+// is the default too. The request reaches the policy as measured.
 func TestPoliciesRouteAModel(t *testing.T) {
 	fake := &recordingPolicy{}
 	p := NewPolicies(InputGuard{})
@@ -88,7 +88,7 @@ func TestPoliciesFromConfig(t *testing.T) {
 	if _, ok := p.For("zai", "glm-5.3").(One); !ok || len(notes) != 0 {
 		t.Fatalf("empty config: %+v notes = %q", p.For("zai", "glm-5.3"), notes)
 	}
-	// a nil under a name is no policy (said, the guard applies); a nil logf is no panic
+	// a nil under a name is no policy (said, the default applies); a nil logf is no panic
 	nilKnown := KnownPolicies()
 	nilKnown["loose"] = nil
 	notes = nil

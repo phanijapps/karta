@@ -205,7 +205,7 @@ func countTools(msgs []providers.ChatMessage) int {
 // TestAModelOnTheBareGuardClearsNothing (review round 2, P2-6): the one
 // registry decides — a model mapped to the bare input guard
 // (`compaction.freehand_models: model: input-guard`) is sent as composed
-// on the chat plane too, and no event is emitted; a nil registry is the
+// on the chat plane too, and no event is recorded; a nil registry is the
 // standard policy.
 func TestAModelOnTheBareGuardClearsNothing(t *testing.T) {
 	for _, tc := range []struct {
@@ -229,6 +229,19 @@ func TestAModelOnTheBareGuardClearsNothing(t *testing.T) {
 		}
 		if n := countCleared(fc.lastMessages); n != tc.cleared {
 			t.Fatalf("%s: cleared %d tool rows, want %d", tc.name, n, tc.cleared)
+		}
+		events, err := st.Events(DefaultSessionID, "", 100)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var clearings int
+		for _, ev := range events {
+			if ev.Kind == string(domain.EventCompactionTriggered) {
+				clearings++
+			}
+		}
+		if clearings != tc.cleared/2 { // one event per send that cleared (two rows a time)
+			t.Fatalf("%s: %d clearing events, want %d", tc.name, clearings, tc.cleared/2)
 		}
 	}
 }

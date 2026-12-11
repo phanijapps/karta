@@ -90,9 +90,9 @@ func requestBytes(msgs []*schema.Message, tools []*schema.ToolInfo) int {
 	return n
 }
 
-// checkRequest asks the run's context policy — the input guard unless the
-// composition root maps the model to another (37); an oversized request
-// fails BEFORE the provider is called.
+// checkRequest asks the run's context policy — the standard `One` unless
+// the composition root maps the model to another (37); an oversized request
+// fails BEFORE the provider is called (the junk in it was cleared first, 39).
 func (e *Engine) checkRequest(provider, modelID string, limit int, msgs []*schema.Message, tools []*schema.ToolInfo) error {
 	return e.contextPolicyFor(provider, modelID).Check(compaction.Request{Model: modelID, Limit: limit, Bytes: requestBytes(msgs, tools)})
 }

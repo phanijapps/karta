@@ -45,7 +45,7 @@ it; the product (`task build:agent-jk`) carries it.
   first on `PATH` that dials it in the binary's `__karta` mode. Every call
   takes the ONE dispatch path under the run's scope, is recorded as a
   `script:<n>` row and a frame nested under the shell step (its
-  `ParentID`), and never replays to the model (`compose` skips those
+  `ParentID`), and never replays to the model (`historyMessages` skips those
   rows). Exit codes: 0 result, 1 the tool failed, 3 a refusal, 4 the run
   ended (the bridge closes before the terminal frame).
 - **Ward and MCP verbs** (20): `karta ward list` → the ward index `wards`,
