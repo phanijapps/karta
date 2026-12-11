@@ -35,8 +35,14 @@ func TestMCPServerLines(t *testing.T) {
 	if got[1].Purpose != "3 tools: read, stat, write" {
 		t.Fatalf("a server without a description is summarised from its tools: %+v", got[1])
 	}
+	// a multi-line description is one line in the prompt (reviewer round 1)
+	snap.MCPs["brave-mcp"] = registry.MCPSpec{Command: "npx", Description: "Web search\n  through Brave"}
+	if got := mcpServerLines(snap, caps); got[0].Purpose != "Web search through Brave" {
+		t.Fatalf("a folded description: %q", got[0].Purpose)
+	}
+	snap.MCPs["brave-mcp"] = registry.MCPSpec{Command: "npx", Description: "Web search through Brave"}
 	// no roster: a server without a description says only that
-	if got := mcpServerLines(snap, nil); len(got) != 2 || got[1].Purpose != "tools not listed yet" {
+	if got := mcpServerLines(snap, nil); len(got) != 2 || got[1].Purpose != "no tools listed for this run" {
 		t.Fatalf("without a roster: %+v", got)
 	}
 	// nothing configured, nothing

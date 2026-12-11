@@ -23,7 +23,7 @@ func MCPBody(servers []MCPServer) string {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString("MCP servers this home configured; their tools are reached through the one command, `karta`:\n")
+	b.WriteString("MCP servers this home configured; the tools a run may use are reached through the one command, `karta`:\n")
 	for _, s := range servers {
 		purpose := s.Purpose
 		if purpose == "" {

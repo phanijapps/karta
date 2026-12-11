@@ -55,4 +55,4 @@ the eino engine — 31); `rubric`,
 
 ## MCP servers in the first prompt (36)
 
-`mcp.go`: `MCPServer{Name, Purpose}` and `MCPBody` — the `<mcp>` body of the research kind's `mcp: $mcp` line: a first line saying the tools are reached through `karta`, one line per configured server (`- name — purpose`), a last line naming `karta mcp tools SERVER` and `karta mcp call SERVER TOOL --json {…}`. The verbs are the engine's, unchanged; none, no body.
+`mcp.go`: `MCPServer{Name, Purpose}` and `MCPBody` — the `<mcp>` body of the research kind's `mcp: $mcp` line: a first line saying the tools a run may use are reached through `karta`, one line per configured server (`- name — purpose`), a last line naming `karta mcp tools SERVER` and `karta mcp call SERVER TOOL --json {…}`. The verbs are the engine's, unchanged; none, no body.

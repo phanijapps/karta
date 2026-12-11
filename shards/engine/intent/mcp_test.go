@@ -57,3 +57,19 @@ func TestWrapperRendersMCPServers(t *testing.T) {
 		}
 	}
 }
+
+// TestWrapperReadsMCPServersOnlyForTheSection (36, round 1): the roster
+// seam is a reconcile, not a free read — a kind without the `mcp` line
+// never asks for it.
+func TestWrapperReadsMCPServersOnlyForTheSection(t *testing.T) {
+	fc := &fakeCompleter{responses: []string{wrapperContract}}
+	w := newWrapper(fc, wrapSnap(), nil) // the test kind lists no mcp section
+	calls := 0
+	w.MCPServers = func() []sysprompt.MCPServer { calls++; return nil }
+	if _, err := w.RunGoal(context.Background(), domain.GoalRequest{SessionID: "s-lazy", Goal: "research the weather"}); err != nil {
+		t.Fatalf("RunGoal: %v", err)
+	}
+	if calls != 0 {
+		t.Fatalf("the roster seam was read %d time(s) for a kind without the section", calls)
+	}
+}

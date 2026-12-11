@@ -218,7 +218,7 @@ func rewriteKindFile(path, out string) error {
 	if err != nil {
 		return nil // vanished: nothing to carry
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".one-engine-*.tmp")
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".kind-carry-*.tmp")
 	if err != nil {
 		return fmt.Errorf("config: %s: %w", path, err)
 	}

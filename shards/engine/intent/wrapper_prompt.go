@@ -43,8 +43,9 @@ func (w *Wrapper) promptInputs(ctx context.Context, sessionID, goal string, a do
 	// the MCP servers (36): the configured ones, one line each, whatever the
 	// analysis said; none or no seam: the section is skipped
 	if w.MCPServers != nil {
-		servers := w.MCPServers()
-		inputs["mcp"] = func() (string, error) { return sysprompt.MCPBody(servers), nil }
+		// read only when the kind lists the section: the roster seam is a
+		// reconcile, not a free read
+		inputs["mcp"] = func() (string, error) { return sysprompt.MCPBody(w.MCPServers()), nil }
 	}
 	// the budget the engine will apply: the analysis's when there is one,
 	// else the default (28) — told to the model whenever there is one; an

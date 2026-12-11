@@ -56,6 +56,20 @@ func (s *Server) CreateMcp(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, mcpView(string(req.Name), created))
 }
 
+// keepMCPDescription carries the manifest's current `description:` through
+// an update whose body cannot hold one (36: the contract has no such
+// field) — a toggle, an edit or a rename must not drop the operator's
+// line on what the server is for.
+func keepMCPDescription(reg *registry.Registry, name string, spec registry.MCPSpec) registry.MCPSpec {
+	if spec.Description != "" {
+		return spec
+	}
+	if cur, ok := reg.Snapshot().MCPs[name]; ok {
+		spec.Description = cur.Description
+	}
+	return spec
+}
+
 // UpdateMcp replaces a server's manifest wholesale (PUT semantics);
 // a present name renames.
 func (s *Server) UpdateMcp(w http.ResponseWriter, r *http.Request, name apigen.McpName) {
@@ -72,7 +86,7 @@ func (s *Server) UpdateMcp(w http.ResponseWriter, r *http.Request, name apigen.M
 		writeRegistryError(w, err, registry.KindMCP)
 		return
 	}
-	updated, err := s.reg.UpdateMCP(string(name), newName, input)
+	updated, err := s.reg.UpdateMCP(string(name), newName, keepMCPDescription(s.reg, string(name), input))
 	if err != nil {
 		writeRegistryError(w, err, registry.KindMCP)
 		return

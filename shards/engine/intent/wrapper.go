@@ -63,7 +63,7 @@ type Config struct {
 	FinishAnalysis func(execID, status, errMsg string, tokensIn, tokensOut int64)
 	// RenderResearch composes the run's system prompt from the research
 	// kind (27): the wrapper supplies the dynamic inputs — context,
-	// task_analysis, ward_step, skills — and asks for the dynamic
+	// task_analysis, ward_step, skills, budget, mcp — and asks for the dynamic
 	// sections only on agent-named runs (the engine appends them to the
 	// agent's own body). A nil composer, or an error, fails the run
 	// loudly — no empty prompts.
@@ -110,7 +110,8 @@ type Config struct {
 // middleware for ROOT goal runs: router → analysis (the intent-analyst
 // agent's decision: execution row, started + terminal events, token
 // accounting) → sanitize against the live index → compose the run
-// prompt (static persona + Context + Task Analysis + skill rows) → run
+// prompt (static persona + Context + Task Analysis + skill rows and the MCP
+// servers) → run
 // with the complexity step budget. Children (the engine's
 // own delegation), Resume, and chat are never analyzed. All analysis
 // failures are non-fatal: the run proceeds without analysis, with an

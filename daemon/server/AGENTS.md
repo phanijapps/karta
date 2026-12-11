@@ -192,3 +192,5 @@ COMPOSER (rule 6.4), not a shard. Never imports clients or UI code.
   (an older daemon's shape).
 
 **Continue (33).** `POST /api/sessions/{id}/continue` reaches the engine through `SetEngineExtender` (boot wires the intent wrapper's `ExtendSteps`): a grant extends a live run's step bound — the model decides at the bound itself (a tool-free checkpoint, `engines/einohand/budget.go`) — and answers 409 `not_active` with no live run.
+
+**An update keeps the manifest's `description:` (36).** `keepMCPDescription` (in `registry_handlers.go`) carries the current line through `PATCH /api/mcps/{name}` — a toggle, an edit, a rename — and the edit-as-JSON replace: the contract has no `description` field, so the body cannot hold one; the manifest would otherwise be re-rendered without it. `TestMcpUpdateKeepsTheDescription`.

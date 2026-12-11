@@ -4,7 +4,9 @@ package boot
 // name order, each with what it is for — the operator's `description:`
 // from its manifest, else a summary of the tools the live roster offers
 // under the server (the typed names `mcp_<server>_<tool>` on the research
-// plane). A server that is not live yet says so; nothing lies.
+// plane). A server whose tools are not offered says so; nothing lies. The
+// roster read is the engine's own per-round call (a reconcile that backs
+// off a dead server), taken when the kind lists the section.
 
 import (
 	"fmt"
@@ -36,7 +38,7 @@ func mcpServerLines(snap registry.Snapshot, caps *domain.CapabilityRegistry) []s
 	}
 	out := make([]sysprompt.MCPServer, 0, len(names))
 	for _, name := range names {
-		purpose := snap.MCPs[name].Description
+		purpose := strings.Join(strings.Fields(snap.MCPs[name].Description), " ") // one line, whatever the manifest's scalar
 		if purpose == "" {
 			purpose = mcpToolSummary(roster, name)
 		}
@@ -56,7 +58,7 @@ func mcpToolSummary(roster []domain.Tool, server string) string {
 		}
 	}
 	if len(tools) == 0 {
-		return "tools not listed yet"
+		return "no tools listed for this run"
 	}
 	sort.Strings(tools)
 	noun := "tools"

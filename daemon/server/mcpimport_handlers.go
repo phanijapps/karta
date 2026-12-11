@@ -76,7 +76,7 @@ func (s *Server) ImportMcps(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "invalid_import", act.FailMsg)
 			return
 		}
-		if _, err := s.reg.UpdateMCP(target, "", spec); err != nil {
+		if _, err := s.reg.UpdateMCP(target, "", keepMCPDescription(s.reg, target, spec)); err != nil {
 			writeRegistryError(w, err, registry.KindMCP)
 			return
 		}
