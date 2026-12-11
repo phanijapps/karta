@@ -384,11 +384,6 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	daemonSrv.SetWardDropper(kit.dropWard)
 	daemonSrv.SetWardEvictor(kit.evictWard)
 	daemonSrv.SetSkillHub(skillhub.NewHTTPIndexClient(), skillhub.NewGitHubRepoFetcher(), skillStore)
-	// The Intent Analysis card: no analyst runs (30 — one engine; the
-	// model picks its own ward, plan and tools), so the card says off and
-	// no probe is wired; the config dir still locates the settings file.
-	daemonSrv.SetIntentEnabled(false)
-	daemonSrv.SetIntentConfigDir(paths.ConfigDir(""))
 	// Probed MCP tools flow into the resource index (bounded context:
 	// indexing is best-effort, never blocks the probe response).
 	daemonSrv.SetMCPToolIndexer(func(server string, tools []mcpprobe.Tool) {

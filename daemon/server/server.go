@@ -64,13 +64,6 @@ type Server struct {
 	wardDropper func(sessionID string)
 	wardEvictor func(ward string)
 	synthesis   SynthesisService
-	// intentTester runs the Settings card's Test analysis probe (nil =
-	// 503 from the endpoint, e.g. tests); intentEnabled mirrors the
-	// config.yaml kill-switch for the derivation; intentConfigDir
-	// locates intent-analysis.json.
-	intentTester    IntentTester
-	intentEnabled   bool
-	intentConfigDir string
 	// shutdown is the daemon's stop (SetShutdown): the admin endpoint's
 	// acknowledgement triggers it after the response flushes.
 	shutdown func()

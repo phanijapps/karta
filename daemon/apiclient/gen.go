@@ -549,24 +549,6 @@ func (e IntentAnalysisPayloadWardAction) Valid() bool {
 	}
 }
 
-// Defines values for IntentAnalysisTestResultStatus.
-const (
-	IntentAnalysisTestResultStatusAnalyzed IntentAnalysisTestResultStatus = "analyzed"
-	IntentAnalysisTestResultStatusFailed   IntentAnalysisTestResultStatus = "failed"
-)
-
-// Valid indicates whether the value is a known member of the IntentAnalysisTestResultStatus enum.
-func (e IntentAnalysisTestResultStatus) Valid() bool {
-	switch e {
-	case IntentAnalysisTestResultStatusAnalyzed:
-		return true
-	case IntentAnalysisTestResultStatusFailed:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for KnowledgeTypeConflictCode.
 const (
 	AcceptedLimit       KnowledgeTypeConflictCode = "accepted_limit"
@@ -2782,29 +2764,6 @@ type HookDecision struct {
 // Id defines model for Id.
 type Id = string
 
-// IntentAnalysisEffective The read-only derivation from the selected model.
-type IntentAnalysisEffective struct {
-	ContextWindow *int `json:"context_window,omitempty"`
-
-	// Enabled Whether analysis is enabled (config.yaml kill-switch).
-	Enabled bool `json:"enabled"`
-
-	// Model The model the next analysis would use (`provider/model`); empty when none resolves.
-	Model string `json:"model"`
-
-	// OutputReserve The tokens held back from the prompt (4,000).
-	OutputReserve int `json:"output_reserve"`
-
-	// PacketTokens Estimated tokens of a default packet plus the sample request echo (chars / 4).
-	PacketTokens int `json:"packet_tokens"`
-
-	// Trimming Whether the safety valve would fire for a default packet on this model.
-	Trimming bool `json:"trimming"`
-
-	// WindowSource Where a model's resolved context window came from — the one chain, in order: the operator's `model_limits.yaml` (`file`), the provider's own report (`ollama`), the model-metadata vendor the configured provider is bound to (`catalog`), the residual built-in table for local families (`table`), the model-metadata catalog's cross-vendor minimum (`catalog-min`, the smallest context any vendor publishes for this exact id — conservative, labelled), then the 128K default (`fallback`).
-	WindowSource *WindowSource `json:"window_source,omitempty"`
-}
-
 // IntentAnalysisEvent The terminal analysis event the state's `intent_analysis` came from — its durable identity, so a client orders decisions by identity rather than by arrival time.
 type IntentAnalysisEvent struct {
 	ExecutionId string    `json:"execution_id"`
@@ -2892,57 +2851,6 @@ type IntentAnalysisPayloadStatus string
 
 // IntentAnalysisPayloadWardAction defines model for IntentAnalysisPayload.WardAction.
 type IntentAnalysisPayloadWardAction string
-
-// IntentAnalysisSettings The daemon-managed `~/.zbot/config/intent-analysis.json`. The card writes provider + model; the advanced fields are editable in the file. No token knobs — limits derive from the model.
-type IntentAnalysisSettings struct {
-	// DeadlineSeconds The whole decision's bound (default 45).
-	DeadlineSeconds *int `json:"deadline_seconds,omitempty"`
-
-	// MaxAttempts Completion attempts including correction retries (default 3).
-	MaxAttempts *int    `json:"max_attempts,omitempty"`
-	Model       *string `json:"model,omitempty"`
-	Provider    *string `json:"provider,omitempty"`
-
-	// ReasoningEffort Sent to every model when set. Unset — `low` for glm-5.3* models (the rig-preflight evidence); other models send nothing and keep their provider default.
-	ReasoningEffort *string `json:"reasoning_effort,omitempty"`
-}
-
-// IntentAnalysisStatus defines model for IntentAnalysisStatus.
-type IntentAnalysisStatus struct {
-	// Effective The read-only derivation from the selected model.
-	Effective IntentAnalysisEffective `json:"effective"`
-
-	// Settings The daemon-managed `~/.zbot/config/intent-analysis.json`. The card writes provider + model; the advanced fields are editable in the file. No token knobs — limits derive from the model.
-	Settings IntentAnalysisSettings `json:"settings"`
-}
-
-// IntentAnalysisTestRequest defines model for IntentAnalysisTestRequest.
-type IntentAnalysisTestRequest struct {
-	// Goal The goal to analyze; absent = a built-in sample.
-	Goal *string `json:"goal,omitempty"`
-}
-
-// IntentAnalysisTestResult defines model for IntentAnalysisTestResult.
-type IntentAnalysisTestResult struct {
-	// Analysis The validated contract summary when analyzed.
-	Analysis      *IntentAnalysisPayload         `json:"analysis,omitempty"`
-	Attempts      int                            `json:"attempts"`
-	ContextWindow *int                           `json:"context_window,omitempty"`
-	DurationMs    int                            `json:"duration_ms"`
-	Model         *string                        `json:"model,omitempty"`
-	PacketTokens  int                            `json:"packet_tokens"`
-	Reason        *string                        `json:"reason,omitempty"`
-	Status        IntentAnalysisTestResultStatus `json:"status"`
-	TokensIn      int                            `json:"tokens_in"`
-	TokensOut     int                            `json:"tokens_out"`
-	Trimmed       bool                           `json:"trimmed"`
-
-	// WindowSource Where a model's resolved context window came from — the one chain, in order: the operator's `model_limits.yaml` (`file`), the provider's own report (`ollama`), the model-metadata vendor the configured provider is bound to (`catalog`), the residual built-in table for local families (`table`), the model-metadata catalog's cross-vendor minimum (`catalog-min`, the smallest context any vendor publishes for this exact id — conservative, labelled), then the 128K default (`fallback`).
-	WindowSource *WindowSource `json:"window_source,omitempty"`
-}
-
-// IntentAnalysisTestResultStatus defines model for IntentAnalysisTestResult.Status.
-type IntentAnalysisTestResultStatus string
 
 // IntentModelProposal Analyst suggestion only; the host must validate it before routing.
 type IntentModelProposal struct {
@@ -4571,12 +4479,6 @@ type PutDistillationJSONRequestBody = DistillationSettings
 // CreateGoalJSONRequestBody defines body for CreateGoal for application/json ContentType.
 type CreateGoalJSONRequestBody = GoalRequest
 
-// PutIntentAnalysisJSONRequestBody defines body for PutIntentAnalysis for application/json ContentType.
-type PutIntentAnalysisJSONRequestBody = IntentAnalysisSettings
-
-// TestIntentAnalysisJSONRequestBody defines body for TestIntentAnalysis for application/json ContentType.
-type TestIntentAnalysisJSONRequestBody = IntentAnalysisTestRequest
-
 // DecideKnowledgeTypeJSONRequestBody defines body for DecideKnowledgeType for application/json ContentType.
 type DecideKnowledgeTypeJSONRequestBody = KnowledgeTypeDecision
 
@@ -4940,43 +4842,6 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/goals (the `CreateGoal` operationId).
 	CreateGoal(ctx context.Context, body CreateGoalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// GetIntentAnalysis Current intent-analysis settings plus the model-derived effective limits
-	//
-	// Corresponds with GET /api/intent-analysis (the `GetIntentAnalysis` operationId).
-	GetIntentAnalysis(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// PutIntentAnalysisWithBody Update the intent-analyst's model selection (applies without restart)
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with PUT /api/intent-analysis (the `PutIntentAnalysis` operationId).
-	PutIntentAnalysisWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// PutIntentAnalysis Update the intent-analyst's model selection (applies without restart)
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with PUT /api/intent-analysis (the `PutIntentAnalysis` operationId).
-	PutIntentAnalysis(ctx context.Context, body PutIntentAnalysisJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// TestIntentAnalysisWithBody Run one real analysis for a goal and report its decision and cost
-	//
-	// An operator probe — the real packet and decision with the configured model; no session, no execution row, no timeline events.
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with POST /api/intent-analysis/test (the `TestIntentAnalysis` operationId).
-	TestIntentAnalysisWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// TestIntentAnalysis Run one real analysis for a goal and report its decision and cost
-	//
-	// An operator probe — the real packet and decision with the configured model; no session, no execution row, no timeline events.
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with POST /api/intent-analysis/test (the `TestIntentAnalysis` operationId).
-	TestIntentAnalysis(ctx context.Context, body TestIntentAnalysisJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SearchKnowledgeEntities Search or browse knowledge entities
 	//
@@ -6198,93 +6063,6 @@ func (c *Client) CreateGoalWithBody(ctx context.Context, contentType string, bod
 // Corresponds with POST /api/goals (the `CreateGoal` operationId).
 func (c *Client) CreateGoal(ctx context.Context, body CreateGoalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateGoalRequest(c.Server, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// GetIntentAnalysis Current intent-analysis settings plus the model-derived effective limits
-//
-// Corresponds with GET /api/intent-analysis (the `GetIntentAnalysis` operationId).
-func (c *Client) GetIntentAnalysis(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetIntentAnalysisRequest(c.Server)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// PutIntentAnalysisWithBody Update the intent-analyst's model selection (applies without restart)
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with PUT /api/intent-analysis (the `PutIntentAnalysis` operationId).
-func (c *Client) PutIntentAnalysisWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewPutIntentAnalysisRequestWithBody(c.Server, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// PutIntentAnalysis Update the intent-analyst's model selection (applies without restart)
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with PUT /api/intent-analysis (the `PutIntentAnalysis` operationId).
-func (c *Client) PutIntentAnalysis(ctx context.Context, body PutIntentAnalysisJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewPutIntentAnalysisRequest(c.Server, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// TestIntentAnalysisWithBody Run one real analysis for a goal and report its decision and cost
-//
-// An operator probe — the real packet and decision with the configured model; no session, no execution row, no timeline events.
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with POST /api/intent-analysis/test (the `TestIntentAnalysis` operationId).
-func (c *Client) TestIntentAnalysisWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewTestIntentAnalysisRequestWithBody(c.Server, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// TestIntentAnalysis Run one real analysis for a goal and report its decision and cost
-//
-// An operator probe — the real packet and decision with the configured model; no session, no execution row, no timeline events.
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with POST /api/intent-analysis/test (the `TestIntentAnalysis` operationId).
-func (c *Client) TestIntentAnalysis(ctx context.Context, body TestIntentAnalysisJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewTestIntentAnalysisRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -8378,113 +8156,6 @@ func NewCreateGoalRequestWithBody(server string, contentType string, body io.Rea
 	}
 
 	operationPath := fmt.Sprintf("/api/goals")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewGetIntentAnalysisRequest constructs an http.Request for the GetIntentAnalysis method
-func NewGetIntentAnalysisRequest(server string) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/api/intent-analysis")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewPutIntentAnalysisRequest calls the generic PutIntentAnalysis builder with application/json body
-func NewPutIntentAnalysisRequest(server string, body PutIntentAnalysisJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewPutIntentAnalysisRequestWithBody(server, "application/json", bodyReader)
-}
-
-// NewPutIntentAnalysisRequestWithBody constructs an http.Request for the PutIntentAnalysis method, with any body, and a specified content type
-func NewPutIntentAnalysisRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/api/intent-analysis")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewTestIntentAnalysisRequest calls the generic TestIntentAnalysis builder with application/json body
-func NewTestIntentAnalysisRequest(server string, body TestIntentAnalysisJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewTestIntentAnalysisRequestWithBody(server, "application/json", bodyReader)
-}
-
-// NewTestIntentAnalysisRequestWithBody constructs an http.Request for the TestIntentAnalysis method, with any body, and a specified content type
-func NewTestIntentAnalysisRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/api/intent-analysis/test")
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -11127,45 +10798,6 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/goals (the `CreateGoal` operationId).
 	CreateGoalWithResponse(ctx context.Context, body CreateGoalJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateGoalResponse, error)
 
-	// GetIntentAnalysisWithResponse Current intent-analysis settings plus the model-derived effective limits
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with GET /api/intent-analysis (the `GetIntentAnalysis` operationId).
-	GetIntentAnalysisWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetIntentAnalysisResponse, error)
-
-	// PutIntentAnalysisWithBodyWithResponse Update the intent-analyst's model selection (applies without restart)
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with PUT /api/intent-analysis (the `PutIntentAnalysis` operationId).
-	PutIntentAnalysisWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutIntentAnalysisResponse, error)
-
-	// PutIntentAnalysisWithResponse Update the intent-analyst's model selection (applies without restart)
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with PUT /api/intent-analysis (the `PutIntentAnalysis` operationId).
-	PutIntentAnalysisWithResponse(ctx context.Context, body PutIntentAnalysisJSONRequestBody, reqEditors ...RequestEditorFn) (*PutIntentAnalysisResponse, error)
-
-	// TestIntentAnalysisWithBodyWithResponse Run one real analysis for a goal and report its decision and cost
-	//
-	// An operator probe — the real packet and decision with the configured model; no session, no execution row, no timeline events.
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /api/intent-analysis/test (the `TestIntentAnalysis` operationId).
-	TestIntentAnalysisWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TestIntentAnalysisResponse, error)
-
-	// TestIntentAnalysisWithResponse Run one real analysis for a goal and report its decision and cost
-	//
-	// An operator probe — the real packet and decision with the configured model; no session, no execution row, no timeline events.
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /api/intent-analysis/test (the `TestIntentAnalysis` operationId).
-	TestIntentAnalysisWithResponse(ctx context.Context, body TestIntentAnalysisJSONRequestBody, reqEditors ...RequestEditorFn) (*TestIntentAnalysisResponse, error)
-
 	// SearchKnowledgeEntitiesWithResponse Search or browse knowledge entities
 	//
 	// Read-only. `q` is a name prefix (blank browses the first
@@ -12654,150 +12286,6 @@ func (r CreateGoalResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CreateGoalResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type GetIntentAnalysisResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *IntentAnalysisStatus
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r GetIntentAnalysisResponse) GetJSON200() *IntentAnalysisStatus {
-	return r.JSON200
-}
-
-// GetBody returns the raw response body bytes
-func (r GetIntentAnalysisResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r GetIntentAnalysisResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r GetIntentAnalysisResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r GetIntentAnalysisResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type PutIntentAnalysisResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *IntentAnalysisStatus
-	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *Error
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r PutIntentAnalysisResponse) GetJSON200() *IntentAnalysisStatus {
-	return r.JSON200
-}
-
-// GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r PutIntentAnalysisResponse) GetJSON400() *Error {
-	return r.JSON400
-}
-
-// GetBody returns the raw response body bytes
-func (r PutIntentAnalysisResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r PutIntentAnalysisResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r PutIntentAnalysisResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r PutIntentAnalysisResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type TestIntentAnalysisResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *IntentAnalysisTestResult
-	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *Error
-	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *Error
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r TestIntentAnalysisResponse) GetJSON200() *IntentAnalysisTestResult {
-	return r.JSON200
-}
-
-// GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r TestIntentAnalysisResponse) GetJSON400() *Error {
-	return r.JSON400
-}
-
-// GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r TestIntentAnalysisResponse) GetJSON503() *Error {
-	return r.JSON503
-}
-
-// GetBody returns the raw response body bytes
-func (r TestIntentAnalysisResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r TestIntentAnalysisResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r TestIntentAnalysisResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r TestIntentAnalysisResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -16593,75 +16081,6 @@ func (c *ClientWithResponses) CreateGoalWithResponse(ctx context.Context, body C
 	return ParseCreateGoalResponse(rsp)
 }
 
-// GetIntentAnalysisWithResponse Current intent-analysis settings plus the model-derived effective limits
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with GET /api/intent-analysis (the `GetIntentAnalysis` operationId).
-func (c *ClientWithResponses) GetIntentAnalysisWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetIntentAnalysisResponse, error) {
-	rsp, err := c.GetIntentAnalysis(ctx, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseGetIntentAnalysisResponse(rsp)
-}
-
-// PutIntentAnalysisWithBodyWithResponse Update the intent-analyst's model selection (applies without restart)
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with PUT /api/intent-analysis (the `PutIntentAnalysis` operationId).
-func (c *ClientWithResponses) PutIntentAnalysisWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutIntentAnalysisResponse, error) {
-	rsp, err := c.PutIntentAnalysisWithBody(ctx, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParsePutIntentAnalysisResponse(rsp)
-}
-
-// PutIntentAnalysisWithResponse Update the intent-analyst's model selection (applies without restart)
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with PUT /api/intent-analysis (the `PutIntentAnalysis` operationId).
-func (c *ClientWithResponses) PutIntentAnalysisWithResponse(ctx context.Context, body PutIntentAnalysisJSONRequestBody, reqEditors ...RequestEditorFn) (*PutIntentAnalysisResponse, error) {
-	rsp, err := c.PutIntentAnalysis(ctx, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParsePutIntentAnalysisResponse(rsp)
-}
-
-// TestIntentAnalysisWithBodyWithResponse Run one real analysis for a goal and report its decision and cost
-//
-// An operator probe — the real packet and decision with the configured model; no session, no execution row, no timeline events.
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /api/intent-analysis/test (the `TestIntentAnalysis` operationId).
-func (c *ClientWithResponses) TestIntentAnalysisWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TestIntentAnalysisResponse, error) {
-	rsp, err := c.TestIntentAnalysisWithBody(ctx, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseTestIntentAnalysisResponse(rsp)
-}
-
-// TestIntentAnalysisWithResponse Run one real analysis for a goal and report its decision and cost
-//
-// An operator probe — the real packet and decision with the configured model; no session, no execution row, no timeline events.
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /api/intent-analysis/test (the `TestIntentAnalysis` operationId).
-func (c *ClientWithResponses) TestIntentAnalysisWithResponse(ctx context.Context, body TestIntentAnalysisJSONRequestBody, reqEditors ...RequestEditorFn) (*TestIntentAnalysisResponse, error) {
-	rsp, err := c.TestIntentAnalysis(ctx, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseTestIntentAnalysisResponse(rsp)
-}
-
 // SearchKnowledgeEntitiesWithResponse Search or browse knowledge entities
 //
 // Read-only. `q` is a name prefix (blank browses the first
@@ -18485,105 +17904,6 @@ func ParseCreateGoalResponse(rsp *http.Response) (*CreateGoalResponse, error) {
 			return nil, err
 		}
 		response.JSON409 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseGetIntentAnalysisResponse parses an HTTP response from a GetIntentAnalysisWithResponse call
-func ParseGetIntentAnalysisResponse(rsp *http.Response) (*GetIntentAnalysisResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &GetIntentAnalysisResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest IntentAnalysisStatus
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParsePutIntentAnalysisResponse parses an HTTP response from a PutIntentAnalysisWithResponse call
-func ParsePutIntentAnalysisResponse(rsp *http.Response) (*PutIntentAnalysisResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &PutIntentAnalysisResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest IntentAnalysisStatus
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseTestIntentAnalysisResponse parses an HTTP response from a TestIntentAnalysisWithResponse call
-func ParseTestIntentAnalysisResponse(rsp *http.Response) (*TestIntentAnalysisResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &TestIntentAnalysisResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest IntentAnalysisTestResult
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON503 = &dest
 
 	}
 

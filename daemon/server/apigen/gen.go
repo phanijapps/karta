@@ -546,24 +546,6 @@ func (e IntentAnalysisPayloadWardAction) Valid() bool {
 	}
 }
 
-// Defines values for IntentAnalysisTestResultStatus.
-const (
-	IntentAnalysisTestResultStatusAnalyzed IntentAnalysisTestResultStatus = "analyzed"
-	IntentAnalysisTestResultStatusFailed   IntentAnalysisTestResultStatus = "failed"
-)
-
-// Valid indicates whether the value is a known member of the IntentAnalysisTestResultStatus enum.
-func (e IntentAnalysisTestResultStatus) Valid() bool {
-	switch e {
-	case IntentAnalysisTestResultStatusAnalyzed:
-		return true
-	case IntentAnalysisTestResultStatusFailed:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for KnowledgeTypeConflictCode.
 const (
 	AcceptedLimit       KnowledgeTypeConflictCode = "accepted_limit"
@@ -2779,29 +2761,6 @@ type HookDecision struct {
 // Id defines model for Id.
 type Id = string
 
-// IntentAnalysisEffective The read-only derivation from the selected model.
-type IntentAnalysisEffective struct {
-	ContextWindow *int `json:"context_window,omitempty"`
-
-	// Enabled Whether analysis is enabled (config.yaml kill-switch).
-	Enabled bool `json:"enabled"`
-
-	// Model The model the next analysis would use (`provider/model`); empty when none resolves.
-	Model string `json:"model"`
-
-	// OutputReserve The tokens held back from the prompt (4,000).
-	OutputReserve int `json:"output_reserve"`
-
-	// PacketTokens Estimated tokens of a default packet plus the sample request echo (chars / 4).
-	PacketTokens int `json:"packet_tokens"`
-
-	// Trimming Whether the safety valve would fire for a default packet on this model.
-	Trimming bool `json:"trimming"`
-
-	// WindowSource Where a model's resolved context window came from — the one chain, in order: the operator's `model_limits.yaml` (`file`), the provider's own report (`ollama`), the model-metadata vendor the configured provider is bound to (`catalog`), the residual built-in table for local families (`table`), the model-metadata catalog's cross-vendor minimum (`catalog-min`, the smallest context any vendor publishes for this exact id — conservative, labelled), then the 128K default (`fallback`).
-	WindowSource *WindowSource `json:"window_source,omitempty"`
-}
-
 // IntentAnalysisEvent The terminal analysis event the state's `intent_analysis` came from — its durable identity, so a client orders decisions by identity rather than by arrival time.
 type IntentAnalysisEvent struct {
 	ExecutionId string    `json:"execution_id"`
@@ -2889,57 +2848,6 @@ type IntentAnalysisPayloadStatus string
 
 // IntentAnalysisPayloadWardAction defines model for IntentAnalysisPayload.WardAction.
 type IntentAnalysisPayloadWardAction string
-
-// IntentAnalysisSettings The daemon-managed `~/.zbot/config/intent-analysis.json`. The card writes provider + model; the advanced fields are editable in the file. No token knobs — limits derive from the model.
-type IntentAnalysisSettings struct {
-	// DeadlineSeconds The whole decision's bound (default 45).
-	DeadlineSeconds *int `json:"deadline_seconds,omitempty"`
-
-	// MaxAttempts Completion attempts including correction retries (default 3).
-	MaxAttempts *int    `json:"max_attempts,omitempty"`
-	Model       *string `json:"model,omitempty"`
-	Provider    *string `json:"provider,omitempty"`
-
-	// ReasoningEffort Sent to every model when set. Unset — `low` for glm-5.3* models (the rig-preflight evidence); other models send nothing and keep their provider default.
-	ReasoningEffort *string `json:"reasoning_effort,omitempty"`
-}
-
-// IntentAnalysisStatus defines model for IntentAnalysisStatus.
-type IntentAnalysisStatus struct {
-	// Effective The read-only derivation from the selected model.
-	Effective IntentAnalysisEffective `json:"effective"`
-
-	// Settings The daemon-managed `~/.zbot/config/intent-analysis.json`. The card writes provider + model; the advanced fields are editable in the file. No token knobs — limits derive from the model.
-	Settings IntentAnalysisSettings `json:"settings"`
-}
-
-// IntentAnalysisTestRequest defines model for IntentAnalysisTestRequest.
-type IntentAnalysisTestRequest struct {
-	// Goal The goal to analyze; absent = a built-in sample.
-	Goal *string `json:"goal,omitempty"`
-}
-
-// IntentAnalysisTestResult defines model for IntentAnalysisTestResult.
-type IntentAnalysisTestResult struct {
-	// Analysis The validated contract summary when analyzed.
-	Analysis      *IntentAnalysisPayload         `json:"analysis,omitempty"`
-	Attempts      int                            `json:"attempts"`
-	ContextWindow *int                           `json:"context_window,omitempty"`
-	DurationMs    int                            `json:"duration_ms"`
-	Model         *string                        `json:"model,omitempty"`
-	PacketTokens  int                            `json:"packet_tokens"`
-	Reason        *string                        `json:"reason,omitempty"`
-	Status        IntentAnalysisTestResultStatus `json:"status"`
-	TokensIn      int                            `json:"tokens_in"`
-	TokensOut     int                            `json:"tokens_out"`
-	Trimmed       bool                           `json:"trimmed"`
-
-	// WindowSource Where a model's resolved context window came from — the one chain, in order: the operator's `model_limits.yaml` (`file`), the provider's own report (`ollama`), the model-metadata vendor the configured provider is bound to (`catalog`), the residual built-in table for local families (`table`), the model-metadata catalog's cross-vendor minimum (`catalog-min`, the smallest context any vendor publishes for this exact id — conservative, labelled), then the 128K default (`fallback`).
-	WindowSource *WindowSource `json:"window_source,omitempty"`
-}
-
-// IntentAnalysisTestResultStatus defines model for IntentAnalysisTestResult.Status.
-type IntentAnalysisTestResultStatus string
 
 // IntentModelProposal Analyst suggestion only; the host must validate it before routing.
 type IntentModelProposal struct {
@@ -4568,12 +4476,6 @@ type PutDistillationJSONRequestBody = DistillationSettings
 // CreateGoalJSONRequestBody defines body for CreateGoal for application/json ContentType.
 type CreateGoalJSONRequestBody = GoalRequest
 
-// PutIntentAnalysisJSONRequestBody defines body for PutIntentAnalysis for application/json ContentType.
-type PutIntentAnalysisJSONRequestBody = IntentAnalysisSettings
-
-// TestIntentAnalysisJSONRequestBody defines body for TestIntentAnalysis for application/json ContentType.
-type TestIntentAnalysisJSONRequestBody = IntentAnalysisTestRequest
-
 // DecideKnowledgeTypeJSONRequestBody defines body for DecideKnowledgeType for application/json ContentType.
 type DecideKnowledgeTypeJSONRequestBody = KnowledgeTypeDecision
 
@@ -4728,15 +4630,6 @@ type ServerInterface interface {
 	// CreateGoal Start an autonomous goal run
 	// (POST /api/goals)
 	CreateGoal(w http.ResponseWriter, r *http.Request)
-	// GetIntentAnalysis Current intent-analysis settings plus the model-derived effective limits
-	// (GET /api/intent-analysis)
-	GetIntentAnalysis(w http.ResponseWriter, r *http.Request)
-	// PutIntentAnalysis Update the intent-analyst's model selection (applies without restart)
-	// (PUT /api/intent-analysis)
-	PutIntentAnalysis(w http.ResponseWriter, r *http.Request)
-	// TestIntentAnalysis Run one real analysis for a goal and report its decision and cost
-	// (POST /api/intent-analysis/test)
-	TestIntentAnalysis(w http.ResponseWriter, r *http.Request)
 	// SearchKnowledgeEntities Search or browse knowledge entities
 	// (GET /api/knowledge/entities)
 	SearchKnowledgeEntities(w http.ResponseWriter, r *http.Request, params SearchKnowledgeEntitiesParams)
@@ -4968,24 +4861,6 @@ func (_ Unimplemented) PutDistillation(w http.ResponseWriter, r *http.Request) {
 // CreateGoal Start an autonomous goal run
 // (POST /api/goals)
 func (_ Unimplemented) CreateGoal(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// GetIntentAnalysis Current intent-analysis settings plus the model-derived effective limits
-// (GET /api/intent-analysis)
-func (_ Unimplemented) GetIntentAnalysis(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// PutIntentAnalysis Update the intent-analyst's model selection (applies without restart)
-// (PUT /api/intent-analysis)
-func (_ Unimplemented) PutIntentAnalysis(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// TestIntentAnalysis Run one real analysis for a goal and report its decision and cost
-// (POST /api/intent-analysis/test)
-func (_ Unimplemented) TestIntentAnalysis(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -5540,48 +5415,6 @@ func (siw *ServerInterfaceWrapper) CreateGoal(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateGoal(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetIntentAnalysis operation middleware
-func (siw *ServerInterfaceWrapper) GetIntentAnalysis(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetIntentAnalysis(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// PutIntentAnalysis operation middleware
-func (siw *ServerInterfaceWrapper) PutIntentAnalysis(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.PutIntentAnalysis(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// TestIntentAnalysis operation middleware
-func (siw *ServerInterfaceWrapper) TestIntentAnalysis(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.TestIntentAnalysis(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7410,15 +7243,6 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/ui/preferences", wrapper.PutUiPreferences)
-	})
-	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/api/intent-analysis", wrapper.GetIntentAnalysis)
-	})
-	r.Group(func(r chi.Router) {
-		r.Put(options.BaseURL+"/api/intent-analysis", wrapper.PutIntentAnalysis)
-	})
-	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/api/intent-analysis/test", wrapper.TestIntentAnalysis)
 	})
 
 	return r

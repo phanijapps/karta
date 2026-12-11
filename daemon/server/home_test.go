@@ -24,9 +24,6 @@ func TestHomeReachesEveryFile(t *testing.T) {
 	if got := s.uiPrefsHome(); got != home {
 		t.Fatalf("uiPrefsHome = %q", got)
 	}
-	if got := s.intentSettingsPath(); got != filepath.Join(home, "config", "intent-analysis.json") {
-		t.Fatalf("intentSettingsPath = %q", got)
-	}
 	// the fallback chain still holds without SetHome
 	t.Setenv("ZBOT_HOME", "/elsewhere")
 	if got := (&Server{}).homeDir(); got != "/elsewhere" {

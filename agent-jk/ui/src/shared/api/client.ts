@@ -1236,52 +1236,6 @@ export async function decideKnowledgeType(id: string, body: { expected_revision:
   return { ok: true, type: res };
 }
 
-// --- Intent analysis settings (Settings → Advanced → Intent Analysis) ---
-// Types alias the generated schemas (contract-checked, never hand-rolled).
-export type IntentAnalysisSettings = components["schemas"]["IntentAnalysisSettings"];
-export type IntentAnalysisEffective = components["schemas"]["IntentAnalysisEffective"];
-export type IntentAnalysisStatus = components["schemas"]["IntentAnalysisStatus"];
-export type IntentAnalysisTestResult = components["schemas"]["IntentAnalysisTestResult"];
-
-export async function getIntentAnalysis(): Promise<IntentAnalysisStatus> {
-  const res = await fetch("/api/intent-analysis");
-  if (!res.ok) throw new Error(`intent-analysis GET: ${res.status}`);
-  return res.json();
-}
-
-/** Persists the model selection (applies to the next analysis without a
- *  restart). Omitted fields keep their saved values. */
-export async function putIntentAnalysis(
-  body: Partial<IntentAnalysisSettings>,
-): Promise<IntentAnalysisStatus> {
-  const res = await fetch("/api/intent-analysis", {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message ?? `intent-analysis PUT: ${res.status}`);
-  }
-  return res.json();
-}
-
-/** One Test-analysis probe: the real decision with its cost. A failed
- *  analysis resolves (status "failed" + reason) rather than rejecting. */
-export async function testIntentAnalysis(goal?: string): Promise<IntentAnalysisTestResult> {
-  const res = await fetch("/api/intent-analysis/test", {
-    method: "POST",
-    // JSON content type even without a body: the daemon's mutation guard requires it.
-    headers: { "Content-Type": "application/json" },
-    body: goal ? JSON.stringify({ goal }) : undefined,
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message ?? `intent-analysis test: ${res.status}`);
-  }
-  return res.json();
-}
-
 /** One streamed chat fragment (volatile — the terminal exchange is the truth). */
 export interface ChatStreamDelta {
   kind: "reasoning" | "content";

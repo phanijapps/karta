@@ -1301,44 +1301,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/intent-analysis": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Current intent-analysis settings plus the model-derived effective limits */
-        get: operations["getIntentAnalysis"];
-        /** Update the intent-analyst's model selection (applies without restart) */
-        put: operations["putIntentAnalysis"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/intent-analysis/test": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Run one real analysis for a goal and report its decision and cost
-         * @description An operator probe — the real packet and decision with the configured model; no session, no execution row, no timeline events.
-         */
-        post: operations["testIntentAnalysis"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1998,17 +1960,6 @@ export interface components {
             model?: string;
             prompt?: string;
         };
-        /** @description The daemon-managed `~/.zbot/config/intent-analysis.json`. The card writes provider + model; the advanced fields are editable in the file. No token knobs — limits derive from the model. */
-        IntentAnalysisSettings: {
-            provider?: string;
-            model?: string;
-            /** @description Sent to every model when set. Unset — `low` for glm-5.3* models (the rig-preflight evidence); other models send nothing and keep their provider default. */
-            reasoning_effort?: string;
-            /** @description The whole decision's bound (default 45). */
-            deadline_seconds?: number;
-            /** @description Completion attempts including correction retries (default 3). */
-            max_attempts?: number;
-        };
         /** @description The daemon-owned `~/.zbot/config/ui.yaml` — the shell's PREFERRED layout and appearance, never a measured width. Every layout/appearance field is optional; absent means the shell's default. Replaced wholesale by PUT. Write ORDER is clock-free — `epoch` is a monotonic number the daemon reserves for a page when it loads (GET), `seq` is that page's strictly increasing write number (PUT); the daemon accepts a PUT only when (epoch, seq) is greater than the last accepted pair, so a newer page always outranks an older one and a page's own writes keep their order — whatever the clock does. Explicit `null` is accepted only for `right_tab`. */
         UiPreferences: {
             /** @description GET — the epoch reserved for the calling page; PUT — that page's reserved epoch (required) */
@@ -2040,45 +1991,6 @@ export interface components {
             execution_id: string;
             /** Format: date-time */
             timestamp: string;
-        };
-        /** @description The read-only derivation from the selected model. */
-        IntentAnalysisEffective: {
-            /** @description The model the next analysis would use (`provider/model`); empty when none resolves. */
-            model: string;
-            /** @description Whether analysis is enabled (config.yaml kill-switch). */
-            enabled: boolean;
-            context_window?: number;
-            window_source?: components["schemas"]["WindowSource"];
-            /** @description The tokens held back from the prompt (4,000). */
-            output_reserve: number;
-            /** @description Estimated tokens of a default packet plus the sample request echo (chars / 4). */
-            packet_tokens: number;
-            /** @description Whether the safety valve would fire for a default packet on this model. */
-            trimming: boolean;
-        };
-        IntentAnalysisStatus: {
-            settings: components["schemas"]["IntentAnalysisSettings"];
-            effective: components["schemas"]["IntentAnalysisEffective"];
-        };
-        IntentAnalysisTestRequest: {
-            /** @description The goal to analyze; absent = a built-in sample. */
-            goal?: string;
-        };
-        IntentAnalysisTestResult: {
-            /** @enum {string} */
-            status: "analyzed" | "failed";
-            reason?: string;
-            model?: string;
-            context_window?: number;
-            window_source?: components["schemas"]["WindowSource"];
-            attempts: number;
-            tokens_in: number;
-            tokens_out: number;
-            duration_ms: number;
-            trimmed: boolean;
-            packet_tokens: number;
-            /** @description The validated contract summary when analyzed. */
-            analysis?: components["schemas"]["IntentAnalysisPayload"];
         };
         /**
          * @description How a model's metadata was found in the model-metadata catalog — through the configured provider's binding (`bound`, the vendor's own declaration, full metadata) or across vendors (`cross`, the smallest limits anyone publishes for this exact id, no tool support). Absent when nothing matched.
@@ -5329,101 +5241,6 @@ export interface operations {
             };
             /** @description io_error — the document could not be written */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    getIntentAnalysis: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Settings and the read-only derivation */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["IntentAnalysisStatus"];
-                };
-            };
-        };
-    };
-    putIntentAnalysis: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["IntentAnalysisSettings"];
-            };
-        };
-        responses: {
-            /** @description Updated settings and derivation */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["IntentAnalysisStatus"];
-                };
-            };
-            /** @description Unknown provider, empty model, or a field outside its declared bounds (deadline 1–600s, attempts 1–5, effort ≤16 chars) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    testIntentAnalysis: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["IntentAnalysisTestRequest"];
-            };
-        };
-        responses: {
-            /** @description The decision's outcome and cost (a failed analysis is a 200 with status `failed` and its reason) */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["IntentAnalysisTestResult"];
-                };
-            };
-            /** @description Malformed JSON body */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Analysis is not wired (disabled daemon build) */
-            503: {
                 headers: {
                     [name: string]: unknown;
                 };

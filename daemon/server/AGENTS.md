@@ -164,14 +164,15 @@ COMPOSER (rule 6.4), not a shard. Never imports clients or UI code.
   `POST /api/sessions/{id}/leave-ward` (204/404/409 default) clears
   the binding and calls the wired `wardDropper` (the engine's host
   reset).
-- Intent analysis (intent_handlers.go, sse_events.go): the Settings
-  card's `GET/PUT /api/intent-analysis` (the daemon-managed
-  `intent-analysis.json` + the read-only derivation through
-  `providers.ResolveWindow`) and `POST /api/intent-analysis/test` (the
-  `IntentTester` seam = the wrapped engine's probe). Durable replay
-  (`dbSessionEvents`) translates legacy `intent_analysis` rows to the
-  terminal `analysis_*` kind their status names; session state reads
-  the latest terminal analysis (legacy rows included).
+- Intent analysis (sse_events.go, events_handlers.go): the `analysis_*`
+  timeline kinds and `IntentAnalysisPayload` on the SSE surface and in
+  session state — durable replay (`dbSessionEvents`) translates legacy
+  `intent_analysis` rows to the terminal kind their status names, and
+  session state reads the latest terminal analysis (legacy rows
+  included). The Settings card's endpoints (`GET/PUT
+  /api/intent-analysis`, `POST /api/intent-analysis/test`) left with the
+  card (38a); the kinds and the payload retire with the analyst's
+  machinery (38b).
 - Run legibility: SSE frames carry `agent`, `execution_id` and the
   `delegation` payload on both paths (replay: `payload.agent`, else the
   executions join); `chatView` carries `agent` ("root" for legacy rows)

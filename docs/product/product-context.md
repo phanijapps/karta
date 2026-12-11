@@ -126,7 +126,7 @@ guidance as text (a ward is for work worth keeping — `karta ward list`,
 Timeline shows `analysis_bypassed` naming why. The analyst's machinery
 stays wired but never runs (retiring it is change 38).
 A research ward is four things — `AGENTS.md`, `wiki/`, `src/`,
-`.attachments/` — and the work is done by script.
+`.attachments/` — and the work is done by script. Its Settings card and endpoints are gone (38a); the machinery behind them retires next (38b).
 
 **Memory is visible (memory-browse)**: Memory has its own workspace in the
 main navigation beside Wards. *Records* shows what an agent's

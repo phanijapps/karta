@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: z-Bot Daemon API
-  version: 0.11.0
+  version: 0.12.0
   description: |
     The local-first HTTP/SSE contract between the zbotd daemon and its
     clients (web UI, Wails desktop shell, Bubbletea CLI, future channels).
@@ -2311,75 +2311,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
-  /api/intent-analysis:
-    get:
-      operationId: getIntentAnalysis
-      summary: Current intent-analysis settings plus the model-derived effective limits
-      responses:
-        "200":
-          description: Settings and the read-only derivation
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/IntentAnalysisStatus'
-    put:
-      operationId: putIntentAnalysis
-      summary: Update the intent-analyst's model selection (applies without restart)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/IntentAnalysisSettings'
-      responses:
-        "200":
-          description: Updated settings and derivation
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/IntentAnalysisStatus'
-        "400":
-          description: Unknown provider, empty model, or a field outside
-            its declared bounds (deadline 1–600s, attempts 1–5, effort
-            ≤16 chars)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-
-  /api/intent-analysis/test:
-    post:
-      operationId: testIntentAnalysis
-      summary: Run one real analysis for a goal and report its decision and cost
-      description: An operator probe — the real packet and decision with the
-        configured model; no session, no execution row, no timeline events.
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/IntentAnalysisTestRequest'
-      responses:
-        "200":
-          description: The decision's outcome and cost (a failed analysis is
-            a 200 with status `failed` and its reason)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/IntentAnalysisTestResult'
-        "400":
-          description: Malformed JSON body
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        "503":
-          description: Analysis is not wired (disabled daemon build)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-
 components:
   securitySchemes:
     bearerAuth:
@@ -3966,39 +3897,6 @@ components:
           type: string
           maxLength: 65536
 
-    IntentAnalysisSettings:
-      type: object
-      description: The daemon-managed `~/.zbot/config/intent-analysis.json`.
-        The card writes provider + model; the advanced fields are
-        editable in the file. No token knobs — limits derive from the
-        model.
-      additionalProperties: false
-      properties:
-        provider:
-          type: string
-          maxLength: 128
-        model:
-          type: string
-          maxLength: 256
-        reasoning_effort:
-          type: string
-          maxLength: 16
-          description: >-
-            Sent to every model when set. Unset — `low` for glm-5.3*
-            models (the rig-preflight evidence); other models send
-            nothing and keep their provider default.
-        deadline_seconds:
-          type: integer
-          minimum: 1
-          maximum: 600
-          description: The whole decision's bound (default 45).
-        max_attempts:
-          type: integer
-          minimum: 1
-          maximum: 5
-          description: Completion attempts including correction retries
-            (default 3).
-
     UiPreferences:
       type: object
       additionalProperties: false
@@ -4074,99 +3972,6 @@ components:
         timestamp:
           type: string
           format: date-time
-
-    IntentAnalysisEffective:
-      type: object
-      description: The read-only derivation from the selected model.
-      additionalProperties: false
-      required: [model, enabled, output_reserve, packet_tokens, trimming]
-      properties:
-        model:
-          type: string
-          maxLength: 384
-          description: The model the next analysis would use
-            (`provider/model`); empty when none resolves.
-        enabled:
-          type: boolean
-          description: Whether analysis is enabled (config.yaml kill-switch).
-        context_window:
-          type: integer
-          minimum: 1
-        window_source:
-          $ref: '#/components/schemas/WindowSource'
-        output_reserve:
-          type: integer
-          minimum: 0
-          description: The tokens held back from the prompt (4,000).
-        packet_tokens:
-          type: integer
-          minimum: 0
-          description: Estimated tokens of a default packet plus the
-            sample request echo (chars / 4).
-        trimming:
-          type: boolean
-          description: Whether the safety valve would fire for a default
-            packet on this model.
-
-    IntentAnalysisStatus:
-      type: object
-      additionalProperties: false
-      required: [settings, effective]
-      properties:
-        settings:
-          $ref: '#/components/schemas/IntentAnalysisSettings'
-        effective:
-          $ref: '#/components/schemas/IntentAnalysisEffective'
-
-    IntentAnalysisTestRequest:
-      type: object
-      additionalProperties: false
-      properties:
-        goal:
-          type: string
-          minLength: 1
-          maxLength: 8192
-          description: The goal to analyze; absent = a built-in sample.
-
-    IntentAnalysisTestResult:
-      type: object
-      additionalProperties: false
-      required: [status, attempts, tokens_in, tokens_out, duration_ms, trimmed, packet_tokens]
-      properties:
-        status:
-          type: string
-          enum: [analyzed, failed]
-        reason:
-          type: string
-          maxLength: 1024
-        model:
-          type: string
-          maxLength: 384
-        context_window:
-          type: integer
-          minimum: 1
-        window_source:
-          $ref: '#/components/schemas/WindowSource'
-        attempts:
-          type: integer
-          minimum: 0
-        tokens_in:
-          type: integer
-          minimum: 0
-        tokens_out:
-          type: integer
-          minimum: 0
-        duration_ms:
-          type: integer
-          minimum: 0
-        trimmed:
-          type: boolean
-        packet_tokens:
-          type: integer
-          minimum: 0
-        analysis:
-          $ref: '#/components/schemas/IntentAnalysisPayload'
-          description: The validated contract summary when analyzed.
 
     ModelMetadataScope:
       type: string
