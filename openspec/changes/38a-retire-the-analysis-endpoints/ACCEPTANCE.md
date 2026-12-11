@@ -53,3 +53,7 @@ No P0; 1 P1, 4 P2 — all fixed:
 | P2 AC2's grep excluded `client.ts` by accident (an unanchored `timeline`), listed files that never matched, and omitted five removed symbols and the tests directory | AC2 greps the retired surface over `src` and `tests` with no exclusions; the before row names the wrappers and the spec | AC2 |
 | P2 the before row blamed the base's panic on a missing config dir | the cause as read: a nil provider store and this machine's settings file | — |
 | P2 the product record's "Its" pointed at the research ward; two stale comments (`server.go`'s file list, the boot document's Settings-card sentence) | the sentence moved beside the analyst's; both comments updated | — |
+
+## Review round 2 (`zbot-reviewer`, read-only over 1bf922a — closing)
+
+No P0, no P1, 3 P2 (records) — fixed: the `api-contract` delta claimed a retirement at 0.6.0 → 0.10.0 that never happened (0.11.0 changed deletion semantics; the claim is gone) and mixed "major" with a full version string; the feature deck still advertised the card and its probe, and showed a sample call to an endpoint that does not exist (now the session state's `intent_analysis`); `tasks.md` named two deltas where there are three.

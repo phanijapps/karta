@@ -286,7 +286,7 @@ max_depth: 0         <span class="c"># may not delegate further</span>
   <p class="sub">No analyst runs before a root run (28/30); its machinery is retired by change 38, and intent analysis returns inside the session as a skill.</p>
   <div class="cols">
     <div>
-<pre><code>GET /api/sessions/sess_7/intent-analysis
+<pre><code>GET /api/sessions/sess_7/state          <span class="c"># intent_analysis: the session's last analysis — none is made on this engine (28/30); old rows replay</span>
 {
   "primary_intent": "choose a pricing model",
   "hidden_intents": ["convince the CFO"],
@@ -305,7 +305,6 @@ max_depth: 0         <span class="c"># may not delegate further</span>
         <li><b>Router bypass</b>: trivial work skips analysis entirely (cost and latency stay near zero for "hi").</li>
         <li><b>Resources are discovered semantically</b> — skills, agents and MCP tools are matched by meaning, not just names.</li>
         <li><b>Token limits derive from the selected model</b>; the analyst's model follows one precedence chain (agent &gt; config &gt; default) — <code>analysis.precedence</code> is a declared conformance gap (deferred).</li>
-        <li>Settings → Advanced → <b>Intent analysis</b> card runs <code>POST /api/intent-analysis/test</code> against a sample goal and shows the typed contract or the typed failure.</li>
       </ul>
       <div class="when not"><b>Non-fatal by spec</b> — an analysis failure never blocks the run; it is an observable event.</div>
     </div>
@@ -714,7 +713,7 @@ GET /api/schedules → [{ …, "next_fire": "…", "last_outcome": "fired|skippe
         <tr><td><b>Providers</b></td><td>add/edit/delete, test, discovery — keys in the keyring</td></tr>
         <tr><td><b>MCP · Skills</b></td><td>live management, probe, marketplace import</td></tr>
         <tr><td><b>Agents</b></td><td>the roster with load errors</td></tr>
-        <tr><td><b>Advanced</b></td><td>Distillation (model, on/off) · Intent analysis (test) · Semantic recall (producer state) · Knowledge types (quota, evidence, decisions) · honest previews for Logging</td></tr>
+        <tr><td><b>Advanced</b></td><td>Distillation (model, on/off) · Semantic recall (producer state) · Knowledge types (quota, evidence, decisions) · honest previews for Logging</td></tr>
       </table>
       <p class="small">Draft lifecycle: edits are drafts until Apply; a refusal shows the daemon's reason verbatim.</p>
     </div>
