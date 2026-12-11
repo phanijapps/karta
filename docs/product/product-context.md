@@ -218,6 +218,7 @@ way to find a skill by what it is for), in the background —
 `skills.semantic_model` names another model when wanted;
 36 lists the configured MCP servers in the first prompt, one line each
 (`description:` in a server's manifest says what it is for);
-37 puts the context policy behind a seam — the input guard today, a
-policy per model (`compaction.freehand_models`) when the owner's
-compaction policies exist.
+37 put the context policy behind a seam and 39 gave it its first member:
+when a request's estimate reaches half the model's limit, the oldest tool
+results are cleared (stubs in the request; the transcript keeps every
+byte) — the same policy on Quick Chat and research.

@@ -73,6 +73,10 @@ var idCounter uint64
 
 // Service runs the chat exchange.
 type Service struct {
+	// contextPolicy clears a request's junk before it is sent (39); nil =
+	// none. inputBudget names the model's input ceiling in tokens.
+	contextPolicy ContextPolicy
+	inputBudget   func(provider, model string) int
 	// composer renders the quick-chat system prompt from its kind for
 	// one message (the recall rides in as the kind's context section, 27);
 	// nil = no system prompt.
@@ -229,6 +233,7 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 		// The prompt first: identity precedes any compaction summary.
 		messages = append([]providers.ChatMessage{{Role: "system", Content: prompt}}, messages...)
 	}
+	messages = s.clearContext(ctx, sessionID, root, p.Name, model, messages) // junk cleared before the send (39)
 	var usage providers.ChatUsage
 
 	complete := func(ctx context.Context, messages []providers.ChatMessage, offered []providers.ChatToolDef) (providers.ChatResponse, error) {

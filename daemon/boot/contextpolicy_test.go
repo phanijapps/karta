@@ -25,16 +25,16 @@ func TestContextPoliciesAtBoot(t *testing.T) {
 	if for_("zai", "glm-5.3") != compaction.ContextPolicy(bootPolicy{"loose"}) {
 		t.Fatalf("a configured model did not get its policy: %T", for_("zai", "glm-5.3"))
 	}
-	if _, ok := for_("zai", "m2").(compaction.InputGuard); !ok {
+	if _, ok := for_("zai", "m2").(compaction.One); !ok { // the default since 39: the guard and the clearing
 		t.Fatalf("an unknown policy name did not fall back to the guard: %T", for_("zai", "m2"))
 	}
 	if len(notes) != 1 || !strings.Contains(notes[0], "compaction.freehand_models") || !strings.Contains(notes[0], "zai/m2") || !strings.Contains(notes[0], "tight") {
 		t.Fatalf("notes = %q", notes)
 	}
-	// no config: the guard, nothing said
+	// no config: the default policy (the guard and the clearing, 39), nothing said
 	notes = nil
 	for_ = contextPoliciesFor(config.CompactionConfig{}, compaction.KnownPolicies(), logf)
-	if _, ok := for_("zai", "glm-5.3").(compaction.InputGuard); !ok || len(notes) != 0 {
+	if _, ok := for_("zai", "glm-5.3").(compaction.One); !ok || len(notes) != 0 {
 		t.Fatalf("empty config: %T notes = %q", for_("zai", "glm-5.3"), notes)
 	}
 }

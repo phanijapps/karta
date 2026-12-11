@@ -89,14 +89,14 @@ func (e *Engine) checkRequest(provider, modelID string, limit int, msgs []*schem
 }
 
 // contextPolicyFor is the policy a send consults: the root's mapping,
-// else the input guard.
+// else the standard one — the guard and the clearing.
 func (e *Engine) contextPolicyFor(provider, modelID string) compaction.ContextPolicy {
 	if e.deps.ContextPolicyFor != nil {
 		if pol := e.deps.ContextPolicyFor(provider, modelID); pol != nil {
 			return pol
 		}
 	}
-	return compaction.InputGuard{}
+	return compaction.One{} // the input guard and the clearing (39)
 }
 
 // bindTools is the one WithTools call: exactly one definition, ever.

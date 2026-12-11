@@ -1,0 +1,19 @@
+# agent-engine delta (39)
+
+## ADDED Requirements
+
+### Requirement: Context is cleared when junk fills it
+
+Before every model request — the step's, the budget checkpoint's and the final answer's — the engine SHALL apply the one context policy: when the request's estimate reaches half the model's input limit, the OLDEST tool results SHALL be cleared (their bodies replaced by a stub that names the size that was there) until the estimate is under 30% of the limit; the newest four tool results SHALL stay; the persona, the person's words and the model's own messages SHALL never be cleared. The input guard SHALL see the cleared request. Every clearing SHALL emit `compaction_triggered` with the strategy, the estimates before and after. The stored rows SHALL keep their full text — the clearing is the model's, not the person's. A model with no known limit SHALL clear nothing.
+
+#### Scenario: A run goes on where it used to fail
+- **WHEN** a run's tool results grow until a request would exceed the model's input limit
+- **THEN** the oldest tool results in that request are stubs, the newest are intact, a `compaction_triggered` event names the clearing, and the run continues
+
+#### Scenario: The record keeps every byte
+- **WHEN** a request was cleared
+- **THEN** the stored tool rows still carry their full output
+
+#### Scenario: Nothing to clear
+- **WHEN** a request is under half the limit, or holds no tool result older than the newest four
+- **THEN** nothing is cleared and no event is emitted

@@ -26,7 +26,8 @@ type ContextPolicy interface {
 	Check(Request) error
 }
 
-// InputGuard is the guard that was: CheckRequest, unchanged.
+// InputGuard is the refusal alone — the guard that was, CheckRequest
+// unchanged; `One` adds the clearing (39).
 type InputGuard struct{}
 
 // Check refuses a request whose estimate exceeds a known limit.
@@ -36,9 +37,10 @@ func (InputGuard) Check(r Request) error { return CheckRequest(r.Model, r.Limit,
 const InputGuardName = "input-guard"
 
 // KnownPolicies are the policies `compaction.freehand_models` may name —
-// a fresh map each call, so a caller may add its own.
+// a fresh map each call, so a caller may add its own. `input-guard` is the
+// refusal alone; `clear` (the default, `One`) also clears the junk (39).
 func KnownPolicies() map[string]ContextPolicy {
-	return map[string]ContextPolicy{InputGuardName: InputGuard{}}
+	return map[string]ContextPolicy{InputGuardName: InputGuard{}, "clear": One{}}
 }
 
 // Policies maps a model ("provider/model-id") to its policy; a model with
@@ -51,7 +53,7 @@ type Policies struct {
 // NewPolicies returns a registry over the default policy.
 func NewPolicies(def ContextPolicy) *Policies {
 	if def == nil {
-		def = InputGuard{}
+		def = One{} // the input guard and the clearing (39)
 	}
 	return &Policies{def: def, byModel: map[string]ContextPolicy{}}
 }
@@ -78,7 +80,7 @@ func (p *Policies) For(provider, modelID string) ContextPolicy {
 // the policy named for it when that policy exists; a name that is no
 // policy yet is said once (the input guard applies until it is).
 func PoliciesFromConfig(cfg config.CompactionConfig, known map[string]ContextPolicy, logf func(string, ...any)) *Policies {
-	p := NewPolicies(InputGuard{})
+	p := NewPolicies(One{})
 	names := make([]string, 0, len(cfg.FreehandModels))
 	for model := range cfg.FreehandModels {
 		names = append(names, model)
@@ -96,3 +98,10 @@ func PoliciesFromConfig(cfg config.CompactionConfig, known map[string]ContextPol
 	}
 	return p
 }
+
+// One is today's policy behind the seam: the input guard's refusal and
+// the clearing's plan (39) — one policy for both planes.
+type One struct{ Clearing }
+
+// Check is the input guard's.
+func (One) Check(r Request) error { return InputGuard{}.Check(r) }

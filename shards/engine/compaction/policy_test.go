@@ -66,6 +66,9 @@ func TestPoliciesFromConfig(t *testing.T) {
 	if _, ok := known["input-guard"].(InputGuard); !ok {
 		t.Fatalf("the known policies: %+v", known)
 	}
+	if _, ok := known["clear"].(One); !ok { // 39: the default
+		t.Fatalf("the known policies: %+v", known)
+	}
 	known["loose"] = fake
 	var notes []string
 	logf := func(format string, args ...any) { notes = append(notes, fmt.Sprintf(format, args...)) }
@@ -73,7 +76,7 @@ func TestPoliciesFromConfig(t *testing.T) {
 	if p.For("zai", "glm-5.3") != ContextPolicy(fake) {
 		t.Fatal("a configured model did not get its policy")
 	}
-	if _, ok := p.For("ollama", "qwen3:32b").(InputGuard); !ok {
+	if _, ok := p.For("ollama", "qwen3:32b").(One); !ok { // the default since 39: the guard and the clearing
 		t.Fatal("an unknown policy name did not fall back to the default")
 	}
 	if len(notes) != 1 || !strings.Contains(notes[0], "ollama/qwen3:32b") || !strings.Contains(notes[0], "no-such") || !strings.Contains(notes[0], "compaction.freehand_models") {
@@ -82,7 +85,7 @@ func TestPoliciesFromConfig(t *testing.T) {
 	// nothing configured: the default everywhere, nothing said
 	notes = nil
 	p = PoliciesFromConfig(config.CompactionConfig{}, known, logf)
-	if _, ok := p.For("zai", "glm-5.3").(InputGuard); !ok || len(notes) != 0 {
+	if _, ok := p.For("zai", "glm-5.3").(One); !ok || len(notes) != 0 {
 		t.Fatalf("empty config: %+v notes = %q", p.For("zai", "glm-5.3"), notes)
 	}
 	// a nil under a name is no policy (said, the guard applies); a nil logf is no panic
@@ -90,7 +93,7 @@ func TestPoliciesFromConfig(t *testing.T) {
 	nilKnown["loose"] = nil
 	notes = nil
 	p = PoliciesFromConfig(config.CompactionConfig{FreehandModels: map[string]string{"zai/glm-5.3": "loose"}}, nilKnown, logf)
-	if _, ok := p.For("zai", "glm-5.3").(InputGuard); !ok || len(notes) != 1 {
+	if _, ok := p.For("zai", "glm-5.3").(One); !ok || len(notes) != 1 {
 		t.Fatalf("a nil policy: %T notes = %q", p.For("zai", "glm-5.3"), notes)
 	}
 	if p = PoliciesFromConfig(config.CompactionConfig{FreehandModels: map[string]string{"zai/glm-5.3": "loose"}}, nilKnown, nil); p == nil {

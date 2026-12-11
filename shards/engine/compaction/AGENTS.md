@@ -38,3 +38,7 @@ the input guard).
 ## The context-policy seam (37)
 
 `policy.go`: `ContextPolicy` — `Check(Request) error` today, `Compact(history)` with the first policy that has one — is what the hand loop asks before every send. `InputGuard` is the guard that was (`CheckRequest`, unchanged) and the default; `Request{Model, Limit, Bytes}` is the request as the guard measures it (limit 0 = unknown: the policy decides). `Policies` maps a model's qualified name to a policy and gives every other model the default (a nil `Policies` is the input guard); `KnownPolicies()` is the set `compaction.freehand_models` may name, a fresh map each call; `PoliciesFromConfig` reads the key in sorted order and says once, naming the key, a name that is no policy yet. The engine's `checkRequest` is the one caller; the composition root wires the mapping.
+
+## The first policy (39)
+
+`clearing.go`: `Clearing` — when a request's estimate reaches half the model's input limit (`ClearThreshold`), the OLDEST tool results are cleared (`Plan` returns their indexes) until under 30% (`ClearTarget`); the newest four (`ClearKeep`) stay; nothing else is a candidate. `Stub` replaces a body; `EstimateTokens` is the guard's arithmetic. `One` (`policy.go`) is the policy behind the seam: the input guard's `Check` and the clearing's `Plan` — `compaction.freehand_models` may name it `clear`; a model with no known limit clears nothing. Both planes call `Plan` and stub the request themselves; the store is never rewritten.

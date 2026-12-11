@@ -92,6 +92,7 @@ const finishInstruction = `The step budget is spent and no more steps are grante
 // a model call — counted, its usage kept — and passes the context policy.
 func (e *Engine) checkpoint(ctx context.Context, in driveInput, rc runScope, history []store.Message, live []*schema.Message, maxSteps int, began time.Time, calls *int, totals *schemaUsage) (grant int, reason string, ok bool) {
 	msgs := compose(in.req.system, history, in.req.goal, live)
+	msgs = e.clearContext(ctx, in, rc, e.inputLimit(in.provider.Name, in.req.modelID), msgs) // junk cleared before the guard (39)
 	last := msgs[len(msgs)-1]
 	cp := *last
 	cp.Content = strings.TrimRight(cp.Content, "\n") + "\n\n" + meterLine(maxSteps, maxSteps, requestBytes(msgs, nil), totals, time.Since(began)) + "\n" + checkpointInstruction
@@ -148,6 +149,7 @@ func iterationsOf(raw json.RawMessage) (int, bool) {
 // erred or the request cannot fit.
 func (e *Engine) finishNow(ctx context.Context, in driveInput, rc runScope, history []store.Message, live []*schema.Message, maxSteps int, began time.Time, calls *int, totals *schemaUsage) bool {
 	msgs := compose(in.req.system, history, in.req.goal, live)
+	msgs = e.clearContext(ctx, in, rc, e.inputLimit(in.provider.Name, in.req.modelID), msgs) // junk cleared before the guard (39)
 	last := msgs[len(msgs)-1]
 	cp := *last
 	cp.Content = strings.TrimRight(cp.Content, "\n") + "\n\n" + meterLine(maxSteps, maxSteps, requestBytes(msgs, nil), totals, time.Since(began)) + "\n" + finishInstruction

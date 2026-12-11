@@ -312,6 +312,8 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// Quick Chat: its kind is the exchange's one system message (the
 	// recall rides inside as the context section).
 	wireLeanChat(chatSvc, alayaSys, renderer)
+	// The context policy (39): the same clearing the engine applies, over the chat's messages.
+	wireChatContextPolicy(chatSvc, kit)
 
 	// Resource index: registry snapshot + probed MCP tools → alaya
 	// reserved kinds; reconciled on boot (the coalescing worker's

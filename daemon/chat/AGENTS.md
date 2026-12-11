@@ -68,3 +68,5 @@ step (as for research); the command on the card and its
 verb mapping are change 25. A replayed tool message answers each call
 under the call's own name (`windowToChatMessages`), so the provider's
 pair never mismatches.
+
+**The context policy (39).** `clearing.go`: `ClearingPolicy()` is the engine's `compaction.Clearing` over chat messages; `clearContext` stubs the oldest tool results when the request's estimate reaches half the model's limit (`SetInputBudget`, from boot's kit budget) and records `compaction_triggered` durable-first. Request-only — the transcript keeps every byte. Quick Chat has no input guard: the policy is what keeps a long chat from being refused by the provider.

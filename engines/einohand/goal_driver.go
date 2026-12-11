@@ -164,6 +164,7 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 			return
 		}
 		msgs := compose(in.req.system, history, in.req.goal, live)
+		msgs = e.clearContext(ctx, in, rc, e.inputLimit(in.provider.Name, in.req.modelID), msgs) // junk cleared before the guard (39)
 		tools, err := (bashTool{}).Info(ctx)
 		if err != nil {
 			errText = err.Error()
