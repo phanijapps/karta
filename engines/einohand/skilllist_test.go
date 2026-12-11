@@ -42,7 +42,8 @@ func TestKartaSkillList(t *testing.T) {
 			out = ev.ToolCall.Output
 		}
 	}
-	if !strings.Contains(out, "- alpha: Does alpha. (/skills/alpha/SKILL.md)") || !strings.HasPrefix(out, "Instructions the person keeps") {
+	// a list keeps the plain sentence: no pointer to the search (35c)
+	if !strings.Contains(out, "- alpha: Does alpha. (/skills/alpha/SKILL.md)") || !strings.HasPrefix(out, "Instructions the person keeps") || strings.Contains(out, "skill search") {
 		t.Fatalf("karta skill list = %q", out)
 	}
 	// the verb is in the help

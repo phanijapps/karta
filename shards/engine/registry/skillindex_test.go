@@ -331,7 +331,9 @@ func TestRowsNameTheSearch(t *testing.T) {
 	entries := []SkillEntry{entry("alpha", "Does alpha."), entry("beta", "Does beta.")}
 	rows := Rows(entries)
 	intro, _, _ := strings.Cut(rows, "\n")
-	if !strings.Contains(intro, `karta skill search "`) || !strings.Contains(intro, "what it is for") {
+	// the condition too: the search is for when no row matches, not before
+	// every task (design D2)
+	if !strings.Contains(intro, `karta skill search "`) || !strings.Contains(intro, "what it is for") || !strings.Contains(intro, "when no row does") {
 		t.Fatalf("the prompt's rows do not name the search:\n%s", rows)
 	}
 	if list := ListRows(entries); strings.Contains(list, "skill search") {

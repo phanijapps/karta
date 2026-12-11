@@ -113,9 +113,11 @@ func (e SkillEntry) Row() string {
 	return "- " + e.Name + ": " + e.Description + " (" + e.Location + ")"
 }
 
-// Rows is the <skills> body in the FreeHand shape: one line per skill the
-// model may read — the ward's first, then the user's, at most RowsMax,
-// with a last line naming the way to the rest (35); nothing for none.
+// Rows is the <skills> body in the FreeHand shape: a first line saying
+// when to read a skill and how to find one no row matches (35c), then one
+// line per skill the model may read — the ward's first, then the user's,
+// at most RowsMax, with a last line naming the way to the rest (35);
+// nothing for none.
 func Rows(entries []SkillEntry) string {
 	var offered []SkillEntry
 	for _, e := range entries {

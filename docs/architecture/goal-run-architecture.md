@@ -104,8 +104,9 @@ The daemon composes the system prompt for the run:
 
 The `<skills>` section (the research kind's `skills` input, 27) lists the
 session's skills — name, description, path, one row each (34, the FreeHand
-way); the model reads a skill's file with the shell when a task matches.
-No skill body is ever inlined; there is no load_skill tool.
+way); the model reads a skill's file with the shell when a task matches,
+and finds one by what it is for with `karta skill search` when no row does
+(35, 35c). No skill body is ever inlined; there is no load_skill tool.
 
 The `<context>` section uses both chitta domains. The recall seam
 fuses keyword, vector, and graph results. The simple run recalls

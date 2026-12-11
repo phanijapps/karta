@@ -11,8 +11,9 @@ import (
 
 // `karta skill search QUERY` (35): the session's skills ranked by a term's
 // presence per field (name, description and the two semantic fields 35b's
-// writer fills) times a smoothed IDF — the way to the skills the first
-// prompt's rows did not list. The top eight; the rest are counted.
+// writer fills) times a smoothed IDF — the way to a skill no row of the
+// first prompt matches, and to the rows it left out. The top eight; the
+// rest are counted.
 type skillSearchTool struct {
 	rows func() []registry.SkillEntry
 }
