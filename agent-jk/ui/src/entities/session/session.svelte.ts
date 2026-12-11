@@ -343,7 +343,7 @@ export function createSessions() {
     if (sessionId !== activeId) return; // switched away
     if (mineState !== stateGeneration) return; // a newer state response won (no stale totals)
     if (state === null) return; // a FAILED request is not a snapshot: keep what is known
-    // The original purpose and the terminal event commit together.
+    // The original purpose is part of the state snapshot.
     if (minePurpose === purposeGeneration) originalResearchIntent = state.original_research_intent;
     executions = state.executions ?? [];
     snapshotPlan = state.goal_plan;

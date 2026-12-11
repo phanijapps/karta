@@ -13,7 +13,7 @@ pass() (
 ## AC1 — nothing of the analyst reaches a client
 
 ```bash
-pass daemon ./server TestRetiredAnalysisRowsDoNotReplay TestSessionStateCarriesNoAnalysis TestSessionState TestOriginalResearchIntentStateIsOptionalAndIndependent && echo "AC1 MET"
+pass daemon ./server TestRetiredAnalysisRowsDoNotReplay TestReplayPagesPastRetiredRows TestReplayDoneOnAnExactPage TestSSEFramesAttributed TestSessionStateCarriesNoAnalysis TestSessionState TestOriginalResearchIntentStateIsOptionalAndIndependent && echo "AC1 MET"
 ```
 
 ## AC2 — the contract and the UI carry none of it
@@ -41,6 +41,8 @@ grep -q 'VERIFY_EXIT=0' /tmp/ac38c-verify.log && echo "AC3 MET"
 | Guard | Plant | What failed |
 |---|---|---|
 | 38c.3 the retired rows never replay | the replay skip disabled | `a retired analysis row reached the client ("event: analysis_")` |
+| 38c.3 the replay pages past retired rows | the cursor not advanced for a skipped row | `the row after a page of retired rows never reached the client` |
+| 38c.3 the boundary frame names the last frame delivered | `writeReplayDone(w, afterID, …)` — the store cursor instead | `replay_done = map[count:1 last_event_id:evt-l]` (a skipped row's id) |
 
 ## The UI round (Playwright, the tree's own suite)
 
@@ -61,3 +63,13 @@ The first run failed twelve specs: a careless cut in `Chat.svelte` had removed t
 | P2 user-facing copy still advertised intent analysis and provisioned skills; stale comments in `client.ts` and `timeline.svelte.ts` | reworded | — |
 | P2 stale Go doc comments on three edited daemon files | updated | — |
 | P2 contract descriptions, the conformance manifest's obsolete `analysis.precedence` gap, the intent package document, two architecture docs, retired keys in Playwright mocks | all updated; codegen re-run (descriptions are contract) | — |
+
+## Review round 2 (`zbot-reviewer`, read-only over ef54209 — closing)
+
+No P0; 2 P1, 3 P2 — all fixed:
+
+| Finding | Fix | Test |
+|---|---|---|
+| P1-1 `replay_done.last_event_id` wiped to "" on an exact page multiple (an empty tail page returned a zero cursor) and named a SKIPPED retired row when retired rows trailed the delivered ones | the cursor starts at the id it was given; the boundary frame names the last frame DELIVERED (`lastID`), the store cursor pages | `TestReplayDoneOnAnExactPage` (100 rows → `evt-x099`, count 100); `replay_done` asserted in the two replay tests — plant: the store cursor passed to `writeReplayDone` → `replay_done = map[count:1 last_event_id:evt-l]` |
+| P1-2 ACCEPTANCE: AC1 omitted the round-1 tests and the plant table its second row | AC1 names seven server tests; three plant rows | — |
+| P2 one contract description missed (`ChatSendRequest.session_id`); retired keys left in four Playwright state mocks; two stale comments | all fixed; codegen re-run | — |

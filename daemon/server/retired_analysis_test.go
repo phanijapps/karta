@@ -78,6 +78,11 @@ func TestRetiredAnalysisRowsDoNotReplay(t *testing.T) {
 	if !strings.Contains(body, "event: session") || !strings.Contains(body, "goal: do research") {
 		t.Fatalf("the stream does not replay the session's rows:\n%s", body)
 	}
+	// the boundary frame names the last frame DELIVERED and counts the
+	// frames — never a skipped row's id (review round 2)
+	if done := readReplayDone(t, body); done["last_event_id"] != "evt-s" || done["count"] != float64(1) {
+		t.Fatalf("replay_done = %v", done)
+	}
 	for _, gone := range []string{"event: analysis_", "intent_analysis", "do-research", "legacy"} {
 		if strings.Contains(body, gone) {
 			t.Fatalf("a retired analysis row reached the client (%q):\n%s", gone, body)
@@ -173,7 +178,66 @@ func TestReplayPagesPastRetiredRows(t *testing.T) {
 	if !strings.Contains(body, "after the analyst") {
 		t.Fatalf("the row after a page of retired rows never reached the client:\n%s", body)
 	}
+	if done := readReplayDone(t, body); done["last_event_id"] != "evt-last" || done["count"] != float64(1) {
+		t.Fatalf("replay_done = %v", done)
+	}
 	if strings.Contains(body, "event: analysis_") {
 		t.Fatalf("a retired row reached the client:\n%s", body)
+	}
+}
+
+// replayDone reads the stream's replay_done control frame.
+func readReplayDone(t *testing.T, body string) map[string]any {
+	t.Helper()
+	for _, line := range strings.Split(body, "\n") {
+		if strings.HasPrefix(line, "data:") && strings.Contains(line, `"type":"replay_done"`) {
+			var done map[string]any
+			if err := json.Unmarshal([]byte(strings.TrimPrefix(line, "data:")), &done); err != nil {
+				t.Fatalf("replay_done frame: %v (%s)", err, line)
+			}
+			return done
+		}
+	}
+	t.Fatalf("no replay_done frame in the stream:\n%s", body)
+	return nil
+}
+
+// TestReplayDoneOnAnExactPage (38c, review round 2): a session holding
+// exactly a page of rows ends its replay with the last delivered id —
+// the empty tail page keeps the cursor it was given.
+func TestReplayDoneOnAnExactPage(t *testing.T) {
+	t.Parallel()
+	db, err := zbotstore.Open(t.TempDir() + "/exact.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if _, err := db.EnsureSession("sess-x", "research"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 100; i++ {
+		if err := db.AppendEvent(zbotstore.Event{ID: fmt.Sprintf("evt-x%03d", i), SessionID: "sess-x", Kind: string(domain.EventAgentStep), Payload: `{"text":"step"}`}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	srv := New(nil, nil, nil, nil, nil, eventbus.New(), db, nil, nil, nil, nil, "test")
+	daemon := httptest.NewServer(srv.Routes())
+	defer daemon.Close()
+	var sb strings.Builder
+	ctx, cancel := context.WithTimeout(context.Background(), 800*time.Millisecond)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, daemon.URL+"/api/sessions/sess-x/events", nil)
+	res, err := daemon.Client().Do(req)
+	if err == nil {
+		defer res.Body.Close()
+		sc := bufio.NewScanner(res.Body)
+		for sc.Scan() {
+			sb.WriteString(sc.Text() + "\n")
+		}
+	} else if !errors.Is(err, context.DeadlineExceeded) && !strings.Contains(err.Error(), "context deadline exceeded") {
+		t.Fatalf("GET events: %v", err)
+	}
+	if done := readReplayDone(t, sb.String()); done["last_event_id"] != "evt-x099" || done["count"] != float64(100) {
+		t.Fatalf("replay_done = %v", done)
 	}
 }

@@ -73,7 +73,6 @@ async function mockStates(page: Page) {
       ? { id: 'default', type: 'chat', status: 'completed', updated_at: NOW }
       : { id: sid, type: 'research', status: 'completed', ward: 'stock-analysis', updated_at: NOW };
     const body: Record<string, unknown> = { session, executions: [] };
-    if (sid !== 'default') body.intent_analysis = { status: 'analyzed', primary_intent: 'prior-run', complexity: 'S', step_budget: 4, approach: 'simple' };
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   });
 }

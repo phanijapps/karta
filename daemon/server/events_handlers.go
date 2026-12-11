@@ -41,7 +41,8 @@ func (s *Server) StreamSessionEvents(w http.ResponseWriter, r *http.Request, ses
 	busCh := busSub.Events()
 
 	// Durable replay, then the boundary frame (web-replay-parity D-W1).
-	afterID := ""
+	afterID := "" // the store cursor: the last row read, delivered or skipped (38c)
+	lastID := ""  // the last frame DELIVERED — what replay_done names
 	replayed := 0
 	for {
 		events, cursor, more, err := s.dbSessionEventsPage(string(sessionId), afterID, 100)
@@ -50,14 +51,15 @@ func (s *Server) StreamSessionEvents(w http.ResponseWriter, r *http.Request, ses
 		}
 		for _, evt := range events {
 			writeSSE(w, evt)
+			lastID = evt.ID
 			replayed++
 		}
-		afterID = cursor // the last row read, delivered or skipped (38c)
+		afterID = cursor
 		if !more {
 			break
 		}
 	}
-	writeReplayDone(w, afterID, replayed)
+	writeReplayDone(w, lastID, replayed)
 	flusher.Flush()
 
 	// Heartbeat + live tail until disconnect.

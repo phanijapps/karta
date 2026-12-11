@@ -805,12 +805,12 @@ test('original research purpose stays in the run details and clears on session s
   await page.route((url) => url.pathname === '/api/sessions/r-stock/state', (route) => route.fulfill({
     status: 200, contentType: 'application/json', body: JSON.stringify({
       session: { id: 'r-stock', type: 'research', status: 'completed', ward: 'stock-analysis', updated_at: NOW },
-      original_research_intent: { goal: 'Compare chips using the original constraints.', analysis_availability: 'available', analysis: { status: 'analyzed', primary_intent: 'chip-comparison' } },
+      original_research_intent: { goal: 'Compare chips using the original constraints.', analysis_availability: 'available' },
     }),
   }));
   await page.goto('/research/r-stock');
-  // Analysis was bypassed, so the dialog opens on run telemetry alone and
-  // shows the original purpose there — never in the main content area.
+  // No analysis is made (38b/38c), so the dialog opens on run telemetry
+  // alone and shows the original purpose there — never in the main content area.
   const details = page.getByRole('button', { name: 'Run details', exact: true });
   await expect(details).toBeEnabled();
   await details.click();

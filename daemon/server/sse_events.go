@@ -124,6 +124,7 @@ func (s *Server) dbSessionEventsPage(sessionID, afterID string, limit int) (out 
 		return nil, afterID, false, err
 	}
 	out = make([]sseEvent, 0, len(storeEvents))
+	cursor = afterID // an empty tail page keeps the cursor it was given
 	for _, e := range storeEvents {
 		cursor = e.ID // every row read advances the cursor, retired ones too
 		var payload struct {

@@ -1,7 +1,7 @@
 # 38c — design
 
 ## D1 — Retired rows stay, and never replay
-The replay (`dbSessionEvents`) skips the four `analysis_*` kinds and the legacy `intent_analysis` one: an older home's rows are its history, kept in the database, never sent. The state reads no analysis; a research session's original intent is its goal and whether an analysis was recorded (`analysis_availability`), as before.
+The replay (`dbSessionEventsPage`, paged by the store cursor — the last row read, delivered or skipped — while `replay_done` names the last frame delivered) skips the four `analysis_*` kinds and the legacy `intent_analysis` one: an older home's rows are its history, kept in the database, never sent. The state reads no analysis; a research session's original intent is its goal and whether an analysis was recorded (`analysis_availability`), as before.
 
 ## D2 — The wire carries no payload
 `TimelineEvent.IntentAnalysis` and the SSE frame's `intent_analysis` are gone from the contract; the daemon's `sseEvent` has no such field, so nothing can leak one. The domain type stays (the store's row and the wrapper's advisory text for a session analyzed earlier).

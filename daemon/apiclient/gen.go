@@ -2342,9 +2342,9 @@ type ChatSend struct {
 
 	// SessionId The session this exchange belongs to (an Id). The session's
 	// TYPE routes it: `chat` sessions run the lean pipeline,
-	// `research` sessions run the full engine pipeline (intent
-	// analysis, skills provision, ward tools, delegation, progress
-	// budgets). Default `default` (the quick chat). Unknown ids
+	// `research` sessions run the full engine pipeline (wards,
+	// skills, delegation, progress budgets — no pre-run analyst
+	// since 38b). Default `default` (the quick chat). Unknown ids
 	// fail 404.
 	SessionId *string `json:"session_id,omitempty"`
 	Text      string  `json:"text"`
