@@ -229,10 +229,35 @@ func TestSkillSearchRanking(t *testing.T) {
 		t.Fatalf("a person-only skill never matches: %+v", got)
 	}
 	// the name weighs most: a name match outranks a description match
-	// listed before it
-	competing := []SkillEntry{entry("y", "a review of things"), entry("review", "nothing")}
-	if got = Search(competing, "review"); len(got) != 2 || got[0].Name != "review" {
-		t.Fatalf("a name match must outrank a description match: %+v", got)
+	// listed before it — and a usecase list that repeats the word
+	competing := []SkillEntry{entry("y", "a review of things"), entry("z", "nothing", "", "review", "review", "review"), entry("review", "nothing")}
+	if got = Search(competing, "review"); len(got) != 3 || got[0].Name != "review" {
+		t.Fatalf("a name match must outrank a description match and a repeated usecase: %+v", got)
+	}
+	// a term in two of a document's fields still counts that document once
+	two := []SkillEntry{entry("x", "about x"), entry("y", "nothing x")}
+	if got = Search(two, "x"); len(got) != 2 {
+		t.Fatalf("df must count documents, not fields: %+v", got)
+	}
+	// punctuation is not a word character: a smart apostrophe or an em
+	// dash never makes a term
+	if got := terms("reader’s market—data — x"); len(got) != 5 || got[0] != "reader" || got[2] != "market" || got[3] != "data" {
+		t.Fatalf("terms = %q", got)
+	}
+}
+
+// TestListRowsIsNeverCapped (35, round 1): a list is a list — every offered
+// skill, with the introduction; the prompt's Rows caps, the lists do not.
+func TestListRowsIsNeverCapped(t *testing.T) {
+	var entries []SkillEntry
+	for i := 0; i < RowsMax+5; i++ {
+		entries = append(entries, entry("u"+strings.Repeat("x", i+1), "d"))
+	}
+	if got := ListRows(entries); strings.Count(got, "\n- ") != RowsMax+5 || strings.Contains(got, "more") || !strings.HasSuffix(got, "\n") {
+		t.Fatalf("a list was capped or trimmed: %d rows\n%s", strings.Count(got, "\n- "), got)
+	}
+	if ListRows(nil) != "" {
+		t.Fatal("no skills, no list")
 	}
 }
 

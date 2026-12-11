@@ -56,6 +56,18 @@ func TestKartaSkillSearch(t *testing.T) {
 	if !strings.Contains(none.Output, "No skill matches") {
 		t.Fatalf("no match = %q", none.Output)
 	}
+	if !strings.Contains(none.Output, "`karta skill list`") {
+		t.Fatalf("a miss must name the list: %q", none.Output)
+	}
+	// at most eight rows
+	var many []registry.SkillEntry
+	for i := 0; i < 12; i++ {
+		many = append(many, registry.SkillEntry{Name: "s" + strings.Repeat("x", i+1), Description: "market", Location: "/s"})
+	}
+	capped := (&skillSearchTool{rows: func() []registry.SkillEntry { return many }}).Exec(context.Background(), `{"query":"market"}`)
+	if lines := strings.Count(strings.TrimRight(capped.Output, "\n"), "\n") + 1; lines != 8 {
+		t.Fatalf("the search lists at most eight: %q", capped.Output)
+	}
 	if hlp := helpForVerb([]domain.Tool{&skillListTool{}, &skillSearchTool{}}, "skill"); !strings.Contains(hlp.output, "karta skill search") || !strings.Contains(hlp.output, "karta skill list") {
 		t.Fatalf("karta help skill = %q", hlp.output)
 	}

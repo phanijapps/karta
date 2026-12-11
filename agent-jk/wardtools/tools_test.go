@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"zbot/agent-jk/wards"
+	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
 )
 
@@ -826,5 +827,29 @@ func writeSkillMDAt(t *testing.T, path string) {
 	}
 	if err := os.WriteFile(path, []byte("---\nname: equity-brief\ndescription: The user's own.\n---\nbody\n"), 0o644); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestWardUsePacketIsNeverCapped (35, round 1): the ward packet is a list
+// — every skill the ward keeps, however many; only the first prompt caps.
+func TestWardUsePacketIsNeverCapped(t *testing.T) {
+	host, vault := newTestHost(t)
+	dir := filepath.Join(vault.Root(), "stock-analysis", ".agents", "skills")
+	for i := 0; i < registry.RowsMax+1; i++ {
+		name := fmt.Sprintf("s%02d", i)
+		path := filepath.Join(dir, name, "SKILL.md")
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("---\nname: "+name+"\ndescription: The ward's own.\n---\nbody\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res := (UseTool{Host: host, Vault: vault}).Exec(context.Background(), `{"name":"stock-analysis"}`)
+	if res.Err != nil {
+		t.Fatalf("ward_use: %v", res.Err)
+	}
+	if n := strings.Count(res.Output, "\n- s"); n != registry.RowsMax+1 || strings.Contains(res.Output, "more") {
+		t.Fatalf("the ward packet was capped: %d of %d rows\n%s", n, registry.RowsMax+1, res.Output)
 	}
 }

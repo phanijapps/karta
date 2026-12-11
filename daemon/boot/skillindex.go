@@ -57,9 +57,16 @@ func writeSkillIndex(ctx context.Context, home string, provider domain.WardProvi
 			}
 		}
 	}
-	// the semantic fields (36's writer) survive a rescan while a skill is unchanged
-	if prev, err := readSkillIndex(SkillIndexPath(home)); err == nil {
+	// the semantic fields (35b's writer) survive a rescan while a skill is
+	// unchanged — the shadowed ones too; a broken previous index is said
+	// once, not dropped in silence
+	prev, perr := readSkillIndex(SkillIndexPath(home))
+	switch {
+	case perr == nil:
 		entries = registry.CarrySemantic(prev, entries)
+		shadowed = registry.CarrySemantic(prev, shadowed)
+	case !os.IsNotExist(perr):
+		log.Printf("zbotd: skills: previous index unreadable (the semantic fields start over): %v", perr)
 	}
 	if err := registry.WriteSkillIndex(SkillIndexPath(home), append(entries, shadowed...)); err != nil {
 		return nil, fmt.Errorf("skill index: %w", err)
@@ -92,6 +99,10 @@ func skillRowsFor(home string, kit *engineKit) func(string) []registry.SkillEntr
 			log.Printf("zbotd: skills: %v", e)
 		}
 		merged, _ := registry.WithUserPrecedence(user, ward)
+		// the index's semantic fields ride along (35): search ranks by them
+		if prev, err := readSkillIndex(SkillIndexPath(home)); err == nil {
+			merged = registry.CarrySemantic(prev, merged)
+		}
 		return merged
 	}
 }

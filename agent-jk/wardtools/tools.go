@@ -79,7 +79,7 @@ func (h *Host) wardSkills(view *wardState) string {
 		log.Printf("zbotd: skills: %v", e)
 	}
 	merged, _ := registry.WithUserPrecedence(user, entries)
-	rows := registry.Rows(merged[len(user):]) // the ward's own, less the ones a user skill shadows
+	rows := registry.ListRows(merged[len(user):]) // the ward's own, every one, less the ones a user skill shadows
 	if rows == "" {
 		return ""
 	}

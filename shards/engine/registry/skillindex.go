@@ -19,7 +19,7 @@ import (
 // a user skill shadowing a ward skill of the same name.
 
 // SkillEntry is one skill as the index records it; every field is
-// always written (a stable schema — 35 fills the semantic two).
+// always written (a stable schema — 35b's writer fills the semantic two).
 type SkillEntry struct {
 	Name            string   `json:"name"`
 	Description     string   `json:"description"`
@@ -28,8 +28,8 @@ type SkillEntry struct {
 	ContentHash     string   `json:"content_hash"`     // sha256 of SKILL.md
 	Disabled        bool     `json:"disabled"`         // disable-model-invocation: person-only, never offered
 	ShadowedBy      string   `json:"shadowed_by"`      // the user skill of the same name wins
-	SemanticMeaning string   `json:"semantic_meaning"` // 35 writes it
-	UseCases        []string `json:"usecases"`         // 35 writes it
+	SemanticMeaning string   `json:"semantic_meaning"` // 35b's writer fills it
+	UseCases        []string `json:"usecases"`         // 35b's writer fills it
 }
 
 // ScanSkillDir reads <dir>/<name>/SKILL.md into entries (sorted by name);

@@ -48,7 +48,8 @@ type Deps struct {
 	// or a nil result = Tools.
 	ToolsForSession func(sessionID string) domain.Provider
 	// SkillsForSession is the session's skills as the index records them
-	// (34): `karta skill list` lists them; nil = no skill_list tool.
+	// (34): `karta skill list` lists them, `karta skill search` ranks them
+	// (35); nil = neither tool.
 	SkillsForSession func(sessionID string) []registry.SkillEntry
 	// RunDir is the run's directory for a session (the bridge's socket and
 	// the shim live there; the shell tool's scratch directory is the
@@ -307,8 +308,8 @@ func toolList(p domain.Provider) []domain.Tool {
 	return p.Tools()
 }
 
-// withSkillList adds the engine's own `skill_list` tool when the root
-// supplies the session's skills.
+// withSkillList adds the engine's own `skill_list` and `skill_search`
+// tools (34, 35) when the root supplies the session's skills.
 func withSkillList(tools []domain.Tool, rows func(string) []registry.SkillEntry, sessionID string) []domain.Tool {
 	if rows == nil {
 		return tools

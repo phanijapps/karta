@@ -172,4 +172,26 @@ func TestSkillRowsFollowTheActiveWard(t *testing.T) {
 	if got := rows("in-thesis"); len(got) != 3 {
 		t.Fatalf("rows are not read fresh: %+v", got)
 	}
+	// the index's semantic fields ride along (35): the rows are what search
+	// ranks, so they must carry them (reviewer round 1, P1-1)
+	if _, err := writeSkillIndex(context.Background(), home, vault); err != nil {
+		t.Fatal(err)
+	}
+	idx, err := readSkillIndex(SkillIndexPath(home))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range idx {
+		if idx[i].Name == "alpha" && idx[i].Source == "user" {
+			idx[i].SemanticMeaning, idx[i].UseCases = "what alpha is for", []string{"for a"}
+		}
+	}
+	if err := registry.WriteSkillIndex(SkillIndexPath(home), idx); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range rows("in-thesis") {
+		if e.Name == "alpha" && e.Source == "user" && (e.SemanticMeaning != "what alpha is for" || len(e.UseCases) != 1) {
+			t.Fatalf("a run's rows do not carry the index's semantic fields: %+v", e)
+		}
+	}
 }

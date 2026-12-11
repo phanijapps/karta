@@ -29,9 +29,8 @@ func (t *skillListTool) Exec(context.Context, string) domain.Result {
 	if t.rows != nil {
 		entries = t.rows()
 	}
-	rows := registry.Rows(entries)
-	if rows == "" {
+	if registry.PlainRows(entries) == "" {
 		return domain.Result{Output: "No skills are indexed for this run.\n"}
 	}
-	return domain.Result{Output: rows}
+	return domain.Result{Output: registry.ListRows(entries)}
 }
