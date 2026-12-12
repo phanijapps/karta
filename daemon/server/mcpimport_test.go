@@ -19,8 +19,8 @@ import (
 	"zbot/daemon/mcpprobe"
 	apigen "zbot/daemon/server/apigen"
 	"zbot/daemon/skillhub"
-	"zbot/shard/engine/providers"
-	"zbot/shard/engine/registry"
+	"zbot/engine/einohand/lib/providers"
+	"zbot/engine/einohand/lib/registry"
 )
 
 // --- handler (design D1–D4 + replace mode) ----------------------------------

@@ -8,7 +8,7 @@ package boot
 
 import (
 	"zbot/daemon/chat"
-	"zbot/shard/engine/compaction"
+	"zbot/engine/einohand/lib/compaction"
 )
 
 func wireChatContextPolicy(chatSvc *chat.Service, kit *engineKit, policyFor func(provider, model string) compaction.ContextPolicy) {

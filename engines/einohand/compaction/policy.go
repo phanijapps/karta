@@ -9,7 +9,7 @@ import (
 
 	"github.com/cloudwego/eino/schema"
 
-	shardcomp "zbot/shard/engine/compaction"
+	shardcomp "zbot/engine/einohand/lib/compaction"
 	"zbot/zh/domain"
 )
 

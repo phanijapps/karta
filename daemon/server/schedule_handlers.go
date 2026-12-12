@@ -9,7 +9,7 @@ import (
 
 	"zbot/daemon/scheduler"
 	apigen "zbot/daemon/server/apigen"
-	"zbot/shard/engine/registry"
+	"zbot/engine/einohand/lib/registry"
 )
 
 // ScheduleSource is the scheduler surface the handlers read (next fire,

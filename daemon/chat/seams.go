@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"zbot/shard/engine/providers"
-	"zbot/shard/engine/registry"
-	"zbot/shard/engine/store"
+	"zbot/engine/einohand/lib/providers"
+	"zbot/engine/einohand/lib/registry"
+	"zbot/engine/einohand/lib/store"
 	"zbot/zh/domain"
 )
 

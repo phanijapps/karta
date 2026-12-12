@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"zbot/daemon/chat"
-	"zbot/shard/engine/store"
+	"zbot/engine/einohand/lib/store"
 )
 
 func TestClearChatExcludesRunsAndRevokesSources(t *testing.T) {

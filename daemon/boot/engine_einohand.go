@@ -12,8 +12,10 @@ import (
 	"sync"
 
 	"zbot/engine/einohand"
-	"zbot/shard/engine/hooks"
-	"zbot/shard/engine/modelrouting"
+	"zbot/engine/einohand/lib/hooks"
+	"zbot/engine/einohand/lib/modelrouting"
+	"zbot/engine/einohand/lib/sysprompt"
+	"zbot/shard/memory/alaya"
 	"zbot/zh/domain"
 )
 
@@ -43,6 +45,47 @@ func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *eng
 			log.Printf("einohand: no input budget for %s/%s: runs on it will be refused", providerName, modelID)
 		}
 	}
+	var wardVault domain.WardVault
+	if in.wardProvider != nil {
+		wardVault = in.wardProvider.Vault()
+	}
+	var rootPrep *einohand.RootPrep
+	if in.renderKind != nil {
+		rootPrep = &einohand.RootPrep{
+			ExecutionBudget:       modelrouting.ExecutionDefaults(in.cfg.Execution),
+			LocalOnly:             modelrouting.WardLocalOnly(wardVault, in.db, kit.activeWardName),
+			WardLocalOnly:         wardLocalOnlyFor(wardVault),
+			WardOrchestratorModel: wardOrchestratorFor(wardVault),
+			OrchestratorModel:     modelrouting.WardOrchestratorModel(wardVault, in.db),
+			ModelIsLocal:          modelrouting.ModelIsLocal(kit.catalog, in.provStore),
+			BindModel:             modelrouting.BindRoutingModel(kit.catalog, in.provStore),
+			EnsureWard:            ensureWardFor(wardVault, kit.ensureWard),
+			RenderKind:            in.renderKind,
+			Recall:                alayaRecallFn(in.alayaSys),
+			MCPServers: func() []sysprompt.MCPServer {
+				return mcpServerLines(in.reg.Snapshot(), in.caps)
+			},
+			TitleSession: func(sessionID, title string) {
+				if _, err := in.db.SetSessionTitleIfUntitled(sessionID, title); err != nil {
+					log.Printf("zbotd: session %s auto-title failed: %v", sessionID, err)
+				}
+			},
+			PrepareResearchIntent: func(sessionID, goal string) (bool, bool, string, *domain.IntentAnalysisPayload, error) {
+				out, err := in.db.PrepareResearchIntent(sessionID, goal)
+				return out.Research, out.Owner, out.Goal, out.Analysis, err
+			},
+			AbortResearchStart: func(sessionID, goal string, owner bool) {
+				if owner {
+					if err := in.db.DiscardUnstartedResearchClaim(sessionID, goal); err != nil {
+						log.Printf("zbotd: discard unstarted research intent: %v", err)
+					}
+				}
+				if err := in.db.AbandonExecution("exec-root-"+sessionID, "interrupted: the run could not start"); err != nil {
+					log.Printf("zbotd: abandon unstarted research: %v", err)
+				}
+			},
+		}
+	}
 	eng := einohand.New(einohand.Deps{
 		Providers: in.provStore,
 		Store:     in.db,
@@ -59,6 +102,7 @@ func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *eng
 		Hooks:            &hooks.Runner{Snapshot: in.reg.Snapshot},
 		ContextPolicyFor: in.contextPolicies,
 		Delegation:       einohand.Delegation{MaxDepth: in.delegation.MaxDepth, MaxChildren: in.delegation.MaxParallelChildren},
+		RunPrep:          rootPrep,
 		InputBudget: func(providerName, modelID string) int {
 			n, err := kit.budget(providerName, modelID)
 			if err != nil {
@@ -106,3 +150,63 @@ func (m *mounts) publishEngine(eng domain.AgentEngine) error {
 type staticProvider struct{ tools []domain.Tool }
 
 func (p staticProvider) Tools() []domain.Tool { return p.tools }
+
+func ensureWardFor(vault domain.WardVault, fn func(context.Context, string, string) error) func(context.Context, string, string) error {
+	if vault == nil {
+		return nil
+	}
+	return fn
+}
+
+func wardLocalOnlyFor(vault domain.WardVault) func(string) (bool, error) {
+	if vault == nil {
+		return nil
+	}
+	return vault.LocalOnlyWard
+}
+
+func wardOrchestratorFor(vault domain.WardVault) func(string) string {
+	if vault == nil {
+		return nil
+	}
+	return vault.OrchestratorModel
+}
+
+func alayaRecallFn(alayaSys *alaya.System) func(ctx context.Context, goal string, limit int) ([]string, []string) {
+	if alayaSys == nil {
+		return nil
+	}
+	return func(ctx context.Context, goal string, limit int) ([]string, []string) {
+		if limit <= 0 {
+			limit = 8
+		}
+		page, err := alayaSys.Recall(ctx, domain.RecallRequest{Query: goal, Limit: limit}, domain.AlayaHostContext{Source: domain.SourceAgent, AgentID: "root"})
+		if err != nil {
+			return nil, nil
+		}
+		var memory, knowledge []string
+		for _, h := range page.Items {
+			if h.Record.Kind.IsResourceKind() {
+				continue
+			}
+			memory = append(memory, h.Record.Content)
+			for _, lane := range h.Lanes {
+				if lane == domain.LaneGraph {
+					knowledge = append(knowledge, h.Record.Content)
+					break
+				}
+			}
+		}
+		kset := map[string]bool{}
+		for _, k := range knowledge {
+			kset[k] = true
+		}
+		memOnly := memory[:0]
+		for _, m := range memory {
+			if !kset[m] {
+				memOnly = append(memOnly, m)
+			}
+		}
+		return memOnly, knowledge
+	}
+}

@@ -13,8 +13,8 @@ import (
 	"sort"
 	"strings"
 
-	"zbot/shard/engine/registry"
-	"zbot/shard/engine/sysprompt"
+	"zbot/engine/einohand/lib/registry"
+	"zbot/engine/einohand/lib/sysprompt"
 	"zbot/zh/domain"
 )
 

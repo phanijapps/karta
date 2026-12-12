@@ -4,7 +4,6 @@ use (
 	./agent-jk
 	./daemon
 	./engines/einohand
-	./shards/engine
 	./shards/memory
 	./shards/tools
 	./third_party/go-ladybug

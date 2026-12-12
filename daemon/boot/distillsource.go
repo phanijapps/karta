@@ -7,7 +7,7 @@ import (
 	"context"
 	"time"
 
-	zbotstore "zbot/shard/engine/store"
+	zbotstore "zbot/engine/einohand/lib/store"
 	"zbot/shard/memory/distiller"
 )
 

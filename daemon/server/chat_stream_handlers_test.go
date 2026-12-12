@@ -12,8 +12,8 @@ import (
 
 	"zbot/daemon/chat"
 	apigen "zbot/daemon/server/apigen"
-	"zbot/shard/engine/providers"
-	zbotstore "zbot/shard/engine/store"
+	"zbot/engine/einohand/lib/providers"
+	zbotstore "zbot/engine/einohand/lib/store"
 )
 
 // scriptedStreamChat scripts SendStream: deltas then an outcome.

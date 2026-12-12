@@ -7,7 +7,7 @@ import (
 
 	"zbot/agent-jk/wards"
 	"zbot/agent-jk/wardtools"
-	"zbot/shard/engine/config"
+	"zbot/engine/einohand/lib/config"
 	"zbot/zh/domain"
 )
 

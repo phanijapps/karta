@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"zbot/shard/engine/config"
-	"zbot/shard/engine/modelsdev"
-	"zbot/shard/engine/providers"
-	"zbot/shard/engine/registry"
+	"zbot/engine/einohand/lib/config"
+	"zbot/engine/einohand/lib/modelsdev"
+	"zbot/engine/einohand/lib/providers"
+	"zbot/engine/einohand/lib/registry"
 )
 
 // An agent's reasoning_effort the pinned model does not list is a load

@@ -14,8 +14,8 @@ import (
 	"time"
 
 	"zbot/daemon/mcpprobe"
-	"zbot/shard/engine/providers"
-	"zbot/shard/engine/registry"
+	"zbot/engine/einohand/lib/providers"
+	"zbot/engine/einohand/lib/registry"
 )
 
 // fakeProber returns canned per-transport results without spawning

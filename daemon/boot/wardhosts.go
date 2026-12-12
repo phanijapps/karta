@@ -19,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	zbotstore "zbot/shard/engine/store"
+	zbotstore "zbot/engine/einohand/lib/store"
 	"zbot/zh/domain"
 	"zbot/zh/eventbus"
 )

@@ -6,7 +6,7 @@ import (
 
 	"github.com/cloudwego/eino/schema"
 
-	shardcomp "zbot/shard/engine/compaction"
+	shardcomp "zbot/engine/einohand/lib/compaction"
 )
 
 func TestClearAndCheck(t *testing.T) {

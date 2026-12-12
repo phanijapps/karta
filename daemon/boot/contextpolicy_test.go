@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"zbot/shard/engine/compaction"
-	"zbot/shard/engine/config"
+	"zbot/engine/einohand/lib/compaction"
+	"zbot/engine/einohand/lib/config"
 )
 
 type bootPolicy struct{ name string }

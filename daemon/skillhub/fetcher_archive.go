@@ -15,7 +15,7 @@ import (
 	"net/http"
 	"strings"
 
-	"zbot/shard/engine/registry"
+	"zbot/engine/einohand/lib/registry"
 )
 
 type extractedFile struct {

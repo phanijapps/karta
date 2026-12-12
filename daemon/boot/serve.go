@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"time"
 
-	"zbot/shard/engine/providers"
+	"zbot/engine/einohand/lib/providers"
 )
 
 // gracefulStop drains in-flight requests within the grace (an open event

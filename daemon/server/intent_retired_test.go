@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"zbot/shard/engine/providers"
+	"zbot/engine/einohand/lib/providers"
 )
 
 // TestIntentAnalysisEndpointsAreRetired (38a): the analyst's settings and

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	zbotstore "zbot/shard/engine/store"
+	zbotstore "zbot/engine/einohand/lib/store"
 )
 
 func insertLegacyAnalystRow(t *testing.T, db *zbotstore.Store, sessionID, rootID, task string) string {

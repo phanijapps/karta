@@ -12,9 +12,9 @@ import (
 	"testing"
 
 	apigen "zbot/daemon/server/apigen"
-	"zbot/shard/engine/config"
-	"zbot/shard/engine/modelsdev"
-	"zbot/shard/engine/providers"
+	"zbot/engine/einohand/lib/config"
+	"zbot/engine/einohand/lib/modelsdev"
+	"zbot/engine/einohand/lib/providers"
 )
 
 // tripFunc is a counting transport for the catalog's client.

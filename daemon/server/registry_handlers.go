@@ -9,7 +9,7 @@ import (
 	"zbot/zh/domain"
 
 	apigen "zbot/daemon/server/apigen"
-	"zbot/shard/engine/registry"
+	"zbot/engine/einohand/lib/registry"
 )
 
 // Registry-backed contract operations: MCP server management (with the

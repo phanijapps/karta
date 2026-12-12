@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"zbot/shard/engine/registry"
+	"zbot/engine/einohand/lib/registry"
 	"zbot/zh/domain"
 )
 

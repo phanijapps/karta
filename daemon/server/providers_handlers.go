@@ -8,7 +8,7 @@ import (
 	"sync"
 
 	apigen "zbot/daemon/server/apigen"
-	"zbot/shard/engine/providers"
+	"zbot/engine/einohand/lib/providers"
 )
 
 // ListProviders returns the merged provider set with origins and

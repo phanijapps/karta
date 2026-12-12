@@ -19,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	"zbot/shard/engine/registry"
+	"zbot/engine/einohand/lib/registry"
 )
 
 // ErrStageBusy is the aggregate staging bound.

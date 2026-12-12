@@ -12,9 +12,9 @@ import (
 	"fmt"
 	"strings"
 
-	"zbot/shard/engine/modelrouting"
-	"zbot/shard/engine/providers"
-	"zbot/shard/engine/registry"
+	"zbot/engine/einohand/lib/modelrouting"
+	"zbot/engine/einohand/lib/providers"
+	"zbot/engine/einohand/lib/registry"
 )
 
 func newSemanticWriter(ctx context.Context, home string, kit *engineKit, store *providers.Store, override string) *registry.SemanticWriter {

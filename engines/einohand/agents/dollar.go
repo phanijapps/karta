@@ -3,7 +3,7 @@
 // discovery capabilities (`agent_list`, `agent_show`).
 package agents
 
-import "zbot/shard/engine/registry"
+import "zbot/engine/einohand/lib/registry"
 
 // Sentinel errors for `$<agent>` command parsing and resolution.
 var (

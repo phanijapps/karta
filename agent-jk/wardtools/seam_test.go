@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"zbot/shard/engine/modelrouting"
-	"zbot/shard/engine/providers"
-	"zbot/shard/engine/store"
+	"zbot/engine/einohand/lib/modelrouting"
+	"zbot/engine/einohand/lib/providers"
+	"zbot/engine/einohand/lib/store"
 	"zbot/zh/domain"
 )
 

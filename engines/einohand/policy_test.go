@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"zbot/shard/engine/compaction"
-	"zbot/shard/engine/providers"
+	"zbot/engine/einohand/lib/compaction"
+	"zbot/engine/einohand/lib/providers"
 	"zbot/zh/domain"
 
 	"github.com/cloudwego/eino/components/model"

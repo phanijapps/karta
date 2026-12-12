@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"zbot/shard/engine/store"
+	"zbot/engine/einohand/lib/store"
 )
 
 // ErrMissing means the requested name is not a real ward directory.

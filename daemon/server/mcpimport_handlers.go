@@ -7,7 +7,7 @@ import (
 
 	"zbot/daemon/mcpimport"
 	apigen "zbot/daemon/server/apigen"
-	"zbot/shard/engine/registry"
+	"zbot/engine/einohand/lib/registry"
 )
 
 // ImportMcps implements POST /api/mcps/import: raw-text standard-JSON

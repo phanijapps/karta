@@ -8,8 +8,8 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	handcomp "zbot/engine/einohand/compaction"
-	"zbot/shard/engine/compaction"
-	"zbot/shard/engine/store"
+	"zbot/engine/einohand/lib/compaction"
+	"zbot/engine/einohand/lib/store"
 )
 
 type schemaUsage struct{ prompt, completion int64 }

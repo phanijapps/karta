@@ -4,7 +4,7 @@ import (
 	"context"
 	"sync"
 
-	"zbot/shard/engine/providers"
+	"zbot/engine/einohand/lib/providers"
 )
 
 // fakeSecrets is the server tests' in-memory SecretStore (the providers

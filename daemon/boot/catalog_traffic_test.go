@@ -14,10 +14,10 @@ import (
 
 	"zbot/daemon/chat"
 	"zbot/daemon/server"
-	"zbot/shard/engine/config"
-	"zbot/shard/engine/modelsdev"
-	"zbot/shard/engine/providers"
-	zbotstore "zbot/shard/engine/store"
+	"zbot/engine/einohand/lib/config"
+	"zbot/engine/einohand/lib/modelsdev"
+	"zbot/engine/einohand/lib/providers"
+	zbotstore "zbot/engine/einohand/lib/store"
 	"zbot/zh/eventbus"
 )
 

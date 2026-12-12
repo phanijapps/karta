@@ -5,7 +5,7 @@ import (
 	"errors"
 	"log"
 
-	"zbot/shard/engine/store"
+	"zbot/engine/einohand/lib/store"
 	"zbot/zh/domain"
 	"zbot/zh/eventbus"
 )

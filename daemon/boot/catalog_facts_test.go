@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"zbot/shard/engine/config"
-	"zbot/shard/engine/modelsdev"
-	"zbot/shard/engine/providers"
+	"zbot/engine/einohand/lib/config"
+	"zbot/engine/einohand/lib/modelsdev"
+	"zbot/engine/einohand/lib/providers"
 )
 
 // The root lends catalogued models the snapshot's facts: a model on a

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"zbot/shard/engine/providers"
+	"zbot/engine/einohand/lib/providers"
 )
 
 // TestMcpUpdateKeepsTheDescription (36, reviewer round 1): the contract

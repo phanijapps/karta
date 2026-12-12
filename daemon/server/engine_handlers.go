@@ -11,7 +11,7 @@ import (
 	"time"
 
 	apigen "zbot/daemon/server/apigen"
-	zbotstore "zbot/shard/engine/store"
+	zbotstore "zbot/engine/einohand/lib/store"
 	"zbot/zh/domain"
 )
 

@@ -12,9 +12,9 @@ import (
 	"sort"
 	"strings"
 
-	"zbot/shard/engine/modelsdev"
-	"zbot/shard/engine/providers"
-	"zbot/shard/engine/registry"
+	"zbot/engine/einohand/lib/modelsdev"
+	"zbot/engine/einohand/lib/providers"
+	"zbot/engine/einohand/lib/registry"
 )
 
 // modelEffortLevels is the effort seam: the levels the bound

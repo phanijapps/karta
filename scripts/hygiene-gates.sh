@@ -2,7 +2,7 @@
 # scripts/hygiene-gates.sh — rule 7: bloat, dead code and tech debt.
 #
 # A structure rots from the inside. This gate measures the ONE tree — the
-# modules (zh, shards/tools, shards/memory, shards/engine, engines/einohand,
+# modules (zh, shards/tools, shards/memory, engines/einohand,
 # daemon, agent-jk, desktop) — and fails if any number GROWS above its recorded baseline.
 # There are no absolute targets: a baseline only moves down, so the tree
 # can never get worse than the day the gate landed. To lower one, fix the
@@ -25,7 +25,7 @@ cd "$REPO_ROOT"
 
 # ─── the modules — asserted before anything is measured ───────────────────
 DESKTOP_TAGS="${DESKTOP_TAGS:-gtk3}" # mirrors Taskfile.yml: the window's Linux backend tag; its GUI file is linted only under it
-MODULES=(zh shards/tools shards/memory shards/engine engines/einohand daemon agent-jk desktop)
+MODULES=(zh shards/tools shards/memory engines/einohand daemon agent-jk desktop)
 for m in "${MODULES[@]}"; do
   if [[ ! -d "$REPO_ROOT/$m" || ! -f "$REPO_ROOT/$m/go.mod" ]]; then
     echo "GATE FAIL: module $m is missing or has no go.mod — every row measures it; refusing to measure fewer" >&2

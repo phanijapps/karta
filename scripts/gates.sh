@@ -47,7 +47,7 @@ while IFS= read -r f; do
 done < <(gofiles | grep -E '/(util|utils|common|helpers|misc)[./]' || true)
 
 # ─── rule 2.2  context discipline ──────────────────────────────────────────
-CTX_ALLOWLIST='(_test\.go|shards/memory/alaya/internal/ladybug/|shards/engine/seams/contracttest/|testdata/|zh/compose/|daemon/boot/)' # desktop/main.go's root ctx is marked on its line (ctx-ok: karta-root), not allowlisted by file
+CTX_ALLOWLIST='(_test\.go|shards/memory/alaya/internal/ladybug/|engines/einohand/lib/seams/contracttest/|testdata/|zh/compose/|daemon/boot/)' # desktop/main.go's root ctx is marked on its line (ctx-ok: karta-root), not allowlisted by file
 while IFS=$'\t' read -r f l; do
   note "rule 2.2: context.Background/TODO at $f:$l — thread the caller ctx or mark the line 'ctx-ok: <ledger-id>'"
 done < <(grep -rn -E 'context\.(Background|TODO)\(' --include='*.go' $(newtree_dirs) 2>/dev/null \
@@ -64,7 +64,7 @@ done < <(grep -rn -E 'context\.(Background|TODO)\(' --include='*.go' $(newtree_d
 while IFS= read -r d; do
   note "rule 4.1: package $d has no _test.go"
 done < <(for m in $(newtree_dirs); do (cd "$m" && go list -f '{{.Dir}} {{.ImportPath}}' ./... 2>/dev/null | while read -r dir imp; do
-  case "$imp" in */cmd/*|*/apigen|*/contracttest|*/tools/*|zbot/agent-jk|zbot/desktop|zbot/shard/engine/memtest|zbot/shard/engine/wardtest|zbot/daemon/mcpprobe) continue;; esac
+  case "$imp" in */cmd/*|*/apigen|*/contracttest|*/tools/*|zbot/agent-jk|zbot/desktop|zbot/engine/einohand/lib/memtest|zbot/engine/einohand/lib/wardtest|zbot/daemon/mcpprobe) continue;; esac
   ls "$dir"/*_test.go >/dev/null 2>&1 || echo "$imp"; done); done)
 
 # ─── rule 4.2  tests make no literal-URL HTTP calls ────────────────────────
@@ -77,10 +77,14 @@ while IFS=$'\t' read -r f l; do
 done < <(gofiles -name '*_test.go' -exec grep -nE 'http\.(Get|Post|Head)\(\s*"?https?://' {} + 2>/dev/null \
   | grep -v 'httptest\|127\.0\.0\.1\|localhost' | awk -F: '{print $1"\t"$2}' || true)
 
-# ─── rule 5.1  engine isolation: only engines import Eino (18) ───────────
+# ─── rule 5.1  engine isolation: only engines import Eino (18), and never inside einohand/lib ───
 while IFS= read -r f; do
   note "rule 5.1: eino imported outside engines/: $f"
 done < <(gofiles | xargs grep -ln 'cloudwego/eino' 2>/dev/null | grep -v '^engines/' || true)
+lib_eino=$(cd "$REPO_ROOT/engines/einohand" && GOWORK=off go list -deps -test ./lib/... 2>/dev/null | grep 'cloudwego/eino' || true)
+if [[ -n "$lib_eino" ]]; then
+  note "rule 5.1: eino reached from Eino-free engines/einohand/lib/: $(printf '%s' "$lib_eino" | head -3 | tr '\n' ' ')"
+fi
 while IFS= read -r f; do
   note "rule 5.1: zh/ or a shard imports a client package: $f"
 done < <(grep -rln -E '"zbot/daemon/(apiclient|apiconformance)' --include='*.go' zh shards 2>/dev/null || true)
@@ -166,7 +170,7 @@ fi
 # and the memory shard's legacy directories + meta table (the rename's own
 # seams). A new mention needs a deliberate entry here. (10: every
 # `backend/` entry retired with the tree; 01–09 archived under archive/.)
-retired_allow='^(openspec/changes/archive/|openspec/specs/alaya/spec\.md$|openspec/specs/config-plane/spec\.md$|docs/architecture/|docs/development/go-rules\.md$|docs/SESSION-HANDOFF\.md$|scripts/gates\.sh$|shards/memory/alaya/(AGENTS\.md|recallpipe\.go|open\.go|datadir_test\.go)$|shards/memory/alaya/internal/ladybug/(AGENTS\.md|db\.go|legacy_meta(_test)?\.go)$|shards/engine/config/config(_test)?\.go$|zh/domain/memory\.go$|daemon/boot/(AGENTS\.md|boot\.go)$)'
+retired_allow='^(openspec/changes/archive/|openspec/specs/alaya/spec\.md$|openspec/specs/config-plane/spec\.md$|docs/architecture/|docs/development/go-rules\.md$|docs/SESSION-HANDOFF\.md$|scripts/gates\.sh$|shards/memory/alaya/(AGENTS\.md|recallpipe\.go|open\.go|datadir_test\.go)$|shards/memory/alaya/internal/ladybug/(AGENTS\.md|db\.go|legacy_meta(_test)?\.go)$|engines/einohand/lib/config/config(_test)?\.go$|zh/domain/memory\.go$|daemon/boot/(AGENTS\.md|boot\.go)$)'
 retired_hits=$(git ls-files -co --exclude-standard | grep -v -E "$retired_allow" | xargs -r grep -l -i -E "chitta|khosha" 2>/dev/null | sort -u || true)
 if [[ -n "$retired_hits" ]]; then
   echo "GATE FAIL: rule 5.7: a retired name ('chitta'/'khosha') outside the renames' seams:" >&2
@@ -207,7 +211,7 @@ done < <(printf '%s\n' "$zh_out" | grep -vE '^(zbot/zh(/|\.|_test|\[| |$)|[a-z0-
 # (zh has NO third-party requires; the grep above is the belt — the go.mod check below is the braces)
 ! grep -qE '^\s*require ' zh/go.mod || { fail=1; echo "GATE FAIL: rule 6.1: zh/go.mod has a third-party require (stdlib only by constitution)" >&2; }
 
-ENFORCED_SHARDS="${ENFORCED_SHARDS:-tools memory engine}"
+ENFORCED_SHARDS="${ENFORCED_SHARDS:-tools memory}"
 enforced=0
 for name in $ENFORCED_SHARDS; do
   dir="$REPO_ROOT/shards/$name"

@@ -21,9 +21,9 @@ import (
 	"zbot/zh/eventbus"
 
 	"zbot/daemon/chat"
-	"zbot/shard/engine/modelrouting"
-	"zbot/shard/engine/providers"
-	zbotstore "zbot/shard/engine/store"
+	"zbot/engine/einohand/lib/modelrouting"
+	"zbot/engine/einohand/lib/providers"
+	zbotstore "zbot/engine/einohand/lib/store"
 	"zbot/zh/domain"
 )
 

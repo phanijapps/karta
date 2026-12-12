@@ -9,11 +9,11 @@ import (
 	"sync"
 	"testing"
 
-	"zbot/shard/engine/config"
-	"zbot/shard/engine/providers"
-	"zbot/shard/engine/registry"
-	"zbot/shard/engine/store"
-	"zbot/shard/engine/wardtest"
+	"zbot/engine/einohand/lib/config"
+	"zbot/engine/einohand/lib/providers"
+	"zbot/engine/einohand/lib/registry"
+	"zbot/engine/einohand/lib/store"
+	"zbot/engine/einohand/lib/wardtest"
 	"zbot/zh/domain"
 	"zbot/zh/eventbus"
 )

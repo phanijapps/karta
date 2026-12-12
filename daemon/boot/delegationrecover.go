@@ -17,7 +17,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"zbot/shard/engine/store"
+	"zbot/engine/einohand/lib/store"
 	"zbot/zh/domain"
 	"zbot/zh/eventbus"
 )

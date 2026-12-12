@@ -19,12 +19,12 @@ import (
 	"github.com/cloudwego/eino/components/model"
 
 	handagents "zbot/engine/einohand/agents"
+	"zbot/engine/einohand/lib/compaction"
+	"zbot/engine/einohand/lib/providers"
+	"zbot/engine/einohand/lib/registry"
+	"zbot/engine/einohand/lib/store"
 	handmcp "zbot/engine/einohand/mcp"
 	handskills "zbot/engine/einohand/skills"
-	"zbot/shard/engine/compaction"
-	"zbot/shard/engine/providers"
-	"zbot/shard/engine/registry"
-	"zbot/shard/engine/store"
 	"zbot/zh/domain"
 	"zbot/zh/eventbus"
 )
@@ -82,6 +82,10 @@ type Deps struct {
 	// Delegation is the operator's hold on the delegation tree (40): with
 	// MaxDepth 0 no run may delegate; otherwise a root may start children.
 	Delegation Delegation
+	// RunPrep configures optional root-run preparation (prompt kinds, shared
+	// Alaya recall, model/ward/local-only binding, auto-titling). Nil skips
+	// preparation and runs directly against GoalRequest.
+	RunPrep *RootPrep
 	// NewModel nil means the OpenAI-compatible chat model.
 	NewModel NewModelFunc
 }
@@ -286,6 +290,16 @@ func (e *Engine) resolve(req domain.GoalRequest) (resolvedRequest, error) {
 // RunGoal starts a run toward req.Goal and streams its steps until the run
 // completes, fails, or is cancelled; the channel closes exactly once.
 func (e *Engine) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan domain.TimelineEvent, error) {
+	abortPrep, err := e.prepareRoot(ctx, &req)
+	if err != nil {
+		return nil, err
+	}
+	started := false
+	defer func() {
+		if !started {
+			abortPrep()
+		}
+	}()
 	r, err := e.resolve(req)
 	if err != nil {
 		return nil, err
@@ -309,6 +323,9 @@ func (e *Engine) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan do
 	bound, err := bindTools(chat, info)
 	if err != nil {
 		return nil, fmt.Errorf("einohand: bind the bash tool: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("einohand: goal cancelled before execution: %w", err)
 	}
 	// The run outlives the caller's request (the first engine's F-23
 	// detach: the daemon's handler returns at once); Cancel is the seam.
@@ -358,6 +375,7 @@ func (e *Engine) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan do
 			in.req.system = strings.TrimSpace(in.req.system + "\n\n" + delegationNote)
 		}
 	}
+	started = true
 	go e.drive(runCtx, in, run)
 	return events, nil
 }

@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"zbot/shard/engine/config"
-	"zbot/shard/engine/providers"
+	"zbot/engine/einohand/lib/config"
+	"zbot/engine/einohand/lib/providers"
 )
 
 // A limits file whose header documents the previous order earns one

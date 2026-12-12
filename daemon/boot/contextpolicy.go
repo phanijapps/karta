@@ -7,8 +7,8 @@ package boot
 // A name that is no policy yet is said once at boot; the default policy applies.
 
 import (
-	"zbot/shard/engine/compaction"
-	"zbot/shard/engine/config"
+	"zbot/engine/einohand/lib/compaction"
+	"zbot/engine/einohand/lib/config"
 )
 
 func contextPoliciesFor(cfg config.CompactionConfig, known map[string]compaction.ContextPolicy, logf func(string, ...any)) func(provider, modelID string) compaction.ContextPolicy {

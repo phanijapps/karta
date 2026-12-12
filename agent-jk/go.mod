@@ -8,7 +8,7 @@ require (
 	github.com/spf13/cobra v1.10.2
 	gopkg.in/yaml.v3 v3.0.1
 	zbot/daemon v0.0.0
-	zbot/shard/engine v0.0.0
+	zbot/engine/einohand v0.0.0-00010101000000-000000000000
 	zbot/zh v0.0.0
 )
 
@@ -19,7 +19,6 @@ require (
 	github.com/apapsch/go-jsonmerge/v2 v2.0.0 // indirect
 	github.com/aymanbagabas/go-osc52/v2 v2.0.1 // indirect
 	github.com/bahlo/generic-list-go v0.2.0 // indirect
-	github.com/bmatcuk/doublestar/v4 v4.10.0 // indirect
 	github.com/buger/jsonparser v1.1.1 // indirect
 	github.com/bytedance/gopkg v0.1.3 // indirect
 	github.com/bytedance/sonic v1.15.0 // indirect
@@ -104,7 +103,6 @@ require (
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
 	modernc.org/sqlite v1.64.0 // indirect
-	zbot/engine/einohand v0.0.0-00010101000000-000000000000 // indirect
 	zbot/shard/memory v0.0.0 // indirect
 	zbot/shard/tools v0.0.0 // indirect
 )
@@ -113,13 +111,10 @@ replace zbot/zh => ../zh
 
 replace zbot/daemon => ../daemon
 
-replace zbot/shard/engine => ../shards/engine
-
 replace zbot/shard/memory => ../shards/memory
 
 replace zbot/shard/tools => ../shards/tools
 
 replace github.com/LadybugDB/go-ladybug => ../third_party/go-ladybug
-
 
 replace zbot/engine/einohand => ../engines/einohand

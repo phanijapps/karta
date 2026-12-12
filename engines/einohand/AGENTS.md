@@ -18,7 +18,8 @@ this module (zero circular deps, every subpackage tested independently):
 - `compaction/` — Context clearing & input-guard bridge over `shards/engine/compaction` + per-agent policy overrides.
 - `delegation/` — Subagent delegation verbs (`karta delegate run|wait|status|cancel|read`) and tool wrappers.
 - `agents/` — Declarative agent definitions, `$<agent> <prompt>` command parser/resolver, and `karta agent list|show` plugin verbs.
-- Root `einohand` — Unified `Engine` (`RunGoal`, `Cancel`, `IsLive`, `Steer`, `ExtendSteps`, `NewCommandTool`), driver loop, budget/meter, bridge, steering, and durable-first records.
+- `lib/` — Eino-free shared engine runtime libraries (`store`, `registry`, `registrypiece`, `config`, `providers`, `modelsdev`, `modelrouting`, `sysprompt`, `hooks`, `compaction`, `resourceindex`, `noclobber`, `seams`, `wardtest`, `memtest`), boundary-guarded so consumers never pull in Eino.
+- Root `einohand` — Unified `Engine` (`RunGoal` with integrated `RootPrep` replacing retired `intent`/`intentpiece`, `Cancel`, `IsLive`, `Steer`, `ExtendSteps`, `NewCommandTool`), driver loop, budget/meter, bridge, steering, and durable-first records.
 
 ## What it is
 

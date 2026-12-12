@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"zbot/shard/engine/wardtest"
+	"zbot/engine/einohand/lib/wardtest"
 
 	"zbot/daemon/chat"
-	"zbot/shard/engine/store"
+	"zbot/engine/einohand/lib/store"
 )
 
 func TestDeleteWardRoute(t *testing.T) {

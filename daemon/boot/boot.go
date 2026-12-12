@@ -35,17 +35,16 @@ import (
 	"zbot/daemon/scheduler"
 	"zbot/daemon/server"
 	"zbot/daemon/skillhub"
-	"zbot/shard/engine/compaction"
-	"zbot/shard/engine/config"
-	"zbot/shard/engine/intent"
-	"zbot/shard/engine/modelrouting"
-	"zbot/shard/engine/providers"
-	"zbot/shard/engine/registry"
-	zbotstore "zbot/shard/engine/store"
+	"zbot/engine/einohand/lib/compaction"
+	"zbot/engine/einohand/lib/config"
+	"zbot/engine/einohand/lib/modelrouting"
+	"zbot/engine/einohand/lib/providers"
+	"zbot/engine/einohand/lib/registry"
+	zbotstore "zbot/engine/einohand/lib/store"
 	"zbot/zh/eventbus"
 
-	"zbot/shard/engine/resourceindex"
-	"zbot/shard/engine/sysprompt"
+	"zbot/engine/einohand/lib/resourceindex"
+	"zbot/engine/einohand/lib/sysprompt"
 )
 
 // version is stamped via -ldflags "-X zbot/daemon/boot.version=..." in
@@ -291,29 +290,20 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	} else if len(shadowed) > 0 {
 		log.Printf("%s: skills: a user skill shadows %s (the user's is offered)", prod.Name, strings.Join(shadowed, ", "))
 	}
-	// The semantic fields (35b): the cheapest configured model writes them in
-	// the background; a run's rows start it again when a new skill appears.
+	if !cfg.SystemPromptIsDefault() {
+		log.Printf("zbotd: config.yaml: system_prompt: is retired — the selection was translated into %s once; edit the kinds", sysprompt.KindsDir(paths.ConfigDir("prompts")))
+	}
+	renderer := sysprompt.NewRenderer(sysprompt.KindsDir(paths.ConfigDir("prompts")), reg.Snapshot, sysprompt.Inputs{})
 	semantic := newSemanticWriter(ctx, home, kit, provStore, cfg.Skills.SemanticModel)
 	skillRows := skillRowsFor(home, kit, semantic)                                                // lazy: the engine assigns activeWardView in mountEngine, below
 	contextPolicies := contextPoliciesFor(cfg.Compaction, compaction.KnownPolicies(), log.Printf) // the one registry both planes ask (39)
-	if err := mounted.mountEngine(ctx, engineMountInputs{reg: reg, provStore: provStore, db: db, bus: bus, caps: mounted.caps, skillRows: skillRows, wardProvider: wardProvider, paths: paths,
+	if err := mounted.mountEngine(ctx, engineMountInputs{cfg: cfg, reg: reg, provStore: provStore, db: db, bus: bus, alayaSys: alayaSys, caps: mounted.caps, skillRows: skillRows, wardProvider: wardProvider, renderKind: renderer.Render, paths: paths,
 		contextPolicies: contextPolicies, delegation: cfg.Delegation}, kit); err != nil {
 		return err
 	}
 	catalog := kit.catalog
 	go semantic.Run(nil) // after the mount: the pick reads the catalog the mount restored
 	wireCatalogReports(reg, provStore, catalog, prod.Name)
-	// Prompt kinds (27): every surface renders its kind live (an edit
-	// applies to the next request, a broken edit fails that request; the
-	// kinds were validated right after the config loaded). No input is
-	// supplied ahead (30): the engine fills nothing it cannot.
-	if !cfg.SystemPromptIsDefault() {
-		log.Printf("zbotd: config.yaml: system_prompt: is retired — the selection was translated into %s once; edit the kinds", sysprompt.KindsDir(paths.ConfigDir("prompts")))
-	}
-	renderer := sysprompt.NewRenderer(sysprompt.KindsDir(paths.ConfigDir("prompts")), reg.Snapshot, sysprompt.Inputs{})
-	renderResearch := func(inputs sysprompt.Inputs, dynamicOnly bool) (string, error) {
-		return renderer.Render(sysprompt.KindResearch, inputs, dynamicOnly)
-	}
 	// Quick Chat: its kind is the exchange's one system message (the
 	// recall rides inside as the context section).
 	wireLeanChat(chatSvc, alayaSys, renderer)
@@ -328,17 +318,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 		Host: domain.AlayaHostContext{Source: domain.SourceDistiller, AgentID: "resource-index"},
 	}
 
-	// The intent middleware is a compose piece — the plate's first consumer
-	// (Needs registry, memory, engine; re-forms if any is replaced). The
-	// recipe is wiring and stays here; intentpiece owns the lifecycle.
-	intentOut, err := mounted.mountIntent(ctx, intentDeps{
-		cfg: cfg, db: db, provStore: provStore, catalog: catalog,
-		wardVault: wardVault, renderResearch: renderResearch, renderKind: renderer.Render, kit: kit, skillRows: skillRows, caps: mounted.caps,
-	}, intentRecipe)
-	if err != nil {
-		return err
-	}
-	runEngine := domain.AgentEngine(mounted.getIntent(intentOut))
+	runEngine := mounted.getEngine()
 	// The MCP retrieval plane is a compose piece; Off kills its server processes.
 	mcpExec := mounted.mountTools(ctx, log.Printf)
 
@@ -377,12 +357,13 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// context (the child of main's signal context), exactly as a signal does.
 	daemonSrv.SetShutdown(runCancel)
 	daemonSrv.SetV1Token(cfg.Server.ApiToken)
-	// POST /api/sessions/{id}/continue reaches the engine (33): the model
-	// decides at the bound, the person can grant steps before it
-	wrapped := runEngine.(*intent.Wrapper)
-	daemonSrv.SetEngineExtender(func(sessionID string, additional int) (int, error) {
-		return wrapped.ExtendSteps(context.WithoutCancel(ctx), sessionID, additional)
-	})
+	// POST /api/sessions/{id}/continue reaches the engine directly (33):
+	// the model decides at the bound, the person can grant steps before it.
+	if extender, ok := runEngine.(domain.StepExtender); ok {
+		daemonSrv.SetEngineExtender(func(sessionID string, additional int) (int, error) {
+			return extender.ExtendSteps(context.WithoutCancel(ctx), sessionID, additional)
+		})
+	}
 	// LeaveWard / DeleteWard reach the session hosts (30): the routes
 	// answered 204/503 without an engine behind them since 20.
 	daemonSrv.SetWardDropper(kit.dropWard)

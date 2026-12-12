@@ -6,8 +6,8 @@ import (
 	"time"
 
 	apigen "zbot/daemon/server/apigen"
-	"zbot/shard/engine/modelsdev"
-	"zbot/shard/engine/providers"
+	"zbot/engine/einohand/lib/modelsdev"
+	"zbot/engine/einohand/lib/providers"
 )
 
 // ListModels reads the daemon's model catalog: flat provider+id entries

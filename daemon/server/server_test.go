@@ -10,9 +10,9 @@ import (
 	"testing"
 
 	"zbot/daemon/chat"
-	"zbot/shard/engine/config"
-	"zbot/shard/engine/providers"
-	zbotstore "zbot/shard/engine/store"
+	"zbot/engine/einohand/lib/config"
+	"zbot/engine/einohand/lib/providers"
+	zbotstore "zbot/engine/einohand/lib/store"
 )
 
 // newTestDaemon builds the daemon over a temp home (config.yaml entries +

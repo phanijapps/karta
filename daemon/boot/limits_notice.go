@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"zbot/shard/engine/config"
-	"zbot/shard/engine/providers"
+	"zbot/engine/einohand/lib/config"
+	"zbot/engine/einohand/lib/providers"
 )
 
 // legacyLimitsOrder is the phrase only the old header carries.

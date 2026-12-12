@@ -17,7 +17,7 @@ import (
 	"sort"
 	"strings"
 
-	"zbot/shard/engine/registry"
+	"zbot/engine/einohand/lib/registry"
 )
 
 // Typed fetcher failures (mapped by handlers to the contract matrix).

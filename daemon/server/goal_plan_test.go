@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"testing"
 
-	"zbot/shard/engine/store"
+	"zbot/engine/einohand/lib/store"
 	"zbot/zh/domain"
 )
 

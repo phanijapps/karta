@@ -3,12 +3,14 @@ package boot
 import (
 	"context"
 
-	"zbot/shard/engine/compaction"
-	"zbot/shard/engine/config"
-	"zbot/shard/engine/modelrouting"
-	"zbot/shard/engine/providers"
-	"zbot/shard/engine/registry"
-	"zbot/shard/engine/store"
+	"zbot/engine/einohand/lib/compaction"
+	"zbot/engine/einohand/lib/config"
+	"zbot/engine/einohand/lib/modelrouting"
+	"zbot/engine/einohand/lib/providers"
+	"zbot/engine/einohand/lib/registry"
+	"zbot/engine/einohand/lib/store"
+	"zbot/engine/einohand/lib/sysprompt"
+	"zbot/shard/memory/alaya"
 	toolspiece "zbot/shard/tools"
 	"zbot/shard/tools/mcp"
 	"zbot/zh/domain"
@@ -21,12 +23,15 @@ import (
 
 // engineMountInputs is what the recipe hands the engine's wiring.
 type engineMountInputs struct {
+	cfg          config.Config
 	reg          *registry.Registry
 	provStore    *providers.Store
 	db           *store.Store
 	bus          *eventbus.Bus
+	alayaSys     *alaya.System
 	caps         *domain.CapabilityRegistry
 	wardProvider domain.WardProvider // nil: no wards in this daemon
+	renderKind   func(kind string, inputs sysprompt.Inputs, dynamicOnly bool) (string, error)
 	// skillRows is the session's skills (34): the engine's `karta skill list`.
 	skillRows func(sessionID string) []registry.SkillEntry
 	// contextPolicies is the context policy per model (37); nil = the

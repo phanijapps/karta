@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"zbot/shard/engine/registry"
+	"zbot/engine/einohand/lib/registry"
 )
 
 func TestParseCommand(t *testing.T) {

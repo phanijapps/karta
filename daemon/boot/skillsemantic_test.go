@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"zbot/shard/engine/config"
-	"zbot/shard/engine/providers"
-	"zbot/shard/engine/registry"
+	"zbot/engine/einohand/lib/config"
+	"zbot/engine/einohand/lib/providers"
+	"zbot/engine/einohand/lib/registry"
 )
 
 // The semantic fields' writer, wired (35b): the cheapest configured

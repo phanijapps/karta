@@ -11,8 +11,8 @@ package chat
 import (
 	"strings"
 
-	"zbot/shard/engine/providers"
-	"zbot/shard/engine/store"
+	"zbot/engine/einohand/lib/providers"
+	"zbot/engine/einohand/lib/store"
 )
 
 // finalRoundNote is told to the model on the final round (29) — in the

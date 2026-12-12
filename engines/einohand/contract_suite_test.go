@@ -6,7 +6,7 @@ import (
 	"sync"
 	"testing"
 
-	"zbot/shard/engine/seams/contracttest"
+	"zbot/engine/einohand/lib/seams/contracttest"
 	"zbot/zh/domain"
 )
 

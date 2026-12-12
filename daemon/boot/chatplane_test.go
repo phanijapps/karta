@@ -8,10 +8,10 @@ import (
 	"testing"
 
 	"zbot/daemon/chat"
-	"zbot/shard/engine/config"
-	"zbot/shard/engine/providers"
-	"zbot/shard/engine/registry"
-	"zbot/shard/engine/store"
+	"zbot/engine/einohand/lib/config"
+	"zbot/engine/einohand/lib/providers"
+	"zbot/engine/einohand/lib/registry"
+	"zbot/engine/einohand/lib/store"
 )
 
 // TestChatPlaneOffersTheCommandTool (24): through the real

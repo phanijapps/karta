@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"zbot/shard/engine/providers"
+	"zbot/engine/einohand/lib/providers"
 	"zbot/zh/domain"
 )
 

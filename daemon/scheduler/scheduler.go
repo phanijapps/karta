@@ -15,7 +15,7 @@ import (
 
 	"github.com/robfig/cron/v3"
 
-	"zbot/shard/engine/registry"
+	"zbot/engine/einohand/lib/registry"
 	"zbot/zh/domain"
 	"zbot/zh/eventbus"
 )

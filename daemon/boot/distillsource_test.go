@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"zbot/shard/engine/store"
+	"zbot/engine/einohand/lib/store"
 )
 
 // TestLocalOnlyTranscriptNeverReachesDistillation: the distiller's store

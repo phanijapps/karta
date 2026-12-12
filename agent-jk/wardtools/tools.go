@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"zbot/shard/engine/registry"
+	"zbot/engine/einohand/lib/registry"
 
 	"zbot/agent-jk/wards"
 

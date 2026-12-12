@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
+	"zbot/engine/einohand/lib/registry"
 	handmcp "zbot/engine/einohand/mcp"
-	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
 )
 

@@ -8,7 +8,7 @@ import (
 
 	"github.com/cloudwego/eino/schema"
 
-	"zbot/shard/engine/registry"
+	"zbot/engine/einohand/lib/registry"
 	"zbot/zh/domain"
 )
 

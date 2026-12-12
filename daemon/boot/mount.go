@@ -18,11 +18,9 @@ import (
 	toolspiece "zbot/shard/tools"
 	"zbot/shard/tools/mcp"
 
-	"zbot/shard/engine/config"
-	"zbot/shard/engine/intent"
-	"zbot/shard/engine/intentpiece"
-	"zbot/shard/engine/registry"
-	"zbot/shard/engine/registrypiece"
+	"zbot/engine/einohand/lib/config"
+	"zbot/engine/einohand/lib/registry"
+	"zbot/engine/einohand/lib/registrypiece"
 	"zbot/shard/memory/alaya"
 	"zbot/shard/memory/embeddingpiece"
 	"zbot/shard/memory/memorypiece"
@@ -232,21 +230,13 @@ func resolveMemoryRequest(cfg config.Config, dataDir string, bus *eventbus.Bus, 
 // mountIntent mounts the intent middleware — the first consumer: it Needs
 // the registry, memory and engine slots — runs the root's recipe, and waits
 // for the wrapper goal runs use. The out slot is created here: the plate is
-// the front door, so the invocation lives here, not in main.go.
-func (m *mounts) mountIntent(ctx context.Context, deps intentDeps, recipe func(intentpiece.Live, intentDeps) (*intent.Wrapper, func(), error)) (*compose.Slot[*intent.Wrapper], error) {
-	out := compose.NewSlot[*intent.Wrapper](m.plate)
-	ps := m.plate.Mount(&intentpiece.Piece[intentDeps]{
-		Slots: intentpiece.Slots{Registry: m.registry, Memory: m.memStore, Engine: m.engine},
-		Deps:  intentpiece.Deps[intentDeps]{Raw: deps},
-		Slot:  out,
-		Configure: func(live intentpiece.Live, d intentpiece.Deps[intentDeps]) (*intent.Wrapper, func(), error) {
-			return recipe(live, d.Raw)
-		},
-	})
-	if err := m.wait(ctx, "intent", ps); err != nil {
-		return nil, err
+// getEngine returns the live engine published on the engine slot.
+func (m *mounts) getEngine() domain.AgentEngine {
+	eng, _, ok := m.engine.Get()
+	if !ok {
+		panic("mounts: engine slot is unbound")
 	}
-	return out, nil
+	return eng
 }
 
 // wait blocks until a mounted piece is live, wrapping its recipe's error.
@@ -259,15 +249,6 @@ func (m *mounts) wait(ctx context.Context, name string, ps *compose.PieceState) 
 	default:
 		return fmt.Errorf("mount %s: %w", name, err)
 	}
-}
-
-// getIntent returns the live goal engine through its slot.
-func (m *mounts) getIntent(out *compose.Slot[*intent.Wrapper]) *intent.Wrapper {
-	w, _, ok := out.Get()
-	if !ok {
-		panic("mounts: goal_engine slot is unbound")
-	}
-	return w
 }
 
 // mountEmbeddings mounts the embeddings producer (Needs memory) and waits

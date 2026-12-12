@@ -12,8 +12,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"zbot/shard/engine/store"
-	"zbot/shard/engine/wardtest"
+	"zbot/engine/einohand/lib/store"
+	"zbot/engine/einohand/lib/wardtest"
 )
 
 // newWardsServer builds a daemon over a real (temp) ward vault with two

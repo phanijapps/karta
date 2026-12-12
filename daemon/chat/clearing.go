@@ -16,9 +16,9 @@ import (
 	"strings"
 	"time"
 
-	"zbot/shard/engine/compaction"
-	"zbot/shard/engine/providers"
-	"zbot/shard/engine/store"
+	"zbot/engine/einohand/lib/compaction"
+	"zbot/engine/einohand/lib/providers"
+	"zbot/engine/einohand/lib/store"
 	"zbot/zh/domain"
 )
 

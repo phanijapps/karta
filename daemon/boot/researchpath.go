@@ -8,8 +8,8 @@ import (
 	"zbot/shard/memory/alaya"
 
 	"zbot/daemon/chat"
-	zbotstore "zbot/shard/engine/store"
-	"zbot/shard/engine/sysprompt"
+	zbotstore "zbot/engine/einohand/lib/store"
+	"zbot/engine/einohand/lib/sysprompt"
 	"zbot/zh/domain"
 )
 

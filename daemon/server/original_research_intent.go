@@ -2,7 +2,7 @@ package server
 
 import (
 	"zbot/daemon/server/apigen"
-	"zbot/shard/engine/store"
+	"zbot/engine/einohand/lib/store"
 )
 
 // originalResearchIntent exposes the durable original state: the goal and

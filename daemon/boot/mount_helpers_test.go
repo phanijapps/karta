@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"zbot/shard/engine/config"
-	"zbot/shard/engine/registry"
+	"zbot/engine/einohand/lib/config"
+	"zbot/engine/einohand/lib/registry"
 	alaya "zbot/shard/memory/alaya"
 	"zbot/zh/eventbus"
 )

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"zbot/shard/engine/store"
+	"zbot/engine/einohand/lib/store"
 	"zbot/zh/domain"
 )
 

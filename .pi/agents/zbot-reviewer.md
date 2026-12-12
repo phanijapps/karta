@@ -33,7 +33,7 @@ findings with evidence. You never edit files.
 5. **Eventbus emission** — new agent steps, delegations, tool calls, hook
    decisions, or compaction events emit to `zh/eventbus`.
 
-Also flag: compaction policy outside `shards/engine/compaction/`, Svelte 4 syntax
+Also flag: compaction policy outside `engines/einohand/lib/compaction/`, Svelte 4 syntax
 (`$:` / `export let`), `@wailsio/runtime` usage outside
 `src/shared/platform/`, hardcoded agents/prompts/skills/hooks/MCPs, and unit
 tests hitting live APIs.

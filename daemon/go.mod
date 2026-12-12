@@ -9,7 +9,6 @@ require (
 	github.com/robfig/cron/v3 v3.0.1
 	gopkg.in/yaml.v3 v3.0.1
 	zbot/engine/einohand v0.0.0-00010101000000-000000000000
-	zbot/shard/engine v0.0.0
 	zbot/shard/memory v0.0.0-00010101000000-000000000000
 	zbot/zh v0.0.0
 )
@@ -56,7 +55,6 @@ require (
 require (
 	github.com/apapsch/go-jsonmerge/v2 v2.0.0 // indirect
 	github.com/bahlo/generic-list-go v0.2.0 // indirect
-	github.com/bmatcuk/doublestar/v4 v4.10.0 // indirect
 	github.com/buger/jsonparser v1.1.1 // indirect
 	github.com/bytedance/gopkg v0.1.3 // indirect
 	github.com/bytedance/sonic v1.15.0 // indirect
@@ -110,8 +108,6 @@ require (
 
 replace zbot/zh => ../zh
 
-replace zbot/shard/engine => ../shards/engine
-
 replace zbot/shard/memory => ../shards/memory
 
 replace github.com/LadybugDB/go-ladybug => ../third_party/go-ladybug
@@ -119,6 +115,5 @@ replace github.com/LadybugDB/go-ladybug => ../third_party/go-ladybug
 replace zbot/shard/tools => ../shards/tools
 
 tool github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen
-
 
 replace zbot/engine/einohand => ../engines/einohand

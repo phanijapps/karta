@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"zbot/shard/engine/config"
+	"zbot/engine/einohand/lib/config"
 
-	"zbot/shard/engine/modelsdev"
-	"zbot/shard/engine/providers"
+	"zbot/engine/einohand/lib/modelsdev"
+	"zbot/engine/einohand/lib/providers"
 )
 
 // A `catalog:` that names no vendor is a warning naming the provider;

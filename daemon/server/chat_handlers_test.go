@@ -9,11 +9,11 @@ import (
 	"sync"
 	"testing"
 
-	"zbot/shard/engine/wardtest"
+	"zbot/engine/einohand/lib/wardtest"
 
 	"zbot/daemon/chat"
-	"zbot/shard/engine/providers"
-	"zbot/shard/engine/store"
+	"zbot/engine/einohand/lib/providers"
+	"zbot/engine/einohand/lib/store"
 	tools "zbot/shard/tools/core" // the daemon is a composer: it may name a shard (rule 6.4)
 )
 

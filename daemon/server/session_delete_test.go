@@ -12,8 +12,8 @@ import (
 
 	"zbot/daemon/chat"
 	"zbot/daemon/scheduler"
-	"zbot/shard/engine/registry"
-	"zbot/shard/engine/store"
+	"zbot/engine/einohand/lib/registry"
+	"zbot/engine/einohand/lib/store"
 	"zbot/zh/domain"
 )
 

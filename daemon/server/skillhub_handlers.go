@@ -16,7 +16,7 @@ import (
 
 	apigen "zbot/daemon/server/apigen"
 	"zbot/daemon/skillhub"
-	"zbot/shard/engine/registry"
+	"zbot/engine/einohand/lib/registry"
 )
 
 // skillHub bundles the marketplace seams injected into the Server.

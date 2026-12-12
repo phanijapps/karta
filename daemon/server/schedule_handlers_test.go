@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"zbot/daemon/scheduler"
-	"zbot/shard/engine/registry"
+	"zbot/engine/einohand/lib/registry"
 )
 
 type fakeSched struct{}

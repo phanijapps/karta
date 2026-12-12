@@ -14,7 +14,7 @@ import (
 	"os"
 	"time"
 
-	"zbot/shard/engine/config"
+	"zbot/engine/einohand/lib/config"
 	"zbot/shard/memory/alaya"
 )
 

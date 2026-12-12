@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"zbot/shard/engine/store"
+	"zbot/engine/einohand/lib/store"
 )
 
 func fixture(t *testing.T) (Coordinator, string) {

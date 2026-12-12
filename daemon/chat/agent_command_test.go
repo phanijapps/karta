@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"zbot/shard/engine/store"
+	"zbot/engine/einohand/lib/store"
 )
 
 func TestDollarAgentCommandRoutesThroughEngineAndStreamsAnswer(t *testing.T) {

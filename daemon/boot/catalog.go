@@ -8,9 +8,9 @@ import (
 	"fmt"
 	"log"
 
-	"zbot/shard/engine/modelsdev"
-	"zbot/shard/engine/providers"
-	"zbot/shard/engine/registry"
+	"zbot/engine/einohand/lib/modelsdev"
+	"zbot/engine/einohand/lib/providers"
+	"zbot/engine/einohand/lib/registry"
 )
 
 // wireCatalogFacts lends every catalogued model the facts the active

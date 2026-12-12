@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"zbot/shard/engine/config"
-	"zbot/shard/engine/providers"
+	"zbot/engine/einohand/lib/config"
+	"zbot/engine/einohand/lib/providers"
 )
 
 func TestDistillationHandlers(t *testing.T) {

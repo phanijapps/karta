@@ -62,7 +62,7 @@ the rebrand does not authorize an API or data migration.
    carrying no user data, never at startup, on a timer, or within a run;
    its trimmed result is a derived cache under `~/.zbot/data/cache/` with
    its provenance, active only if fetched later than the pinned snapshot
-   the binary ships (shards/engine/modelsdev/bundle — nothing leaves or
+   the binary ships (engines/einohand/lib/modelsdev/bundle — nothing leaves or
    is stored for it). Enforced by
    `TestNoSnapshotRequestThroughBootListProviderRefreshAndRun`. No cloud
    storage, no remote state, no other data leaving the device.
@@ -93,22 +93,15 @@ zh/                      # THE HARNESS — module zbot/zh, stdlib-only by consti
   domain/                #   pure contracts: tool, memory, engine seams (incl. the WardHost seam), the timeline envelope
   eventbus/              #   the bus every step emits to (constitution rule 4)
   progress/              #   the run progress tracker
-shards/                  # CAPABILITIES — each its own module, imports zh + itself (rule 6.2, ENFORCED). A package that needs a third-party import lives HERE, in the shard that names it — never in zh.
+shards/                  # CAPABILITIES — each its own module, imports zh + itself (rule 6.2, ENFORCED: tools, memory). A package that needs a third-party import lives HERE or in engines/einohand/lib — never in zh.
   tools/                 #   builtins + MCP executor (child processes owned, killed at Off)
-  memory/                #   alaya + pieces + distiller + textutil/typeref (they need golang.org/x/text — so NOT zh)
-  engine/                #   what an engine runs on and what wraps it (the engine itself left for engines/ in 18): intent, synthesis, hooks,
-                         #   compaction, modelrouting, resourceindex, retrieval, sysprompt + the consumer pieces
-                         #   modelsdev (16) — WHAT A MODEL IS: the pinned models.dev snapshot (stdlib-only; bundle/, its generator,
-                         #   a configured provider's binding to catalog vendors, lookup, the one explicit refresh)
-                         #   + THE KERNEL it dragged in (05): store (SQLite: sessions, messages, events, approved-source provenance — the Timeline Tree's spine), registry, providers, config, noclobber — fsnotify/keyring/x-sys/yaml/uuid/sqlite, so NOT zh
-engines/                # ENGINES, NOT CAPABILITIES — each its own module zbot/engine/<name> (rule 6.6, ENFORCED). An engine imports zh + every
-                         #   shard + itself — never the daemon, a product, or another engine — and is the ONLY code that imports Eino. Chess
-                         #   engines behind one protocol (the zh/domain.AgentEngine seam): different inner workings, same moves. The composition
-                         #   root publishes an engine on the plate's domain.AgentEngine slot; no shard names an engine.
-  einohand/              #   THE ENGINE (engines/einohand): a lean driver on Eino, ONE `bash` tool, Karta's capabilities as `karta …` commands
-                         #   executed under their inner names on its own seam; gated by the engine-contract suite (`shards/engine/seams`).
-                         #   Quick Chat offers the same one tool (24: `NewCommandTool`, mounted by the chat plane). Built by `task build:agent-jk`
-                         #   (30: the eino engine was retired — one engine, no build-time switch; its wiring files went with it).
+  memory/                #   alaya + pieces + distiller + textutil/typeref (shared common memory across all agents)
+engines/                # THE ENGINE — module zbot/engine/einohand (rule 6.6, ENFORCED). Imports zh + shards + itself — never daemon or product — and is the ONLY code that imports Eino (rule 5.1).
+  einohand/              #   THE ENGINE (engines/einohand): lean driver on Eino, ONE `bash` tool, `karta …` capabilities, `$<agent>` definitions with per-agent ward/folder & shared Alaya memory, root-run preparation (`run_prepare.go`; legacy `intent`/`intentpiece` retired), organized into:
+                         #     bashtool/ · agents/ · delegation/ · skills/ · mcp/ · compaction/ (Eino bridge)
+                         #     lib/ — EINO-FREE shared runtime libraries (enforced by `lib/boundary_test.go` + rule 5.1):
+                         #       store (SQLite), registry, registrypiece, config, providers, modelsdev, modelrouting,
+                         #       sysprompt, hooks, compaction (framework-free policy), resourceindex, noclobber, seams, wardtest, memtest
 daemon/                  # THE DAEMON — module zbot/daemon (rule 6.4): the contract's HTTP/SSE handlers (chi + oapi-codegen),
                          #   the harness services they name (chat, scheduler, skillhub, mcpimport, uiprefs), the MCP probe,
                          #   boot/ — THE COMPOSITION RECIPE as a library (08): boot.Run(ctx, Config{Home, Wards, UI});
@@ -157,7 +150,7 @@ skills, 34), never for writing. With no provider bound the slot is off — a goa
 run completes, no ward tool is offered, the intent prompt omits its ward
 step, and an unhosted source history re-authorizes without a host. The
 reference implementation the engine's tests run against is
-`shards/engine/wardtest`, faithful where it matters (it refuses what the
+`engines/einohand/lib/wardtest`, faithful where it matters (it refuses what the
 product refuses).
 
 **Five kinds of unit, six rules** — the whole point of the layout. An engine

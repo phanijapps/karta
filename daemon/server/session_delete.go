@@ -5,7 +5,7 @@ import (
 	"net/http"
 
 	apigen "zbot/daemon/server/apigen"
-	"zbot/shard/engine/store"
+	"zbot/engine/einohand/lib/store"
 )
 
 // DeleteWardSession deletes an idle ward research session, not its ward.

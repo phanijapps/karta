@@ -11,10 +11,10 @@ import (
 	"sync"
 	"testing"
 
-	"zbot/shard/engine/providers"
-	"zbot/shard/engine/registry"
-	"zbot/shard/engine/store"
-	"zbot/shard/engine/sysprompt"
+	"zbot/engine/einohand/lib/providers"
+	"zbot/engine/einohand/lib/registry"
+	"zbot/engine/einohand/lib/store"
+	"zbot/engine/einohand/lib/sysprompt"
 	tools "zbot/shard/tools/core"
 	"zbot/zh/domain" // the daemon is a composer: it may name a shard (rule 6.4)
 	"zbot/zh/eventbus"

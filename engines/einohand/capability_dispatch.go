@@ -10,8 +10,8 @@ import (
 	"time"
 
 	handdel "zbot/engine/einohand/delegation"
+	"zbot/engine/einohand/lib/modelrouting"
 	handmcp "zbot/engine/einohand/mcp"
-	"zbot/shard/engine/modelrouting"
 	"zbot/zh/domain"
 )
 
