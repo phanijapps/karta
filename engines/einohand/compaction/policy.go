@@ -16,28 +16,9 @@ import (
 // ClearedPrefix starts every cleared tool-result stub.
 const ClearedPrefix = shardcomp.ClearedPrefix
 
-// NoopPolicy disables both clearing and the input guard (agent `compaction: none`).
-type NoopPolicy struct{}
-
-// Check always allows.
-func (NoopPolicy) Check(shardcomp.Request) error { return nil }
-
-// ResolvePolicy resolves an agent's compaction mode override over the default
-// per-model policy resolver.
+// ResolvePolicy delegates compaction mode selection to shards/engine/compaction.
 func ResolvePolicy(mode string, fallback shardcomp.ContextPolicy) shardcomp.ContextPolicy {
-	switch mode {
-	case "none":
-		return NoopPolicy{}
-	case "input-guard":
-		return shardcomp.InputGuard{}
-	case "clear":
-		return shardcomp.One{}
-	default:
-		if fallback != nil {
-			return fallback
-		}
-		return shardcomp.One{}
-	}
+	return shardcomp.ResolveMode(mode, fallback)
 }
 
 // RequestBytes measures the serialized request + bound tool definitions.

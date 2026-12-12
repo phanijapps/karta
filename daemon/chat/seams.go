@@ -63,7 +63,7 @@ func (s *Service) SendIn(ctx context.Context, sessionID, text, providerName, mod
 		return SendOutcome{Err: err}
 	}
 	if s.isResearch(sess) || (s.researchPath != nil && registry.IsAgentCommand(text)) {
-		return s.researchLocked(ctx, sess.ID, text, providerName, model)
+		return s.researchLocked(ctx, sess.ID, text, providerName, model, epoch)
 	}
 	return s.runExchange(ctx, sess, text, providerName, model, epoch, nil, nil)
 }
@@ -84,7 +84,7 @@ func (s *Service) SendStreamIn(ctx context.Context, sessionID, text, providerNam
 	}
 	isAgentCmd := s.researchPath != nil && registry.IsAgentCommand(text)
 	if s.isResearch(sess) || isAgentCmd {
-		out := s.researchLocked(ctx, sess.ID, text, providerName, model)
+		out := s.researchLocked(ctx, sess.ID, text, providerName, model, epoch)
 		if isAgentCmd && onDelta != nil && out.Err == nil {
 			for i := len(out.Rows) - 1; i >= 0; i-- {
 				if out.Rows[i].Role == "assistant" && out.Rows[i].Content != "" {
@@ -138,20 +138,22 @@ type streamLease struct {
 	id      string
 }
 
-// AdmitStream leases and revalidates named sessions before SSE headers
-// open. The stream owns release until its single send has drained. Quick
-// Chat cannot be deleted and needs no lease.
+// AdmitStream leases and revalidates sessions before SSE headers open so
+// overlapping streams (including `$<agent>` runs on DefaultSessionID) fail
+// with HTTP 409 session_busy before 200 SSE headers are written.
 func (s *Service) AdmitStream(ctx context.Context, sessionID string) (context.Context, func(), error) {
-	if sessionID == "" || sessionID == DefaultSessionID {
-		return ctx, func() {}, nil
+	if sessionID == "" {
+		sessionID = DefaultSessionID
 	}
 	release, ok := s.TrySessionLease(sessionID)
 	if !ok {
 		return ctx, nil, fmt.Errorf("%w: %s", ErrSessionBusy, sessionID)
 	}
-	if _, err := s.resolveSession(sessionID); err != nil {
-		release()
-		return ctx, nil, err
+	if sessionID != DefaultSessionID {
+		if _, err := s.resolveSession(sessionID); err != nil {
+			release()
+			return ctx, nil, err
+		}
 	}
 	return context.WithValue(ctx, streamLeaseKey{}, streamLease{service: s, id: sessionID}), release, nil
 }
@@ -203,12 +205,18 @@ func (s *Service) TailIn(sessionID string, beforeSeq int64, limit int) ([]store.
 	return rows, lowest, more, nil
 }
 
-// researchLocked runs the research path under the session's busy
-// guard: ONE live engine run per research session (overlapping sends
-// would interleave transcripts and orphan cancellation ownership — the
-// engine's documented overlap behavior). Overlaps fail typed
-// ErrSessionBusy; the guard releases when the run drains.
-func (s *Service) researchLocked(ctx context.Context, sessionID, text, providerName, model string) SendOutcome {
+// researchLocked runs the research/agent path under the session's busy guard.
+// On DefaultSessionID it also serializes on sendMu and honors clearEpoch so
+// ordinary Quick Chat, `$<agent>` runs, ClearChat, and vault deletion can never
+// race over exec-root-default.
+func (s *Service) researchLocked(ctx context.Context, sessionID, text, providerName, model string, epoch uint64) SendOutcome {
+	if sessionID == DefaultSessionID {
+		s.sendMu.Lock()
+		defer s.sendMu.Unlock()
+		if s.clearEpoch.Load() != epoch {
+			return SendOutcome{Err: fmt.Errorf("chat: session was cleared before the exchange began")}
+		}
+	}
 	if lease, ok := ctx.Value(streamLeaseKey{}).(streamLease); ok && lease.service == s && lease.id == sessionID {
 		return s.researchPath(ctx, sessionID, text, providerName, model)
 	}

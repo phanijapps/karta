@@ -58,10 +58,14 @@ func (w *wardHosts) host(sessionID string) domain.WardHost {
 	return h
 }
 
-// transition binds the session and emits the ward event durable-first.
+// transition binds the session (except Quick Chat's eternal "default" session,
+// which stays unbound so one-shot `$<ward-agent>` runs do not permanently
+// rebind Quick Chat) and emits the ward event durable-first.
 func (w *wardHosts) transition(sessionID string, tr domain.WardTransition) {
-	if err := w.db.SetSessionWard(sessionID, tr.Ward); err != nil {
-		log.Printf("einohand: session %s ward binding %q failed: %v", sessionID, tr.Ward, err)
+	if sessionID != "default" {
+		if err := w.db.SetSessionWard(sessionID, tr.Ward); err != nil {
+			log.Printf("einohand: session %s ward binding %q failed: %v", sessionID, tr.Ward, err)
+		}
 	}
 	kind, text := domain.EventWardEntered, "entered ward "+tr.Ward
 	if tr.Previous != "" {

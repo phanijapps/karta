@@ -126,4 +126,23 @@ func TestAgentSpecWorkspaceAndWorkflowFields(t *testing.T) {
 	if res.Ward != "markets" || res.PromptKind != "research" || !res.WantMemoryRecall() || !res.WantSkills() || res.EffectiveMemoryRecallLimit() != 8 {
 		t.Fatalf("researcher spec mismatch: %+v", res)
 	}
+
+	// Symlink outside home pointing inside home must be rejected (Rule 1),
+	// and path-traversal prompt_kind must be rejected.
+	linkDir := filepath.Join(t.TempDir(), "escape-link")
+	if err := os.Symlink(filepath.Join(home, "data"), linkDir); err != nil {
+		t.Fatal(err)
+	}
+	write("symlink_escape.md", "---\nname: escape\nfolder: "+linkDir+"\n---\nBad.\n")
+	write("bad_kind.md", "---\nname: badkind\nprompt_kind: ../secrets\n---\nBad.\n")
+	snap2, errs2 := New().LoadAll(Dirs{Agents: ag})
+	if _, ok := snap2.Agents["escape"]; ok {
+		t.Fatal("symlink pointing into Karta home must be rejected")
+	}
+	if _, ok := snap2.Agents["badkind"]; ok {
+		t.Fatal("path-traversal prompt_kind must be rejected")
+	}
+	if len(errs2) != 5 {
+		t.Fatalf("want 5 load errors total, got %d: %+v", len(errs2), errs2)
+	}
 }

@@ -133,14 +133,18 @@ func (t ShellTool) Exec(ctx context.Context, args string) Result {
 	// Precedence: explicit agent folder override on ctx > active ward > session run directory.
 	var view *wardState
 	logRoot := ""
+	agentFolderActive := false
 	if folder, ok := domain.WorkDirFrom(ctx); ok {
 		if err := os.MkdirAll(folder, 0o755); err != nil {
 			return Result{Err: fmt.Errorf("shell: agent folder: %w", err)}
 		}
 		view = &wardState{Name: "agent folder", Dir: folder}
-		// Keep truncated output logs out of the user's project folder when a runDir exists.
+		agentFolderActive = true
+		// Keep truncated output logs strictly out of the user's project folder.
 		if scope, inRun := domain.RunScopeFrom(ctx); inRun && t.Host != nil && t.Host.runDir != nil {
 			logRoot = t.Host.runDir(scope.SessionID)
+		} else {
+			logRoot = filepath.Join(os.TempDir(), "karta-shell-logs")
 		}
 	}
 	if view == nil && t.Host != nil {
@@ -160,7 +164,7 @@ func (t ShellTool) Exec(ctx context.Context, args string) Result {
 		}
 		view = &wardState{Name: "run directory", Dir: dir}
 	}
-	if logRoot == "" {
+	if logRoot == "" && !agentFolderActive {
 		logRoot = view.Dir
 	}
 	timeout := shellDefaultTimeout
@@ -194,7 +198,7 @@ func (t ShellTool) Exec(ctx context.Context, args string) Result {
 	// through BASH_ENV as well.
 	if bridge, ok := domain.RunBridgeFrom(ctx); ok && bridge.Socket != "" {
 		scope, _ := domain.RunScopeFrom(ctx)
-		if t.Host.runDir == nil || scope.SessionID == "" {
+		if t.Host == nil || t.Host.runDir == nil || scope.SessionID == "" {
 			return Result{Err: fmt.Errorf("shell: karta shim: no run directory for the shim (never the ward)")}
 		}
 		shimDir := t.Host.runDir(scope.SessionID)
@@ -243,7 +247,11 @@ func (t ShellTool) Exec(ctx context.Context, args string) Result {
 		if path, perr := persistShellOutput(logRoot, full); perr != nil {
 			fmt.Fprintf(&b, "\n[%s; full output could not be saved: %v]", summary, perr)
 		} else {
-			fmt.Fprintf(&b, "\n[%s; full output saved to %s]", summary, path)
+			reported := path
+			if logRoot != view.Dir {
+				reported = filepath.Join(logRoot, filepath.FromSlash(path))
+			}
+			fmt.Fprintf(&b, "\n[%s; full output saved to %s]", summary, reported)
 		}
 	}
 	if runCtx.Err() == context.DeadlineExceeded {

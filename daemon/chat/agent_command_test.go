@@ -38,4 +38,14 @@ func TestDollarAgentCommandRoutesThroughEngineAndStreamsAnswer(t *testing.T) {
 	if streamed != "coded it cleanly" {
 		t.Fatalf("expected streamed final answer, got %q", streamed)
 	}
+
+	// Overlapping streams on DefaultSessionID must fail admission with ErrSessionBusy.
+	_, release, err := svc.AdmitStream(t.Context(), DefaultSessionID)
+	if err != nil {
+		t.Fatalf("first AdmitStream(default): %v", err)
+	}
+	if _, _, err := svc.AdmitStream(t.Context(), DefaultSessionID); err == nil {
+		t.Fatal("overlapping AdmitStream(default) must fail with ErrSessionBusy")
+	}
+	release()
 }

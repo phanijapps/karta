@@ -73,6 +73,10 @@ func (s *Server) CreateGoal(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "unknown_agent", err.Error())
 			return
 		}
+		if strings.Contains(err.Error(), "agent command requires a prompt") {
+			writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+			return
+		}
 		writeError(w, http.StatusBadGateway, "engine_failure", err.Error())
 		return
 	}

@@ -38,6 +38,8 @@ type sseEvent struct {
 	Hook *domain.HookDecision
 	// Compaction carries the compaction stats for compaction_triggered events.
 	Compaction *domain.CompactionStats
+	// AlayaToolInvoked carries observability metadata for alaya_tool_invoked events.
+	AlayaToolInvoked *domain.AlayaToolInvokedPayload
 	// Delegation carries the lifecycle payload for delegation_started /
 	// delegation_completed.
 	Delegation         *domain.DelegationPayload
@@ -99,6 +101,9 @@ func writeSSE(w http.ResponseWriter, e sseEvent) {
 	if e.Compaction != nil {
 		body["compaction"] = e.Compaction
 	}
+	if e.AlayaToolInvoked != nil {
+		body["alaya_tool_invoked"] = e.AlayaToolInvoked
+	}
 	if e.SessionState != nil {
 		body["session_state"] = e.SessionState
 	}
@@ -152,20 +157,23 @@ func (s *Server) dbSessionEventsPage(sessionID, afterID string, limit int) (out 
 	for _, e := range storeEvents {
 		cursor = e.ID // every row read advances the cursor, retired ones too
 		var payload struct {
-			Text               string                      `json:"text"`
-			Agent              string                      `json:"agent"`
-			Ward               *domain.WardEventPayload    `json:"ward"`
-			ToolCall           *domain.ToolCallPayload     `json:"tool_call"`
-			LegacyTool         json.RawMessage             `json:"tool"`
-			Hook               *domain.HookDecision        `json:"hook"`
-			Compaction         *domain.CompactionStats     `json:"compaction"`
-			Delegation         *domain.DelegationPayload   `json:"delegation"`
-			SessionState       *domain.SessionStatePayload `json:"session_state"`
-			ExecutionTelemetry *domain.ExecutionTelemetry  `json:"execution_telemetry"`
-			GoalPlan           *domain.GoalPlanEvent       `json:"goal_plan"`
-			GoalProgress       *domain.GoalProgress        `json:"goal_progress"`
-			EvidenceReview     *domain.EvidenceReview      `json:"evidence_review"`
-			Steering           *domain.SteeringEvent       `json:"steering"`
+			Text               string                          `json:"text"`
+			Agent              string                          `json:"agent"`
+			Ward               *domain.WardEventPayload        `json:"ward"`
+			ToolCall           *domain.ToolCallPayload         `json:"tool_call"`
+			LegacyTool         json.RawMessage                 `json:"tool"`
+			LegacyOutput       string                          `json:"output"`
+			LegacyError        string                          `json:"error"`
+			Hook               *domain.HookDecision            `json:"hook"`
+			Compaction         *domain.CompactionStats         `json:"compaction"`
+			AlayaToolInvoked   *domain.AlayaToolInvokedPayload `json:"alaya_tool_invoked"`
+			Delegation         *domain.DelegationPayload       `json:"delegation"`
+			SessionState       *domain.SessionStatePayload     `json:"session_state"`
+			ExecutionTelemetry *domain.ExecutionTelemetry      `json:"execution_telemetry"`
+			GoalPlan           *domain.GoalPlanEvent           `json:"goal_plan"`
+			GoalProgress       *domain.GoalProgress            `json:"goal_progress"`
+			EvidenceReview     *domain.EvidenceReview          `json:"evidence_review"`
+			Steering           *domain.SteeringEvent           `json:"steering"`
 		}
 		if isRetiredKind(e.Kind) {
 			continue
@@ -178,8 +186,11 @@ func (s *Server) dbSessionEventsPage(sessionID, afterID string, limit int) (out 
 			} else {
 				var name string
 				if json.Unmarshal(payload.LegacyTool, &name) == nil && name != "" {
-					payload.ToolCall = &domain.ToolCallPayload{Tool: name}
+					payload.ToolCall = &domain.ToolCallPayload{Tool: name, Output: payload.LegacyOutput, Error: payload.LegacyError}
 				}
+			}
+			if payload.Text == "" && payload.ToolCall != nil {
+				payload.Text = payload.ToolCall.Tool
 			}
 		}
 		kind := e.Kind
@@ -190,7 +201,7 @@ func (s *Server) dbSessionEventsPage(sessionID, afterID string, limit int) (out 
 			agent = e.Agent
 		}
 		ts, _ := time.Parse(time.RFC3339Nano, e.CreatedAt)
-		ev := sseEvent{ID: e.ID, SessionID: e.SessionID, Kind: kind, Text: payload.Text, Ward: payload.Ward, ToolCall: payload.ToolCall, Hook: payload.Hook, Compaction: payload.Compaction, Agent: agent, ExecutionID: e.ExecutionID, ParentID: e.ParentID, Delegation: payload.Delegation, SessionState: payload.SessionState, ExecutionTelemetry: payload.ExecutionTelemetry, GoalPlan: payload.GoalPlan, GoalProgress: payload.GoalProgress, EvidenceReview: payload.EvidenceReview, Steering: payload.Steering, Timestamp: ts}
+		ev := sseEvent{ID: e.ID, SessionID: e.SessionID, Kind: kind, Text: payload.Text, Ward: payload.Ward, ToolCall: payload.ToolCall, Hook: payload.Hook, Compaction: payload.Compaction, AlayaToolInvoked: payload.AlayaToolInvoked, Agent: agent, ExecutionID: e.ExecutionID, ParentID: e.ParentID, Delegation: payload.Delegation, SessionState: payload.SessionState, ExecutionTelemetry: payload.ExecutionTelemetry, GoalPlan: payload.GoalPlan, GoalProgress: payload.GoalProgress, EvidenceReview: payload.EvidenceReview, Steering: payload.Steering, Timestamp: ts}
 		out = append(out, ev)
 	}
 	return out, cursor, len(storeEvents) == limit, nil

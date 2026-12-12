@@ -37,11 +37,37 @@ func (InputGuard) Check(r Request) error { return CheckRequest(r.Model, r.Limit,
 // InputGuardName is the input guard's name in `KnownPolicies`.
 const InputGuardName = "input-guard"
 
+// NoopPolicy disables both clearing and the input guard (used when an agent
+// definition explicitly declares `compaction: none`).
+type NoopPolicy struct{}
+
+// Check always allows.
+func (NoopPolicy) Check(Request) error { return nil }
+
+// ResolveMode resolves a declarative compaction mode name ("none",
+// "input-guard", "clear", or "" / "default") over fallback.
+func ResolveMode(mode string, fallback ContextPolicy) ContextPolicy {
+	switch mode {
+	case "none":
+		return NoopPolicy{}
+	case InputGuardName:
+		return InputGuard{}
+	case "clear":
+		return One{}
+	default:
+		if fallback != nil {
+			return fallback
+		}
+		return One{}
+	}
+}
+
 // KnownPolicies are the policies `compaction.freehand_models` may name —
 // a fresh map each call, so a caller may add its own. `input-guard` is the
-// refusal alone; `clear` (the default, `One`) also clears the junk (39).
+// refusal alone; `clear` (the default, `One`) also clears the junk (39);
+// `none` disables clearing and guard checks.
 func KnownPolicies() map[string]ContextPolicy {
-	return map[string]ContextPolicy{InputGuardName: InputGuard{}, "clear": One{}}
+	return map[string]ContextPolicy{InputGuardName: InputGuard{}, "clear": One{}, "none": NoopPolicy{}}
 }
 
 // Policies maps a model ("provider/model-id") to its policy; a model with

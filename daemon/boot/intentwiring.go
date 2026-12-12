@@ -61,9 +61,12 @@ func intentRecipe(live intentpiece.Live, d intentDeps) (*intent.Wrapper, func(),
 		MCPServers: func() []sysprompt.MCPServer { // read per run: the roster and the manifests live
 			return mcpServerLines(reg.Snapshot(), d.caps)
 		},
-		RecallFn: func(ctx context.Context, goal string) ([]string, []string) {
+		RecallLimitFn: func(ctx context.Context, goal string, limit int) ([]string, []string) {
+			if limit <= 0 {
+				limit = 8
+			}
 			// Memory: fused recall minus resource-index records.
-			page, err := alayaSys.Recall(ctx, domain.RecallRequest{Query: goal, Limit: 8}, domain.AlayaHostContext{Source: domain.SourceAgent, AgentID: "root"})
+			page, err := alayaSys.Recall(ctx, domain.RecallRequest{Query: goal, Limit: limit}, domain.AlayaHostContext{Source: domain.SourceAgent, AgentID: "root"})
 			if err != nil {
 				return nil, nil
 			}
@@ -103,14 +106,16 @@ func intentRecipe(live intentpiece.Live, d intentDeps) (*intent.Wrapper, func(),
 			return memOnly, knowledge
 		},
 		Cfg: intent.Config{
-			RenderResearch:  d.renderResearch, // the research kind (27): a run's prompt
-			RenderKind:      d.renderKind,     // agent-declared prompt_kind
-			EnsureWard:      ensureWardFor(wardVault, d.kit.ensureWard),
-			DefaultSteps:    d.kit.defaultSteps, // the engine's default, told to the model (28)
-			LocalOnly:       modelrouting.WardLocalOnly(wardVault, db, d.kit.activeWardName),
-			ModelIsLocal:    modelrouting.ModelIsLocal(catalog, provStore),
-			BindModel:       modelrouting.BindRoutingModel(catalog, provStore),
-			ExecutionBudget: modelrouting.ExecutionDefaults(d.cfg.Execution),
+			RenderResearch:        d.renderResearch, // the research kind (27): a run's prompt
+			RenderKind:            d.renderKind,     // agent-declared prompt_kind
+			EnsureWard:            ensureWardFor(wardVault, d.kit.ensureWard),
+			WardLocalOnly:         wardLocalOnlyFor(wardVault),
+			WardOrchestratorModel: wardOrchestratorFor(wardVault),
+			DefaultSteps:          d.kit.defaultSteps, // the engine's default, told to the model (28)
+			LocalOnly:             modelrouting.WardLocalOnly(wardVault, db, d.kit.activeWardName),
+			ModelIsLocal:          modelrouting.ModelIsLocal(catalog, provStore),
+			BindModel:             modelrouting.BindRoutingModel(catalog, provStore),
+			ExecutionBudget:       modelrouting.ExecutionDefaults(d.cfg.Execution),
 			// Per-ward orchestrator: a bound ward's model override runs the
 			// hosted session.
 			OrchestratorModel: modelrouting.WardOrchestratorModel(wardVault, db),
@@ -144,4 +149,18 @@ func ensureWardFor(vault domain.WardVault, fn func(context.Context, string, stri
 		return nil
 	}
 	return fn
+}
+
+func wardLocalOnlyFor(vault domain.WardVault) func(string) (bool, error) {
+	if vault == nil {
+		return nil
+	}
+	return vault.LocalOnlyWard
+}
+
+func wardOrchestratorFor(vault domain.WardVault) func(string) string {
+	if vault == nil {
+		return nil
+	}
+	return vault.OrchestratorModel
 }

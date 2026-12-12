@@ -41,13 +41,6 @@ type Message struct {
 	PromptTokens     sql.NullInt64
 	CompletionTokens sql.NullInt64
 	CreatedAt        time.Time
-	// ProjectionObserved marks an authorized-history snapshot and its saved views.
-	ProjectionObserved  bool
-	ApprovedViewPresent bool
-	MCPHistoryPresent   bool
-	FeedHistoryRowID    int64
-	FeedHistoryBytes    int64
-	FeedHistoryDigest   string
 }
 
 // Session is a conversation row (the session model: type + ward

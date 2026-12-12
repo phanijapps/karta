@@ -41,7 +41,7 @@ func newAgentsCmd(api apiProvider) *cobra.Command {
 				if ag.MaxDepth != nil {
 					depth = *ag.MaxDepth
 				}
-				desc := strv(ag.Description)
+				desc := strings.Join(strings.Fields(strv(ag.Description)), " ")
 				if runes := []rune(desc); len(runes) > 72 {
 					desc = string(runes[:72]) + "…"
 				}
@@ -82,7 +82,7 @@ func newSendCmd(api apiProvider) *cobra.Command {
 			}
 			defer cancel()
 			wroteDelta := false
-			var exchangeErr string
+			var exchangeErrCode, exchangeErr string
 			var fallbackText string
 			for f := range frames {
 				switch f.Event {
@@ -99,6 +99,7 @@ func newSendCmd(api apiProvider) *cobra.Command {
 					if json.Unmarshal([]byte(f.Data), &ex) == nil {
 						if ex.Error != nil && ex.Error.Message != "" {
 							exchangeErr = ex.Error.Message
+							exchangeErrCode = string(ex.Error.Code)
 						}
 						for i := len(ex.Messages) - 1; i >= 0; i-- {
 							if string(ex.Messages[i].Role) == "assistant" && ex.Messages[i].Content != "" {
@@ -124,7 +125,11 @@ func newSendCmd(api apiProvider) *cobra.Command {
 				}
 			}
 			if exchangeErr != "" {
-				return &APIError{Code: "exchange_error", Message: exchangeErr}
+				code := exchangeErrCode
+				if code == "" {
+					code = "exchange_error"
+				}
+				return &APIError{Code: code, Message: exchangeErr}
 			}
 			return nil
 		}),

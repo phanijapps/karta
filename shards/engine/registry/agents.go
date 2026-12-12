@@ -4,10 +4,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"gopkg.in/yaml.v3"
 )
+
+var agentPromptKindRe = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
 // AgentSpec is a declarative sub-agent definition loaded from
 // ~/.zbot/agents. The system prompt is either literal (SystemPrompt) or a
@@ -101,7 +104,9 @@ func validAgentCompaction(v string) bool {
 }
 
 // resolveAgentFolder expands a leading ~/ and verifies the folder is an
-// absolute path strictly outside the daemon's home directory (Rule 1).
+// absolute path strictly outside the daemon's home directory (Rule 1),
+// resolving symlinks through existing ancestors so a symlink outside ~/.zbot
+// pointing into ~/.zbot cannot bypass containment.
 func resolveAgentFolder(raw, homeDir string) (string, error) {
 	p := strings.TrimSpace(raw)
 	if p == "" {
@@ -124,11 +129,49 @@ func resolveAgentFolder(raw, homeDir string) (string, error) {
 	clean := filepath.Clean(p)
 	if homeDir != "" {
 		cleanHome := filepath.Clean(homeDir)
-		if rel, err := filepath.Rel(cleanHome, clean); err == nil && (rel == "." || (!strings.HasPrefix(rel, ".."+string(filepath.Separator)) && rel != "..")) {
+		if insideDir(cleanHome, clean) {
 			return "", fmt.Errorf("folder %q must be outside Karta home %q", raw, cleanHome)
+		}
+		realHome, errH := resolveExistingAncestors(cleanHome)
+		realTarget, errT := resolveExistingAncestors(clean)
+		if errH == nil && errT == nil && insideDir(realHome, realTarget) {
+			return "", fmt.Errorf("folder %q resolves inside Karta home %q", raw, cleanHome)
 		}
 	}
 	return clean, nil
+}
+
+func insideDir(base, target string) bool {
+	rel, err := filepath.Rel(base, target)
+	if err != nil {
+		return false
+	}
+	return rel == "." || (!strings.HasPrefix(rel, ".."+string(filepath.Separator)) && rel != "..")
+}
+
+// resolveExistingAncestors resolves symlinks for the deepest existing ancestor
+// of path and reattaches any non-existent trailing segments.
+func resolveExistingAncestors(p string) (string, error) {
+	cur := filepath.Clean(p)
+	var tail []string
+	for {
+		realPath, err := filepath.EvalSymlinks(cur)
+		if err == nil {
+			for i := len(tail) - 1; i >= 0; i-- {
+				realPath = filepath.Join(realPath, tail[i])
+			}
+			return filepath.Clean(realPath), nil
+		}
+		if !os.IsNotExist(err) {
+			return "", err
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return filepath.Clean(p), nil
+		}
+		tail = append(tail, filepath.Base(cur))
+		cur = parent
+	}
 }
 
 // Reasoning effort levels an agent may declare.
@@ -246,6 +289,11 @@ func loadAgents(snap *Snapshot, dir string, errs *[]LoadError) {
 		}
 		if !validAgentCompaction(spec.Compaction) {
 			addErr(errs, path, KindAgent, fmt.Errorf("compaction must be one of default, none, clear, input-guard (got %q)", spec.Compaction))
+			continue
+		}
+		spec.PromptKind = strings.TrimSpace(spec.PromptKind)
+		if spec.PromptKind != "" && !agentPromptKindRe.MatchString(spec.PromptKind) {
+			addErr(errs, path, KindAgent, fmt.Errorf("prompt_kind must match [a-z][a-z0-9_]* (got %q)", spec.PromptKind))
 			continue
 		}
 		spec.Path = path

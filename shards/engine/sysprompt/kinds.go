@@ -104,6 +104,9 @@ func LoadKinds(dir string) (map[string]Kind, error) {
 
 // LoadKind reads and validates one kind file.
 func LoadKind(dir, name string) (Kind, error) {
+	if !kindNameRe.MatchString(name) {
+		return Kind{}, &KindError{Kind: name, Detail: "invalid kind name (want [a-z][a-z0-9_]*)"}
+	}
 	path := filepath.Join(dir, name+".yaml")
 	raw, err := os.ReadFile(path)
 	if err != nil {

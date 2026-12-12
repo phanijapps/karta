@@ -15,6 +15,10 @@ import (
 // (the daemon wires alaya; nil = no context section).
 type Recall func(ctx context.Context, goal string) (memory, knowledge []string)
 
+// RecallWithLimit is the optional limit-aware recall hook used when an agent
+// definition customizes memory_recall_limit.
+type RecallWithLimit func(ctx context.Context, goal string, limit int) (memory, knowledge []string)
+
 // Config is the wrapper's wiring: the prompt composer, the model
 // precedence inputs, the session-purpose seams.
 type Config struct {
@@ -44,6 +48,11 @@ type Config struct {
 	// EnsureWard optionally enters a ward declared on an agent definition
 	// (`ward: <name>`) before the run begins. Nil when no vault is bound.
 	EnsureWard func(ctx context.Context, sessionID, ward string) error
+	// WardLocalOnly reports whether a named ward is local-only (checked
+	// BEFORE entering the ward so a rejected model never mutates state).
+	WardLocalOnly func(ward string) (bool, error)
+	// WardOrchestratorModel returns the orchestrator model pinned on a named ward.
+	WardOrchestratorModel func(ward string) string
 	// PrepareResearchIntent binds a root research send to its durable session purpose.
 	PrepareResearchIntent func(string, string) (bool, bool, string, *domain.IntentAnalysisPayload, error)
 	// AbortResearchStart releases only a newly claimed goal when startup fails.
@@ -62,10 +71,11 @@ type Config struct {
 // ward, plan and tools, and no analysis event is emitted. Children (the
 // engine's own delegation), Resume, and chat never came through here.
 type Wrapper struct {
-	Engine   domain.AgentEngine
-	Snapshot func() registry.Snapshot
-	RecallFn Recall
-	Cfg      Config
+	Engine        domain.AgentEngine
+	Snapshot      func() registry.Snapshot
+	RecallFn      Recall
+	RecallLimitFn RecallWithLimit
+	Cfg           Config
 	// MCPServers names the configured MCP servers for the research kind's
 	// <mcp> section (36), read per run; nil = no section.
 	MCPServers func() []sysprompt.MCPServer
@@ -105,12 +115,9 @@ func (w *Wrapper) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan d
 		agentSpec = spec
 		hasAgent = true
 	}
-	// If the agent owns a dedicated ward, enter it before model binding so
-	// ward orchestrator & local-only rules apply cleanly.
-	if hasAgent && agentSpec.Ward != "" && req.SessionID != "" && w.Cfg.EnsureWard != nil {
-		if werr := w.Cfg.EnsureWard(ctx, req.SessionID, agentSpec.Ward); werr != nil {
-			return nil, fmt.Errorf("intent: agent %q ward %q: %w", agentSpec.Name, agentSpec.Ward, werr)
-		}
+	// Fail closed on a wards-less daemon if an agent explicitly requires a ward.
+	if hasAgent && agentSpec.Ward != "" && w.Cfg.EnsureWard == nil {
+		return nil, fmt.Errorf("intent: agent %q requires ward %q, but no ward vault is mounted", agentSpec.Name, agentSpec.Ward)
 	}
 	req.Budget = w.Cfg.ExecutionBudget.Override(req.Budget)
 	var cancelDeadline context.CancelFunc
@@ -124,7 +131,14 @@ func (w *Wrapper) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan d
 		req.Deadline = time.Now().Add(time.Duration(req.Budget.GoalTimeoutMS) * time.Millisecond)
 		ctx, cancelDeadline = deadlineContext(ctx, req.Deadline)
 	}
-	if err := w.bindRootSelection(ctx, &req); err != nil {
+	// Validate model binding and local-only policy BEFORE mutating any ward
+	// state (so a rejected cloud model or invalid model never writes a
+	// ward_entered event or rebinds the session).
+	targetWard := ""
+	if hasAgent {
+		targetWard = agentSpec.Ward
+	}
+	if err := w.bindRootSelectionForWard(ctx, &req, targetWard); err != nil {
 		return nil, err
 	}
 	// 1) The prompt kind (load-critical: a broken kind fails the run
@@ -133,11 +147,24 @@ func (w *Wrapper) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan d
 	if w.Cfg.RenderResearch == nil {
 		return nil, fmt.Errorf("intent: no prompt renderer wired")
 	}
-	if _, err := w.Cfg.RenderResearch(w.emptyInputs(), req.Agent != ""); err != nil {
-		return nil, fmt.Errorf("intent: %w", err)
+	if hasAgent && agentSpec.PromptKind != "" && w.Cfg.RenderKind != nil {
+		if _, err := w.Cfg.RenderKind(agentSpec.PromptKind, w.emptyInputs(), false); err != nil {
+			return nil, fmt.Errorf("intent: %w", err)
+		}
+	} else {
+		if _, err := w.Cfg.RenderResearch(w.emptyInputs(), req.Agent != ""); err != nil {
+			return nil, fmt.Errorf("intent: %w", err)
+		}
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	// Now that model, local-only policy, and prompt kind are all validated,
+	// enter the agent's dedicated ward if declared.
+	if hasAgent && agentSpec.Ward != "" && req.SessionID != "" && w.Cfg.EnsureWard != nil {
+		if werr := w.Cfg.EnsureWard(ctx, req.SessionID, agentSpec.Ward); werr != nil {
+			return nil, fmt.Errorf("intent: agent %q ward %q: %w", agentSpec.Name, agentSpec.Ward, werr)
+		}
 	}
 	researchPrepared, runStarted := false, false
 	defer func() {

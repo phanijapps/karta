@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // Sentinel errors for `$<agent> <prompt>` command parsing and lookup.
@@ -32,8 +33,11 @@ func ParseAgentCommand(text string) (agentName, prompt string, ok bool, err erro
 	}
 	// If non-whitespace punctuation immediately follows (e.g. `$USD/EUR`),
 	// treat it as plain text rather than an agent command.
-	if end < len(rest) && !unicode.IsSpace(rune(rest[end])) {
-		return "", text, false, nil
+	if end < len(rest) {
+		nextRune, _ := utf8.DecodeRuneInString(rest[end:])
+		if !unicode.IsSpace(nextRune) {
+			return "", text, false, nil
+		}
 	}
 	name := rest[:end]
 	body := strings.TrimSpace(rest[end:])

@@ -63,6 +63,7 @@ type childRun struct {
 	e                       *Engine
 	id, agent, task, callID string
 	run                     *liveRun
+	steps                   int
 	settled                 chan struct{} // closed once its completion is recorded
 	startedAt               time.Time
 	mu                      sync.Mutex
@@ -155,6 +156,8 @@ func (d *delegator) eligible(name string) (registry.AgentSpec, string) {
 		return spec, fmt.Sprintf("agent %q is not offered for delegation (no description, or a system agent) — the agents this run may delegate to: %s", name, d.agentList())
 	case len(d.in.req.allowedSubagents) > 0 && !slices.Contains(d.in.req.allowedSubagents, name):
 		return spec, fmt.Sprintf("agent %q is not in this agent's allowed_subagents — allowed: %s", name, d.agentList())
+	case spec.Ward != "":
+		return spec, fmt.Sprintf("agent %q owns ward %q and must be run directly (`$%s ...`), not as a delegated child", name, spec.Ward, name)
 	}
 	return spec, ""
 }
@@ -231,9 +234,10 @@ func (d *delegator) start(ctx context.Context, agentName, task, callID string) d
 	childCtx, cancel := context.WithCancel(context.WithoutCancel(d.parent.ctx)) // ctx-ok: einohand-child — a child's life is its parent run's, never the bash call's
 	stopWatch := context.AfterFunc(d.parent.ctx, cancel)                        // the parent's cancel or deadline reaches the child
 	events := make(chan domain.TimelineEvent, 64)
-	run := &liveRun{cancel: cancel, steers: newSteerQueue(), grants: newGrantQueue(childSteps), agent: spec.Name, execID: id,
+	steps := effectiveChildSteps(spec)
+	run := &liveRun{cancel: cancel, steers: newSteerQueue(), grants: newGrantQueue(steps), agent: spec.Name, execID: id,
 		sessionID: d.parent.sessionID, losses: &lossLog{}, ctx: childCtx, done: make(chan struct{})}
-	c := &childRun{e: d.e, id: id, agent: spec.Name, task: task, callID: callID, run: run, settled: make(chan struct{}), startedAt: time.Now(), state: "running"}
+	c := &childRun{e: d.e, id: id, agent: spec.Name, task: task, callID: callID, run: run, steps: steps, settled: make(chan struct{}), startedAt: time.Now(), state: "running"}
 	d.mu.Lock()
 	d.pending--        // the slot is held until the child is counted: no window in which it is neither
 	ending := d.ending // the run's end overtook the launch: the row closes at once, nothing runs
@@ -398,7 +402,7 @@ func (d *delegator) status(id string) domain.Result {
 	case <-c.settled:
 		return c.result()
 	default:
-		return domain.Result{Output: c.id + " " + c.agent + ": running · " + c.run.progress(childSteps, c.startedAt)}
+		return domain.Result{Output: c.id + " " + c.agent + ": running · " + c.run.progress(c.steps, c.startedAt)}
 	}
 }
 
@@ -424,7 +428,7 @@ func (d *delegator) cancel(ctx context.Context, id string) domain.Result {
 }
 
 func (c *childRun) progress(head string) domain.Result {
-	return domain.Result{Output: fmt.Sprintf("%s %s: %s (%s) — `karta delegate wait %s` again", c.id, c.agent, head, c.run.progress(childSteps, c.startedAt), c.id)}
+	return domain.Result{Output: fmt.Sprintf("%s %s: %s (%s) — `karta delegate wait %s` again", c.id, c.agent, head, c.run.progress(c.steps, c.startedAt), c.id)}
 }
 
 // result is a settled child's answer (or why there is none).

@@ -3,6 +3,7 @@ package intent
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"zbot/shard/engine/registry"
 	"zbot/shard/engine/sysprompt"
@@ -14,19 +15,39 @@ func (w *Wrapper) promptInputs(ctx context.Context, sessionID, goal string) sysp
 }
 
 // promptInputsFor supplies the prompt kind's dynamic inputs for one run,
-// respecting an agent definition's shared-memory recall, skills, and step budget.
+// respecting an agent definition's shared-memory recall limit, skills, MCP
+// allowlist, and step budget.
 func (w *Wrapper) promptInputsFor(ctx context.Context, sessionID, goal string, steps int, hasAgent bool, spec registry.AgentSpec) sysprompt.Inputs {
 	inputs := w.emptyInputs()
-	if w.RecallFn != nil && (!hasAgent || spec.WantMemoryRecall()) {
-		mem, kg := w.RecallFn(ctx, goal)
-		inputs["recall"] = func() (string, error) { return sysprompt.Context(mem, kg), nil }
+	if !hasAgent || spec.WantMemoryRecall() {
+		if w.RecallLimitFn != nil {
+			limit := 8
+			if hasAgent {
+				limit = spec.EffectiveMemoryRecallLimit()
+			}
+			mem, kg := w.RecallLimitFn(ctx, goal, limit)
+			inputs["recall"] = func() (string, error) { return sysprompt.Context(mem, kg), nil }
+		} else if w.RecallFn != nil {
+			mem, kg := w.RecallFn(ctx, goal)
+			inputs["recall"] = func() (string, error) { return sysprompt.Context(mem, kg), nil }
+		}
 	}
 	if w.SkillRows != nil && (!hasAgent || spec.WantSkills()) {
 		entries := w.SkillRows(sessionID)
 		inputs["skills"] = func() (string, error) { return registry.Rows(entries), nil }
 	}
 	if w.MCPServers != nil {
-		inputs["mcp"] = func() (string, error) { return sysprompt.MCPBody(w.MCPServers()), nil }
+		servers := w.MCPServers()
+		if hasAgent && len(spec.MCPs) > 0 {
+			filtered := make([]sysprompt.MCPServer, 0, len(servers))
+			for _, s := range servers {
+				if slices.Contains(spec.MCPs, s.Name) {
+					filtered = append(filtered, s)
+				}
+			}
+			servers = filtered
+		}
+		inputs["mcp"] = func() (string, error) { return sysprompt.MCPBody(servers), nil }
 	}
 	if steps > 0 {
 		inputs["budget"] = func() (string, error) { return fmt.Sprintf("Step budget: %d steps.", steps), nil }

@@ -159,8 +159,8 @@ func summary(desc string) string {
 	if i := strings.Index(s, ". "); i >= 0 {
 		s = s[:i+1]
 	}
-	if len(s) > 160 {
-		return s[:160] + "…"
+	if runes := []rune(s); len(runes) > 160 {
+		return string(runes[:160]) + "…"
 	}
 	return s
 }

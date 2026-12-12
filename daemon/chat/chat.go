@@ -429,10 +429,13 @@ func (s *Service) emitEvent(m store.Message, execID, toolName string) {
 
 // emitToolEvent is emitEvent for tool-call events (same F-15 semantics).
 func (s *Service) emitToolEvent(sessionID, execID, name string, result domain.Result) {
-	payload, _ := json.Marshal(map[string]any{"tool": name, "output": result.Output, "error": errString(result.Err)})
+	// emitToolEvent persists and publishes canonical `tool_call` frames
+	// (live + replay parity with contracts/openapi.yaml).
+	tc := &domain.ToolCallPayload{Tool: name, Output: result.Output, Error: errString(result.Err)}
+	payload, _ := json.Marshal(map[string]any{"text": name, "agent": "root", "tool_call": tc})
 	evt := store.Event{ID: s.idGen(), SessionID: sessionID, ExecutionID: execID, Kind: "tool_call", Payload: string(payload)}
 	if err := s.store.AppendEvent(evt); err == nil && s.bus != nil {
-		_ = s.bus.Publish(context.Background(), domain.TimelineEvent{ID: evt.ID, SessionID: sessionID, ExecutionID: execID, Agent: "root", Timestamp: time.Now().UTC(), Kind: domain.EventToolCall, Text: name}) // ctx-ok: F-15 fire-and-forget emit
+		_ = s.bus.Publish(context.Background(), domain.TimelineEvent{ID: evt.ID, SessionID: sessionID, ExecutionID: execID, Agent: "root", Timestamp: time.Now().UTC(), Kind: domain.EventToolCall, Text: name, ToolCall: tc}) // ctx-ok: F-15 fire-and-forget emit
 	}
 }
 

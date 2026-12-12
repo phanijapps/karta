@@ -18,10 +18,15 @@ func (w *Wrapper) applyOrchestrator(req *domain.GoalRequest) {
 	}
 }
 
-// bindRootSelection settles the run's model: the ward's orchestrator pin,
-// an agent-named run's pinned model (frozen), the session's local-only
-// policy, then the routing fingerprint and tier of the model chosen.
-func (w *Wrapper) bindRootSelection(ctx context.Context, req *domain.GoalRequest) error {
+// bindRootSelectionForWard settles the run's model taking into account an
+// agent's target ward (if any) BEFORE that ward is entered on the host.
+func (w *Wrapper) bindRootSelectionForWard(ctx context.Context, req *domain.GoalRequest, targetWard string) error {
+	if targetWard != "" && req.Model == "" && w.Cfg.WardOrchestratorModel != nil {
+		if m := w.Cfg.WardOrchestratorModel(targetWard); m != "" {
+			req.Model = m
+			req.ModelSource = "ward"
+		}
+	}
 	w.applyOrchestrator(req)
 	if req.Agent != "" {
 		spec, ok := w.snapshot().Agents[req.Agent]
@@ -33,7 +38,7 @@ func (w *Wrapper) bindRootSelection(ctx context.Context, req *domain.GoalRequest
 			req.Model, req.ModelSource = spec.Model, "agent_pin"
 		}
 	}
-	if err := w.applyLocalPolicy(req); err != nil {
+	if err := w.applyLocalPolicyForWard(req, targetWard); err != nil {
 		return err
 	}
 	if req.Model != "" && w.Cfg.BindModel != nil {
@@ -47,15 +52,23 @@ func (w *Wrapper) bindRootSelection(ctx context.Context, req *domain.GoalRequest
 	return nil
 }
 
-// applyLocalPolicy applies the session's local-only rule: a local-only
-// history requires a known local model.
-func (w *Wrapper) applyLocalPolicy(req *domain.GoalRequest) error {
-	if w.Cfg.LocalOnly == nil {
-		return nil
+// applyLocalPolicyForWard enforces local-only policy for both the session's
+// history and an agent's target ward before any ward mutation occurs.
+func (w *Wrapper) applyLocalPolicyForWard(req *domain.GoalRequest, targetWard string) error {
+	local := false
+	if w.Cfg.LocalOnly != nil {
+		v, err := w.Cfg.LocalOnly(req.SessionID)
+		if err != nil {
+			return err
+		}
+		local = v
 	}
-	local, err := w.Cfg.LocalOnly(req.SessionID)
-	if err != nil {
-		return err
+	if !local && targetWard != "" && w.Cfg.WardLocalOnly != nil {
+		v, err := w.Cfg.WardLocalOnly(targetWard)
+		if err != nil {
+			return err
+		}
+		local = v
 	}
 	req.LocalOnly = local
 	selected := req.Model

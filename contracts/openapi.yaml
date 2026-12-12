@@ -5307,7 +5307,7 @@ components:
       properties:
         skills:
           type: array
-          maxItems: 256
+          maxItems: 2048
           items:
             $ref: '#/components/schemas/Skill'
         load_errors:

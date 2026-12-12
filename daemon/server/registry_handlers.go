@@ -160,9 +160,8 @@ func (s *Server) TestMcp(w http.ResponseWriter, r *http.Request, name apigen.Mcp
 // --- Skill handlers ----------------------------------------------------------
 
 // maxSkillListItems matches contracts/openapi.yaml SkillList.skills.maxItems
-// so raising internal registry capacity (2,048 for `karta skill search`) never
-// violates the wire schema.
-const maxSkillListItems = 256
+// and registry's skillCapacity (2,048).
+const maxSkillListItems = 2048
 
 // ListSkills returns registered skills (bounded to the contract ceiling) plus
 // per-file load errors.

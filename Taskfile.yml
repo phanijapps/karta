@@ -347,6 +347,7 @@ tasks:
   verify:backend:
     desc: Pure backend verification — gates, codegen (+ drift), gofmt + backend lint, every backend Go module's -race tests (incl. real LadybugDB), CLI + CLI conformance, backend binaries, hygiene, and both daemon & product conformance suites (UI/desktop excluded while UI is deferred)
     cmds:
+      - test -z "$(gofmt -l zh shards engines daemon agent-jk)" || { gofmt -l zh shards engines daemon agent-jk; echo 'gofmt needed - run task fmt'; exit 1; }
       - task: gates
       - task: codegen
       - task: lint:zh
