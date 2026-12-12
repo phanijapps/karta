@@ -1,0 +1,61 @@
+# 40b — acceptance
+
+Backend only (the owner's call): no UI work, no UI tests.
+
+```bash
+pass() (
+  dir=$1; pkg=$2; shift 2
+  cd "$dir" || exit 1
+  output=$(GOWORK=off CGO_ENABLED=1 go test -race -count=1 -v -run "^($(printf '%s|' "$@" | sed 's/|$//'))$" "$pkg" 2>&1 || :)
+  if printf '%s\n' "$output" | grep -Eq '^--- FAIL:|^panic:|^FAIL([[:space:]]|$)'; then printf '%s\n' "$output"; exit 1; fi
+  for name in "$@"; do printf '%s\n' "$output" | grep -Eq "^--- PASS: ${name} \(" || exit 1; done
+)
+```
+
+## AC1 — read in pages
+
+```bash
+pass engines/einohand . TestDelegateReadPagesTheAnswer TestEachDelegateVerbHasItsHelp && echo "AC1 MET"
+```
+
+## AC2 — the list of records to close
+
+```bash
+pass shards/engine ./store TestInterruptedDelegationsListTheOnesWithoutARecord && echo "AC2 MET"
+```
+
+## AC3 — the record closes at boot
+
+```bash
+pass daemon ./boot TestARestartClosesDelegationRecords && echo "AC3 MET"
+```
+
+## AC4 — the oracle
+
+```bash
+grep -q 'VERIFY_EXIT=0' /tmp/ac40b-verify.log && echo "AC4 MET"
+```
+
+## Each one FAILED on `alpha-hand` first (`d47337a`, a clean detached worktree with the tests copied in)
+
+| AC | Before | Exit |
+|---|---|---|
+| AC1 | `wait = "… reviewer completed — its answer:\nxéééé…"` (the old truncation, no page, no pointer) | 1 |
+| AC2 | `s.InterruptedDelegations undefined (type *Store has no field or method InterruptedDelegations)` | 1 |
+| AC3 | `closeDelegationRecords` does not exist on the base (the detached worktree's daemon module could not resolve its `third_party` replacement, so the test was not run there) | — |
+| AC4 | (the oracle — measured after) | — |
+
+## Plants
+
+| Guard | Plant | What failed |
+|---|---|---|
+| 40b.2 a page starts on a character | the offset not backed up to a rune start | `c4 = "[delegate read … bytes 4096–8191 of 18001] …\n\xa9ééé…"` (a page beginning mid-rune) |
+| 40b.2 a page ends on a character | the end cut raw | `c3 = "[delegate read … bytes 0–4096 of 18001] …xééé…` (a page ending mid-rune) |
+| 40b.2 wait says where to read on | the head cut with no pointer | `wait = "… its answer:\nxéééé…"` with no `the first N of M bytes` |
+| 40b.3 a completion takes the child off the list | the `NOT EXISTS` made always true | `after the completion: [{… ChildID:exec-child-reviewer-…-1 …}]` |
+| 40b.3 the completion nests under the start | `ParentID` empty | `parent "" execution "exec-root-s1"` |
+| 40b.3 the completion is durable first | the append skipped | `completion frames: 0` |
+
+Not planted, recorded: *read is scoped to the session* (`store.ChildExecution`'s `session_id = ?`) — the test covers an id that is no child anywhere; a second session's child in one harness is not set up, and the scope is the one `WHERE` clause.
+
+Each restored byte-identical; every package green after.

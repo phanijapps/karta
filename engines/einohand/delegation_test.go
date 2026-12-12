@@ -2,12 +2,14 @@ package einohand
 
 import (
 	"context"
+	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
@@ -685,5 +687,84 @@ func TestAChildFiresNoSessionHookAndCancelWaitsItsTime(t *testing.T) {
 	}
 	if starts != 1 || ends != 1 { // the root's own, once each: the child, though it ran its whole exit, fired none
 		t.Fatalf("session hooks: %d starts, %d ends — the child fired the session's", starts, ends)
+	}
+}
+
+// TestDelegateReadPagesTheAnswer (40b): a long answer comes back in
+// pages — `wait` returns its head and says where to read on, `read`
+// pages it without splitting a character — and a later run of the same
+// session reads it again, while `wait` stays bound to the run that
+// started the child.
+func TestDelegateReadPagesTheAnswer(t *testing.T) {
+	const page = 4096
+	answer := "x" + strings.Repeat("é", 9000) // 18,001 bytes: every page edge falls inside a two-byte rune
+	child := []scriptStep{scriptStep{text: answer}}
+	read := func(id, call string, offset int) scriptStep {
+		cmd := "karta delegate read " + id
+		if offset > 0 {
+			cmd += " --offset " + strconv.Itoa(offset)
+		}
+		return react(func(msgs []*schema.Message) *schema.Message {
+			return bashCall(call, strings.ReplaceAll(cmd, "CHILD", childID(msgs)))
+		})
+	}
+	parent := []scriptStep{
+		toolStep("c1", "karta delegate run --agent reviewer -- a long review"),
+		waitStep("c2", 10),
+		read("CHILD", "c3", 0), read("CHILD", "c4", page), read("CHILD", "c5", 999999), read("exec-child-nope", "c6", 0),
+		scriptStep{text: "first answer"},
+		// the next goal in the same session: the child is history now
+		react(func(msgs []*schema.Message) *schema.Message {
+			id := childIDPattern.FindString(requestText(msgs))
+			return bashCall("c7", "karta delegate wait "+id)
+		}),
+		react(func(msgs []*schema.Message) *schema.Message {
+			id := childIDPattern.FindString(requestText(msgs))
+			return bashCall("c8", "karta delegate read "+id+" --offset "+strconv.Itoa(3*page))
+		}),
+		scriptStep{text: "second answer"},
+	}
+	h := delegationHarness(t, 10, Delegation{MaxDepth: 1, MaxChildren: 3}, parent, child, reviewerAgent())
+	drain(t, mustRun(t, h, "the root goal"))
+	drain(t, mustRun(t, h, "and again"))
+	sid := "s-" + t.Name()
+	rows, _ := h.st.Replay(sid, 0, 300)
+	outs := map[string]string{}
+	for _, r := range rows {
+		if r.Role == "tool" {
+			outs[r.ToolCallID] = r.Content
+		}
+	}
+	id := childIDPattern.FindString(outs["c1"])
+	// wait: the head of the answer and where to read on (a page edge never splits a character)
+	head := runeStart(answer, maxChildAnswer)
+	if !strings.Contains(outs["c2"], fmt.Sprintf("the first %d of %d bytes", head, len(answer))) || !strings.Contains(outs["c2"], "karta delegate read "+id+" --offset "+strconv.Itoa(head)) {
+		t.Fatalf("wait = %.300q", outs["c2"])
+	}
+	p1 := runeStart(answer, page)    // the first page backs up off the rune it would split
+	p2 := runeStart(answer, p1+page) // so does the second, from where the first ended
+	p4 := runeStart(answer, 3*page)  // an offset the model picks lands inside a rune too
+	p4e := runeStart(answer, p4+page)
+	for call, want := range map[string]string{
+		"c3": fmt.Sprintf("bytes 0–%d of %d", p1, len(answer)),
+		"c4": fmt.Sprintf("bytes %d–%d of %d", p1, p2, len(answer)),
+		"c5": "the end",
+		"c8": fmt.Sprintf("bytes %d–%d of %d", p4, p4e, len(answer)),
+	} {
+		if !strings.Contains(outs[call], want) {
+			t.Fatalf("%s = %.300q (want %q)", call, outs[call], want)
+		}
+	}
+	for call, size := range map[string]int{"c3": p1, "c4": p2 - p1, "c8": p4e - p4} { // a page is whole runes of the answer, under its one header line
+		body := outs[call][strings.Index(outs[call], "\n")+1:]
+		if !utf8.ValidString(body) || strings.Trim(body, "xé") != "" || len(body) != size {
+			t.Fatalf("%s: %d bytes (want %d) that are not the answer's runes", call, len(body), size)
+		}
+	}
+	if !strings.Contains(outs["c6"], "[invalid_input]") || !strings.Contains(outs["c6"], "no child") {
+		t.Fatalf("an unknown child: %q", outs["c6"])
+	}
+	if !strings.Contains(outs["c7"], "[invalid_input]") || !strings.Contains(outs["c7"], "no child") {
+		t.Fatalf("a later run waited on another run's child: %q", outs["c7"])
 	}
 }

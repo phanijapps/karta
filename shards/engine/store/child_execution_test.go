@@ -96,3 +96,53 @@ func TestChildExecutionIsTiedToItsParent(t *testing.T) {
 		t.Fatalf("the previous lifetime's child: %q, %v", status, err)
 	}
 }
+
+// InterruptedDelegations (40b) lists the children a restart closed whose
+// record has no completion — once: a completion naming the child takes it
+// off the list; a running child and a root are never on it.
+func TestInterruptedDelegationsListTheOnesWithoutARecord(t *testing.T) {
+	s, err := Open(t.TempDir() + "/db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	SetDaemonID(DaemonID("life-1"))
+	root, err := s.EnsureSession("s1", "research")
+	if err != nil {
+		t.Fatal(err)
+	}
+	orphan, err := s.StartChildExecution("s1", root, "reviewer", "left mid-flight")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AppendEvent(Event{ID: "evt-started", SessionID: "s1", ExecutionID: root, Kind: "delegation_started", Payload: `{"delegation":{"execution_id":"` + orphan + `"}}`}); err != nil {
+		t.Fatal(err)
+	}
+	SetDaemonID(DaemonID("life-2"))
+	if n, err := s.SweepOrphans("daemon restarted"); err != nil || n != 2 { // the root and the child it left
+		t.Fatalf("swept %d, %v", n, err)
+	}
+	if _, err := s.EnsureSession("s1", "research"); err != nil { // the root reopens under this lifetime (a continuation)
+		t.Fatal(err)
+	}
+	running, err := s.StartChildExecution("s1", root, "reviewer", "still going") // this lifetime's: never on the list
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.InterruptedDelegations()
+	if err != nil || len(got) != 1 {
+		t.Fatalf("interrupted delegations: %+v %v", got, err)
+	}
+	if got[0].ChildID != orphan || got[0].ParentID != root || got[0].Agent != "reviewer" || got[0].Task != "left mid-flight" || got[0].StartedEventID != "evt-started" || got[0].SessionID != "s1" {
+		t.Fatalf("the record: %+v", got[0])
+	}
+	if err := s.AppendEvent(Event{ID: "evt-done", SessionID: "s1", ExecutionID: root, Kind: "delegation_completed", Payload: `{"delegation":{"execution_id":"` + orphan + `","status":"interrupted"}}`}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err = s.InterruptedDelegations(); err != nil || len(got) != 0 {
+		t.Fatalf("after the completion: %+v %v", got, err)
+	}
+	if c, ok, _ := s.ChildExecution("s1", running); !ok || c.Status != "running" {
+		t.Fatalf("this lifetime's child: %+v %v", c, ok)
+	}
+}

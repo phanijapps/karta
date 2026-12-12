@@ -187,6 +187,10 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	}
 
 	bus := eventbus.New()
+	// the children the sweep just closed get their completion on the record, once (40b)
+	if err := closeDelegationRecords(ctx, db, bus); err != nil {
+		return fmt.Errorf("delegation records: %w", err)
+	}
 
 	// Memory is a compose piece; the process-level facts it needs (the
 	// LadybugDB extension directory, the one-time data-directory rename,

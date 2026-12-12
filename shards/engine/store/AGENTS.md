@@ -86,8 +86,11 @@ observability, persisted before volatile notification).
   child as an execution of the parent's session — `parent_id`, the agent,
   the task, this daemon's lifetime stamp (the orphan sweep closes it as
   `interrupted` after a restart) — in one statement that holds only for a
-  parent of that session; `ChildAnswer` is the child's last tool-free row,
-  `ChildExecutions` a parent's children.
+  running parent of that session; `ChildAnswer` is the child's last
+  tool-free row, `ChildExecutions` a parent's children, `ChildExecution`
+  one child of a session by id, and `InterruptedDelegations` (40b) the
+  children the sweep closed whose record holds no completion — what boot
+  closes at startup.
   Approved structured handoffs commit that projection and their completion
   event in one transaction before the receipt can reach the model or stream.
   Ranged reads require the owning execution and session plus the readable

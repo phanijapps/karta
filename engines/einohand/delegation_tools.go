@@ -7,6 +7,7 @@ package einohand
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"time"
 
@@ -111,3 +112,85 @@ func callIDFrom(ctx context.Context) string {
 }
 
 type delegationCallKey struct{}
+
+// readPageSize is one page of a child's answer (`karta delegate read`).
+var readPageSize = 4 << 10
+
+// read pages a child's answer: this run's child, or a child of this
+// session an earlier run started — never one of another session. A page
+// ends on a character boundary and says where the next begins.
+func (d *delegator) read(id string, offset int) domain.Result {
+	sessionID := d.parent.sessionID
+	if c, ok := d.own(id); ok && c.getState() == "running" {
+		return c.progress("still running — its answer lands when it completes")
+	}
+	child, ok, err := d.e.deps.Store.ChildExecution(sessionID, id)
+	if err != nil {
+		return refusalText(CodeToolFailed, "the child could not be read: "+boundTo(err.Error(), 512))
+	}
+	if !ok {
+		return refusalText(CodeInvalidInput, fmt.Sprintf("no child %q in this session — `karta delegate run --agent NAME -- TASK` starts one", id))
+	}
+	if child.Status == "running" {
+		return domain.Result{Output: fmt.Sprintf("%s %s: running (another run of this session started it) — its answer lands when it completes", id, child.Agent)}
+	}
+	answer, err := d.e.deps.Store.ChildAnswer(sessionID, id)
+	if err != nil {
+		return refusalText(CodeToolFailed, "the child's answer could not be read: "+boundTo(err.Error(), 512))
+	}
+	return pagedAnswer(id, answer, offset)
+}
+
+// pagedAnswer is one page of an answer under a header that names the
+// bytes and the next page.
+func pagedAnswer(id, answer string, offset int) domain.Result {
+	if offset < 0 {
+		offset = 0
+	}
+	offset = runeStart(answer, offset) // an offset the model picks may land inside a character: back up to its start
+	total := len(answer)
+	if total == 0 {
+		return domain.Result{Output: fmt.Sprintf("[delegate read %s bytes 0–0 of 0] (the agent wrote no final answer)", id)}
+	}
+	if offset >= total {
+		return domain.Result{Output: fmt.Sprintf("[delegate read %s bytes %d–%d of %d] (the end — nothing more to read)", id, total, total, total)}
+	}
+	end := runeStart(answer, min(offset+readPageSize, total))
+	header := fmt.Sprintf("[delegate read %s bytes %d–%d of %d]", id, offset, end, total)
+	if end < total {
+		header += fmt.Sprintf(" (next: karta delegate read %s --offset %d)", id, end)
+	} else {
+		header += " (the end of the answer)"
+	}
+	return domain.Result{Output: header + "\n" + answer[offset:end]}
+}
+
+// answerHead is what `wait` returns of a long answer: its first bytes on
+// a character boundary, and where to read on.
+func answerHead(id, answer string) string {
+	if len(answer) <= maxChildAnswer {
+		return answer
+	}
+	head := answer[:runeStart(answer, maxChildAnswer)]
+	return fmt.Sprintf("%s\n\n[the first %d of %d bytes — `karta delegate read %s --offset %d` for the rest]", head, len(head), len(answer), id, len(head))
+}
+
+type delegateReadTool struct{ d *delegator }
+
+func (*delegateReadTool) Name() string { return DelegationReadName }
+
+func (*delegateReadTool) Def() domain.Def {
+	return domain.Def{Name: DelegationReadName, Description: "Read a child's answer in pages (`karta delegate read ID [--offset BYTES]`)",
+		ParamsJSON: `{"type":"object","properties":{"id":{"type":"string"},"offset":{"type":"integer"}},"required":["id"]}`}
+}
+
+func (t *delegateReadTool) Exec(_ context.Context, argsJSON string) domain.Result {
+	var a struct {
+		ID     string `json:"id"`
+		Offset int    `json:"offset"`
+	}
+	if json.Unmarshal([]byte(argsJSON), &a) != nil || strings.TrimSpace(a.ID) == "" {
+		return refusalText(CodeInvalidInput, "`karta delegate read ID [--offset BYTES]` takes the child's id")
+	}
+	return t.d.read(strings.TrimSpace(a.ID), a.Offset)
+}

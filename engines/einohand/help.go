@@ -138,6 +138,7 @@ var delegateLines = []struct{ inner, line string }{
 	{DelegationStatusName, "karta delegate status ID — a child's state: running (its step) or how it ended"},
 	{DelegationWaitName, "karta delegate wait ID [--timeout SECONDS] — wait for a child this run started; returns its answer"},
 	{DelegationCancelName, "karta delegate cancel ID — end a child this run started (idempotent)"},
+	{DelegationReadName, "karta delegate read ID [--offset BYTES] — read a child's answer in pages (4 KiB each), of this run or of an earlier one in this session"},
 }
 
 // delegateHelp is one delegate verb's own help (`karta help delegate run`).
@@ -145,6 +146,7 @@ var delegateHelp = map[string]string{
 	DelegationRunName:    "karta delegate run --agent NAME -- TASK\nStart a specialist agent on a self-contained task: a child run in this session with its own context (its agent's body and the task), which answers when done.\n— NAME: a described agent of the roster (`karta help delegate` lists them)\n— TASK: the brief the child sees, after `--` — self-contained: it reads nothing else of this run\nThe result names the child's id: `karta delegate wait ID` returns its answer, `status ID` its state, `cancel ID` ends it.",
 	DelegationStatusName: "karta delegate status ID\nA child's state: running (its step and model calls so far) or how it ended, with its answer when it completed.",
 	DelegationCancelName: "karta delegate cancel ID\nEnd a child this run started (idempotent): its completion is on the Timeline; a cancelled child has no answer.",
+	DelegationReadName:   "karta delegate read ID [--offset BYTES]\nRead a child's answer in pages of 4 KiB — a child this run started, or one an earlier run of this session started (a long answer: `wait` returns its first bytes and says where to read on). The header names the bytes shown and the next page's offset; a page never splits a character.",
 }
 
 func init() { // the wait's bounds are variables (tests tune them): the help reads them

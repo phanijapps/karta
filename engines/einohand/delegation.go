@@ -42,7 +42,7 @@ var (
 	childCalls      = 20              // the model calls a child may make
 	waitDefaultSecs = 300             // `karta delegate wait ID` without --timeout
 	waitMaxSecs     = 600             // the most one wait blocks
-	maxChildAnswer  = 8 << 10         // what `wait` returns of a child's answer
+	maxChildAnswer  = 8 << 10         // what `wait` returns before it says where to read on
 	childJoinBudget = 5 * time.Second // the parent's exit waits this long for its children to close
 )
 
@@ -58,6 +58,7 @@ const (
 	DelegationWaitName   = "delegate_wait"
 	DelegationStatusName = "delegate_status"
 	DelegationCancelName = "delegate_cancel"
+	DelegationReadName   = "delegate_read"
 )
 
 // delegationNote is appended to a root's system prompt when it may
@@ -126,13 +127,13 @@ func delegationTools(d *delegator) []domain.Tool {
 	if d == nil {
 		return nil
 	}
-	return []domain.Tool{&delegateRunTool{d}, &delegateWaitTool{d}, &delegateStatusTool{d}, &delegateCancelTool{d}}
+	return []domain.Tool{&delegateRunTool{d}, &delegateWaitTool{d}, &delegateStatusTool{d}, &delegateCancelTool{d}, &delegateReadTool{d}}
 }
 
 // isDelegationTool names the delegation verbs on the seam.
 func isDelegationTool(inner string) bool {
 	switch inner {
-	case DelegationRunName, DelegationWaitName, DelegationStatusName, DelegationCancelName:
+	case DelegationRunName, DelegationWaitName, DelegationStatusName, DelegationCancelName, DelegationReadName:
 		return true
 	}
 	return false
@@ -440,7 +441,7 @@ func (c *childRun) result() domain.Result {
 		if strings.TrimSpace(answer) == "" {
 			return domain.Result{Output: fmt.Sprintf("%s %s completed — the agent wrote no final answer", c.id, c.agent)}
 		}
-		return domain.Result{Output: fmt.Sprintf("%s %s completed — its answer:\n%s", c.id, c.agent, boundTo(answer, maxChildAnswer))}
+		return domain.Result{Output: fmt.Sprintf("%s %s completed — its answer:\n%s", c.id, c.agent, answerHead(c.id, answer))}
 	}
 	if state == "cancelled" {
 		return domain.Result{Output: fmt.Sprintf("%s %s cancelled — no answer", c.id, c.agent)}
