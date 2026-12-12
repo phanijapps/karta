@@ -46,3 +46,19 @@ func RunBridgeFrom(ctx context.Context) (RunBridge, bool) {
 	b, ok := ctx.Value(runBridgeKey{}).(RunBridge)
 	return b, ok
 }
+
+type workDirKey struct{}
+
+// WithWorkDir binds an explicit local working directory for a run (used when
+// an agent definition owns its own folder outside ~/.zbot). The shell tool
+// runs in this directory while keeping the `karta` shim in the session's run
+// directory so user folders stay clean.
+func WithWorkDir(ctx context.Context, dir string) context.Context {
+	return context.WithValue(ctx, workDirKey{}, dir)
+}
+
+// WorkDirFrom reads the explicit run working directory, if one was bound.
+func WorkDirFrom(ctx context.Context) (string, bool) {
+	d, ok := ctx.Value(workDirKey{}).(string)
+	return d, ok && d != ""
+}

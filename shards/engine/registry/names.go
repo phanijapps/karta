@@ -63,7 +63,7 @@ func Slugify(name string) string {
 // overflow), so API lists are always complete within the bound.
 const (
 	mcpCapacity   = 128
-	skillCapacity = 256
+	skillCapacity = 2048
 )
 
 // MutationErrorCode drives the daemon's HTTP error mapping.

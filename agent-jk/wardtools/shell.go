@@ -130,13 +130,28 @@ func (t ShellTool) Exec(ctx context.Context, args string) Result {
 	if command == "" {
 		return Result{Err: fmt.Errorf("shell: command must not be empty")}
 	}
-	view := t.Host.state()
+	// Precedence: explicit agent folder override on ctx > active ward > session run directory.
+	var view *wardState
+	logRoot := ""
+	if folder, ok := domain.WorkDirFrom(ctx); ok {
+		if err := os.MkdirAll(folder, 0o755); err != nil {
+			return Result{Err: fmt.Errorf("shell: agent folder: %w", err)}
+		}
+		view = &wardState{Name: "agent folder", Dir: folder}
+		// Keep truncated output logs out of the user's project folder when a runDir exists.
+		if scope, inRun := domain.RunScopeFrom(ctx); inRun && t.Host != nil && t.Host.runDir != nil {
+			logRoot = t.Host.runDir(scope.SessionID)
+		}
+	}
+	if view == nil && t.Host != nil {
+		view = t.Host.state()
+	}
 	if view == nil {
 		// no ward entered: the run's own directory (20) — the shell is the
 		// default path, a ward is a place; without a run (no scope on the
 		// context) or a policy, the first engine's rule holds
 		scope, inRun := domain.RunScopeFrom(ctx)
-		if !inRun || t.Host.runDir == nil {
+		if !inRun || t.Host == nil || t.Host.runDir == nil {
 			return Result{Err: fmt.Errorf("shell: no active ward and no run directory — run `karta ward use NAME` first")}
 		}
 		dir := t.Host.runDir(scope.SessionID)
@@ -144,6 +159,9 @@ func (t ShellTool) Exec(ctx context.Context, args string) Result {
 			return Result{Err: fmt.Errorf("shell: run directory: %w", err)}
 		}
 		view = &wardState{Name: "run directory", Dir: dir}
+	}
+	if logRoot == "" {
+		logRoot = view.Dir
 	}
 	timeout := shellDefaultTimeout
 	if parsed.TimeoutSeconds != nil {
@@ -220,9 +238,9 @@ func (t ShellTool) Exec(ctx context.Context, args string) Result {
 	fmt.Fprintf(&b, "$ %s\n", command)
 	b.WriteString(shown)
 	if summary != "" {
-		// Something was omitted: persist the whole text in the ward so the
-		// model can read it back by range (and so nothing it ran is lost).
-		if path, perr := persistShellOutput(view.Dir, full); perr != nil {
+		// Something was omitted: persist the whole text in logRoot (the ward, or the
+		// session run dir when operating in a user project folder).
+		if path, perr := persistShellOutput(logRoot, full); perr != nil {
 			fmt.Fprintf(&b, "\n[%s; full output could not be saved: %v]", summary, perr)
 		} else {
 			fmt.Fprintf(&b, "\n[%s; full output saved to %s]", summary, path)

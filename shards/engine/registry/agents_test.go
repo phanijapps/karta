@@ -95,3 +95,35 @@ func TestAgentSpecReasoningEffort(t *testing.T) {
 		t.Fatal("an invalid agent must not load")
 	}
 }
+
+func TestAgentSpecWorkspaceAndWorkflowFields(t *testing.T) {
+	home := t.TempDir()
+	ag := filepath.Join(home, "agents")
+	if err := os.MkdirAll(ag, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	extDir := t.TempDir()
+	write := func(name, body string) {
+		if err := os.WriteFile(filepath.Join(ag, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("coder.md", "---\nname: coder\ndisplay_name: Coder\nfolder: "+extDir+"\nmax_steps: 48\nmax_parallel: 3\nallowed_subagents: [reviewer]\nmemory_recall: true\nmemory_recall_limit: 12\nskills: false\nmcps: [github]\ncompaction: clear\n---\nWrite clean Go.\n")
+	write("researcher.md", "---\nname: researcher\nward: markets\nprompt_kind: research\n---\nResearch.\n")
+	write("both.md", "---\nname: both\nward: markets\nfolder: "+extDir+"\n---\nBad.\n")
+	write("inside_home.md", "---\nname: inside\nfolder: "+filepath.Join(home, "data")+"\n---\nBad.\n")
+	write("bad_compact.md", "---\nname: badc\ncompaction: magic\n---\nBad.\n")
+
+	snap, errs := New().LoadAll(Dirs{Agents: ag})
+	if len(errs) != 3 {
+		t.Fatalf("want 3 load errors (both, inside_home, bad_compact), got %d: %+v", len(errs), errs)
+	}
+	coder := snap.Agents["coder"]
+	if coder.Folder != filepath.Clean(extDir) || coder.MaxSteps != 48 || coder.MaxParallel != 3 || coder.EffectiveMemoryRecallLimit() != 12 || !coder.WantMemoryRecall() || coder.WantSkills() || coder.Compaction != "clear" {
+		t.Fatalf("coder spec mismatch: %+v", coder)
+	}
+	res := snap.Agents["researcher"]
+	if res.Ward != "markets" || res.PromptKind != "research" || !res.WantMemoryRecall() || !res.WantSkills() || res.EffectiveMemoryRecallLimit() != 8 {
+		t.Fatalf("researcher spec mismatch: %+v", res)
+	}
+}

@@ -159,7 +159,13 @@ func (s *Server) TestMcp(w http.ResponseWriter, r *http.Request, name apigen.Mcp
 
 // --- Skill handlers ----------------------------------------------------------
 
-// ListSkills returns every registered skill plus per-file load errors.
+// maxSkillListItems matches contracts/openapi.yaml SkillList.skills.maxItems
+// so raising internal registry capacity (2,048 for `karta skill search`) never
+// violates the wire schema.
+const maxSkillListItems = 256
+
+// ListSkills returns registered skills (bounded to the contract ceiling) plus
+// per-file load errors.
 func (s *Server) ListSkills(w http.ResponseWriter, r *http.Request) {
 	snap := s.reg.Snapshot()
 	names := make([]string, 0, len(snap.Skills))
@@ -167,6 +173,9 @@ func (s *Server) ListSkills(w http.ResponseWriter, r *http.Request) {
 		names = append(names, name)
 	}
 	sort.Strings(names)
+	if len(names) > maxSkillListItems {
+		names = names[:maxSkillListItems]
+	}
 	skills := make([]apigen.Skill, 0, len(names))
 	for _, name := range names {
 		skills = append(skills, skillView(name, snap.Skills[name]))

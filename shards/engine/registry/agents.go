@@ -45,7 +45,90 @@ type AgentSpec struct {
 	// summarizer) declare low/none; judgement agents leave it unset.
 	ReasoningEffort string `yaml:"reasoning_effort,omitempty"`
 
+	// Workspace: each agent may own its own ward in the vault OR its own
+	// local folder outside ~/.zbot (mutually exclusive). All agents share
+	// Karta's common Alaya memory.
+	Ward   string `yaml:"ward,omitempty"`
+	Folder string `yaml:"folder,omitempty"`
+
+	// Workflow configuration (strictly typed, zero `any`):
+	// PromptKind optionally selects a prompt kind under config/prompts/kinds/<name>.yaml.
+	PromptKind string `yaml:"prompt_kind,omitempty"`
+	// MaxSteps overrides the default step bound for runs of this agent (0 = engine default).
+	MaxSteps int `yaml:"max_steps,omitempty"`
+	// MaxParallel overrides the subagent parallelism cap (0 = daemon default).
+	MaxParallel int `yaml:"max_parallel,omitempty"`
+	// AllowedSubagents restricts which agents this agent may delegate to (empty = all delegatable).
+	AllowedSubagents []string `yaml:"allowed_subagents,omitempty"`
+	// MemoryRecall toggles automatic shared Alaya recall into <context> (nil = true).
+	MemoryRecall *bool `yaml:"memory_recall,omitempty"`
+	// MemoryRecallLimit bounds recalled shared memory items (0 = default 8).
+	MemoryRecallLimit int `yaml:"memory_recall_limit,omitempty"`
+	// Skills toggles `karta skill list/search` for this agent (nil = true).
+	Skills *bool `yaml:"skills,omitempty"`
+	// MCPs restricts which MCP servers this agent may access (empty = all configured).
+	MCPs []string `yaml:"mcps,omitempty"`
+	// Compaction selects a context policy ("", "default", "none", "clear", "input-guard").
+	Compaction string `yaml:"compaction,omitempty"`
+
 	Path string `yaml:"-"`
+}
+
+// WantMemoryRecall reports whether shared Alaya recall should run for this agent.
+func (a AgentSpec) WantMemoryRecall() bool {
+	return a.MemoryRecall == nil || *a.MemoryRecall
+}
+
+// EffectiveMemoryRecallLimit returns the recall limit (default 8).
+func (a AgentSpec) EffectiveMemoryRecallLimit() int {
+	if a.MemoryRecallLimit > 0 {
+		return a.MemoryRecallLimit
+	}
+	return 8
+}
+
+// WantSkills reports whether `karta skill` verbs are offered to this agent.
+func (a AgentSpec) WantSkills() bool {
+	return a.Skills == nil || *a.Skills
+}
+
+func validAgentCompaction(v string) bool {
+	switch v {
+	case "", "default", "none", "clear", "input-guard":
+		return true
+	}
+	return false
+}
+
+// resolveAgentFolder expands a leading ~/ and verifies the folder is an
+// absolute path strictly outside the daemon's home directory (Rule 1).
+func resolveAgentFolder(raw, homeDir string) (string, error) {
+	p := strings.TrimSpace(raw)
+	if p == "" {
+		return "", nil
+	}
+	if p == "~" || strings.HasPrefix(p, "~/") || strings.HasPrefix(p, "~\\") {
+		uh, err := os.UserHomeDir()
+		if err != nil {
+			return "", fmt.Errorf("folder: cannot resolve home directory: %w", err)
+		}
+		if p == "~" {
+			p = uh
+		} else {
+			p = filepath.Join(uh, p[2:])
+		}
+	}
+	if !filepath.IsAbs(p) {
+		return "", fmt.Errorf("folder must be an absolute path or start with ~/ (got %q)", raw)
+	}
+	clean := filepath.Clean(p)
+	if homeDir != "" {
+		cleanHome := filepath.Clean(homeDir)
+		if rel, err := filepath.Rel(cleanHome, clean); err == nil && (rel == "." || (!strings.HasPrefix(rel, ".."+string(filepath.Separator)) && rel != "..")) {
+			return "", fmt.Errorf("folder %q must be outside Karta home %q", raw, cleanHome)
+		}
+	}
+	return clean, nil
 }
 
 // Reasoning effort levels an agent may declare.
@@ -134,6 +217,35 @@ func loadAgents(snap *Snapshot, dir string, errs *[]LoadError) {
 		}
 		if spec.MaxOutputTokens < 0 || spec.MaxOutputTokens > 131072 {
 			addErr(errs, path, KindAgent, fmt.Errorf("max_output_tokens must be between 0 and 131072"))
+			continue
+		}
+		if strings.TrimSpace(spec.Ward) != "" && strings.TrimSpace(spec.Folder) != "" {
+			addErr(errs, path, KindAgent, fmt.Errorf("ward and folder are mutually exclusive"))
+			continue
+		}
+		spec.Ward = strings.TrimSpace(spec.Ward)
+		if spec.Folder != "" {
+			resolved, ferr := resolveAgentFolder(spec.Folder, filepath.Dir(dir))
+			if ferr != nil {
+				addErr(errs, path, KindAgent, ferr)
+				continue
+			}
+			spec.Folder = resolved
+		}
+		if spec.MaxSteps < 0 || spec.MaxSteps > 96 {
+			addErr(errs, path, KindAgent, fmt.Errorf("max_steps must be between 0 and 96"))
+			continue
+		}
+		if spec.MaxParallel < 0 || spec.MaxParallel > 32 {
+			addErr(errs, path, KindAgent, fmt.Errorf("max_parallel must be between 0 and 32"))
+			continue
+		}
+		if spec.MemoryRecallLimit < 0 || spec.MemoryRecallLimit > 64 {
+			addErr(errs, path, KindAgent, fmt.Errorf("memory_recall_limit must be between 0 and 64"))
+			continue
+		}
+		if !validAgentCompaction(spec.Compaction) {
+			addErr(errs, path, KindAgent, fmt.Errorf("compaction must be one of default, none, clear, input-guard (got %q)", spec.Compaction))
 			continue
 		}
 		spec.Path = path
