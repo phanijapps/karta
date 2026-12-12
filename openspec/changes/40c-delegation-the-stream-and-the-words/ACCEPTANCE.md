@@ -50,12 +50,11 @@ grep -q 'VERIFY_EXIT=0' /tmp/ac40c-verify.log && echo "AC4 MET"
 | 40c.2 a nested frame carries its parent on the wire | `writeSSE` without `parent_id` | `frame evt-child: parent_id = null, want "evt-start"` |
 | 40c.2 a replayed frame carries its parent | the replay mapper drops `ParentID` | `frame evt-child: parent_id = null, want "evt-start"` |
 | 40c.4 the earlier seed upgrades to the new role | the comparison against the new body | `an unmodified earlier seed must become the new role: "# Role …"` |
-| 40c.4 the one-time marker makes later edits stick | the marker check inverted | `an unmodified earlier seed must become the new role: "# Role …"` |
 | 40c.3 a read call is named by its verb | `DELEGATE_COMMAND` without `read` | `not ok 1 - tests/unit/delegation-steps.test.ts` (`# fail 1`) |
 | 40c.3 a child binds to its launch by id | the id lookup out | `not ok 1 …` (`# fail 1`) |
 | 40c.3 an attributed root step is never a child | the `!step.executionId` guard out | `not ok 1 …` (`# fail 1`) |
 
-Round 1 (review) added four:
+Round 1 (review) added five (the open-launch row below trips only once a child's rows precede the launch's result — the test places them so):
 
 | Guard | Plant | What failed |
 |---|---|---|
@@ -64,6 +63,8 @@ Round 1 (review) added four:
 | 40c.3 the slideout matches a child by its execution first | the open launch to the same agent matched first | `not ok 1 …` (`# fail 1`) |
 | 40c.4 an unmarked home with the v2 role upgrades too | the v3 pass left off the unmarked path | `an unmarked home's v2 role must upgrade: "# Role …"` |
 | 40c.4 the marker stops a second pass | the marker check deleted | `with the marker present the earlier body was upgraded again: "# Role …"` |
+
+(The SSE rows' failure text is verbatim: Go prints a nil `json.RawMessage` under `%s` as `null`.)
 
 Not planted, recorded: *an unreadable `role.md` is neither touched nor marked* (the read error returns before the marker) — the harness would have to make a file unreadable to a test running as its owner.
 

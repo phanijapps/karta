@@ -4,4 +4,4 @@
 - [x] 40c.2 **The stream:** `sseEvent.ParentID` on the replay and live mappers and in `writeSSE`.
 - [x] 40c.3 **The thread:** `DELEGATE_COMMAND` knows `read`; a launch registers the child id its result names; a child binds by id before the agent name; an attributed root step is never nested.
 - [x] 40c.4 **The words:** the shipped `role.md` rewritten for the one engine; the v2 body kept as the upgrade's reference; `upgradeRoleSeedV3` behind `.role-seeded-v3`.
-- [ ] 40c.5 **Records:** twelve plants (one guard recorded as not planted), the `api-contract`, `system-prompt` and `agent-jk` deltas, the package documents, the product record; plants; the oracle; `zbot-reviewer`.
+- [ ] 40c.5 **Records:** eleven plants (one guard recorded as not planted), the `api-contract`, `system-prompt` and `agent-jk` deltas, the package documents, the product record; plants; the oracle; `zbot-reviewer`.

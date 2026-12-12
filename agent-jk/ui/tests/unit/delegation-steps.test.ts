@@ -123,6 +123,17 @@ test('a child matched by agent name never takes the launch another child owns by
   assert.deepEqual(launches.map((l) => l.children.map((c) => c.executionId)), [[CHILD], [CHILD_C]], 'A under its own (unanswered) launch, C under the launch that named it');
 });
 
+test('a child matched by name never takes the open launch another child owns by id', () => {
+  // A's rows arrive while C's launch is still the open one (its result has not landed) — and C's launch already names C
+  const launches = buildSteps([
+    { id: 'a1', role: 'assistant', content: '', tool_calls: bash('c1', 'karta delegate run --agent reviewer -- review A'), agent: '', execution_id: 'exec-root-s', seq: 1 },
+    { id: 'a2', role: 'assistant', content: '', tool_calls: bash('c2', 'karta delegate run --agent reviewer -- review C'), agent: '', execution_id: 'exec-root-s', seq: 2 },
+    { id: 'k1', role: 'assistant', content: '', tool_calls: bash('a1', 'echo A'), agent: 'reviewer', execution_id: CHILD, seq: 3 },
+    { id: 't2', role: 'tool', tool_call_id: 'c2', tool_name: 'delegate_run', content: `started ${CHILD_C} (reviewer)`, agent: '', execution_id: 'exec-root-s', seq: 4 },
+  ] as never).filter((s) => s.tool === 'delegate_run');
+  assert.deepEqual(launches.map((l) => l.children.map((c) => c.executionId)), [[CHILD], []], 'A under its own launch, never under the open one that names C');
+});
+
 test('the slideout group matches a child by its execution before an open launch to the same agent', () => {
   const groups = delegationGroups([
     { id: 'a1', role: 'assistant', content: '', tool_calls: bash('c1', 'karta delegate run --agent reviewer -- review A'), agent: '', execution_id: 'exec-root-s', seq: 1 },

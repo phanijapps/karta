@@ -5,7 +5,7 @@
 // messages — no contract, no backend. Pairing: intent rows carry
 // tool_calls (ids), result rows carry tool_call_id.
 import type { ChatMessage } from "../../shared/api/client";
-import { isDelegationLaunch, isDelegationTool, delegationTarget, normalizeDelegation, RUN_DELEGATE_TOOL, WAIT_DELEGATE_TOOL } from './delegation.ts';
+import { isDelegationLaunch, isDelegationTool, delegationTarget, normalizeDelegation } from './delegation.ts';
 
 export type ToolCall = {
   id: string;
