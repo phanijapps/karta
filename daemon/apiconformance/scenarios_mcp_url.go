@@ -71,7 +71,12 @@ func scenarioResearchMcpUrlServer(ctx context.Context, d *Driver) error {
 	if err != nil {
 		return fmt.Errorf("create the URL server: %w", err)
 	}
-	defer func() { _, _ = d.Client.DeleteMcpWithResponse(ctx, "web") }()
+	defer func() { // the server leaves the throwaway home as it found it (a teardown: nothing rides on it)
+		res, err := d.Client.DeleteMcpWithResponse(ctx, "web")
+		if err == nil && res.HTTPResponse != nil {
+			_ = res.HTTPResponse.Body.Close()
+		}
+	}()
 	if created.JSON201 == nil {
 		return fmt.Errorf("create the URL server: status %s", status(created.HTTPResponse))
 	}
@@ -86,8 +91,11 @@ func scenarioResearchMcpUrlServer(ctx context.Context, d *Driver) error {
 	}
 	title := "mcp url server"
 	session, err := d.Client.CreateSessionWithResponse(ctx, c.CreateSessionJSONRequestBody{Title: &title})
-	if err != nil || session.JSON201 == nil {
-		return fmt.Errorf("create session: %v (status %s)", err, status(session.HTTPResponse))
+	if err != nil {
+		return fmt.Errorf("create session: %w", err)
+	}
+	if session.JSON201 == nil {
+		return fmt.Errorf("create session: status %s", status(session.HTTPResponse))
 	}
 	r, err := d.Client.SendChatMessageWithResponse(ctx, c.SendChatMessageJSONRequestBody{Model: "fake/m", Text: "call the web server's echo tool", SessionId: &session.JSON201.Id})
 	if err != nil {
