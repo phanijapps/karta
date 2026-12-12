@@ -68,6 +68,7 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 			joinCtx, stopJoin := context.WithTimeout(context.WithoutCancel(ctx), childJoinBudget)
 			rc.delegator.join(joinCtx)
 			stopJoin()
+			rc.delegator.closeStream() // the terminal frame is LAST: a straggler's frames stop here, its completion still lands on the record
 		}
 		// ctx-ok: einohand-exit — the last rows and frames must outlive the run's ctx, with a budget that starts HERE — after the children's join, so a slow child cannot starve the terminal frames (40)
 		termCtx, stopTerm := context.WithTimeout(context.WithoutCancel(ctx), exitBudget)
@@ -97,9 +98,6 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 		}
 		if terminal != "" && !in.req.child {
 			e.emit(termCtx, rc, domain.EventSession, terminal)
-		}
-		if rc.delegator != nil {
-			rc.delegator.closeStream() // no child's frame reaches a closed channel (40)
 		}
 		close(rc.events)
 		run.recordEnd(status, errText, totals) // the delegator's and the supervisor's last read (40)

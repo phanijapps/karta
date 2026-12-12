@@ -544,7 +544,7 @@ func TestTheChildrenCapHoldsUnderParallelLaunches(t *testing.T) {
 	t.Cleanup(func() { admissionHook = nil })
 	h := delegationHarness(t, 6, Delegation{MaxDepth: 1, MaxChildren: 1},
 		// the second launch keeps trying while the first sits between its record and its count
-		[]scriptStep{toolStep("c1", "( karta delegate run --agent reviewer -- first & for i in $(seq 30); do karta delegate run --agent reviewer -- second && break; sleep 0.1; done; wait ); echo launched"), scriptStep{text: "done"}},
+		[]scriptStep{toolStep("c1", "( karta delegate run --agent reviewer -- first & last=0; for i in $(seq 10); do karta delegate run --agent reviewer -- second && { last=0; break; }; last=$?; sleep 0.1; done; echo \"last=$last\"; wait ); echo launched"), scriptStep{text: "done"}},
 		[]scriptStep{{block: true}}, reviewerAgent())
 	events := drain(t, mustRun(t, h, "the root goal"))
 	if last := events[len(events)-1]; last.Text != "run completed" {
@@ -557,6 +557,17 @@ func TestTheChildrenCapHoldsUnderParallelLaunches(t *testing.T) {
 	}
 	if n := len(byKind(events, domain.EventDelegationStarted)); n != 1 {
 		t.Fatalf("delegation_started events: %d", n)
+	}
+	// the refused launch is a TYPED refusal for a script too: bridge exit 3, never 1
+	rows, _ := h.st.Replay(sid, 0, 200)
+	var shellOut string
+	for _, r := range rows {
+		if r.Role == "tool" && r.ToolCallID == "c1" {
+			shellOut = r.Content
+		}
+	}
+	if !strings.Contains(shellOut, "last=3") {
+		t.Fatalf("the capped launch's exit code for a script: %q", shellOut)
 	}
 }
 
@@ -648,6 +659,20 @@ func TestAChildFiresNoSessionHookAndCancelWaitsItsTime(t *testing.T) {
 	if !strings.Contains(cancelRow, "cancelling") {
 		t.Fatalf("a cancel the child did not answer in time: %q", cancelRow)
 	}
+	// the child settles before the counts: its own exit path runs (and fires no session hook), and no goroutine outlives the harness
+	once.Do(func() { close(release) })
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		kids, _ := h.st.ChildExecutions(sid, "exec-root-"+sid)
+		done, _ := h.st.LatestEventOfKind(sid, string(domain.EventDelegationCompleted))
+		if len(kids) == 1 && kids[0].Status != "running" && done != nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the cancelled child never settled: %+v", kids)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 	starts, ends := 0, 0
 	for _, he := range h.hooks.events() {
 		if he.Event == domain.HookSessionStart {
@@ -657,7 +682,7 @@ func TestAChildFiresNoSessionHookAndCancelWaitsItsTime(t *testing.T) {
 			ends++
 		}
 	}
-	if starts != 1 || ends != 1 { // the root's own, once each; the child (still running, and never) fires none
+	if starts != 1 || ends != 1 { // the root's own, once each: the child, though it ran its whole exit, fired none
 		t.Fatalf("session hooks: %d starts, %d ends — the child fired the session's", starts, ends)
 	}
 }

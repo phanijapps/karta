@@ -82,6 +82,10 @@ grep -q 'VERIFY_EXIT=0' /tmp/ac40a-verify.log && echo "AC6 MET"
 | 40a.4 the slot is held until the child is counted (round 2, P1-2) | a window between the count's release and the insert | `children under a cap of one: [{… Task:first Status:cancelled} …]` (two) |
 | 40a.4 the exit's own budget starts after the join (round 2, P1-1) | the exit's context created before the join | `the session-end hook ran with an expired context: context deadline exceeded` |
 | 40a.4 a forward ends with its context (round 2, P0-1) | `forward` without its context's end | `forward blocked past its context's end on a full stream` |
+| 40a.3 a typed refusal keeps its code for a script (round 3, P2-2) | `execInner` without `typedRefusalCode` | `the capped launch's exit code for a script: "… last=1 …"` (the bridge answered 1, not 3) |
+| 40a.3 a child fires no session hook, its whole exit long (round 3, P1-1) | `sessionEnd` unguarded | `session hooks: 1 starts, 2 ends — the child fired the session's` |
+
+Round 3's ordering fix — `closeStream` right after the join, so the terminal frame is LAST even with a straggler — is pinned by the exit's order in `goal_driver.go`, not by a plant (the window between the terminal frame and the old place is not reproducible on demand).
 
 Round 2's other findings are pinned by tests without plants: the root agent's allowlist (`TestDelegationPassesTheRootAgentAllowlist`), each verb's help (`TestEachDelegateVerbHasItsHelp`), no child session hook and the cancel timeout (`TestAChildFiresNoSessionHookAndCancelWaitsItsTime`), the slideout's refused launch and bridged wait (`delegation-steps.test.ts`).
 

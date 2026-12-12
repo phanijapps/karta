@@ -393,6 +393,7 @@ func (e *Engine) execInner(ctx context.Context, rc runScope, inv []domain.Tool, 
 	switch {
 	case res.Err != nil:
 		result.err = boundTo(res.Err.Error(), maxEventError)
+		result.code = typedRefusalCode(result.output) // a capability's own typed refusal (`[code] text`) keeps its code — a script reads exit 3, not 1
 		if strings.TrimSpace(result.output) == "" {
 			result.output = refusal(CodeToolFailed, boundTo(res.Err.Error(), 512))
 		}
@@ -415,6 +416,23 @@ func (e *Engine) execInner(ctx context.Context, rc runScope, inv []domain.Tool, 
 		}
 	}
 	return result
+}
+
+// typedRefusalCode reads a typed refusal's code off a result that begins
+// with one (`[not_offered] …`); "" when the output is not one.
+func typedRefusalCode(output string) string {
+	if len(output) < 2 || output[0] != '[' {
+		return ""
+	}
+	end := strings.IndexByte(output, ']')
+	if end < 0 {
+		return ""
+	}
+	switch code := output[1:end]; code {
+	case CodeInvalidInput, CodeNotAvailable, CodeNotOffered, CodeDenied, CodeTimeout, CodeCancelled, CodeExitNonzero:
+		return code
+	}
+	return ""
 }
 
 // sanitisePost is what the person reads of a post-tool decision (the first
