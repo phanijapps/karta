@@ -55,8 +55,8 @@ func (f *ExecFailure) Error() string {
 
 func (f *ExecFailure) Unwrap() error { return f.Err }
 
-// Executor keeps configured stdio MCP servers connected and executes
-// their tools. Zero-value safe; Refresh reconciles the roster.
+// Executor keeps configured MCP servers — stdio commands and
+// streamable-HTTP URLs (41) — connected and executes their tools. Zero-value safe; Refresh reconciles the roster.
 type Executor struct {
 	// Specs supplies the desired roster each Refresh (registry names →
 	// enabled specs with a command or a URL).

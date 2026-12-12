@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -27,7 +28,7 @@ type mcpUrlModel struct {
 	calls int
 }
 
-func startMcpUrlModel() (*httptest.Server, *mcpUrlModel) {
+func startMcpUrlModel() *httptest.Server {
 	m := &mcpUrlModel{}
 	call := func(id, command string) []map[string]any {
 		return []map[string]any{{"id": id, "type": "function", "function": map[string]any{"name": "bash", "arguments": mustJSON(map[string]any{"command": command, "description": "test"})}}}
@@ -55,7 +56,7 @@ func startMcpUrlModel() (*httptest.Server, *mcpUrlModel) {
 		default:
 			writeCompletion(w, "done: the URL server answered", nil, "stop")
 		}
-	})), m
+	}))
 }
 
 func scenarioResearchMcpUrlServer(ctx context.Context, d *Driver) error {
@@ -67,13 +68,15 @@ func scenarioResearchMcpUrlServer(ctx context.Context, d *Driver) error {
 	})
 	ts := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return srv }, nil))
 	defer ts.Close()
+	defer ts.CloseClientConnections() // a daemon session still open must not hold the close (the deletions below end it)
 	created, err := d.Client.CreateMcpWithResponse(ctx, c.McpCreate{Name: "web", Http: &c.McpHttp{Url: ts.URL}})
 	if err != nil {
 		return fmt.Errorf("create the URL server: %w", err)
 	}
-	defer func() { // the server leaves the throwaway home as it found it (a teardown: nothing rides on it)
-		res, err := d.Client.DeleteMcpWithResponse(ctx, "web")
-		if err == nil && res.HTTPResponse != nil {
+	defer func() { // the server leaves the throwaway home as it found it; on the run's own deadline a teardown still runs
+		tctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		if res, err := d.Client.DeleteMcpWithResponse(tctx, "web"); err == nil && res.HTTPResponse != nil {
 			_ = res.HTTPResponse.Body.Close()
 		}
 	}()
@@ -81,7 +84,7 @@ func scenarioResearchMcpUrlServer(ctx context.Context, d *Driver) error {
 		return fmt.Errorf("create the URL server: status %s", status(created.HTTPResponse))
 	}
 	defer func() { _ = os.Remove(filepath.Join(d.daemon.home, "config", "providers", "fake.yaml")) }()
-	fake, _ := startMcpUrlModel()
+	fake := startMcpUrlModel()
 	defer fake.Close()
 	if err := oneSchemaProvider(d, fake.URL); err != nil {
 		return err

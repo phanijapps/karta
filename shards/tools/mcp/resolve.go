@@ -99,7 +99,7 @@ func backoffFor(failures int) time.Duration {
 	return d
 }
 
-// ServerSpec names one enabled stdio server to run.
+// ServerSpec names one enabled server to run (a stdio command or a URL).
 type ServerSpec struct {
 	Name string
 	Spec domain.MCPSpec

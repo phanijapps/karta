@@ -1,4 +1,4 @@
-# 41 — acceptance (planned; the base-failure table and the plants are filled in at implementation)
+# 41 — acceptance
 
 ```bash
 pass() (
@@ -16,10 +16,10 @@ pass() (
 pass shards/tools ./mcp TestExecutorServesAStreamableHttpServer TestDualTransportServerRunsOverItsCommand TestAChangedEndpointRestartsAUrlServer TestWithCapabilitiesAcceptsAUrlServer && echo "AC1 MET"
 ```
 
-## AC2 — the URL's secret stays out of sight; identity ignores the query; a dead server recovers
+## AC2 — the URL's secret stays out of sight; identity ignores the query; a dead server recovers; a stalling one cannot hold a start
 
 ```bash
-pass shards/tools ./mcp TestARotatedKeyKeepsTheToolsIdentity TestAUrlSecretNeverReachesALogOrAnError TestADeadUrlServerRedialsOnTheNextCall && echo "AC2 MET"
+pass shards/tools ./mcp TestAServerWithNoTransportIsSkipped TestARotatedKeyKeepsTheToolsIdentity TestTheEndpointRedactor TestAUrlSecretNeverReachesALogOrAnError TestADeadUrlServerRedialsOnTheNextCall TestAStallingUrlServerDoesNotHoldTheStart && echo "AC2 MET"
 ```
 
 ## AC3 — the product: a URL server added through the API, called from a research run
@@ -38,8 +38,8 @@ grep -q 'VERIFY_EXIT=0' /tmp/ac41-verify.log && echo "AC4 MET"
 
 | AC | Before | Exit |
 |---|---|---|
-| AC1 | `tools = [] (the URL server did not start)` (and `the first endpoint's tool is missing: []`; a call on the nil tool panicked) | 1 |
-| AC2 | the identity and secret tests failed on the nil tool the base offers; with a tool in hand they fail as the plants below show | 1 |
+| AC1 | `tools = [] (the URL server did not start)`; `the first endpoint's tool is missing: []`; a call on the nil tool the base offered panicked | 1 |
+| AC2 | the identity, secret and dead-server tests failed on that nil tool; the transport-less test passes on the base (it pins a rule the base kept); the redactor and stalling tests name symbols the base lacks | 1 |
 | AC3 | `research.mcp-url-server: the run was not offered the URL server's tool: ""` | 1 |
 | AC4 | (the oracle — measured after) | — |
 
@@ -54,6 +54,17 @@ grep -q 'VERIFY_EXIT=0' /tmp/ac41-verify.log && echo "AC4 MET"
 | 41.3 a URL secret never reaches a log or an error | the scrub returning the original text | `the start-failure log carries the query: …` |
 | 41.3 a URL server's tools bind | `WithCapabilities` requiring a command | `a URL server's tool did not bind: MCP source server is unavailable or changed` |
 | 41.4 the product offers a URL server to a run | the base's filter, in the product | `research.mcp-url-server: the run was not offered the URL server's tool: ""` |
+
+Round 1 (review) added four:
+
+| Guard | Plant | What failed |
+|---|---|---|
+| 41.3 the re-dial's error carries no query | the scrub returning the original | `the query reached an error or the log: mcp web.echo: unavailable: connect: … Post "http://127.0.0.1:…` |
+| 41.3 a short query value never rewrites the text | the length floor at 1 | `http://127.0.0.1:9/mcp/?v=1&tavilyApiKey=SECRET123: …` (the `1`s of the address replaced) |
+| 41.3 a stdio server's error is never touched | the command check out | `a stdio server's error was rewritten: spawn "x": not found` |
+| 41.3b a stalling endpoint cannot hold a start | the dial as first written (no bounds, the SDK's SSE and retries) | `a stalling endpoint held the start for 15.014s` |
+
+Not planted, recorded: *a transport-less spec is skipped silently* (`TestAServerWithNoTransportIsSkipped`) — the base kept that rule, so no plant distinguishes it; and the SDK's standalone-SSE switch on its own, which the header timeout already bounds — the stalling plant removes the bounds together.
 
 Each restored byte-identical; every package green after.
 
