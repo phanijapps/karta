@@ -66,6 +66,14 @@ Round 1 (review) added five:
 | 40b.2 a page never loops on itself | the guard out | `the page: "[delegate read … bytes 0–0 of 11] (next: … --offset 0)"` |
 | 40b.2 a bare trailing `--` is refused | `Task` checked instead of `HasTask` | `c10 = "[invalid_input] no child \"exec-child-x\" in this session …"` |
 
-The session scope of `read` (`store.ChildExecution`'s `session_id = ?`, and the root's and the analyst's rows excluded) is asserted in `TestInterruptedDelegationsListTheOnesWithoutARecord` — by a test, not a plant.
+Round 2 (review) added one:
+
+| Guard | Plant | What failed |
+|---|---|---|
+| 40b.2 a later page never points back at itself | the offset backed up across any run of bytes | `the page at 8: "[delegate read … bytes 0–4 of 11] (next: … --offset 4)…"` |
+
+The session scope of `read` (`store.ChildExecution`'s `session_id = ?`, and the root's and the analyst's rows excluded), a named root's agent on the record, and a payload that is not JSON are asserted in `TestInterruptedDelegationsListTheOnesWithoutARecord` — by a test, not a plant.
+
+Not tripping, recorded: *a payload that is not JSON breaks no lookup* (the `json_valid` guard out of `InterruptedDelegations`) — this SQLite build answers NULL for `json_extract` on text that is not JSON, so the lookup holds either way; the guard stays as the package's convention (every other `json_extract` in the store carries it).
 
 Each restored byte-identical; every package green after.

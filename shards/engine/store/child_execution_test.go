@@ -123,9 +123,13 @@ func TestInterruptedDelegationsListTheOnesWithoutARecord(t *testing.T) {
 	if _, err := s.StartChildExecution("s1", root, "reviewer", "check "+orphan+" again"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.CreateAnalysisExecution("s1", "intent-analyst", "an old analysis"); err != nil {
+	analyst, err := s.CreateAnalysisExecution("s1", "intent-analyst", "an old analysis")
+	if err != nil {
 		t.Fatal(err)
 	}
+	if err := s.AppendEvent(Event{ID: "evt-legacy", SessionID: "s1", ExecutionID: analyst, Kind: "delegation_started", Payload: "not json"}); err != nil {
+		t.Fatal(err)
+	} // a payload that is not JSON (a legacy row) must not break the lookup
 	SetDaemonID(DaemonID("life-2"))
 	if n, err := s.SweepOrphans("daemon restarted"); err != nil || n != 4 { // the root, both children and the analyst row
 		t.Fatalf("swept %d, %v", n, err)
@@ -143,6 +147,12 @@ func TestInterruptedDelegationsListTheOnesWithoutARecord(t *testing.T) {
 	}
 	if got[1].Task != "check "+orphan+" again" || got[1].StartedEventID != "" {
 		t.Fatalf("the sibling's record: %+v", got[1])
+	}
+	if err := s.SetExecutionAgent(root, "coordinator"); err != nil { // a named root agent is what the record names
+		t.Fatal(err)
+	}
+	if named, err := s.InterruptedDelegations(); err != nil || len(named) != 2 || named[0].ParentAgent != "coordinator" || named[1].ParentAgent != "coordinator" {
+		t.Fatalf("a named root's agent on the record: %+v %v", named, err)
 	}
 	if got[0].ChildID != orphan || got[0].ParentID != root || got[0].Agent != "reviewer" || got[0].Task != "left mid-flight" || got[0].StartedEventID != "evt-started" || got[0].SessionID != "s1" || got[0].ParentAgent != "root" {
 		t.Fatalf("the record: %+v", got[0])
@@ -171,7 +181,10 @@ func TestInterruptedDelegationsListTheOnesWithoutARecord(t *testing.T) {
 		t.Fatalf("this lifetime's child: %+v %v", c, ok)
 	}
 	// another session's child, the root, and the analyst's row are no delegated child of this session
-	for _, id := range []string{running, root, "exec-intent-none"} {
+	if _, err := s.EnsureSession("s2", "research"); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{running, root, analyst} {
 		if id == running {
 			if _, ok, _ := s.ChildExecution("s2", id); ok {
 				t.Fatal("another session read this session's child")
@@ -181,8 +194,5 @@ func TestInterruptedDelegationsListTheOnesWithoutARecord(t *testing.T) {
 		if _, ok, _ := s.ChildExecution("s1", id); ok {
 			t.Fatalf("%s read as a delegated child", id)
 		}
-	}
-	if _, err := s.EnsureSession("s2", "research"); err != nil {
-		t.Fatal(err)
 	}
 }

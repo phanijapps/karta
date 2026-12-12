@@ -121,10 +121,10 @@ func (s *Store) InterruptedDelegations() ([]InterruptedDelegation, error) {
 	// prefix of another's).
 	rows, err := s.db.Query(`SELECT e.session_id, e.id, COALESCE(e.parent_id, ''), COALESCE(e.agent, ''), COALESCE(e.task, ''),
 		CASE WHEN p.agent IS NOT NULL AND p.agent NOT IN ('', 'default') THEN p.agent ELSE COALESCE(NULLIF(p.delegation, ''), 'root') END,
-		COALESCE((SELECT t.id FROM timeline_events t WHERE t.session_id = e.session_id AND t.kind = 'delegation_started' AND json_extract(t.payload, '$.delegation.execution_id') = e.id ORDER BY t.rowid LIMIT 1), '')
+		COALESCE((SELECT t.id FROM timeline_events t WHERE t.session_id = e.session_id AND t.kind = 'delegation_started' AND CASE WHEN json_valid(t.payload) THEN json_extract(t.payload, '$.delegation.execution_id') = e.id ELSE 0 END ORDER BY t.rowid LIMIT 1), '')
 		FROM executions e LEFT JOIN executions p ON p.id = e.parent_id
 		WHERE e.status = 'interrupted' AND e.parent_id IS NOT NULL AND e.` + delegatedRows + `
-		  AND NOT EXISTS (SELECT 1 FROM timeline_events t WHERE t.session_id = e.session_id AND t.kind = 'delegation_completed' AND json_extract(t.payload, '$.delegation.execution_id') = e.id)
+		  AND NOT EXISTS (SELECT 1 FROM timeline_events t WHERE t.session_id = e.session_id AND t.kind = 'delegation_completed' AND CASE WHEN json_valid(t.payload) THEN json_extract(t.payload, '$.delegation.execution_id') = e.id ELSE 0 END)
 		ORDER BY e.created_at, e.id`)
 	if err != nil {
 		return nil, fmt.Errorf("store: interrupted delegations: %w", err)

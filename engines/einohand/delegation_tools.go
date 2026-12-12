@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"zbot/zh/domain"
 )
@@ -150,7 +151,9 @@ func pagedAnswer(id, answer string, offset int) domain.Result {
 	if offset < 0 {
 		offset = 0
 	}
-	offset = runeStart(answer, offset) // an offset the model picks may land inside a character: back up to its start
+	if backed := runeStart(answer, offset); offset-backed < utf8.UTFMax { // an offset the model picks may land inside a character: back up to its start — but never across a run of bytes no character starts on (that would point back at the same page forever)
+		offset = backed
+	}
 	total := len(answer)
 	if total == 0 {
 		return domain.Result{Output: fmt.Sprintf("[delegate read %s bytes 0–0 of 0] (the agent wrote no final answer)", id)}

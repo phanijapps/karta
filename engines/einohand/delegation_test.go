@@ -707,10 +707,17 @@ func TestAChildFiresNoSessionHookAndCancelWaitsItsTime(t *testing.T) {
 	}
 	drain(t, mustRun(t, h, "and read it"))
 	rows, _ = h.st.Replay(sid, 0, 300)
+	seenRead := false
 	for _, r := range rows {
-		if r.Role == "tool" && r.ToolCallID == "c9" && (!strings.Contains(r.Content, "cancelled") || !strings.Contains(r.Content, "no answer to read")) {
-			t.Fatalf("a cancelled child read: %q", r.Content)
+		if r.Role == "tool" && r.ToolCallID == "c9" {
+			seenRead = true
+			if !strings.Contains(r.Content, "cancelled") || !strings.Contains(r.Content, "no answer to read") {
+				t.Fatalf("a cancelled child read: %q", r.Content)
+			}
 		}
+	}
+	if !seenRead {
+		t.Fatal("the later run never read the cancelled child")
 	}
 }
 
@@ -800,9 +807,10 @@ func TestAPageNeverLoopsOnInvalidBytes(t *testing.T) {
 	readPageSize = 4 // shorter than the run of bytes no character starts on
 	t.Cleanup(func() { readPageSize = oldSize })
 	answer := strings.Repeat("\x80", 10) + "x"
-	res := pagedAnswer("exec-child-x", answer, 0)
-	if !strings.Contains(res.Output, "bytes 0–4 of 11]") {
-		t.Fatalf("the page: %q", res.Output)
+	for offset, want := range map[int]string{0: "bytes 0–4 of 11] (next: karta delegate read exec-child-x --offset 4)", 4: "bytes 4–8 of 11] (next: karta delegate read exec-child-x --offset 8)", 8: "bytes 8–11 of 11] (the end of the answer)"} {
+		if res := pagedAnswer("exec-child-x", answer, offset); !strings.Contains(res.Output, want) {
+			t.Fatalf("the page at %d: %q (want %q)", offset, res.Output, want)
+		}
 	}
 	if res := pagedAnswer("exec-child-x", "", 0); !strings.Contains(res.Output, "wrote no final answer") {
 		t.Fatalf("an empty answer: %q", res.Output)
