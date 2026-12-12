@@ -42,8 +42,8 @@ func newAgentsCmd(api apiProvider) *cobra.Command {
 					depth = *ag.MaxDepth
 				}
 				desc := strv(ag.Description)
-				if len(desc) > 72 {
-					desc = desc[:72] + "…"
+				if runes := []rune(desc); len(runes) > 72 {
+					desc = string(runes[:72]) + "…"
 				}
 				_, _ = fmt.Fprintf(w, "$%s\t%s\t%s\t%s\t%d\t%s\n", ag.Name, ws, strv(ag.Model), steps, depth, desc)
 			}
