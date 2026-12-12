@@ -107,6 +107,7 @@ func TestInterruptedDelegationsListTheOnesWithoutARecord(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = s.Close() })
 	SetDaemonID(DaemonID("life-1"))
+	t.Cleanup(func() { SetDaemonID("") })
 	root, err := s.EnsureSession("s1", "research")
 	if err != nil {
 		t.Fatal(err)
@@ -118,8 +119,15 @@ func TestInterruptedDelegationsListTheOnesWithoutARecord(t *testing.T) {
 	if err := s.AppendEvent(Event{ID: "evt-started", SessionID: "s1", ExecutionID: root, Kind: "delegation_started", Payload: `{"delegation":{"execution_id":"` + orphan + `"}}`}); err != nil {
 		t.Fatal(err)
 	}
+	// a sibling whose task QUOTES the first one's id, and the retired analyst's row: neither is the first one's record
+	if _, err := s.StartChildExecution("s1", root, "reviewer", "check "+orphan+" again"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreateAnalysisExecution("s1", "intent-analyst", "an old analysis"); err != nil {
+		t.Fatal(err)
+	}
 	SetDaemonID(DaemonID("life-2"))
-	if n, err := s.SweepOrphans("daemon restarted"); err != nil || n != 2 { // the root and the child it left
+	if n, err := s.SweepOrphans("daemon restarted"); err != nil || n != 4 { // the root, both children and the analyst row
 		t.Fatalf("swept %d, %v", n, err)
 	}
 	if _, err := s.EnsureSession("s1", "research"); err != nil { // the root reopens under this lifetime (a continuation)
@@ -130,11 +138,28 @@ func TestInterruptedDelegationsListTheOnesWithoutARecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := s.InterruptedDelegations()
-	if err != nil || len(got) != 1 {
+	if err != nil || len(got) != 2 { // the two the sweep closed, oldest first; the analyst's row is no delegation
 		t.Fatalf("interrupted delegations: %+v %v", got, err)
 	}
-	if got[0].ChildID != orphan || got[0].ParentID != root || got[0].Agent != "reviewer" || got[0].Task != "left mid-flight" || got[0].StartedEventID != "evt-started" || got[0].SessionID != "s1" {
+	if got[1].Task != "check "+orphan+" again" || got[1].StartedEventID != "" {
+		t.Fatalf("the sibling's record: %+v", got[1])
+	}
+	if got[0].ChildID != orphan || got[0].ParentID != root || got[0].Agent != "reviewer" || got[0].Task != "left mid-flight" || got[0].StartedEventID != "evt-started" || got[0].SessionID != "s1" || got[0].ParentAgent != "root" {
 		t.Fatalf("the record: %+v", got[0])
+	}
+	// the sibling completed; its payload quotes the first one's id in its task — the first one is still open (an exact field match, never a substring)
+	kids, _ := s.ChildExecutions("s1", root)
+	for _, k := range kids {
+		if k.ID == orphan || k.Task != "check "+orphan+" again" {
+			continue
+		}
+		if err := s.AppendEvent(Event{ID: "evt-sibling-done", SessionID: "s1", ExecutionID: root, Kind: "delegation_completed",
+			Payload: `{"delegation":{"execution_id":"` + k.ID + `","task":"` + k.Task + `","status":"interrupted"}}`}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err = s.InterruptedDelegations(); err != nil || len(got) != 1 || got[0].ChildID != orphan {
+		t.Fatalf("after the sibling's completion: %+v %v", got, err)
 	}
 	if err := s.AppendEvent(Event{ID: "evt-done", SessionID: "s1", ExecutionID: root, Kind: "delegation_completed", Payload: `{"delegation":{"execution_id":"` + orphan + `","status":"interrupted"}}`}); err != nil {
 		t.Fatal(err)
@@ -144,5 +169,20 @@ func TestInterruptedDelegationsListTheOnesWithoutARecord(t *testing.T) {
 	}
 	if c, ok, _ := s.ChildExecution("s1", running); !ok || c.Status != "running" {
 		t.Fatalf("this lifetime's child: %+v %v", c, ok)
+	}
+	// another session's child, the root, and the analyst's row are no delegated child of this session
+	for _, id := range []string{running, root, "exec-intent-none"} {
+		if id == running {
+			if _, ok, _ := s.ChildExecution("s2", id); ok {
+				t.Fatal("another session read this session's child")
+			}
+			continue
+		}
+		if _, ok, _ := s.ChildExecution("s1", id); ok {
+			t.Fatalf("%s read as a delegated child", id)
+		}
+	}
+	if _, err := s.EnsureSession("s2", "research"); err != nil {
+		t.Fatal(err)
 	}
 }

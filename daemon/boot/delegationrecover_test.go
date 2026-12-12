@@ -3,6 +3,7 @@ package boot
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -74,9 +75,12 @@ func TestARestartClosesDelegationRecords(t *testing.T) {
 	if c.ParentID != "evt-started" || c.ExecutionID != root { // nested under the start, on the parent's execution
 		t.Fatalf("parent %q execution %q", c.ParentID, c.ExecutionID)
 	}
+	if !strings.Contains(c.Payload, `"agent":"root"`) {
+		t.Fatalf("the durable payload names the parent's agent: %s", c.Payload)
+	}
 	select {
 	case evt := <-live:
-		if evt.Kind != domain.EventDelegationCompleted || evt.Delegation == nil || evt.Delegation.ExecutionID != child {
+		if evt.Kind != domain.EventDelegationCompleted || evt.Delegation == nil || evt.Delegation.ExecutionID != child || evt.Agent != "root" {
 			t.Fatalf("the published frame: %+v", evt)
 		}
 	case <-time.After(2 * time.Second):

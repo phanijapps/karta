@@ -32,7 +32,10 @@ type Command struct {
 	Args []string
 	JSON string
 	Task string
-	Help bool
+	// HasTask: the line carried a `--` (even with nothing after it), so a
+	// verb that takes no task can refuse the separator itself (40b).
+	HasTask bool
+	Help    bool
 }
 
 // helpFlag asks for a verb's arguments. Recognised alone, right after the
@@ -109,6 +112,7 @@ func Parse(line string) (Command, error) {
 			return Command{}, fmt.Errorf("%w: --help takes no other arguments", ErrInvalidInput)
 		case "--":
 			c.Task = strings.TrimSpace(strings.Join(rest[i+1:], " "))
+			c.HasTask = true
 			rest = rest[:i]
 		default:
 			if len(c.Args) >= maxArgs {

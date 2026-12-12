@@ -30,7 +30,7 @@ var delegateVerbs = map[string]func(cmd Command) (map[string]any, error){
 	},
 	"delegate wait": func(cmd Command) (map[string]any, error) {
 		args := map[string]any{}
-		if cmd.JSON != "" || cmd.Task != "" {
+		if cmd.JSON != "" || cmd.HasTask {
 			return nil, fmt.Errorf("%w: `karta delegate wait ID [--timeout SECONDS]` takes the child's id", ErrInvalidInput)
 		}
 		switch {
@@ -50,7 +50,7 @@ var delegateVerbs = map[string]func(cmd Command) (map[string]any, error){
 	"delegate status": delegateIDVerb,
 	"delegate cancel": delegateIDVerb,
 	"delegate read": func(cmd Command) (map[string]any, error) {
-		if cmd.JSON != "" || cmd.Task != "" {
+		if cmd.JSON != "" || cmd.HasTask {
 			return nil, fmt.Errorf("%w: `karta delegate read ID [--offset BYTES]` takes the child's id", ErrInvalidInput)
 		}
 		args := map[string]any{}
@@ -72,7 +72,7 @@ var delegateVerbs = map[string]func(cmd Command) (map[string]any, error){
 
 // delegateIDVerb is `karta delegate STATUS|cancel ID`.
 func delegateIDVerb(cmd Command) (map[string]any, error) {
-	if cmd.JSON != "" || cmd.Task != "" {
+	if cmd.JSON != "" || cmd.HasTask {
 		return nil, fmt.Errorf("%w: `karta delegate %s ID` takes the child's id", ErrInvalidInput, strings.TrimPrefix(cmd.Verb, "delegate "))
 	}
 	if len(cmd.Args) != 1 {

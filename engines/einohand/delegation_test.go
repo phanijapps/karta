@@ -607,10 +607,13 @@ func TestDelegationPassesTheRootAgentAllowlist(t *testing.T) {
 // footer promises `karta help VERB` for a verb's arguments — the delegate
 // verbs keep the promise.
 func TestEachDelegateVerbHasItsHelp(t *testing.T) {
-	h := delegationHarness(t, 6, Delegation{MaxDepth: 1, MaxChildren: 3},
+	h := delegationHarness(t, 16, Delegation{MaxDepth: 1, MaxChildren: 3},
 		[]scriptStep{
 			toolStep("c1", "karta help delegate run"), toolStep("c2", "karta delegate wait --help"), toolStep("c3", "karta help delegate status"),
-			toolStep("c4", "karta help delegate"), scriptStep{text: "done"},
+			toolStep("c4", "karta help delegate"), toolStep("c5", "karta help delegate read"), toolStep("c6", "karta delegate read --help"),
+			toolStep("c7", "karta delegate read exec-child-x --offset -1"), toolStep("c8", "karta delegate read exec-child-x --offset many"),
+			toolStep("c9", "karta delegate read exec-child-x --json {}"), toolStep("c10", "karta delegate read exec-child-x --"),
+			toolStep("c11", "karta delegate status exec-child-x -- "), scriptStep{text: "done"},
 		}, nil, reviewerAgent())
 	drain(t, mustRun(t, h, "the root goal"))
 	sid := "s-" + t.Name()
@@ -628,6 +631,16 @@ func TestEachDelegateVerbHasItsHelp(t *testing.T) {
 	}
 	if !strings.Contains(outs["c4"], "reviewer — Reviews plans for flaws") {
 		t.Fatalf("the family help lists the agents: %q", outs["c4"])
+	}
+	for _, id := range []string{"c5", "c6"} {
+		if !strings.HasPrefix(outs[id], "karta delegate read ID [--offset BYTES]") {
+			t.Fatalf("%s = %q (want read's help)", id, outs[id])
+		}
+	}
+	for id, want := range map[string]string{"c7": "--offset takes a byte count", "c8": "--offset takes a byte count", "c9": "takes the child's id", "c10": "takes the child's id", "c11": "takes the child's id"} {
+		if !strings.HasPrefix(outs[id], "[invalid_input]") || !strings.Contains(outs[id], want) {
+			t.Fatalf("%s = %q (want a refusal: %s)", id, outs[id], want)
+		}
 	}
 }
 
@@ -647,7 +660,11 @@ func TestAChildFiresNoSessionHookAndCancelWaitsItsTime(t *testing.T) {
 				time.Sleep(5 * time.Millisecond)
 			}
 			return bashCall("c2", "karta delegate cancel "+childID(msgs))
-		}), scriptStep{text: "done"}},
+		}), scriptStep{text: "done"},
+			// a later run of the session reads the cancelled child: no answer, and it says so
+			react(func(msgs []*schema.Message) *schema.Message {
+				return bashCall("c9", "karta delegate read "+childIDPattern.FindString(requestText(msgs)))
+			}), scriptStep{text: "read again"}},
 		[]scriptStep{{block: true, stubborn: true, release: release}}, reviewerAgent())
 	t.Cleanup(func() { once.Do(func() { close(release) }) }) // released before the harness's cleanups
 	drain(t, mustRun(t, h, "the root goal"))
@@ -687,6 +704,13 @@ func TestAChildFiresNoSessionHookAndCancelWaitsItsTime(t *testing.T) {
 	}
 	if starts != 1 || ends != 1 { // the root's own, once each: the child, though it ran its whole exit, fired none
 		t.Fatalf("session hooks: %d starts, %d ends — the child fired the session's", starts, ends)
+	}
+	drain(t, mustRun(t, h, "and read it"))
+	rows, _ = h.st.Replay(sid, 0, 300)
+	for _, r := range rows {
+		if r.Role == "tool" && r.ToolCallID == "c9" && (!strings.Contains(r.Content, "cancelled") || !strings.Contains(r.Content, "no answer to read")) {
+			t.Fatalf("a cancelled child read: %q", r.Content)
+		}
 	}
 }
 
@@ -766,5 +790,24 @@ func TestDelegateReadPagesTheAnswer(t *testing.T) {
 	}
 	if !strings.Contains(outs["c7"], "[invalid_input]") || !strings.Contains(outs["c7"], "no child") {
 		t.Fatalf("a later run waited on another run's child: %q", outs["c7"])
+	}
+}
+
+// TestAPageNeverLoopsOnInvalidBytes (review round 1, P2): a run of bytes
+// no character starts on cannot make a page that points back at itself.
+func TestAPageNeverLoopsOnInvalidBytes(t *testing.T) {
+	oldSize := readPageSize
+	readPageSize = 4 // shorter than the run of bytes no character starts on
+	t.Cleanup(func() { readPageSize = oldSize })
+	answer := strings.Repeat("\x80", 10) + "x"
+	res := pagedAnswer("exec-child-x", answer, 0)
+	if !strings.Contains(res.Output, "bytes 0–4 of 11]") {
+		t.Fatalf("the page: %q", res.Output)
+	}
+	if res := pagedAnswer("exec-child-x", "", 0); !strings.Contains(res.Output, "wrote no final answer") {
+		t.Fatalf("an empty answer: %q", res.Output)
+	}
+	if res := pagedAnswer("exec-child-x", "abc", 3); !strings.Contains(res.Output, "bytes 3–3 of 3] (the end") {
+		t.Fatalf("at the end: %q", res.Output)
 	}
 }

@@ -134,6 +134,9 @@ func (d *delegator) read(id string, offset int) domain.Result {
 	if child.Status == "running" {
 		return domain.Result{Output: fmt.Sprintf("%s %s: running (another run of this session started it) — its answer lands when it completes", id, child.Agent)}
 	}
+	if child.Status != "completed" {
+		return domain.Result{Output: fmt.Sprintf("%s %s %s%s — no answer to read", id, child.Agent, child.Status, reasonSuffix(child.Error))}
+	}
 	answer, err := d.e.deps.Store.ChildAnswer(sessionID, id)
 	if err != nil {
 		return refusalText(CodeToolFailed, "the child's answer could not be read: "+boundTo(err.Error(), 512))
@@ -156,6 +159,9 @@ func pagedAnswer(id, answer string, offset int) domain.Result {
 		return domain.Result{Output: fmt.Sprintf("[delegate read %s bytes %d–%d of %d] (the end — nothing more to read)", id, total, total, total)}
 	}
 	end := runeStart(answer, min(offset+readPageSize, total))
+	if end <= offset { // never a page that loops back on itself (a run of continuation bytes): the raw cut then
+		end = min(offset+readPageSize, total)
+	}
 	header := fmt.Sprintf("[delegate read %s bytes %d–%d of %d]", id, offset, end, total)
 	if end < total {
 		header += fmt.Sprintf(" (next: karta delegate read %s --offset %d)", id, end)

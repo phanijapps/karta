@@ -65,7 +65,7 @@ type ChildExecution struct {
 // ChildExecutions lists a parent's children in creation order.
 func (s *Store) ChildExecutions(sessionID, parentExecID string) ([]ChildExecution, error) {
 	rows, err := s.db.Query(`SELECT id, COALESCE(parent_id, ''), agent, COALESCE(task, ''), status, COALESCE(error, '')
-		FROM executions WHERE session_id = ? AND parent_id = ? ORDER BY created_at, id`, sessionID, parentExecID)
+		FROM executions WHERE session_id = ? AND parent_id = ? AND `+delegatedRows+` ORDER BY created_at, id`, sessionID, parentExecID)
 	if err != nil {
 		return nil, fmt.Errorf("store: child executions: %w", err)
 	}
@@ -84,12 +84,17 @@ func (s *Store) ChildExecutions(sessionID, parentExecID string) ([]ChildExecutio
 // childSeq keeps two children of one agent started in one nanosecond apart.
 var childSeq atomic.Int64
 
-// ChildExecution is one child of a session by id (ok false when the id is
-// no child of that session).
+// delegatedRows keeps the delegated children apart from the other
+// executions that hang under a root (the retired analyst's, a synthesis
+// retry's): only a delegated child has a delegation's record.
+const delegatedRows = "delegation NOT IN ('root', 'intent-analyst', 'synthesis-retry')"
+
+// ChildExecution is one delegated child of a session by id (ok false when
+// the id is no delegated child of that session).
 func (s *Store) ChildExecution(sessionID, id string) (ChildExecution, bool, error) {
 	var c ChildExecution
 	err := s.db.QueryRow(`SELECT id, COALESCE(parent_id, ''), agent, COALESCE(task, ''), status, COALESCE(error, '')
-		FROM executions WHERE session_id = ? AND id = ? AND parent_id IS NOT NULL`, sessionID, id).
+		FROM executions WHERE session_id = ? AND id = ? AND parent_id IS NOT NULL AND `+delegatedRows, sessionID, id).
 		Scan(&c.ID, &c.ParentID, &c.Agent, &c.Task, &c.Status, &c.Error)
 	if err == sql.ErrNoRows {
 		return c, false, nil
@@ -105,16 +110,21 @@ func (s *Store) ChildExecution(sessionID, id string) (ChildExecution, bool, erro
 // that one completion at boot (40b), once.
 type InterruptedDelegation struct {
 	SessionID, ChildID, ParentID, Agent, Task string
+	ParentAgent                               string // the root's agent as its execution row names it ("root" for an unnamed one)
 	StartedEventID                            string // the `delegation_started` frame ("" when none was recorded): the completion nests under it
 }
 
 // InterruptedDelegations lists them, oldest first.
 func (s *Store) InterruptedDelegations() ([]InterruptedDelegation, error) {
+	// A frame names its child by its payload's field, exactly — never by a
+	// substring (another child's task may quote the id, and one id may be a
+	// prefix of another's).
 	rows, err := s.db.Query(`SELECT e.session_id, e.id, COALESCE(e.parent_id, ''), COALESCE(e.agent, ''), COALESCE(e.task, ''),
-		COALESCE((SELECT t.id FROM timeline_events t WHERE t.session_id = e.session_id AND t.kind = 'delegation_started' AND instr(t.payload, e.id) > 0 ORDER BY t.rowid LIMIT 1), '')
-		FROM executions e
-		WHERE e.status = 'interrupted' AND e.parent_id IS NOT NULL
-		  AND NOT EXISTS (SELECT 1 FROM timeline_events t WHERE t.session_id = e.session_id AND t.kind = 'delegation_completed' AND instr(t.payload, e.id) > 0)
+		CASE WHEN p.agent IS NOT NULL AND p.agent NOT IN ('', 'default') THEN p.agent ELSE COALESCE(NULLIF(p.delegation, ''), 'root') END,
+		COALESCE((SELECT t.id FROM timeline_events t WHERE t.session_id = e.session_id AND t.kind = 'delegation_started' AND json_extract(t.payload, '$.delegation.execution_id') = e.id ORDER BY t.rowid LIMIT 1), '')
+		FROM executions e LEFT JOIN executions p ON p.id = e.parent_id
+		WHERE e.status = 'interrupted' AND e.parent_id IS NOT NULL AND e.` + delegatedRows + `
+		  AND NOT EXISTS (SELECT 1 FROM timeline_events t WHERE t.session_id = e.session_id AND t.kind = 'delegation_completed' AND json_extract(t.payload, '$.delegation.execution_id') = e.id)
 		ORDER BY e.created_at, e.id`)
 	if err != nil {
 		return nil, fmt.Errorf("store: interrupted delegations: %w", err)
@@ -123,7 +133,7 @@ func (s *Store) InterruptedDelegations() ([]InterruptedDelegation, error) {
 	var out []InterruptedDelegation
 	for rows.Next() {
 		var d InterruptedDelegation
-		if err := rows.Scan(&d.SessionID, &d.ChildID, &d.ParentID, &d.Agent, &d.Task, &d.StartedEventID); err != nil {
+		if err := rows.Scan(&d.SessionID, &d.ChildID, &d.ParentID, &d.Agent, &d.Task, &d.ParentAgent, &d.StartedEventID); err != nil {
 			return nil, fmt.Errorf("store: interrupted delegations: %w", err)
 		}
 		out = append(out, d)

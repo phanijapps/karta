@@ -30,7 +30,7 @@ func closeDelegationRecords(ctx context.Context, db *store.Store, bus *eventbus.
 	for _, d := range left {
 		payload := &domain.DelegationPayload{ChildAgent: d.Agent, Task: d.Task, ExecutionID: d.ChildID, Status: "interrupted"}
 		text := fmt.Sprintf("delegation completed: %s — interrupted (the daemon restarted while the child ran)", d.Agent)
-		raw, _ := json.Marshal(map[string]any{"text": text, "delegation": payload})
+		raw, _ := json.Marshal(map[string]any{"text": text, "agent": d.ParentAgent, "delegation": payload})
 		evt := store.Event{ID: "evt-recover-" + uuid.NewString(), SessionID: d.SessionID, ExecutionID: d.ParentID, ParentID: d.StartedEventID,
 			Kind: string(domain.EventDelegationCompleted), Payload: string(raw)}
 		if err := db.AppendEvent(evt); err != nil {
@@ -39,7 +39,7 @@ func closeDelegationRecords(ctx context.Context, db *store.Store, bus *eventbus.
 		// ctx-ok: boot-recover — a durable frame's publish outlives the request; a lost publish loses the live frame only (the replay has the row)
 		if err := bus.Publish(context.WithoutCancel(ctx), domain.TimelineEvent{
 			ID: evt.ID, SessionID: d.SessionID, ParentID: d.StartedEventID, ExecutionID: d.ParentID, Timestamp: time.Now().UTC(),
-			Kind: domain.EventDelegationCompleted, Text: text, Delegation: payload}); err != nil {
+			Kind: domain.EventDelegationCompleted, Agent: d.ParentAgent, Text: text, Delegation: payload}); err != nil {
 			log.Printf("delegation: the completion of %s was recorded but not published: %v", d.ChildID, err)
 		}
 	}

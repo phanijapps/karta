@@ -15,7 +15,7 @@ pass() (
 ## AC1 — read in pages
 
 ```bash
-pass engines/einohand . TestDelegateReadPagesTheAnswer TestEachDelegateVerbHasItsHelp && echo "AC1 MET"
+pass engines/einohand . TestDelegateReadPagesTheAnswer TestEachDelegateVerbHasItsHelp TestAPageNeverLoopsOnInvalidBytes TestAChildFiresNoSessionHookAndCancelWaitsItsTime && echo "AC1 MET"
 ```
 
 ## AC2 — the list of records to close
@@ -56,6 +56,16 @@ grep -q 'VERIFY_EXIT=0' /tmp/ac40b-verify.log && echo "AC4 MET"
 | 40b.3 the completion nests under the start | `ParentID` empty | `parent "" execution "exec-root-s1"` |
 | 40b.3 the completion is durable first | the append skipped | `completion frames: 0` |
 
-Not planted, recorded: *read is scoped to the session* (`store.ChildExecution`'s `session_id = ?`) — the test covers an id that is no child anywhere; a second session's child in one harness is not set up, and the scope is the one `WHERE` clause.
+Round 1 (review) added five:
+
+| Guard | Plant | What failed |
+|---|---|---|
+| 40b.3 a frame names its child exactly | the payload matched by substring | `after the sibling's completion: []` (a task quoting the id closed the other child) |
+| 40b.3 only a delegated child has a record to close | the role filter out | `interrupted delegations: [… the analyst's row …]` |
+| 40b.2 a cancelled child reads as cancelled | the status check out | `a cancelled child read: "[delegate read … bytes 0–0 of 0] (the agent wrote no final answer)"` |
+| 40b.2 a page never loops on itself | the guard out | `the page: "[delegate read … bytes 0–0 of 11] (next: … --offset 0)"` |
+| 40b.2 a bare trailing `--` is refused | `Task` checked instead of `HasTask` | `c10 = "[invalid_input] no child \"exec-child-x\" in this session …"` |
+
+The session scope of `read` (`store.ChildExecution`'s `session_id = ?`, and the root's and the analyst's rows excluded) is asserted in `TestInterruptedDelegationsListTheOnesWithoutARecord` — by a test, not a plant.
 
 Each restored byte-identical; every package green after.
