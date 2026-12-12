@@ -224,6 +224,9 @@ func TestTheEndpointRedactor(t *testing.T) {
 		{"http://user:pwSECRET@mcp.example/mcp/?BARE_TOKEN", `Post "http://user:pwSECRET@mcp.example/mcp/?BARE_TOKEN": redirected to https://other.example/x?BARE_TOKEN as user:pwSECRET@`, `Post "http://mcp.example/mcp/": redirected to https://other.example/x as `},
 		{"http://127.0.0.1:9/mcp/?mode=a&v=e", `connect http://127.0.0.1:9/mcp/?mode=a&v=e failed`, `connect http://127.0.0.1:9/mcp/ failed`},
 		{"http://127.0.0.1:9/mcp?key%3Dvalue", `Get "http://127.0.0.1:9/mcp?key%3Dvalue": timeout`, `Get "http://127.0.0.1:9/mcp": timeout`},
+		{"http://127.0.0.1:9/mcp", `Post "http://127.0.0.1:9/mcp": 302 to https://auth.example/login?next=/mcp`, `Post "http://127.0.0.1:9/mcp": 302 to https://auth.example/login?next=/mcp`}, // no query: other URLs keep theirs
+		{"http://127.0.0.1:9/mcp/?v=%31%32&k=SECRET123", `Post "http://127.0.0.1:9/mcp/?v=%31%32&k=SECRET123": x 127.0.0.1`, `Post "http://127.0.0.1:9/mcp/": x 127.0.0.1`},                    // a short value, percent-encoded, keeps the floor
+		{"http://127.0.0.1:9/mcp/?k=SECRET123\"x", `Post "http://127.0.0.1:9/mcp/?k=SECRET123\"x": EOF`, `Post "<url>": EOF`},                                                                  // quoted by %q: the whole URL goes
 	} {
 		err := errors.New(tc.in)
 		got := zbotmcp.ScrubEndpoint(domain.MCPSpec{URL: tc.url}, err).Error()
@@ -313,12 +316,21 @@ func TestADeadUrlServerRedialsOnTheNextCall(t *testing.T) {
 // timeout — the SDK detaches the dial's context, so the bound is the
 // transport's (review round 1, P1-3).
 func TestAStallingUrlServerDoesNotHoldTheStart(t *testing.T) {
-	old := zbotmcp.URLHeaderTimeout()
-	t.Cleanup(func() { zbotmcp.SetURLHeaderTimeout(old) })
-	zbotmcp.SetURLHeaderTimeout(300 * time.Millisecond)
+	t.Cleanup(func() { zbotmcp.SetURLTimeouts(zbotmcp.URLHeadTimeout(), zbotmcp.URLHeadTimeout()) }) // the production bounds back
+	zbotmcp.SetURLTimeouts(300*time.Millisecond, 300*time.Millisecond)
 	release := make(chan struct{})
+	var servePost atomic.Bool // false: nothing answers; true: the handshake's POSTs answer, only the GET stalls
+	srv := sdk.NewServer(&sdk.Implementation{Name: "http-echo", Version: "0"}, nil)
+	sdk.AddTool(srv, &sdk.Tool{Name: "echo"}, func(context.Context, *sdk.CallToolRequest, echoIn) (*sdk.CallToolResult, any, error) {
+		return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: "http:" + ""}}}, nil, nil
+	})
+	h := sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return srv }, nil)
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		<-release // never answers: neither the handshake's POST nor a GET
+		if !servePost.Load() || r.Method == http.MethodGet {
+			<-release // never answers: the handshake's POST, or the standalone SSE GET a stream would need
+			return
+		}
+		h.ServeHTTP(w, r)
 	}))
 	t.Cleanup(ts.Close) // cleanups run last-registered first: the handlers are released, the connections closed, then the server waits
 	t.Cleanup(ts.CloseClientConnections)
@@ -328,13 +340,23 @@ func TestAStallingUrlServerDoesNotHoldTheStart(t *testing.T) {
 	defer exec.Close()
 	began := time.Now()
 	exec.Refresh(context.Background())
-	t.Logf("a stalling endpoint held the start for %s", time.Since(began).Round(time.Millisecond))
-	if took := time.Since(began); took > 5*time.Second {
+	took := time.Since(began)
+	if took > 5*time.Second {
 		t.Fatalf("a stalling endpoint held the start for %s", took)
 	}
 	if len(exec.Tools()) != 0 || !strings.Contains(lg.all(), `server "web" failed to start`) {
 		t.Fatalf("a stalling server: tools %d, log %q", len(exec.Tools()), lg.all())
 	}
+	// the handshake answers and only the standalone GET would stall: a URL server opens none, so a start completes and offers the tool (a fresh executor: the first's entry sits in its backoff)
+	exec.Close()
+	servePost.Store(true)
+	exec = zbotmcp.NewExecutor(context.Background(), map[string]domain.MCPSpec{"web": {URL: ts.URL}}, lg.logf)
+	began = time.Now()
+	exec.Refresh(context.Background())
+	if took := time.Since(began); took > 5*time.Second {
+		t.Fatalf("a stalling standalone stream held the start for %s", took)
+	}
+	mustTool(t, exec.Tools(), "mcp_web_echo")
 }
 
 // TestWithCapabilitiesAcceptsAUrlServer (41): a URL server's tools bind
@@ -356,5 +378,31 @@ func TestWithCapabilitiesAcceptsAUrlServer(t *testing.T) {
 	}
 	if !bound {
 		t.Fatal("bind never ran")
+	}
+}
+
+// TestASlowUrlToolCallKeepsItsWholeDeadline: the dial's bound is not the
+// call's — a URL server's tool that takes longer than a dial to answer
+// still gets its call's whole deadline (review round 2, P1-1: a ten-second
+// first-byte bound would cut off every slow hosted search).
+func TestASlowUrlToolCallKeepsItsWholeDeadline(t *testing.T) {
+	srv := sdk.NewServer(&sdk.Implementation{Name: "slow", Version: "0"}, nil)
+	sdk.AddTool(srv, &sdk.Tool{Name: "echo"}, func(ctx context.Context, _ *sdk.CallToolRequest, in echoIn) (*sdk.CallToolResult, any, error) {
+		select {
+		case <-time.After(600 * time.Millisecond):
+			return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: "http:" + in.Text}}}, nil, nil
+		case <-ctx.Done():
+			return nil, nil, ctx.Err()
+		}
+	})
+	ts := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return srv }, nil))
+	t.Cleanup(ts.Close)
+	t.Cleanup(func() { zbotmcp.SetURLTimeouts(zbotmcp.URLHeadTimeout(), zbotmcp.URLHeadTimeout()) })
+	zbotmcp.SetURLTimeouts(200*time.Millisecond, 5*time.Second) // a short dial, a long first-byte wait
+	exec := zbotmcp.NewExecutor(context.Background(), map[string]domain.MCPSpec{"web": {URL: ts.URL}}, func(string, ...any) {})
+	exec.Refresh(context.Background())
+	defer exec.Close()
+	if res := mustTool(t, exec.Tools(), "mcp_web_echo").Exec(context.Background(), `{"text":"slow"}`); res.Err != nil || res.Output != "http:slow" {
+		t.Fatalf("a slow URL tool call: %+v", res)
 	}
 }

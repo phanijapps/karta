@@ -14,39 +14,40 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"zbot/zh/domain"
 )
 
-// urlHeaderTimeout bounds a URL server's wait for a response's first
-// byte. The SDK detaches the dial's context, so without it a stalled
-// endpoint would hold a start — and with it a Settings mutation, or a
-// run's Tools() — for as long as it likes (review round 1, P1-3). It is
-// never http.Client.Timeout: that would cut a long tool call. A variable
-// so a test can shrink it.
-var urlHeaderTimeout = DefaultDeadline
-
+// A URL server's network waits (41, review rounds 1–2), each with its
+// owner — `urlClientMu` — since a test tunes them: the dial and the TLS
+// handshake are bounded by the start's deadline; the wait for a response's
+// first byte by a call's. Every request the SDK makes for a start or a
+// call carries that operation's own context too; the bounds are for the
+// detached requests the SDK makes on its own.
 var (
-	urlClientOnce sync.Once
-	urlClientInst *http.Client
+	urlClientMu    sync.Mutex
+	urlDialTimeout = DefaultDeadline
+	urlHeadTimeout = callTimeout
+	urlClientInst  *http.Client
 )
 
 // urlClient is the HTTP client URL servers are dialled with: the default
-// transport, its dial, handshake and header waits bounded.
+// transport, its waits bounded as above.
 func urlClient() *http.Client {
-	urlClientOnce.Do(func() {
+	urlClientMu.Lock()
+	defer urlClientMu.Unlock()
+	if urlClientInst == nil {
 		tr := &http.Transport{Proxy: http.ProxyFromEnvironment}
 		if base, ok := http.DefaultTransport.(*http.Transport); ok {
 			tr = base.Clone()
 		}
-		tr.DialContext = (&net.Dialer{Timeout: urlHeaderTimeout}).DialContext
-		tr.TLSHandshakeTimeout = urlHeaderTimeout
-		tr.ResponseHeaderTimeout = urlHeaderTimeout
+		tr.DialContext = (&net.Dialer{Timeout: urlDialTimeout}).DialContext
+		tr.TLSHandshakeTimeout = urlDialTimeout
+		tr.ResponseHeaderTimeout = urlHeadTimeout
 		urlClientInst = &http.Client{Transport: tr}
-	})
+	}
 	return urlClientInst
 }
 
@@ -115,7 +116,9 @@ func redactorFor(raw string) *strings.Replacer {
 		add(quoted, `"<url>"`)
 	}
 	if u, err := url.Parse(raw); err == nil {
-		add("?"+u.RawQuery, "")
+		if u.RawQuery != "" {
+			add("?"+u.RawQuery, "") // a query-less endpoint must not strip the question marks of other URLs in the text
+		}
 		if u.User != nil {
 			add(u.User.String()+"@", "")
 			if pw, ok := u.User.Password(); ok && len(pw) >= 4 {
@@ -128,23 +131,10 @@ func redactorFor(raw string) *strings.Replacer {
 				continue
 			}
 			add(value, "<redacted>")
-			if unescaped, err := url.QueryUnescape(value); err == nil {
+			if unescaped, err := url.QueryUnescape(value); err == nil && unescaped != value && len(unescaped) >= 4 {
 				add(unescaped, "<redacted>")
 			}
 		}
 	}
 	return strings.NewReplacer(pairs...)
-}
-
-// ScrubEndpoint is scrubEndpoint for a caller outside the package (tests
-// of the redaction itself).
-func ScrubEndpoint(spec domain.MCPSpec, err error) error { return scrubEndpoint(spec, err) }
-
-// URLHeaderTimeout reports the current bound on a URL server's first byte.
-func URLHeaderTimeout() time.Duration { return urlHeaderTimeout }
-
-// SetURLHeaderTimeout sets it; the next server dialed uses the new bound.
-func SetURLHeaderTimeout(d time.Duration) {
-	urlHeaderTimeout = d
-	urlClientOnce = sync.Once{} // rebuilt on the next dial
 }

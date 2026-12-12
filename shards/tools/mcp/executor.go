@@ -201,11 +201,15 @@ func (e *Executor) start(ctx context.Context, want ServerSpec) error {
 	// are never hashed -- secrets do not belong in a stored digest.
 	generation := specGeneration(want)
 	invalid := &atomic.Bool{}
-	client := mcp.NewClient(&mcp.Implementation{Name: execClientName, Version: "0.0"}, &mcp.ClientOptions{
+	options := &mcp.ClientOptions{ // a stdio server's live notice invalidates its generation …
 		ToolListChangedHandler: func(context.Context, *mcp.ToolListChangedRequest) {
 			e.invalidate(want.Name, generation, invalid)
 		},
-	})
+	}
+	if want.Spec.Command == "" {
+		options = nil // … a URL server gets none (41): it is dialled without the standalone stream the notice rides, and the handler would start the SDK's own detached listener
+	}
+	client := mcp.NewClient(&mcp.Implementation{Name: execClientName, Version: "0.0"}, options)
 	sess, err := client.Connect(dialCtx, transport, nil)
 	if err != nil {
 		return fmt.Errorf("connect: %w", scrubEndpoint(want.Spec, err))

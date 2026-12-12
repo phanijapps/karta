@@ -16,10 +16,10 @@ pass() (
 pass shards/tools ./mcp TestExecutorServesAStreamableHttpServer TestDualTransportServerRunsOverItsCommand TestAChangedEndpointRestartsAUrlServer TestWithCapabilitiesAcceptsAUrlServer && echo "AC1 MET"
 ```
 
-## AC2 — the URL's secret stays out of sight; identity ignores the query; a dead server recovers; a stalling one cannot hold a start
+## AC2 — the URL's secret stays out of sight; identity ignores the query; a dead server recovers; a stalling one cannot hold a start; a slow call keeps its deadline
 
 ```bash
-pass shards/tools ./mcp TestAServerWithNoTransportIsSkipped TestARotatedKeyKeepsTheToolsIdentity TestTheEndpointRedactor TestAUrlSecretNeverReachesALogOrAnError TestADeadUrlServerRedialsOnTheNextCall TestAStallingUrlServerDoesNotHoldTheStart && echo "AC2 MET"
+pass shards/tools ./mcp TestAServerWithNoTransportIsSkipped TestARotatedKeyKeepsTheToolsIdentity TestTheEndpointRedactor TestAUrlSecretNeverReachesALogOrAnError TestADeadUrlServerRedialsOnTheNextCall TestAStallingUrlServerDoesNotHoldTheStart TestASlowUrlToolCallKeepsItsWholeDeadline && echo "AC2 MET"
 ```
 
 ## AC3 — the product: a URL server added through the API, called from a research run
@@ -38,8 +38,8 @@ grep -q 'VERIFY_EXIT=0' /tmp/ac41-verify.log && echo "AC4 MET"
 
 | AC | Before | Exit |
 |---|---|---|
-| AC1 | `tools = [] (the URL server did not start)`; `the first endpoint's tool is missing: []`; a call on the nil tool the base offered panicked | 1 |
-| AC2 | the identity, secret and dead-server tests failed on that nil tool; the transport-less test passes on the base (it pins a rule the base kept); the redactor and stalling tests name symbols the base lacks | 1 |
+| AC1 | `tools = [] (the URL server did not start)`; `the first endpoint's tool is missing: []` | 1 |
+| AC2 | the identity, secret and dead-server tests panicked on the nil tool the base offered; the transport-less test passes on the base (it pins a rule the base kept); the redactor, stalling and slow-call tests name symbols the base lacks | 1 |
 | AC3 | `research.mcp-url-server: the run was not offered the URL server's tool: ""` | 1 |
 | AC4 | (the oracle — measured after) | — |
 
@@ -64,7 +64,20 @@ Round 1 (review) added four:
 | 41.3 a stdio server's error is never touched | the command check out | `a stdio server's error was rewritten: spawn "x": not found` |
 | 41.3b a stalling endpoint cannot hold a start | the dial as first written (no bounds, the SDK's SSE and retries) | `a stalling endpoint held the start for 15.014s` |
 
-Not planted, recorded: *a transport-less spec is skipped silently* (`TestAServerWithNoTransportIsSkipped`) — the base kept that rule, so no plant distinguishes it; and the SDK's standalone-SSE switch on its own, which the header timeout already bounds — the stalling plant removes the bounds together.
+Round 2 (review) added six:
+
+| Guard | Plant | What failed |
+|---|---|---|
+| 41.3b a stalling standalone stream cannot hold a start | the SDK's stream and retries back | `a stalling standalone stream held the start for 20.977126997s` |
+| 41.3b a slow tool call keeps its call's whole deadline | the dial's bound on every call | `a slow URL tool call: {… Err:mcp web.echo: protocol: server call failed …}` |
+| 41.3 a query-less endpoint keeps other question marks | the query strip on every endpoint | `http://127.0.0.1:9/mcp: …` (the redirect's `?` gone) |
+| 41.3 a short percent-encoded value keeps the floor | the floor on the raw value only | `http://127.0.0.1:9/mcp/?v=%31%32&k=SECRET123: …` |
+| 41.3 a quoted endpoint is scrubbed | the `%q` form not replaced | `http://127.0.0.1:9/mcp/?k=SECRET123"x: …` |
+| 41.3 the data-race seam | — | see below |
+
+Not planted, recorded: *a transport-less spec is skipped silently* (`TestAServerWithNoTransportIsSkipped`) — the base kept that rule, so no plant distinguishes it; the SDK's standalone-SSE switch on its own, which the bounds already cover — the stalling plant removes the stream and the retries together; and *a URL server registers no list-changed handler* — its effect (the SDK's detached listener) shows only on a server negotiating a protocol the SDK's own test server does not speak.
+
+The seam's race (round 2, P1-2) is by construction: the timeouts and the client have one owner, `urlClientMu`; the tests set the timeouts only before a dial, and the suite runs under `-race`.
 
 Each restored byte-identical; every package green after.
 
