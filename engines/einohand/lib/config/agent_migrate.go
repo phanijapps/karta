@@ -16,17 +16,24 @@ import (
 	"zbot/engine/einohand/lib/noclobber"
 )
 
+const legacyAgentMaxBytes = 512 << 10
+
 // migrateAgentFilesToYAML converts any legacy Markdown (.md) or non-canonical
-// YAML (.yml, uppercase .YAML/.YML) files in ~/.zbot/agents/ into canonical
-// `<stem>.yaml` files and archives each converted original under
+// YAML (.yml, uppercase .YAML/.YML) regular files in ~/.zbot/agents/ into
+// canonical `<stem>.yaml` files and archives each converted original under
 // `<data>/legacy-agents/` (outside agents/ so fsnotify never watches archives
 // and user bytes are never deleted).
 //
-// Crash-restartable: if a prior run wrote `<stem>.yaml` and crashed before
-// archiving the source, a retry seeing byte-identical `<stem>.yaml` proceeds
-// straight to archive the source. True conflicts (an existing `<stem>.yaml`
-// with different bytes) or unparseable sources are left untouched so the
-// registry surfaces them as explicit LoadErrors.
+// Crash-restartable and case-insensitive-FS safe:
+//   - If a prior run wrote `<stem>.yaml` and crashed before archiving the
+//     source, a retry seeing byte-identical `<stem>.yaml` (distinct file)
+//     finishes archiving.
+//   - On case-insensitive filesystems where `foo.YAML` and `foo.yaml` refer to
+//     the same inode (`os.SameFile`), the original bytes are archived first,
+//     then replaced via a two-step lowercase rename without deleting the live
+//     agent.
+//   - True conflicts or unparseable/oversized/non-regular sources are left
+//     untouched so loadAgents surfaces them as loud LoadErrors.
 func migrateAgentFilesToYAML(ctx context.Context, paths Paths) error {
 	if paths.AgentsDir == "" {
 		return nil
@@ -55,6 +62,11 @@ func migrateAgentFilesToYAML(ctx context.Context, paths Paths) error {
 		if lowerExt != ".md" && lowerExt != ".yml" && lowerExt != ".yaml" {
 			continue
 		}
+		info, ierr := e.Info()
+		if ierr != nil || !info.Mode().IsRegular() || info.Size() > legacyAgentMaxBytes {
+			// Non-regular (symlink) or oversized: leave untouched for loud LoadError.
+			continue
+		}
 		srcPath := filepath.Join(paths.AgentsDir, name)
 		raw, err := os.ReadFile(srcPath)
 		if err != nil {
@@ -66,34 +78,81 @@ func migrateAgentFilesToYAML(ctx context.Context, paths Paths) error {
 		} else {
 			converted, err = normalizeLegacyYAMLAgent(raw)
 		}
-		if err != nil {
-			// Unparseable legacy file: leave untouched so loadAgents reports a loud LoadError.
+		if err != nil || len(converted) > legacyAgentMaxBytes {
 			continue
 		}
 		stem := strings.TrimSuffix(name, ext)
 		targetName := stem + ".yaml"
 		targetPath := filepath.Join(paths.AgentsDir, targetName)
-		if existing, rerr := os.ReadFile(targetPath); rerr == nil {
-			if !bytes.Equal(existing, converted) {
-				// Conflict with an independent .yaml file: leave both intact.
-				continue
-			}
-			// Identical bytes (crash after write, before archive): finish archiving.
-		} else if !os.IsNotExist(rerr) {
-			return fmt.Errorf("config: check %s: %w", targetPath, rerr)
-		} else {
-			if _, ierr := noclobber.InstallFile(paths.AgentsDir, targetName, converted); ierr != nil {
-				if noclobber.IsExist(ierr) {
-					continue
-				}
-				return fmt.Errorf("config: migrate %s: %w", name, ierr)
-			}
-		}
-		if err := archiveLegacyAgent(srcPath, archiveDir, name); err != nil {
-			return fmt.Errorf("config: archive legacy agent %s: %w", name, err)
+		if err := commitLegacyAgentMigration(paths.AgentsDir, srcPath, targetPath, targetName, archiveDir, name, raw, converted); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+func commitLegacyAgentMigration(agentsDir, srcPath, targetPath, targetName, archiveDir, origName string, origRaw, converted []byte) error {
+	srcInfo, err := os.Lstat(srcPath)
+	if err != nil {
+		return fmt.Errorf("config: stat %s: %w", srcPath, err)
+	}
+	dstInfo, derr := os.Lstat(targetPath)
+	if derr == nil && os.SameFile(srcInfo, dstInfo) {
+		// Case-insensitive FS (e.g. foo.YAML == foo.yaml): archive a no-clobber
+		// copy first, then rewrite to canonical lowercase filename via a staging
+		// name so the live agent is never deleted.
+		if err := archiveBytesCopy(archiveDir, origName, origRaw); err != nil {
+			return fmt.Errorf("config: archive legacy agent %s: %w", origName, err)
+		}
+		stagePath := filepath.Join(agentsDir, fmt.Sprintf(".%s.%d.migrate", targetName, time.Now().UnixNano()))
+		if err := noclobber.ReplaceFile(stagePath, converted); err != nil {
+			return fmt.Errorf("config: stage %s: %w", origName, err)
+		}
+		if err := os.Remove(srcPath); err != nil {
+			_ = os.Remove(stagePath)
+			return fmt.Errorf("config: replace case-only %s: %w", origName, err)
+		}
+		if err := os.Rename(stagePath, targetPath); err != nil {
+			return fmt.Errorf("config: finalize %s: %w", targetName, err)
+		}
+		return nil
+	}
+	if derr == nil {
+		existing, rerr := os.ReadFile(targetPath)
+		if rerr != nil {
+			return fmt.Errorf("config: read existing %s: %w", targetPath, rerr)
+		}
+		if !bytes.Equal(existing, converted) {
+			return nil // conflict with an independent .yaml file: leave both intact
+		}
+		// Identical bytes (crash after write, before archive): finish archiving.
+	} else if !os.IsNotExist(derr) {
+		return fmt.Errorf("config: stat %s: %w", targetPath, derr)
+	} else {
+		if _, ierr := noclobber.InstallFile(agentsDir, targetName, converted); ierr != nil {
+			if noclobber.IsExist(ierr) {
+				return nil
+			}
+			return fmt.Errorf("config: migrate %s: %w", origName, ierr)
+		}
+	}
+	if err := archiveLegacyAgent(srcPath, archiveDir, origName); err != nil {
+		return fmt.Errorf("config: archive legacy agent %s: %w", origName, err)
+	}
+	return nil
+}
+
+func archiveBytesCopy(archiveDir, baseName string, raw []byte) error {
+	if _, err := noclobber.InstallFile(archiveDir, baseName, raw); err == nil {
+		return nil
+	} else if !noclobber.IsExist(err) {
+		return err
+	}
+	ext := filepath.Ext(baseName)
+	stem := strings.TrimSuffix(baseName, ext)
+	alt := fmt.Sprintf("%s-%d%s", stem, time.Now().UnixNano(), ext)
+	_, err := noclobber.InstallFile(archiveDir, alt, raw)
+	return err
 }
 
 // archiveLegacyAgent moves srcPath into archiveDir without ever clobbering an
@@ -128,6 +187,7 @@ func convertMarkdownAgentToYAML(raw []byte) ([]byte, error) {
 	mapping := doc.Content[0]
 	hasName := false
 	hasSystemPrompt := false
+	sysPromptValIdx := -1
 	for i := 0; i+1 < len(mapping.Content); i += 2 {
 		switch mapping.Content[i].Value {
 		case "name":
@@ -135,6 +195,7 @@ func convertMarkdownAgentToYAML(raw []byte) ([]byte, error) {
 				hasName = true
 			}
 		case "system_prompt":
+			sysPromptValIdx = i + 1
 			if strings.TrimSpace(mapping.Content[i+1].Value) != "" {
 				hasSystemPrompt = true
 			}
@@ -151,10 +212,15 @@ func convertMarkdownAgentToYAML(raw []byte) ([]byte, error) {
 			style = yaml.LiteralStyle
 			val = body + "\n"
 		}
-		mapping.Content = append(mapping.Content,
-			&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "system_prompt"},
-			&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: val, Style: style},
-		)
+		valNode := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: val, Style: style}
+		if sysPromptValIdx >= 0 {
+			mapping.Content[sysPromptValIdx] = valNode
+		} else {
+			mapping.Content = append(mapping.Content,
+				&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "system_prompt"},
+				valNode,
+			)
+		}
 	}
 	return encodeYAMLNode(doc)
 }
@@ -209,7 +275,7 @@ func encodeYAMLNode(doc *yaml.Node) ([]byte, error) {
 }
 
 func splitAgentFrontmatter(raw string) (fm, body string, ok bool) {
-	s := strings.ReplaceAll(raw, "\r\n", "\n")
+	s := strings.TrimPrefix(strings.ReplaceAll(raw, "\r\n", "\n"), "\ufeff")
 	if !strings.HasPrefix(s, "---\n") {
 		return "", raw, false
 	}

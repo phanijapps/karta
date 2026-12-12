@@ -180,7 +180,11 @@ func resolveExistingAncestors(p string) (string, error) {
 		}
 		if target, lerr := os.Readlink(cur); lerr == nil {
 			if !filepath.IsAbs(target) {
-				target = filepath.Join(filepath.Dir(cur), target)
+				base, berr := filepath.EvalSymlinks(filepath.Dir(cur))
+				if berr != nil {
+					return "", berr
+				}
+				target = filepath.Join(base, target)
 			}
 			cur = filepath.Clean(target)
 			continue
@@ -247,11 +251,38 @@ func validateAgentSpec(spec *AgentSpec, homeDir string) error {
 		spec.Ward = ward
 	}
 	if folder != "" {
+		if len(folder) > 1024 {
+			return fmt.Errorf("folder exceeds 1024 characters")
+		}
 		resolved, ferr := ValidateAgentFolder(folder, homeDir)
 		if ferr != nil {
 			return ferr
 		}
 		spec.Folder = resolved
+	}
+	if len(spec.Tools) > 256 {
+		return fmt.Errorf("tools exceeds 256 entries")
+	}
+	for _, t := range spec.Tools {
+		if len(t) > 128 {
+			return fmt.Errorf("tool name exceeds 128 characters")
+		}
+	}
+	if len(spec.MCPs) > 128 {
+		return fmt.Errorf("mcps exceeds 128 entries")
+	}
+	for _, m := range spec.MCPs {
+		if len(m) > 128 {
+			return fmt.Errorf("mcp server name exceeds 128 characters")
+		}
+	}
+	if len(spec.AllowedSubagents) > 256 {
+		return fmt.Errorf("allowed_subagents exceeds 256 entries")
+	}
+	for _, s := range spec.AllowedSubagents {
+		if len(s) > 128 {
+			return fmt.Errorf("allowed_subagents entry exceeds 128 characters")
+		}
 	}
 	if spec.MaxSteps < 0 || spec.MaxSteps > 96 {
 		return fmt.Errorf("max_steps must be between 0 and 96")
@@ -266,6 +297,9 @@ func validateAgentSpec(spec *AgentSpec, homeDir string) error {
 		return fmt.Errorf("compaction must be one of default, none, clear, input-guard (got %q)", spec.Compaction)
 	}
 	spec.PromptKind = strings.TrimSpace(spec.PromptKind)
+	if len(spec.PromptKind) > 128 {
+		return fmt.Errorf("prompt_kind exceeds 128 characters")
+	}
 	if spec.PromptKind != "" && !agentPromptKindRe.MatchString(spec.PromptKind) {
 		return fmt.Errorf("prompt_kind must match [a-z][a-z0-9_]* (got %q)", spec.PromptKind)
 	}

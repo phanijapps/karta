@@ -10,7 +10,6 @@ import (
 
 	"zbot/engine/einohand/lib/modelsdev"
 	"zbot/engine/einohand/lib/providers"
-	"zbot/engine/einohand/lib/registry"
 )
 
 // wireCatalogFacts lends every catalogued model the facts the active
@@ -50,15 +49,13 @@ func catalogBindingWarnings(list []providers.Provider, ix *modelsdev.Index) []st
 	return out
 }
 
-// wireCatalogReports logs the catalog's binding warnings and the agents'
-// effort settings at boot and on every provider snapshot change — on the
-// one engine: they describe providers and agents, not an engine.
-func wireCatalogReports(reg *registry.Registry, provStore *providers.Store, catalog *providers.Catalog, name string) {
+// wireCatalogReports logs the catalog's binding warnings at boot and on every
+// provider snapshot change.
+func wireCatalogReports(provStore *providers.Store, name string) {
 	logf := func(format string, args ...any) { log.Printf(name+": "+format, args...) }
-	reportEfforts := watchAgentEffort(reg, modelEffortLevels(catalog), logf)
 	reportBindings := reportCatalogBindings(provStore, logf)
 	reportBindings()
-	provStore.SetOnSnapshotChange(func() { reportBindings(); reportEfforts() })
+	provStore.SetOnSnapshotChange(func() { reportBindings() })
 	if err := provStore.CatalogError(); err != nil {
 		log.Printf("%s: %v", name, err)
 	}

@@ -85,3 +85,37 @@ func TestMigrateLegacyAgentsHappyPathCrashRecoveryAndConflicts(t *testing.T) {
 		t.Fatal("conflicting clash.md must remain in place for LoadError")
 	}
 }
+
+func TestMigrateLegacyAgentsBOMEmptySystemPromptAndUppercaseYAML(t *testing.T) {
+	home := t.TempDir()
+	paths := NewPaths(home)
+	if err := os.MkdirAll(paths.AgentsDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(paths.DataDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. UTF-8 BOM + empty `system_prompt: ""` in frontmatter + non-empty body must not emit duplicate keys.
+	bomMD := "\ufeff---\r\nname: bom-agent\r\nsystem_prompt: \"\"\r\n---\r\nActual prompt body.\r\n"
+	if err := os.WriteFile(filepath.Join(paths.AgentsDir, "bom-agent.md"), []byte(bomMD), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// 2. Uppercase .YAML normalizes cleanly to lowercase .yaml.
+	if err := os.WriteFile(filepath.Join(paths.AgentsDir, "upper.YAML"), []byte("name: upper\ndescription: Uppercase ext\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrateAgentFilesToYAML(context.Background(), paths); err != nil {
+		t.Fatalf("migrateAgentFilesToYAML: %v", err)
+	}
+	got, err := os.ReadFile(filepath.Join(paths.AgentsDir, "bom-agent.yaml"))
+	if err != nil {
+		t.Fatalf("bom-agent.yaml missing: %v", err)
+	}
+	if strings.Count(string(got), "system_prompt:") != 1 || !strings.Contains(string(got), "Actual prompt body.") {
+		t.Fatalf("expected single system_prompt with body, got:\n%s", got)
+	}
+	if _, err := os.Stat(filepath.Join(paths.AgentsDir, "upper.yaml")); err != nil {
+		t.Fatalf("upper.yaml missing: %v", err)
+	}
+}

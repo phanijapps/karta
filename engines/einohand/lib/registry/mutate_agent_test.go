@@ -172,6 +172,46 @@ func TestAgentCapacityEnforced(t *testing.T) {
 	}
 }
 
+func TestAgentFolderRelativeDanglingSymlinkAndConcurrentMutationRace(t *testing.T) {
+	r, home, agDir := loadedAgentReg(t)
+	runsDir := filepath.Join(home, "runs")
+	if err := os.MkdirAll(runsDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Symlink outside home pointing into home/runs, plus a relative dangling
+	// symlink inside it escaping to ../data/newdir (inside home!).
+	outsideLink := filepath.Join(t.TempDir(), "link-to-runs")
+	if err := os.Symlink(runsDir, outsideLink); err != nil {
+		t.Fatal(err)
+	}
+	danglingRel := filepath.Join(runsDir, "dangling-rel")
+	if err := os.Symlink(filepath.Join("..", "data", "newdir"), danglingRel); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.CreateAgent(AgentSpec{Name: "rel-escape", Folder: filepath.Join(outsideLink, "dangling-rel")}); !hasMutCode(err, ErrInvalidManifest) {
+		t.Fatalf("relative dangling symlink into home must fail ErrInvalidManifest, got %v", err)
+	}
+
+	// Concurrent Create/Update/LoadAll must remain race-free and consistent.
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for i := 0; i < 10; i++ {
+			r.LoadAll(Dirs{Agents: agDir})
+		}
+	}()
+	for i := 0; i < 10; i++ {
+		name := fmt.Sprintf("race-%02d", i)
+		if _, err := r.CreateAgent(AgentSpec{Name: name, Description: "r"}); err != nil {
+			t.Fatalf("concurrent create %s: %v", name, err)
+		}
+		if _, err := r.UpdateAgent(name, AgentSpec{Description: "r2"}); err != nil {
+			t.Fatalf("concurrent update %s: %v", name, err)
+		}
+	}
+	<-done
+}
+
 func hasMutCode(err error, want MutationErrorCode) bool {
 	var me *MutationError
 	return errors.As(err, &me) && me.Code == want

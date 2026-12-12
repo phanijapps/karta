@@ -303,7 +303,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	}
 	catalog := kit.catalog
 	go semantic.Run(nil) // after the mount: the pick reads the catalog the mount restored
-	wireCatalogReports(reg, provStore, catalog, prod.Name)
+	wireCatalogReports(provStore, prod.Name)
 	// Quick Chat: its kind is the exchange's one system message (the
 	// recall rides inside as the context section).
 	wireLeanChat(chatSvc, alayaSys, renderer)

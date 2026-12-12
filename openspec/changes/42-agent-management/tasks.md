@@ -30,5 +30,5 @@
 
 ## 7. Review and hardening
 
-- [ ] 7.1 Run the read-only `zbot-reviewer` subagent over the entire `42-agent-management` diff against all constitution boundaries (Eino-free `lib/`, CLI rule 5.5b, contract-first rule 5.3, Rule 1 folder containment, LOC/hygiene gates) and fix every P0/P1 finding (and fix or document P2s).
-- [ ] 7.2 Re-run `CONTRACT_CHANGE=1 task verify:backend` (which `task verify` delegates to) + real-binary CLI smoke test (`zbot agents create|show|update|list|delete` + `$<agent>` run) and confirm 100% green after the final edit.
+- [x] 7.1 Run the read-only `zbot-reviewer` subagent over the entire `42-agent-management` diff against all constitution boundaries (Eino-free `lib/`, CLI rule 5.5b, contract-first rule 5.3, Rule 1 folder containment, LOC/hygiene gates) and fix every P0/P1 finding (and fix or document P2s).
+- [x] 7.2 Re-run `CONTRACT_CHANGE=1 task verify:backend` (which `task verify` delegates to) + real-binary CLI smoke test (`zbot agents create|show|update|list|delete` + `$<agent>` run) and confirm 100% green after the final edit.

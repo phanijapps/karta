@@ -78,6 +78,11 @@ func TestAgentCRUDHandlersRoundTripAndErrors(t *testing.T) {
 	if tr := do(http.MethodPost, "/api/agents", `{"name":"ok"}{"extra":1}`); tr.Code != http.StatusBadRequest {
 		t.Fatalf("trailing JSON = %d: %s", tr.Code, tr.Body.String())
 	}
+	// Oversized request body (>512 KiB) fails with 400 before parsing.
+	oversized := `{"name":"huge","system_prompt":"` + strings.Repeat("a", (512<<10)+1024) + `"}`
+	if big := do(http.MethodPost, "/api/agents", oversized); big.Code != http.StatusBadRequest {
+		t.Fatalf("oversized body = %d: %s", big.Code, big.Body.String())
+	}
 	// 5. GET detail -> 200; unknown -> 404.
 	if g := do(http.MethodGet, "/api/agents/coder", ""); g.Code != http.StatusOK || !strings.Contains(g.Body.String(), "Line B") {
 		t.Fatalf("GET /api/agents/coder = %d: %s", g.Code, g.Body.String())

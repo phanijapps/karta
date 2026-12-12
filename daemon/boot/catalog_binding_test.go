@@ -74,14 +74,14 @@ func TestCatalogBindingWarningIsWiredIntoTheRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(root), "wireCatalogReports(reg, provStore, catalog, prod.Name)") {
+	if !strings.Contains(string(root), "wireCatalogReports(provStore, prod.Name)") {
 		t.Errorf("boot.Run does not call wireCatalogReports — the warning would be a function nobody calls")
 	}
 	src, err := os.ReadFile("catalog.go")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, call := range []string{"reportCatalogBindings(provStore, logf)", "reportBindings()", "provStore.SetOnSnapshotChange(", "watchAgentEffort(reg, modelEffortLevels(catalog), logf)", "provStore.CatalogError()"} {
+	for _, call := range []string{"reportCatalogBindings(provStore, logf)", "reportBindings()", "provStore.SetOnSnapshotChange(", "provStore.CatalogError()"} {
 		if !strings.Contains(string(src), call) {
 			t.Errorf("wireCatalogReports does not call %s — the warning would be a function nobody calls", call)
 		}

@@ -140,3 +140,25 @@ func TestAgentDollarCommandWorkspaceAndKartaAgentVerbs(t *testing.T) {
 		t.Fatal("expected durable tool_call event with canonical 'tool_call' payload key")
 	}
 }
+
+func TestAgentMaxParallelClampsToDaemonCeiling(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "clamp.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	eng := New(Deps{
+		Providers:  fakeProviders{},
+		Store:      st,
+		Snapshot:   func() registry.Snapshot { return registry.Snapshot{} },
+		Delegation: Delegation{MaxDepth: 1, MaxChildren: 2},
+	})
+	d := eng.delegatorFor(&liveRun{}, runScope{}, driveInput{req: resolvedRequest{maxParallel: 10}})
+	if d == nil || d.maxChildren() != 2 {
+		t.Fatalf("agent max_parallel=10 must clamp to daemon ceiling 2, got %v", d)
+	}
+	dLower := eng.delegatorFor(&liveRun{}, runScope{}, driveInput{req: resolvedRequest{maxParallel: 1}})
+	if dLower == nil || dLower.maxChildren() != 1 {
+		t.Fatalf("agent max_parallel=1 below ceiling 2 must keep 1, got %v", dLower)
+	}
+}

@@ -2,8 +2,8 @@
 
 File-driven registry over the control plane: prompts, agents, skills,
 hooks, and MCP manifests loaded from the config tree into immutable
-snapshots, plus the write paths (CRUD) for the two managed kinds —
-MCPs and skills. Imports `domain` (hook event names) and stdlib +
+snapshots, plus the write paths (CRUD) for the three managed kinds —
+agents, MCPs, and skills. Imports `domain` (hook event names) and stdlib +
 yaml/fsnotify; sits beside `config` in the dependency graph — the
 daemon wires `config.Paths` into `registry.Dirs`, registry never
 imports config.
@@ -16,30 +16,24 @@ imports config.
   errors, coherent with the current snapshot (swap-despite-errors: an
   entry whose file no longer loads is absent, its error names the file).
 - Formats: prompts `*.md` (Go text/template, stem = name); agents
-  `*.yaml` + `*.md` frontmatter (body = system prompt); skills
+  `*.yaml` only (single canonical YAML format; leftover `.md`/`.yml`/`.YAML`
+  files surface as explicit `LoadError`s; `ValidateAgentFolder` enforces Rule 1
+  containment outside and not ancestor of Karta home); skills
   `<dir>/SKILL.md` (Agent Skills frontmatter); hooks `*.yaml` (six-event
   enum, compiling matcher, required command); mcps `*.yaml` (stdio
   and/or streamable-http — at least one transport, both is a valid
   dual-transport server). Skill frontmatter decodes into a DTO whose
   `path` field is a sink: authored paths are ignored, `SkillSpec.Path`
   is always the directory walk's value. Duplicate names (agents, hooks,
-  mcps, skills) are reported and the lexicographically first file wins.
-  Kinds are capacity-bounded (mcps 128, skills 256): overflow files get
-  load errors, so API lists are complete within the bound.
-- Write paths (mutate.go + mutate_mcp.go / mutate_skill.go / schedules.go /
-  mutate_files.go): `Create/Update/Delete` for MCPs and skills
-  under the reload mutex, serialized with watcher flushes. All file
-  writes are atomic (temp+rename, never truncating in place); creates
-  and rename targets install NO-CLOBBER (hard link for files,
-  renameat2(RENAME_NOREPLACE) for directories on Linux — see
-  noclobber_*.go for the guarded fallback), so occupied paths fail
-  `duplicate_name` even when the occupant is invisible to the snapshot.
-  After any failed filesystem step the kind is reloaded from disk and
-  THAT is published (disk truth wins). Managed names
-  (`^[a-z0-9][a-z0-9-]{0,63}$` minus Windows reserved) are required
-  only of API create/rename targets — legacy stems and `.yml` files are
-  editable in place via their loaded source path; renames normalize
-  (an MCP rename retry resumes over its own byte-identical target).
+  mcps, skills) are reported and the lexicographically first file wins
+  (`Snapshot.AgentConflicts` records conflicting agent files so mutations
+  refuse ambiguous targets). Kinds are capacity-bounded (agents 256,
+  mcps 128, skills 2048): overflow files get load errors, so API lists
+  are complete within the bound.
+- Write paths (mutate.go + mutate_agent.go / mutate_mcp.go / mutate_skill.go /
+  schedules.go / mutate_files.go): `Create/Update/Delete` for agents
+  (immutable name, `*[]string` tri-state preservation for `tools`/`mcps`,
+  `ErrProtected` on system agents), MCPs, and skills under `reloadMu`.
   `CreateMCPFromKey` is the import create: `Slugify` (the one
   normalizer, exported) turns the pasted key into the stem and
   duplicates (snapshot name, occupied target path, same-paste slug

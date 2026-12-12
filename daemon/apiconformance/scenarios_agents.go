@@ -58,6 +58,15 @@ func scenarioAgentsCRUD(ctx context.Context, d *Driver) error {
 		return fmt.Errorf("duplicate create: want 409 duplicate_name, got %s %s", status(dup.HTTPResponse), string(dup.Body))
 	}
 
+	// System agent delete -> 409 system_agent.
+	sysDel, err := d.Client.DeleteAgentWithResponse(ctx, "intent-analyst")
+	if err != nil {
+		return fmt.Errorf("system agent delete: %w", err)
+	}
+	if sysDel.HTTPResponse.StatusCode != http.StatusConflict || sysDel.JSON409 == nil || sysDel.JSON409.Code != "system_agent" {
+		return fmt.Errorf("system agent delete: want 409 system_agent, got %s %s", status(sysDel.HTTPResponse), string(sysDel.Body))
+	}
+
 	listed, err := d.Client.ListAgentsWithResponse(ctx)
 	if err != nil {
 		return fmt.Errorf("list agents: %w", err)
@@ -235,6 +244,25 @@ func scenarioAgentsDollarLifecycle(ctx context.Context, d *Driver) error {
 	}
 	if !matched {
 		return fmt.Errorf("$%s did not run in %s: %+v", name, agentFolder, sendRes.JSON200.Messages)
+	}
+
+	// Explicitly delete the agent and verify subsequent $<agent> fails cleanly.
+	delRes, err := d.Client.DeleteAgentWithResponse(ctx, name)
+	if err != nil {
+		return fmt.Errorf("delete folder agent: %w", err)
+	}
+	if delRes.HTTPResponse.StatusCode != http.StatusNoContent {
+		return fmt.Errorf("delete folder agent: want 204, got %s", status(delRes.HTTPResponse))
+	}
+	afterDel, err := d.Client.SendChatMessageWithResponse(ctx, c.SendChatMessageJSONRequestBody{
+		Model: "fake/m",
+		Text:  "$" + name + " should fail",
+	})
+	if err != nil {
+		return fmt.Errorf("post-delete send: %w", err)
+	}
+	if afterDel.HTTPResponse.StatusCode == http.StatusOK && (afterDel.JSON200 == nil || afterDel.JSON200.Error == nil) {
+		return fmt.Errorf("post-delete $%s unexpectedly succeeded: %+v", name, afterDel.JSON200)
 	}
 	return nil
 }

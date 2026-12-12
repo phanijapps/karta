@@ -10,7 +10,10 @@ the residual microsecond window on empty-dir targets is documented).
 
 - `Move(old, new)` — rename refusing an occupied destination
   (`os.ErrExist`); files and directories alike.
-- `IsExist(err)` — the occupied-destination predicate.
+- `InstallFile(dir, name, raw)` — atomic no-clobber file install (temp file +
+  hard link), returning `os.ErrExist` if occupied.
+- `ReplaceFile(path, raw)` — atomic file overwrite (temp file + rename).
+- `IsExist(err)` — the occupied-destination predicate (unwraps wrapped errors).
 
 ## Boundaries
 
@@ -21,4 +24,4 @@ the residual microsecond window on empty-dir targets is documented).
 
 ## Key entrypoints
 
-`Move`, `IsExist`.
+`Move`, `InstallFile`, `ReplaceFile`, `IsExist`.

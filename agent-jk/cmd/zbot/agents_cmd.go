@@ -176,15 +176,15 @@ func newAgentsCreateCmd(api apiProvider) *cobra.Command {
 			if hasPrompt {
 				body.SystemPrompt = &promptText
 			}
-			if f.maxSteps > 0 {
+			if cmd.Flags().Changed("max-steps") {
 				v := f.maxSteps
 				body.MaxSteps = &v
 			}
-			if f.maxParallel > 0 {
+			if cmd.Flags().Changed("max-parallel") {
 				v := f.maxParallel
 				body.MaxParallel = &v
 			}
-			if f.memoryRecallLimit > 0 {
+			if cmd.Flags().Changed("memory-recall-limit") {
 				v := f.memoryRecallLimit
 				body.MemoryRecallLimit = &v
 			}
@@ -406,6 +406,26 @@ func printAgentDetail(cmd *cobra.Command, d *c.AgentDetail) error {
 	}
 	if d.Model != nil && *d.Model != "" {
 		_, _ = fmt.Fprintf(w, "model:        %s\n", *d.Model)
+	}
+	if d.PromptKind != nil && *d.PromptKind != "" {
+		_, _ = fmt.Fprintf(w, "prompt_kind:  %s\n", *d.PromptKind)
+	}
+	if d.Tools != nil {
+		if len(*d.Tools) == 0 {
+			_, _ = fmt.Fprintf(w, "tools:        (none)\n")
+		} else {
+			_, _ = fmt.Fprintf(w, "tools:        %s\n", strings.Join(*d.Tools, ", "))
+		}
+	}
+	if d.Mcps != nil {
+		if len(*d.Mcps) == 0 {
+			_, _ = fmt.Fprintf(w, "mcps:         (none)\n")
+		} else {
+			_, _ = fmt.Fprintf(w, "mcps:         %s\n", strings.Join(*d.Mcps, ", "))
+		}
+	}
+	if d.AllowedSubagents != nil && len(*d.AllowedSubagents) > 0 {
+		_, _ = fmt.Fprintf(w, "subagents:    %s\n", strings.Join(*d.AllowedSubagents, ", "))
 	}
 	if d.MaxSteps != nil && *d.MaxSteps > 0 {
 		_, _ = fmt.Fprintf(w, "max_steps:    %d\n", *d.MaxSteps)

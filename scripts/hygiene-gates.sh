@@ -45,7 +45,7 @@ B_OVERBUDGET=0    # non-test, non-generated files > 500 LOC outside the four gra
 B_NOLINT=110      # nolint directives — each is a suppressed warning. 220 → 110 on 2026-12-06: the donor's 110 left with the donor (10). The 110 that remain are the copied engine shard's (97), the daemon's (10), the tools shard's (2) and the product's (1) — donor-verbatim, ratcheted since 05
 B_MARKERS=0       # TODO|FIXME|HACK in non-test Go
 B_DEPRECATED=0    # 'Deprecated:' markers — none today; tracked, not banned
-B_PANICS=6        # panic( outside main/test/generated: seedassets.go x3 (config seed invariants), memory/alaya/ids.go, zh/domain/tool.go (Multi's duplicate-name contract), daemon/apiconformance/daemon.go. 12 → 6 on 2026-12-06: the donor's six left with the donor (10)
+B_PANICS=4        # panic( outside main/test/generated: seedassets.go x1 (config seed invariant; agents_v1/v2 retired in 42), memory/alaya/ids.go, zh/domain/tool.go (Multi's duplicate-name contract), daemon/apiconformance/daemon.go. 12 → 6 (10) → 4 (42)
 B_RAWANY=3        # named `any` fields across the tree: a JSON-schema object + 2 deliberate YAML sinks (providers/chat.go, registry/skills.go)
 B_LINT=0          # golangci-lint findings over every module. 50 → 0 on 2026-12-06 (10): the 50 was never the debt — it was golangci's default per-linter CAP; the real debt (93 exported-comment findings, all zh/domain) is paid, and golangci.yml sets max-issues-per-linter/max-same-issues to 0 so a count can never be a cap again.
 

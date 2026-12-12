@@ -45,13 +45,14 @@ in the dependency graph (nothing here imports registry/eventbus/engine).
   moves entries up one-by-one, never overwriting, hand-move-aware.
 - Skill seeds target `paths.SkillsDir`; prompt seeds stay in
   `config/prompts/` (daemon config, not user skills).
-- The honesty-contract upgrade (delegation-truthfulness): the
-  research-agent and builder-agent seeds carry `require_tool_use: true`
-  and a "never describe a step you did not take" clause; homes seeded
-  before it upgrade ONCE under `.agent-seeds-honesty`
-  (`upgradeAgentSeedsHonesty`) and only when the user's copy is still
-  byte-identical to the embedded pre-honesty seed
-  (`seedassets/agents_v1/`) — edited copies are never touched.
+- Agent seeds (`seedassets/agents/*.example.yaml`, 42): seeded write-once in
+  canonical `.yaml` format (`system_prompt: |`). `migrateAgentFilesToYAML`
+  (`agent_migrate.go`) runs crash-restartably before seeding, converting
+  legacy `.md`/`.yml`/uppercase `.YAML` agent files to `<stem>.yaml` via
+  `noclobber.InstallFile` and archiving originals under
+  `~/.zbot/data/legacy-agents/` (never deleting user bytes; conflicts left
+  in place for loud `LoadError`). Legacy `agents_v1`/`agents_v2` `.md`
+  seed upgrades were retired in 42.
 - The role's third version (40c, `seedassets_role_v3.go`): the shipped
   `role.md` names `karta delegate`, not the retired engines' tools; a
   home whose copy is still the v2 body (`seedassets/persona_v2/`) gets
@@ -100,10 +101,7 @@ in the dependency graph (nothing here imports registry/eventbus/engine).
   model),
   `compaction.tool_result_cap` (legacy setting, still parsed; the daemon does not apply it under exact-evidence policy), and
   `compaction.summarizer` (optional provider/model; empty = the run's own
-  model). Absent keys default; unknown values fail loudly. The builder
-  seed carries `reasoning_effort: low` and upgrades once per home from
-  its byte-identical post-honesty copy (`.agent-seeds-effort`;
-  `upgradeAgentSeeds` is the shared once-per-home rewrite).
+  model). Absent keys default; unknown values fail loudly.
 
 **The MCP section joins a home's research kind (36).** The seeded research kind ends `- skills: $skills` then `- mcp: $mcp`. A home whose `research.yaml` still ends with the shipped dynamic tail (context, task_analysis, ward_step, skills) and names no `mcp` line anywhere gains that last line once (`migrateMCPSection`, on a marked home too; `rewriteKindFile` keeps the mode, crash-atomically). An owner-shaped file is never written — the owner adds the line.
 
