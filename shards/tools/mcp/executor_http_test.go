@@ -312,12 +312,14 @@ func TestADeadUrlServerRedialsOnTheNextCall(t *testing.T) {
 }
 
 // TestAStallingUrlServerDoesNotHoldTheStart: a URL server that accepts
-// the connection and never answers cannot hold a start past the header
-// timeout — the SDK detaches the dial's context, so the bound is the
-// transport's (review round 1, P1-3).
+// the connection and never answers cannot hold a start (review round 1,
+// P1-3). A stalling handshake POST is bounded by the start's own context
+// (the SDK passes it on those requests) and by the dial's bound; the
+// standalone SSE GET the SDK would open on a DETACHED context is not
+// opened at all for a URL server — the second half shows the start
+// completing while only that GET would stall.
 func TestAStallingUrlServerDoesNotHoldTheStart(t *testing.T) {
-	t.Cleanup(func() { zbotmcp.SetURLTimeouts(zbotmcp.URLHeadTimeout(), zbotmcp.URLHeadTimeout()) }) // the production bounds back
-	zbotmcp.SetURLTimeouts(300*time.Millisecond, 300*time.Millisecond)
+	t.Cleanup(zbotmcp.SetURLTimeouts(300*time.Millisecond, 300*time.Millisecond))
 	release := make(chan struct{})
 	var servePost atomic.Bool // false: nothing answers; true: the handshake's POSTs answer, only the GET stalls
 	srv := sdk.NewServer(&sdk.Implementation{Name: "http-echo", Version: "0"}, nil)
@@ -350,7 +352,9 @@ func TestAStallingUrlServerDoesNotHoldTheStart(t *testing.T) {
 	// the handshake answers and only the standalone GET would stall: a URL server opens none, so a start completes and offers the tool (a fresh executor: the first's entry sits in its backoff)
 	exec.Close()
 	servePost.Store(true)
-	exec = zbotmcp.NewExecutor(context.Background(), map[string]domain.MCPSpec{"web": {URL: ts.URL}}, lg.logf)
+	fresh := zbotmcp.NewExecutor(context.Background(), map[string]domain.MCPSpec{"web": {URL: ts.URL}}, lg.logf)
+	defer fresh.Close()
+	exec = fresh
 	began = time.Now()
 	exec.Refresh(context.Background())
 	if took := time.Since(began); took > 5*time.Second {
@@ -397,8 +401,7 @@ func TestASlowUrlToolCallKeepsItsWholeDeadline(t *testing.T) {
 	})
 	ts := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return srv }, nil))
 	t.Cleanup(ts.Close)
-	t.Cleanup(func() { zbotmcp.SetURLTimeouts(zbotmcp.URLHeadTimeout(), zbotmcp.URLHeadTimeout()) })
-	zbotmcp.SetURLTimeouts(200*time.Millisecond, 5*time.Second) // a short dial, a long first-byte wait
+	t.Cleanup(zbotmcp.SetURLTimeouts(200*time.Millisecond, 5*time.Second)) // a short dial, a long first-byte wait
 	exec := zbotmcp.NewExecutor(context.Background(), map[string]domain.MCPSpec{"web": {URL: ts.URL}}, func(string, ...any) {})
 	exec.Refresh(context.Background())
 	defer exec.Close()

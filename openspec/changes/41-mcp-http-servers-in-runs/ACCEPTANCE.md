@@ -73,11 +73,11 @@ Round 2 (review) added six:
 | 41.3 a query-less endpoint keeps other question marks | the query strip on every endpoint | `http://127.0.0.1:9/mcp: …` (the redirect's `?` gone) |
 | 41.3 a short percent-encoded value keeps the floor | the floor on the raw value only | `http://127.0.0.1:9/mcp/?v=%31%32&k=SECRET123: …` |
 | 41.3 a quoted endpoint is scrubbed | the `%q` form not replaced | `http://127.0.0.1:9/mcp/?k=SECRET123"x: …` |
-| 41.3 the data-race seam | — | see below |
+| 41.3b the standalone stream is not opened | `DisableStandaloneSSE` off alone | `tool "mcp_web_echo" is not offered (tools: [])` (the start fails on the stalled GET) |
 
-Not planted, recorded: *a transport-less spec is skipped silently* (`TestAServerWithNoTransportIsSkipped`) — the base kept that rule, so no plant distinguishes it; the SDK's standalone-SSE switch on its own, which the bounds already cover — the stalling plant removes the stream and the retries together; and *a URL server registers no list-changed handler* — its effect (the SDK's detached listener) shows only on a server negotiating a protocol the SDK's own test server does not speak.
+Not planted, recorded: *a transport-less spec is skipped silently* (`TestAServerWithNoTransportIsSkipped`) — the base kept that rule, so no plant distinguishes it; and *a URL server registers no list-changed handler* — its effect (the SDK's detached listener) shows only on a server negotiating a protocol the SDK's own test server does not speak.
 
-The seam's race (round 2, P1-2) is by construction: the timeouts and the client have one owner, `urlClientMu`; the tests set the timeouts only before a dial, and the suite runs under `-race`.
+The seam's race (round 2, P1-2) is by construction, not by a plant: the timeouts and the client have one owner, `urlClientMu`; a test sets the timeouts through a seam that returns the restore, and the suite runs under `-race`.
 
 Each restored byte-identical; every package green after.
 
