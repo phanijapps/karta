@@ -58,6 +58,7 @@ func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *eng
 		Snapshot:         in.reg.Snapshot,
 		Hooks:            &hooks.Runner{Snapshot: in.reg.Snapshot},
 		ContextPolicyFor: in.contextPolicies,
+		Delegation:       einohand.Delegation{MaxDepth: in.delegation.MaxDepth, MaxChildren: in.delegation.MaxParallelChildren},
 		InputBudget: func(providerName, modelID string) int {
 			n, err := kit.budget(providerName, modelID)
 			if err != nil {

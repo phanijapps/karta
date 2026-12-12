@@ -72,6 +72,14 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 		// the run's `karta` bridge closes before the terminal frame: a
 		// script still holding a `karta` call gets exit 4, nothing runs late
 		e.closeBridge(rc.execID)
+		// the children go first (40): admission closes, what still runs is
+		// cancelled and joined, and every completion precedes the terminal
+		// frame — nothing of this run outlives it
+		if rc.delegator != nil {
+			joinCtx, stopJoin := context.WithTimeout(termCtx, childJoinBudget)
+			rc.delegator.join(joinCtx)
+			stopJoin()
+		}
 		if n := rc.losses.count(); n > 0 {
 			status, terminal = "failed", ""
 			errText = fmt.Sprintf("%d durable write(s) failed; first: %s", n, rc.losses.first())
@@ -89,6 +97,8 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 			e.emit(termCtx, rc, domain.EventSession, terminal)
 		}
 		close(rc.events)
+		run.recordEnd(status, errText, totals) // the delegator's and the supervisor's last read (40)
+		run.close()
 	}()
 	goalRow, ok := e.startRun(ctx, rc, in.req)
 	if !ok {
@@ -101,6 +111,7 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 	began := time.Now()
 	maxSteps := in.req.maxSteps
 	for step := 1; ; step++ {
+		run.step.Store(int64(step)) // what a `karta delegate status` reads of a child (40)
 		if ctx.Err() != nil {
 			status, terminal = deadlineOrCancel(ctx)
 			return
@@ -130,8 +141,9 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 			// the model decides (33): at the bound a tool-free checkpoint asks
 			// finish or continue; the ceiling and a malformed reply end it
 			// with a tool-free answer — never a silent stop
-			if maxSteps < budgetCeiling {
+			if maxSteps < budgetCeiling && !in.req.child {
 				asked, reason, ok := e.checkpoint(ctx, in, rc, history, live, maxSteps, began, &calls, totals)
+				run.calls.Store(int64(calls))
 				if ctx.Err() != nil {
 					status, terminal = deadlineOrCancel(ctx)
 					return
@@ -145,10 +157,13 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 					continue
 				}
 				e.emit(ctx, rc, domain.EventAgentStep, "budget: the model did not ask for more steps — answering now")
+			} else if in.req.child {
+				e.emit(ctx, rc, domain.EventAgentStep, fmt.Sprintf("budget: the step budget (%d) is spent — answering now", maxSteps)) // a child asks no one for more (40)
 			} else {
 				e.emit(ctx, rc, domain.EventAgentStep, fmt.Sprintf("budget: the ceiling (%d) is reached — answering now", budgetCeiling))
 			}
 			if !e.finishNow(ctx, in, rc, history, live, maxSteps, began, &calls, totals) {
+				run.calls.Store(int64(calls))
 				if ctx.Err() != nil {
 					status, terminal = deadlineOrCancel(ctx)
 					return
@@ -187,6 +202,7 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 		}
 		resp, err := in.chat.Generate(callCtx, msgs)
 		calls++
+		run.calls.Store(int64(calls))
 		if err != nil {
 			stop()
 			if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
@@ -277,7 +293,7 @@ func (e *Engine) executeCall(ctx context.Context, rc runScope, in driveInput, tc
 
 // runBash parses the one tool's arguments and resolves the command.
 func (e *Engine) runBash(ctx context.Context, rc runScope, in driveInput, tc schema.ToolCall) toolResult {
-	return e.resolveBash(ctx, rc, in.tools, e.deps.Hooks, tc.Function.Arguments)
+	return e.resolveBash(withCallID(ctx, tc.ID), rc, in.tools, e.deps.Hooks, tc.Function.Arguments) // the call's id names a child it starts (40)
 }
 
 // resolveBash is the one path a bash call takes, for the engine's runs and
@@ -323,7 +339,11 @@ func (e *Engine) startRun(ctx context.Context, rc runScope, req resolvedRequest)
 	if req.localOnly {
 		e.emit(ctx, rc, domain.EventAgentStep, "engine: local-only policy disables shared memory writes")
 	}
-	e.emit(ctx, rc, domain.EventSession, "goal: "+firstLine(req.goal))
+	if req.child {
+		e.emit(ctx, rc, domain.EventAgentStep, "delegated task: "+firstLine(req.goal)) // the parent's stream already opened this session (40)
+	} else {
+		e.emit(ctx, rc, domain.EventSession, "goal: "+firstLine(req.goal))
+	}
 	row, err := e.appendUserRow(rc, req.goal)
 	if err != nil {
 		e.emit(ctx, rc, domain.EventAgentStep, "engine: failed to persist goal: "+err.Error())
@@ -345,8 +365,9 @@ func (e *Engine) sessionEnd(ctx context.Context, rc runScope, status string) {
 	e.emitHookDecision(ctx, rc, domain.HookEvent{Event: domain.HookSessionEnd}, d)
 }
 
-// history reads the session's rows before the goal row and keeps the most
-// recent complete turns: from the last user row within the tail.
+// history reads the run's own rows before the goal row (its execution's,
+// within the session) and keeps the most recent complete turns: from the
+// last user row within the tail.
 func (e *Engine) history(rc runScope, goalSeq int64) []store.Message {
 	rows, err := e.deps.Store.Replay(rc.sessionID, 0, int(goalSeq)+1)
 	if err != nil {
@@ -355,7 +376,10 @@ func (e *Engine) history(rc runScope, goalSeq int64) []store.Message {
 	}
 	var before []store.Message
 	for _, r := range rows {
-		if r.Seq < goalSeq {
+		// this run's execution only (40): a delegated child's rows are its
+		// own context, never the parent's history — and the child never
+		// reads the parent's
+		if r.Seq < goalSeq && r.ExecutionID == rc.execID {
 			before = append(before, r)
 		}
 	}

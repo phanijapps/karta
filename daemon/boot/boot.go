@@ -293,7 +293,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	skillRows := skillRowsFor(home, kit, semantic)                                                // lazy: the engine assigns activeWardView in mountEngine, below
 	contextPolicies := contextPoliciesFor(cfg.Compaction, compaction.KnownPolicies(), log.Printf) // the one registry both planes ask (39)
 	if err := mounted.mountEngine(ctx, engineMountInputs{reg: reg, provStore: provStore, db: db, bus: bus, caps: mounted.caps, skillRows: skillRows, wardProvider: wardProvider, paths: paths,
-		contextPolicies: contextPolicies}, kit); err != nil {
+		contextPolicies: contextPolicies, delegation: cfg.Delegation}, kit); err != nil {
 		return err
 	}
 	catalog := kit.catalog

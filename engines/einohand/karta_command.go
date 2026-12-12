@@ -59,8 +59,7 @@ func Mediated(line string) bool {
 }
 
 // verbFamilies: verbs whose second word names the verb (plan.md §4).
-// (`delegate` is NOT a family: its second word is the agent, an argument.)
-var verbFamilies = map[string]bool{"memory": true, "knowledge": true, "skill": true, "mcp": true, "ward": true, "session": true, "plan": true, "context": true}
+var verbFamilies = map[string]bool{"memory": true, "knowledge": true, "skill": true, "mcp": true, "ward": true, "session": true, "plan": true, "context": true, "delegate": true}
 
 // control characters that end a shell command outside quotes; inside a
 // mediated command they are a syntax error (a command, never a pipeline).

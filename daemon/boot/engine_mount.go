@@ -32,7 +32,10 @@ type engineMountInputs struct {
 	// contextPolicies is the context policy per model (37); nil = the
 	// engine's standard policy, `compaction.One` (39).
 	contextPolicies func(provider, modelID string) compaction.ContextPolicy
-	paths           config.Paths
+	// delegation is the operator's hold on the delegation tree (40): the
+	// engine offers `karta delegate` to a root while max_depth is above 0.
+	delegation config.DelegationConfig
+	paths      config.Paths
 }
 
 // engineKit is what the engine's wiring hands back: the engine (already

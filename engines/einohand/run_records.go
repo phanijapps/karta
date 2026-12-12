@@ -37,6 +37,11 @@ type runScope struct {
 	// localOnly: the run started local-only — the one state under which a
 	// local-only ward may be entered (20).
 	localOnly bool
+	// delegator is the run's delegation seam (40): nil = no delegate verb.
+	delegator *delegator
+	// parentEvent nests a delegated child's frames under its delegation
+	// (the `delegation_started` event's id); "" at root.
+	parentEvent string
 }
 
 // lossLog is thread-safe: Steer's caller and the driver both write to it.
@@ -103,6 +108,9 @@ func (e *Engine) emitEvent(ctx context.Context, rc runScope, kind domain.Timelin
 	evt.SessionID, evt.ExecutionID, evt.Agent, evt.Kind = rc.sessionID, rc.execID, rc.agent, kind
 	if evt.Text == "" {
 		evt.Text = text
+	}
+	if evt.ParentID == "" {
+		evt.ParentID = rc.parentEvent
 	}
 	evt.Timestamp = time.Now().UTC()
 	if payload == nil {

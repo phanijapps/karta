@@ -33,7 +33,7 @@ func TestEinohandCommandRouting(t *testing.T) {
 			"karta memory recall \"the decision\"":                         {Verb: "memory recall", Args: []string{"the decision"}},
 			"karta help":                                                   {Verb: "help"},
 			"karta memory remember --json {\"kind\":\"fact\"}":             {Verb: "memory remember", JSON: `{"kind":"fact"}`},
-			"karta delegate scout -- map the auth flow":                    {Verb: "delegate", Args: []string{"scout"}, Task: "map the auth flow"},
+			"karta delegate scout -- map the auth flow":                    {Verb: "delegate scout", Task: "map the auth flow"}, // a family since 40; `scout` is no delegate verb
 			"karta knowledge about 'Ada Lovelace'":                         {Verb: "knowledge about", Args: []string{"Ada Lovelace"}},
 			"karta mcp call files read_file --json {\"path\":\"todo.md\"}": {Verb: "mcp call", Args: []string{"files", "read_file"}, JSON: `{"path":"todo.md"}`},
 		}

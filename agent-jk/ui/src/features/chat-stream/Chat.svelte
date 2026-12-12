@@ -14,7 +14,7 @@
   import type { Sessions } from '../../entities/session/session.svelte';
   import type { ChatMessage } from '../../shared/api/client';
   import { withPendingTurn, awaitingRow, PENDING_TURN_KEY } from './pending-turn';
-  import { isDelegationTool } from './delegation';
+  import { isDelegationLaunch } from './delegation';
   import { steeringDelivered } from '../../shared/sse/steering-status';
   import LiveNarration from './LiveNarration.svelte';
   import { deriveLive } from './live-activity';
@@ -217,7 +217,7 @@
         // Bind each open delegation call to the child execution that
         // follows: the next row's execution_id is the child's.
         const next = msgs[idx + 1];
-        if (next?.execution_id) for (const c of parseCalls(m)) if (isDelegationTool(c.name)) open.bindExecution(c.id, next.execution_id);
+        if (next?.execution_id) for (const c of parseCalls(m)) if (isDelegationLaunch(c.name)) open.bindExecution(c.id, next.execution_id);
         open.closeSettled((exec) => terminalExecs.has(exec));
       }
       if (m.role === 'user') {
@@ -232,7 +232,7 @@
         continue;
       }
       if (!cur) continue;
-      if (m.role === 'tool' && isDelegationTool(m.tool_name)) open.closeResult(m);
+      if (m.role === 'tool' && isDelegationLaunch(m.tool_name)) open.closeResult(m);
       if (m.role === 'assistant' && !m.tool_calls && (m.content || '').trim() !== '' && (!m.agent || m.agent === 'root') && open.size === 0) cur.answers.push(m);
       else cur.rows.push(m); // tool rows, intents, and sub-agent reports (shown via the delegation pills)
     }

@@ -1,0 +1,452 @@
+package einohand
+
+import (
+	"context"
+	"regexp"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/cloudwego/eino/components/model"
+	"github.com/cloudwego/eino/schema"
+
+	"zbot/shard/engine/providers"
+	"zbot/shard/engine/registry"
+	"zbot/zh/domain"
+)
+
+// Delegation (40a): `karta delegate run --agent NAME -- TASK` starts a
+// specialist — a separate execution in the parent's session, with its own
+// context — and `wait`, `status` and `cancel` act on it. The child's
+// answer folds back through `wait`; cancelling the parent cancels and
+// joins its children before the parent closes.
+
+var childIDPattern = regexp.MustCompile(`(exec-child-\S+)`)
+
+func reviewerAgent() registry.AgentSpec {
+	return registry.AgentSpec{Name: "reviewer", SystemPrompt: "You are a reviewer.", Description: "Reviews plans for flaws", MaxDepth: 0}
+}
+
+func muteAgent() registry.AgentSpec {
+	return registry.AgentSpec{Name: "mute", SystemPrompt: "You say nothing."} // no description: not offered for delegation
+}
+
+// react answers a request from itself (a step whose call needs what the
+// previous tool returned).
+func react(fn func(msgs []*schema.Message) *schema.Message) scriptStep {
+	return scriptStep{react: fn}
+}
+
+func bashCall(id, command string) *schema.Message {
+	return &schema.Message{Role: schema.Assistant, ToolCalls: []schema.ToolCall{{ID: id, Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs(command)}}}}
+}
+
+func lastToolResult(msgs []*schema.Message) string {
+	for i := len(msgs) - 1; i >= 0; i-- {
+		if msgs[i] != nil && msgs[i].Role == schema.Tool {
+			return msgs[i].Content
+		}
+	}
+	return ""
+}
+
+func childID(msgs []*schema.Message) string {
+	m := childIDPattern.FindStringSubmatch(lastToolResult(msgs))
+	if m == nil {
+		return "exec-child-missing"
+	}
+	return m[1]
+}
+
+// waitStep is the `karta delegate wait` for the child the previous step
+// started.
+func waitStep(id string, timeout int) scriptStep {
+	return react(func(msgs []*schema.Message) *schema.Message {
+		return bashCall(id, "karta delegate wait "+childID(msgs)+" --timeout "+strconv.Itoa(timeout))
+	})
+}
+
+// delegationHarness is a root under a roster that may delegate: the
+// parent's model is the harness's, a child's is `child` (chosen by the run
+// scope's agent).
+func delegationHarness(t *testing.T, maxSteps int, cfg Delegation, parent, child []scriptStep, agents ...registry.AgentSpec) *harness {
+	t.Helper()
+	sh := &scriptShell{}
+	h := newHarness(t, parent...)
+	h.tools = []domain.Tool{sh}
+	h.hooks = &fakeHooks{}
+	h.child = &fakeModel{script: child, release: make(chan struct{})}
+	base := t.TempDir()
+	h.runDir = func(sid string) string { return base + "/runs/" + sid }
+	roster := registry.Snapshot{Agents: map[string]registry.AgentSpec{}}
+	for _, a := range agents {
+		roster.Agents[a.Name] = a
+	}
+	h.engine = New(Deps{Providers: fakeProviders{}, Store: h.st, MaxSteps: maxSteps, Tools: fakeProvider{tools: h.tools}, RunDir: h.runDir, Hooks: h.hooks,
+		Snapshot:   func() registry.Snapshot { return roster },
+		Delegation: cfg,
+		NewModel: func(ctx context.Context, _ providers.Provider, _, _ string) (model.ToolCallingChatModel, error) {
+			if sc, ok := domain.RunScopeFrom(ctx); ok && sc.Agent != "" {
+				if _, named := roster.Agents[sc.Agent]; named {
+					return h.child, nil
+				}
+			}
+			return h.model, nil
+		}})
+	return h
+}
+
+func byKind(events []domain.TimelineEvent, kind domain.TimelineEventKind) []domain.TimelineEvent {
+	var out []domain.TimelineEvent
+	for _, ev := range events {
+		if ev.Kind == kind {
+			out = append(out, ev)
+		}
+	}
+	return out
+}
+
+func indexOf(events []domain.TimelineEvent, id string) int {
+	for i, ev := range events {
+		if ev.ID == id {
+			return i
+		}
+	}
+	return -1
+}
+
+func requestsMentioning(f *fakeModel, needle string) []int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []int
+	for i, req := range f.requests {
+		for _, m := range req {
+			if m != nil && strings.Contains(m.Content, needle) {
+				out = append(out, i)
+				break
+			}
+		}
+	}
+	return out
+}
+
+// TestDelegateRunFoldsTheChildsAnswerBack: the child runs as its own
+// execution in the parent's session, its frames attributed to it and
+// nested under the delegation, and `wait` returns its answer.
+func TestDelegateRunFoldsTheChildsAnswerBack(t *testing.T) {
+	parent := []scriptStep{
+		toolStep("c1", "karta delegate run --agent reviewer -- review the plan"),
+		waitStep("c2", 10),
+		react(func(msgs []*schema.Message) *schema.Message {
+			return &schema.Message{Role: schema.Assistant, Content: "root: " + lastToolResult(msgs)}
+		}),
+	}
+	child := []scriptStep{toolStep("k1", "echo child-internal-tool-output"), scriptStep{text: "the review: three flaws"}}
+	h := delegationHarness(t, 6, Delegation{MaxDepth: 1, MaxChildren: 3}, parent, child, reviewerAgent())
+	ch, err := h.run(context.Background(), "the root goal")
+	if err != nil {
+		t.Fatal(err)
+	}
+	events := drain(t, ch)
+	if last := events[len(events)-1]; last.Kind != domain.EventSession || last.Text != "run completed" {
+		t.Fatalf("terminal = %s %q", last.Kind, last.Text)
+	}
+	started := byKind(events, domain.EventDelegationStarted)
+	if len(started) != 1 {
+		t.Fatalf("delegation_started events: %d", len(started))
+	}
+	s := started[0].Delegation
+	if s == nil || !strings.HasPrefix(s.ExecutionID, "exec-child-reviewer-") || s.ChildAgent != "reviewer" || s.Task != "review the plan" || s.CallID != "c1" {
+		t.Fatalf("delegation_started: %+v", s)
+	}
+	done := byKind(events, domain.EventDelegationCompleted)
+	if len(done) != 1 || done[0].Delegation == nil || done[0].Delegation.ExecutionID != s.ExecutionID || done[0].Delegation.Status != "completed" || done[0].Delegation.TokensIn == 0 {
+		t.Fatalf("delegation_completed: %+v", done)
+	}
+	// the child's frames: attributed to the child's execution and agent, nested under the delegation, between started and completed
+	var childFrames int
+	for i, ev := range events {
+		if ev.ExecutionID != s.ExecutionID {
+			continue
+		}
+		childFrames++
+		if ev.Agent != "reviewer" || ev.ParentID != started[0].ID || i > indexOf(events, done[0].ID) {
+			t.Fatalf("child frame out of place: %d %+v", i, ev)
+		}
+	}
+	if childFrames < 3 { // the task, the shell step's call, its answer
+		t.Fatalf("child frames: %d", childFrames)
+	}
+	sid := "s-" + t.Name()
+	kids, err := h.st.ChildExecutions(sid, "exec-root-"+sid)
+	if err != nil || len(kids) != 1 || kids[0].Agent != "reviewer" || kids[0].Status != "completed" || kids[0].Task != "review the plan" {
+		t.Fatalf("children: %+v %v", kids, err)
+	}
+	rows, _ := h.st.Replay(sid, 0, 200)
+	var waitRow, rootAnswer string
+	for _, r := range rows {
+		if r.Role == "tool" && r.ToolCallID == "c2" {
+			waitRow = r.Content
+		}
+		if r.ExecutionID == "exec-root-"+sid && r.Role == "assistant" && r.ToolCalls == "" {
+			rootAnswer = r.Content
+		}
+	}
+	if !strings.Contains(waitRow, "the review: three flaws") || !strings.Contains(rootAnswer, "the review: three flaws") {
+		t.Fatalf("wait = %q; root answer = %q", waitRow, rootAnswer)
+	}
+	// the child's answer is its own last tool-free row; the parent's own rows carry no child row
+	if a, _ := h.st.ChildAnswer(sid, s.ExecutionID); a != "the review: three flaws" {
+		t.Fatalf("child answer = %q", a)
+	}
+	// the root was told it may delegate (the standing note: the lesson of 35c)
+	if n := requestsMentioning(h.model, "`karta help delegate` lists the agents"); len(n) == 0 {
+		t.Fatal("no root request carried the delegation note")
+	}
+	// hooks see the delegation under its inner name
+	for _, he := range h.hooks.events() {
+		if he.Event == domain.HookPreToolUse && he.ToolName == "delegate_run" {
+			return
+		}
+	}
+	t.Fatal("no pre-tool hook ran for delegate_run")
+}
+
+// TestTheChildSeesOnlyItsBriefAndTheRootOnlyTheAnswer: the child's context
+// is its agent body and its task — never the root's goal or rows; the
+// root's requests carry the child's answer (through `wait`) and none of
+// the child's own rows — in this run and in the session's next one.
+func TestTheChildSeesOnlyItsBriefAndTheRootOnlyTheAnswer(t *testing.T) {
+	parent := []scriptStep{
+		toolStep("c1", "karta delegate run --agent reviewer -- review the plan"),
+		waitStep("c2", 10),
+		toolStep("c3", "echo parent-internal-output"),
+		scriptStep{text: "first answer"},
+		scriptStep{text: "second answer"}, // the follow-up goal in the same session
+	}
+	child := []scriptStep{toolStep("k1", "echo child-internal-tool-output"), scriptStep{text: "child-final-answer"}}
+	h := delegationHarness(t, 8, Delegation{MaxDepth: 1, MaxChildren: 3}, parent, child, reviewerAgent())
+	if events := drain(t, mustRun(t, h, "the root goal")); events[len(events)-1].Text != "run completed" {
+		t.Fatalf("terminal = %q", events[len(events)-1].Text)
+	}
+	drain(t, mustRun(t, h, "and again"))
+	if len(h.child.requests) != 2 {
+		t.Fatalf("child requests: %d", len(h.child.requests))
+	}
+	for i, req := range h.child.requests {
+		blob := requestText(req)
+		if !strings.Contains(blob, "You are a reviewer.") || !strings.Contains(blob, "review the plan") {
+			t.Fatalf("child request %d lacks its brief:\n%s", i, blob)
+		}
+		if strings.Contains(blob, "the root goal") || strings.Contains(blob, "parent-internal-output") {
+			t.Fatalf("child request %d carries the root's words:\n%s", i, blob)
+		}
+	}
+	// the root's requests: never the child's own rows; the answer only once `wait` returned it
+	if n := requestsMentioning(h.model, "child-internal-tool-output"); len(n) != 0 {
+		t.Fatalf("root requests carrying the child's tool output: %v", n)
+	}
+	mentions := requestsMentioning(h.model, "child-final-answer")
+	// requests: 0 goal, 1 after run, 2 after wait (the answer), 3 after echo, 4 the second goal's first request
+	if len(mentions) == 0 || mentions[0] < 2 {
+		t.Fatalf("root requests carrying the child's answer: %v", mentions)
+	}
+	for _, i := range mentions {
+		if i == 1 {
+			t.Fatal("the root saw the child's answer before `wait` returned it")
+		}
+	}
+}
+
+func requestText(msgs []*schema.Message) string {
+	var b strings.Builder
+	for _, m := range msgs {
+		if m != nil {
+			b.WriteString(m.Content)
+			b.WriteString("\n")
+		}
+	}
+	return b.String()
+}
+
+func mustRun(t *testing.T, h *harness, goal string) <-chan domain.TimelineEvent {
+	t.Helper()
+	ch, err := h.run(context.Background(), goal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ch
+}
+
+// TestCancellingTheParentCancelsTheChild: `Cancel` on the root's session
+// ends its children first — their completion precedes the root's terminal
+// frame — and none is left running. (A run outlives its caller's context:
+// `Engine.Cancel` is the seam.)
+func TestCancellingTheParentCancelsTheChild(t *testing.T) {
+	block := scriptStep{block: true}
+	h := delegationHarness(t, 6, Delegation{MaxDepth: 1, MaxChildren: 3},
+		[]scriptStep{toolStep("c1", "karta delegate run --agent reviewer -- a long review"), block}, []scriptStep{block}, reviewerAgent())
+	sid := "s-" + t.Name()
+	ch, err := h.engine.RunGoal(context.Background(), domain.GoalRequest{SessionID: sid, Goal: "the root goal", Model: "fake/m"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if kids, _ := h.st.ChildExecutions(sid, "exec-root-"+sid); len(kids) == 1 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the child was never admitted")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if err := h.engine.Cancel(context.Background(), sid); err != nil {
+		t.Fatal(err)
+	}
+	events := drain(t, ch)
+	if last := events[len(events)-1]; last.Kind != domain.EventSession || last.Text != "run cancelled" {
+		t.Fatalf("terminal = %s %q", last.Kind, last.Text)
+	}
+	done := byKind(events, domain.EventDelegationCompleted)
+	if len(done) != 1 || done[0].Delegation.Status != "cancelled" || indexOf(events, done[0].ID) > len(events)-2 {
+		t.Fatalf("the child's completion did not precede the root's terminal: %+v", done)
+	}
+	kids, _ := h.st.ChildExecutions(sid, "exec-root-"+sid)
+	if len(kids) != 1 || kids[0].Status != "cancelled" {
+		t.Fatalf("children: %+v", kids)
+	}
+}
+
+// TestDelegateWaitTimesOutWithoutCancelling: a wait that times out leaves
+// the child running; the children cap refuses a further launch as busy;
+// the root's own end cancels and joins what is left.
+func TestDelegateWaitTimesOutWithoutCancelling(t *testing.T) {
+	parent := []scriptStep{
+		toolStep("c1", "karta delegate run --agent reviewer -- a long review"),
+		waitStep("c2", 1),
+		react(func(msgs []*schema.Message) *schema.Message {
+			return bashCall("c3", "karta delegate status "+childID(msgs))
+		}),
+		toolStep("c4", "karta delegate status exec-child-nope"), // another run's child, or none: not this run's to read
+		toolStep("c5", "karta delegate run --agent reviewer -- a second review"),
+		scriptStep{text: "done waiting"},
+	}
+	h := delegationHarness(t, 8, Delegation{MaxDepth: 1, MaxChildren: 1}, parent, []scriptStep{{block: true}}, reviewerAgent())
+	events := drain(t, mustRun(t, h, "the root goal"))
+	if last := events[len(events)-1]; last.Text != "run completed" {
+		t.Fatalf("terminal = %q", last.Text)
+	}
+	sid := "s-" + t.Name()
+	rows, _ := h.st.Replay(sid, 0, 200)
+	outs := map[string]string{}
+	for _, r := range rows {
+		if r.Role == "tool" {
+			outs[r.ToolCallID] = r.Content
+		}
+	}
+	if !strings.Contains(outs["c2"], "still running") || !strings.Contains(outs["c3"], "running") {
+		t.Fatalf("wait = %q; status = %q", outs["c2"], outs["c3"])
+	}
+	if !strings.Contains(outs["c4"], "[invalid_input]") || !strings.Contains(outs["c4"], "no child") {
+		t.Fatalf("a child that is not this run's: %q", outs["c4"])
+	}
+	if !strings.Contains(outs["c5"], "busy") {
+		t.Fatalf("a second child over the cap: %q", outs["c5"])
+	}
+	done := byKind(events, domain.EventDelegationCompleted)
+	if len(done) != 1 || done[0].Delegation.Status != "cancelled" {
+		t.Fatalf("the child left running at the root's end: %+v", done)
+	}
+}
+
+// TestDelegateRefusalsAreTyped: what the model can get wrong comes back as
+// a refusal it can read, naming what to do — and nothing starts.
+func TestDelegateRefusalsAreTyped(t *testing.T) {
+	parent := []scriptStep{
+		toolStep("c1", "karta delegate run --agent nobody -- x"),
+		toolStep("c2", "karta delegate run --agent mute -- x"),
+		toolStep("c3", "karta delegate wait exec-child-nope"),
+		toolStep("c4", "karta delegate status exec-child-nope"),
+		toolStep("c5", "karta delegate cancel exec-child-nope"),
+		toolStep("c6", "karta delegate run --agent reviewer"),
+		scriptStep{text: "refused, as expected"},
+	}
+	h := delegationHarness(t, 8, Delegation{MaxDepth: 1, MaxChildren: 3}, parent, nil, reviewerAgent(), muteAgent())
+	drain(t, mustRun(t, h, "the root goal"))
+	sid := "s-" + t.Name()
+	rows, _ := h.st.Replay(sid, 0, 200)
+	outs := map[string]string{}
+	for _, r := range rows {
+		if r.Role == "tool" {
+			outs[r.ToolCallID] = r.Content
+		}
+	}
+	for id, want := range map[string][]string{
+		"c1": {"[not_offered]", "nobody", "reviewer"},
+		"c2": {"[not_offered]", "mute", "no description"},
+		"c3": {"[invalid_input]", "exec-child-nope", "delegate run"},
+		"c4": {"[invalid_input]", "exec-child-nope"},
+		"c5": {"[invalid_input]", "exec-child-nope"},
+		"c6": {"[invalid_input]"},
+	} {
+		for _, w := range want {
+			if !strings.Contains(outs[id], w) {
+				t.Fatalf("%s = %q (want %q)", id, outs[id], w)
+			}
+		}
+	}
+	if kids, _ := h.st.ChildExecutions(sid, "exec-root-"+sid); len(kids) != 0 {
+		t.Fatalf("a refusal started a child: %+v", kids)
+	}
+}
+
+// TestADepthCapOfZeroOffersNoDelegation: the operator's hold is honest —
+// `karta help` lists no delegate verb and the word is refused — and a
+// child, whatever the cap, is never offered delegation itself.
+func TestADepthCapOfZeroOffersNoDelegation(t *testing.T) {
+	h := delegationHarness(t, 4, Delegation{MaxDepth: 0, MaxChildren: 3},
+		[]scriptStep{toolStep("c1", "karta help"), toolStep("c2", "karta delegate run --agent reviewer -- x"), scriptStep{text: "alone"}}, nil, reviewerAgent())
+	events := drain(t, mustRun(t, h, "the root goal"))
+	if last := events[len(events)-1]; last.Text != "run completed" {
+		t.Fatalf("terminal = %q", last.Text)
+	}
+	sid := "s-" + t.Name()
+	rows, _ := h.st.Replay(sid, 0, 200)
+	var help, refused string
+	for _, r := range rows {
+		switch r.ToolCallID {
+		case "c1":
+			help = r.Content
+		case "c2":
+			refused = r.Content
+		}
+	}
+	if strings.Contains(help, "karta delegate") || !strings.Contains(refused, "[not_available]") {
+		t.Fatalf("help lists delegation under a zero cap, or the verb is not refused:\n%s\n%s", help, refused)
+	}
+	// a child never delegates, whatever the cap: its own `karta help` has no delegate line and the verb is refused
+	h2 := delegationHarness(t, 6, Delegation{MaxDepth: 2, MaxChildren: 3},
+		[]scriptStep{toolStep("c1", "karta delegate run --agent reviewer -- look"), waitStep("c2", 10), scriptStep{text: "ok"}},
+		[]scriptStep{toolStep("k1", "karta help"), toolStep("k2", "karta delegate run --agent reviewer -- nested"), scriptStep{text: "looked"}}, reviewerAgent())
+	drain(t, mustRun(t, h2, "the root goal"))
+	if len(h2.child.requests) < 2 {
+		t.Fatalf("child requests: %d", len(h2.child.requests))
+	}
+	last := h2.child.requests[len(h2.child.requests)-1]
+	toolResults := map[string]bool{}
+	for _, m := range last {
+		if m != nil && m.Role == schema.Tool {
+			toolResults[m.Content] = true
+		}
+	}
+	for out := range toolResults {
+		if strings.Contains(out, "karta delegate ") && !strings.Contains(out, "[not_available]") {
+			t.Fatalf("the child was offered delegation:\n%s", out)
+		}
+	}
+	if n := requestsMentioning(h2.child, "You are a reviewer."); n == nil {
+		t.Fatal("no child ran")
+	}
+}

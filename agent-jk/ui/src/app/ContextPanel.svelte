@@ -5,7 +5,7 @@
   import WorkSteps from '../features/chat-stream/WorkSteps.svelte';
   import DelegationHandoff from '../features/chat-stream/DelegationHandoff.svelte';
   import { openDelegationTracker, parseCalls, taskGist } from '../features/chat-stream/steps';
-  import { isDelegationTool, delegationTarget } from '../features/chat-stream/delegation';
+  import { isDelegationLaunch, delegationTarget, normalizeDelegation } from '../features/chat-stream/delegation';
   import { deriveContextUsage } from '../features/chat-stream/context-meter';
   import { deriveLive } from '../features/chat-stream/live-activity';
   import LiveNarration from '../features/chat-stream/LiveNarration.svelte';
@@ -199,10 +199,13 @@
         const calls = JSON.parse(m.tool_calls) as Array<{ function?: { name?: string; arguments?: string } }>;
         for (const c of calls) {
           const fn = c.function;
-          if (!fn || !isDelegationTool(fn.name)) continue;
+          if (!fn) continue;
           try {
             const args = JSON.parse(fn.arguments ?? '{}') as { agent?: string; task?: string };
-            const agent = delegationTarget(fn.name ?? '', args);
+            // einohand's is a bash call whose command is `karta delegate run …` (40)
+            const named = normalizeDelegation({ name: fn.name ?? '', args });
+            if (!isDelegationLaunch(named.name)) continue;
+            const agent = delegationTarget(named.name, named.args);
             if (agent) out.push({ agent, task: args.task ?? '', gist: taskGist(args.task ?? '', 110) });
           } catch { /* skip malformed */ }
         }
@@ -246,7 +249,7 @@
       }
       if (!cur) continue;
       if (m.role === 'assistant' && m.tool_calls) open.openIntent(parseCalls(m));
-      if (m.role === 'tool' && isDelegationTool(m.tool_name)) open.closeResult(m);
+      if (m.role === 'tool' && isDelegationLaunch(m.tool_name)) open.closeResult(m);
       if (m.role === 'assistant' && !m.tool_calls && (m.content || '').trim() !== '' && open.size === 0) continue; // the ANSWER stays in the chat
       cur.rows.push(m);
     }

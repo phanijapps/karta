@@ -1,0 +1,58 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildSteps, describeCall, parseCalls } from '../../src/features/chat-stream/steps.ts';
+import { delegationTarget, isDelegationLaunch, normalizeDelegation } from '../../src/features/chat-stream/delegation.ts';
+
+// Delegation on the einohand seam (40): the model calls ONE tool (bash) and
+// a delegation is a bash call whose command is `karta delegate …`; the
+// thread names it by its verb, nests the child's steps under the call that
+// started it, and reads the verbs that act on the child as what they do.
+
+const bash = (id: string, command: string) =>
+  JSON.stringify([{ id, type: 'function', function: { name: 'bash', arguments: JSON.stringify({ command, description: 'test' }) } }]);
+const CHILD = 'exec-child-reviewer-1797025-1';
+
+const rows = [
+  { id: 'u1', role: 'user', content: 'review the plan', seq: 1 },
+  { id: 'a1', role: 'assistant', content: '', tool_calls: bash('c1', 'karta delegate run --agent reviewer -- review the plan'), agent: '', execution_id: 'exec-root-s', seq: 2 },
+  { id: 't1', role: 'tool', tool_call_id: 'c1', tool_name: 'delegate_run', content: `started ${CHILD} (reviewer)`, agent: '', execution_id: 'exec-root-s', seq: 3 },
+  { id: 'k1', role: 'assistant', content: '', tool_calls: bash('k1', 'echo looking'), agent: 'reviewer', execution_id: CHILD, seq: 4 },
+  { id: 'kt1', role: 'tool', tool_call_id: 'k1', tool_name: 'shell', content: 'looking', agent: 'reviewer', execution_id: CHILD, seq: 5 },
+  { id: 'k2', role: 'assistant', content: 'the review: three flaws', agent: 'reviewer', execution_id: CHILD, seq: 6 },
+  { id: 'a2', role: 'assistant', content: '', tool_calls: bash('c2', `karta delegate wait ${CHILD} --timeout 10`), agent: '', execution_id: 'exec-root-s', seq: 7 },
+  { id: 't2', role: 'tool', tool_call_id: 'c2', tool_name: 'delegate_wait', content: 'the review: three flaws', agent: '', execution_id: 'exec-root-s', seq: 8 },
+  { id: 'a3', role: 'assistant', content: 'root: done', agent: '', execution_id: 'exec-root-s', seq: 9 },
+];
+
+test('a karta delegate command is named by its verb, with the agent, the task and the child id', () => {
+  const run = normalizeDelegation({ name: 'bash', args: { command: 'karta delegate run --agent reviewer -- review the plan' } });
+  assert.equal(run.name, 'delegate_run');
+  assert.deepEqual(run.args, { agent: 'reviewer', task: 'review the plan' });
+  assert.equal(delegationTarget(run.name, run.args), 'reviewer');
+  assert.equal(isDelegationLaunch(run.name), true);
+  const wait = normalizeDelegation({ name: 'bash', args: { command: `karta delegate wait ${CHILD} --timeout 10` } });
+  assert.equal(wait.name, 'delegate_wait');
+  assert.deepEqual(wait.args, { id: CHILD });
+  assert.equal(isDelegationLaunch(wait.name), false);
+  // anything else is untouched — the legacy shapes included
+  const legacy = normalizeDelegation({ name: 'delegate_agent', args: { agent: 'reviewer', task: 'x' } });
+  assert.equal(legacy.name, 'delegate_agent');
+  assert.equal(delegationTarget(legacy.name, legacy.args), 'reviewer');
+  const plain = normalizeDelegation({ name: 'bash', args: { command: 'ls' } });
+  assert.deepEqual(plain, { name: 'bash', args: { command: 'ls' } });
+});
+
+test('the transcript reads a delegation: the call that starts it, the child nested under it, the wait beside it', () => {
+  const steps = buildSteps(rows as never);
+  assert.equal(steps.length, 2, 'the delegation and the wait are steps; the answer is the chat');
+  const [delegation, wait] = steps;
+  assert.equal(delegation.tool, 'delegate_run');
+  assert.equal(delegation.calls[0].args.agent, 'reviewer');
+  assert.deepEqual(describeCall(delegation.calls[0]), { verb: 'Delegated', object: 'reviewer — review the plan' });
+  assert.equal(delegation.children.length, 1, "the child's step nests under the delegation");
+  assert.equal(delegation.children[0].agent, 'reviewer');
+  assert.equal(delegation.children[0].executionId, CHILD);
+  assert.equal(wait.tool, 'delegate_wait');
+  assert.equal(describeCall(wait.calls[0]).verb, 'Waited for');
+  assert.equal(parseCalls(rows[1] as never)[0].name, 'delegate_run');
+});

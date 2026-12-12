@@ -82,6 +82,12 @@ observability, persisted before volatile notification).
   `Replay`; only provider-facing context uses `HistoryWindow`.
 - `delegation_results.go` stores one post-hook model projection/authorization
   per raw tool-result row. The reference keys the durable row occurrence.
+- `child_execution.go` (40a): `StartChildExecution` inserts a delegated
+  child as an execution of the parent's session — `parent_id`, the agent,
+  the task, this daemon's lifetime stamp (the orphan sweep closes it as
+  `interrupted` after a restart) — in one statement that holds only for a
+  parent of that session; `ChildAnswer` is the child's last tool-free row,
+  `ChildExecutions` a parent's children.
   Approved structured handoffs commit that projection and their completion
   event in one transaction before the receipt can reach the model or stream.
   Ranged reads require the owning execution and session plus the readable

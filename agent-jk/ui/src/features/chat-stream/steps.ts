@@ -5,7 +5,7 @@
 // messages — no contract, no backend. Pairing: intent rows carry
 // tool_calls (ids), result rows carry tool_call_id.
 import type { ChatMessage } from "../../shared/api/client";
-import { isDelegationTool, delegationTarget } from './delegation';
+import { isDelegationLaunch, isDelegationTool, delegationTarget, normalizeDelegation } from './delegation.ts';
 
 export type ToolCall = {
   id: string;
@@ -47,10 +47,15 @@ export type Step = {
 export function describeCall(call: ToolCall, outcome?: CallOutcome): { verb: string; object: string } {
   const a = call.args ?? {};
   const s = (v: unknown) => (typeof v === "string" ? v : "");
-  // Delegations come in two shapes (`delegate_agent`, `delegate_<agent>`)
-  // — matched by prefix, so they sit outside the name switch.
-  if (isDelegationTool(call.name)) {
+  // The call that starts a delegation (`delegate_agent`, `delegate_run`,
+  // `delegate_<agent>`) sits outside the name switch; the verbs that act
+  // on a started child (40) read as what they do.
+  if (isDelegationLaunch(call.name)) {
     return { verb: "Delegated", object: [delegationTarget(call.name, a), s(a.task) ? `— ${taskGist(s(a.task), 60)}` : ""].filter(Boolean).join(" ") };
+  }
+  if (isDelegationTool(call.name)) {
+    const who: Record<string, string> = { delegate_wait: "Waited for", delegate_status: "Checked", delegate_cancel: "Cancelled", delegate_read: "Read" };
+    return { verb: who[call.name] ?? "Checked", object: s(a.id) ? `delegation ${s(a.id).replace(/^exec-child-/, "").slice(0, 24)}` : "a delegation" };
   }
   switch (call.name) {
     case "ward_use":
@@ -147,7 +152,7 @@ export function parseCalls(m: ChatMessage): ToolCall[] {
       } catch {
         /* malformed args: describe by name only */
       }
-      return { id: c.id ?? `call-${m.id}-${i}`, name: c.function?.name ?? "tool", args };
+      return normalizeDelegation({ id: c.id ?? `call-${m.id}-${i}`, name: c.function?.name ?? "tool", args });
     });
   } catch {
     return [];
@@ -202,14 +207,14 @@ export function buildSteps(messages: ChatMessage[], liveTurnId?: string): Step[]
       // execution), so order never matters and a root-attributed step
       // never nests. Legacy rows (no agent) keep adjacency: an open
       // delegation until its result lands.
-      const openDelegate = delegate && isDelegationTool(delegate.tool) && pendingDelegateResultIds.length > 0 ? delegate : null;
+      const openDelegate = delegate && isDelegationLaunch(delegate.tool) && pendingDelegateResultIds.length > 0 ? delegate : null;
       if (step.agent !== "root" && step.agent !== "" && step.executionId) {
         const claimed = new Set(boundDelegates.values());
         let target: Step | undefined = boundDelegates.get(step.executionId);
         if (!target) {
           // The open delegation if it is to this agent; else the nearest
           // unclaimed delegation to this agent.
-          const toAgent = (x: Step) => x.calls.some((c) => isDelegationTool(c.name) && delegationTarget(c.name, c.args) === step.agent);
+          const toAgent = (x: Step) => x.calls.some((c) => isDelegationLaunch(c.name) && delegationTarget(c.name, c.args) === step.agent);
           if (openDelegate && toAgent(openDelegate)) target = openDelegate;
           else target = [...steps].reverse().find((x) => toAgent(x) && !claimed.has(x));
           if (target) boundDelegates.set(step.executionId, target);
@@ -234,7 +239,7 @@ export function buildSteps(messages: ChatMessage[], liveTurnId?: string): Step[]
         if (step.reasoning) prev.reasoning = (prev.reasoning + "\n" + step.reasoning).trim();
       } else {
         steps.push(step);
-        if (isDelegationTool(step.tool)) {
+        if (isDelegationLaunch(step.tool)) {
           delegate = step;
           pendingDelegateResultIds = calls.map((c) => c.id);
         }
@@ -286,7 +291,7 @@ export function delegationGroups(rows: ChatMessage[]): DelegationGroup[] {
     if (m.role === "assistant" && m.tool_calls) {
       let isDelegateIntent = false;
       for (const c of parseCalls(m)) {
-        if (!isDelegationTool(c.name)) continue;
+        if (!isDelegationLaunch(c.name)) continue;
         isDelegateIntent = true;
         const g: DelegationGroup = {
           callId: c.id,
@@ -303,7 +308,7 @@ export function delegationGroups(rows: ChatMessage[]): DelegationGroup[] {
       }
       if (isDelegateIntent) continue; // the root's intent row is not a child row
     }
-    if (m.role === "tool" && isDelegationTool(m.tool_name)) {
+    if (m.role === "tool" && isDelegationLaunch(m.tool_name)) {
       // The result row: by its call id when supplied (an unknown id
       // matches nothing — never another delegation's result); legacy
       // rows without ids take the most recent group still waiting.
@@ -356,7 +361,7 @@ export function openDelegationTracker() {
   const bound = new Map<string, string>();
   return {
     openIntent(calls: ToolCall[]) {
-      for (const c of calls) if (isDelegationTool(c.name)) open.push(c.id);
+      for (const c of calls) if (isDelegationLaunch(c.name)) open.push(c.id);
     },
     closeResult(m: ChatMessage) {
       if (m.tool_call_id) {

@@ -452,7 +452,7 @@ func TestRefusalsNameThePresent(t *testing.T) {
 			outs = append(outs, ev.ToolCall.Output)
 		}
 	}
-	for i, want := range []string{"not available in this build", "not available in this build", "not a Karta command", "not available in this build"} {
+	for i, want := range []string{"not a delegate verb", "not available in this build", "not a Karta command", "not available in this build"} {
 		if !strings.Contains(outs[i], want) || !strings.Contains(outs[i], "karta help") || strings.Contains(outs[i], "change ") {
 			t.Fatalf("refusal %d = %q, want %q + karta help, no change number", i, outs[i], want)
 		}

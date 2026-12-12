@@ -7,6 +7,10 @@
 > test:conformance:product` builds the `karta` client beside it; `research.one-schema-run` (a
 > `DaemonOnly` scenario with no client half in the manifest, like
 > `wards.unwired`) drives a goal run against a scripted loopback model and
+> `research.delegated-review` (40a, `DaemonOnly` too) one that delegates:
+> `karta delegate run` starts a child execution of the same session, `wait`
+> folds its answer back, and the daemon's own database holds the child row
+> and the two delegation events; the original text continues:
 > asserts the product offered exactly one tool definition; 24:
 > `chat.one-schema-run` proves the same on a Quick Chat exchange; 20:
 > `research.shell-by-default` runs a plain command, `karta ward list` and a

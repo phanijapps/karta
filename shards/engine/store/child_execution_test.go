@@ -1,0 +1,95 @@
+package store
+
+import (
+	"strings"
+	"testing"
+)
+
+// TestChildExecutionIsTiedToItsParent (40): a child is a separate
+// execution in the parent's session — refused for a parent outside the
+// session — stamped with this lifetime, carrying its task; its answer is
+// its last tool-free row.
+func TestChildExecutionIsTiedToItsParent(t *testing.T) {
+	s, err := Open(t.TempDir() + "/db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	SetDaemonID(DaemonID("lifetime-1"))
+	t.Cleanup(func() { SetDaemonID("") })
+	root, err := s.EnsureSession("s1", "research")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.EnsureSession("s0", "research"); err != nil { // a root that exists — in ANOTHER session
+		t.Fatal(err)
+	}
+	if err := s.FinishExecution("exec-root-s0", "completed", "", 0, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.StartChildExecution("s1", "exec-root-elsewhere", "reviewer", "task"); err == nil || !strings.Contains(err.Error(), "not an execution of session") {
+		t.Fatalf("a parent outside the session started a child: %v", err)
+	}
+	if id, err := s.StartChildExecution("s1", "exec-root-s0", "reviewer", "task"); err == nil {
+		t.Fatalf("another session's root started a child here: %s", id)
+	}
+	id, err := s.StartChildExecution("s1", root, "reviewer", "review the plan")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(id, "exec-child-reviewer-") {
+		t.Fatalf("id = %q", id)
+	}
+	kids, err := s.ChildExecutions("s1", root)
+	if err != nil || len(kids) != 1 {
+		t.Fatalf("children = %v, %v", kids, err)
+	}
+	if kids[0].ID != id || kids[0].Agent != "reviewer" || kids[0].Task != "review the plan" || kids[0].Status != "running" {
+		t.Fatalf("child row: %+v", kids[0])
+	}
+	var stamped bool
+	if err := s.db.QueryRow(`SELECT daemon_id IS NOT NULL FROM executions WHERE id = ?`, id).Scan(&stamped); err != nil || !stamped {
+		t.Fatalf("the child is not stamped with this lifetime: %v", err)
+	}
+	for _, m := range []Message{
+		{ID: "m1", SessionID: "s1", ExecutionID: id, Role: "user", Content: "review the plan"},
+		{ID: "m2", SessionID: "s1", ExecutionID: id, Role: "assistant", ToolCalls: `[{"id":"c1","type":"function","function":{"name":"bash","arguments":"{}"}}]`},
+		{ID: "m3", SessionID: "s1", ExecutionID: id, Role: "assistant", Content: "three flaws"},
+	} {
+		if _, err := s.Append(m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if a, err := s.ChildAnswer("s1", id); err != nil || a != "three flaws" {
+		t.Fatalf("answer = %q, %v", a, err)
+	}
+	if err := s.FinishExecution(id, "completed", "", 120, 80); err != nil {
+		t.Fatal(err)
+	}
+	// a restart: a child left running by the previous lifetime is closed as interrupted, never rerun
+	orphan, err := s.StartChildExecution("s1", root, "reviewer", "left running")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.FinishExecution(root, "completed", "", 0, 0); err != nil { // the root itself ended cleanly
+		t.Fatal(err)
+	}
+	SetDaemonID(DaemonID("lifetime-2"))
+	if _, err := s.EnsureSession("s2", "research"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.StartChildExecution("s2", "exec-root-s2", "reviewer", "left running"); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := s.SweepOrphans("daemon restarted"); err != nil || n != 1 {
+		t.Fatalf("swept %d, %v", n, err)
+	}
+	kids, _ = s.ChildExecutions("s2", "exec-root-s2")
+	if len(kids) != 1 || kids[0].Status != "running" {
+		t.Fatalf("this lifetime's child was swept: %+v", kids)
+	}
+	var status string
+	if err := s.db.QueryRow(`SELECT status FROM executions WHERE id = ?`, orphan).Scan(&status); err != nil || status != "interrupted" {
+		t.Fatalf("the previous lifetime's child: %q, %v", status, err)
+	}
+}

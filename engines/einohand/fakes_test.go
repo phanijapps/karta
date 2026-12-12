@@ -26,6 +26,9 @@ type scriptStep struct {
 	err     error
 	block   bool
 	release chan struct{} // the channel a blocking step waits on (nil: the model's own)
+	// react answers from the request itself (40): a step whose call needs
+	// what the previous tool returned — the child a `delegate run` started.
+	react func(msgs []*schema.Message) *schema.Message
 }
 
 // fakeModel is the framework's chat model, scripted: every Generate takes
@@ -73,6 +76,11 @@ func (f *fakeModel) generate(ctx context.Context, msgs []*schema.Message, offere
 	}
 	if step.err != nil {
 		return nil, step.err
+	}
+	if step.react != nil {
+		if m := step.react(msgs); m != nil {
+			return m, nil
+		}
 	}
 	return &schema.Message{Role: schema.Assistant, Content: step.text, ToolCalls: step.calls,
 		ResponseMeta: &schema.ResponseMeta{Usage: &schema.TokenUsage{PromptTokens: 10, CompletionTokens: 5}}}, nil
@@ -218,6 +226,7 @@ type harness struct {
 	policyFor func(string, string) compaction.ContextPolicy
 	perRun    *scriptQueue
 	runDir    func(string) string // the run directory per session (20); nil = none
+	child     *fakeModel          // the scripted model a delegated child gets (40)
 }
 
 func newHarness(t *testing.T, script ...scriptStep) *harness {

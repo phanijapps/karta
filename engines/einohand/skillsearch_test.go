@@ -72,10 +72,10 @@ func TestKartaSkillSearch(t *testing.T) {
 	if len(cappedLines) != 9 || strings.Count(capped.Output, "\n- ") != 7 || !strings.HasSuffix(cappedLines[8], "… and 4 more matched: `karta skill list` lists them all.") {
 		t.Fatalf("the search lists at most eight and counts the rest: %q", capped.Output)
 	}
-	if hlp := helpForVerb([]domain.Tool{&skillListTool{}, &skillSearchTool{}}, "skill"); !strings.Contains(hlp.output, "karta skill search") || !strings.Contains(hlp.output, "karta skill list") {
+	if hlp := helpForVerb([]domain.Tool{&skillListTool{}, &skillSearchTool{}}, nil, "skill"); !strings.Contains(hlp.output, "karta skill search") || !strings.Contains(hlp.output, "karta skill list") {
 		t.Fatalf("karta help skill = %q", hlp.output)
 	}
-	if hlp := helpForVerb([]domain.Tool{&skillSearchTool{}}, "skill search"); !strings.Contains(hlp.output, "QUERY") {
+	if hlp := helpForVerb([]domain.Tool{&skillSearchTool{}}, nil, "skill search"); !strings.Contains(hlp.output, "QUERY") {
 		t.Fatalf("karta help skill search = %q", hlp.output)
 	}
 }

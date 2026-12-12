@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	einoopenai "github.com/cloudwego/eino-ext/components/model/openai"
@@ -75,6 +76,9 @@ type Deps struct {
 	// MaxSteps is the default step bound; SystemPrompt the default prompt.
 	MaxSteps     int
 	SystemPrompt string
+	// Delegation is the operator's hold on the delegation tree (40): with
+	// MaxDepth 0 no run may delegate; otherwise a root may start children.
+	Delegation Delegation
 	// NewModel nil means the OpenAI-compatible chat model.
 	NewModel NewModelFunc
 }
@@ -100,6 +104,14 @@ type liveRun struct {
 	execID    string
 	sessionID string
 	losses    *lossLog
+	// the run's own context and its end (40): a child's life is its
+	// parent's, and a delegator reads how a run ended
+	ctx   context.Context
+	done  chan struct{} // closed once the exit sequence finished
+	end   runEnd
+	endMu sync.Mutex
+	step  atomic.Int64 // the step the loop is on
+	calls atomic.Int64 // the model calls made so far
 }
 
 // New builds the engine.
@@ -175,6 +187,9 @@ type resolvedRequest struct {
 	maxSteps, maxCalls                                int
 	deadline                                          time.Time
 	goalTimeout, modelTimeout                         time.Duration
+	// child: a delegated specialist's run (40) — no checkpoint at its
+	// bound, no delegation, no session event of its own.
+	child bool
 }
 
 // resolve validates the request and resolves its agent and model binding.
@@ -281,7 +296,7 @@ func (e *Engine) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan do
 		runCtx, cancel = context.WithCancel(base)
 	}
 	events := make(chan domain.TimelineEvent, 64)
-	run := &liveRun{cancel: cancel, steers: newSteerQueue(), grants: newGrantQueue(r.maxSteps), agent: r.agent, execID: execID, sessionID: r.sessionID, losses: &lossLog{}}
+	run := &liveRun{cancel: cancel, steers: newSteerQueue(), grants: newGrantQueue(r.maxSteps), agent: r.agent, execID: execID, sessionID: r.sessionID, losses: &lossLog{}, ctx: runCtx, done: make(chan struct{})}
 	e.register(r.sessionID, run)
 	in := driveInput{
 		scope: runScope{sessionID: r.sessionID, execID: execID, agent: r.agent, events: events, losses: run.losses, localOnly: r.localOnly},
@@ -290,6 +305,13 @@ func (e *Engine) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan do
 	}
 	if e.deps.RunDir != nil {
 		in.scope.rundir = e.deps.RunDir(r.sessionID)
+	}
+	// delegation (40): a root under a cap may start specialists; the verbs
+	// join its inventory and its prompt says they exist
+	in.scope.delegator = e.delegatorFor(run, in.scope, in)
+	if in.scope.delegator != nil {
+		in.tools = append(in.tools, delegationTools(in.scope.delegator)...)
+		in.req.system = strings.TrimSpace(in.req.system + "\n\n" + delegationNote)
 	}
 	go e.drive(runCtx, in, run)
 	return events, nil

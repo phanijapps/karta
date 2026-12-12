@@ -30,8 +30,8 @@ const (
 // helpText lists the verbs this run may actually use, one line each with a
 // one-line summary of the capability, from the live inventory (plan.md §4:
 // discovery is the tool description plus this).
-func helpText(inv []domain.Tool) string {
-	lines := verbLines(inv, "")
+func helpText(inv []domain.Tool, del *delegator) string {
+	lines := verbLines(inv, "", del)
 	head := []string{"Karta capabilities are commands whose first word is karta. This run may use:"}
 	if len(lines) == 0 {
 		head = append(head, "  (no Karta verbs are offered to this run)")
@@ -40,8 +40,9 @@ func helpText(inv []domain.Tool) string {
 }
 
 // verbLines is `karta VERB … — summary` for every offered verb, sorted;
-// with a family, only that family's.
-func verbLines(inv []domain.Tool, family string) []string {
+// with a family, only that family's. The delegate verbs are listed when
+// the run may delegate (40).
+func verbLines(inv []domain.Tool, family string, del *delegator) []string {
 	byName := map[string]domain.Tool{}
 	for _, t := range inv {
 		byName[t.Def().Name] = t
@@ -56,6 +57,9 @@ func verbLines(inv []domain.Tool, family string) []string {
 		if t, ok := byName[inner]; ok && inFamily(verb, family) {
 			lines = append(lines, "karta "+verb+" --json {…} — "+summary(t.Def().Description))
 		}
+	}
+	if del != nil && inFamily("delegate", family) {
+		lines = append(lines, delegateLines...)
 	}
 	// the MCP verbs are listed when any of a server's tools is offered
 	if servers := mcpServers(inv); len(servers) > 0 && inFamily("mcp", family) {
@@ -123,9 +127,17 @@ func summary(desc string) string {
 // helpForVerb answers `karta help VERB` / `karta VERB --help` from the
 // live inventory: the capability's description, its schema and an example
 // derived from it; a family lists its verbs. Nothing runs.
-func helpForVerb(inv []domain.Tool, verb string) toolResult {
+// delegateLines are the delegation verbs as `karta help` lists them (40).
+var delegateLines = []string{
+	"karta delegate run --agent NAME -- TASK — start a specialist agent on a self-contained task (a child run in this session with its own context); returns its id",
+	"karta delegate status ID — a child's state: running (its step) or how it ended",
+	"karta delegate wait ID [--timeout SECONDS] — wait for a child this run started; returns its answer",
+	"karta delegate cancel ID — end a child this run started (idempotent)",
+}
+
+func helpForVerb(inv []domain.Tool, del *delegator, verb string) toolResult {
 	if verb == "" {
-		return toolResult{inner: ToolName, output: helpText(inv), started: time.Now()}
+		return toolResult{inner: ToolName, output: helpText(inv, del), started: time.Now()}
 	}
 	// one normalised verb for the lookups and the text: `karta help ' memory'`
 	// is `karta help memory`
@@ -152,15 +164,24 @@ func helpForVerb(inv []domain.Tool, verb string) toolResult {
 	// some (skill: list is 34's) and was asked for as a family
 	_, inTable := verbTable[verb]
 	_, dynamic := dynamicVerbs[verb]
-	family := verb == firstWord(shown) && len(verbLines(inv, verb)) > 0
+	family := verb == firstWord(shown) && len(verbLines(inv, verb, del)) > 0
 	if _, later := laterVerbs[firstWord(shown)]; later && !inTable && !dynamic && !family {
 		return refusalResult(ToolName, CodeNotAvailable, fmt.Sprintf("`karta %s` is not available in this build; run `karta help`", shown))
 	}
 	if verbFamilies[verb] {
-		lines := verbLines(inv, verb)
+		lines := verbLines(inv, verb, del)
 		head := []string{"karta " + verb + " commands this run may use:"}
 		if len(lines) == 0 {
 			head = append(head, "  (no karta "+verb+" verbs are offered to this run)")
+		}
+		if verb == "delegate" && del != nil {
+			head = append(head, "Agents this run may delegate to:")
+			for _, name := range del.agentNames() {
+				head = append(head, "  "+name+" — "+summary(del.snapshot().Agents[name].Description))
+			}
+			if len(del.agentNames()) == 0 {
+				head = append(head, "  (none — no described agent is configured)")
+			}
 		}
 		return toolResult{inner: ToolName, output: strings.Join(append(append(head, lines...), helpFooter), "\n"), started: time.Now()}
 	}

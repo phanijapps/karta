@@ -259,7 +259,7 @@ func TestDiscoveryReplayOfTheQuizSession(t *testing.T) {
 		// then and now
 		{"karta ward use homework", CodeNotOffered, []string{"ward_use", "karta help"}}, // the verb exists now (20); this run offers no ward tools
 		// then and now
-		{"karta delegate scout -- echo delegate-test", CodeNotAvailable, []string{"not available in this build"}},
+		{"karta delegate scout -- echo delegate-test", CodeNotAvailable, []string{"not a delegate verb", "karta help delegate"}}, // the family exists since 40; `scout` is not one of its verbs
 		// then and now: recall works
 		{`karta memory recall "plate tectonics study guide"`, "", []string{"ok:memory_recall"}},
 		// then and now
