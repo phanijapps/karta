@@ -446,11 +446,11 @@ func TestSeedEffortUpgrade(t *testing.T) {
 // engines' tools (`delegate_to_agent`, `respond`); the one-engine role
 // names `karta delegate`. A home whose copy is still the earlier seed
 // byte-for-byte gets the new one ONCE (its own marker); a user-edited copy
-// is never touched; a deleted one stays deleted; a fresh install never
-// carries the marker.
+// is never touched; a deleted one stays deleted; a fresh install seeds the
+// new role and carries the marker.
 func TestRoleSeedV3Upgrade(t *testing.T) {
-	if strings.Contains(roleSeedV3Body, "delegate_to_agent") || strings.Contains(personaV2RoleBody, "karta delegate") {
-		t.Fatal("the reference must be the earlier seed and the new one must not name the retired tools")
+	if strings.Contains(roleSeedV3Body, "delegate_to_agent") || strings.Contains(roleSeedV3Body, "respond") || !strings.Contains(roleSeedV3Body, "karta delegate run") || strings.Contains(personaV2RoleBody, "karta delegate") {
+		t.Fatal("the reference must be the earlier seed and the new one must name karta delegate and no retired tool")
 	}
 	newBody, err := seedFS.ReadFile("seedassets/prompts/role.md")
 	if err != nil || string(newBody) != roleSeedV3Body {
@@ -508,6 +508,47 @@ func TestRoleSeedV3Upgrade(t *testing.T) {
 	}
 	if raw, _ := os.ReadFile(erole); string(raw) != personaV2RoleBody+"\nmy line\n" {
 		t.Fatalf("a user's edit of the earlier seed was clobbered: %q", raw)
+	}
+	// the marker is what stops a second pass: with it present, even the earlier body put back is left alone
+	if err := os.WriteFile(role, []byte(personaV2RoleBody), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Bootstrap(context.Background(), paths); err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ = os.ReadFile(role); string(raw) != personaV2RoleBody {
+		t.Fatalf("with the marker present the earlier body was upgraded again: %.80q", raw)
+	}
+	// a deleted role stays deleted on a v2 home
+	_, deleted := tempHome(t)
+	if err := os.MkdirAll(deleted.ConfigDir("prompts"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{personaSeedMarker, personaSeedV2Marker} {
+		if err := os.WriteFile(filepath.Join(deleted.Home, name), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := Bootstrap(context.Background(), deleted); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(deleted.ConfigDir("prompts"), "role.md")); !os.IsNotExist(err) {
+		t.Fatal("a deleted role was resurrected by the v3 pass")
+	}
+	// a home WITHOUT the persona markers that carries the v2 role (a config tree copied without its dotfiles) is upgraded too
+	_, unmarked := tempHome(t)
+	if err := os.MkdirAll(unmarked.ConfigDir("prompts"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	urole := filepath.Join(unmarked.ConfigDir("prompts"), "role.md")
+	if err := os.WriteFile(urole, []byte(personaV2RoleBody), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Bootstrap(context.Background(), unmarked); err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := os.ReadFile(urole); string(raw) != roleSeedV3Body {
+		t.Fatalf("an unmarked home's v2 role must upgrade: %.80q", raw)
 	}
 	// a fresh install seeds the new role directly and carries the marker (no re-seed ever follows)
 	_, fresh := tempHome(t)

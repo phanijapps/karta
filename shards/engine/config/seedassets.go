@@ -62,14 +62,15 @@ func seedExamples(ctx context.Context, paths Paths) error {
 		return err
 	}
 	// The persona seeds carry their OWN marker: homes already marked by
-	// the earlier roster change still receive the persona once (upgrade
-	// path); after this marker, deletions stick like everywhere else.
+	// the earlier roster change keep their deletions (the walk below never
+	// runs for them) and receive each one-time upgrade by its own marker.
 	if markerExists(paths.Home, personaSeedMarker) {
 		// v2 (ward-v2-full-session): UPGRADE pre-v2 homes to the
 		// operator's agentzero persona set — but only files that are
 		// ABSENT (never shipped) or still EXACTLY the old neutral seed
 		// (unmodified): user edits and deletions of PERSONALIZED files
-		// are never clobbered or resurrected.
+		// are never clobbered or resurrected. That pass writes the CURRENT
+		// seeds, so a pre-v2 home already holds the one engine's role.
 		if !markerExists(paths.Home, personaSeedV2Marker) {
 			if err := upgradePersonaSeeds(ctx, paths); err != nil {
 				return err
@@ -78,20 +79,23 @@ func seedExamples(ctx context.Context, paths Paths) error {
 				return err
 			}
 		}
-		// then the role's own one-time re-seed (40c): a copy the pass
-		// above just wrote, or one a v2 home still carries unmodified,
-		// becomes the one engine's role
+		// the role's own one-time pass (40c): a v2 role this home still
+		// carries unmodified becomes the one engine's role
 		return upgradeRoleSeedV3(ctx, paths)
 	}
 	if err := seedWalk(ctx, "seedassets/prompts", paths.ConfigDir("prompts")); err != nil {
 		return err
 	}
-	// Fresh installs seed the current persona directly: the upgrade
-	// markers drop so no re-seed ever resurrects a later deletion.
+	// An install without the persona marker seeds the current persona
+	// directly (no clobber): the v2 upgrade marker drops so no re-seed
+	// ever resurrects a later deletion.
 	if err := dropMarker(filepath.Join(paths.Home, personaSeedV2Marker)); err != nil {
 		return err
 	}
-	if err := dropMarker(filepath.Join(paths.Home, roleSeedV3Marker)); err != nil {
+	// The role's one-time pass runs here too: a v2 role a home carried
+	// without its markers is upgraded, a role the walk just seeded is left
+	// as it is, and the marker is written either way.
+	if err := upgradeRoleSeedV3(ctx, paths); err != nil {
 		return err
 	}
 	return dropMarker(filepath.Join(paths.Home, personaSeedMarker))

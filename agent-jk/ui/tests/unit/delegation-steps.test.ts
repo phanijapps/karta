@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSteps, delegationGroups, describeCall, parseCalls } from '../../src/features/chat-stream/steps.ts';
+import { buildSteps, describeCall, parseCalls } from '../../src/features/chat-stream/steps.ts';
+import { delegationGroups } from '../../src/features/chat-stream/delegation-groups.ts';
 import { delegationTarget, isDelegationLaunch, isDelegationTool, normalizeDelegation } from '../../src/features/chat-stream/delegation.ts';
 
 // Delegation on the einohand seam (40): the model calls ONE tool (bash) and
@@ -104,6 +105,33 @@ test('two children of one agent nest under the launch that started each, by exec
   const launches = steps.filter((s) => s.tool === 'delegate_run');
   assert.equal(launches.length, 2, 'two launches, two steps');
   assert.deepEqual(launches.map((l) => l.children.map((c) => c.executionId)), [[CHILD], [CHILD_B]], 'each child under its own launch — by the id its launch was answered with');
+});
+
+const CHILD_C = 'exec-child-reviewer-1797025-3';
+const oneResultMissing = [
+  { id: 'a1', role: 'assistant', content: '', tool_calls: bash('c1', 'karta delegate run --agent reviewer -- review A'), agent: '', execution_id: 'exec-root-s', seq: 1 },
+  { id: 'a2', role: 'assistant', content: '', tool_calls: bash('c2', 'karta delegate run --agent reviewer -- review C'), agent: '', execution_id: 'exec-root-s', seq: 2 },
+  { id: 't2', role: 'tool', tool_call_id: 'c2', tool_name: 'delegate_run', content: `started ${CHILD_C} (reviewer)`, agent: '', execution_id: 'exec-root-s', seq: 3 },
+  // A's launch result is not in this page: its child can only match by agent name — and must take the launch nobody owns
+  { id: 'k1', role: 'assistant', content: '', tool_calls: bash('a1', 'echo A'), agent: 'reviewer', execution_id: CHILD, seq: 4 },
+  { id: 'ak1', role: 'tool', tool_call_id: 'a1', tool_name: 'shell', content: 'A', agent: 'reviewer', execution_id: CHILD, seq: 5 },
+  { id: 'c1', role: 'assistant', content: '', tool_calls: bash('c9', 'echo C'), agent: 'reviewer', execution_id: CHILD_C, seq: 6 },
+];
+
+test('a child matched by agent name never takes the launch another child owns by id', () => {
+  const launches = buildSteps(oneResultMissing as never).filter((s) => s.tool === 'delegate_run');
+  assert.deepEqual(launches.map((l) => l.children.map((c) => c.executionId)), [[CHILD], [CHILD_C]], 'A under its own (unanswered) launch, C under the launch that named it');
+});
+
+test('the slideout group matches a child by its execution before an open launch to the same agent', () => {
+  const groups = delegationGroups([
+    { id: 'a1', role: 'assistant', content: '', tool_calls: bash('c1', 'karta delegate run --agent reviewer -- review A'), agent: '', execution_id: 'exec-root-s', seq: 1 },
+    { id: 'a2', role: 'assistant', content: '', tool_calls: bash('c2', 'karta delegate run --agent reviewer -- review C'), agent: '', execution_id: 'exec-root-s', seq: 2 },
+    { id: 't2', role: 'tool', tool_call_id: 'c2', tool_name: 'delegate_run', content: `started ${CHILD_C} (reviewer)`, agent: '', execution_id: 'exec-root-s', seq: 3 },
+    { id: 'c1', role: 'assistant', content: '', tool_calls: bash('c9', 'echo C'), agent: 'reviewer', execution_id: CHILD_C, seq: 4 },
+  ] as never);
+  assert.equal(groups.length, 2);
+  assert.deepEqual(groups.map((g) => [g.executionId, g.rows.length]), [['', 0], [CHILD_C, 1]], "C's row joins the launch that names it, not the earlier open one");
 });
 
 test('the transcript reads a delegation: the call that starts it, the child nested under it, the wait beside it', () => {

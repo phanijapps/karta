@@ -9,7 +9,8 @@
   import { ArrowUp, Brain, Sparkles, Microscope, FolderOpen, RefreshCw, Info, X, Users } from '@lucide/svelte';
   import { sendChatMessage, streamChatMessage, continueSession, steerSession, retrySynthesis } from '../../shared/api/client';
   import DelegationSlideout from './DelegationSlideout.svelte';
-  import { delegationGroups, openDelegationTracker, parseCalls, type DelegationGroup } from './steps';
+  import { openDelegationTracker, parseCalls } from './steps';
+  import { delegationGroups, type DelegationGroup } from './delegation-groups';
   import { renderMarkdown } from '../../shared/markdown/render';
   import type { Sessions } from '../../entities/session/session.svelte';
   import type { ChatMessage } from '../../shared/api/client';

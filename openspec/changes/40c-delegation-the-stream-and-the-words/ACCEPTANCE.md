@@ -55,4 +55,16 @@ grep -q 'VERIFY_EXIT=0' /tmp/ac40c-verify.log && echo "AC4 MET"
 | 40c.3 a child binds to its launch by id | the id lookup out | `not ok 1 …` (`# fail 1`) |
 | 40c.3 an attributed root step is never a child | the `!step.executionId` guard out | `not ok 1 …` (`# fail 1`) |
 
+Round 1 (review) added four:
+
+| Guard | Plant | What failed |
+|---|---|---|
+| 40c.3 a child matched by name never takes an id-owned launch | `launchByExec`'s launches left out of `claimed` | `not ok 1 …` (`# fail 1`) — both children under one launch |
+| 40c.3 an id-owned open launch is not taken by name | the `!claimed.has(openDelegate)` check out | `not ok 1 …` (`# fail 1`) |
+| 40c.3 the slideout matches a child by its execution first | the open launch to the same agent matched first | `not ok 1 …` (`# fail 1`) |
+| 40c.4 an unmarked home with the v2 role upgrades too | the v3 pass left off the unmarked path | `an unmarked home's v2 role must upgrade: "# Role …"` |
+| 40c.4 the marker stops a second pass | the marker check deleted | `with the marker present the earlier body was upgraded again: "# Role …"` |
+
+Not planted, recorded: *an unreadable `role.md` is neither touched nor marked* (the read error returns before the marker) — the harness would have to make a file unreadable to a test running as its owner.
+
 Each restored byte-identical; every package green after.

@@ -120,7 +120,11 @@ the generated `ModelCatalog`, status included.
   of their rows); the legacy adjacency rule ("an unattributed row after
   an open delegation is its child") applies only to rows with NO
   attribution — the one engine's root rows carry their execution id and
-  stay at the top level. The engine offers no tool for an agent whose name
+  stay at the top level. An id match is recorded like any other binding
+  and every launch that owns a child by id is claimed, so the name
+  fallback never takes it. The slideout's groups live in
+  `delegation-groups.ts` (`delegationGroups`: a child's row joins the
+  launch that names its execution before any open launch to its agent). The engine offers no tool for an agent whose name
   is not verbatim-safe (characters outside [A-Za-z0-9_-]), is literally
   `agent`, or collides with another — so a per-agent suffix is always the
   registry name verbatim (the skipped ones stay reachable as

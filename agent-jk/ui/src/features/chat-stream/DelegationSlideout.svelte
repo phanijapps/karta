@@ -10,7 +10,8 @@
   import { renderMarkdown } from '../../shared/markdown/render';
   import { fmtDuration } from '../../entities/timeline-event/duration';
   import { fmtTokens } from '../../shared/ui/format';
-  import { taskGist, type DelegationGroup } from './steps';
+  import { taskGist } from './steps';
+  import type { DelegationGroup } from './delegation-groups';
   import type { SessionExecution } from '../../shared/api/client';
   import type { ExecutionTelemetry } from '../../shared/sse/timeline.svelte';
 
