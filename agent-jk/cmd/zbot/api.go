@@ -19,6 +19,7 @@ import (
 type API interface {
 	Address() string
 	Health(ctx context.Context) (*c.Health, error)
+	ListAgents(ctx context.Context) (*c.AgentList, error)
 	ListWards(ctx context.Context) (*c.WardList, error)
 	ListSessions(ctx context.Context) (*c.SessionList, error)
 	GetSessionState(ctx context.Context, id string) (*c.SessionState, error)
@@ -142,6 +143,17 @@ func apiErr(status int, body []byte) *APIError {
 
 func (g *genAPI) Health(ctx context.Context) (*c.Health, error) {
 	r, err := g.typed.GetHealthWithResponse(ctx)
+	if err := g.wrap(ctx, err); err != nil {
+		return nil, err
+	}
+	if r.JSON200 == nil {
+		return nil, apiErr(status(r.HTTPResponse), r.Body)
+	}
+	return r.JSON200, nil
+}
+
+func (g *genAPI) ListAgents(ctx context.Context) (*c.AgentList, error) {
+	r, err := g.typed.ListAgentsWithResponse(ctx)
 	if err := g.wrap(ctx, err); err != nil {
 		return nil, err
 	}

@@ -43,6 +43,8 @@ func rootCmd(api apiProvider) *cobra.Command {
 	root.PersistentFlags().String("address", "", "the daemon's base URL (default: $ZBOT_ADDRESS, else "+defaultAddress+")")
 	root.AddCommand(
 		newHealthCmd(api),
+		newAgentsCmd(api),
+		newSendCmd(api),
 		newSessionsCmd(api),
 		newWardsCmd(api),
 		newPrefsCmd(api),

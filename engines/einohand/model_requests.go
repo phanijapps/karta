@@ -69,10 +69,6 @@ func requestBytes(msgs []*schema.Message, tools []*schema.ToolInfo) int {
 	return handcomp.RequestBytes(msgs, tools)
 }
 
-func (e *Engine) checkRequest(provider, modelID string, limit int, msgs []*schema.Message, tools []*schema.ToolInfo) error {
-	return handcomp.Check(e.contextPolicyFor(provider, modelID), modelID, limit, msgs, tools)
-}
-
 func (e *Engine) checkRequestFor(provider, modelID, mode string, limit int, msgs []*schema.Message, tools []*schema.ToolInfo) error {
 	return handcomp.Check(e.contextPolicyForRun(provider, modelID, mode), modelID, limit, msgs, tools)
 }

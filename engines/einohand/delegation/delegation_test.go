@@ -25,7 +25,10 @@ func (f *fakeRunner) Wait(_ context.Context, id string, timeout time.Duration) d
 	f.lastID, f.lastTimeout = id, timeout
 	return domain.Result{Output: "done"}
 }
-func (f *fakeRunner) Status(id string) domain.Result { f.lastID = id; return domain.Result{Output: "running"} }
+func (f *fakeRunner) Status(id string) domain.Result {
+	f.lastID = id
+	return domain.Result{Output: "running"}
+}
 func (f *fakeRunner) Cancel(_ context.Context, id string) domain.Result {
 	f.lastID = id
 	return domain.Result{Output: "cancelled"}

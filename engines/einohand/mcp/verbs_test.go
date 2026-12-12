@@ -11,8 +11,8 @@ import (
 
 type stubTool struct{ def domain.Def }
 
-func (s stubTool) Name() string                         { return s.def.Name }
-func (s stubTool) Def() domain.Def                      { return s.def }
+func (s stubTool) Name() string                               { return s.def.Name }
+func (s stubTool) Def() domain.Def                            { return s.def }
 func (s stubTool) Exec(context.Context, string) domain.Result { return domain.Result{} }
 
 func TestMCPDiscoveryAndCallResolution(t *testing.T) {

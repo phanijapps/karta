@@ -17,6 +17,7 @@ import (
 // the API seam, not on the generated client).
 type fakeAPI struct {
 	health    *c.Health
+	agents    *c.AgentList
 	wards     *c.WardList
 	sessions  *c.SessionList
 	states    map[string]*c.SessionState
@@ -40,7 +41,8 @@ func (f *fakeAPI) Health(ctx context.Context) (*c.Health, error) {
 	}
 	return f.health, f.err
 }
-func (f *fakeAPI) ListWards(ctx context.Context) (*c.WardList, error) { return f.wards, f.err }
+func (f *fakeAPI) ListAgents(ctx context.Context) (*c.AgentList, error) { return f.agents, f.err }
+func (f *fakeAPI) ListWards(ctx context.Context) (*c.WardList, error)   { return f.wards, f.err }
 func (f *fakeAPI) ListSessions(ctx context.Context) (*c.SessionList, error) {
 	return f.sessions, f.err
 }

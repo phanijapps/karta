@@ -97,6 +97,15 @@ tasks:
       - test -d node_modules || pnpm install --frozen-lockfile # a fresh clone has none yet
       - pnpm build
 
+  build:agent-jk:backend:
+    desc: Backend-only PRODUCT binary — agent-jk (one engine, einohand) with the ward vault bound and NO UI build (ui_none.go), plus the karta bridge client beside it
+    cmds:
+      - cd agent-jk && CGO_ENABLED=1 GOWORK=off go build -o bin/agent-jk .
+      - cd agent-jk && CGO_ENABLED=1 GOWORK=off go build -o bin/karta ./cmd/karta
+      - |
+        test "$(strings agent-jk/bin/karta | grep -c 'KARTA_SOCKET')" -gt 0
+        test "$(strings agent-jk/bin/agent-jk | grep -c 'einohand: ')" -gt 0
+
   build:agent-jk:
     desc: THE PRODUCT binary — agent-jk (one engine, einohand) with the ward vault bound AND its UI embedded (built first; -tags embedui), standalone (GOWORK=off), cgo; the run bridge's client beside it
     cmds:
@@ -335,25 +344,30 @@ tasks:
     cmds:
       - pnpm test
 
-  verify:
-    desc: End-to-end check of the ONE tree — gates, codegen (+ drift), gofmt, lint, every module's tests (incl. the real LadybugDB driver), both conformance runs, the CLI, the UI, every binary, hygiene (constitution Verification)
+  verify:backend:
+    desc: Pure backend verification — gates, codegen (+ drift), gofmt + backend lint, every backend Go module's -race tests (incl. real LadybugDB), CLI + CLI conformance, backend binaries, hygiene, and both daemon & product conformance suites (UI/desktop excluded while UI is deferred)
     cmds:
       - task: gates
       - task: codegen
-      - task: lint
+      - task: lint:zh
+      - task: lint:shards
+      - task: lint:engines
+      - task: lint:daemon
+      - task: lint:agent-jk
       - task: test:zh
       - task: test:shards
       - task: test:engines
       - task: test:daemon
       - task: test:agent-jk
-      - task: build:desktop
-      - task: test:desktop
-      - task: build:agent-jk
+      - task: build:daemon
+      - task: build:agent-jk:backend
       - task: build:cli
       - task: test:cli
-      - task: check:frontend
-      - task: test:frontend
       - task: hygiene
       - task: test:conformance
       - task: test:conformance:product
-      - task: build
+
+  verify:
+    desc: End-to-end backend check (delegates to verify:backend while UI/desktop refresh is deferred; run check:frontend / test:frontend / build:desktop / test:desktop explicitly when touching UI)
+    cmds:
+      - task: verify:backend

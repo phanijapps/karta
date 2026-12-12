@@ -45,8 +45,8 @@ func ParseAgentCommand(text string) (agentName, prompt string, ok bool, err erro
 
 // IsAgentCommand reports whether text begins with a `$<agent>` command token.
 func IsAgentCommand(text string) bool {
-	_, _, ok, _ := ParseAgentCommand(text)
-	return ok
+	_, _, ok, err := ParseAgentCommand(text)
+	return ok || err != nil
 }
 
 // ResolveAgent looks up name in snap.Agents; when absent it returns

@@ -85,6 +85,6 @@ func (c *captureEngine) RunGoal(_ context.Context, req domain.GoalRequest) (<-ch
 func (*captureEngine) Resume(context.Context, string, domain.UserInput) (<-chan domain.TimelineEvent, error) {
 	return nil, nil
 }
-func (*captureEngine) Cancel(context.Context, string) error              { return nil }
-func (*captureEngine) IsLive(string) bool                                { return false }
+func (*captureEngine) Cancel(context.Context, string) error               { return nil }
+func (*captureEngine) IsLive(string) bool                                 { return false }
 func (*captureEngine) Steer(context.Context, string, string) (int, error) { return 0, nil }

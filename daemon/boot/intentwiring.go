@@ -103,8 +103,8 @@ func intentRecipe(live intentpiece.Live, d intentDeps) (*intent.Wrapper, func(),
 			return memOnly, knowledge
 		},
 		Cfg: intent.Config{
-			RenderResearch:  d.renderResearch,   // the research kind (27): a run's prompt
-			RenderKind:      d.renderKind,       // agent-declared prompt_kind
+			RenderResearch:  d.renderResearch, // the research kind (27): a run's prompt
+			RenderKind:      d.renderKind,     // agent-declared prompt_kind
 			EnsureWard:      ensureWardFor(wardVault, d.kit.ensureWard),
 			DefaultSteps:    d.kit.defaultSteps, // the engine's default, told to the model (28)
 			LocalOnly:       modelrouting.WardLocalOnly(wardVault, db, d.kit.activeWardName),

@@ -52,8 +52,3 @@ type bashArgs = bashtool.Args
 
 func parseBashArgs(argsJSON string) (bashArgs, error) { return bashtool.ParseArgs(argsJSON) }
 func refusal(code, text string) string                { return bashtool.Refusal(code, text) }
-
-// ParseDollarCommand parses a leading `$<agent> <prompt>` command.
-func ParseDollarCommand(text string) (agentName, prompt string, ok bool, err error) {
-	return agents.ParseCommand(text)
-}
