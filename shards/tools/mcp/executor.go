@@ -1,23 +1,24 @@
 package mcp
 
-// The EXECUTION bridge (ward-v2's retrieval plane): configured stdio
-// MCP servers stay connected and their tools run LIVE — hosted engine
-// runs mount them (prefixed mcp_<server>_<tool>), so a ward can
-// search the web (ddg-search) or call any configured server. Fail-soft
-// throughout: a dead server's tools vanish and the daemon logs it.
+// The EXECUTION bridge (ward-v2's retrieval plane): configured MCP
+// servers — stdio commands and streamable-HTTP URLs alike (41) — stay
+// connected and their tools run LIVE — hosted engine runs mount them
+// (prefixed mcp_<server>_<tool>), so a ward can search the web
+// (ddg-search) or call any configured server. Fail-soft throughout: a
+// dead server's tools vanish and the daemon logs it.
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os/exec"
 	"reflect"
 	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+
 	"zbot/zh/domain"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -58,7 +59,7 @@ func (f *ExecFailure) Unwrap() error { return f.Err }
 // their tools. Zero-value safe; Refresh reconciles the roster.
 type Executor struct {
 	// Specs supplies the desired roster each Refresh (registry names →
-	// enabled stdio specs).
+	// enabled specs with a command or a URL).
 	Specs func() []ServerSpec
 	// Log is the owner's logger (fail-soft reporting).
 	Log func(format string, args ...any)
@@ -73,8 +74,8 @@ type Executor struct {
 	servers map[string]*managedServer
 }
 
-// managedServer is one live stdio session (or a dead one awaiting
-// backoff).
+// managedServer is one live session — a stdio command's or a streamable
+// HTTP endpoint's (or a dead one awaiting backoff).
 type managedServer struct {
 	name       string
 	generation string
@@ -189,8 +190,10 @@ func (e *Executor) Refresh(ctx context.Context) {
 func (e *Executor) start(ctx context.Context, want ServerSpec) error {
 	dialCtx, cancel := context.WithTimeout(ctx, DefaultDeadline)
 	defer cancel()
-	cmd := exec.Command(resolveBinary(want.Spec.Command), want.Spec.Args...)
-	cmd.Env = append(cmd.Environ(), envPairs(want.Spec.Env)...)
+	transport, err := transportFor(want.Spec)
+	if err != nil {
+		return err
+	}
 	// The generation identifies the server by its configured spec: a restart
 	// of the same configuration keeps it, so history reauthorizes across
 	// daemon restarts, while a server replaced under the same name with a
@@ -203,9 +206,9 @@ func (e *Executor) start(ctx context.Context, want ServerSpec) error {
 			e.invalidate(want.Name, generation, invalid)
 		},
 	})
-	sess, err := client.Connect(dialCtx, &mcp.CommandTransport{Command: cmd}, nil)
+	sess, err := client.Connect(dialCtx, transport, nil)
 	if err != nil {
-		return fmt.Errorf("connect: %w", err)
+		return fmt.Errorf("connect: %w", scrubEndpoint(want.Spec, err))
 	}
 	var live []*mcp.Tool
 	cursor := ""
@@ -213,7 +216,7 @@ func (e *Executor) start(ctx context.Context, want ServerSpec) error {
 		res, lerr := sess.ListTools(dialCtx, &mcp.ListToolsParams{Cursor: cursor})
 		if lerr != nil {
 			_ = sess.Close()
-			return fmt.Errorf("tools/list: %w", lerr)
+			return fmt.Errorf("tools/list: %w", scrubEndpoint(want.Spec, lerr))
 		}
 		live = append(live, res.Tools...)
 		if res.NextCursor == "" || len(live) >= toolListCap {

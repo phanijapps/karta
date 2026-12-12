@@ -11,8 +11,8 @@ import (
 // at unload, which is what stops reconciliation); Close is the caller's
 // to run as the piece's undo — it terminates every session and child.
 //
-// Only stdio servers with a command are managed (http transports and
-// disabled servers stay off v1).
+// Every enabled server with a transport is managed — a stdio command or
+// a streamable-HTTP URL (41); a server with neither is skipped.
 // NewExecutor is NewExecutorFromSource over a FIXED roster (tests, and
 // composers whose registry never changes under them).
 func NewExecutor(baseCtx context.Context, specs map[string]domain.MCPSpec, log func(string, ...any)) *Executor {
@@ -29,7 +29,7 @@ func NewExecutorFromSource(baseCtx context.Context, source func() map[string]dom
 		Specs: func() []ServerSpec {
 			var out []ServerSpec
 			for name, spec := range source() {
-				if spec.Disabled || spec.Command == "" {
+				if spec.Disabled || (spec.Command == "" && spec.URL == "") {
 					continue
 				}
 				out = append(out, ServerSpec{Name: name, Spec: spec})

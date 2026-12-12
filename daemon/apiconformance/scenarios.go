@@ -45,6 +45,7 @@ var Scenarios = []Scenario{
 	{ID: "research.one-schema-run", Run: scenarioResearchOneSchema, DaemonOnly: true, ProductOnly: true},
 	{ID: "research.shell-by-default", Run: scenarioResearchShellByDefault, DaemonOnly: true, ProductOnly: true},
 	{ID: "research.delegated-review", Run: scenarioResearchDelegation, DaemonOnly: true, ProductOnly: true},
+	{ID: "research.mcp-url-server", Run: scenarioResearchMcpUrlServer, DaemonOnly: true, ProductOnly: true},
 	{ID: "chat.one-schema-run", Run: scenarioChatOneSchema, DaemonOnly: true, ProductOnly: true},
 	{ID: "chat.shell-by-default", Run: scenarioChatShellByDefault, DaemonOnly: true, ProductOnly: true},
 }

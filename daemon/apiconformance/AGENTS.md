@@ -7,6 +7,10 @@
 > test:conformance:product` builds the `karta` client beside it; `research.one-schema-run` (a
 > `DaemonOnly` scenario with no client half in the manifest, like
 > `wards.unwired`) drives a goal run against a scripted loopback model and
+> `research.mcp-url-server` (41, `DaemonOnly` too) starts a streamable
+> HTTP MCP server in the test, adds it through `POST /api/mcps` as a URL
+> server, and drives a research run whose scripted model lists its tools
+> and calls one over `karta mcp call` — the tool row carries the answer;
 > `research.delegated-review` (40a, `DaemonOnly` too) one that delegates:
 > `karta delegate run` starts a child execution of the same session, `wait`
 > folds its answer back, the state surface holds the child execution under

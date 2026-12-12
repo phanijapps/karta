@@ -10,10 +10,10 @@ pass() (
 )
 ```
 
-## AC1 — a URL server's tools reach a run, over its command when dual, restarted on a changed endpoint
+## AC1 — a URL server's tools reach a run, over its command when dual, restarted on a changed endpoint, bound like a stdio server's
 
 ```bash
-pass shards/tools ./mcp TestExecutorServesAStreamableHttpServer TestDualTransportServerRunsOverItsCommand TestAChangedEndpointRestartsAUrlServer && echo "AC1 MET"
+pass shards/tools ./mcp TestExecutorServesAStreamableHttpServer TestDualTransportServerRunsOverItsCommand TestAChangedEndpointRestartsAUrlServer TestWithCapabilitiesAcceptsAUrlServer && echo "AC1 MET"
 ```
 
 ## AC2 — the URL's secret stays out of sight; identity ignores the query; a dead server recovers
@@ -33,6 +33,29 @@ pass shards/tools ./mcp TestARotatedKeyKeepsTheToolsIdentity TestAUrlSecretNever
 ```bash
 grep -q 'VERIFY_EXIT=0' /tmp/ac41-verify.log && echo "AC4 MET"
 ```
+
+## Each one FAILED on `alpha-hand` first (`42ebb3e`)
+
+| AC | Before | Exit |
+|---|---|---|
+| AC1 | `tools = [] (the URL server did not start)` (and `the first endpoint's tool is missing: []`; a call on the nil tool panicked) | 1 |
+| AC2 | the identity and secret tests failed on the nil tool the base offers; with a tool in hand they fail as the plants below show | 1 |
+| AC3 | `research.mcp-url-server: the run was not offered the URL server's tool: ""` | 1 |
+| AC4 | (the oracle — measured after) | — |
+
+## Plants
+
+| Guard | Plant | What failed |
+|---|---|---|
+| 41.2 the roster keeps a URL server | the base's filter (`spec.Command == ""` skipped) | `tools = [] (the URL server did not start)` |
+| 41.2 a URL server is dialled over streamable HTTP | no transport for a URL | `tools = [] (the URL server did not start)` |
+| 41.2 a dual-transport server runs over its command | the URL dialled first | `tools = 1, want the command's 2` |
+| 41.3 the identity ignores the query | the full URL in the digest | `a rotated key changed the tools' identity` |
+| 41.3 a URL secret never reaches a log or an error | the scrub returning the original text | `the start-failure log carries the query: …` |
+| 41.3 a URL server's tools bind | `WithCapabilities` requiring a command | `a URL server's tool did not bind: MCP source server is unavailable or changed` |
+| 41.4 the product offers a URL server to a run | the base's filter, in the product | `research.mcp-url-server: the run was not offered the URL server's tool: ""` |
+
+Each restored byte-identical; every package green after.
 
 ## On the owner's home (after the merge)
 

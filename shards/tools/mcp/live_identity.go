@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strings"
 	"sync/atomic"
+
 	"zbot/zh/domain"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -57,7 +58,7 @@ func (e *Executor) WithCapabilities(specs map[string]domain.MCPSpec, origins []d
 	for _, origin := range origins {
 		current := e.servers[origin.Server]
 		spec, found := specs[origin.Server]
-		if !found || spec.Disabled || spec.Command == "" || current == nil || current.session == nil || current.invalid == nil || current.invalid.Load() || origin.Generation == "" || current.generation != origin.Generation || !sameServerSpec(current.spec, ServerSpec{Name: origin.Server, Spec: spec}) {
+		if !found || spec.Disabled || (spec.Command == "" && spec.URL == "") || current == nil || current.session == nil || current.invalid == nil || current.invalid.Load() || origin.Generation == "" || current.generation != origin.Generation || !sameServerSpec(current.spec, ServerSpec{Name: origin.Server, Spec: spec}) {
 			return errors.New("MCP source server is unavailable or changed")
 		}
 		matched := false
@@ -84,6 +85,12 @@ func specGeneration(want ServerSpec) string {
 	}
 	for _, key := range envPairs(want.Spec.Env) {
 		_, _ = fmt.Fprintf(h, "%s\x00", strings.SplitN(key, "=", 2)[0])
+	}
+	if want.Spec.Command == "" && want.Spec.URL != "" {
+		// a URL server's identity is its endpoint WITHOUT the query (41): a
+		// rotated credential re-authorizes the same tools, and a credential
+		// never enters a stored digest
+		_, _ = fmt.Fprintf(h, "url\x00%s\x00", endpointLabel(want.Spec.URL))
 	}
 	return hex.EncodeToString(h.Sum(nil))
 }

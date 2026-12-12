@@ -219,7 +219,10 @@ search (`karta skill search`, which the skills section itself names as the
 way to find a skill by what it is for), in the background —
 `skills.semantic_model` names another model when wanted;
 36 lists the configured MCP servers in the first prompt, one line each
-(`description:` in a server's manifest says what it is for);
+(`description:` in a server's manifest says what it is for); 41 lets a
+server configured with a URL (the streamable HTTP transport — Tavily's
+shape) run like a stdio one, its tools offered to runs, with a credential
+in the URL's query kept out of every log and error;
 37 put the context policy behind a seam and 39 gave it its first member:
 when a request's estimate reaches half the model's limit, the oldest tool
 results are cleared (stubs in the request; the transcript keeps every

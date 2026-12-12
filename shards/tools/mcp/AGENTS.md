@@ -1,11 +1,20 @@
 # mcp
 
-The MCP sub-provider of the tools shard: configured stdio MCP servers
-kept connected so their tools run live.
+The MCP sub-provider of the tools shard: configured MCP servers kept
+connected so their tools run live — stdio commands, and since 41 URL
+servers over the streamable HTTP transport (`transportFor` picks a
+server's dial: its command when it declares one, else its URL — the dial
+the settings probe makes). A URL may carry a credential in its query
+(Tavily's key does): `scrubEndpoint` keeps the query out of every error
+text before it reaches a log line or a tool result, and the server's
+identity (`specGeneration`) hashes the endpoint WITHOUT the query — a
+rotated key is the same server, a changed host or path is a new one. The
+SSE transport is not dialled (the import maps it to the streamable HTTP
+URL); HTTP headers on a manifest are not supported.
 
-**Owns child processes.** Each managed server is a child the MCP SDK
-spawned. `Executor.Close` terminates every session — and every child —
-and is the piece's undo. The executor's `BaseCtx` is the piece's
+**Owns child processes.** Each stdio server is a child the MCP SDK
+spawned; a URL server is a network session. `Executor.Close` terminates
+every session — and every child — and is the piece's undo. The executor's `BaseCtx` is the piece's
 lifetime ctx (the plate cancels it at unload), which replaced the
 daemon's `context.WithoutCancel`.
 
