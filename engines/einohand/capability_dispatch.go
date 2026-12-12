@@ -6,10 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"sort"
 	"strings"
 	"time"
 
+	handdel "zbot/engine/einohand/delegation"
+	handmcp "zbot/engine/einohand/mcp"
 	"zbot/shard/engine/modelrouting"
 	"zbot/zh/domain"
 )
@@ -75,6 +76,8 @@ var verbTable = map[string]verbSpec{
 	"ward write":              {"write", positional("path", "PATH"), "PATH", "path"},
 	"skill list":              {SkillListName, noArgs, "", ""},
 	"skill search":            {SkillSearchName, positional("query", "QUERY"), "QUERY", ""},
+	"agent list":              {AgentListName, noArgs, "", ""},
+	"agent show":              {AgentShowName, positional("name", "NAME"), "NAME", ""},
 }
 
 // ShellInner is the inner capability a plain command runs as (20): the
@@ -87,23 +90,9 @@ const ShellInner = "shell"
 // it (the daemon's live executor, 20).
 var dynamicVerbs = map[string]func(cmd Command, inv []domain.Tool) (inner string, args json.RawMessage, err error){
 	"mcp call": func(cmd Command, inv []domain.Tool) (string, json.RawMessage, error) {
-		if len(cmd.Args) != 2 {
-			return "", nil, fmt.Errorf("%w: `karta mcp call SERVER TOOL` takes exactly the server and the tool", ErrInvalidInput)
-		}
-		inner := "mcp_" + cmd.Args[0] + "_" + cmd.Args[1]
-		if !offered(inv, inner) {
-			return "", nil, fmt.Errorf("%w: `%s` is not offered to this run; run `karta help` or `karta mcp tools %s`", errNotOffered, inner, cmd.Args[0])
-		}
-		payload := json.RawMessage(cmd.JSON)
-		if len(payload) == 0 {
-			payload = json.RawMessage("{}")
-		}
-		return inner, payload, nil
+		return handmcp.ResolveCall(inv, cmd.Args, cmd.JSON, ErrInvalidInput)
 	},
 }
-
-// errNotOffered marks a dynamic verb's not-offered refusal (its code).
-var errNotOffered = errors.New("not offered")
 
 func offered(inv []domain.Tool, inner string) bool {
 	for _, t := range inv {
@@ -112,25 +101,6 @@ func offered(inv []domain.Tool, inner string) bool {
 		}
 	}
 	return false
-}
-
-// mcpToolsText lists a server's tools the run may use: the tool name
-// without its prefix, and the description's first sentence — help's shape.
-func mcpToolsText(inv []domain.Tool, server string) string {
-	prefix := "mcp_" + server + "_"
-	var lines []string
-	for _, t := range inv {
-		name := t.Def().Name
-		if strings.HasPrefix(name, prefix) {
-			lines = append(lines, "karta mcp call "+server+" "+strings.TrimPrefix(name, prefix)+" — "+summary(t.Def().Description))
-		}
-	}
-	sort.Strings(lines)
-	head := []string{"Tools the " + server + " MCP server offers this run:"}
-	if len(lines) == 0 {
-		head = append(head, "  (none — the server is not configured, or not offered to this run)")
-	}
-	return strings.Join(append(head, lines...), "\n")
 }
 
 // jsonOnly verbs: a JSON object is required; the words are ignored.
@@ -204,11 +174,11 @@ func (e *Engine) dispatch(ctx context.Context, rc runScope, inv []domain.Tool, h
 		return helpForVerb(inv, rc.delegator, verb)
 	}
 	verb := printable(cmd.Verb, 120)
-	if words, ok := delegateVerbs[cmd.Verb]; ok {
+	if handdel.KnownVerb(cmd.Verb) {
 		if rc.delegator == nil { // a run that may not delegate is told that, never the syntax
 			return refusalResult(ToolName, CodeNotAvailable, "`karta "+verb+"` is not offered to this run — a research run may delegate; run `karta help`")
 		}
-		args, err := words(cmd)
+		args, err := handdel.ParseVerb(handdel.CommandInput{Verb: cmd.Verb, Args: cmd.Args, JSON: cmd.JSON, Task: cmd.Task, HasTask: cmd.HasTask})
 		if err != nil {
 			return refusalResult(ToolName, CodeInvalidInput, boundTo(err.Error(), 512))
 		}
@@ -246,18 +216,34 @@ func (e *Engine) dispatch(ctx context.Context, rc runScope, inv []domain.Tool, h
 	if resolve, ok := dynamicVerbs[cmd.Verb]; ok {
 		inner, payload, err := resolve(cmd, inv)
 		if err != nil {
-			if errors.Is(err, errNotOffered) {
-				return refusalResult(ToolName, CodeNotOffered, boundTo(strings.TrimPrefix(err.Error(), errNotOffered.Error()+": "), 512))
+			if errors.Is(err, handmcp.ErrNotOffered) {
+				return refusalResult(ToolName, CodeNotOffered, boundTo(strings.TrimPrefix(err.Error(), handmcp.ErrNotOffered.Error()+": "), 512))
 			}
 			return refusalResult(ToolName, CodeInvalidInput, boundTo(err.Error(), 512))
 		}
 		return e.runInner(ctx, rc, inv, hooks, inner, payload, started)
 	}
+	if cmd.Verb == "mcp list" {
+		if len(cmd.Args) != 0 || cmd.JSON != "" {
+			return refusalResult(ToolName, CodeInvalidInput, "`karta mcp list` takes no arguments")
+		}
+		return toolResult{inner: ToolName, output: handmcp.ListText(inv), started: started}
+	}
 	if cmd.Verb == "mcp tools" {
 		if len(cmd.Args) != 1 {
 			return refusalResult(ToolName, CodeInvalidInput, "`karta mcp tools SERVER` takes exactly the server")
 		}
-		return toolResult{inner: ToolName, output: mcpToolsText(inv, printable(cmd.Args[0], 60)), started: started}
+		return toolResult{inner: ToolName, output: handmcp.ToolsText(inv, printable(cmd.Args[0], 60)), started: started}
+	}
+	if cmd.Verb == "mcp describe" {
+		if len(cmd.Args) != 2 {
+			return refusalResult(ToolName, CodeInvalidInput, "`karta mcp describe SERVER TOOL` takes exactly the server and the tool")
+		}
+		out, err := handmcp.DescribeText(inv, printable(cmd.Args[0], 60), printable(cmd.Args[1], 80))
+		if err != nil {
+			return refusalResult(ToolName, CodeNotOffered, boundTo(strings.TrimPrefix(err.Error(), handmcp.ErrNotOffered.Error()+": "), 512))
+		}
+		return toolResult{inner: ToolName, output: out, started: started}
 	}
 	if _, later := laterVerbs[firstWord(verb)]; later && len(verbLines(inv, firstWord(verb), rc.delegator)) == 0 {
 		return refusalResult(ToolName, CodeNotAvailable, fmt.Sprintf("`karta %s` is not available in this build; run `karta help`", verb))
@@ -294,8 +280,11 @@ func (e *Engine) runInner(ctx context.Context, rc runScope, inv []domain.Tool, h
 	if inner == ShellInner {
 		// the shell step: the run's bridge opens (lazily), its id becomes
 		// the step's frame id, and the call's context tells the shell tool
-		// which run and which socket (20)
+		// which run, optional agent folder, and socket (20)
 		sctx := domain.WithRunScope(ctx, domain.RunScope{SessionID: rc.sessionID, ExecutionID: rc.execID, Agent: rc.agent})
+		if rc.workDir != "" {
+			sctx = domain.WithWorkDir(sctx, rc.workDir)
+		}
 		if rc.events == nil {
 			// a plane's call (Quick Chat): no run, no bridge, no shim — the
 			// shell runs in the plane's working directory alone

@@ -34,6 +34,9 @@ type runScope struct {
 	losses    *lossLog
 	// rundir is the run's directory (the bridge's socket lives there; 20).
 	rundir string
+	// workDir optionally overrides the shell working directory when an agent
+	// definition binds its own local folder outside ~/.zbot.
+	workDir string
 	// localOnly: the run started local-only — the one state under which a
 	// local-only ward may be entered (20).
 	localOnly bool
@@ -137,7 +140,7 @@ func (e *Engine) emitEvent(ctx context.Context, rc runScope, kind domain.Timelin
 // frames read (the UI shows it as the tool).
 func (e *Engine) emitToolCall(ctx context.Context, rc runScope, res toolResult) {
 	evt := e.toolCallEvent(res)
-	e.emitEvent(ctx, rc, domain.EventToolCall, res.inner, evt, map[string]any{"text": res.inner, "agent": rc.agent, "tool": evt.ToolCall})
+	e.emitEvent(ctx, rc, domain.EventToolCall, res.inner, evt, map[string]any{"text": res.inner, "agent": rc.agent, "tool_call": evt.ToolCall})
 }
 
 // toolCallEvent is the frame of one tool attempt: the inner name, the
@@ -157,7 +160,7 @@ func (e *Engine) toolCallEvent(res toolResult) *domain.TimelineEvent {
 func (e *Engine) emitScriptCall(ctx context.Context, rc runScope, res toolResult, stepID, cwd string) {
 	evt := e.toolCallEvent(res)
 	evt.ParentID = stepID
-	e.emitEvent(ctx, rc, domain.EventToolCall, res.inner, evt, map[string]any{"text": res.inner, "agent": rc.agent, "tool": evt.ToolCall, "script_cwd": cwd, "via": "script"})
+	e.emitEvent(ctx, rc, domain.EventToolCall, res.inner, evt, map[string]any{"text": res.inner, "agent": rc.agent, "tool_call": evt.ToolCall, "script_cwd": cwd, "via": "script"})
 }
 
 // emitHookDecision publishes a hook's decision in the first engine's text

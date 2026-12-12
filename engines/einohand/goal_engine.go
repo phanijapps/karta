@@ -18,6 +18,9 @@ import (
 	einoopenai "github.com/cloudwego/eino-ext/components/model/openai"
 	"github.com/cloudwego/eino/components/model"
 
+	handagents "zbot/engine/einohand/agents"
+	handmcp "zbot/engine/einohand/mcp"
+	handskills "zbot/engine/einohand/skills"
 	"zbot/shard/engine/compaction"
 	"zbot/shard/engine/providers"
 	"zbot/shard/engine/registry"
@@ -187,6 +190,13 @@ type resolvedRequest struct {
 	maxSteps, maxCalls                                int
 	deadline                                          time.Time
 	goalTimeout, modelTimeout                         time.Duration
+	// Agent workflow overrides (from registry.AgentSpec).
+	workDir          string
+	compaction       string
+	mcps             []string
+	wantSkills       bool
+	maxParallel      int
+	allowedSubagents []string
 	// child: a delegated specialist's run (40) — no checkpoint at its
 	// bound, no delegation, no session event of its own.
 	child bool
@@ -195,8 +205,19 @@ type resolvedRequest struct {
 // resolve validates the request and resolves its agent and model binding.
 func (e *Engine) resolve(req domain.GoalRequest) (resolvedRequest, error) {
 	var r resolvedRequest
+	r.wantSkills = true
 	if strings.TrimSpace(req.Goal) == "" {
 		return r, fmt.Errorf("einohand: a goal is required")
+	}
+	// Support `$<agent> <prompt>` directly on goal text when Agent isn't set.
+	if req.Agent == "" {
+		if name, prompt, ok, perr := handagents.ParseCommand(req.Goal); ok {
+			if perr != nil {
+				return r, fmt.Errorf("einohand: %w", perr)
+			}
+			req.Agent = name
+			req.Goal = prompt
+		}
 	}
 	if err := req.Budget.Validate(); err != nil {
 		return r, fmt.Errorf("einohand: invalid execution budget: %w", err)
@@ -204,12 +225,6 @@ func (e *Engine) resolve(req domain.GoalRequest) (resolvedRequest, error) {
 	r.goal = req.Goal
 	r.system = req.SystemPrompt
 	r.maxSteps = req.MaxSteps
-	if r.maxSteps <= 0 {
-		r.maxSteps = e.deps.MaxSteps
-	}
-	if r.maxSteps <= 0 {
-		r.maxSteps = DefaultMaxSteps
-	}
 	r.localOnly = req.LocalOnly
 	r.goalTimeout = time.Duration(req.Budget.GoalTimeoutMS) * time.Millisecond
 	r.modelTimeout = time.Duration(req.Budget.ModelTimeoutMS) * time.Millisecond
@@ -224,18 +239,33 @@ func (e *Engine) resolve(req domain.GoalRequest) (resolvedRequest, error) {
 		if e.deps.Snapshot == nil {
 			return r, fmt.Errorf("einohand: unknown agent %q (no agent roster)", req.Agent)
 		}
-		spec, ok := e.deps.Snapshot().Agents[req.Agent]
-		if !ok {
-			return r, fmt.Errorf("einohand: unknown agent %q", req.Agent)
+		spec, err := handagents.Resolve(e.deps.Snapshot(), req.Agent)
+		if err != nil {
+			return r, fmt.Errorf("einohand: %w", err)
 		}
 		r.agent = spec.Name
 		r.allow = spec.Tools
+		r.workDir = spec.Folder
+		r.compaction = spec.Compaction
+		r.mcps = spec.MCPs
+		r.wantSkills = spec.WantSkills()
+		r.maxParallel = spec.MaxParallel
+		r.allowedSubagents = spec.AllowedSubagents
+		if r.maxSteps <= 0 && spec.MaxSteps > 0 {
+			r.maxSteps = spec.MaxSteps
+		}
 		if spec.SystemPrompt != "" {
 			r.system = spec.SystemPrompt
 		}
 		if req.SystemPrompt != "" {
 			r.system = strings.TrimSpace(r.system) + "\n\n" + req.SystemPrompt
 		}
+	}
+	if r.maxSteps <= 0 {
+		r.maxSteps = e.deps.MaxSteps
+	}
+	if r.maxSteps <= 0 {
+		r.maxSteps = DefaultMaxSteps
 	}
 	if r.system == "" {
 		r.system = e.deps.SystemPrompt
@@ -298,10 +328,20 @@ func (e *Engine) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan do
 	events := make(chan domain.TimelineEvent, 64)
 	run := &liveRun{cancel: cancel, steers: newSteerQueue(), grants: newGrantQueue(r.maxSteps), agent: r.agent, execID: execID, sessionID: r.sessionID, losses: &lossLog{}, ctx: runCtx, done: make(chan struct{})}
 	e.register(r.sessionID, run)
+	baseTools := toolList(e.toolsFor(r.sessionID))
+	if len(r.mcps) > 0 {
+		baseTools = handmcp.FilterByServers(baseTools, r.mcps)
+	}
+	if r.wantSkills {
+		baseTools = withSkillList(baseTools, e.deps.SkillsForSession, r.sessionID)
+	}
+	if e.deps.Snapshot != nil {
+		baseTools = append(baseTools, handagents.NewListTool(e.deps.Snapshot), handagents.NewShowTool(e.deps.Snapshot))
+	}
 	in := driveInput{
-		scope: runScope{sessionID: r.sessionID, execID: execID, agent: r.agent, events: events, losses: run.losses, localOnly: r.localOnly},
+		scope: runScope{sessionID: r.sessionID, execID: execID, agent: r.agent, events: events, losses: run.losses, localOnly: r.localOnly, workDir: r.workDir},
 		req:   r, chat: bound, chatFree: chat, provider: prov,
-		tools: inventory(withSkillList(toolList(e.toolsFor(r.sessionID)), e.deps.SkillsForSession, r.sessionID), r.allow, r.localOnly),
+		tools: inventory(baseTools, r.allow, r.localOnly),
 	}
 	if e.deps.RunDir != nil {
 		in.scope.rundir = e.deps.RunDir(r.sessionID)
@@ -348,5 +388,5 @@ func withSkillList(tools []domain.Tool, rows func(string) []registry.SkillEntry,
 		return tools
 	}
 	entries := func() []registry.SkillEntry { return rows(sessionID) }
-	return append(tools, &skillListTool{rows: entries}, &skillSearchTool{rows: entries})
+	return append(tools, handskills.NewListTool(entries), handskills.NewSearchTool(entries))
 }

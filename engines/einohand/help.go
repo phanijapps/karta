@@ -14,6 +14,8 @@ import (
 	"strings"
 	"time"
 
+	handdel "zbot/engine/einohand/delegation"
+	handmcp "zbot/engine/einohand/mcp"
 	"zbot/zh/domain"
 )
 
@@ -66,46 +68,14 @@ func verbLines(inv []domain.Tool, family string, del *delegator) []string {
 		}
 	}
 	// the MCP verbs are listed when any of a server's tools is offered
-	if servers := mcpServers(inv); len(servers) > 0 && inFamily("mcp", family) {
+	if servers := handmcp.Servers(inv); len(servers) > 0 && inFamily("mcp", family) {
+		lines = append(lines, "karta mcp list — list the MCP servers offered to this run")
 		for _, s := range servers {
-			lines = append(lines, "karta mcp call "+s+" TOOL --json {…} — call a tool of the "+s+" MCP server (`karta mcp tools "+s+"` lists them)")
+			lines = append(lines, "karta mcp call "+s+" TOOL --json {…} — call a tool of the "+s+" MCP server (`karta mcp tools "+s+"` lists them; `karta mcp describe "+s+" TOOL` shows arguments)")
 		}
 	}
 	sort.Strings(lines)
 	return lines
-}
-
-// mcpToolNames lists a server's tool names (the typed name without its
-// prefix), sorted.
-func mcpToolNames(inv []domain.Tool, server string) []string {
-	prefix := "mcp_" + server + "_"
-	var out []string
-	for _, t := range inv {
-		if name, ok := strings.CutPrefix(t.Def().Name, prefix); ok {
-			out = append(out, name)
-		}
-	}
-	sort.Strings(out)
-	return out
-}
-
-// mcpServers names the MCP servers whose tools the inventory offers, sorted.
-func mcpServers(inv []domain.Tool) []string {
-	seen := map[string]bool{}
-	for _, t := range inv {
-		name := t.Def().Name
-		if rest, ok := strings.CutPrefix(name, "mcp_"); ok {
-			if i := strings.IndexByte(rest, '_'); i > 0 {
-				seen[rest[:i]] = true
-			}
-		}
-	}
-	out := make([]string, 0, len(seen))
-	for s := range seen {
-		out = append(out, s)
-	}
-	sort.Strings(out)
-	return out
 }
 
 func inFamily(verb, family string) bool {
@@ -150,7 +120,7 @@ var delegateHelp = map[string]string{
 }
 
 func init() { // the wait's bounds are variables (tests tune them): the help reads them
-	delegateHelp[DelegationWaitName] = fmt.Sprintf("karta delegate wait ID [--timeout SECONDS]\nWait for a child this run started; returns its answer when it completed, or says it is still running (the child keeps running — wait again). Without --timeout: %d seconds; the most: %d.", waitDefaultSecs, waitMaxSecs)
+	delegateHelp[DelegationWaitName] = fmt.Sprintf("karta delegate wait ID [--timeout SECONDS]\nWait for a child this run started; returns its answer when it completed, or says it is still running (the child keeps running — wait again). Without --timeout: %d seconds; the most: %d.", handdel.WaitDefaultSecs, handdel.WaitMaxSecs)
 }
 
 func helpForVerb(inv []domain.Tool, del *delegator, verb string) toolResult {
@@ -161,12 +131,16 @@ func helpForVerb(inv []domain.Tool, del *delegator, verb string) toolResult {
 	// is `karta help memory`
 	verb = strings.Join(strings.Fields(printable(verb, 60)), " ")
 	shown := verb
-	// a later verb says so before a family lists it: every `skill` verb
-	// arrives with its change
-	if verb == "mcp tools" {
-		return toolResult{inner: ToolName, output: "karta mcp tools SERVER — list a server's tools this run may use, with their descriptions (the servers: " + strings.Join(mcpServers(inv), ", ") + ")", started: time.Now()}
+	if verb == "mcp list" {
+		return toolResult{inner: ToolName, output: "karta mcp list — list the MCP servers offered to this run", started: time.Now()}
 	}
-	if _, delegate := delegateVerbs[verb]; delegate { // a delegate verb's own help (40)
+	if verb == "mcp tools" {
+		return toolResult{inner: ToolName, output: "karta mcp tools SERVER — list a server's tools this run may use, with their descriptions (the servers: " + strings.Join(handmcp.Servers(inv), ", ") + ")", started: time.Now()}
+	}
+	if verb == "mcp describe" {
+		return toolResult{inner: ToolName, output: "karta mcp describe SERVER TOOL — inspect a tool's parameter schema without executing it (the servers: " + strings.Join(handmcp.Servers(inv), ", ") + ")", started: time.Now()}
+	}
+	if handdel.KnownVerb(verb) { // a delegate verb's own help (40)
 		if del == nil {
 			return refusalResult(ToolName, CodeNotAvailable, "`karta "+shown+"` is not available in this run — a research run may delegate; run `karta help`")
 		}
@@ -177,10 +151,10 @@ func helpForVerb(inv []domain.Tool, del *delegator, verb string) toolResult {
 		return toolResult{inner: ToolName, output: delegateHelp[inner], started: time.Now()}
 	}
 	if dynamicVerbs[verb] != nil {
-		servers := mcpServers(inv)
+		servers := handmcp.Servers(inv)
 		lines := []string{"karta mcp call SERVER TOOL --json {…} — call a tool of an MCP server this run offers; `karta mcp tools SERVER` lists a server's tools with their descriptions"}
 		for _, s := range servers {
-			lines = append(lines, "  "+s+": "+strings.Join(mcpToolNames(inv, s), ", "))
+			lines = append(lines, "  "+s+": "+strings.Join(handmcp.ToolNames(inv, s), ", "))
 		}
 		if len(servers) == 0 {
 			lines = append(lines, "  (no MCP server's tools are offered to this run)")

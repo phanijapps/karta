@@ -35,11 +35,18 @@ func (e *Engine) startChild(ctx context.Context, scope runScope, run *liveRun, p
 	if system == "" {
 		system = "You are " + spec.Name + "."
 	}
+	steps := childSteps
+	if spec.MaxSteps > 0 && spec.MaxSteps < steps {
+		steps = spec.MaxSteps
+	}
+	if spec.Folder != "" {
+		scope.workDir = spec.Folder
+	}
 	req := resolvedRequest{
 		sessionID: run.sessionID, goal: task, system: system + childFooter,
 		provider: parent.req.provider, modelID: parent.req.modelID, agent: spec.Name, allow: spec.Tools,
-		localOnly: parent.req.localOnly, maxSteps: childSteps, maxCalls: childCalls,
-		modelTimeout: parent.req.modelTimeout, child: true,
+		localOnly: parent.req.localOnly, maxSteps: steps, maxCalls: childCalls,
+		modelTimeout: parent.req.modelTimeout, workDir: spec.Folder, compaction: spec.Compaction, child: true,
 	}
 	in := driveInput{scope: scope, req: req, chat: bound, chatFree: chat, provider: prov,
 		tools: inventory(withoutDelegation(parent.tools), spec.Tools, parent.req.localOnly)}

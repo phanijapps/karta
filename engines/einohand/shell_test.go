@@ -332,10 +332,10 @@ func drainAll(t *testing.T, h *harness) []domain.TimelineEvent {
 
 func toolCallFromPayload(payload string) *domain.ToolCallPayload {
 	var p struct {
-		Tool *domain.ToolCallPayload `json:"tool"`
+		ToolCall *domain.ToolCallPayload `json:"tool_call"`
 	}
 	_ = json.Unmarshal([]byte(payload), &p)
-	return p.Tool
+	return p.ToolCall
 }
 
 // TestWardVerbs (20): the ward verbs resolve to the ward tools with the

@@ -16,11 +16,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
+	handdel "zbot/engine/einohand/delegation"
 	"zbot/shard/engine/registry"
 	"zbot/zh/domain"
 )
@@ -40,8 +42,6 @@ type Delegation struct {
 var (
 	childSteps      = 8               // a child's step budget: no checkpoint — it answers at the bound
 	childCalls      = 20              // the model calls a child may make
-	waitDefaultSecs = 300             // `karta delegate wait ID` without --timeout
-	waitMaxSecs     = 600             // the most one wait blocks
 	maxChildAnswer  = 8 << 10         // what `wait` returns before it says where to read on
 	childJoinBudget = 5 * time.Second // the parent's exit waits this long for its children to close
 )
@@ -49,17 +49,6 @@ var (
 // admissionHook is a test seam: called between a launch's record and its
 // count, where two launches at once overlap (nil in production).
 var admissionHook func()
-
-// The delegation verbs' inner names: capabilities on the seam like any
-// other — hooks run under them, an agent's `tools` allowlist may exclude
-// them, the rows and frames carry them.
-const (
-	DelegationRunName    = "delegate_run"
-	DelegationWaitName   = "delegate_wait"
-	DelegationStatusName = "delegate_status"
-	DelegationCancelName = "delegate_cancel"
-	DelegationReadName   = "delegate_read"
-)
 
 // delegationNote is appended to a root's system prompt when it may
 // delegate: verbs reach the model through `karta help`, and a run that
@@ -116,6 +105,9 @@ type delegator struct {
 // delegatorFor is the seam for one run, or nil when it may not delegate.
 func (e *Engine) delegatorFor(run *liveRun, rc runScope, in driveInput) *delegator {
 	cfg := e.deps.Delegation
+	if in.req.maxParallel > 0 {
+		cfg.MaxChildren = in.req.maxParallel
+	}
 	if cfg.MaxDepth <= 0 || e.deps.Snapshot == nil || e.deps.Store == nil {
 		return nil
 	}
@@ -127,7 +119,7 @@ func delegationTools(d *delegator) []domain.Tool {
 	if d == nil {
 		return nil
 	}
-	return []domain.Tool{&delegateRunTool{d}, &delegateWaitTool{d}, &delegateStatusTool{d}, &delegateCancelTool{d}, &delegateReadTool{d}}
+	return handdel.Tools(delegationRunner{d: d})
 }
 
 // isDelegationTool names the delegation verbs on the seam.
@@ -161,16 +153,21 @@ func (d *delegator) eligible(name string) (registry.AgentSpec, string) {
 		return spec, fmt.Sprintf("no agent %q — the agents this run may delegate to: %s", name, d.agentList())
 	case strings.TrimSpace(spec.Description) == "" || registry.IsSystemAgent(name):
 		return spec, fmt.Sprintf("agent %q is not offered for delegation (no description, or a system agent) — the agents this run may delegate to: %s", name, d.agentList())
+	case len(d.in.req.allowedSubagents) > 0 && !slices.Contains(d.in.req.allowedSubagents, name):
+		return spec, fmt.Sprintf("agent %q is not in this agent's allowed_subagents — allowed: %s", name, d.agentList())
 	}
 	return spec, ""
 }
 
 // agentNames names the agents a task may go to: described, not system,
-// sorted.
+// filtered by allowedSubagents if configured, sorted.
 func (d *delegator) agentNames() []string {
 	var names []string
 	for name, spec := range d.snapshot().Agents {
 		if strings.TrimSpace(spec.Description) != "" && !registry.IsSystemAgent(name) {
+			if len(d.in.req.allowedSubagents) > 0 && !slices.Contains(d.in.req.allowedSubagents, name) {
+				continue
+			}
 			names = append(names, name)
 		}
 	}

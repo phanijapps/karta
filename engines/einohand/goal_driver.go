@@ -194,7 +194,7 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 			// request ends with one line saying where the run stands
 			msgs[len(msgs)-1] = metered(msgs[len(msgs)-1], meterLine(step-1, maxSteps, requestBytes(msgs, []*schema.ToolInfo{tools}), totals, time.Since(began)))
 		}
-		if err := e.checkRequest(in.provider.Name, in.req.modelID, limit, msgs, []*schema.ToolInfo{tools}); err != nil {
+		if err := e.checkRequestFor(in.provider.Name, in.req.modelID, in.req.compaction, limit, msgs, []*schema.ToolInfo{tools}); err != nil {
 			errText = err.Error()
 			e.emit(ctx, rc, domain.EventAgentStep, "engine: "+err.Error())
 			return

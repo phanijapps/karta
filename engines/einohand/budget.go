@@ -97,7 +97,7 @@ func (e *Engine) checkpoint(ctx context.Context, in driveInput, rc runScope, his
 	cp := *last
 	cp.Content = strings.TrimRight(cp.Content, "\n") + "\n\n" + meterLine(maxSteps, maxSteps, requestBytes(msgs, nil), totals, time.Since(began)) + "\n" + checkpointInstruction
 	msgs[len(msgs)-1] = &cp
-	if err := e.checkRequest(in.provider.Name, in.req.modelID, limit, msgs, nil); err != nil {
+	if err := e.checkRequestFor(in.provider.Name, in.req.modelID, in.req.compaction, limit, msgs, nil); err != nil {
 		e.emit(ctx, rc, domain.EventAgentStep, "engine: "+err.Error())
 		return 0, "", false
 	}
@@ -155,7 +155,7 @@ func (e *Engine) finishNow(ctx context.Context, in driveInput, rc runScope, hist
 	cp := *last
 	cp.Content = strings.TrimRight(cp.Content, "\n") + "\n\n" + meterLine(maxSteps, maxSteps, requestBytes(msgs, nil), totals, time.Since(began)) + "\n" + finishInstruction
 	msgs[len(msgs)-1] = &cp
-	if err := e.checkRequest(in.provider.Name, in.req.modelID, limit, msgs, nil); err != nil {
+	if err := e.checkRequestFor(in.provider.Name, in.req.modelID, in.req.compaction, limit, msgs, nil); err != nil {
 		e.emit(ctx, rc, domain.EventAgentStep, "engine: "+err.Error())
 		return false
 	}

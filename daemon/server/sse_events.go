@@ -156,7 +156,7 @@ func (s *Server) dbSessionEventsPage(sessionID, afterID string, limit int) (out 
 			Agent              string                      `json:"agent"`
 			Ward               *domain.WardEventPayload    `json:"ward"`
 			ToolCall           *domain.ToolCallPayload     `json:"tool_call"`
-			LegacyTool         string                      `json:"tool"`
+			LegacyTool         json.RawMessage             `json:"tool"`
 			Hook               *domain.HookDecision        `json:"hook"`
 			Compaction         *domain.CompactionStats     `json:"compaction"`
 			Delegation         *domain.DelegationPayload   `json:"delegation"`
@@ -171,8 +171,16 @@ func (s *Server) dbSessionEventsPage(sessionID, afterID string, limit int) (out 
 			continue
 		}
 		_ = json.Unmarshal([]byte(e.Payload), &payload)
-		if payload.ToolCall == nil && payload.LegacyTool != "" && e.Kind == string(domain.EventToolCall) {
-			payload.ToolCall = &domain.ToolCallPayload{Tool: payload.LegacyTool}
+		if payload.ToolCall == nil && len(payload.LegacyTool) > 0 && e.Kind == string(domain.EventToolCall) {
+			var obj domain.ToolCallPayload
+			if json.Unmarshal(payload.LegacyTool, &obj) == nil && obj.Tool != "" {
+				payload.ToolCall = &obj
+			} else {
+				var name string
+				if json.Unmarshal(payload.LegacyTool, &name) == nil && name != "" {
+					payload.ToolCall = &domain.ToolCallPayload{Tool: name}
+				}
+			}
 		}
 		kind := e.Kind
 		// Attribution: the payload's agent when it carries one, else the

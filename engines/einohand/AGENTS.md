@@ -8,6 +8,18 @@ it never imports another engine (none exists — the eino engine was
 retired in 30). The one engine: `daemon/boot/engine_einohand.go` mounts
 it; the product (`task build:agent-jk`) carries it.
 
+## Package organization (inside `engines/einohand/`)
+
+All engine capabilities are cleanly organized as focused subpackages inside
+this module (zero circular deps, every subpackage tested independently):
+- `bashtool/` — FreeHand `bash` JSON schema, strict validation, refusal codes.
+- `skills/` — FreeHand skill capabilities (`karta skill list`, `karta skill search`).
+- `mcp/` — MCP discovery and invocation (`karta mcp list`, `tools`, `describe`, `call`) + agent MCP server filtering.
+- `compaction/` — Context clearing & input-guard bridge over `shards/engine/compaction` + per-agent policy overrides.
+- `delegation/` — Subagent delegation verbs (`karta delegate run|wait|status|cancel|read`) and tool wrappers.
+- `agents/` — Declarative agent definitions, `$<agent> <prompt>` command parser/resolver, and `karta agent list|show` plugin verbs.
+- Root `einohand` — Unified `Engine` (`RunGoal`, `Cancel`, `IsLive`, `Steer`, `ExtendSteps`, `NewCommandTool`), driver loop, budget/meter, bridge, steering, and durable-first records.
+
 ## What it is
 
 - **One model-facing tool, `bash`** (`bash_schema.go`): FreeHand's schema
