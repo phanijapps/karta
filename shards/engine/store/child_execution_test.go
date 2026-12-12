@@ -127,9 +127,14 @@ func TestInterruptedDelegationsListTheOnesWithoutARecord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AppendEvent(Event{ID: "evt-legacy", SessionID: "s1", ExecutionID: analyst, Kind: "delegation_started", Payload: "not json"}); err != nil {
-		t.Fatal(err)
-	} // a payload that is not JSON (a legacy row) must not break the lookup
+	for _, legacy := range []Event{
+		{ID: "evt-legacy", SessionID: "s1", ExecutionID: analyst, Kind: "delegation_started", Payload: "not json"},
+		{ID: "evt-legacy-done", SessionID: "s1", ExecutionID: analyst, Kind: "delegation_completed", Payload: "not json"},
+	} { // a payload that is not JSON (a legacy row), on either lookup, must not break it
+		if err := s.AppendEvent(legacy); err != nil {
+			t.Fatal(err)
+		}
+	}
 	SetDaemonID(DaemonID("life-2"))
 	if n, err := s.SweepOrphans("daemon restarted"); err != nil || n != 4 { // the root, both children and the analyst row
 		t.Fatalf("swept %d, %v", n, err)

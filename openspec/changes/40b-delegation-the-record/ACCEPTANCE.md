@@ -74,6 +74,11 @@ Round 2 (review) added one:
 
 The session scope of `read` (`store.ChildExecution`'s `session_id = ?`, and the root's and the analyst's rows excluded), a named root's agent on the record, and a payload that is not JSON are asserted in `TestInterruptedDelegationsListTheOnesWithoutARecord` — by a test, not a plant.
 
-Not tripping, recorded: *a payload that is not JSON breaks no lookup* (the `json_valid` guard out of `InterruptedDelegations`) — this SQLite build answers NULL for `json_extract` on text that is not JSON, so the lookup holds either way; the guard stays as the package's convention (every other `json_extract` in the store carries it).
+Round 3 (review) corrected that record: the guard IS load-bearing — the earlier plant had only removed it from the completion lookup, and no non-JSON completion row existed; with a legacy non-JSON row on each lookup:
+
+| Guard | Plant | What failed |
+|---|---|---|
+| 40b.3 a payload that is not JSON breaks no lookup | `json_valid` out of the completion lookup | `interrupted delegations: [] store: interrupted delegations: SQL logic error: malformed JSON (1)` — which boot treats as fatal |
+| 40b.3 a payload that is not JSON breaks no start lookup | `json_valid` out of the start lookup | `… SQL logic error: malformed JSON (1)` |
 
 Each restored byte-identical; every package green after.
