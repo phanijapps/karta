@@ -112,7 +112,15 @@ the generated `ModelCatalog`, status included.
   for an acting verb). Never key a surface on the literal name. The
   seam's `delegate_run` result is only the launch's acknowledgement: the
   child's id binds the group to its execution, and the report is the
-  child's answer (`delegationGroups`). The engine offers no tool for an agent whose name
+  child's answer (`delegationGroups`). `DELEGATE_COMMAND` names all five
+  verbs (`run`, `wait`, `status`, `cancel`, `read`). In `buildSteps` a
+  launch registers the child id its result names, and a child's steps
+  bind to that launch by id BEFORE any agent-name match (40c: two
+  children of one agent nest under their own launches whatever the order
+  of their rows); the legacy adjacency rule ("an unattributed row after
+  an open delegation is its child") applies only to rows with NO
+  attribution — the one engine's root rows carry their execution id and
+  stay at the top level. The engine offers no tool for an agent whose name
   is not verbatim-safe (characters outside [A-Za-z0-9_-]), is literally
   `agent`, or collides with another — so a per-agent suffix is always the
   registry name verbatim (the skipped ones stay reachable as

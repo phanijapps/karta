@@ -172,7 +172,9 @@ COMPOSER (rule 6.4), not a shard. Never imports clients or UI code.
   (0.13.0) carries no analysis payload, on the stream or in the state.
 - Run legibility: SSE frames carry `agent`, `execution_id` and the
   `delegation` payload on both paths (replay: `payload.agent`, else the
-  executions join); `chatView` carries `agent` ("root" for legacy rows)
+  executions join), and `parent_id` when the frame nests under another
+  (a delegated child's frames under its `delegation_started`, 40c) — the
+  contract's field, carried live and replayed alike, absent at root; `chatView` carries `agent` ("root" for legacy rows)
   + `execution_id`; `GetSessionState` lists the session's executions
   (typed 500 on failure).
 

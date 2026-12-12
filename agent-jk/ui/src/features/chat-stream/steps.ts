@@ -178,6 +178,11 @@ export function buildSteps(messages: ChatMessage[], liveTurnId?: string): Step[]
   let pendingDelegateResultIds: string[] = [];
   // child execution → the delegation step it bound to (identity-based nesting).
   const boundDelegates = new Map<string, Step>();
+  // The launch whose result names a child's execution (40c: the seam's
+  // `delegate run` answers "started exec-child-…"): the child binds to it
+  // by id before any agent-name match, so two children of one agent nest
+  // under their own launches whatever the order of their rows.
+  const launchByExec = new Map<string, Step>();
   for (const m of messages) {
     if (m.role === "assistant" && m.tool_calls) {
       const calls = parseCalls(m);
@@ -210,7 +215,7 @@ export function buildSteps(messages: ChatMessage[], liveTurnId?: string): Step[]
       const openDelegate = delegate && isDelegationLaunch(delegate.tool) && pendingDelegateResultIds.length > 0 ? delegate : null;
       if (step.agent !== "root" && step.agent !== "" && step.executionId) {
         const claimed = new Set(boundDelegates.values());
-        let target: Step | undefined = boundDelegates.get(step.executionId);
+        let target: Step | undefined = boundDelegates.get(step.executionId) ?? launchByExec.get(step.executionId);
         if (!target) {
           // The open delegation if it is to this agent; else the nearest
           // unclaimed delegation to this agent.
@@ -227,7 +232,10 @@ export function buildSteps(messages: ChatMessage[], liveTurnId?: string): Step[]
           // sits in a collapsed group with no live marker or meter.
           if (step.live) target.live = true;
         } else steps.push(step);
-      } else if (step.agent === "" && openDelegate) {
+      } else if (step.agent === "" && openDelegate && !step.executionId) {
+        // only a row with NO attribution at all (legacy): an attributed
+        // root step (the one engine's runs carry their execution id) is
+        // the root's own work, never another delegation's child (40c)
         openDelegate.children.push(step);
       } else if (!isDelegationTool(step.tool) && steps.length > 0 && steps[steps.length - 1].tool === step.tool && steps[steps.length - 1].agent === step.agent && !steps[steps.length - 1].live) {
         // (Delegations never merge: each is its own step with its children.)
@@ -240,6 +248,10 @@ export function buildSteps(messages: ChatMessage[], liveTurnId?: string): Step[]
       } else {
         steps.push(step);
         if (isDelegationLaunch(step.tool)) {
+          for (const o of step.outcomes) {
+            const child = /exec-child-[\w-]+/.exec(o.output)?.[0];
+            if (child) launchByExec.set(child, step);
+          }
           delegate = step;
           pendingDelegateResultIds = calls.map((c) => c.id);
         }

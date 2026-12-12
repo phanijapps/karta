@@ -52,6 +52,12 @@ in the dependency graph (nothing here imports registry/eventbus/engine).
   (`upgradeAgentSeedsHonesty`) and only when the user's copy is still
   byte-identical to the embedded pre-honesty seed
   (`seedassets/agents_v1/`) — edited copies are never touched.
+- The role's third version (40c, `seedassets_role_v3.go`): the shipped
+  `role.md` names `karta delegate`, not the retired engines' tools; a
+  home whose copy is still the v2 body (`seedassets/persona_v2/`) gets
+  the new one ONCE under `.role-seeded-v3` (`upgradeRoleSeedV3`, after
+  the v2 pass) — edited copies are never touched, deletions stick, a
+  fresh install seeds the new role and carries the marker.
 - `delegation.max_depth` (config; an ABSENT key is 1, an explicit `0`
   turns delegation off — `rawKey` tells the two apart, 40a) is the
   operator's hold on delegation: einohand offers `karta delegate …` to a

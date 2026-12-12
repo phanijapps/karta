@@ -441,3 +441,83 @@ func TestSeedEffortUpgrade(t *testing.T) {
 		t.Fatalf("a user-edited builder seed must be untouched by the effort upgrade:\n%s", got2)
 	}
 }
+
+// The role seed's third version (40c): the shipped role named the retired
+// engines' tools (`delegate_to_agent`, `respond`); the one-engine role
+// names `karta delegate`. A home whose copy is still the earlier seed
+// byte-for-byte gets the new one ONCE (its own marker); a user-edited copy
+// is never touched; a deleted one stays deleted; a fresh install never
+// carries the marker.
+func TestRoleSeedV3Upgrade(t *testing.T) {
+	if strings.Contains(roleSeedV3Body, "delegate_to_agent") || strings.Contains(personaV2RoleBody, "karta delegate") {
+		t.Fatal("the reference must be the earlier seed and the new one must not name the retired tools")
+	}
+	newBody, err := seedFS.ReadFile("seedassets/prompts/role.md")
+	if err != nil || string(newBody) != roleSeedV3Body {
+		t.Fatalf("the new role seed is the shipped file: %v", err)
+	}
+	_, paths := tempHome(t)
+	if err := os.MkdirAll(paths.ConfigDir("prompts"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	role := filepath.Join(paths.ConfigDir("prompts"), "role.md")
+	for name, body := range map[string]string{personaSeedMarker: "", personaSeedV2Marker: ""} { // a home that went through v2
+		if err := os.WriteFile(filepath.Join(paths.Home, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(role, []byte(personaV2RoleBody), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Bootstrap(context.Background(), paths); err != nil {
+		t.Fatalf("upgrade Bootstrap: %v", err)
+	}
+	raw, _ := os.ReadFile(role)
+	if string(raw) != roleSeedV3Body {
+		t.Fatalf("an unmodified earlier seed must become the new role: %.120q", raw)
+	}
+	if !markerExists(paths.Home, roleSeedV3Marker) {
+		t.Fatal("the one-time marker must be written (its presence is what makes later edits stick)")
+	}
+	// after the marker: an edit sticks
+	if err := os.WriteFile(role, []byte("# my role\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Bootstrap(context.Background(), paths); err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ = os.ReadFile(role); string(raw) != "# my role\n" {
+		t.Fatalf("a later edit was clobbered: %q", raw)
+	}
+	// a home that never reached the upgrade (no marker) with an EDITED earlier copy: untouched
+	_, edited := tempHome(t)
+	if err := os.MkdirAll(edited.ConfigDir("prompts"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{personaSeedMarker, personaSeedV2Marker} {
+		if err := os.WriteFile(filepath.Join(edited.Home, name), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	erole := filepath.Join(edited.ConfigDir("prompts"), "role.md")
+	if err := os.WriteFile(erole, []byte(personaV2RoleBody+"\nmy line\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Bootstrap(context.Background(), edited); err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := os.ReadFile(erole); string(raw) != personaV2RoleBody+"\nmy line\n" {
+		t.Fatalf("a user's edit of the earlier seed was clobbered: %q", raw)
+	}
+	// a fresh install seeds the new role directly and carries the marker (no re-seed ever follows)
+	_, fresh := tempHome(t)
+	if err := Bootstrap(context.Background(), fresh); err != nil {
+		t.Fatal(err)
+	}
+	if !markerExists(fresh.Home, roleSeedV3Marker) {
+		t.Fatal("a fresh install must carry the role v3 marker")
+	}
+	if raw, _ := os.ReadFile(filepath.Join(fresh.ConfigDir("prompts"), "role.md")); string(raw) != roleSeedV3Body {
+		t.Fatalf("a fresh install seeds the new role: %.120q", raw)
+	}
+}

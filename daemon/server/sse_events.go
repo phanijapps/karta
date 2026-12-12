@@ -27,6 +27,9 @@ type sseEvent struct {
 	// acting agent and its execution — run-legibility.
 	Agent       string
 	ExecutionID string
+	// ParentID nests a frame under the one it belongs to (a delegated
+	// child's frames under their `delegation_started`, 40c): "" at root.
+	ParentID string
 	// ward_created events.
 	Ward *domain.WardEventPayload
 	// Delegation carries the lifecycle payload for delegation_started /
@@ -71,6 +74,9 @@ func writeSSE(w http.ResponseWriter, e sseEvent) {
 	}
 	if e.ExecutionID != "" {
 		body["execution_id"] = e.ExecutionID
+	}
+	if e.ParentID != "" {
+		body["parent_id"] = e.ParentID
 	}
 	if e.Delegation != nil {
 		body["delegation"] = e.Delegation
@@ -151,7 +157,7 @@ func (s *Server) dbSessionEventsPage(sessionID, afterID string, limit int) (out 
 			agent = e.Agent
 		}
 		ts, _ := time.Parse(time.RFC3339Nano, e.CreatedAt)
-		ev := sseEvent{ID: e.ID, SessionID: e.SessionID, Kind: kind, Text: payload.Text, Ward: payload.Ward, Agent: agent, ExecutionID: e.ExecutionID, Delegation: payload.Delegation, SessionState: payload.SessionState, ExecutionTelemetry: payload.ExecutionTelemetry, GoalPlan: payload.GoalPlan, GoalProgress: payload.GoalProgress, EvidenceReview: payload.EvidenceReview, Steering: payload.Steering, Timestamp: ts}
+		ev := sseEvent{ID: e.ID, SessionID: e.SessionID, Kind: kind, Text: payload.Text, Ward: payload.Ward, Agent: agent, ExecutionID: e.ExecutionID, ParentID: e.ParentID, Delegation: payload.Delegation, SessionState: payload.SessionState, ExecutionTelemetry: payload.ExecutionTelemetry, GoalPlan: payload.GoalPlan, GoalProgress: payload.GoalProgress, EvidenceReview: payload.EvidenceReview, Steering: payload.Steering, Timestamp: ts}
 		out = append(out, ev)
 	}
 	return out, cursor, len(storeEvents) == limit, nil

@@ -40,6 +40,9 @@ test('a karta delegate command is named by its verb, with the agent, the task an
   assert.equal(delegationTarget(legacy.name, legacy.args), 'reviewer');
   const plain = normalizeDelegation({ name: 'bash', args: { command: 'ls' } });
   assert.deepEqual(plain, { name: 'bash', args: { command: 'ls' } });
+  const read = normalizeDelegation({ name: 'bash', args: { command: `karta delegate read ${CHILD} --offset 4096` } as Record<string, unknown> });
+  assert.equal(read.name, 'delegate_read');
+  assert.deepEqual(read.args, { id: CHILD });
   const quoted = normalizeDelegation({ name: 'bash', args: { command: "karta delegate run --agent 'my agent' -- x" } as Record<string, unknown> });
   assert.equal(quoted.args.agent, 'my agent');
   // the retired engines' shapes still start a delegation; the seam's acting verbs never do
@@ -80,6 +83,27 @@ test('the slideout group: the launch binds the child by id, the child\'s rows an
   assert.ok(g.rows.every((r) => r.execution_id === CHILD));
   assert.equal(g.done, true);
   assert.match(g.report, /the review: three flaws/);
+});
+
+const CHILD_B = 'exec-child-reviewer-1797025-2';
+const twoLaunches = [
+  { id: 'u1', role: 'user', content: 'two reviews', seq: 1 },
+  { id: 'a1', role: 'assistant', content: '', tool_calls: bash('c1', 'karta delegate run --agent reviewer -- review A'), agent: '', execution_id: 'exec-root-s', seq: 2 },
+  { id: 'a2', role: 'assistant', content: '', tool_calls: bash('c2', 'karta delegate run --agent reviewer -- review B'), agent: '', execution_id: 'exec-root-s', seq: 3 },
+  { id: 't1', role: 'tool', tool_call_id: 'c1', tool_name: 'delegate_run', content: `started ${CHILD} (reviewer)`, agent: '', execution_id: 'exec-root-s', seq: 4 },
+  // A's rows arrive while B's launch is still the open one: only the id tells them apart
+  { id: 'k1', role: 'assistant', content: '', tool_calls: bash('a1', 'echo A'), agent: 'reviewer', execution_id: CHILD, seq: 5 },
+  { id: 'ak1', role: 'tool', tool_call_id: 'a1', tool_name: 'shell', content: 'A', agent: 'reviewer', execution_id: CHILD, seq: 6 },
+  { id: 't2', role: 'tool', tool_call_id: 'c2', tool_name: 'delegate_run', content: `started ${CHILD_B} (reviewer)`, agent: '', execution_id: 'exec-root-s', seq: 7 },
+  { id: 'b1', role: 'assistant', content: '', tool_calls: bash('k1', 'echo B'), agent: 'reviewer', execution_id: CHILD_B, seq: 8 },
+  { id: 'bk1', role: 'tool', tool_call_id: 'k1', tool_name: 'shell', content: 'B', agent: 'reviewer', execution_id: CHILD_B, seq: 9 },
+];
+
+test('two children of one agent nest under the launch that started each, by execution id', () => {
+  const steps = buildSteps(twoLaunches as never);
+  const launches = steps.filter((s) => s.tool === 'delegate_run');
+  assert.equal(launches.length, 2, 'two launches, two steps');
+  assert.deepEqual(launches.map((l) => l.children.map((c) => c.executionId)), [[CHILD], [CHILD_B]], 'each child under its own launch — by the id its launch was answered with');
 });
 
 test('the transcript reads a delegation: the call that starts it, the child nested under it, the wait beside it', () => {

@@ -70,20 +70,28 @@ func seedExamples(ctx context.Context, paths Paths) error {
 		// ABSENT (never shipped) or still EXACTLY the old neutral seed
 		// (unmodified): user edits and deletions of PERSONALIZED files
 		// are never clobbered or resurrected.
-		if markerExists(paths.Home, personaSeedV2Marker) {
-			return nil
+		if !markerExists(paths.Home, personaSeedV2Marker) {
+			if err := upgradePersonaSeeds(ctx, paths); err != nil {
+				return err
+			}
+			if err := dropMarker(filepath.Join(paths.Home, personaSeedV2Marker)); err != nil {
+				return err
+			}
 		}
-		if err := upgradePersonaSeeds(ctx, paths); err != nil {
-			return err
-		}
-		return dropMarker(filepath.Join(paths.Home, personaSeedV2Marker))
+		// then the role's own one-time re-seed (40c): a copy the pass
+		// above just wrote, or one a v2 home still carries unmodified,
+		// becomes the one engine's role
+		return upgradeRoleSeedV3(ctx, paths)
 	}
 	if err := seedWalk(ctx, "seedassets/prompts", paths.ConfigDir("prompts")); err != nil {
 		return err
 	}
-	// Fresh installs seed the v2 persona directly: both markers drop so
-	// the v2 re-seed never resurrects a later deletion.
+	// Fresh installs seed the current persona directly: the upgrade
+	// markers drop so no re-seed ever resurrects a later deletion.
 	if err := dropMarker(filepath.Join(paths.Home, personaSeedV2Marker)); err != nil {
+		return err
+	}
+	if err := dropMarker(filepath.Join(paths.Home, roleSeedV3Marker)); err != nil {
 		return err
 	}
 	return dropMarker(filepath.Join(paths.Home, personaSeedMarker))

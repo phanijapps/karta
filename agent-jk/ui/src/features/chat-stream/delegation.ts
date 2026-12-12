@@ -43,7 +43,7 @@ export function delegationTarget(name: string, args: Record<string, unknown> | u
 
 const quoted = (s: string) => s.replace(/^["']|["']$/g, '');
 
-const DELEGATE_COMMAND = /^karta\s+delegate\s+(run|wait|status|cancel)\b/;
+const DELEGATE_COMMAND = /^karta\s+delegate\s+(run|wait|status|cancel|read)\b/;
 
 /**
  * A bash call whose command is a `karta delegate …` verb, named by that
