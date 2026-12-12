@@ -149,12 +149,13 @@ func insideDir(base, target string) bool {
 	return rel == "." || (!strings.HasPrefix(rel, ".."+string(filepath.Separator)) && rel != "..")
 }
 
-// resolveExistingAncestors resolves symlinks for the deepest existing ancestor
-// of path and reattaches any non-existent trailing segments.
+// resolveExistingAncestors resolves symlinks (including dangling symlinks
+// whose target does not exist yet) for the deepest existing ancestor of path
+// and reattaches any non-existent trailing segments.
 func resolveExistingAncestors(p string) (string, error) {
 	cur := filepath.Clean(p)
 	var tail []string
-	for {
+	for hops := 0; hops < 40; hops++ {
 		realPath, err := filepath.EvalSymlinks(cur)
 		if err == nil {
 			for i := len(tail) - 1; i >= 0; i-- {
@@ -165,6 +166,15 @@ func resolveExistingAncestors(p string) (string, error) {
 		if !os.IsNotExist(err) {
 			return "", err
 		}
+		// Handle dangling symlinks (EvalSymlinks returns ErrNotExist when the
+		// symlink's target does not exist yet, even though the link itself does).
+		if target, lerr := os.Readlink(cur); lerr == nil {
+			if !filepath.IsAbs(target) {
+				target = filepath.Join(filepath.Dir(cur), target)
+			}
+			cur = filepath.Clean(target)
+			continue
+		}
 		parent := filepath.Dir(cur)
 		if parent == cur {
 			return filepath.Clean(p), nil
@@ -172,6 +182,7 @@ func resolveExistingAncestors(p string) (string, error) {
 		tail = append(tail, filepath.Base(cur))
 		cur = parent
 	}
+	return "", fmt.Errorf("folder: too many symlink hops resolving %q", p)
 }
 
 // Reasoning effort levels an agent may declare.

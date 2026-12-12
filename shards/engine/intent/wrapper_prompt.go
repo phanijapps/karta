@@ -37,17 +37,19 @@ func (w *Wrapper) promptInputsFor(ctx context.Context, sessionID, goal string, s
 		inputs["skills"] = func() (string, error) { return registry.Rows(entries), nil }
 	}
 	if w.MCPServers != nil {
-		servers := w.MCPServers()
-		if hasAgent && len(spec.MCPs) > 0 {
-			filtered := make([]sysprompt.MCPServer, 0, len(servers))
-			for _, s := range servers {
-				if slices.Contains(spec.MCPs, s.Name) {
-					filtered = append(filtered, s)
+		inputs["mcp"] = func() (string, error) {
+			servers := w.MCPServers()
+			if hasAgent && len(spec.MCPs) > 0 {
+				filtered := make([]sysprompt.MCPServer, 0, len(servers))
+				for _, s := range servers {
+					if slices.Contains(spec.MCPs, s.Name) {
+						filtered = append(filtered, s)
+					}
 				}
+				servers = filtered
 			}
-			servers = filtered
+			return sysprompt.MCPBody(servers), nil
 		}
-		inputs["mcp"] = func() (string, error) { return sysprompt.MCPBody(servers), nil }
 	}
 	if steps > 0 {
 		inputs["budget"] = func() (string, error) { return fmt.Sprintf("Step budget: %d steps.", steps), nil }
