@@ -544,7 +544,8 @@ func TestTheChildrenCapHoldsUnderParallelLaunches(t *testing.T) {
 	t.Cleanup(func() { admissionHook = nil })
 	h := delegationHarness(t, 6, Delegation{MaxDepth: 1, MaxChildren: 1},
 		// the second launch keeps trying while the first sits between its record and its count
-		[]scriptStep{toolStep("c1", "( karta delegate run --agent reviewer -- first & last=0; for i in $(seq 10); do karta delegate run --agent reviewer -- second && { last=0; break; }; last=$?; sleep 0.1; done; echo \"last=$last\"; wait ); echo launched"), scriptStep{text: "done"}},
+		// whichever launch loses the race for the slot is the refused one: its exit code is what the script reports
+		[]scriptStep{toolStep("c1", "( karta delegate run --agent reviewer -- first & p=$!; last=0; for i in $(seq 10); do karta delegate run --agent reviewer -- second && { last=0; break; }; last=$?; sleep 0.1; done; wait \"$p\"; f=$?; [ \"$last\" -eq 0 ] && last=$f; echo \"last=$last\" ); echo launched"), scriptStep{text: "done"}},
 		[]scriptStep{{block: true}}, reviewerAgent())
 	events := drain(t, mustRun(t, h, "the root goal"))
 	if last := events[len(events)-1]; last.Text != "run completed" {
