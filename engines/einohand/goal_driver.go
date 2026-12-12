@@ -76,7 +76,8 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 		// cancelled and joined, and every completion precedes the terminal
 		// frame — nothing of this run outlives it
 		if rc.delegator != nil {
-			joinCtx, stopJoin := context.WithTimeout(termCtx, childJoinBudget)
+			// ctx-ok: einohand-join — the children's join has a budget of its own, started HERE, so a slow child cannot starve the terminal frames
+			joinCtx, stopJoin := context.WithTimeout(context.WithoutCancel(ctx), childJoinBudget)
 			rc.delegator.join(joinCtx)
 			stopJoin()
 		}
@@ -85,7 +86,9 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 			errText = fmt.Sprintf("%d durable write(s) failed; first: %s", n, rc.losses.first())
 			e.emit(termCtx, rc, domain.EventAgentStep, "engine: "+errText)
 		}
-		e.sessionEnd(termCtx, rc, status)
+		if !in.req.child {
+			e.sessionEnd(termCtx, rc, status) // a child's end is its `delegation_completed`, never the session's (40)
+		}
 		if e.deps.Store != nil {
 			if err := e.deps.Store.FinishExecution(rc.execID, status, errText, totals.prompt, totals.completion); err != nil {
 				// the execution row would stay "running" forever: say so, last
@@ -93,8 +96,11 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 				e.emit(termCtx, rc, domain.EventAgentStep, "engine: finish execution failed: "+boundTo(err.Error(), 512))
 			}
 		}
-		if terminal != "" {
+		if terminal != "" && !in.req.child {
 			e.emit(termCtx, rc, domain.EventSession, terminal)
+		}
+		if rc.delegator != nil {
+			rc.delegator.closeStream() // no child's frame reaches a closed channel (40)
 		}
 		close(rc.events)
 		run.recordEnd(status, errText, totals) // the delegator's and the supervisor's last read (40)
@@ -329,7 +335,7 @@ func (e *Engine) startRun(ctx context.Context, rc runScope, req resolvedRequest)
 	if e.deps.Store != nil {
 		rc.losses.add("execution agent", e.deps.Store.SetExecutionAgent(rc.execID, rc.agent))
 	}
-	if e.deps.Hooks != nil {
+	if e.deps.Hooks != nil && !req.child { // a child opens no session (40): its tools' hooks still run
 		d, err := e.deps.Hooks.Run(ctx, domain.HookEvent{Event: domain.HookSessionStart, SessionID: rc.sessionID, Payload: map[string]any{"goal": firstLine(req.goal)}})
 		if err != nil {
 			d = domain.HookDecision{Action: domain.HookWarn, Reason: "hook runner error: " + boundTo(err.Error(), 512)}

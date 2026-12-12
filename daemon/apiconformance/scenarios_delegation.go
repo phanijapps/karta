@@ -2,7 +2,6 @@ package apiconformance
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -14,7 +13,6 @@ import (
 	"sync"
 
 	c "zbot/daemon/apiclient"
-	_ "zbot/shard/engine/store" // registers the sqlite driver the daemon writes through
 )
 
 // scenarioResearchDelegation (40): a research run whose scripted model
@@ -150,39 +148,63 @@ func scenarioResearchDelegation(ctx context.Context, d *Driver) error {
 	if parentCalls != 3 || childCalls != 1 {
 		return fmt.Errorf("model calls: parent %d, child %d; want 3 and 1", parentCalls, childCalls)
 	}
-	return delegationRows(d.daemon.home, session)
+	return delegationOverAPI(ctx, d, session)
 }
 
-// delegationRows reads the daemon's own record: the child execution tied
-// to the root's, and the delegation on the Timeline.
-func delegationRows(home, session string) error {
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(home, "data", "zbot.db")+"?mode=ro")
+// delegationOverAPI reads what a client reads: the session's state (the
+// child execution tied to the root's) and the events stream's replay (the
+// two delegation events naming the child). Nothing reaches into the
+// daemon's database: a client sees a process, not a function.
+func delegationOverAPI(ctx context.Context, d *Driver, session string) error {
+	state, err := d.Client.GetSessionStateWithResponse(ctx, session)
+	if err != nil || state.JSON200 == nil {
+		return fmt.Errorf("the session's state: %w (status %s)", err, status(state.HTTPResponse))
+	}
+	var child *c.SessionExecution
+	if state.JSON200.Executions == nil {
+		return fmt.Errorf("the session's state lists no execution")
+	}
+	execs := *state.JSON200.Executions
+	for i := range execs {
+		e := &execs[i]
+		if e.ParentId != nil && *e.ParentId == "exec-root-"+session && e.Role == "delegated" {
+			if child != nil {
+				return fmt.Errorf("two children under the root: %s, %s", child.Id, e.Id)
+			}
+			child = e
+		}
+	}
+	if child == nil {
+		return fmt.Errorf("the session's state holds no child execution under the root: %+v", execs)
+	}
+	if child.Agent != "reviewer-agent" || child.Status != "completed" {
+		return fmt.Errorf("the child %s: agent %q, status %q", child.Id, child.Agent, child.Status)
+	}
+	frames, errs, stop, err := d.Stream(ctx, session)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = db.Close() }()
-	var child, agent, childStatus string
-	if err := db.QueryRow(`SELECT id, agent, status FROM executions WHERE session_id = ? AND parent_id = ?`, session, "exec-root-"+session).Scan(&child, &agent, &childStatus); err != nil {
-		return fmt.Errorf("the session's child execution: %w", err)
-	}
-	if agent != "reviewer-agent" || childStatus != "completed" {
-		return fmt.Errorf("child %s: agent %q, status %q", child, agent, childStatus)
-	}
-	for _, kind := range []string{"delegation_started", "delegation_completed"} {
-		var payload string
-		if err := db.QueryRow(`SELECT payload FROM timeline_events WHERE session_id = ? AND kind = ? ORDER BY rowid DESC LIMIT 1`, session, kind).Scan(&payload); err != nil {
-			return fmt.Errorf("no %s event: %w", kind, err)
+	defer stop()
+	seen := map[string]bool{}
+	for {
+		select {
+		case f, open := <-frames:
+			if !open {
+				return fmt.Errorf("the stream closed before its replay ended: %v", seen)
+			}
+			if (f.Event == "delegation_started" || f.Event == "delegation_completed") && strings.Contains(f.Data, child.Id) {
+				seen[f.Event] = true
+			}
+			if f.Event == "replay_done" {
+				if seen["delegation_started"] && seen["delegation_completed"] {
+					return nil
+				}
+				return fmt.Errorf("the replayed stream lacks a delegation event naming the child: %v", seen)
+			}
+		case err := <-errs:
+			return fmt.Errorf("the events stream: %w", err)
+		case <-ctx.Done():
+			return ctx.Err()
 		}
-		if !strings.Contains(payload, child) {
-			return fmt.Errorf("the %s event does not name the child %s: %s", kind, child, payload)
-		}
 	}
-	var childRows int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM messages WHERE session_id = ? AND execution_id = ? AND role = 'assistant'`, session, child).Scan(&childRows); err != nil {
-		return fmt.Errorf("the child's rows: %w", err)
-	}
-	if childRows == 0 {
-		return fmt.Errorf("the child %s wrote no row", child)
-	}
-	return nil
 }

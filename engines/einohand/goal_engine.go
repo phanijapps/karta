@@ -310,8 +310,13 @@ func (e *Engine) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan do
 	// join its inventory and its prompt says they exist
 	in.scope.delegator = e.delegatorFor(run, in.scope, in)
 	if in.scope.delegator != nil {
-		in.tools = append(in.tools, delegationTools(in.scope.delegator)...)
-		in.req.system = strings.TrimSpace(in.req.system + "\n\n" + delegationNote)
+		// the verbs pass the root agent's own allowlist like any capability
+		// (an agent with `tools: [read]` does not delegate); the note is
+		// said only when the verb that starts a child is offered
+		in.tools = append(in.tools, inventory(delegationTools(in.scope.delegator), r.allow, r.localOnly)...)
+		if offered(in.tools, DelegationRunName) {
+			in.req.system = strings.TrimSpace(in.req.system + "\n\n" + delegationNote)
+		}
 	}
 	go e.drive(runCtx, in, run)
 	return events, nil

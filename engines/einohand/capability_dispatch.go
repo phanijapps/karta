@@ -153,6 +153,9 @@ var laterVerbs = map[string]bool{
 // allowlist may exclude them — offered only to a run with a delegator.
 var delegateVerbs = map[string]func(cmd Command) (map[string]any, error){
 	"delegate run": func(cmd Command) (map[string]any, error) {
+		if cmd.JSON != "" {
+			return nil, fmt.Errorf("%w: `karta delegate run` takes no --json — the task goes after `--`", ErrInvalidInput)
+		}
 		if len(cmd.Args) != 2 || cmd.Args[0] != "--agent" {
 			return nil, fmt.Errorf("%w: `karta delegate run --agent NAME -- TASK` takes --agent NAME, then the task after `--`", ErrInvalidInput)
 		}
@@ -163,6 +166,9 @@ var delegateVerbs = map[string]func(cmd Command) (map[string]any, error){
 	},
 	"delegate wait": func(cmd Command) (map[string]any, error) {
 		args := map[string]any{}
+		if cmd.JSON != "" || cmd.Task != "" {
+			return nil, fmt.Errorf("%w: `karta delegate wait ID [--timeout SECONDS]` takes the child's id", ErrInvalidInput)
+		}
 		switch {
 		case len(cmd.Args) == 1:
 		case len(cmd.Args) == 3 && cmd.Args[1] == "--timeout":
@@ -183,6 +189,9 @@ var delegateVerbs = map[string]func(cmd Command) (map[string]any, error){
 
 // delegateIDVerb is `karta delegate STATUS|cancel ID`.
 func delegateIDVerb(cmd Command) (map[string]any, error) {
+	if cmd.JSON != "" || cmd.Task != "" {
+		return nil, fmt.Errorf("%w: `karta delegate %s ID` takes the child's id", ErrInvalidInput, strings.TrimPrefix(cmd.Verb, "delegate "))
+	}
 	if len(cmd.Args) != 1 {
 		return nil, fmt.Errorf("%w: `karta delegate %s ID` takes the child's id", ErrInvalidInput, strings.TrimPrefix(cmd.Verb, "delegate "))
 	}
@@ -248,12 +257,12 @@ func (e *Engine) dispatch(ctx context.Context, rc runScope, inv []domain.Tool, h
 	}
 	verb := printable(cmd.Verb, 120)
 	if words, ok := delegateVerbs[cmd.Verb]; ok {
+		if rc.delegator == nil { // a run that may not delegate is told that, never the syntax
+			return refusalResult(ToolName, CodeNotAvailable, "`karta "+verb+"` is not offered to this run — a research run may delegate; run `karta help`")
+		}
 		args, err := words(cmd)
 		if err != nil {
 			return refusalResult(ToolName, CodeInvalidInput, boundTo(err.Error(), 512))
-		}
-		if rc.delegator == nil {
-			return refusalResult(ToolName, CodeNotAvailable, "`karta "+verb+"` is not offered to this run — a research run may delegate; run `karta help`")
 		}
 		return e.runInner(ctx, rc, inv, hooks, strings.ReplaceAll(cmd.Verb, " ", "_"), mustJSON(args), started)
 	}

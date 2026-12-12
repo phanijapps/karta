@@ -9,7 +9,7 @@
   import RecallOutcome from './RecallOutcome.svelte';
   import { renderMarkdown } from '../../shared/markdown/render';
   import type { ChatMessage } from '../../shared/api/client';
-  import { isDelegationTool, delegationTarget } from './delegation';
+  import { isDelegationLaunch, isDelegationTool, delegationTarget, RUN_DELEGATE_TOOL } from './delegation';
   import ContextMeter from './ContextMeter.svelte';
   import type { ContextUsage } from './context-meter';
 
@@ -141,14 +141,16 @@
               <div class="call-head">
                 <code class="raw">{c.name}</code>
                 <span class="call-args">
-                  {#if isDelegationTool(c.name) && delegationTarget(c.name, c.args)}{delegationTarget(c.name, c.args)}{#if c.args.task} — {taskGist(String(c.args.task), 80)}{/if}{:else}{JSON.stringify(c.args).slice(0, 160)}{JSON.stringify(c.args).length > 160 ? '…' : ''}{/if}
+                  {#if isDelegationLaunch(c.name) && delegationTarget(c.name, c.args)}{delegationTarget(c.name, c.args)}{#if c.args.task} — {taskGist(String(c.args.task), 80)}{/if}{:else}{JSON.stringify(c.args).slice(0, 160)}{JSON.stringify(c.args).length > 160 ? '…' : ''}{/if}
                 </span>
               </div>
               {#each outs as o (o.callId + i)}
-                {#if isDelegationTool(c.name) && !o.isError}
+                {#if isDelegationLaunch(c.name) && c.name !== RUN_DELEGATE_TOOL && !o.isError}
                   <!-- The child's report is already the thread's report card;
                        the tool result is the same text (stored twice by
-                       design) — a reference, not a second copy. -->
+                       design) — a reference, not a second copy. The seam's
+                       `delegate_run` result is only the launch's
+                       acknowledgement (40) — shown as it is. -->
                   <p class="result ref">Report returned — open the agent's delegation pill in the thread to read it.</p>
                 {:else if c.name === 'memory_recall' && !o.isError && parseRecallOutcome(o.output)}
                   <!-- Memories returned by recall (memory-browse): what the call returned — never "used". -->

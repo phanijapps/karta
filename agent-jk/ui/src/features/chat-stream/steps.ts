@@ -5,7 +5,7 @@
 // messages — no contract, no backend. Pairing: intent rows carry
 // tool_calls (ids), result rows carry tool_call_id.
 import type { ChatMessage } from "../../shared/api/client";
-import { isDelegationLaunch, isDelegationTool, delegationTarget, normalizeDelegation } from './delegation.ts';
+import { isDelegationLaunch, isDelegationTool, delegationTarget, normalizeDelegation, RUN_DELEGATE_TOOL, WAIT_DELEGATE_TOOL } from './delegation.ts';
 
 export type ToolCall = {
   id: string;
@@ -287,10 +287,12 @@ export type DelegationGroup = {
 export function delegationGroups(rows: ChatMessage[]): DelegationGroup[] {
   const groups: DelegationGroup[] = [];
   const byCall = new Map<string, DelegationGroup>();
+  const waits = new Map<string, string>(); // a `delegate_wait` call id → the child it waits on
   for (const m of rows) {
     if (m.role === "assistant" && m.tool_calls) {
       let isDelegateIntent = false;
       for (const c of parseCalls(m)) {
+        if (c.name === WAIT_DELEGATE_TOOL && c.args.id) waits.set(c.id, String(c.args.id));
         if (!isDelegationLaunch(c.name)) continue;
         isDelegateIntent = true;
         const g: DelegationGroup = {
@@ -308,14 +310,33 @@ export function delegationGroups(rows: ChatMessage[]): DelegationGroup[] {
       }
       if (isDelegateIntent) continue; // the root's intent row is not a child row
     }
-    if (m.role === "tool" && isDelegationLaunch(m.tool_name)) {
-      // The result row: by its call id when supplied (an unknown id
-      // matches nothing — never another delegation's result); legacy
-      // rows without ids take the most recent group still waiting.
-      const g = m.tool_call_id ? byCall.get(m.tool_call_id) : [...groups].reverse().find((x) => !x.done);
-      if (g) {
+    if (m.role === "tool" && m.tool_name === WAIT_DELEGATE_TOOL) {
+      // `karta delegate wait ID` returned (40): the child's answer is the
+      // report of the group it waited on, bound by the child's id.
+      const waited = m.tool_call_id ? waits.get(m.tool_call_id) : undefined;
+      const g = waited ? groups.find((x) => x.executionId === waited) : undefined;
+      if (g && !/still running/.test(m.content ?? "")) {
         g.report = m.content ?? "";
         g.done = true;
+      }
+      continue;
+    }
+    if (m.role === "tool" && isDelegationLaunch(m.tool_name)) {
+      // The launch's result row: by its call id when supplied (an unknown
+      // id matches nothing — never another delegation's result); legacy
+      // rows without ids take the most recent group still waiting. The
+      // seam's `delegate_run` only ACKNOWLEDGES (40): it names the child's
+      // execution, and the report is the child's answer (`wait`, or its
+      // last tool-free row).
+      const g = m.tool_call_id ? byCall.get(m.tool_call_id) : [...groups].reverse().find((x) => !x.done);
+      if (g) {
+        if (m.tool_name === RUN_DELEGATE_TOOL) {
+          const child = /exec-child-[\w-]+/.exec(m.content ?? "");
+          if (child) g.executionId = child[0];
+        } else {
+          g.report = m.content ?? "";
+          g.done = true;
+        }
       }
       continue;
     }
@@ -330,6 +351,10 @@ export function delegationGroups(rows: ChatMessage[]): DelegationGroup[] {
       if (!g) continue;
       if (!g.executionId && m.execution_id) g.executionId = m.execution_id;
       g.rows.push(m);
+      if (m.role === "assistant" && !m.tool_calls && (m.content ?? "").trim() !== "" && !g.done) {
+        g.report = m.content ?? ""; // the child's answer is its last tool-free row (40)
+        g.done = true;
+      }
       continue;
     }
     // LEGACY (no agent, no execution): adjacency — the most recent

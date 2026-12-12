@@ -19,7 +19,7 @@ pass shards/engine ./store TestChildExecutionIsTiedToItsParent && echo "AC1 MET"
 ## AC2 — the verb: offered to a root under the cap, refused otherwise; the answer folds back
 
 ```bash
-pass engines/einohand . TestDelegateRunFoldsTheChildsAnswerBack TestDelegateRefusalsAreTyped TestADepthCapOfZeroOffersNoDelegation && echo "AC2 MET"
+pass engines/einohand . TestDelegateRunFoldsTheChildsAnswerBack TestDelegateRefusalsAreTyped TestADepthCapOfZeroOffersNoDelegation && pass shards/engine ./config TestDelegationMaxDepth && echo "AC2 MET"
 ```
 
 ## AC3 — isolation: the child sees its brief, the root sees the answer
@@ -31,7 +31,7 @@ pass engines/einohand . TestTheChildSeesOnlyItsBriefAndTheRootOnlyTheAnswer && e
 ## AC4 — one lifetime: cancel joins the children; a timed-out wait leaves them be
 
 ```bash
-pass engines/einohand . TestCancellingTheParentCancelsTheChild TestDelegateWaitTimesOutWithoutCancelling && echo "AC4 MET"
+pass engines/einohand . TestCancellingTheParentCancelsTheChild TestDelegateWaitTimesOutWithoutCancelling TestAStragglerChildDoesNotTakeTheParentDown TestTheChildrenCapHoldsUnderParallelLaunches && echo "AC4 MET"
 ```
 
 ## AC5 — the product and the stream
@@ -74,6 +74,11 @@ grep -q 'VERIFY_EXIT=0' /tmp/ac40a-verify.log && echo "AC6 MET"
 | 40a.4 the verbs are scoped to the run's own children | `own()` answers any child | `a child that is not this run's: "exec-child-reviewer-… reviewer: running …"` |
 | 40a.5 the config's hold reaches the engine (boot) | `DelegationConfig{}` handed over | `research.delegated-review: … no child id in the run's result` (the product scenario) |
 | 40a.5 a karta delegate command is named by its verb (UI) | a bash call stays bash | `✖ a karta delegate command is named by its verb…`; `✖ the transcript reads a delegation…` |
+| 40a.2 the parent must be running (round 1, P2-1) | `AND status = 'running'` out | `an ended parent started a child: exec-child-reviewer-…-3` |
+| 40a.2 an explicit `max_depth: 0` stays 0 (round 1, P1-2) | the decoder's zero taken for an absent key (the code before the fix) | `an explicit max_depth: 0 must stay 0 — delegation off: 1 <nil>` |
+| 40a.3 a child never closes or opens the session (round 1, P1-1) | the terminal `session` frame for a child too | `a child closed or opened the session mid-run: {… Kind:session …}` |
+| 40a.4 a straggler child cannot take the parent down (round 1, P0-1) | the completion on the stream unguarded | `panic: send on closed channel` |
+| 40a.4 the cap holds under parallel launches (round 1, P0-2) | launches in flight not counted | `children under a cap of one: [{… Task:second …}]` |
 
 Not tripping, recorded: *a child is never offered delegation* (`withoutDelegation` out of `startChild`) — the delegator gate refuses the verb to a child before its inventory matters, so the inventory filter is defence in depth, not the guard.
 

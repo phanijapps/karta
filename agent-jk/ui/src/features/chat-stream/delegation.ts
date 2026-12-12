@@ -18,25 +18,30 @@
 
 export const DISPATCH_DELEGATE_TOOL = 'delegate_agent';
 export const RUN_DELEGATE_TOOL = 'delegate_run';
+export const WAIT_DELEGATE_TOOL = 'delegate_wait';
 const DELEGATE_PREFIX = 'delegate_';
 
-/** The delegation verbs of the seam: the call that starts a child, and the ones that act on it. */
-export const DELEGATION_VERBS = new Set([RUN_DELEGATE_TOOL, 'delegate_wait', 'delegate_status', 'delegate_cancel']);
+/** The seam's verbs that ACT on a started child; every other `delegate_*` name starts one. */
+export const DELEGATION_ACTIONS = new Set([WAIT_DELEGATE_TOOL, 'delegate_status', 'delegate_cancel', 'delegate_read']);
 
+/** Any delegation name: the retired engines' tools and the seam's verbs. */
 export function isDelegationTool(name: string | undefined | null): boolean {
-  return name === DISPATCH_DELEGATE_TOOL || DELEGATION_VERBS.has(name ?? '') || (name?.startsWith(DELEGATE_PREFIX) ?? false);
+  return name === DISPATCH_DELEGATE_TOOL || (name?.startsWith(DELEGATE_PREFIX) ?? false);
 }
 
 /** True of the call that STARTS a delegation (the others act on a child). */
 export function isDelegationLaunch(name: string | undefined | null): boolean {
-  return name === DISPATCH_DELEGATE_TOOL || name === RUN_DELEGATE_TOOL;
+  return name === DISPATCH_DELEGATE_TOOL || (!!name && name.startsWith(DELEGATE_PREFIX) && !DELEGATION_ACTIONS.has(name));
 }
 
-/** The agent a delegation call goes to ("" when the call names none). */
+/** The agent a delegation call goes to ("" when the call names none, and for a verb that acts on a child). */
 export function delegationTarget(name: string, args: Record<string, unknown> | undefined | null): string {
+  if (!isDelegationLaunch(name)) return '';
   if (name === DISPATCH_DELEGATE_TOOL || name === RUN_DELEGATE_TOOL) return String(args?.agent ?? '');
   return name.slice(DELEGATE_PREFIX.length);
 }
+
+const quoted = (s: string) => s.replace(/^["']|["']$/g, '');
 
 const DELEGATE_COMMAND = /^karta\s+delegate\s+(run|wait|status|cancel)\b/;
 
@@ -51,11 +56,11 @@ export function normalizeDelegation<T extends { name: string; args: Record<strin
   const verb = DELEGATE_COMMAND.exec(command)?.[1];
   if (!verb) return call;
   const args: Record<string, unknown> = {};
-  const agent = /--agent\s+("[^"]*"|\S+)/.exec(command);
-  if (agent) args.agent = agent[1].replace(/^"|"$/g, '');
+  const agent = /--agent\s+("[^"]*"|'[^']*'|\S+)/.exec(command);
+  if (agent) args.agent = quoted(agent[1]);
   const task = /\s--\s(.*)$/s.exec(command);
   if (verb === 'run' && task) args.task = task[1].trim();
-  const id = new RegExp(`delegate\\s+${verb}\\s+("[^"]*"|\\S+)`).exec(command);
-  if (verb !== 'run' && id) args.id = id[1].replace(/^"|"$/g, '');
+  const id = new RegExp(`delegate\\s+${verb}\\s+("[^"]*"|'[^']*'|\\S+)`).exec(command);
+  if (verb !== 'run' && id) args.id = quoted(id[1]);
   return { ...call, name: `delegate_${verb}`, args };
 }

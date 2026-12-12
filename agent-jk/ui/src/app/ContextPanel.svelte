@@ -83,6 +83,10 @@
     // stream has not (a session opened after its runs).
     for (const e of sessions.executions) {
       if (e.role !== 'delegated') continue;
+      // A card the stream left `running` (a restart closed the child as
+      // interrupted without a completion frame, 40): the state surface ends it.
+      const seen = byExec.get(e.id);
+      if (seen && seen.status === 'running' && e.status !== 'running') byExec.set(e.id, { ...seen, status: e.status });
       if (!byExec.has(e.id)) byExec.set(e.id, { execId: e.id, agent: e.agent, task: '', status: e.status === 'running' ? 'running' : e.status, tokensIn: e.tokens_in, tokensOut: e.tokens_out, durationMs: e.started_at && e.finished_at ? Date.parse(e.finished_at) - Date.parse(e.started_at) : 0, at: Date.parse(e.started_at ?? '') || 0 });
     }
     return [...byExec.values()];
@@ -206,7 +210,8 @@
             const named = normalizeDelegation({ name: fn.name ?? '', args });
             if (!isDelegationLaunch(named.name)) continue;
             const agent = delegationTarget(named.name, named.args);
-            if (agent) out.push({ agent, task: args.task ?? '', gist: taskGist(args.task ?? '', 110) });
+            const task = String(named.args.task ?? '');
+            if (agent) out.push({ agent, task, gist: taskGist(task, 110) });
           } catch { /* skip malformed */ }
         }
       } catch { /* skip malformed */ }

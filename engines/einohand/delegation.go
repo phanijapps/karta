@@ -14,7 +14,6 @@ package einohand
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -46,6 +45,10 @@ var (
 	maxChildAnswer  = 8 << 10         // what `wait` returns of a child's answer
 	childJoinBudget = 5 * time.Second // the parent's exit waits this long for its children to close
 )
+
+// admissionHook is a test seam: called between a launch's reservation and
+// its record, where two launches at once overlap (nil in production).
+var admissionHook func()
 
 // The delegation verbs' inner names: capabilities on the seam like any
 // other — hooks run under them, an agent's `tools` allowlist may exclude
@@ -100,6 +103,13 @@ type delegator struct {
 	mu       sync.Mutex
 	children map[string]*childRun
 	ending   bool
+	pending  int // launches admitted but not yet recorded (the cap counts them)
+	// the parent's stream, guarded: a child's frame is never sent on it
+	// once its closing began — a send on a closed channel would take the
+	// daemon down (review round 1, P0-1)
+	streamMu      sync.RWMutex
+	streamClosing chan struct{}
+	streamClosed  bool
 }
 
 // delegatorFor is the seam for one run, or nil when it may not delegate.
@@ -108,7 +118,7 @@ func (e *Engine) delegatorFor(run *liveRun, rc runScope, in driveInput) *delegat
 	if cfg.MaxDepth <= 0 || e.deps.Snapshot == nil || e.deps.Store == nil {
 		return nil
 	}
-	return &delegator{e: e, cfg: cfg, snapshot: e.deps.Snapshot, parent: run, rc: rc, in: in, children: map[string]*childRun{}}
+	return &delegator{e: e, cfg: cfg, snapshot: e.deps.Snapshot, parent: run, rc: rc, in: in, children: map[string]*childRun{}, streamClosing: make(chan struct{})}
 }
 
 // delegationTools are the verbs a run that may delegate is offered.
@@ -187,12 +197,16 @@ func (d *delegator) start(ctx context.Context, agentName, task, callID string) d
 	if refuse != "" {
 		return refusalText(CodeNotOffered, refuse)
 	}
+	// the slot is reserved under the lock and held across the store write:
+	// two launches at once (a script's bridged calls) cannot both pass the
+	// cap, and a launch the run's end overtakes is closed, never orphaned
+	// (review round 1, P0-2)
 	d.mu.Lock()
 	if d.ending {
 		d.mu.Unlock()
 		return refusalText(CodeToolFailed, "the run is ending — nothing starts")
 	}
-	active := 0
+	active := d.pending
 	for _, c := range d.children {
 		if c.getState() == "running" {
 			active++
@@ -202,8 +216,15 @@ func (d *delegator) start(ctx context.Context, agentName, task, callID string) d
 		d.mu.Unlock()
 		return refusalText(CodeNotOffered, fmt.Sprintf("busy: %d child(ren) already run (the most this run may have at once) — `karta delegate wait ID` for one, or `karta delegate cancel ID`", active))
 	}
+	d.pending++
 	d.mu.Unlock()
+	if admissionHook != nil {
+		admissionHook()
+	}
 	id, err := d.e.deps.Store.StartChildExecution(d.parent.sessionID, d.parent.execID, spec.Name, task)
+	d.mu.Lock()
+	d.pending--
+	d.mu.Unlock()
 	if err != nil {
 		return refusalText(CodeToolFailed, "the child could not be recorded: "+boundTo(err.Error(), 512))
 	}
@@ -216,15 +237,31 @@ func (d *delegator) start(ctx context.Context, agentName, task, callID string) d
 		sessionID: d.parent.sessionID, losses: &lossLog{}, ctx: childCtx, done: make(chan struct{})}
 	c := &childRun{e: d.e, id: id, agent: spec.Name, task: task, callID: callID, run: run, settled: make(chan struct{}), startedAt: time.Now(), state: "running"}
 	d.mu.Lock()
-	d.children[id] = c
+	ending := d.ending // the run's end overtook the launch: the row closes at once, nothing runs
+	if !ending {
+		d.children[id] = c
+	}
 	d.mu.Unlock()
+	if ending {
+		d.closeChild(c, "the parent run ended before the child started")
+		cancel()
+		stopWatch()
+		c.run.endWith("cancelled", "the parent run ended before the child started")
+		c.setState("cancelled")
+		close(c.settled)
+		return refusalText(CodeToolFailed, "the run is ending — nothing starts")
+	}
 	// the delegation is on the record before the child's first frame: the
-	// child's frames nest under it
+	// child's frames nest under it; the record and the bus first, the
+	// stream through the guard
 	started := &domain.TimelineEvent{Kind: domain.EventDelegationStarted, ID: newEventID(),
 		Delegation: &domain.DelegationPayload{ChildAgent: spec.Name, Task: task, ExecutionID: id, CallID: callID}}
 	text := "delegated to " + spec.Name + ": " + firstLine(task)
-	d.e.emitEvent(ctx, d.rc, domain.EventDelegationStarted, text, started,
+	quiet := d.rc
+	quiet.events = nil
+	d.e.emitEvent(ctx, quiet, domain.EventDelegationStarted, text, started,
 		map[string]any{"text": text, "agent": d.rc.agent, "delegation": started.Delegation})
+	d.forward(*started)
 	go d.launch(c, events, started.ID, stopWatch, spec)
 	return domain.Result{Output: fmt.Sprintf("started %s (%s) — %s\nkarta delegate wait %s — its answer · karta delegate status %s — its state · karta delegate cancel %s — end it", id, spec.Name, firstLine(task), id, id, id)}
 }
@@ -257,7 +294,7 @@ func (d *delegator) closeChild(c *childRun, reason string) {
 // the child closed, records its completion on the parent's Timeline.
 func (d *delegator) supervise(c *childRun, events chan domain.TimelineEvent, stopWatch func() bool) {
 	for ev := range events {
-		d.rc.events <- ev // durable already (emitEvent appended it): the parent's stream carries the child's frames
+		d.forward(ev) // durable already (emitEvent appended it): the parent's stream carries the child's frames
 	}
 	<-c.run.done
 	stopWatch()
@@ -273,8 +310,36 @@ func (d *delegator) supervise(c *childRun, events chan domain.TimelineEvent, sto
 		text += " (" + end.errText + ")"
 	}
 	evt := &domain.TimelineEvent{Kind: domain.EventDelegationCompleted, ID: newEventID(), Delegation: payload}
-	d.e.emitEvent(ctx, d.rc, domain.EventDelegationCompleted, text, evt, map[string]any{"text": text, "agent": d.rc.agent, "delegation": payload})
+	quiet := d.rc
+	quiet.events = nil // the record and the bus first, then the stream through the guard: never a send on a closed channel
+	d.e.emitEvent(ctx, quiet, domain.EventDelegationCompleted, text, evt, map[string]any{"text": text, "agent": d.rc.agent, "delegation": payload})
+	d.forward(*evt)
 	close(c.settled)
+}
+
+// forward carries one of the child's frames to the parent's stream —
+// never after the stream's closing began, and never blocked on it once it
+// did.
+func (d *delegator) forward(ev domain.TimelineEvent) {
+	d.streamMu.RLock()
+	defer d.streamMu.RUnlock()
+	if d.streamClosed {
+		return
+	}
+	select {
+	case d.rc.events <- ev:
+	case <-d.streamClosing:
+	}
+}
+
+// closeStream is the parent's exit, just before its channel closes: the
+// frames still in flight are dropped (durable already) and none is sent
+// after it. A straggler child's completion is still recorded.
+func (d *delegator) closeStream() {
+	close(d.streamClosing)
+	d.streamMu.Lock()
+	d.streamClosed = true
+	d.streamMu.Unlock()
 }
 
 // join is the parent's exit: admission closes, the children still running
@@ -348,11 +413,11 @@ func (d *delegator) cancel(ctx context.Context, id string) domain.Result {
 	defer timer.Stop()
 	select {
 	case <-c.settled:
+		return c.result()
 	case <-timer.C:
 	case <-ctx.Done():
-		return domain.Result{Output: c.id + " cancelling — its completion is on the Timeline"}
 	}
-	return c.result()
+	return domain.Result{Output: c.id + " cancelling — its completion is on the Timeline"}
 }
 
 func (c *childRun) progress(head string) domain.Result {
@@ -378,104 +443,3 @@ func (c *childRun) result() domain.Result {
 	end := c.run.endState()
 	return domain.Result{Output: fmt.Sprintf("%s %s %s%s — no answer", c.id, c.agent, state, reasonSuffix(end.errText)), Err: errors.New("the child " + state)}
 }
-
-// --- the verbs on the seam -------------------------------------------------
-
-type delegateRunTool struct{ d *delegator }
-
-func (*delegateRunTool) Name() string { return DelegationRunName }
-
-func (*delegateRunTool) Def() domain.Def {
-	return domain.Def{Name: DelegationRunName,
-		Description: "Start a specialist agent on a self-contained task — a child run in this session with its own context; returns its id (`karta delegate wait ID` returns its answer)",
-		ParamsJSON:  `{"type":"object","properties":{"agent":{"type":"string"},"task":{"type":"string"}},"required":["agent","task"]}`}
-}
-
-func (t *delegateRunTool) Exec(ctx context.Context, argsJSON string) domain.Result {
-	var a struct {
-		Agent string `json:"agent"`
-		Task  string `json:"task"`
-	}
-	if json.Unmarshal([]byte(argsJSON), &a) != nil {
-		return refusalText(CodeInvalidInput, "`karta delegate run --agent NAME -- TASK` takes an agent and a task")
-	}
-	return t.d.start(ctx, a.Agent, a.Task, callIDFrom(ctx))
-}
-
-type delegateWaitTool struct{ d *delegator }
-
-func (*delegateWaitTool) Name() string { return DelegationWaitName }
-
-func (*delegateWaitTool) Def() domain.Def {
-	return domain.Def{Name: DelegationWaitName, Description: "Wait for a child this run started and return its answer (`karta delegate wait ID [--timeout SECONDS]`)",
-		ParamsJSON: `{"type":"object","properties":{"id":{"type":"string"},"timeout_seconds":{"type":"integer"}},"required":["id"]}`}
-}
-
-func (t *delegateWaitTool) Exec(ctx context.Context, argsJSON string) domain.Result {
-	var a struct {
-		ID            string `json:"id"`
-		TimeoutSecond int    `json:"timeout_seconds"`
-	}
-	if json.Unmarshal([]byte(argsJSON), &a) != nil || strings.TrimSpace(a.ID) == "" {
-		return refusalText(CodeInvalidInput, "`karta delegate wait ID [--timeout SECONDS]` takes the child's id")
-	}
-	secs := a.TimeoutSecond
-	if secs <= 0 {
-		secs = waitDefaultSecs
-	}
-	if secs > waitMaxSecs {
-		secs = waitMaxSecs
-	}
-	return t.d.wait(ctx, strings.TrimSpace(a.ID), time.Duration(secs)*time.Second)
-}
-
-type delegateStatusTool struct{ d *delegator }
-
-func (*delegateStatusTool) Name() string { return DelegationStatusName }
-
-func (*delegateStatusTool) Def() domain.Def {
-	return domain.Def{Name: DelegationStatusName, Description: "A child's state: running (its step) or how it ended",
-		ParamsJSON: `{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}`}
-}
-
-func (t *delegateStatusTool) Exec(_ context.Context, argsJSON string) domain.Result {
-	var a struct {
-		ID string `json:"id"`
-	}
-	if json.Unmarshal([]byte(argsJSON), &a) != nil || strings.TrimSpace(a.ID) == "" {
-		return refusalText(CodeInvalidInput, "`karta delegate status ID` takes the child's id")
-	}
-	return t.d.status(strings.TrimSpace(a.ID))
-}
-
-type delegateCancelTool struct{ d *delegator }
-
-func (*delegateCancelTool) Name() string { return DelegationCancelName }
-
-func (*delegateCancelTool) Def() domain.Def {
-	return domain.Def{Name: DelegationCancelName, Description: "End a child this run started (idempotent)",
-		ParamsJSON: `{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}`}
-}
-
-func (t *delegateCancelTool) Exec(ctx context.Context, argsJSON string) domain.Result {
-	var a struct {
-		ID string `json:"id"`
-	}
-	if json.Unmarshal([]byte(argsJSON), &a) != nil || strings.TrimSpace(a.ID) == "" {
-		return refusalText(CodeInvalidInput, "`karta delegate cancel ID` takes the child's id")
-	}
-	return t.d.cancel(ctx, strings.TrimSpace(a.ID))
-}
-
-// withCallID lets the delegation name the tool call that started a child
-// ("" from a script's bridged call).
-func withCallID(ctx context.Context, id string) context.Context {
-	return context.WithValue(ctx, delegationCallKey{}, id)
-}
-
-func callIDFrom(ctx context.Context) string {
-	id, _ := ctx.Value(delegationCallKey{}).(string)
-	return id
-}
-
-type delegationCallKey struct{}

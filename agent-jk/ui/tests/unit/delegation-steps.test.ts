@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSteps, describeCall, parseCalls } from '../../src/features/chat-stream/steps.ts';
-import { delegationTarget, isDelegationLaunch, normalizeDelegation } from '../../src/features/chat-stream/delegation.ts';
+import { buildSteps, delegationGroups, describeCall, parseCalls } from '../../src/features/chat-stream/steps.ts';
+import { delegationTarget, isDelegationLaunch, isDelegationTool, normalizeDelegation } from '../../src/features/chat-stream/delegation.ts';
 
 // Delegation on the einohand seam (40): the model calls ONE tool (bash) and
 // a delegation is a bash call whose command is `karta delegate …`; the
@@ -40,6 +40,28 @@ test('a karta delegate command is named by its verb, with the agent, the task an
   assert.equal(delegationTarget(legacy.name, legacy.args), 'reviewer');
   const plain = normalizeDelegation({ name: 'bash', args: { command: 'ls' } });
   assert.deepEqual(plain, { name: 'bash', args: { command: 'ls' } });
+  const quoted = normalizeDelegation({ name: 'bash', args: { command: "karta delegate run --agent 'my agent' -- x" } as Record<string, unknown> });
+  assert.equal(quoted.args.agent, 'my agent');
+  // the retired engines' shapes still start a delegation; the seam's acting verbs never do
+  assert.equal(isDelegationLaunch('delegate_research-agent'), true);
+  assert.equal(isDelegationLaunch('delegate_agent'), true);
+  assert.equal(isDelegationLaunch('delegate_wait'), false);
+  assert.equal(isDelegationTool('delegate_wait'), true);
+  assert.equal(delegationTarget('delegate_research-agent', {}), 'research-agent');
+  assert.equal(delegationTarget('delegate_wait', { id: 'x' }), '');
+});
+
+test('the slideout group: the launch binds the child by id, the child\'s rows and answer join it, wait closes it', () => {
+  const groups = delegationGroups(rows as never);
+  assert.equal(groups.length, 1);
+  const [g] = groups;
+  assert.equal(g.agent, 'reviewer');
+  assert.equal(g.task, 'review the plan');
+  assert.equal(g.executionId, CHILD, 'the launch acknowledgement binds the child execution');
+  assert.ok(g.rows.length >= 2, "the child's rows join the group");
+  assert.ok(g.rows.every((r) => r.execution_id === CHILD));
+  assert.equal(g.done, true);
+  assert.match(g.report, /the review: three flaws/);
 });
 
 test('the transcript reads a delegation: the call that starts it, the child nested under it, the wait beside it', () => {

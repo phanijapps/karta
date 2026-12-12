@@ -14,14 +14,14 @@ import (
 // (SweepOrphans), it is never rerun.
 
 // StartChildExecution records a child about to run, in one statement that
-// holds only when the parent is an execution of that session.
+// holds only when the parent is a RUNNING execution of that session.
 func (s *Store) StartChildExecution(sessionID, parentExecID, agentName, task string) (string, error) {
 	if sessionID == "" || parentExecID == "" || agentName == "" {
 		return "", fmt.Errorf("store: child identity is incomplete")
 	}
 	id := fmt.Sprintf("exec-child-%s-%d-%d", agentName, time.Now().UnixNano(), childSeq.Add(1))
 	res, err := s.db.Exec(`INSERT INTO executions (id, session_id, parent_id, agent, task, status, delegation, created_at, daemon_id)
-		SELECT ?, session_id, id, ?, ?, 'running', ?, ?, ? FROM executions WHERE id = ? AND session_id = ?`,
+		SELECT ?, session_id, id, ?, ?, 'running', ?, ?, ? FROM executions WHERE id = ? AND session_id = ? AND status = 'running'`,
 		id, agentName, task, agentName, now(), daemonIDOrNull(), parentExecID, sessionID)
 	if err != nil {
 		return "", fmt.Errorf("store: start child execution: %w", err)
@@ -31,7 +31,7 @@ func (s *Store) StartChildExecution(sessionID, parentExecID, agentName, task str
 		return "", fmt.Errorf("store: start child execution: rows: %w", err)
 	}
 	if n != 1 {
-		return "", fmt.Errorf("store: the parent %s is not an execution of session %s", parentExecID, sessionID)
+		return "", fmt.Errorf("store: the parent %s is not a running execution of session %s", parentExecID, sessionID)
 	}
 	return id, nil
 }

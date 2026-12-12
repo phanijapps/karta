@@ -99,12 +99,20 @@ the generated `ModelCatalog`, status included.
 - `vite.config.ts` uses `server.port = Number(process.env.WAILS_VITE_PORT) ||
   9245` with `strictPort: true`; static output lands in `agent-jk/ui/dist/` — which the product binary embeds (`-tags embedui`, 09) and serves from `/` after the API routes.
 
-- Delegation tools on the wire come in two shapes — the legacy dispatch
-  tool `delegate_agent` (agent in the args) and the ADK spine's per-agent
-  tools `delegate_<agent>` (agent in the name, `task` the only argument;
-  engine-adk-spine D1). Never key a surface on the literal name: use
-  `features/chat-stream/delegation.ts` (`isDelegationTool`,
-  `delegationTarget`). The engine offers no tool for an agent whose name
+- Delegation on the wire comes in three shapes — the legacy dispatch
+  tool `delegate_agent` (agent in the args), the retired ADK spine's
+  per-agent tools `delegate_<agent>` (agent in the name, `task` the only
+  argument), and the one engine's verbs (40a): the model calls ONE tool
+  (`bash`) and a delegation is a bash call whose command is
+  `karta delegate run --agent NAME -- TASK`; `delegate wait/status/cancel`
+  act on the started child. `features/chat-stream/delegation.ts` names a
+  bash call by its verb (`normalizeDelegation`), tells the call that
+  STARTS a delegation (`isDelegationLaunch`) from the verbs that act on
+  one (`isDelegationTool`), and reads the agent (`delegationTarget`; ""
+  for an acting verb). Never key a surface on the literal name. The
+  seam's `delegate_run` result is only the launch's acknowledgement: the
+  child's id binds the group to its execution, and the report is the
+  child's answer (`delegationGroups`). The engine offers no tool for an agent whose name
   is not verbatim-safe (characters outside [A-Za-z0-9_-]), is literally
   `agent`, or collides with another — so a per-agent suffix is always the
   registry name verbatim (the skipped ones stay reachable as

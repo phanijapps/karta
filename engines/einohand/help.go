@@ -59,7 +59,11 @@ func verbLines(inv []domain.Tool, family string, del *delegator) []string {
 		}
 	}
 	if del != nil && inFamily("delegate", family) {
-		lines = append(lines, delegateLines...)
+		for _, dl := range delegateLines { // only the verbs this run's inventory offers (an agent's allowlist may exclude one)
+			if _, ok := byName[dl.inner]; ok {
+				lines = append(lines, dl.line)
+			}
+		}
 	}
 	// the MCP verbs are listed when any of a server's tools is offered
 	if servers := mcpServers(inv); len(servers) > 0 && inFamily("mcp", family) {
@@ -127,12 +131,24 @@ func summary(desc string) string {
 // helpForVerb answers `karta help VERB` / `karta VERB --help` from the
 // live inventory: the capability's description, its schema and an example
 // derived from it; a family lists its verbs. Nothing runs.
-// delegateLines are the delegation verbs as `karta help` lists them (40).
-var delegateLines = []string{
-	"karta delegate run --agent NAME -- TASK — start a specialist agent on a self-contained task (a child run in this session with its own context); returns its id",
-	"karta delegate status ID — a child's state: running (its step) or how it ended",
-	"karta delegate wait ID [--timeout SECONDS] — wait for a child this run started; returns its answer",
-	"karta delegate cancel ID — end a child this run started (idempotent)",
+// delegateLines are the delegation verbs as `karta help` lists them (40),
+// with the inner name each needs in the inventory.
+var delegateLines = []struct{ inner, line string }{
+	{DelegationRunName, "karta delegate run --agent NAME -- TASK — start a specialist agent on a self-contained task (a child run in this session with its own context); returns its id"},
+	{DelegationStatusName, "karta delegate status ID — a child's state: running (its step) or how it ended"},
+	{DelegationWaitName, "karta delegate wait ID [--timeout SECONDS] — wait for a child this run started; returns its answer"},
+	{DelegationCancelName, "karta delegate cancel ID — end a child this run started (idempotent)"},
+}
+
+// delegateHelp is one delegate verb's own help (`karta help delegate run`).
+var delegateHelp = map[string]string{
+	DelegationRunName:    "karta delegate run --agent NAME -- TASK\nStart a specialist agent on a self-contained task: a child run in this session with its own context (its agent's body and the task), which answers when done.\n— NAME: a described agent of the roster (`karta help delegate` lists them)\n— TASK: the brief the child sees, after `--` — self-contained: it reads nothing else of this run\nThe result names the child's id: `karta delegate wait ID` returns its answer, `status ID` its state, `cancel ID` ends it.",
+	DelegationStatusName: "karta delegate status ID\nA child's state: running (its step and model calls so far) or how it ended, with its answer when it completed.",
+	DelegationCancelName: "karta delegate cancel ID\nEnd a child this run started (idempotent): its completion is on the Timeline; a cancelled child has no answer.",
+}
+
+func init() { // the wait's bounds are variables (tests tune them): the help reads them
+	delegateHelp[DelegationWaitName] = fmt.Sprintf("karta delegate wait ID [--timeout SECONDS]\nWait for a child this run started; returns its answer when it completed, or says it is still running (the child keeps running — wait again). Without --timeout: %d seconds; the most: %d.", waitDefaultSecs, waitMaxSecs)
 }
 
 func helpForVerb(inv []domain.Tool, del *delegator, verb string) toolResult {
@@ -147,6 +163,16 @@ func helpForVerb(inv []domain.Tool, del *delegator, verb string) toolResult {
 	// arrives with its change
 	if verb == "mcp tools" {
 		return toolResult{inner: ToolName, output: "karta mcp tools SERVER — list a server's tools this run may use, with their descriptions (the servers: " + strings.Join(mcpServers(inv), ", ") + ")", started: time.Now()}
+	}
+	if _, delegate := delegateVerbs[verb]; delegate { // a delegate verb's own help (40)
+		if del == nil {
+			return refusalResult(ToolName, CodeNotAvailable, "`karta "+shown+"` is not available in this run — a research run may delegate; run `karta help`")
+		}
+		inner := strings.ReplaceAll(verb, " ", "_")
+		if !offered(inv, inner) {
+			return refusalResult(ToolName, CodeNotOffered, "`karta "+shown+"` is not offered to this run; run `karta help`")
+		}
+		return toolResult{inner: ToolName, output: delegateHelp[inner], started: time.Now()}
 	}
 	if dynamicVerbs[verb] != nil {
 		servers := mcpServers(inv)
@@ -174,12 +200,13 @@ func helpForVerb(inv []domain.Tool, del *delegator, verb string) toolResult {
 		if len(lines) == 0 {
 			head = append(head, "  (no karta "+verb+" verbs are offered to this run)")
 		}
-		if verb == "delegate" && del != nil {
+		if verb == "delegate" && del != nil && offered(inv, DelegationRunName) {
+			names := del.agentNames()
 			head = append(head, "Agents this run may delegate to:")
-			for _, name := range del.agentNames() {
+			for _, name := range names {
 				head = append(head, "  "+name+" — "+summary(del.snapshot().Agents[name].Description))
 			}
-			if len(del.agentNames()) == 0 {
+			if len(names) == 0 {
 				head = append(head, "  (none — no described agent is configured)")
 			}
 		}

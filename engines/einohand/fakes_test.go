@@ -21,11 +21,15 @@ import (
 
 // scriptStep is one model reply: text, tool calls, an error, or a block.
 type scriptStep struct {
-	text    string
-	calls   []schema.ToolCall
-	err     error
-	block   bool
-	release chan struct{} // the channel a blocking step waits on (nil: the model's own)
+	text  string
+	calls []schema.ToolCall
+	err   error
+	block bool
+	// stubborn: a blocking step that ignores its context — a model call
+	// (or a tool) that runs past the run's end (40: the parent's join
+	// gives up on it and the daemon must not panic)
+	stubborn bool
+	release  chan struct{} // the channel a blocking step waits on (nil: the model's own)
 	// react answers from the request itself (40): a step whose call needs
 	// what the previous tool returned — the child a `delegate run` started.
 	react func(msgs []*schema.Message) *schema.Message
@@ -68,10 +72,14 @@ func (f *fakeModel) generate(ctx context.Context, msgs []*schema.Message, offere
 		if release == nil {
 			release = f.release
 		}
-		select {
-		case <-release:
-		case <-ctx.Done():
-			return nil, ctx.Err()
+		if step.stubborn {
+			<-release
+		} else {
+			select {
+			case <-release:
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
 		}
 	}
 	if step.err != nil {

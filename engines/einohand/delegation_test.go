@@ -174,6 +174,9 @@ func TestDelegateRunFoldsTheChildsAnswerBack(t *testing.T) {
 		if ev.Agent != "reviewer" || ev.ParentID != started[0].ID || i > indexOf(events, done[0].ID) {
 			t.Fatalf("child frame out of place: %d %+v", i, ev)
 		}
+		if ev.Kind == domain.EventSession {
+			t.Fatalf("a child closed or opened the session mid-run: %+v", ev) // its end is the delegation_completed frame (review round 1, P1-1)
+		}
 	}
 	if childFrames < 3 { // the task, the shell step's call, its answer
 		t.Fatalf("child frames: %d", childFrames)
@@ -448,5 +451,72 @@ func TestADepthCapOfZeroOffersNoDelegation(t *testing.T) {
 	}
 	if n := requestsMentioning(h2.child, "You are a reviewer."); n == nil {
 		t.Fatal("no child ran")
+	}
+}
+
+// TestAStragglerChildDoesNotTakeTheParentDown (review round 1, P0-1): a
+// child whose model call ignores its context outlives the parent's join;
+// the parent closes cleanly, and the child's completion is still recorded
+// — never a send on the closed channel.
+func TestAStragglerChildDoesNotTakeTheParentDown(t *testing.T) {
+	old := childJoinBudget
+	childJoinBudget = 150 * time.Millisecond
+	t.Cleanup(func() { childJoinBudget = old })
+	release := make(chan struct{})
+	var h *harness
+	h = delegationHarness(t, 6, Delegation{MaxDepth: 1, MaxChildren: 3},
+		[]scriptStep{toolStep("c1", "karta delegate run --agent reviewer -- a long review"), react(func([]*schema.Message) *schema.Message {
+			for h.child.callCount() == 0 { // the child is inside its (stubborn) model call before the parent ends
+				time.Sleep(5 * time.Millisecond)
+			}
+			return &schema.Message{Role: schema.Assistant, Content: "not waiting"}
+		})},
+		[]scriptStep{{block: true, stubborn: true, release: release}}, reviewerAgent())
+	events := drain(t, mustRun(t, h, "the root goal"))
+	if last := events[len(events)-1]; last.Kind != domain.EventSession || last.Text != "run completed" {
+		t.Fatalf("terminal = %s %q", last.Kind, last.Text)
+	}
+	sid := "s-" + t.Name()
+	kids, _ := h.st.ChildExecutions(sid, "exec-root-"+sid)
+	if len(kids) != 1 || kids[0].Status != "running" {
+		t.Fatalf("the straggler: %+v", kids)
+	}
+	close(release) // the stubborn call returns long after the parent's stream closed
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		kids, _ = h.st.ChildExecutions(sid, "exec-root-"+sid)
+		if kids[0].Status != "running" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the straggler never closed: %+v", kids[0])
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if n, _ := h.st.LatestEventOfKind(sid, string(domain.EventDelegationCompleted)); n == nil {
+		t.Fatal("the straggler's completion was not recorded")
+	}
+}
+
+// TestTheChildrenCapHoldsUnderParallelLaunches (review round 1, P0-2):
+// two launches at once through the run's bridge — a script's two `karta`
+// calls — cannot both pass a cap of one.
+func TestTheChildrenCapHoldsUnderParallelLaunches(t *testing.T) {
+	admissionHook = func() { time.Sleep(300 * time.Millisecond) } // both launches are between reservation and record at once
+	t.Cleanup(func() { admissionHook = nil })
+	h := delegationHarness(t, 6, Delegation{MaxDepth: 1, MaxChildren: 1},
+		[]scriptStep{toolStep("c1", "( karta delegate run --agent reviewer -- first & karta delegate run --agent reviewer -- second & wait ); echo launched"), scriptStep{text: "done"}},
+		[]scriptStep{{block: true}}, reviewerAgent())
+	events := drain(t, mustRun(t, h, "the root goal"))
+	if last := events[len(events)-1]; last.Text != "run completed" {
+		t.Fatalf("terminal = %q", last.Text)
+	}
+	sid := "s-" + t.Name()
+	kids, _ := h.st.ChildExecutions(sid, "exec-root-"+sid)
+	if len(kids) != 1 {
+		t.Fatalf("children under a cap of one: %+v", kids)
+	}
+	if n := len(byKind(events, domain.EventDelegationStarted)); n != 1 {
+		t.Fatalf("delegation_started events: %d", n)
 	}
 }

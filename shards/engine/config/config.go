@@ -269,6 +269,21 @@ func ensureDirs(paths Paths) error {
 	return nil
 }
 
+// rawKey reports whether the raw file names a section's key: a value the
+// decoder cannot tell from its zero (an explicit `0`) keeps its meaning.
+func rawKey(top map[string]yaml.Node, section, key string) (*yaml.Node, bool) {
+	node, ok := top[section]
+	if !ok || node.Kind != yaml.MappingNode {
+		return nil, false
+	}
+	for i := 0; i+1 < len(node.Content); i += 2 {
+		if node.Content[i].Value == key {
+			return node.Content[i+1], true
+		}
+	}
+	return nil, false
+}
+
 // Load self-heals the directory tree (missing subdirectories are recreated,
 // existing files untouched), then strictly loads config.yaml. An absent
 // file, invalid YAML, or an unknown key is a hard error naming the file and
@@ -306,11 +321,11 @@ func Load(paths Paths) (Config, error) {
 	if err := applyExecutionDefaults(&cfg.Execution, paths.ConfigFile); err != nil {
 		return Config{}, err
 	}
-	if cfg.Delegation.MaxDepth == 0 {
+	if _, explicit := rawKey(top, "delegation", "max_depth"); !explicit && cfg.Delegation.MaxDepth == 0 {
 		cfg.Delegation.MaxDepth = DefaultDelegationMaxDepth // absent key: the hold
 	} else if cfg.Delegation.MaxDepth < 0 {
-		return Config{}, fmt.Errorf("config: %s: delegation.max_depth must be at least 1", paths.ConfigFile)
-	}
+		return Config{}, fmt.Errorf("config: %s: delegation.max_depth must be at least 0 (0 turns delegation off)", paths.ConfigFile)
+	} // an explicit 0 is the operator turning delegation off (40a)
 	if cfg.Delegation.MaxParallelChildren == 0 {
 		cfg.Delegation.MaxParallelChildren = 3
 	} else if cfg.Delegation.MaxParallelChildren < 1 || cfg.Delegation.MaxParallelChildren > 16 {

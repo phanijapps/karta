@@ -242,6 +242,6 @@ and then noticed at boot.
 
 **The context policies (37).** `contextpolicy.go`: `contextPoliciesFor(cfg.Compaction, compaction.KnownPolicies(), logf)` is the mapping handed to the engine as `Deps.ContextPolicyFor` through `engineMountInputs.contextPolicies` — the standard policy (`compaction.One` since 39) for every model, a model mapped only when `compaction.freehand_models` names a policy that exists.
 
-**Delegation's hold (40a).** `engineMountInputs.delegation` carries `cfg.Delegation` (`delegation.max_depth`, `max_parallel_children`); `engine_einohand.go` hands it to the engine as `einohand.Delegation` — above 0 a research root may start children through `karta delegate …`, at 0 the verb is refused and unlisted.
+**Delegation's hold (40a).** `engineMountInputs.delegation` carries `cfg.Delegation` (`delegation.max_depth`, `max_parallel_children`); `engine_einohand.go` hands it to the engine as `einohand.Delegation` — above 0 a research root may start children through `karta delegate …`, at an explicit 0 (the operator turning it off) the verb is refused and unlisted — only an absent key carries the default of 1 (`config.rawKey` keeps the two apart).
 
 **One context policy on both planes (39).** `chatpolicy.go`: `wireChatContextPolicy` installs the chat's policy (`chat.ClearingPolicy`) and its ceiling (the kit's budget, read per send; unresolvable = nothing cleared); the engine's comes through its `ContextPolicyFor` seam, `compaction.One` the default.

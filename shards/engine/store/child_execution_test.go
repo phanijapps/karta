@@ -27,11 +27,14 @@ func TestChildExecutionIsTiedToItsParent(t *testing.T) {
 	if err := s.FinishExecution("exec-root-s0", "completed", "", 0, 0); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.StartChildExecution("s1", "exec-root-elsewhere", "reviewer", "task"); err == nil || !strings.Contains(err.Error(), "not an execution of session") {
+	if _, err := s.StartChildExecution("s1", "exec-root-elsewhere", "reviewer", "task"); err == nil || !strings.Contains(err.Error(), "not a running execution of session") {
 		t.Fatalf("a parent outside the session started a child: %v", err)
 	}
 	if id, err := s.StartChildExecution("s1", "exec-root-s0", "reviewer", "task"); err == nil {
 		t.Fatalf("another session's root started a child here: %s", id)
+	}
+	if id, err := s.StartChildExecution("s0", "exec-root-s0", "reviewer", "task"); err == nil {
+		t.Fatalf("an ended parent started a child: %s", id)
 	}
 	id, err := s.StartChildExecution("s1", root, "reviewer", "review the plan")
 	if err != nil {

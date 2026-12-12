@@ -704,6 +704,11 @@ func TestDelegationMaxDepth(t *testing.T) {
 	if _, err = Load(paths); err == nil || !strings.Contains(err.Error(), "delegation.max_depth") {
 		t.Fatalf("negative max_depth must fail loudly naming the key: %v", err)
 	}
+	// an explicit 0 is the operator turning delegation OFF (40a): only the absent key carries the hold
+	writeConfig(t, paths, "engine: eino\nserver:\n    address: 127.0.0.1:9999\ndelegation:\n    max_depth: 0\n")
+	if cfg, err = Load(paths); err != nil || cfg.Delegation.MaxDepth != 0 {
+		t.Fatalf("an explicit max_depth: 0 must stay 0 — delegation off: %d %v", cfg.Delegation.MaxDepth, err)
+	}
 }
 
 // compaction.summarizer + compaction.tool_result_cap + skills.semantic_model:
