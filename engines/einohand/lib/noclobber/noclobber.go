@@ -8,7 +8,10 @@
 // only).
 package noclobber
 
-import "os"
+import (
+	"errors"
+	"os"
+)
 
 // Move moves oldPath to newPath, refusing an existing destination
 // (os.ErrExist). Directories and files alike.
@@ -17,4 +20,4 @@ func Move(oldPath, newPath string) error {
 }
 
 // IsExist reports whether err is the occupied-destination signal.
-func IsExist(err error) bool { return os.IsExist(err) }
+func IsExist(err error) bool { return errors.Is(err, os.ErrExist) || os.IsExist(err) }

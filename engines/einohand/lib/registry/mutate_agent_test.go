@@ -1,0 +1,178 @@
+package registry
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func loadedAgentReg(t *testing.T) (*Registry, string, string) {
+	t.Helper()
+	home := t.TempDir()
+	agDir := filepath.Join(home, "agents")
+	if err := os.MkdirAll(agDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r := New()
+	r.LoadAll(Dirs{Agents: agDir})
+	return r, home, agDir
+}
+
+func TestAgentCRUDTriStateToolsMCPsAndSecurity(t *testing.T) {
+	r, home, agDir := loadedAgentReg(t)
+	extDir := t.TempDir()
+
+	noSkills := false
+	noRecall := false
+	created, err := r.CreateAgent(AgentSpec{
+		Name:         "coder",
+		DisplayName:  "Coder",
+		Description:  "Writes Go",
+		Folder:       extDir,
+		Tools:        []string{}, // explicit empty = ZERO tools
+		MCPs:         []string{}, // explicit empty = ZERO MCPs
+		Skills:       &noSkills,
+		MemoryRecall: &noRecall,
+		Compaction:   "clear",
+		MaxSteps:     24,
+		MaxParallel:  4,
+		SystemPrompt: "Line 1\nLine 2\n",
+	})
+	if err != nil {
+		t.Fatalf("CreateAgent: %v", err)
+	}
+	if created.Tools == nil || len(created.Tools) != 0 {
+		t.Fatalf("tools: [] must stay non-nil empty after reload, got %#v", created.Tools)
+	}
+	if created.MCPs == nil || len(created.MCPs) != 0 {
+		t.Fatalf("mcps: [] must stay non-nil empty after reload, got %#v", created.MCPs)
+	}
+	if created.SystemPrompt != "Line 1\nLine 2\n" {
+		t.Fatalf("multiline system_prompt did not round-trip verbatim: %q", created.SystemPrompt)
+	}
+
+	// Cold reload from disk verifies exact YAML serialization.
+	r2 := New()
+	snap2, errs := r2.LoadAll(Dirs{Agents: agDir})
+	if len(errs) != 0 {
+		t.Fatalf("cold reload errors: %+v", errs)
+	}
+	reloaded := snap2.Agents["coder"]
+	if reloaded.Tools == nil || len(reloaded.Tools) != 0 || reloaded.MCPs == nil || len(reloaded.MCPs) != 0 {
+		t.Fatalf("cold reload lost empty tools/mcps: tools=%#v mcps=%#v", reloaded.Tools, reloaded.MCPs)
+	}
+
+	// Duplicate create fails with ErrDuplicateName.
+	if _, err := r.CreateAgent(AgentSpec{Name: "coder"}); !hasMutCode(err, ErrDuplicateName) {
+		t.Fatalf("want ErrDuplicateName, got %v", err)
+	}
+	// Leading-digit name fails ErrInvalidName; system agent fails ErrProtected.
+	if _, err := r.CreateAgent(AgentSpec{Name: "100-agent"}); !hasMutCode(err, ErrInvalidName) {
+		t.Fatalf("want ErrInvalidName for leading digit, got %v", err)
+	}
+	if _, err := r.CreateAgent(AgentSpec{Name: "intent-analyst"}); !hasMutCode(err, ErrProtected) {
+		t.Fatalf("want ErrProtected for system agent, got %v", err)
+	}
+	// Home ancestor folders ("~", "/", parent of home) and regular files fail closed.
+	regFile := filepath.Join(t.TempDir(), "file.txt")
+	if err := os.WriteFile(regFile, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, badFolder := range []string{"~", "/", filepath.Dir(home), filepath.Join(home, "data"), regFile} {
+		if _, err := r.CreateAgent(AgentSpec{Name: "bad-folder", Folder: badFolder}); !hasMutCode(err, ErrInvalidManifest) {
+			t.Fatalf("folder %q must fail ErrInvalidManifest, got %v", badFolder, err)
+		}
+	}
+
+	// Update preserves legacy fields on disk and switches to ward cleanly.
+	updated, err := r.UpdateAgent("coder", AgentSpec{
+		Description:  "Updated description",
+		Ward:         "My Ward",
+		SystemPrompt: "Updated body",
+	})
+	if err != nil {
+		t.Fatalf("UpdateAgent: %v", err)
+	}
+	if updated.Ward != "My Ward" || updated.Folder != "" || updated.Tools != nil || updated.Description != "Updated description" {
+		t.Fatalf("updated spec mismatch: %+v", updated)
+	}
+
+	// Delete removes file and snapshot entry.
+	if err := r.DeleteAgent("coder"); err != nil {
+		t.Fatalf("DeleteAgent: %v", err)
+	}
+	if _, ok := r.Snapshot().Agents["coder"]; ok {
+		t.Fatal("deleted agent still in snapshot")
+	}
+	if err := r.DeleteAgent("coder"); !hasMutCode(err, ErrNotFound) {
+		t.Fatalf("second delete want ErrNotFound, got %v", err)
+	}
+}
+
+func TestAgentConflictsRefuseUpdateDeleteAndPreserveLegacyOnUpdate(t *testing.T) {
+	r, _, agDir := loadedAgentReg(t)
+	// Hand-authored legacy keys preserved across UpdateAgent.
+	legacyYAML := "name: leg\ndescription: old\nreasoning_effort: low\nrequire_tool_use: true\nmax_output_tokens: 4096\nsystem_prompt: old\n"
+	if err := os.WriteFile(filepath.Join(agDir, "leg.yaml"), []byte(legacyYAML), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Duplicate declared name across two files.
+	if err := os.WriteFile(filepath.Join(agDir, "a.yaml"), []byte("name: dup\ndescription: a\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(agDir, "b.yaml"), []byte("name: dup\ndescription: b\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Leftover .md file surfaces loud LoadError.
+	if err := os.WriteFile(filepath.Join(agDir, "leftover.md"), []byte("---\nname: leftover\n---\nhi\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r.LoadAll(Dirs{Agents: agDir})
+
+	foundLeftoverErr := false
+	for _, le := range r.Errors() {
+		if strings.Contains(le.Path, "leftover.md") && strings.Contains(le.Err.Error(), "unsupported agent file format") {
+			foundLeftoverErr = true
+		}
+	}
+	if !foundLeftoverErr {
+		t.Fatalf("expected loud LoadError for leftover.md, got %+v", r.Errors())
+	}
+
+	if _, err := r.UpdateAgent("dup", AgentSpec{Description: "x"}); !hasMutCode(err, ErrDuplicateName) {
+		t.Fatalf("ambiguous update must fail ErrDuplicateName, got %v", err)
+	}
+	if err := r.DeleteAgent("dup"); !hasMutCode(err, ErrDuplicateName) {
+		t.Fatalf("ambiguous delete must fail ErrDuplicateName, got %v", err)
+	}
+
+	up, err := r.UpdateAgent("leg", AgentSpec{Description: "new", SystemPrompt: "new"})
+	if err != nil {
+		t.Fatalf("UpdateAgent(leg): %v", err)
+	}
+	if up.ReasoningEffort != EffortLow || !up.RequireToolUse || up.MaxOutputTokens != 4096 {
+		t.Fatalf("UpdateAgent dropped legacy keys: %+v", up)
+	}
+}
+
+func TestAgentCapacityEnforced(t *testing.T) {
+	r, _, agDir := loadedAgentReg(t)
+	for i := 0; i < agentCapacity; i++ {
+		body := fmt.Sprintf("name: a%03d\ndescription: d\n", i)
+		if err := os.WriteFile(filepath.Join(agDir, fmt.Sprintf("a%03d.yaml", i)), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r.LoadAll(Dirs{Agents: agDir})
+	if _, err := r.CreateAgent(AgentSpec{Name: "overflow"}); !hasMutCode(err, ErrCapacity) {
+		t.Fatalf("want ErrCapacity, got %v", err)
+	}
+}
+
+func hasMutCode(err error, want MutationErrorCode) bool {
+	var me *MutationError
+	return errors.As(err, &me) && me.Code == want
+}

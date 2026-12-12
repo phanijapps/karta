@@ -33,7 +33,7 @@ func openWards(ctx context.Context, home string, cfg config.Config) (domain.Ward
 	if err != nil {
 		return nil, fmt.Errorf("ward vault open: %w", err)
 	}
-	return wardProvider{vault: vault, skillsDir: filepath.Join(home, "skills")}, nil
+	return wardProvider{vault: vault, home: home, skillsDir: filepath.Join(home, "skills")}, nil
 }
 
 // wardProvider is the seam's provider: the vault for the policy surfaces,
@@ -41,6 +41,7 @@ func openWards(ctx context.Context, home string, cfg config.Config) (domain.Ward
 // tools — agent-jk/wardtools, which satisfy domain.WardHost).
 type wardProvider struct {
 	vault     *wards.Vault
+	home      string
 	skillsDir string // the home's top-level skills (34): what a user skill shadows
 }
 
@@ -49,6 +50,7 @@ var _ domain.WardProvider = wardProvider{}
 func (p wardProvider) Vault() domain.WardVault { return p.vault }
 func (p wardProvider) NewHost() domain.WardHost {
 	h := wardtools.NewHost(p.vault)
+	h.SetHomeDir(p.home)
 	h.SetUserSkillsDir(p.skillsDir) // 34: the ward packet drops the skills a user skill shadows
 	return h
 }

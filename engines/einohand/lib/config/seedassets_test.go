@@ -40,7 +40,7 @@ func TestSeedExamplesNeverOverwrite(t *testing.T) {
 	if err := Bootstrap(context.Background(), paths); err != nil {
 		t.Fatalf("Bootstrap: %v", err)
 	}
-	edited := filepath.Join(paths.AgentsDir, "planner-agent.example.md")
+	edited := filepath.Join(paths.AgentsDir, "planner-agent.example.yaml")
 	if err := os.WriteFile(edited, []byte("# user-owned now\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestDeletedExampleStaysDeleted(t *testing.T) {
 	if err := Bootstrap(context.Background(), paths); err != nil {
 		t.Fatalf("Bootstrap: %v", err)
 	}
-	victim := filepath.Join(paths.AgentsDir, "writing-agent.example.md")
+	victim := filepath.Join(paths.AgentsDir, "writing-agent.example.yaml")
 	if err := os.Remove(victim); err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestDeletedExampleStaysDeleted(t *testing.T) {
 		t.Fatal("deleted skill example resurrected")
 	}
 	// The others remain.
-	if _, err := os.Stat(filepath.Join(paths.AgentsDir, "planner-agent.example.md")); err != nil {
+	if _, err := os.Stat(filepath.Join(paths.AgentsDir, "planner-agent.example.yaml")); err != nil {
 		t.Fatalf("untouched seed should remain: %v", err)
 	}
 }
@@ -104,7 +104,7 @@ func TestUpgradeHomeReceivesRosterOnce(t *testing.T) {
 	if err := os.WriteFile(paths.ConfigFile, []byte(user), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	old := filepath.Join(paths.AgentsDir, "research-agent.example.md")
+	old := filepath.Join(paths.AgentsDir, "research-agent.example.yaml")
 	if err := os.WriteFile(old, []byte("---\nname: research-agent\ndescription: the old seed, user-edited\n---\nold body\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func TestUpgradeHomeReceivesRosterOnce(t *testing.T) {
 		t.Fatalf("user-owned example overwritten: %q", gotOld)
 	}
 	// Missing examples arrived.
-	for _, name := range []string{"planner-agent.example.md", "adversarial-reviewer.example.md"} {
+	for _, name := range []string{"planner-agent.example.yaml", "adversarial-reviewer.example.yaml"} {
 		if _, err := os.Stat(filepath.Join(paths.AgentsDir, name)); err != nil {
 			t.Fatalf("upgrade missing %s: %v", name, err)
 		}
@@ -131,13 +131,13 @@ func TestUpgradeHomeReceivesRosterOnce(t *testing.T) {
 		t.Fatalf("upgrade missing skill: %v", err)
 	}
 	// The marker dropped — and a deletion after the upgrade sticks.
-	if err := os.Remove(filepath.Join(paths.AgentsDir, "builder-agent.example.md")); err != nil {
+	if err := os.Remove(filepath.Join(paths.AgentsDir, "builder-agent.example.yaml")); err != nil {
 		t.Fatal(err)
 	}
 	if err := Bootstrap(context.Background(), paths); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(paths.AgentsDir, "builder-agent.example.md")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(paths.AgentsDir, "builder-agent.example.yaml")); !os.IsNotExist(err) {
 		t.Fatal("post-marker deletion resurrected")
 	}
 }
@@ -162,7 +162,7 @@ func TestInterruptedSeedingRetries(t *testing.T) {
 	if err := Bootstrap(context.Background(), paths); err != nil {
 		t.Fatalf("retry Bootstrap: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(paths.AgentsDir, "planner-agent.example.md")); err != nil {
+	if _, err := os.Stat(filepath.Join(paths.AgentsDir, "planner-agent.example.yaml")); err != nil {
 		t.Fatalf("retry did not seed: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(paths.SkillsDir, "eagle-eye", "SKILL.md")); err != nil {
@@ -191,7 +191,7 @@ func TestInterruptedPublishLeavesNoPartialDestination(t *testing.T) {
 		t.Fatalf("Bootstrap after crash: %v", err)
 	}
 	// The destination is COMPLETE content, never the partial bytes.
-	got, err := os.ReadFile(filepath.Join(paths.AgentsDir, "research-agent.example.md"))
+	got, err := os.ReadFile(filepath.Join(paths.AgentsDir, "research-agent.example.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,7 +224,7 @@ func TestConcurrentBootstrap(t *testing.T) {
 			t.Fatalf("writer %d: %v", i, err)
 		}
 	}
-	for _, name := range []string{"planner-agent.example.md", "writing-agent.example.md", "adversarial-reviewer.example.md"} {
+	for _, name := range []string{"planner-agent.example.yaml", "writing-agent.example.yaml", "adversarial-reviewer.example.yaml"} {
 		got, err := os.ReadFile(filepath.Join(paths.AgentsDir, name))
 		if err != nil {
 			t.Fatalf("%s missing after concurrent bootstrap: %v", name, err)
@@ -344,101 +344,6 @@ func TestPersonaV2UpgradeMarkedHome(t *testing.T) {
 	got, _ = os.ReadFile(soul)
 	if string(got) != "# my own soul\n" {
 		t.Fatalf("post-marker edit clobbered: %q", got)
-	}
-}
-
-// The honesty-contract upgrade: a home seeded before it gets the new
-// research/builder seeds ONCE and only when its copies are still the
-// earlier seeds byte-for-byte; a user-edited copy is never touched; the
-// marker drops so later deletions stick.
-func TestSeedHonestyUpgrade(t *testing.T) {
-	home, paths := tempHome(t)
-	if err := os.MkdirAll(paths.AgentsDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	// An already-seeded home: roster + persona markers present, the v1
-	// research seed verbatim, the builder seed user-edited.
-	for _, m := range []string{exampleRosterMarker, personaSeedMarker, personaSeedV2Marker} {
-		if err := os.WriteFile(filepath.Join(home, m), nil, 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	research := filepath.Join(paths.AgentsDir, "research-agent.example.md")
-	if err := os.WriteFile(research, []byte(agentHonestyV1Bodies["research-agent.example.md"]), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	builder := filepath.Join(paths.AgentsDir, "builder-agent.example.md")
-	edited := agentHonestyV1Bodies["builder-agent.example.md"] + "\nmy own note\n"
-	if err := os.WriteFile(builder, []byte(edited), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := Bootstrap(context.Background(), paths); err != nil {
-		t.Fatalf("upgrade Bootstrap: %v", err)
-	}
-	got, _ := os.ReadFile(research)
-	if !strings.Contains(string(got), "## Honesty contract") || !strings.Contains(string(got), "require_tool_use: true") {
-		t.Fatalf("the unmodified research seed must upgrade:\n%s", got)
-	}
-	gotB, _ := os.ReadFile(builder)
-	if string(gotB) != edited {
-		t.Fatalf("a user-edited builder seed must be untouched:\n%s", gotB)
-	}
-	if _, err := os.Stat(filepath.Join(home, agentHonestySeedMarker)); err != nil {
-		t.Fatalf("honesty marker missing: %v", err)
-	}
-	// Post-marker: deleting the research seed sticks across bootstraps.
-	if err := os.Remove(research); err != nil {
-		t.Fatal(err)
-	}
-	if err := Bootstrap(context.Background(), paths); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(research); !os.IsNotExist(err) {
-		t.Fatal("post-marker deletion must stick")
-	}
-}
-
-// The reasoning-effort upgrade (engine-adk-spine D5): a home whose builder
-// seed is still the post-honesty seed byte-for-byte gets
-// `reasoning_effort: low` ONCE; a user-edited copy is never touched; the
-// marker drops so the upgrade never repeats.
-func TestSeedEffortUpgrade(t *testing.T) {
-	home, paths := tempHome(t)
-	if err := os.MkdirAll(paths.AgentsDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	for _, m := range []string{exampleRosterMarker, personaSeedMarker, personaSeedV2Marker, agentHonestySeedMarker} {
-		if err := os.WriteFile(filepath.Join(home, m), nil, 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	builder := filepath.Join(paths.AgentsDir, "builder-agent.example.md")
-	if err := os.WriteFile(builder, []byte(agentEffortV2Bodies["builder-agent.example.md"]), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := Bootstrap(context.Background(), paths); err != nil {
-		t.Fatalf("upgrade Bootstrap: %v", err)
-	}
-	got, _ := os.ReadFile(builder)
-	if !strings.Contains(string(got), "reasoning_effort: low") || !strings.Contains(string(got), "## Honesty contract") {
-		t.Fatalf("the unmodified builder seed must gain the effort and keep the honesty contract:\n%s", got)
-	}
-	if _, err := os.Stat(filepath.Join(home, agentEffortSeedMarker)); err != nil {
-		t.Fatalf("effort marker missing: %v", err)
-	}
-	edited := string(got) + "\nmy own note\n"
-	if err := os.WriteFile(builder, []byte(edited), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Remove(filepath.Join(home, agentEffortSeedMarker)); err != nil {
-		t.Fatal(err)
-	}
-	if err := Bootstrap(context.Background(), paths); err != nil {
-		t.Fatal(err)
-	}
-	got2, _ := os.ReadFile(builder)
-	if string(got2) != edited {
-		t.Fatalf("a user-edited builder seed must be untouched by the effort upgrade:\n%s", got2)
 	}
 }
 

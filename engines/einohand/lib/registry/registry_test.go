@@ -100,12 +100,12 @@ func TestPrompts(t *testing.T) {
 	}
 }
 
-func TestAgentsYAMLAndFrontmatter(t *testing.T) {
+func TestAgentsYAMLOnly(t *testing.T) {
 	d := tempDirs(t)
 	write(t, filepath.Join(d.Agents, "researcher.yaml"),
 		"name: researcher\nsystem_prompt: you research\nmodel: big\ntools:\n    - read\n")
-	write(t, filepath.Join(d.Agents, "writer.md"),
-		"---\nname: writer\nmodel: small\n---\nYou write things.\n")
+	write(t, filepath.Join(d.Agents, "writer.yaml"),
+		"name: writer\nmodel: small\nsystem_prompt: |\n  You write things.\n")
 	r := New()
 	snap, errs := r.LoadAll(d)
 	if len(errs) != 0 {
@@ -116,8 +116,8 @@ func TestAgentsYAMLAndFrontmatter(t *testing.T) {
 		t.Fatalf("yaml agent wrong: %+v", res)
 	}
 	wri, ok := snap.Agents["writer"]
-	if !ok || wri.SystemPrompt != "You write things." {
-		t.Fatalf("frontmatter agent wrong: %+v", wri)
+	if !ok || strings.TrimSpace(wri.SystemPrompt) != "You write things." {
+		t.Fatalf("yaml multiline agent wrong: %+v", wri)
 	}
 }
 
@@ -254,8 +254,8 @@ func TestCRLFFrontmatterLoads(t *testing.T) {
 	d := tempDirs(t)
 	write(t, filepath.Join(d.Skills, "writer", "SKILL.md"),
 		"---\r\nname: writer\r\ndescription: writes\r\n---\r\nYou write.\r\n")
-	write(t, filepath.Join(d.Agents, "writer.md"),
-		"---\r\nname: writer\r\nmodel: small\r\n---\r\nYou write.\r\n")
+	write(t, filepath.Join(d.Agents, "writer.yaml"),
+		"name: writer\r\nmodel: small\r\nsystem_prompt: You write.\r\n")
 	r := New()
 	snap, errs := r.LoadAll(d)
 	if len(errs) != 0 {

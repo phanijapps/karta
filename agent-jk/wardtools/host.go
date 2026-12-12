@@ -47,6 +47,8 @@ type Host struct {
 	// works when no ward is entered, and where the run's `karta` shim
 	// lives. nil = no ward, no shell (the first engine's rule).
 	runDir func(sessionID string) string
+	// homeDir is Karta's daemon home (~/.zbot) for pre-mkdir agent folder validation.
+	homeDir string
 	// onEnter fires (best-effort, outside the lock) after a successful
 	// enter: the engine adapter binds it to the session-row ward
 	// binding (the sidebar re-groups; the next run pre-loads).
@@ -80,6 +82,23 @@ func (h *Host) SetUserSkillsDir(dir string) { h.userSkills = dir }
 // SetRunDir gives the host's run-directory policy (20): a
 // session without a ward works in that directory instead of being refused.
 func (h *Host) SetRunDir(fn func(sessionID string) string) { h.runDir = fn }
+
+// SetHomeDir records Karta's daemon home (~/.zbot) so agent folders are
+// validated against it before mkdir/execution (Rule 1 workspace guard).
+func (h *Host) SetHomeDir(home string) {
+	h.mu.Lock()
+	h.homeDir = home
+	h.mu.Unlock()
+}
+
+func (h *Host) getHomeDir() string {
+	if h == nil {
+		return ""
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.homeDir
+}
 
 // Active is the engine's view of the hosted ward (the seam's WardView:
 // name and directory); the rich read (conf, constitution, digest) stays

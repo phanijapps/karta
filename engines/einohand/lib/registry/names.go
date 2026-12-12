@@ -12,6 +12,11 @@ import (
 // dependency graph and must not import each other.
 var managedNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 
+// managedAgentNamePattern requires a leading lowercase ASCII letter so every
+// managed agent works cleanly as a `$<agent>` command (never colliding with
+// currency/numeric literals like `$100`).
+var managedAgentNamePattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
+
 // reservedWindowsNames are device names that cannot be file stems on
 // Windows; rejecting them keeps every home portable.
 var reservedWindowsNames = map[string]struct{}{
@@ -30,6 +35,33 @@ func validManagedName(name string) bool {
 	}
 	_, reserved := reservedWindowsNames[name]
 	return !reserved
+}
+
+// validManagedAgentName reports whether name is a legal managed agent name:
+// letter-initial lowercase kebab, 1–64 chars, not a reserved Windows device
+// name. System agents are checked separately so callers return ErrProtected.
+func validManagedAgentName(name string) bool {
+	if !managedAgentNamePattern.MatchString(name) {
+		return false
+	}
+	_, reserved := reservedWindowsNames[name]
+	return !reserved
+}
+
+// validWardName validates an agent's ward name reference: plain non-hidden
+// directory name matching agent-jk/wards (preserving names like "My Ward"),
+// bounded to 255 bytes with no path separators, NUL, or ASCII control chars.
+func validWardName(name string) bool {
+	if name == "" || len(name) > 255 || name == "." || name == ".." || strings.HasPrefix(name, ".") {
+		return false
+	}
+	for i := 0; i < len(name); i++ {
+		c := name[i]
+		if c < 0x20 || c == 0x7f || c == '/' || c == '\\' {
+			return false
+		}
+	}
+	return true
 }
 
 // Slugify derives a managed file stem from a name (skill directories,
@@ -62,8 +94,11 @@ func Slugify(name string) string {
 // (sorted directory walks make the lexicographically-last files the
 // overflow), so API lists are always complete within the bound.
 const (
-	mcpCapacity   = 128
-	skillCapacity = 2048
+	mcpCapacity    = 128
+	skillCapacity  = 2048
+	agentCapacity  = 256
+	agentBodyLimit = 262144
+	agentFileLimit = 512 << 10
 )
 
 // MutationErrorCode drives the daemon's HTTP error mapping.
@@ -83,6 +118,8 @@ const (
 	ErrNotFound MutationErrorCode = "not_found"
 	// ErrCapacity — the per-kind capacity is full.
 	ErrCapacity MutationErrorCode = "capacity"
+	// ErrProtected — entry is a protected system entry (e.g. system agent).
+	ErrProtected MutationErrorCode = "protected"
 	// ErrIO — a filesystem commit failed after validation; the published
 	// snapshot matches disk.
 	ErrIO MutationErrorCode = "io_error"

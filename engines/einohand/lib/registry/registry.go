@@ -74,22 +74,24 @@ func (d Dirs) byKind() map[Kind]string {
 // Snapshot is an immutable registry state; readers receive it whole and
 // reloads swap it atomically, so no reader ever sees partial state.
 type Snapshot struct {
-	Prompts   map[string]Prompt
-	Agents    map[string]AgentSpec
-	Skills    map[string]SkillSpec
-	Hooks     map[string]HookSpec
-	MCPs      map[string]MCPSpec
-	Schedules map[string]ScheduleSpec
+	Prompts        map[string]Prompt
+	Agents         map[string]AgentSpec
+	AgentConflicts map[string][]string
+	Skills         map[string]SkillSpec
+	Hooks          map[string]HookSpec
+	MCPs           map[string]MCPSpec
+	Schedules      map[string]ScheduleSpec
 }
 
 func emptySnapshot() *Snapshot {
 	return &Snapshot{
-		Prompts:   map[string]Prompt{},
-		Agents:    map[string]AgentSpec{},
-		Skills:    map[string]SkillSpec{},
-		Hooks:     map[string]HookSpec{},
-		MCPs:      map[string]MCPSpec{},
-		Schedules: map[string]ScheduleSpec{},
+		Prompts:        map[string]Prompt{},
+		Agents:         map[string]AgentSpec{},
+		AgentConflicts: map[string][]string{},
+		Skills:         map[string]SkillSpec{},
+		Hooks:          map[string]HookSpec{},
+		MCPs:           map[string]MCPSpec{},
+		Schedules:      map[string]ScheduleSpec{},
 	}
 }
 

@@ -111,14 +111,22 @@ func (t *showTool) Exec(_ context.Context, argsJSON string) domain.Result {
 	if spec.MaxSteps > 0 {
 		fmt.Fprintf(&b, "Max steps: %d\n", spec.MaxSteps)
 	}
-	if spec.MaxDepth > 0 {
-		fmt.Fprintf(&b, "Delegation depth: %d\n", spec.MaxDepth)
+	if spec.MaxParallel > 0 {
+		fmt.Fprintf(&b, "Max parallel subagents: %d\n", spec.MaxParallel)
 	}
-	if len(spec.Tools) > 0 {
-		fmt.Fprintf(&b, "Tools allowlist: %s\n", strings.Join(spec.Tools, ", "))
+	if spec.Tools != nil {
+		if len(spec.Tools) == 0 {
+			fmt.Fprintf(&b, "Tools allowlist: (none)\n")
+		} else {
+			fmt.Fprintf(&b, "Tools allowlist: %s\n", strings.Join(spec.Tools, ", "))
+		}
 	}
-	if len(spec.MCPs) > 0 {
-		fmt.Fprintf(&b, "MCPs allowlist: %s\n", strings.Join(spec.MCPs, ", "))
+	if spec.MCPs != nil {
+		if len(spec.MCPs) == 0 {
+			fmt.Fprintf(&b, "MCPs allowlist: (none)\n")
+		} else {
+			fmt.Fprintf(&b, "MCPs allowlist: %s\n", strings.Join(spec.MCPs, ", "))
+		}
 	}
 	fmt.Fprintf(&b, "Shared memory recall: %t (limit %d)\n", spec.WantMemoryRecall(), spec.EffectiveMemoryRecallLimit())
 	fmt.Fprintf(&b, "Skills: %t\n", spec.WantSkills())

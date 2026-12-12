@@ -381,8 +381,8 @@ func TestListAgents(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	writeFile("researcher.md", "---\nname: researcher\ndescription: Gathers evidence.\nmodel: zai/glm-5.3\ntools: [clock_now]\nmax_depth: 1\n---\nYou research.")
-	writeFile("plain.md", "---\nname: plain\n---\nP.")
+	writeFile("researcher.yaml", "name: researcher\ndescription: Gathers evidence.\nmodel: zai/glm-5.3\ntools: [clock_now]\nmax_depth: 1\nsystem_prompt: You research.\n")
+	writeFile("plain.yaml", "name: plain\nsystem_prompt: P.\n")
 	reg := registry.New()
 	if _, errs := reg.LoadAll(registry.Dirs{Agents: agentDir}); len(errs) != 0 {
 		t.Fatalf("load: %v", errs)

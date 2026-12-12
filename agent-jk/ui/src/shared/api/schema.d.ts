@@ -432,21 +432,61 @@ export interface paths {
         };
         /**
          * List configured agents
-         * @description Every agent definition loaded from ~/.zbot/agents (the registry
-         *     snapshot), ordered by name: name, optional display name,
-         *     when-to-delegate description, optional model override, tool
-         *     allowlist, and delegation grant (max_depth). Read-only — agents
-         *     are file-defined and user-owned; broken hand edits surface via
-         *     the registry's load-error surface, and entries that do not load
-         *     are absent here.
+         * @description Every agent definition loaded from ~/.zbot/agents/*.yaml (the registry
+         *     snapshot), ordered by name. `load_errors` carries per-file registry
+         *     failures naming their paths (including leftover legacy .md/.yml files);
+         *     entries that do not load are absent from `agents`.
          */
         get: operations["listAgents"];
         put?: never;
-        post?: never;
+        /**
+         * Create an agent definition (~/.zbot/agents/<name>.yaml)
+         * @description Writes ~/.zbot/agents/<name>.yaml atomically with no-clobber semantics
+         *     and publishes immediately to the live registry so `$<name>` is usable
+         *     with no daemon restart. Managed names match `^[a-z][a-z0-9-]{0,63}$`.
+         */
+        post: operations["createAgent"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/agents/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The agent's declared name. */
+                name: components["parameters"]["AgentName"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read one agent's full definition
+         * @description Returns the agent's typed configuration and full authored system prompt
+         *     as currently loaded. Reading alters nothing on disk or in the registry.
+         */
+        get: operations["getAgent"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete an agent definition
+         * @description Removes the agent's YAML file on disk and publishes immediately.
+         *     In-flight runs complete under their pinned snapshot; subsequent
+         *     `$<name>` invocations and delegations fail immediately.
+         */
+        delete: operations["deleteAgent"];
+        options?: never;
+        head?: never;
+        /**
+         * Update an agent definition (full replace, immutable name)
+         * @description Replaces the agent's runtime-enforced fields and system_prompt wholesale
+         *     (PUT-over-PATCH semantics, matching updateSkill and updateMcp) while
+         *     preserving any legacy read-only YAML keys on disk. Agent names are
+         *     immutable; create a new agent and delete the old one to rename.
+         */
+        patch: operations["updateAgent"];
         trace?: never;
     };
     "/api/wards": {
@@ -2231,7 +2271,7 @@ export interface components {
         RegistryLoadError: {
             path: string;
             /** @enum {string} */
-            kind: "mcp" | "skill";
+            kind: "mcp" | "skill" | "agent";
             message: string;
         };
         Schedule: {
@@ -2281,7 +2321,7 @@ export interface components {
             model?: string;
             /** @description Tool allowlist (empty array = explicit no-tools; absent = all tools). */
             tools?: string[];
-            /** @description Delegation grant — the agent may spawn children while their depth stays below this (0 = never). */
+            /** @description Legacy read-only field retained for list compatibility; delegation depth is governed by daemon configuration. */
             max_depth?: number;
             /** @description The definition file the registry loaded. */
             source?: string;
@@ -2289,15 +2329,77 @@ export interface components {
             ward?: string;
             /** @description Optional dedicated local folder bound to this agent (outside ~/.zbot). */
             folder?: string;
-            /** @description Optional step budget override for this agent (0 = engine default). */
+            /** @description Optional initial step budget override (0 = engine default). */
             max_steps?: number;
-            /** @description Optional prompt kind under config/prompts/kinds/<name>.yaml. */
+            /** @description Optional prompt kind under config/prompts/kinds/<name>.yaml (root runs). */
             prompt_kind?: string;
             /** @description Optional context compaction mode override (default, none, clear, input-guard). */
             compaction?: string;
         };
         AgentList: {
             agents: components["schemas"]["Agent"][];
+            load_errors?: components["schemas"]["RegistryLoadError"][];
+        };
+        AgentDetail: {
+            name: string;
+            display_name?: string;
+            description?: string;
+            system_prompt: string;
+            model?: string;
+            ward?: string;
+            folder?: string;
+            prompt_kind?: string;
+            /** @description Tool allowlist (empty array = zero tools; absent = all eligible tools). */
+            tools?: string[];
+            /** @description MCP server allowlist (empty array = zero MCP servers; absent = all configured servers). */
+            mcps?: string[];
+            /** @description Whether `karta skill list/search` are offered. */
+            skills: boolean;
+            /** @description Whether shared Alaya memory recall runs on root invocations. */
+            memory_recall: boolean;
+            memory_recall_limit: number;
+            compaction?: string;
+            max_steps?: number;
+            max_parallel?: number;
+            allowed_subagents?: string[];
+            source?: string;
+        };
+        AgentCreate: {
+            name: string;
+            display_name?: string;
+            description?: string;
+            system_prompt?: string;
+            model?: string;
+            ward?: string;
+            folder?: string;
+            prompt_kind?: string;
+            tools?: string[];
+            mcps?: string[];
+            skills?: boolean;
+            memory_recall?: boolean;
+            memory_recall_limit?: number;
+            compaction?: string;
+            max_steps?: number;
+            max_parallel?: number;
+            allowed_subagents?: string[];
+        };
+        AgentUpdate: {
+            display_name?: string;
+            description?: string;
+            system_prompt?: string;
+            model?: string;
+            ward?: string;
+            folder?: string;
+            prompt_kind?: string;
+            tools?: string[];
+            mcps?: string[];
+            skills?: boolean;
+            memory_recall?: boolean;
+            memory_recall_limit?: number;
+            compaction?: string;
+            max_steps?: number;
+            max_parallel?: number;
+            allowed_subagents?: string[];
         };
         WardList: {
             /** @description The resolved vault root (config `wards.vault_root` override or the OS-aware ~/Documents/wards default). Paths are bounded by the OS, not trimmed to fit. */
@@ -2788,6 +2890,8 @@ export interface components {
         McpName: components["schemas"]["Id"];
         /** @description The skill's frontmatter name. */
         SkillName: components["schemas"]["Id"];
+        /** @description The agent's declared name. */
+        AgentName: components["schemas"]["Id"];
     };
     requestBodies: never;
     headers: {
@@ -3660,6 +3764,133 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgentList"];
+                };
+            };
+        };
+    };
+    createAgent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentCreate"];
+            };
+        };
+        responses: {
+            /** @description Created; the agent is registered now. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description Duplicate agent name or occupied file (`duplicate_name`), system agent collision (`system_agent`), or capacity full (`agent_limit`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAgent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The agent's declared name. */
+                name: components["parameters"]["AgentName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The agent detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentDetail"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteAgent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The agent's declared name. */
+                name: components["parameters"]["AgentName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+            /** @description System agent (`system_agent`) or ambiguous duplicate declaration across multiple files (`duplicate_name`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateAgent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The agent's declared name. */
+                name: components["parameters"]["AgentName"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated; the new definition is live now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            /** @description System agent (`system_agent`) or ambiguous duplicate declaration across multiple files (`duplicate_name`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };

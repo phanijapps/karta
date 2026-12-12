@@ -1268,6 +1268,7 @@ func (e RecallLane) Valid() bool {
 
 // Defines values for RegistryLoadErrorKind.
 const (
+	RegistryLoadErrorKindAgent RegistryLoadErrorKind = "agent"
 	RegistryLoadErrorKindMcp   RegistryLoadErrorKind = "mcp"
 	RegistryLoadErrorKindSkill RegistryLoadErrorKind = "skill"
 )
@@ -1275,6 +1276,8 @@ const (
 // Valid indicates whether the value is a known member of the RegistryLoadErrorKind enum.
 func (e RegistryLoadErrorKind) Valid() bool {
 	switch e {
+	case RegistryLoadErrorKindAgent:
+		return true
 	case RegistryLoadErrorKindMcp:
 		return true
 	case RegistryLoadErrorKindSkill:
@@ -2235,17 +2238,17 @@ type Agent struct {
 	// Folder Optional dedicated local folder bound to this agent (outside ~/.zbot).
 	Folder *string `json:"folder,omitempty"`
 
-	// MaxDepth Delegation grant — the agent may spawn children while their depth stays below this (0 = never).
+	// MaxDepth Legacy read-only field retained for list compatibility; delegation depth is governed by daemon configuration.
 	MaxDepth *int `json:"max_depth,omitempty"`
 
-	// MaxSteps Optional step budget override for this agent (0 = engine default).
+	// MaxSteps Optional initial step budget override (0 = engine default).
 	MaxSteps *int `json:"max_steps,omitempty"`
 
 	// Model Provenance — the agent's optional provider/model-id override.
 	Model *string `json:"model,omitempty"`
 	Name  string  `json:"name"`
 
-	// PromptKind Optional prompt kind under config/prompts/kinds/<name>.yaml.
+	// PromptKind Optional prompt kind under config/prompts/kinds/<name>.yaml (root runs).
 	PromptKind *string `json:"prompt_kind,omitempty"`
 
 	// Source The definition file the registry loaded.
@@ -2258,9 +2261,81 @@ type Agent struct {
 	Ward *string `json:"ward,omitempty"`
 }
 
+// AgentCreate defines model for AgentCreate.
+type AgentCreate struct {
+	AllowedSubagents  *[]string `json:"allowed_subagents,omitempty"`
+	Compaction        *string   `json:"compaction,omitempty"`
+	Description       *string   `json:"description,omitempty"`
+	DisplayName       *string   `json:"display_name,omitempty"`
+	Folder            *string   `json:"folder,omitempty"`
+	MaxParallel       *int      `json:"max_parallel,omitempty"`
+	MaxSteps          *int      `json:"max_steps,omitempty"`
+	Mcps              *[]string `json:"mcps,omitempty"`
+	MemoryRecall      *bool     `json:"memory_recall,omitempty"`
+	MemoryRecallLimit *int      `json:"memory_recall_limit,omitempty"`
+	Model             *string   `json:"model,omitempty"`
+	Name              string    `json:"name"`
+	PromptKind        *string   `json:"prompt_kind,omitempty"`
+	Skills            *bool     `json:"skills,omitempty"`
+	SystemPrompt      *string   `json:"system_prompt,omitempty"`
+	Tools             *[]string `json:"tools,omitempty"`
+	Ward              *string   `json:"ward,omitempty"`
+}
+
+// AgentDetail defines model for AgentDetail.
+type AgentDetail struct {
+	AllowedSubagents *[]string `json:"allowed_subagents,omitempty"`
+	Compaction       *string   `json:"compaction,omitempty"`
+	Description      *string   `json:"description,omitempty"`
+	DisplayName      *string   `json:"display_name,omitempty"`
+	Folder           *string   `json:"folder,omitempty"`
+	MaxParallel      *int      `json:"max_parallel,omitempty"`
+	MaxSteps         *int      `json:"max_steps,omitempty"`
+
+	// Mcps MCP server allowlist (empty array = zero MCP servers; absent = all configured servers).
+	Mcps *[]string `json:"mcps,omitempty"`
+
+	// MemoryRecall Whether shared Alaya memory recall runs on root invocations.
+	MemoryRecall      bool    `json:"memory_recall"`
+	MemoryRecallLimit int     `json:"memory_recall_limit"`
+	Model             *string `json:"model,omitempty"`
+	Name              string  `json:"name"`
+	PromptKind        *string `json:"prompt_kind,omitempty"`
+
+	// Skills Whether `karta skill list/search` are offered.
+	Skills       bool    `json:"skills"`
+	Source       *string `json:"source,omitempty"`
+	SystemPrompt string  `json:"system_prompt"`
+
+	// Tools Tool allowlist (empty array = zero tools; absent = all eligible tools).
+	Tools *[]string `json:"tools,omitempty"`
+	Ward  *string   `json:"ward,omitempty"`
+}
+
 // AgentList defines model for AgentList.
 type AgentList struct {
-	Agents []Agent `json:"agents"`
+	Agents     []Agent              `json:"agents"`
+	LoadErrors *[]RegistryLoadError `json:"load_errors,omitempty"`
+}
+
+// AgentUpdate defines model for AgentUpdate.
+type AgentUpdate struct {
+	AllowedSubagents  *[]string `json:"allowed_subagents,omitempty"`
+	Compaction        *string   `json:"compaction,omitempty"`
+	Description       *string   `json:"description,omitempty"`
+	DisplayName       *string   `json:"display_name,omitempty"`
+	Folder            *string   `json:"folder,omitempty"`
+	MaxParallel       *int      `json:"max_parallel,omitempty"`
+	MaxSteps          *int      `json:"max_steps,omitempty"`
+	Mcps              *[]string `json:"mcps,omitempty"`
+	MemoryRecall      *bool     `json:"memory_recall,omitempty"`
+	MemoryRecallLimit *int      `json:"memory_recall_limit,omitempty"`
+	Model             *string   `json:"model,omitempty"`
+	PromptKind        *string   `json:"prompt_kind,omitempty"`
+	Skills            *bool     `json:"skills,omitempty"`
+	SystemPrompt      *string   `json:"system_prompt,omitempty"`
+	Tools             *[]string `json:"tools,omitempty"`
+	Ward              *string   `json:"ward,omitempty"`
 }
 
 // AlayaToolInvokedPayload One alaya tool invocation (memory_* / knowledge_* tools) — the observable heartbeat of the alaya capability.
@@ -4069,6 +4144,9 @@ type WardSummaryLintStatus string
 // WindowSource Where a model's resolved context window came from — the one chain, in order: the operator's `model_limits.yaml` (`file`), the provider's own report (`ollama`), the model-metadata vendor the configured provider is bound to (`catalog`), the residual built-in table for local families (`table`), the model-metadata catalog's cross-vendor minimum (`catalog-min`, the smallest context any vendor publishes for this exact id — conservative, labelled), then the 128K default (`fallback`).
 type WindowSource string
 
+// AgentName defines model for AgentName.
+type AgentName = Id
+
 // EntityId defines model for EntityId.
 type EntityId = string
 
@@ -4276,6 +4354,12 @@ type OpenAiChatCompletion200JSONResponseBody struct {
 
 // ShutdownDaemonJSONRequestBody defines body for ShutdownDaemon for application/json ContentType.
 type ShutdownDaemonJSONRequestBody = ShutdownDaemonJSONBody
+
+// CreateAgentJSONRequestBody defines body for CreateAgent for application/json ContentType.
+type CreateAgentJSONRequestBody = AgentCreate
+
+// UpdateAgentJSONRequestBody defines body for UpdateAgent for application/json ContentType.
+type UpdateAgentJSONRequestBody = AgentUpdate
 
 // SendChatMessageJSONRequestBody defines body for SendChatMessage for application/json ContentType.
 type SendChatMessageJSONRequestBody = ChatSend
@@ -4524,16 +4608,76 @@ type ClientInterface interface {
 
 	// ListAgents List configured agents
 	//
-	// Every agent definition loaded from ~/.zbot/agents (the registry
-	// snapshot), ordered by name: name, optional display name,
-	// when-to-delegate description, optional model override, tool
-	// allowlist, and delegation grant (max_depth). Read-only — agents
-	// are file-defined and user-owned; broken hand edits surface via
-	// the registry's load-error surface, and entries that do not load
-	// are absent here.
+	// Every agent definition loaded from ~/.zbot/agents/*.yaml (the registry
+	// snapshot), ordered by name. `load_errors` carries per-file registry
+	// failures naming their paths (including leftover legacy .md/.yml files);
+	// entries that do not load are absent from `agents`.
 	//
 	// Corresponds with GET /api/agents (the `ListAgents` operationId).
 	ListAgents(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateAgentWithBody Create an agent definition (~/.zbot/agents/<name>.yaml)
+	//
+	// Writes ~/.zbot/agents/<name>.yaml atomically with no-clobber semantics
+	// and publishes immediately to the live registry so `$<name>` is usable
+	// with no daemon restart. Managed names match `^[a-z][a-z0-9-]{0,63}$`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/agents (the `CreateAgent` operationId).
+	CreateAgentWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateAgent Create an agent definition (~/.zbot/agents/<name>.yaml)
+	//
+	// Writes ~/.zbot/agents/<name>.yaml atomically with no-clobber semantics
+	// and publishes immediately to the live registry so `$<name>` is usable
+	// with no daemon restart. Managed names match `^[a-z][a-z0-9-]{0,63}$`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/agents (the `CreateAgent` operationId).
+	CreateAgent(ctx context.Context, body CreateAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteAgent Delete an agent definition
+	//
+	// Removes the agent's YAML file on disk and publishes immediately.
+	// In-flight runs complete under their pinned snapshot; subsequent
+	// `$<name>` invocations and delegations fail immediately.
+	//
+	// Corresponds with DELETE /api/agents/{name} (the `DeleteAgent` operationId).
+	DeleteAgent(ctx context.Context, name AgentName, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetAgent Read one agent's full definition
+	//
+	// Returns the agent's typed configuration and full authored system prompt
+	// as currently loaded. Reading alters nothing on disk or in the registry.
+	//
+	// Corresponds with GET /api/agents/{name} (the `GetAgent` operationId).
+	GetAgent(ctx context.Context, name AgentName, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateAgentWithBody Update an agent definition (full replace, immutable name)
+	//
+	// Replaces the agent's runtime-enforced fields and system_prompt wholesale
+	// (PUT-over-PATCH semantics, matching updateSkill and updateMcp) while
+	// preserving any legacy read-only YAML keys on disk. Agent names are
+	// immutable; create a new agent and delete the old one to rename.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /api/agents/{name} (the `UpdateAgent` operationId).
+	UpdateAgentWithBody(ctx context.Context, name AgentName, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateAgent Update an agent definition (full replace, immutable name)
+	//
+	// Replaces the agent's runtime-enforced fields and system_prompt wholesale
+	// (PUT-over-PATCH semantics, matching updateSkill and updateMcp) while
+	// preserving any legacy read-only YAML keys on disk. Agent names are
+	// immutable; create a new agent and delete the old one to rename.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /api/agents/{name} (the `UpdateAgent` operationId).
+	UpdateAgent(ctx context.Context, name AgentName, body UpdateAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ClearChat Clear a session's transcript (user-initiated, destructive)
 	//
@@ -5628,17 +5772,137 @@ func (c *Client) ShutdownDaemon(ctx context.Context, body ShutdownDaemonJSONRequ
 
 // ListAgents List configured agents
 //
-// Every agent definition loaded from ~/.zbot/agents (the registry
-// snapshot), ordered by name: name, optional display name,
-// when-to-delegate description, optional model override, tool
-// allowlist, and delegation grant (max_depth). Read-only — agents
-// are file-defined and user-owned; broken hand edits surface via
-// the registry's load-error surface, and entries that do not load
-// are absent here.
+// Every agent definition loaded from ~/.zbot/agents/*.yaml (the registry
+// snapshot), ordered by name. `load_errors` carries per-file registry
+// failures naming their paths (including leftover legacy .md/.yml files);
+// entries that do not load are absent from `agents`.
 //
 // Corresponds with GET /api/agents (the `ListAgents` operationId).
 func (c *Client) ListAgents(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListAgentsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateAgentWithBody Create an agent definition (~/.zbot/agents/<name>.yaml)
+//
+// Writes ~/.zbot/agents/<name>.yaml atomically with no-clobber semantics
+// and publishes immediately to the live registry so `$<name>` is usable
+// with no daemon restart. Managed names match `^[a-z][a-z0-9-]{0,63}$`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/agents (the `CreateAgent` operationId).
+func (c *Client) CreateAgentWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateAgentRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateAgent Create an agent definition (~/.zbot/agents/<name>.yaml)
+//
+// Writes ~/.zbot/agents/<name>.yaml atomically with no-clobber semantics
+// and publishes immediately to the live registry so `$<name>` is usable
+// with no daemon restart. Managed names match `^[a-z][a-z0-9-]{0,63}$`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/agents (the `CreateAgent` operationId).
+func (c *Client) CreateAgent(ctx context.Context, body CreateAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateAgentRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteAgent Delete an agent definition
+//
+// Removes the agent's YAML file on disk and publishes immediately.
+// In-flight runs complete under their pinned snapshot; subsequent
+// `$<name>` invocations and delegations fail immediately.
+//
+// Corresponds with DELETE /api/agents/{name} (the `DeleteAgent` operationId).
+func (c *Client) DeleteAgent(ctx context.Context, name AgentName, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteAgentRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetAgent Read one agent's full definition
+//
+// Returns the agent's typed configuration and full authored system prompt
+// as currently loaded. Reading alters nothing on disk or in the registry.
+//
+// Corresponds with GET /api/agents/{name} (the `GetAgent` operationId).
+func (c *Client) GetAgent(ctx context.Context, name AgentName, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAgentRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateAgentWithBody Update an agent definition (full replace, immutable name)
+//
+// Replaces the agent's runtime-enforced fields and system_prompt wholesale
+// (PUT-over-PATCH semantics, matching updateSkill and updateMcp) while
+// preserving any legacy read-only YAML keys on disk. Agent names are
+// immutable; create a new agent and delete the old one to rename.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /api/agents/{name} (the `UpdateAgent` operationId).
+func (c *Client) UpdateAgentWithBody(ctx context.Context, name AgentName, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateAgentRequestWithBody(c.Server, name, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateAgent Update an agent definition (full replace, immutable name)
+//
+// Replaces the agent's runtime-enforced fields and system_prompt wholesale
+// (PUT-over-PATCH semantics, matching updateSkill and updateMcp) while
+// preserving any legacy read-only YAML keys on disk. Agent names are
+// immutable; create a new agent and delete the old one to rename.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /api/agents/{name} (the `UpdateAgent` operationId).
+func (c *Client) UpdateAgent(ctx context.Context, name AgentName, body UpdateAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateAgentRequest(c.Server, name, body)
 	if err != nil {
 		return nil, err
 	}
@@ -7638,6 +7902,161 @@ func NewListAgentsRequest(server string) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewCreateAgentRequest calls the generic CreateAgent builder with application/json body
+func NewCreateAgentRequest(server string, body CreateAgentJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateAgentRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateAgentRequestWithBody constructs an http.Request for the CreateAgent method, with any body, and a specified content type
+func NewCreateAgentRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/agents")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteAgentRequest constructs an http.Request for the DeleteAgent method
+func NewDeleteAgentRequest(server string, name AgentName) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/agents/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetAgentRequest constructs an http.Request for the GetAgent method
+func NewGetAgentRequest(server string, name AgentName) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/agents/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateAgentRequest calls the generic UpdateAgent builder with application/json body
+func NewUpdateAgentRequest(server string, name AgentName, body UpdateAgentJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateAgentRequestWithBody(server, name, "application/json", bodyReader)
+}
+
+// NewUpdateAgentRequestWithBody constructs an http.Request for the UpdateAgent method, with any body, and a specified content type
+func NewUpdateAgentRequestWithBody(server string, name AgentName, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/agents/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -10459,18 +10878,82 @@ type ClientWithResponsesInterface interface {
 
 	// ListAgentsWithResponse List configured agents
 	//
-	// Every agent definition loaded from ~/.zbot/agents (the registry
-	// snapshot), ordered by name: name, optional display name,
-	// when-to-delegate description, optional model override, tool
-	// allowlist, and delegation grant (max_depth). Read-only — agents
-	// are file-defined and user-owned; broken hand edits surface via
-	// the registry's load-error surface, and entries that do not load
-	// are absent here.
+	// Every agent definition loaded from ~/.zbot/agents/*.yaml (the registry
+	// snapshot), ordered by name. `load_errors` carries per-file registry
+	// failures naming their paths (including leftover legacy .md/.yml files);
+	// entries that do not load are absent from `agents`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/agents (the `ListAgents` operationId).
 	ListAgentsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListAgentsResponse, error)
+
+	// CreateAgentWithBodyWithResponse Create an agent definition (~/.zbot/agents/<name>.yaml)
+	//
+	// Writes ~/.zbot/agents/<name>.yaml atomically with no-clobber semantics
+	// and publishes immediately to the live registry so `$<name>` is usable
+	// with no daemon restart. Managed names match `^[a-z][a-z0-9-]{0,63}$`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/agents (the `CreateAgent` operationId).
+	CreateAgentWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAgentResponse, error)
+
+	// CreateAgentWithResponse Create an agent definition (~/.zbot/agents/<name>.yaml)
+	//
+	// Writes ~/.zbot/agents/<name>.yaml atomically with no-clobber semantics
+	// and publishes immediately to the live registry so `$<name>` is usable
+	// with no daemon restart. Managed names match `^[a-z][a-z0-9-]{0,63}$`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/agents (the `CreateAgent` operationId).
+	CreateAgentWithResponse(ctx context.Context, body CreateAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAgentResponse, error)
+
+	// DeleteAgentWithResponse Delete an agent definition
+	//
+	// Removes the agent's YAML file on disk and publishes immediately.
+	// In-flight runs complete under their pinned snapshot; subsequent
+	// `$<name>` invocations and delegations fail immediately.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/agents/{name} (the `DeleteAgent` operationId).
+	DeleteAgentWithResponse(ctx context.Context, name AgentName, reqEditors ...RequestEditorFn) (*DeleteAgentResponse, error)
+
+	// GetAgentWithResponse Read one agent's full definition
+	//
+	// Returns the agent's typed configuration and full authored system prompt
+	// as currently loaded. Reading alters nothing on disk or in the registry.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/agents/{name} (the `GetAgent` operationId).
+	GetAgentWithResponse(ctx context.Context, name AgentName, reqEditors ...RequestEditorFn) (*GetAgentResponse, error)
+
+	// UpdateAgentWithBodyWithResponse Update an agent definition (full replace, immutable name)
+	//
+	// Replaces the agent's runtime-enforced fields and system_prompt wholesale
+	// (PUT-over-PATCH semantics, matching updateSkill and updateMcp) while
+	// preserving any legacy read-only YAML keys on disk. Agent names are
+	// immutable; create a new agent and delete the old one to rename.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/agents/{name} (the `UpdateAgent` operationId).
+	UpdateAgentWithBodyWithResponse(ctx context.Context, name AgentName, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAgentResponse, error)
+
+	// UpdateAgentWithResponse Update an agent definition (full replace, immutable name)
+	//
+	// Replaces the agent's runtime-enforced fields and system_prompt wholesale
+	// (PUT-over-PATCH semantics, matching updateSkill and updateMcp) while
+	// preserving any legacy read-only YAML keys on disk. Agent names are
+	// immutable; create a new agent and delete the old one to rename.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/agents/{name} (the `UpdateAgent` operationId).
+	UpdateAgentWithResponse(ctx context.Context, name AgentName, body UpdateAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAgentResponse, error)
 
 	// ClearChatWithResponse Clear a session's transcript (user-initiated, destructive)
 	//
@@ -11693,6 +12176,219 @@ func (r ListAgentsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListAgentsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateAgentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *AgentDetail
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateAgentResponse) GetJSON201() *AgentDetail {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateAgentResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateAgentResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateAgentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateAgentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateAgentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateAgentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteAgentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteAgentResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DeleteAgentResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteAgentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteAgentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteAgentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteAgentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetAgentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AgentDetail
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAgentResponse) GetJSON200() *AgentDetail {
+	return r.JSON200
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetAgentResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAgentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAgentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAgentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAgentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateAgentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AgentDetail
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateAgentResponse) GetJSON200() *AgentDetail {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UpdateAgentResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UpdateAgentResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r UpdateAgentResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateAgentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateAgentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateAgentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateAgentResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -15664,13 +16360,10 @@ func (c *ClientWithResponses) ShutdownDaemonWithResponse(ctx context.Context, bo
 
 // ListAgentsWithResponse List configured agents
 //
-// Every agent definition loaded from ~/.zbot/agents (the registry
-// snapshot), ordered by name: name, optional display name,
-// when-to-delegate description, optional model override, tool
-// allowlist, and delegation grant (max_depth). Read-only — agents
-// are file-defined and user-owned; broken hand edits surface via
-// the registry's load-error surface, and entries that do not load
-// are absent here.
+// Every agent definition loaded from ~/.zbot/agents/*.yaml (the registry
+// snapshot), ordered by name. `load_errors` carries per-file registry
+// failures naming their paths (including leftover legacy .md/.yml files);
+// entries that do not load are absent from `agents`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -15681,6 +16374,109 @@ func (c *ClientWithResponses) ListAgentsWithResponse(ctx context.Context, reqEdi
 		return nil, err
 	}
 	return ParseListAgentsResponse(rsp)
+}
+
+// CreateAgentWithBodyWithResponse Create an agent definition (~/.zbot/agents/<name>.yaml)
+//
+// Writes ~/.zbot/agents/<name>.yaml atomically with no-clobber semantics
+// and publishes immediately to the live registry so `$<name>` is usable
+// with no daemon restart. Managed names match `^[a-z][a-z0-9-]{0,63}$`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/agents (the `CreateAgent` operationId).
+func (c *ClientWithResponses) CreateAgentWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAgentResponse, error) {
+	rsp, err := c.CreateAgentWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateAgentResponse(rsp)
+}
+
+// CreateAgentWithResponse Create an agent definition (~/.zbot/agents/<name>.yaml)
+//
+// Writes ~/.zbot/agents/<name>.yaml atomically with no-clobber semantics
+// and publishes immediately to the live registry so `$<name>` is usable
+// with no daemon restart. Managed names match `^[a-z][a-z0-9-]{0,63}$`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/agents (the `CreateAgent` operationId).
+func (c *ClientWithResponses) CreateAgentWithResponse(ctx context.Context, body CreateAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAgentResponse, error) {
+	rsp, err := c.CreateAgent(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateAgentResponse(rsp)
+}
+
+// DeleteAgentWithResponse Delete an agent definition
+//
+// Removes the agent's YAML file on disk and publishes immediately.
+// In-flight runs complete under their pinned snapshot; subsequent
+// `$<name>` invocations and delegations fail immediately.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/agents/{name} (the `DeleteAgent` operationId).
+func (c *ClientWithResponses) DeleteAgentWithResponse(ctx context.Context, name AgentName, reqEditors ...RequestEditorFn) (*DeleteAgentResponse, error) {
+	rsp, err := c.DeleteAgent(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteAgentResponse(rsp)
+}
+
+// GetAgentWithResponse Read one agent's full definition
+//
+// Returns the agent's typed configuration and full authored system prompt
+// as currently loaded. Reading alters nothing on disk or in the registry.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/agents/{name} (the `GetAgent` operationId).
+func (c *ClientWithResponses) GetAgentWithResponse(ctx context.Context, name AgentName, reqEditors ...RequestEditorFn) (*GetAgentResponse, error) {
+	rsp, err := c.GetAgent(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAgentResponse(rsp)
+}
+
+// UpdateAgentWithBodyWithResponse Update an agent definition (full replace, immutable name)
+//
+// Replaces the agent's runtime-enforced fields and system_prompt wholesale
+// (PUT-over-PATCH semantics, matching updateSkill and updateMcp) while
+// preserving any legacy read-only YAML keys on disk. Agent names are
+// immutable; create a new agent and delete the old one to rename.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/agents/{name} (the `UpdateAgent` operationId).
+func (c *ClientWithResponses) UpdateAgentWithBodyWithResponse(ctx context.Context, name AgentName, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAgentResponse, error) {
+	rsp, err := c.UpdateAgentWithBody(ctx, name, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateAgentResponse(rsp)
+}
+
+// UpdateAgentWithResponse Update an agent definition (full replace, immutable name)
+//
+// Replaces the agent's runtime-enforced fields and system_prompt wholesale
+// (PUT-over-PATCH semantics, matching updateSkill and updateMcp) while
+// preserving any legacy read-only YAML keys on disk. Agent names are
+// immutable; create a new agent and delete the old one to rename.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/agents/{name} (the `UpdateAgent` operationId).
+func (c *ClientWithResponses) UpdateAgentWithResponse(ctx context.Context, name AgentName, body UpdateAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAgentResponse, error) {
+	rsp, err := c.UpdateAgent(ctx, name, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateAgentResponse(rsp)
 }
 
 // ClearChatWithResponse Clear a session's transcript (user-initiated, destructive)
@@ -17407,6 +18203,162 @@ func ParseListAgentsResponse(rsp *http.Response) (*ListAgentsResponse, error) {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateAgentResponse parses an HTTP response from a CreateAgentWithResponse call
+func ParseCreateAgentResponse(rsp *http.Response) (*CreateAgentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateAgentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest AgentDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteAgentResponse parses an HTTP response from a DeleteAgentWithResponse call
+func ParseDeleteAgentResponse(rsp *http.Response) (*DeleteAgentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteAgentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetAgentResponse parses an HTTP response from a GetAgentWithResponse call
+func ParseGetAgentResponse(rsp *http.Response) (*GetAgentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAgentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AgentDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateAgentResponse parses an HTTP response from a UpdateAgentWithResponse call
+func ParseUpdateAgentResponse(rsp *http.Response) (*UpdateAgentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateAgentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AgentDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 

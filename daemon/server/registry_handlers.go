@@ -337,8 +337,11 @@ func loadErrorsView(reg *registry.Registry, kind registry.Kind) *[]apigen.Regist
 			continue
 		}
 		kindStr := apigen.RegistryLoadErrorKindMcp
-		if kind == registry.KindSkill {
+		switch kind {
+		case registry.KindSkill:
 			kindStr = apigen.RegistryLoadErrorKindSkill
+		case registry.KindAgent:
+			kindStr = apigen.RegistryLoadErrorKindAgent
 		}
 		out = append(out, apigen.RegistryLoadError{Path: e.Path, Kind: kindStr, Message: e.Err.Error()})
 	}
@@ -349,7 +352,7 @@ func loadErrorsView(reg *registry.Registry, kind registry.Kind) *[]apigen.Regist
 }
 
 // writeRegistryError maps typed registry mutation failures to the
-// contract's status matrix (identical across both kinds).
+// contract's status matrix (across MCP, skill, and agent kinds).
 func writeRegistryError(w http.ResponseWriter, err error, kind registry.Kind) {
 	var me *registry.MutationError
 	ok := errors.As(err, &me)
@@ -362,14 +365,19 @@ func writeRegistryError(w http.ResponseWriter, err error, kind registry.Kind) {
 		writeError(w, http.StatusNotFound, "not_found", me.Message)
 	case registry.ErrDuplicateName:
 		writeError(w, http.StatusConflict, "duplicate_name", me.Message)
+	case registry.ErrProtected:
+		writeError(w, http.StatusConflict, "system_agent", me.Message)
 	case registry.ErrInvalidName:
 		writeError(w, http.StatusBadRequest, "invalid_name", me.Message)
 	case registry.ErrInvalidManifest:
 		writeError(w, http.StatusBadRequest, "invalid_manifest", me.Message)
 	case registry.ErrCapacity:
-		if kind == registry.KindSkill {
+		switch kind {
+		case registry.KindSkill:
 			writeError(w, http.StatusConflict, "skill_limit", me.Message)
-		} else {
+		case registry.KindAgent:
+			writeError(w, http.StatusConflict, "agent_limit", me.Message)
+		default:
 			writeError(w, http.StatusConflict, "mcp_limit", me.Message)
 		}
 	case registry.ErrIO:
@@ -391,36 +399,4 @@ func strPtrOrNil(s string) *string {
 		return nil
 	}
 	return &s
-}
-
-// ListAgents lists the configured agent roster (read-only; agents are
-// file-defined under ~/.zbot/agents).
-func (s *Server) ListAgents(w http.ResponseWriter, r *http.Request) {
-	snap := s.reg.Snapshot()
-	names := make([]string, 0, len(snap.Agents))
-	for name := range snap.Agents {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	agents := make([]apigen.Agent, 0, len(names))
-	for _, name := range names {
-		spec := snap.Agents[name]
-		agent := apigen.Agent{
-			Name: spec.Name, DisplayName: nilStrPtr(spec.DisplayName),
-			Description: nilStrPtr(spec.Description), Model: nilStrPtr(spec.Model),
-			MaxDepth: &spec.MaxDepth, Source: nilStrPtr(spec.Path),
-			Ward: nilStrPtr(spec.Ward), Folder: nilStrPtr(spec.Folder),
-			PromptKind: nilStrPtr(spec.PromptKind), Compaction: nilStrPtr(spec.Compaction),
-		}
-		if spec.MaxSteps > 0 {
-			ms := spec.MaxSteps
-			agent.MaxSteps = &ms
-		}
-		if spec.Tools != nil {
-			tools := spec.Tools
-			agent.Tools = &tools
-		}
-		agents = append(agents, agent)
-	}
-	writeJSON(w, http.StatusOK, apigen.AgentList{Agents: agents})
 }

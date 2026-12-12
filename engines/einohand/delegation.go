@@ -107,7 +107,9 @@ type delegator struct {
 func (e *Engine) delegatorFor(run *liveRun, rc runScope, in driveInput) *delegator {
 	cfg := e.deps.Delegation
 	if in.req.maxParallel > 0 {
-		cfg.MaxChildren = in.req.maxParallel
+		if cfg.MaxChildren <= 0 || in.req.maxParallel < cfg.MaxChildren {
+			cfg.MaxChildren = in.req.maxParallel
+		}
 	}
 	if cfg.MaxDepth <= 0 || e.deps.Snapshot == nil || e.deps.Store == nil {
 		return nil

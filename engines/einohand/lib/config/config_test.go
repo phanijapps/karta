@@ -585,7 +585,7 @@ func TestBootstrapSeedsExampleAgents(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := paths.AgentsDir
-	for _, name := range []string{"research-agent.example.md", "reviewer-agent.example.md"} {
+	for _, name := range []string{"research-agent.example.yaml", "reviewer-agent.example.yaml"} {
 		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
 			t.Fatalf("missing seed %s: %v", name, err)
 		}
@@ -600,7 +600,7 @@ func TestBootstrapSeedsExampleAgents(t *testing.T) {
 		t.Fatalf("research-agent seed wrong: %+v", r)
 	}
 	// Idempotent + user-owned: editing a seed survives re-bootstrap.
-	owned := filepath.Join(dir, "research-agent.example.md")
+	owned := filepath.Join(dir, "research-agent.example.yaml")
 	if err := os.WriteFile(owned, []byte("---\nname: research-agent\ndescription: mine now\n---\nBody."), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -628,15 +628,18 @@ func TestBootstrapMigratesLegacyAgentsDir(t *testing.T) {
 	if err := Bootstrap(context.Background(), paths); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(paths.AgentsDir, "my-agent.md")); err != nil {
-		t.Fatalf("legacy agent did not migrate: %v", err)
+	if _, err := os.Stat(filepath.Join(paths.AgentsDir, "my-agent.yaml")); err != nil {
+		t.Fatalf("legacy agent did not migrate to yaml: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(paths.DataDir, "legacy-agents", "my-agent.md")); err != nil {
+		t.Fatalf("legacy .md archive missing: %v", err)
 	}
 	if _, err := os.Stat(legacy); !os.IsNotExist(err) {
 		t.Fatal("legacy dir should be removed after migration")
 	}
 	// User-owned afterward: edits survive re-bootstrap, no reseeding over.
-	owned := filepath.Join(paths.AgentsDir, "my-agent.md")
-	if err := os.WriteFile(owned, []byte("---\nname: my-agent\ndescription: edited\n---\nNew."), 0o644); err != nil {
+	owned := filepath.Join(paths.AgentsDir, "my-agent.yaml")
+	if err := os.WriteFile(owned, []byte("name: my-agent\ndescription: edited\nsystem_prompt: New.\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := Bootstrap(context.Background(), paths); err != nil {
@@ -673,8 +676,11 @@ func TestBootstrapMigratesLegacyAgentsOnExistingInstall(t *testing.T) {
 	if err := Bootstrap(context.Background(), paths); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(paths.AgentsDir, "old.md")); err != nil {
-		t.Fatalf("existing-install migration did not run: %v", err)
+	if _, err := os.Stat(filepath.Join(paths.AgentsDir, "old.yaml")); err != nil {
+		t.Fatalf("existing-install migration to yaml did not run: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(paths.DataDir, "legacy-agents", "old.md")); err != nil {
+		t.Fatalf("existing-install legacy .md archive missing: %v", err)
 	}
 	// And Load must not resurrect config/agents.
 	_, _ = Load(paths)

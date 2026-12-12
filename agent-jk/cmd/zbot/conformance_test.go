@@ -102,6 +102,26 @@ func TestCommandsAgainstTheThrowawayDaemon(t *testing.T) {
 	if _, _, err := run("sessions", "show", "no-such-session"); err == nil || !strings.Contains(err.Error(), "not_found") {
 		t.Fatalf("an unknown id must be the typed 404: %v", err)
 	}
+	// Agent CRUD via CLI against the real throwaway daemon.
+	agentDir := t.TempDir()
+	if out, _, err := run("agents", "create", "cli-coder", "--folder", agentDir, "--description", "CLI created agent", "--prompt", "Be concise.", "--max-steps", "12"); err != nil || !strings.Contains(out, "agent $cli-coder") {
+		t.Fatalf("agents create: %q %v", out, err)
+	}
+	if out, _, err := run("agents", "list"); err != nil || !strings.Contains(out, "$cli-coder") {
+		t.Fatalf("agents list: %q %v", out, err)
+	}
+	if out, _, err := run("agents", "show", "cli-coder"); err != nil || !strings.Contains(out, "Be concise.") {
+		t.Fatalf("agents show: %q %v", out, err)
+	}
+	if out, _, err := run("agents", "update", "cli-coder", "--description", "Updated CLI agent"); err != nil || !strings.Contains(out, "Updated CLI agent") || !strings.Contains(out, "Be concise.") {
+		t.Fatalf("agents update: %q %v", out, err)
+	}
+	if out, _, err := run("agents", "delete", "cli-coder"); err != nil || !strings.Contains(out, "deleted agent $cli-coder") {
+		t.Fatalf("agents delete: %q %v", out, err)
+	}
+	if _, _, err := run("agents", "show", "cli-coder"); err == nil || !strings.Contains(err.Error(), "not_found") {
+		t.Fatalf("deleted agent must return 404: %v", err)
+	}
 	// watch on a quiet session: the stream opens, nothing arrives, the hint
 	// is printed, Ctrl-C (a cancelled context) ends it with 130 semantics.
 	root := NewRootCmd()

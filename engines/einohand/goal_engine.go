@@ -206,22 +206,38 @@ type resolvedRequest struct {
 	child bool
 }
 
-// resolve validates the request and resolves its agent and model binding.
-func (e *Engine) resolve(req domain.GoalRequest) (resolvedRequest, error) {
-	var r resolvedRequest
-	r.wantSkills = true
-	if strings.TrimSpace(req.Goal) == "" {
-		return r, fmt.Errorf("einohand: a goal is required")
-	}
-	// Support `$<agent> <prompt>` directly on goal text when Agent isn't set.
+// resolvePinned resolves `$<agent>` on req.Goal and pins ONE AgentSpec
+// snapshot for the entire startup path (prepareRoot -> bindRootModel -> resolve).
+func (e *Engine) resolvePinned(req *domain.GoalRequest) (*registry.AgentSpec, error) {
 	if req.Agent == "" {
 		if name, prompt, ok, perr := handagents.ParseCommand(req.Goal); ok {
 			if perr != nil {
-				return r, fmt.Errorf("einohand: %w", perr)
+				return nil, fmt.Errorf("einohand: %w", perr)
 			}
 			req.Agent = name
 			req.Goal = prompt
 		}
+	}
+	if req.Agent == "" {
+		return nil, nil
+	}
+	if e.deps.Snapshot == nil {
+		return nil, fmt.Errorf("einohand: unknown agent %q (no agent roster)", req.Agent)
+	}
+	spec, err := handagents.Resolve(e.deps.Snapshot(), req.Agent)
+	if err != nil {
+		return nil, fmt.Errorf("einohand: %w", err)
+	}
+	return &spec, nil
+}
+
+// resolve validates the request and resolves its agent and model binding using
+// the single pinned AgentSpec snapshot.
+func (e *Engine) resolve(req domain.GoalRequest, pinned *registry.AgentSpec) (resolvedRequest, error) {
+	var r resolvedRequest
+	r.wantSkills = true
+	if strings.TrimSpace(req.Goal) == "" {
+		return r, fmt.Errorf("einohand: a goal is required")
 	}
 	if err := req.Budget.Validate(); err != nil {
 		return r, fmt.Errorf("einohand: invalid execution budget: %w", err)
@@ -234,18 +250,10 @@ func (e *Engine) resolve(req domain.GoalRequest) (resolvedRequest, error) {
 	r.modelTimeout = time.Duration(req.Budget.ModelTimeoutMS) * time.Millisecond
 	r.maxCalls = req.Budget.MaxModelCalls
 	r.deadline = req.Deadline
-	if req.Model == "" && e.deps.Snapshot != nil && req.Agent != "" {
-		if spec, ok := e.deps.Snapshot().Agents[req.Agent]; ok && spec.Model != "" && !req.FreezeAgentModel {
+	if pinned != nil {
+		spec := *pinned
+		if req.Model == "" && spec.Model != "" && !req.FreezeAgentModel {
 			req.Model = spec.Model
-		}
-	}
-	if req.Agent != "" {
-		if e.deps.Snapshot == nil {
-			return r, fmt.Errorf("einohand: unknown agent %q (no agent roster)", req.Agent)
-		}
-		spec, err := handagents.Resolve(e.deps.Snapshot(), req.Agent)
-		if err != nil {
-			return r, fmt.Errorf("einohand: %w", err)
 		}
 		r.agent = spec.Name
 		r.allow = spec.Tools
@@ -290,7 +298,11 @@ func (e *Engine) resolve(req domain.GoalRequest) (resolvedRequest, error) {
 // RunGoal starts a run toward req.Goal and streams its steps until the run
 // completes, fails, or is cancelled; the channel closes exactly once.
 func (e *Engine) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan domain.TimelineEvent, error) {
-	abortPrep, err := e.prepareRoot(ctx, &req)
+	pinned, err := e.resolvePinned(&req)
+	if err != nil {
+		return nil, err
+	}
+	abortPrep, err := e.prepareRoot(ctx, &req, pinned)
 	if err != nil {
 		return nil, err
 	}
@@ -300,7 +312,7 @@ func (e *Engine) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan do
 			abortPrep()
 		}
 	}()
-	r, err := e.resolve(req)
+	r, err := e.resolve(req, pinned)
 	if err != nil {
 		return nil, err
 	}
@@ -345,10 +357,7 @@ func (e *Engine) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan do
 	events := make(chan domain.TimelineEvent, 64)
 	run := &liveRun{cancel: cancel, steers: newSteerQueue(), grants: newGrantQueue(r.maxSteps), agent: r.agent, execID: execID, sessionID: r.sessionID, losses: &lossLog{}, ctx: runCtx, done: make(chan struct{})}
 	e.register(r.sessionID, run)
-	baseTools := toolList(e.toolsFor(r.sessionID))
-	if len(r.mcps) > 0 {
-		baseTools = handmcp.FilterByServers(baseTools, r.mcps)
-	}
+	baseTools := handmcp.FilterByServers(toolList(e.toolsFor(r.sessionID)), r.mcps)
 	if r.wantSkills {
 		baseTools = withSkillList(baseTools, e.deps.SkillsForSession, r.sessionID)
 	}

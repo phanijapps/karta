@@ -861,13 +861,10 @@ paths:
       operationId: listAgents
       summary: List configured agents
       description: |
-        Every agent definition loaded from ~/.zbot/agents (the registry
-        snapshot), ordered by name: name, optional display name,
-        when-to-delegate description, optional model override, tool
-        allowlist, and delegation grant (max_depth). Read-only — agents
-        are file-defined and user-owned; broken hand edits surface via
-        the registry's load-error surface, and entries that do not load
-        are absent here.
+        Every agent definition loaded from ~/.zbot/agents/*.yaml (the registry
+        snapshot), ordered by name. `load_errors` carries per-file registry
+        failures naming their paths (including leftover legacy .md/.yml files);
+        entries that do not load are absent from `agents`.
       responses:
         '200':
           description: The agent roster.
@@ -875,6 +872,106 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AgentList'
+    post:
+      operationId: createAgent
+      summary: Create an agent definition (~/.zbot/agents/<name>.yaml)
+      description: |
+        Writes ~/.zbot/agents/<name>.yaml atomically with no-clobber semantics
+        and publishes immediately to the live registry so `$<name>` is usable
+        with no daemon restart. Managed names match `^[a-z][a-z0-9-]{0,63}$`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentCreate'
+      responses:
+        '201':
+          description: Created; the agent is registered now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: Duplicate agent name or occupied file (`duplicate_name`),
+            system agent collision (`system_agent`), or capacity full
+            (`agent_limit`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/agents/{name}:
+    parameters:
+      - $ref: '#/components/parameters/AgentName'
+    get:
+      operationId: getAgent
+      summary: Read one agent's full definition
+      description: |
+        Returns the agent's typed configuration and full authored system prompt
+        as currently loaded. Reading alters nothing on disk or in the registry.
+      responses:
+        '200':
+          description: The agent detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: updateAgent
+      summary: Update an agent definition (full replace, immutable name)
+      description: |
+        Replaces the agent's runtime-enforced fields and system_prompt wholesale
+        (PUT-over-PATCH semantics, matching updateSkill and updateMcp) while
+        preserving any legacy read-only YAML keys on disk. Agent names are
+        immutable; create a new agent and delete the old one to rename.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentUpdate'
+      responses:
+        '200':
+          description: Updated; the new definition is live now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: System agent (`system_agent`) or ambiguous duplicate
+            declaration across multiple files (`duplicate_name`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteAgent
+      summary: Delete an agent definition
+      description: |
+        Removes the agent's YAML file on disk and publishes immediately.
+        In-flight runs complete under their pinned snapshot; subsequent
+        `$<name>` invocations and delegations fail immediately.
+      responses:
+        '204':
+          description: Deleted.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: System agent (`system_agent`) or ambiguous duplicate
+            declaration across multiple files (`duplicate_name`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
   /api/wards:
     get:
@@ -2373,6 +2470,14 @@ components:
       in: path
       required: true
       description: The skill's frontmatter name.
+      schema:
+        $ref: '#/components/schemas/Id'
+
+    AgentName:
+      name: name
+      in: path
+      required: true
+      description: The agent's declared name.
       schema:
         $ref: '#/components/schemas/Id'
 
@@ -4536,7 +4641,7 @@ components:
           maxLength: 1024
         kind:
           type: string
-          enum: [mcp, skill]
+          enum: [mcp, skill, agent]
         message:
           type: string
           maxLength: 1024
@@ -4656,8 +4761,8 @@ components:
         max_depth:
           type: integer
           minimum: 0
-          description: Delegation grant — the agent may spawn children
-            while their depth stays below this (0 = never).
+          description: Legacy read-only field retained for list compatibility;
+            delegation depth is governed by daemon configuration.
         source:
           type: string
           maxLength: 1024
@@ -4673,11 +4778,12 @@ components:
         max_steps:
           type: integer
           minimum: 0
-          description: Optional step budget override for this agent (0 = engine default).
+          maximum: 96
+          description: Optional initial step budget override (0 = engine default).
         prompt_kind:
           type: string
           maxLength: 128
-          description: Optional prompt kind under config/prompts/kinds/<name>.yaml.
+          description: Optional prompt kind under config/prompts/kinds/<name>.yaml (root runs).
         compaction:
           type: string
           maxLength: 64
@@ -4690,8 +4796,220 @@ components:
       properties:
         agents:
           type: array
+          maxItems: 256
           items:
             $ref: '#/components/schemas/Agent'
+        load_errors:
+          type: array
+          maxItems: 64
+          items:
+            $ref: '#/components/schemas/RegistryLoadError'
+
+    AgentDetail:
+      type: object
+      additionalProperties: false
+      required: [name, system_prompt, memory_recall, memory_recall_limit, skills]
+      properties:
+        name:
+          type: string
+          maxLength: 128
+        display_name:
+          type: string
+          maxLength: 256
+        description:
+          type: string
+          maxLength: 2048
+        system_prompt:
+          type: string
+          maxLength: 262144
+        model:
+          type: string
+          maxLength: 384
+        ward:
+          type: string
+          maxLength: 255
+        folder:
+          type: string
+          maxLength: 1024
+        prompt_kind:
+          type: string
+          maxLength: 128
+        tools:
+          type: array
+          maxItems: 256
+          items:
+            type: string
+            maxLength: 128
+          description: Tool allowlist (empty array = zero tools; absent = all eligible tools).
+        mcps:
+          type: array
+          maxItems: 128
+          items:
+            type: string
+            maxLength: 128
+          description: MCP server allowlist (empty array = zero MCP servers; absent = all configured servers).
+        skills:
+          type: boolean
+          description: Whether `karta skill list/search` are offered.
+        memory_recall:
+          type: boolean
+          description: Whether shared Alaya memory recall runs on root invocations.
+        memory_recall_limit:
+          type: integer
+          minimum: 0
+          maximum: 64
+        compaction:
+          type: string
+          maxLength: 64
+        max_steps:
+          type: integer
+          minimum: 0
+          maximum: 96
+        max_parallel:
+          type: integer
+          minimum: 0
+          maximum: 16
+        allowed_subagents:
+          type: array
+          maxItems: 256
+          items:
+            type: string
+            maxLength: 128
+        source:
+          type: string
+          maxLength: 1024
+
+    AgentCreate:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^[a-z][a-z0-9-]{0,63}$'
+        display_name:
+          type: string
+          maxLength: 256
+        description:
+          type: string
+          maxLength: 2048
+        system_prompt:
+          type: string
+          maxLength: 262144
+        model:
+          type: string
+          maxLength: 384
+        ward:
+          type: string
+          maxLength: 255
+        folder:
+          type: string
+          maxLength: 1024
+        prompt_kind:
+          type: string
+          maxLength: 128
+        tools:
+          type: array
+          maxItems: 256
+          items:
+            type: string
+            maxLength: 128
+        mcps:
+          type: array
+          maxItems: 128
+          items:
+            type: string
+            maxLength: 128
+        skills:
+          type: boolean
+        memory_recall:
+          type: boolean
+        memory_recall_limit:
+          type: integer
+          minimum: 0
+          maximum: 64
+        compaction:
+          type: string
+          maxLength: 64
+        max_steps:
+          type: integer
+          minimum: 0
+          maximum: 96
+        max_parallel:
+          type: integer
+          minimum: 0
+          maximum: 16
+        allowed_subagents:
+          type: array
+          maxItems: 256
+          items:
+            type: string
+            maxLength: 128
+
+    AgentUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        display_name:
+          type: string
+          maxLength: 256
+        description:
+          type: string
+          maxLength: 2048
+        system_prompt:
+          type: string
+          maxLength: 262144
+        model:
+          type: string
+          maxLength: 384
+        ward:
+          type: string
+          maxLength: 255
+        folder:
+          type: string
+          maxLength: 1024
+        prompt_kind:
+          type: string
+          maxLength: 128
+        tools:
+          type: array
+          maxItems: 256
+          items:
+            type: string
+            maxLength: 128
+        mcps:
+          type: array
+          maxItems: 128
+          items:
+            type: string
+            maxLength: 128
+        skills:
+          type: boolean
+        memory_recall:
+          type: boolean
+        memory_recall_limit:
+          type: integer
+          minimum: 0
+          maximum: 64
+        compaction:
+          type: string
+          maxLength: 64
+        max_steps:
+          type: integer
+          minimum: 0
+          maximum: 96
+        max_parallel:
+          type: integer
+          minimum: 0
+          maximum: 16
+        allowed_subagents:
+          type: array
+          maxItems: 256
+          items:
+            type: string
+            maxLength: 128
 
     WardList:
       type: object

@@ -1265,6 +1265,7 @@ func (e RecallLane) Valid() bool {
 
 // Defines values for RegistryLoadErrorKind.
 const (
+	RegistryLoadErrorKindAgent RegistryLoadErrorKind = "agent"
 	RegistryLoadErrorKindMcp   RegistryLoadErrorKind = "mcp"
 	RegistryLoadErrorKindSkill RegistryLoadErrorKind = "skill"
 )
@@ -1272,6 +1273,8 @@ const (
 // Valid indicates whether the value is a known member of the RegistryLoadErrorKind enum.
 func (e RegistryLoadErrorKind) Valid() bool {
 	switch e {
+	case RegistryLoadErrorKindAgent:
+		return true
 	case RegistryLoadErrorKindMcp:
 		return true
 	case RegistryLoadErrorKindSkill:
@@ -2232,17 +2235,17 @@ type Agent struct {
 	// Folder Optional dedicated local folder bound to this agent (outside ~/.zbot).
 	Folder *string `json:"folder,omitempty"`
 
-	// MaxDepth Delegation grant — the agent may spawn children while their depth stays below this (0 = never).
+	// MaxDepth Legacy read-only field retained for list compatibility; delegation depth is governed by daemon configuration.
 	MaxDepth *int `json:"max_depth,omitempty"`
 
-	// MaxSteps Optional step budget override for this agent (0 = engine default).
+	// MaxSteps Optional initial step budget override (0 = engine default).
 	MaxSteps *int `json:"max_steps,omitempty"`
 
 	// Model Provenance — the agent's optional provider/model-id override.
 	Model *string `json:"model,omitempty"`
 	Name  string  `json:"name"`
 
-	// PromptKind Optional prompt kind under config/prompts/kinds/<name>.yaml.
+	// PromptKind Optional prompt kind under config/prompts/kinds/<name>.yaml (root runs).
 	PromptKind *string `json:"prompt_kind,omitempty"`
 
 	// Source The definition file the registry loaded.
@@ -2255,9 +2258,81 @@ type Agent struct {
 	Ward *string `json:"ward,omitempty"`
 }
 
+// AgentCreate defines model for AgentCreate.
+type AgentCreate struct {
+	AllowedSubagents  *[]string `json:"allowed_subagents,omitempty"`
+	Compaction        *string   `json:"compaction,omitempty"`
+	Description       *string   `json:"description,omitempty"`
+	DisplayName       *string   `json:"display_name,omitempty"`
+	Folder            *string   `json:"folder,omitempty"`
+	MaxParallel       *int      `json:"max_parallel,omitempty"`
+	MaxSteps          *int      `json:"max_steps,omitempty"`
+	Mcps              *[]string `json:"mcps,omitempty"`
+	MemoryRecall      *bool     `json:"memory_recall,omitempty"`
+	MemoryRecallLimit *int      `json:"memory_recall_limit,omitempty"`
+	Model             *string   `json:"model,omitempty"`
+	Name              string    `json:"name"`
+	PromptKind        *string   `json:"prompt_kind,omitempty"`
+	Skills            *bool     `json:"skills,omitempty"`
+	SystemPrompt      *string   `json:"system_prompt,omitempty"`
+	Tools             *[]string `json:"tools,omitempty"`
+	Ward              *string   `json:"ward,omitempty"`
+}
+
+// AgentDetail defines model for AgentDetail.
+type AgentDetail struct {
+	AllowedSubagents *[]string `json:"allowed_subagents,omitempty"`
+	Compaction       *string   `json:"compaction,omitempty"`
+	Description      *string   `json:"description,omitempty"`
+	DisplayName      *string   `json:"display_name,omitempty"`
+	Folder           *string   `json:"folder,omitempty"`
+	MaxParallel      *int      `json:"max_parallel,omitempty"`
+	MaxSteps         *int      `json:"max_steps,omitempty"`
+
+	// Mcps MCP server allowlist (empty array = zero MCP servers; absent = all configured servers).
+	Mcps *[]string `json:"mcps,omitempty"`
+
+	// MemoryRecall Whether shared Alaya memory recall runs on root invocations.
+	MemoryRecall      bool    `json:"memory_recall"`
+	MemoryRecallLimit int     `json:"memory_recall_limit"`
+	Model             *string `json:"model,omitempty"`
+	Name              string  `json:"name"`
+	PromptKind        *string `json:"prompt_kind,omitempty"`
+
+	// Skills Whether `karta skill list/search` are offered.
+	Skills       bool    `json:"skills"`
+	Source       *string `json:"source,omitempty"`
+	SystemPrompt string  `json:"system_prompt"`
+
+	// Tools Tool allowlist (empty array = zero tools; absent = all eligible tools).
+	Tools *[]string `json:"tools,omitempty"`
+	Ward  *string   `json:"ward,omitempty"`
+}
+
 // AgentList defines model for AgentList.
 type AgentList struct {
-	Agents []Agent `json:"agents"`
+	Agents     []Agent              `json:"agents"`
+	LoadErrors *[]RegistryLoadError `json:"load_errors,omitempty"`
+}
+
+// AgentUpdate defines model for AgentUpdate.
+type AgentUpdate struct {
+	AllowedSubagents  *[]string `json:"allowed_subagents,omitempty"`
+	Compaction        *string   `json:"compaction,omitempty"`
+	Description       *string   `json:"description,omitempty"`
+	DisplayName       *string   `json:"display_name,omitempty"`
+	Folder            *string   `json:"folder,omitempty"`
+	MaxParallel       *int      `json:"max_parallel,omitempty"`
+	MaxSteps          *int      `json:"max_steps,omitempty"`
+	Mcps              *[]string `json:"mcps,omitempty"`
+	MemoryRecall      *bool     `json:"memory_recall,omitempty"`
+	MemoryRecallLimit *int      `json:"memory_recall_limit,omitempty"`
+	Model             *string   `json:"model,omitempty"`
+	PromptKind        *string   `json:"prompt_kind,omitempty"`
+	Skills            *bool     `json:"skills,omitempty"`
+	SystemPrompt      *string   `json:"system_prompt,omitempty"`
+	Tools             *[]string `json:"tools,omitempty"`
+	Ward              *string   `json:"ward,omitempty"`
 }
 
 // AlayaToolInvokedPayload One alaya tool invocation (memory_* / knowledge_* tools) — the observable heartbeat of the alaya capability.
@@ -4066,6 +4141,9 @@ type WardSummaryLintStatus string
 // WindowSource Where a model's resolved context window came from — the one chain, in order: the operator's `model_limits.yaml` (`file`), the provider's own report (`ollama`), the model-metadata vendor the configured provider is bound to (`catalog`), the residual built-in table for local families (`table`), the model-metadata catalog's cross-vendor minimum (`catalog-min`, the smallest context any vendor publishes for this exact id — conservative, labelled), then the 128K default (`fallback`).
 type WindowSource string
 
+// AgentName defines model for AgentName.
+type AgentName = Id
+
 // EntityId defines model for EntityId.
 type EntityId = string
 
@@ -4274,6 +4352,12 @@ type OpenAiChatCompletion200JSONResponseBody struct {
 // ShutdownDaemonJSONRequestBody defines body for ShutdownDaemon for application/json ContentType.
 type ShutdownDaemonJSONRequestBody = ShutdownDaemonJSONBody
 
+// CreateAgentJSONRequestBody defines body for CreateAgent for application/json ContentType.
+type CreateAgentJSONRequestBody = AgentCreate
+
+// UpdateAgentJSONRequestBody defines body for UpdateAgent for application/json ContentType.
+type UpdateAgentJSONRequestBody = AgentUpdate
+
 // SendChatMessageJSONRequestBody defines body for SendChatMessage for application/json ContentType.
 type SendChatMessageJSONRequestBody = ChatSend
 
@@ -4419,6 +4503,18 @@ type ServerInterface interface {
 	// ListAgents List configured agents
 	// (GET /api/agents)
 	ListAgents(w http.ResponseWriter, r *http.Request)
+	// CreateAgent Create an agent definition (~/.zbot/agents/<name>.yaml)
+	// (POST /api/agents)
+	CreateAgent(w http.ResponseWriter, r *http.Request)
+	// DeleteAgent Delete an agent definition
+	// (DELETE /api/agents/{name})
+	DeleteAgent(w http.ResponseWriter, r *http.Request, name AgentName)
+	// GetAgent Read one agent's full definition
+	// (GET /api/agents/{name})
+	GetAgent(w http.ResponseWriter, r *http.Request, name AgentName)
+	// UpdateAgent Update an agent definition (full replace, immutable name)
+	// (PATCH /api/agents/{name})
+	UpdateAgent(w http.ResponseWriter, r *http.Request, name AgentName)
 	// ClearChat Clear a session's transcript (user-initiated, destructive)
 	// (DELETE /api/chat/messages)
 	ClearChat(w http.ResponseWriter, r *http.Request, params ClearChatParams)
@@ -4629,6 +4725,30 @@ func (_ Unimplemented) ShutdownDaemon(w http.ResponseWriter, r *http.Request) {
 // ListAgents List configured agents
 // (GET /api/agents)
 func (_ Unimplemented) ListAgents(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateAgent Create an agent definition (~/.zbot/agents/<name>.yaml)
+// (POST /api/agents)
+func (_ Unimplemented) CreateAgent(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteAgent Delete an agent definition
+// (DELETE /api/agents/{name})
+func (_ Unimplemented) DeleteAgent(w http.ResponseWriter, r *http.Request, name AgentName) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAgent Read one agent's full definition
+// (GET /api/agents/{name})
+func (_ Unimplemented) GetAgent(w http.ResponseWriter, r *http.Request, name AgentName) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateAgent Update an agent definition (full replace, immutable name)
+// (PATCH /api/agents/{name})
+func (_ Unimplemented) UpdateAgent(w http.ResponseWriter, r *http.Request, name AgentName) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -5050,6 +5170,98 @@ func (siw *ServerInterfaceWrapper) ListAgents(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAgents(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAgent operation middleware
+func (siw *ServerInterfaceWrapper) CreateAgent(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAgent(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteAgent operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAgent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name AgentName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAgent(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAgent operation middleware
+func (siw *ServerInterfaceWrapper) GetAgent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name AgentName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAgent(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAgent operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAgent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name AgentName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAgent(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6921,6 +7133,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/agents", wrapper.ListAgents)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/agents", wrapper.CreateAgent)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/agents/{name}", wrapper.DeleteAgent)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/agents/{name}", wrapper.GetAgent)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/agents/{name}", wrapper.UpdateAgent)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/wards", wrapper.ListWards)

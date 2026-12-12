@@ -11,10 +11,26 @@ import (
 )
 
 func TestShellToolRunsInAgentFolderWithoutPollutingIt(t *testing.T) {
+	homeDir := t.TempDir()
 	agentFolder := t.TempDir()
 	runRoot := t.TempDir()
 	h := NewHost(nil)
+	h.SetHomeDir(homeDir)
 	h.SetRunDir(func(sessionID string) string { return filepath.Join(runRoot, sessionID) })
+
+	// Symlinked folder pointing inside Karta home must fail BEFORE os.MkdirAll runs.
+	escapeLink := filepath.Join(t.TempDir(), "escape")
+	if err := os.Symlink(homeDir, escapeLink); err != nil {
+		t.Fatal(err)
+	}
+	badTarget := filepath.Join(escapeLink, "sub-created-never")
+	badCtx := domain.WithWorkDir(context.Background(), badTarget)
+	if badRes := (ShellTool{Host: h}).Exec(badCtx, `{"command":"pwd"}`); badRes.Err == nil {
+		t.Fatal("symlink pointing into Karta home must fail closed")
+	}
+	if _, err := os.Stat(filepath.Join(homeDir, "sub-created-never")); !os.IsNotExist(err) {
+		t.Fatal("os.MkdirAll must not create directories inside Karta home via symlink")
+	}
 
 	ctx := domain.WithRunScope(context.Background(), domain.RunScope{SessionID: "s-folder", ExecutionID: "e1", Agent: "coder"})
 	ctx = domain.WithWorkDir(ctx, agentFolder)

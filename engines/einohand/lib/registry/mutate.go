@@ -75,6 +75,7 @@ func (r *Registry) reloadKindLocked(kind Kind) Snapshot {
 		next.Prompts = fresh.Prompts
 	case KindAgent:
 		next.Agents = fresh.Agents
+		next.AgentConflicts = fresh.AgentConflicts
 	case KindSkill:
 		next.Skills = fresh.Skills
 	case KindHook:

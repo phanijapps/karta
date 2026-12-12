@@ -7,10 +7,7 @@ import (
 	"testing"
 )
 
-// Frontmatter agents with the delegation fields load; strict decoding
-// rejects unknown fields; description-less agents load but are marked
-// non-delegatable by consumers (MaxDepth semantics).
-func TestLoadAgentsFrontmatterDelegationFields(t *testing.T) {
+func TestLoadAgentsYAMLDelegationFields(t *testing.T) {
 	dir := t.TempDir()
 	ag := filepath.Join(dir, "agents")
 	if err := os.MkdirAll(ag, 0o755); err != nil {
@@ -21,17 +18,9 @@ func TestLoadAgentsFrontmatterDelegationFields(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("research.md", `---
-name: research-agent
-description: Gathers and synthesizes evidence.
-display_name: Research Agent
-model: zai/glm-5.3
-tools: [clock_now]
-max_depth: 1
----
-You research things.`)
-	write("plain.md", "---\nname: plain\n---\nNo description, no depth.")
-	write("bad.md", "---\nname: bad\nsurprise: yes\n---\nUnknown field.")
+	write("research.yaml", "name: research-agent\ndescription: Gathers and synthesizes evidence.\ndisplay_name: Research Agent\nmodel: zai/glm-5.3\ntools:\n  - clock_now\nmax_depth: 1\nsystem_prompt: You research things.\n")
+	write("plain.yaml", "name: plain\nsystem_prompt: No description, no depth.\n")
+	write("bad.yaml", "name: bad\nsurprise: yes\nsystem_prompt: Unknown field.\n")
 	reg := New()
 	snap, errs := reg.LoadAll(Dirs{Agents: ag})
 	if len(errs) != 1 || !strings.Contains(errs[0].Error(), "bad") {
@@ -39,40 +28,34 @@ You research things.`)
 	}
 	r := snap.Agents["research-agent"]
 	if r.Description == "" || r.DisplayName == "" || r.MaxDepth != 1 || r.SystemPrompt != "You research things." {
-		t.Fatalf("frontmatter fields lost: %+v", r)
+		t.Fatalf("fields lost: %+v", r)
 	}
 	if p := snap.Agents["plain"]; p.Description != "" || p.MaxDepth != 0 {
 		t.Fatalf("plain agent should have zero delegation metadata: %+v", p)
 	}
 }
 
-// require_tool_use loads from both spec forms; absent reads false.
 func TestAgentSpecRequireToolUse(t *testing.T) {
 	dir := t.TempDir()
-	write := func(name, body string) string {
-		p := filepath.Join(dir, name)
-		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+	write := func(name, body string) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		return p
 	}
 	write("guard.yaml", "name: guard\ndescription: d\nrequire_tool_use: true\n")
-	write("plain.md", "---\nname: plain\ndescription: d\n---\nbody\n")
+	write("plain.yaml", "name: plain\ndescription: d\nsystem_prompt: body\n")
 	snap, errs := New().LoadAll(Dirs{Agents: dir})
 	if len(errs) > 0 {
 		t.Fatalf("load errors: %+v", errs)
 	}
 	if !snap.Agents["guard"].RequireToolUse {
-		t.Fatal("require_tool_use must load from the YAML form")
+		t.Fatal("require_tool_use must load from YAML")
 	}
 	if snap.Agents["plain"].RequireToolUse {
 		t.Fatal("an absent require_tool_use reads false")
 	}
 }
 
-// reasoning_effort loads from both spec forms; absent reads ""; an
-// unknown value fails THAT agent with a naming error and leaves the
-// others loaded (per-file error isolation) — engine-adk-spine D5.
 func TestAgentSpecReasoningEffort(t *testing.T) {
 	dir := t.TempDir()
 	write := func(name, body string) {
@@ -81,9 +64,9 @@ func TestAgentSpecReasoningEffort(t *testing.T) {
 		}
 	}
 	write("builder.yaml", "name: builder\ndescription: d\nreasoning_effort: low\n")
-	write("writer.md", "---\nname: writer\ndescription: d\nreasoning_effort: none\n---\nbody\n")
-	write("plain.md", "---\nname: plain\ndescription: d\n---\nbody\n")
-	write("turbo.md", "---\nname: turbo\ndescription: d\nreasoning_effort: turbo\n---\nbody\n")
+	write("writer.yaml", "name: writer\ndescription: d\nreasoning_effort: none\nsystem_prompt: body\n")
+	write("plain.yaml", "name: plain\ndescription: d\nsystem_prompt: body\n")
+	write("turbo.yaml", "name: turbo\ndescription: d\nreasoning_effort: turbo\nsystem_prompt: body\n")
 	snap, errs := New().LoadAll(Dirs{Agents: dir})
 	if len(errs) != 1 || !strings.Contains(errs[0].Err.Error(), "reasoning_effort") || !strings.Contains(errs[0].Err.Error(), "turbo") {
 		t.Fatalf("the unknown effort fails its agent naming the field: %+v", errs)
@@ -108,18 +91,19 @@ func TestAgentSpecWorkspaceAndWorkflowFields(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("coder.md", "---\nname: coder\ndisplay_name: Coder\nfolder: "+extDir+"\nmax_steps: 48\nmax_parallel: 3\nallowed_subagents: [reviewer]\nmemory_recall: true\nmemory_recall_limit: 12\nskills: false\nmcps: [github]\ncompaction: clear\n---\nWrite clean Go.\n")
-	write("researcher.md", "---\nname: researcher\nward: markets\nprompt_kind: research\n---\nResearch.\n")
-	write("both.md", "---\nname: both\nward: markets\nfolder: "+extDir+"\n---\nBad.\n")
-	write("inside_home.md", "---\nname: inside\nfolder: "+filepath.Join(home, "data")+"\n---\nBad.\n")
-	write("bad_compact.md", "---\nname: badc\ncompaction: magic\n---\nBad.\n")
+	write("coder.yaml", "name: coder\ndisplay_name: Coder\nfolder: "+extDir+"\nmax_steps: 48\nmax_parallel: 3\nallowed_subagents: [reviewer]\nmemory_recall: true\nmemory_recall_limit: 12\nskills: false\nmcps: [github]\ncompaction: clear\nsystem_prompt: Write clean Go.\n")
+	write("researcher.yaml", "name: researcher\nward: markets\nprompt_kind: research\nsystem_prompt: Research.\n")
+	write("both.yaml", "name: both\nward: markets\nfolder: "+extDir+"\nsystem_prompt: Bad.\n")
+	write("inside_home.yaml", "name: inside\nfolder: "+filepath.Join(home, "data")+"\nsystem_prompt: Bad.\n")
+	write("bad_compact.yaml", "name: badc\ncompaction: magic\nsystem_prompt: Bad.\n")
 
 	snap, errs := New().LoadAll(Dirs{Agents: ag})
 	if len(errs) != 3 {
 		t.Fatalf("want 3 load errors (both, inside_home, bad_compact), got %d: %+v", len(errs), errs)
 	}
 	coder := snap.Agents["coder"]
-	if coder.Folder != filepath.Clean(extDir) || coder.MaxSteps != 48 || coder.MaxParallel != 3 || coder.EffectiveMemoryRecallLimit() != 12 || !coder.WantMemoryRecall() || coder.WantSkills() || coder.Compaction != "clear" {
+	wantExt, _ := resolveExistingAncestors(extDir)
+	if coder.Folder != wantExt || coder.MaxSteps != 48 || coder.MaxParallel != 3 || coder.EffectiveMemoryRecallLimit() != 12 || !coder.WantMemoryRecall() || coder.WantSkills() || coder.Compaction != "clear" {
 		t.Fatalf("coder spec mismatch: %+v", coder)
 	}
 	res := snap.Agents["researcher"]
@@ -133,8 +117,8 @@ func TestAgentSpecWorkspaceAndWorkflowFields(t *testing.T) {
 	if err := os.Symlink(filepath.Join(home, "data"), linkDir); err != nil {
 		t.Fatal(err)
 	}
-	write("symlink_escape.md", "---\nname: escape\nfolder: "+linkDir+"\n---\nBad.\n")
-	write("bad_kind.md", "---\nname: badkind\nprompt_kind: ../secrets\n---\nBad.\n")
+	write("symlink_escape.yaml", "name: escape\nfolder: "+linkDir+"\nsystem_prompt: Bad.\n")
+	write("bad_kind.yaml", "name: badkind\nprompt_kind: ../secrets\nsystem_prompt: Bad.\n")
 	snap2, errs2 := New().LoadAll(Dirs{Agents: ag})
 	if _, ok := snap2.Agents["escape"]; ok {
 		t.Fatal("symlink pointing into Karta home must be rejected")

@@ -20,6 +20,10 @@ type API interface {
 	Address() string
 	Health(ctx context.Context) (*c.Health, error)
 	ListAgents(ctx context.Context) (*c.AgentList, error)
+	GetAgent(ctx context.Context, name string) (*c.AgentDetail, error)
+	CreateAgent(ctx context.Context, body c.AgentCreate) (*c.AgentDetail, error)
+	UpdateAgent(ctx context.Context, name string, body c.AgentUpdate) (*c.AgentDetail, error)
+	DeleteAgent(ctx context.Context, name string) error
 	ListWards(ctx context.Context) (*c.WardList, error)
 	ListSessions(ctx context.Context) (*c.SessionList, error)
 	GetSessionState(ctx context.Context, id string) (*c.SessionState, error)
@@ -161,6 +165,50 @@ func (g *genAPI) ListAgents(ctx context.Context) (*c.AgentList, error) {
 		return nil, apiErr(status(r.HTTPResponse), r.Body)
 	}
 	return r.JSON200, nil
+}
+
+func (g *genAPI) GetAgent(ctx context.Context, name string) (*c.AgentDetail, error) {
+	r, err := g.typed.GetAgentWithResponse(ctx, name)
+	if err := g.wrap(ctx, err); err != nil {
+		return nil, err
+	}
+	if r.JSON200 == nil {
+		return nil, apiErr(status(r.HTTPResponse), r.Body)
+	}
+	return r.JSON200, nil
+}
+
+func (g *genAPI) CreateAgent(ctx context.Context, body c.AgentCreate) (*c.AgentDetail, error) {
+	r, err := g.typed.CreateAgentWithResponse(ctx, body)
+	if err := g.wrap(ctx, err); err != nil {
+		return nil, err
+	}
+	if r.JSON201 == nil {
+		return nil, apiErr(status(r.HTTPResponse), r.Body)
+	}
+	return r.JSON201, nil
+}
+
+func (g *genAPI) UpdateAgent(ctx context.Context, name string, body c.AgentUpdate) (*c.AgentDetail, error) {
+	r, err := g.typed.UpdateAgentWithResponse(ctx, name, body)
+	if err := g.wrap(ctx, err); err != nil {
+		return nil, err
+	}
+	if r.JSON200 == nil {
+		return nil, apiErr(status(r.HTTPResponse), r.Body)
+	}
+	return r.JSON200, nil
+}
+
+func (g *genAPI) DeleteAgent(ctx context.Context, name string) error {
+	r, err := g.typed.DeleteAgentWithResponse(ctx, name)
+	if err := g.wrap(ctx, err); err != nil {
+		return err
+	}
+	if status(r.HTTPResponse) != http.StatusNoContent {
+		return apiErr(status(r.HTTPResponse), r.Body)
+	}
+	return nil
 }
 
 func (g *genAPI) ListWards(ctx context.Context) (*c.WardList, error) {

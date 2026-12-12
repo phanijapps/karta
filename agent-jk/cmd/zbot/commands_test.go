@@ -16,16 +16,20 @@ import (
 // fakeAPI drives the commands without a daemon (the commands depend on
 // the API seam, not on the generated client).
 type fakeAPI struct {
-	health    *c.Health
-	agents    *c.AgentList
-	wards     *c.WardList
-	sessions  *c.SessionList
-	states    map[string]*c.SessionState
-	pages     map[int]*c.ChatSync // afterSeq → page
-	prefs     *c.UiPreferences
-	frames    []sse.Frame
-	err       error
-	streamErr error
+	health       *c.Health
+	agents       *c.AgentList
+	agentDetails map[string]*c.AgentDetail
+	createdAgent *c.AgentCreate
+	updatedAgent *c.AgentUpdate
+	deletedAgent string
+	wards        *c.WardList
+	sessions     *c.SessionList
+	states       map[string]*c.SessionState
+	pages        map[int]*c.ChatSync // afterSeq → page
+	prefs        *c.UiPreferences
+	frames       []sse.Frame
+	err          error
+	streamErr    error
 	// shutdownErr is what Shutdown returns; healthAfter is what Health
 	// returns once Shutdown succeeded (nil = still answering).
 	shutdownErr  error
@@ -42,7 +46,66 @@ func (f *fakeAPI) Health(ctx context.Context) (*c.Health, error) {
 	return f.health, f.err
 }
 func (f *fakeAPI) ListAgents(ctx context.Context) (*c.AgentList, error) { return f.agents, f.err }
-func (f *fakeAPI) ListWards(ctx context.Context) (*c.WardList, error)   { return f.wards, f.err }
+func (f *fakeAPI) GetAgent(ctx context.Context, name string) (*c.AgentDetail, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	if d, ok := f.agentDetails[name]; ok {
+		return d, nil
+	}
+	return nil, &APIError{Status: 404, Code: "not_found", Message: "no such agent"}
+}
+func (f *fakeAPI) CreateAgent(ctx context.Context, body c.AgentCreate) (*c.AgentDetail, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	f.createdAgent = &body
+	sp := ""
+	if body.SystemPrompt != nil {
+		sp = *body.SystemPrompt
+	}
+	d := &c.AgentDetail{
+		Name: body.Name, DisplayName: body.DisplayName, Description: body.Description,
+		SystemPrompt: sp, Ward: body.Ward, Folder: body.Folder, Model: body.Model,
+		Tools: body.Tools, Mcps: body.Mcps, MaxSteps: body.MaxSteps, MaxParallel: body.MaxParallel,
+		Skills: true, MemoryRecall: true, MemoryRecallLimit: 8,
+	}
+	if f.agentDetails == nil {
+		f.agentDetails = map[string]*c.AgentDetail{}
+	}
+	f.agentDetails[body.Name] = d
+	return d, nil
+}
+func (f *fakeAPI) UpdateAgent(ctx context.Context, name string, body c.AgentUpdate) (*c.AgentDetail, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	f.updatedAgent = &body
+	sp := ""
+	if body.SystemPrompt != nil {
+		sp = *body.SystemPrompt
+	}
+	d := &c.AgentDetail{
+		Name: name, DisplayName: body.DisplayName, Description: body.Description,
+		SystemPrompt: sp, Ward: body.Ward, Folder: body.Folder, Model: body.Model,
+		Tools: body.Tools, Mcps: body.Mcps, MaxSteps: body.MaxSteps, MaxParallel: body.MaxParallel,
+		Skills: true, MemoryRecall: true, MemoryRecallLimit: 8,
+	}
+	if f.agentDetails == nil {
+		f.agentDetails = map[string]*c.AgentDetail{}
+	}
+	f.agentDetails[name] = d
+	return d, nil
+}
+func (f *fakeAPI) DeleteAgent(ctx context.Context, name string) error {
+	if f.err != nil {
+		return f.err
+	}
+	f.deletedAgent = name
+	delete(f.agentDetails, name)
+	return nil
+}
+func (f *fakeAPI) ListWards(ctx context.Context) (*c.WardList, error) { return f.wards, f.err }
 func (f *fakeAPI) ListSessions(ctx context.Context) (*c.SessionList, error) {
 	return f.sessions, f.err
 }

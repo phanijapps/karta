@@ -1,7 +1,10 @@
 package registry
 
 import (
+	"bytes"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -12,41 +15,20 @@ import (
 
 var agentPromptKindRe = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
-// AgentSpec is a declarative sub-agent definition loaded from
-// ~/.zbot/agents. The system prompt is either literal (SystemPrompt) or a
-// reference to a prompt template by name (Prompt).
+// AgentSpec is a declarative agent definition loaded from ~/.zbot/agents/*.yaml.
 type AgentSpec struct {
-	Name         string   `yaml:"name"`
-	SystemPrompt string   `yaml:"system_prompt"`
-	Prompt       string   `yaml:"prompt"`
-	Model        string   `yaml:"model,omitempty"`
-	Tools        []string `yaml:"tools,omitempty"`
-	// Description is the when-to-delegate hint surfaced in the delegate
-	// tool's description; an agent without one is not offered for
-	// delegation (it stays usable via goal requests).
-	Description string `yaml:"description,omitempty"`
-	// DisplayName is an optional UI label.
-	DisplayName string `yaml:"display_name,omitempty"`
-	// MaxDepth grants delegation: the agent MAY spawn children while its
-	// depth stays below MaxDepth (0 = may not delegate). A config hard cap
-	// bounds the tree regardless.
-	MaxDepth int `yaml:"max_depth,omitempty"`
-	// RequireToolUse nudges a run under this agent once when its FIRST
-	// answer carries no tool calls (the guard against narrated tool use —
-	// delegation-truthfulness). Off unless declared.
-	RequireToolUse bool `yaml:"require_tool_use,omitempty"`
-	// RequiredToolGroups lists exact tool names for each required capability.
-	// At least one permitted tool in every group must succeed.
+	Name               string     `yaml:"name"`
+	SystemPrompt       string     `yaml:"system_prompt"`
+	Prompt             string     `yaml:"prompt,omitempty"`
+	Model              string     `yaml:"model,omitempty"`
+	Tools              []string   `yaml:"tools,omitempty"`
+	Description        string     `yaml:"description,omitempty"`
+	DisplayName        string     `yaml:"display_name,omitempty"`
+	MaxDepth           int        `yaml:"max_depth,omitempty"`
+	RequireToolUse     bool       `yaml:"require_tool_use,omitempty"`
 	RequiredToolGroups [][]string `yaml:"required_tool_groups,omitempty"`
-	// MaxOutputTokens is an opt-in cap for providers that support max_tokens.
-	MaxOutputTokens int `yaml:"max_output_tokens,omitempty"`
-	// ReasoningEffort is the thinking budget the engine passes to the
-	// model for this agent's runs (engine-adk-spine, decision D5): low,
-	// medium, high or none — the OpenAI-compatible `reasoning_effort`
-	// field, which Ollama ≥ 0.31 translates (`none` → thinking off). Empty
-	// = the provider's default. Mechanical agents (builders, the
-	// summarizer) declare low/none; judgement agents leave it unset.
-	ReasoningEffort string `yaml:"reasoning_effort,omitempty"`
+	MaxOutputTokens    int        `yaml:"max_output_tokens,omitempty"`
+	ReasoningEffort    string     `yaml:"reasoning_effort,omitempty"`
 
 	// Workspace: each agent may own its own ward in the vault OR its own
 	// local folder outside ~/.zbot (mutually exclusive). All agents share
@@ -55,24 +37,15 @@ type AgentSpec struct {
 	Folder string `yaml:"folder,omitempty"`
 
 	// Workflow configuration (strictly typed, zero `any`):
-	// PromptKind optionally selects a prompt kind under config/prompts/kinds/<name>.yaml.
-	PromptKind string `yaml:"prompt_kind,omitempty"`
-	// MaxSteps overrides the default step bound for runs of this agent (0 = engine default).
-	MaxSteps int `yaml:"max_steps,omitempty"`
-	// MaxParallel overrides the subagent parallelism cap (0 = daemon default).
-	MaxParallel int `yaml:"max_parallel,omitempty"`
-	// AllowedSubagents restricts which agents this agent may delegate to (empty = all delegatable).
-	AllowedSubagents []string `yaml:"allowed_subagents,omitempty"`
-	// MemoryRecall toggles automatic shared Alaya recall into <context> (nil = true).
-	MemoryRecall *bool `yaml:"memory_recall,omitempty"`
-	// MemoryRecallLimit bounds recalled shared memory items (0 = default 8).
-	MemoryRecallLimit int `yaml:"memory_recall_limit,omitempty"`
-	// Skills toggles `karta skill list/search` for this agent (nil = true).
-	Skills *bool `yaml:"skills,omitempty"`
-	// MCPs restricts which MCP servers this agent may access (empty = all configured).
-	MCPs []string `yaml:"mcps,omitempty"`
-	// Compaction selects a context policy ("", "default", "none", "clear", "input-guard").
-	Compaction string `yaml:"compaction,omitempty"`
+	PromptKind        string   `yaml:"prompt_kind,omitempty"`
+	MaxSteps          int      `yaml:"max_steps,omitempty"`
+	MaxParallel       int      `yaml:"max_parallel,omitempty"`
+	AllowedSubagents  []string `yaml:"allowed_subagents,omitempty"`
+	MemoryRecall      *bool    `yaml:"memory_recall,omitempty"`
+	MemoryRecallLimit int      `yaml:"memory_recall_limit,omitempty"`
+	Skills            *bool    `yaml:"skills,omitempty"`
+	MCPs              []string `yaml:"mcps,omitempty"`
+	Compaction        string   `yaml:"compaction,omitempty"`
 
 	Path string `yaml:"-"`
 }
@@ -95,6 +68,22 @@ func (a AgentSpec) WantSkills() bool {
 	return a.Skills == nil || *a.Skills
 }
 
+// Reasoning effort levels retained for legacy YAML parse compatibility.
+const (
+	EffortLow    = "low"
+	EffortMedium = "medium"
+	EffortHigh   = "high"
+	EffortNone   = "none"
+)
+
+func validEffort(v string) bool {
+	switch v {
+	case "", EffortLow, EffortMedium, EffortHigh, EffortNone:
+		return true
+	}
+	return false
+}
+
 func validAgentCompaction(v string) bool {
 	switch v {
 	case "", "default", "none", "clear", "input-guard":
@@ -103,14 +92,17 @@ func validAgentCompaction(v string) bool {
 	return false
 }
 
-// resolveAgentFolder expands a leading ~/ and verifies the folder is an
-// absolute path strictly outside the daemon's home directory (Rule 1),
-// resolving symlinks through existing ancestors so a symlink outside ~/.zbot
-// pointing into ~/.zbot cannot bypass containment.
-func resolveAgentFolder(raw, homeDir string) (string, error) {
+// ValidateAgentFolder expands a leading ~/ and verifies the folder is an
+// absolute path strictly outside Karta's home directory AND not an ancestor
+// containing Karta's home (blocking ~, /, and symlinks pointing into home).
+// Fails closed on missing homeDir, symlink/stat errors, or existing non-dirs.
+func ValidateAgentFolder(raw, homeDir string) (string, error) {
 	p := strings.TrimSpace(raw)
 	if p == "" {
 		return "", nil
+	}
+	if strings.TrimSpace(homeDir) == "" {
+		return "", fmt.Errorf("folder %q cannot be validated without Karta home directory", raw)
 	}
 	if p == "~" || strings.HasPrefix(p, "~/") || strings.HasPrefix(p, "~\\") {
 		uh, err := os.UserHomeDir()
@@ -127,18 +119,38 @@ func resolveAgentFolder(raw, homeDir string) (string, error) {
 		return "", fmt.Errorf("folder must be an absolute path or start with ~/ (got %q)", raw)
 	}
 	clean := filepath.Clean(p)
-	if homeDir != "" {
-		cleanHome := filepath.Clean(homeDir)
-		if insideDir(cleanHome, clean) {
-			return "", fmt.Errorf("folder %q must be outside Karta home %q", raw, cleanHome)
-		}
-		realHome, errH := resolveExistingAncestors(cleanHome)
-		realTarget, errT := resolveExistingAncestors(clean)
-		if errH == nil && errT == nil && insideDir(realHome, realTarget) {
-			return "", fmt.Errorf("folder %q resolves inside Karta home %q", raw, cleanHome)
+	cleanHome := filepath.Clean(homeDir)
+	if insideDir(cleanHome, clean) || insideDir(clean, cleanHome) {
+		return "", fmt.Errorf("folder %q must be outside and not an ancestor of Karta home %q", raw, cleanHome)
+	}
+	realHome, errH := resolveExistingAncestors(cleanHome)
+	if errH != nil {
+		return "", fmt.Errorf("folder: cannot resolve Karta home %q: %w", cleanHome, errH)
+	}
+	realTarget, errT := resolveExistingAncestors(clean)
+	if errT != nil {
+		return "", fmt.Errorf("folder: cannot resolve %q: %w", raw, errT)
+	}
+	if insideDir(realHome, realTarget) || insideDir(realTarget, realHome) {
+		return "", fmt.Errorf("folder %q resolves inside or as an ancestor of Karta home %q", raw, cleanHome)
+	}
+	// Never permit filesystem root (e.g. "/") or bare OS user home ("~").
+	if filepath.Dir(realTarget) == realTarget {
+		return "", fmt.Errorf("folder %q must not be the filesystem root", raw)
+	}
+	if uh, uerr := os.UserHomeDir(); uerr == nil && uh != "" {
+		if realUH, rerr := resolveExistingAncestors(uh); rerr == nil && realTarget == realUH {
+			return "", fmt.Errorf("folder %q must not be the user's entire home directory", raw)
 		}
 	}
-	return clean, nil
+	if fi, serr := os.Stat(realTarget); serr == nil {
+		if !fi.IsDir() {
+			return "", fmt.Errorf("folder %q exists and is not a directory", raw)
+		}
+	} else if !os.IsNotExist(serr) {
+		return "", fmt.Errorf("folder %q: %w", raw, serr)
+	}
+	return realTarget, nil
 }
 
 func insideDir(base, target string) bool {
@@ -166,8 +178,6 @@ func resolveExistingAncestors(p string) (string, error) {
 		if !os.IsNotExist(err) {
 			return "", err
 		}
-		// Handle dangling symlinks (EvalSymlinks returns ErrNotExist when the
-		// symlink's target does not exist yet, even though the link itself does).
 		if target, lerr := os.Readlink(cur); lerr == nil {
 			if !filepath.IsAbs(target) {
 				target = filepath.Join(filepath.Dir(cur), target)
@@ -185,131 +195,160 @@ func resolveExistingAncestors(p string) (string, error) {
 	return "", fmt.Errorf("folder: too many symlink hops resolving %q", p)
 }
 
-// Reasoning effort levels an agent may declare.
-const (
-	EffortLow    = "low"
-	EffortMedium = "medium"
-	EffortHigh   = "high"
-	EffortNone   = "none"
-)
-
-func validEffort(v string) bool {
-	switch v {
-	case "", EffortLow, EffortMedium, EffortHigh, EffortNone:
-		return true
+// validateAgentSpec validates and normalizes an AgentSpec consistently across
+// both YAML loading and daemon API mutations.
+func validateAgentSpec(spec *AgentSpec, homeDir string) error {
+	if strings.TrimSpace(spec.Name) == "" {
+		return fmt.Errorf("agent name is required")
 	}
-	return false
+	if len(spec.Name) > 128 {
+		return fmt.Errorf("agent name exceeds 128 characters")
+	}
+	if len(spec.DisplayName) > 256 {
+		return fmt.Errorf("display_name exceeds 256 characters")
+	}
+	if len(spec.Description) > 2048 {
+		return fmt.Errorf("description exceeds 2048 characters")
+	}
+	if len(spec.Model) > 384 {
+		return fmt.Errorf("model exceeds 384 characters")
+	}
+	if len(spec.SystemPrompt) > agentBodyLimit {
+		return fmt.Errorf("system_prompt exceeds %d bytes", agentBodyLimit)
+	}
+	if !validEffort(spec.ReasoningEffort) {
+		return fmt.Errorf("reasoning_effort must be one of %s, %s, %s, %s (got %q)", EffortLow, EffortMedium, EffortHigh, EffortNone, spec.ReasoningEffort)
+	}
+	for _, group := range spec.RequiredToolGroups {
+		if len(group) == 0 {
+			return fmt.Errorf("required_tool_groups must contain nonempty groups of tool names")
+		}
+		for _, name := range group {
+			if strings.TrimSpace(name) == "" {
+				return fmt.Errorf("required_tool_groups must contain nonempty groups of tool names")
+			}
+		}
+	}
+	if spec.MaxOutputTokens < 0 || spec.MaxOutputTokens > 131072 {
+		return fmt.Errorf("max_output_tokens must be between 0 and 131072")
+	}
+	if spec.MaxDepth < 0 {
+		return fmt.Errorf("max_depth must be non-negative")
+	}
+	ward := strings.TrimSpace(spec.Ward)
+	folder := strings.TrimSpace(spec.Folder)
+	if ward != "" && folder != "" {
+		return fmt.Errorf("ward and folder are mutually exclusive")
+	}
+	if ward != "" {
+		if !validWardName(ward) {
+			return fmt.Errorf("ward %q must be a plain non-hidden directory name (no path separators or control chars)", spec.Ward)
+		}
+		spec.Ward = ward
+	}
+	if folder != "" {
+		resolved, ferr := ValidateAgentFolder(folder, homeDir)
+		if ferr != nil {
+			return ferr
+		}
+		spec.Folder = resolved
+	}
+	if spec.MaxSteps < 0 || spec.MaxSteps > 96 {
+		return fmt.Errorf("max_steps must be between 0 and 96")
+	}
+	if spec.MaxParallel < 0 || spec.MaxParallel > 16 {
+		return fmt.Errorf("max_parallel must be between 0 and 16")
+	}
+	if spec.MemoryRecallLimit < 0 || spec.MemoryRecallLimit > 64 {
+		return fmt.Errorf("memory_recall_limit must be between 0 and 64")
+	}
+	if !validAgentCompaction(spec.Compaction) {
+		return fmt.Errorf("compaction must be one of default, none, clear, input-guard (got %q)", spec.Compaction)
+	}
+	spec.PromptKind = strings.TrimSpace(spec.PromptKind)
+	if spec.PromptKind != "" && !agentPromptKindRe.MatchString(spec.PromptKind) {
+		return fmt.Errorf("prompt_kind must match [a-z][a-z0-9_]* (got %q)", spec.PromptKind)
+	}
+	return nil
 }
 
-// loadAgents loads ~/.zbot/agents/*.yaml plus *.md files whose YAML
-// frontmatter carries the spec (the markdown body becomes the system
-// prompt). The first spec (lexicographic file order) wins a duplicate-name
-// conflict; the conflict is reported with both paths.
+// decodeAgentYAML strictly decodes one canonical YAML agent file, preserving
+// explicit empty `tools: []` and `mcps: []` slices distinct from omitted nil,
+// rejecting unknown fields, duplicate keys, and trailing YAML documents.
+func decodeAgentYAML(raw []byte) (AgentSpec, error) {
+	if len(raw) > agentFileLimit {
+		return AgentSpec{}, fmt.Errorf("agent file exceeds %d bytes", agentFileLimit)
+	}
+	var spec AgentSpec
+	dec := yaml.NewDecoder(bytes.NewReader(raw))
+	dec.KnownFields(true)
+	if err := dec.Decode(&spec); err != nil {
+		return AgentSpec{}, fmt.Errorf("decode: %w", err)
+	}
+	var extra yaml.Node
+	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
+		return AgentSpec{}, fmt.Errorf("decode: multiple YAML documents are not allowed")
+	}
+	return spec, nil
+}
+
+// loadAgents loads ~/.zbot/agents/*.yaml strictly (single canonical YAML format).
+// Any leftover .md, .yml, or uppercase .YAML file is reported as an explicit
+// LoadError rather than silently skipped.
 func loadAgents(snap *Snapshot, dir string, errs *[]LoadError) {
+	homeDir := filepath.Dir(dir)
 	for _, e := range readKindDir(dir, KindAgent, errs) {
 		if e.IsDir() || skipEntry(e.Name()) {
 			continue
 		}
-		path := filepath.Join(dir, e.Name())
-		var spec AgentSpec
-		switch {
-		case isYAML(e.Name()):
-			raw, err := os.ReadFile(path)
-			if err != nil {
-				addErr(errs, path, KindAgent, err)
-				continue
+		name := e.Name()
+		path := filepath.Join(dir, name)
+		ext := filepath.Ext(name)
+		lowerExt := strings.ToLower(ext)
+		if ext != ".yaml" {
+			if lowerExt == ".md" || lowerExt == ".yml" || lowerExt == ".yaml" {
+				addErr(errs, path, KindAgent, fmt.Errorf("unsupported agent file format %q — agents must use lowercase .yaml", ext))
 			}
-			dec := yaml.NewDecoder(strings.NewReader(string(raw)))
-			dec.KnownFields(true)
-			if err := dec.Decode(&spec); err != nil {
-				addErr(errs, path, KindAgent, fmt.Errorf("decode: %w", err))
-				continue
-			}
-		case filepath.Ext(e.Name()) == ".md":
-			raw, err := os.ReadFile(path)
-			if err != nil {
-				addErr(errs, path, KindAgent, err)
-				continue
-			}
-			fm, body, ok := splitFrontmatter(string(raw))
-			if !ok {
-				addErr(errs, path, KindAgent, fmt.Errorf("no YAML frontmatter"))
-				continue
-			}
-			if err := decodeFrontmatter(fm, &spec); err != nil {
-				addErr(errs, path, KindAgent, fmt.Errorf("frontmatter decode: %w", err))
-				continue
-			}
-			if spec.SystemPrompt == "" {
-				spec.SystemPrompt = strings.TrimSpace(body)
-			}
-		default:
 			continue
 		}
-		if spec.Name == "" {
-			addErr(errs, path, KindAgent, fmt.Errorf("agent name is required"))
+		info, ierr := e.Info()
+		if ierr != nil {
+			addErr(errs, path, KindAgent, ierr)
 			continue
 		}
-		if !validEffort(spec.ReasoningEffort) {
-			addErr(errs, path, KindAgent, fmt.Errorf("reasoning_effort must be one of %s, %s, %s, %s (got %q)", EffortLow, EffortMedium, EffortHigh, EffortNone, spec.ReasoningEffort))
+		if !info.Mode().IsRegular() {
+			addErr(errs, path, KindAgent, fmt.Errorf("agent file must be a regular file"))
 			continue
 		}
-		validGroups := true
-		for _, group := range spec.RequiredToolGroups {
-			if len(group) == 0 {
-				validGroups = false
-			}
-			for _, name := range group {
-				if strings.TrimSpace(name) == "" {
-					validGroups = false
-				}
-			}
-		}
-		if !validGroups {
-			addErr(errs, path, KindAgent, fmt.Errorf("required_tool_groups must contain nonempty groups of tool names"))
+		if info.Size() > agentFileLimit {
+			addErr(errs, path, KindAgent, fmt.Errorf("agent file exceeds %d bytes", agentFileLimit))
 			continue
 		}
-		if spec.MaxOutputTokens < 0 || spec.MaxOutputTokens > 131072 {
-			addErr(errs, path, KindAgent, fmt.Errorf("max_output_tokens must be between 0 and 131072"))
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			addErr(errs, path, KindAgent, err)
 			continue
 		}
-		if strings.TrimSpace(spec.Ward) != "" && strings.TrimSpace(spec.Folder) != "" {
-			addErr(errs, path, KindAgent, fmt.Errorf("ward and folder are mutually exclusive"))
+		spec, err := decodeAgentYAML(raw)
+		if err != nil {
+			addErr(errs, path, KindAgent, err)
 			continue
 		}
-		spec.Ward = strings.TrimSpace(spec.Ward)
-		if spec.Folder != "" {
-			resolved, ferr := resolveAgentFolder(spec.Folder, filepath.Dir(dir))
-			if ferr != nil {
-				addErr(errs, path, KindAgent, ferr)
-				continue
-			}
-			spec.Folder = resolved
-		}
-		if spec.MaxSteps < 0 || spec.MaxSteps > 96 {
-			addErr(errs, path, KindAgent, fmt.Errorf("max_steps must be between 0 and 96"))
-			continue
-		}
-		if spec.MaxParallel < 0 || spec.MaxParallel > 32 {
-			addErr(errs, path, KindAgent, fmt.Errorf("max_parallel must be between 0 and 32"))
-			continue
-		}
-		if spec.MemoryRecallLimit < 0 || spec.MemoryRecallLimit > 64 {
-			addErr(errs, path, KindAgent, fmt.Errorf("memory_recall_limit must be between 0 and 64"))
-			continue
-		}
-		if !validAgentCompaction(spec.Compaction) {
-			addErr(errs, path, KindAgent, fmt.Errorf("compaction must be one of default, none, clear, input-guard (got %q)", spec.Compaction))
-			continue
-		}
-		spec.PromptKind = strings.TrimSpace(spec.PromptKind)
-		if spec.PromptKind != "" && !agentPromptKindRe.MatchString(spec.PromptKind) {
-			addErr(errs, path, KindAgent, fmt.Errorf("prompt_kind must match [a-z][a-z0-9_]* (got %q)", spec.PromptKind))
+		if err := validateAgentSpec(&spec, homeDir); err != nil {
+			addErr(errs, path, KindAgent, err)
 			continue
 		}
 		spec.Path = path
 		if existing, dup := snap.Agents[spec.Name]; dup {
+			if len(snap.AgentConflicts[spec.Name]) == 0 {
+				snap.AgentConflicts[spec.Name] = []string{existing.Path}
+			}
+			snap.AgentConflicts[spec.Name] = append(snap.AgentConflicts[spec.Name], path)
 			addErr(errs, path, KindAgent, fmt.Errorf("duplicate agent name %q (keeping %s)", spec.Name, existing.Path))
+			continue
+		}
+		if len(snap.Agents) >= agentCapacity {
+			addErr(errs, path, KindAgent, fmt.Errorf("agent capacity %d exceeded; file overflows the managed list", agentCapacity))
 			continue
 		}
 		snap.Agents[spec.Name] = spec

@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"zbot/engine/einohand/lib/registry"
 	"zbot/zh/domain"
 )
 
@@ -131,14 +132,26 @@ func (t ShellTool) Exec(ctx context.Context, args string) Result {
 		return Result{Err: fmt.Errorf("shell: command must not be empty")}
 	}
 	// Precedence: explicit agent folder override on ctx > active ward > session run directory.
+	// Note: folder containment is a Rule 1 workspace guard (validated before and
+	// after MkdirAll), not an OS kernel sandbox.
 	var view *wardState
 	logRoot := ""
 	agentFolderActive := false
 	if folder, ok := domain.WorkDirFrom(ctx); ok {
-		if err := os.MkdirAll(folder, 0o755); err != nil {
+		homeDir := t.Host.getHomeDir()
+		safeDir, verr := registry.ValidateAgentFolder(folder, homeDir)
+		if verr != nil {
+			return Result{Err: fmt.Errorf("shell: agent folder rejected: %w", verr)}
+		}
+		if err := os.MkdirAll(safeDir, 0o755); err != nil {
 			return Result{Err: fmt.Errorf("shell: agent folder: %w", err)}
 		}
-		view = &wardState{Name: "agent folder", Dir: folder}
+		// Re-check after MkdirAll against symlink swaps before launching bash.
+		safeDir, verr = registry.ValidateAgentFolder(safeDir, homeDir)
+		if verr != nil {
+			return Result{Err: fmt.Errorf("shell: agent folder rejected after mkdir: %w", verr)}
+		}
+		view = &wardState{Name: "agent folder", Dir: safeDir}
 		agentFolderActive = true
 		// Keep truncated output logs strictly out of the user's project folder.
 		if scope, inRun := domain.RunScopeFrom(ctx); inRun && t.Host != nil && t.Host.runDir != nil {

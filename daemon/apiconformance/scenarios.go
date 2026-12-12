@@ -48,6 +48,8 @@ var Scenarios = []Scenario{
 	{ID: "research.mcp-url-server", Run: scenarioResearchMcpUrlServer, DaemonOnly: true, ProductOnly: true},
 	{ID: "chat.one-schema-run", Run: scenarioChatOneSchema, DaemonOnly: true, ProductOnly: true},
 	{ID: "chat.shell-by-default", Run: scenarioChatShellByDefault, DaemonOnly: true, ProductOnly: true},
+	{ID: "agents.crud", Run: scenarioAgentsCRUD, DaemonOnly: true},
+	{ID: "agents.dollar-lifecycle", Run: scenarioAgentsDollarLifecycle, DaemonOnly: true, ProductOnly: true},
 }
 
 // scenarioHealthMemory (memory-recall-embeddings D-E1): a fresh home has

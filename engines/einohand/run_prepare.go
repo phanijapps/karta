@@ -39,9 +39,10 @@ type RootPrep struct {
 // kind still mentions retired analyst sections render without error.
 var retiredPromptInputs = []string{"task_analysis", "ward_step"}
 
-// prepareRoot runs optional root-level preparation before resolve/launch.
-// On failure after claiming a research session, abort() releases the claim.
-func (e *Engine) prepareRoot(ctx context.Context, req *domain.GoalRequest) (abort func(), err error) {
+// prepareRoot runs optional root-level preparation before resolve/launch,
+// using the single pinned AgentSpec resolved at RunGoal entry so a concurrent
+// hot-reload can never mix old and new agent fields mid-startup.
+func (e *Engine) prepareRoot(ctx context.Context, req *domain.GoalRequest, pinned *registry.AgentSpec) (abort func(), err error) {
 	p := e.deps.RunPrep
 	if p == nil {
 		return func() {}, nil
@@ -49,24 +50,10 @@ func (e *Engine) prepareRoot(ctx context.Context, req *domain.GoalRequest) (abor
 	if err := req.Budget.Validate(); err != nil {
 		return func() {}, err
 	}
-	if req.Agent == "" {
-		if name, prompt, ok, perr := registry.ParseAgentCommand(req.Goal); ok {
-			if perr != nil {
-				return func() {}, fmt.Errorf("einohand: %w", perr)
-			}
-			req.Agent = name
-			req.Goal = prompt
-		}
-	}
 	var agentSpec registry.AgentSpec
-	hasAgent := false
-	if req.Agent != "" && e.deps.Snapshot != nil {
-		spec, aerr := registry.ResolveAgent(e.deps.Snapshot(), req.Agent)
-		if aerr != nil {
-			return func() {}, fmt.Errorf("einohand: %w", aerr)
-		}
-		agentSpec = spec
-		hasAgent = true
+	hasAgent := pinned != nil
+	if hasAgent {
+		agentSpec = *pinned
 	}
 	if hasAgent && agentSpec.Ward != "" && p.EnsureWard == nil {
 		return func() {}, fmt.Errorf("einohand: agent %q requires ward %q, but no ward vault is mounted", agentSpec.Name, agentSpec.Ward)
@@ -79,7 +66,7 @@ func (e *Engine) prepareRoot(ctx context.Context, req *domain.GoalRequest) (abor
 	if hasAgent {
 		targetWard = agentSpec.Ward
 	}
-	if err := e.bindRootModel(ctx, p, req, targetWard); err != nil {
+	if err := e.bindRootModel(ctx, p, req, targetWard, pinned); err != nil {
 		return func() {}, err
 	}
 	if p.RenderKind == nil {
@@ -156,7 +143,7 @@ func (e *Engine) prepareRoot(ctx context.Context, req *domain.GoalRequest) (abor
 	return abortFn, nil
 }
 
-func (e *Engine) bindRootModel(ctx context.Context, p *RootPrep, req *domain.GoalRequest, targetWard string) error {
+func (e *Engine) bindRootModel(ctx context.Context, p *RootPrep, req *domain.GoalRequest, targetWard string, pinned *registry.AgentSpec) error {
 	if targetWard != "" && req.Model == "" && p.WardOrchestratorModel != nil {
 		if m := p.WardOrchestratorModel(targetWard); m != "" {
 			req.Model, req.ModelSource = m, "ward"
@@ -167,14 +154,10 @@ func (e *Engine) bindRootModel(ctx context.Context, p *RootPrep, req *domain.Goa
 			req.Model, req.ModelSource = m, "ward"
 		}
 	}
-	if req.Agent != "" && e.deps.Snapshot != nil {
-		spec, ok := e.deps.Snapshot().Agents[req.Agent]
-		if !ok {
-			return fmt.Errorf("einohand: unknown agent %q", req.Agent)
-		}
+	if pinned != nil {
 		req.FreezeAgentModel = true
-		if req.Model == "" && spec.Model != "" {
-			req.Model, req.ModelSource = spec.Model, "agent_pin"
+		if req.Model == "" && pinned.Model != "" {
+			req.Model, req.ModelSource = pinned.Model, "agent_pin"
 		}
 	}
 	local := false
@@ -223,7 +206,7 @@ func (e *Engine) rootPromptInputs(ctx context.Context, p *RootPrep, sessionID, g
 	if p.MCPServers != nil {
 		inputs["mcp"] = func() (string, error) {
 			servers := p.MCPServers()
-			if hasAgent && len(spec.MCPs) > 0 {
+			if hasAgent && spec.MCPs != nil {
 				filtered := make([]sysprompt.MCPServer, 0, len(servers))
 				for _, s := range servers {
 					if slices.Contains(spec.MCPs, s.Name) {

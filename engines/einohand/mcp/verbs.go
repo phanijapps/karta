@@ -122,9 +122,10 @@ func ResolveCall(inv []domain.Tool, args []string, rawJSON string, errInvalid er
 }
 
 // FilterByServers keeps non-MCP tools untouched and filters `mcp_<server>_*`
-// tools to only servers named in allow (empty allow keeps all MCP tools).
+// tools to only servers named in allow. Nil allow keeps all MCP tools; a
+// non-nil empty slice (`mcps: []`) drops all MCP tools (symmetric with `tools: []`).
 func FilterByServers(inv []domain.Tool, allow []string) []domain.Tool {
-	if len(allow) == 0 {
+	if allow == nil {
 		return inv
 	}
 	okServer := make(map[string]bool, len(allow))

@@ -54,10 +54,7 @@ func (e *Engine) startChild(ctx context.Context, scope runScope, run *liveRun, p
 		modelTimeout: parent.req.modelTimeout, workDir: spec.Folder, compaction: spec.Compaction,
 		mcps: spec.MCPs, wantSkills: spec.WantSkills(), child: true,
 	}
-	childTools := withoutDelegation(parent.tools)
-	if len(spec.MCPs) > 0 {
-		childTools = handmcp.FilterByServers(childTools, spec.MCPs)
-	}
+	childTools := handmcp.FilterByServers(withoutDelegation(parent.tools), spec.MCPs)
 	if !spec.WantSkills() {
 		childTools = withoutSkills(childTools)
 	}

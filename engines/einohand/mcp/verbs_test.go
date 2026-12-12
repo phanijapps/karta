@@ -43,4 +43,12 @@ func TestMCPDiscoveryAndCallResolution(t *testing.T) {
 	if len(filtered) != 2 || Servers(filtered)[0] != "github" {
 		t.Fatalf("FilterByServers kept %d tools: %v", len(filtered), Servers(filtered))
 	}
+	none := FilterByServers(inv, []string{})
+	if len(none) != 1 || len(Servers(none)) != 0 {
+		t.Fatalf("FilterByServers([]) must drop all MCP tools, got %d tools: %v", len(none), Servers(none))
+	}
+	all := FilterByServers(inv, nil)
+	if len(all) != 3 {
+		t.Fatalf("FilterByServers(nil) must keep all tools, got %d", len(all))
+	}
 }
