@@ -55,10 +55,12 @@ func TestSendFacadeToolRecordsInnerName(t *testing.T) {
 			continue
 		}
 		var p struct {
-			Tool string `json:"tool"`
+			ToolCall struct {
+				Tool string `json:"tool"`
+			} `json:"tool_call"`
 		}
 		_ = json.Unmarshal([]byte(e.Payload), &p)
-		toolEvent = p.Tool
+		toolEvent = p.ToolCall.Tool
 	}
 	if toolEvent != "memory_remember" {
 		t.Fatalf("tool_call event tool = %q, want the capability that ran", toolEvent)
