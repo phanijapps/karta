@@ -63,7 +63,6 @@ type Server struct {
 	// wardDropper clears the engine's in-memory ward host on Leave.
 	wardDropper func(sessionID string)
 	wardEvictor func(ward string)
-	synthesis   SynthesisService
 	// shutdown is the daemon's stop (SetShutdown): the admin endpoint's
 	// acknowledgement triggers it after the response flushes.
 	shutdown func()
@@ -83,9 +82,6 @@ type Server struct {
 
 // SetWardDropper wires the engine's host-reset for leave-ward.
 func (s *Server) SetWardDropper(fn func(sessionID string)) { s.wardDropper = fn }
-
-// SetSynthesisService wires explicit tool-free recovery attempts.
-func (s *Server) SetSynthesisService(service SynthesisService) { s.synthesis = service }
 
 // SetWardEvictor clears all engine hosts holding a deleted ward.
 func (s *Server) SetWardEvictor(fn func(ward string)) { s.wardEvictor = fn }

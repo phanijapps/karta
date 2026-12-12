@@ -32,6 +32,12 @@ type sseEvent struct {
 	ParentID string
 	// ward_created events.
 	Ward *domain.WardEventPayload
+	// ToolCall carries the inner tool metadata for tool_call events.
+	ToolCall *domain.ToolCallPayload
+	// Hook carries the hook decision metadata for hook_decision events.
+	Hook *domain.HookDecision
+	// Compaction carries the compaction stats for compaction_triggered events.
+	Compaction *domain.CompactionStats
 	// Delegation carries the lifecycle payload for delegation_started /
 	// delegation_completed.
 	Delegation         *domain.DelegationPayload
@@ -83,6 +89,18 @@ func writeSSE(w http.ResponseWriter, e sseEvent) {
 	}
 	if e.Ward != nil {
 		body["ward"] = e.Ward
+	}
+	if e.ToolCall != nil {
+		body["tool_call"] = e.ToolCall
+	}
+	if e.Hook != nil {
+		body["hook"] = e.Hook
+	}
+	if e.Compaction != nil {
+		body["compaction"] = e.Compaction
+	}
+	if e.SessionState != nil {
+		body["session_state"] = e.SessionState
 	}
 	if e.ExecutionTelemetry != nil {
 		body["execution_telemetry"] = e.ExecutionTelemetry
@@ -137,6 +155,10 @@ func (s *Server) dbSessionEventsPage(sessionID, afterID string, limit int) (out 
 			Text               string                      `json:"text"`
 			Agent              string                      `json:"agent"`
 			Ward               *domain.WardEventPayload    `json:"ward"`
+			ToolCall           *domain.ToolCallPayload     `json:"tool_call"`
+			LegacyTool         string                      `json:"tool"`
+			Hook               *domain.HookDecision        `json:"hook"`
+			Compaction         *domain.CompactionStats     `json:"compaction"`
 			Delegation         *domain.DelegationPayload   `json:"delegation"`
 			SessionState       *domain.SessionStatePayload `json:"session_state"`
 			ExecutionTelemetry *domain.ExecutionTelemetry  `json:"execution_telemetry"`
@@ -149,6 +171,9 @@ func (s *Server) dbSessionEventsPage(sessionID, afterID string, limit int) (out 
 			continue
 		}
 		_ = json.Unmarshal([]byte(e.Payload), &payload)
+		if payload.ToolCall == nil && payload.LegacyTool != "" && e.Kind == string(domain.EventToolCall) {
+			payload.ToolCall = &domain.ToolCallPayload{Tool: payload.LegacyTool}
+		}
 		kind := e.Kind
 		// Attribution: the payload's agent when it carries one, else the
 		// execution's agent from the join (rows that predate it).
@@ -157,7 +182,7 @@ func (s *Server) dbSessionEventsPage(sessionID, afterID string, limit int) (out 
 			agent = e.Agent
 		}
 		ts, _ := time.Parse(time.RFC3339Nano, e.CreatedAt)
-		ev := sseEvent{ID: e.ID, SessionID: e.SessionID, Kind: kind, Text: payload.Text, Ward: payload.Ward, Agent: agent, ExecutionID: e.ExecutionID, ParentID: e.ParentID, Delegation: payload.Delegation, SessionState: payload.SessionState, ExecutionTelemetry: payload.ExecutionTelemetry, GoalPlan: payload.GoalPlan, GoalProgress: payload.GoalProgress, EvidenceReview: payload.EvidenceReview, Steering: payload.Steering, Timestamp: ts}
+		ev := sseEvent{ID: e.ID, SessionID: e.SessionID, Kind: kind, Text: payload.Text, Ward: payload.Ward, ToolCall: payload.ToolCall, Hook: payload.Hook, Compaction: payload.Compaction, Agent: agent, ExecutionID: e.ExecutionID, ParentID: e.ParentID, Delegation: payload.Delegation, SessionState: payload.SessionState, ExecutionTelemetry: payload.ExecutionTelemetry, GoalPlan: payload.GoalPlan, GoalProgress: payload.GoalProgress, EvidenceReview: payload.EvidenceReview, Steering: payload.Steering, Timestamp: ts}
 		out = append(out, ev)
 	}
 	return out, cursor, len(storeEvents) == limit, nil

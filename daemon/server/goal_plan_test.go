@@ -2,11 +2,9 @@ package server
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"testing"
 
-	"zbot/daemon/server/apigen"
 	"zbot/shard/engine/store"
 	"zbot/zh/domain"
 )
@@ -57,41 +55,5 @@ func TestGoalPlanStateAndReplayCompatibility(t *testing.T) {
 	replay, err = s.dbSessionEvents("plan-session", "", 20)
 	if err != nil || len(replay) != 3 || replay[2].GoalProgress == nil || len(replay[2].GoalProgress.Findings) != 1 {
 		t.Fatalf("progress replay: %+v %v", replay, err)
-	}
-}
-
-func TestGoalStateExplainsSynthesisContextLimit(t *testing.T) {
-	_, db := newChatDaemon(t, nil, nil)
-	root, err := db.EnsureSession("limit-session", "research")
-	if err != nil {
-		t.Fatal(err)
-	}
-	goal, err := db.Append(store.Message{ID: "limit-goal", SessionID: "limit-session", ExecutionID: root, Role: "user", Content: "goal"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	attempt, err := db.BeginGoalAttempt("limit-session", root, goal.ID, "p", "m", goal.Seq, "fp", false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for i := 0; i < 129; i++ {
-		id := fmt.Sprintf("limit-source-%d", i)
-		if _, err := db.Append(store.Message{ID: id, SessionID: "limit-session", ExecutionID: root, Role: "tool", ToolName: "search", Content: "raw"}); err != nil {
-			t.Fatal(err)
-		}
-		if err := db.SaveDelegationView(id, "approved", true); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := db.FinishGoalAttempt(attempt, "failed"); err != nil {
-		t.Fatal(err)
-	}
-	s := &Server{db: db, synthesis: &retryStub{}}
-	var state apigen.SessionState
-	if err := s.loadGoalState(t.Context(), "limit-session", &state); err != nil {
-		t.Fatal(err)
-	}
-	if state.SynthesisCandidate == nil || state.SynthesisCandidate.UnavailableReason == nil || *state.SynthesisCandidate.UnavailableReason != apigen.ContextLimit {
-		t.Fatalf("missing explicit limit: %+v", state.SynthesisCandidate)
 	}
 }

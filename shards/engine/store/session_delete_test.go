@@ -32,7 +32,7 @@ func TestDeleteWardSessionIsAtomicAndScoped(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if err := s.SaveDelegationView(id+"-tool", "view", true); err != nil {
+		if _, err := s.db.Exec(`INSERT INTO delegation_result_views (message_id, view, readable) VALUES (?, 'view', 1)`, id+"-tool"); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := s.db.Exec(`INSERT INTO compactions (id, session_id, execution_id, base_seq, summary_message_id, tokens_before, tokens_after, created_at) VALUES (?, ?, ?, 1, ?, 100, 20, ?)`, id, id, root, id+"-summary", now()); err != nil {

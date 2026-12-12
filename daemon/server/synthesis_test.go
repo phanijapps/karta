@@ -1,73 +1,34 @@
 package server
 
 import (
-	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
-	"zbot/daemon/chat"
-	"zbot/shard/engine/store"
-	"zbot/zh/domain"
+	zbotstore "zbot/shard/engine/store"
 )
 
-type retryStub struct {
-	calls    int
-	events   chan domain.TimelineEvent
-	err      error
-	reuseErr error
-}
-
-func (f *retryStub) Start(_ context.Context, _, _, _ string) (string, <-chan domain.TimelineEvent, error) {
-	f.calls++
-	return "retry", f.events, f.err
-}
-func (*retryStub) Cancel(string) bool                                         { return false }
-func (*retryStub) ActiveSessions() []string                                   { return nil }
-func (f *retryStub) CanReuse(string, string, []store.SynthesisEvidence) error { return f.reuseErr }
-
-func TestRetrySynthesisAdmission(t *testing.T) {
-	db, err := store.Open(filepath.Join(t.TempDir(), "server.db"))
-	if err != nil {
+func insertLegacyAnalystRow(t *testing.T, db *zbotstore.Store, sessionID, rootID, task string) string {
+	t.Helper()
+	id := fmt.Sprintf("exec-intent-%d", time.Now().UnixNano())
+	if _, err := db.DB().Exec(`INSERT INTO executions (id, session_id, parent_id, agent, task, status, delegation, created_at)
+		VALUES (?, ?, ?, 'intent-analyst', ?, 'running', 'intent-analyst', ?)`,
+		id, sessionID, rootID, task, time.Now().UTC().Format(time.RFC3339Nano)); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = db.Close() })
-	if _, err := db.EnsureSession("research", "research"); err != nil {
-		t.Fatal(err)
+	return id
+}
+
+func TestRetrySynthesisUnavailable(t *testing.T) {
+	server := &Server{}
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "http://localhost:8787/api/sessions/research/synthesis-retries", strings.NewReader(`{"source_attempt_id":"a"}`))
+	req.Header.Set("Content-Type", "application/json")
+	server.Routes().ServeHTTP(w, req)
+	if w.Code != http.StatusServiceUnavailable {
+		t.Fatalf("want 503 unavailable, got %d: %s", w.Code, w.Body.String())
 	}
-	svc := chat.New(db, nil, nil, nil, nil, nil, nil)
-	stub := &retryStub{events: make(chan domain.TimelineEvent)}
-	server := &Server{db: db, chat: svc, synthesis: stub}
-	send := func(id, body string) int {
-		w := httptest.NewRecorder()
-		req := httptest.NewRequest(http.MethodPost, "http://localhost:8787/api/sessions/"+id+"/synthesis-retries", strings.NewReader(body))
-		req.Header.Set("Content-Type", "application/json")
-		server.Routes().ServeHTTP(w, req)
-		return w.Code
-	}
-	if code := send("missing", `{"source_attempt_id":"a"}`); code != 404 {
-		t.Fatalf("missing: %d", code)
-	}
-	release, ok := svc.TrySessionLease("research")
-	if !ok {
-		t.Fatal("fixture lease")
-	}
-	if code := send("research", `{"source_attempt_id":"a"}`); code != 409 {
-		t.Fatalf("busy: %d", code)
-	}
-	release()
-	stub.err = store.ErrSynthesisUnavailable
-	if code := send("research", `{"source_attempt_id":"old"}`); code != 409 {
-		t.Fatalf("stale: %d", code)
-	}
-	stub.err = nil
-	if code := send("research", `{"source_attempt_id":"a"}`); code != 201 {
-		t.Fatalf("start: %d", code)
-	}
-	if code := send("research", `{"source_attempt_id":"a"}`); code != 409 {
-		t.Fatalf("concurrent: %d", code)
-	}
-	close(stub.events)
 }

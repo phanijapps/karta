@@ -51,10 +51,7 @@ func TestSessionStateKeepsOriginalAcrossLaterBypass(t *testing.T) {
 	if _, err = db.ClaimResearchIntent("intent-state", "original question"); err != nil {
 		t.Fatal(err)
 	}
-	execID, err := db.CreateAnalysisExecution("intent-state", "intent-analyst", "original question")
-	if err != nil {
-		t.Fatal(err)
-	}
+	execID := insertLegacyAnalystRow(t, db, "intent-state", root, "original question")
 	ev := domain.TimelineEvent{ID: "analysis-first", SessionID: "intent-state", ExecutionID: execID, Kind: domain.EventAnalysisCompleted, IntentAnalysis: &domain.IntentAnalysisPayload{Status: domain.IntentStatusAnalyzed, PrimaryIntent: "original-intent"}}
 	payload, err := json.Marshal(map[string]any{"intent_analysis": ev.IntentAnalysis})
 	if err != nil {

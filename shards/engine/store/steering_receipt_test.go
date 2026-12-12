@@ -23,8 +23,8 @@ func TestQueuedSteeringReceiptIsAtomicAndAnchored(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	attempt, err := s.BeginGoalAttempt("s", root, goal.ID, "p", "m", goal.Seq, "fp", false)
-	if err != nil {
+	attempt := "att-1"
+	if _, err := s.db.Exec(`INSERT INTO goal_attempts (id, session_id, execution_id, goal_message_id, provider, model, status, start_seq, created_at) VALUES (?, 's', ?, ?, 'p', 'm', 'running', ?, ?)`, attempt, root, goal.ID, goal.Seq, now()); err != nil {
 		t.Fatal(err)
 	}
 	queued := domain.TimelineEvent{ID: "steer", SessionID: "s", ExecutionID: root, Steering: &domain.SteeringEvent{SubmissionID: "steer", Status: "queued", Text: "constraint"}}
@@ -77,11 +77,11 @@ func TestQueuedSteeringReceiptUsesExplicitRunAndRejectsChild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first, err := s.BeginGoalAttempt("s", root, goal.ID, "p", "m", goal.Seq, "fp", false)
-	if err != nil {
+	first := "att-first"
+	if _, err := s.db.Exec(`INSERT INTO goal_attempts (id, session_id, execution_id, goal_message_id, provider, model, status, start_seq, created_at) VALUES (?, 's', ?, ?, 'p', 'm', 'running', ?, ?)`, first, root, goal.ID, goal.Seq, now()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.BeginGoalAttempt("s", root, goal.ID, "p", "m", goal.Seq, "fp", false); err != nil {
+	if _, err := s.db.Exec(`INSERT INTO goal_attempts (id, session_id, execution_id, goal_message_id, provider, model, status, start_seq, created_at) VALUES ('att-second', 's', ?, ?, 'p', 'm', 'running', ?, ?)`, root, goal.ID, goal.Seq, now()); err != nil {
 		t.Fatal(err)
 	}
 	queued := domain.TimelineEvent{ID: "queued", SessionID: "s", ExecutionID: root, Steering: &domain.SteeringEvent{SubmissionID: "queued", Status: "queued", Text: "constraint"}}

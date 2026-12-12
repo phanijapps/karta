@@ -123,10 +123,7 @@ func TestInterruptedDelegationsListTheOnesWithoutARecord(t *testing.T) {
 	if _, err := s.StartChildExecution("s1", root, "reviewer", "check "+orphan+" again"); err != nil {
 		t.Fatal(err)
 	}
-	analyst, err := s.CreateAnalysisExecution("s1", "intent-analyst", "an old analysis")
-	if err != nil {
-		t.Fatal(err)
-	}
+	analyst := insertLegacyAnalysisExecution(t, s, "s1", "an old analysis")
 	for _, legacy := range []Event{
 		{ID: "evt-legacy", SessionID: "s1", ExecutionID: analyst, Kind: "delegation_started", Payload: "not json"},
 		{ID: "evt-legacy-done", SessionID: "s1", ExecutionID: analyst, Kind: "delegation_completed", Payload: "not json"},

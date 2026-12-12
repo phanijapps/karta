@@ -283,7 +283,7 @@ func TestLegacyRetainedAttemptDoesNotClaimFollowUp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.BeginGoalAttempt("legacy-attempt", root, goal.ID, "p", "m", goal.Seq, "fp", false); err != nil {
+	if _, err = s.db.Exec(`INSERT INTO goal_attempts (id, session_id, execution_id, goal_message_id, provider, model, status, start_seq, created_at) VALUES ('att-old', 'legacy-attempt', ?, ?, 'p', 'm', 'running', ?, ?)`, root, goal.ID, goal.Seq, now()); err != nil {
 		t.Fatal(err)
 	}
 	// Simulate an older or externally modified database with an orphaned attempt.
@@ -328,10 +328,7 @@ func TestRecoverLegacyOriginalAnalysisDoesNotPromoteLaterEvent(t *testing.T) {
 			if _, err = s.Append(Message{ID: "goal", SessionID: "research", ExecutionID: root, Role: "user", Content: "original"}); err != nil {
 				t.Fatal(err)
 			}
-			execID, err := s.CreateAnalysisExecution("research", "intent-analyst", "original")
-			if err != nil {
-				t.Fatal(err)
-			}
+			execID := insertLegacyAnalysisExecution(t, s, "research", "original")
 			payload := `{"intent_analysis":{"status":"analyzed","primary_intent":"original-analysis"}}`
 			first := Event{ID: "first", SessionID: "research", ExecutionID: execID, Kind: tc.first, Payload: payload, CreatedAt: "2020-01-01T00:00:00Z"}
 			if err = s.AppendEvent(first); err != nil {
@@ -374,10 +371,7 @@ func TestRecoverLegacyDoesNotPromoteRepeatedGoalAnalysis(t *testing.T) {
 	if _, err = s.Append(Message{ID: "first-goal", SessionID: "research", ExecutionID: root, Role: "user", Content: "repeat"}); err != nil {
 		t.Fatal(err)
 	}
-	execID, err := s.CreateAnalysisExecution("research", "intent-analyst", "repeat")
-	if err != nil {
-		t.Fatal(err)
-	}
+	execID := insertLegacyAnalysisExecution(t, s, "research", "repeat")
 	payload := `{"intent_analysis":{"status":"analyzed","primary_intent":"later"}}`
 	if err = s.AppendEvent(Event{ID: "later", SessionID: "research", ExecutionID: execID, Kind: string(domain.EventAnalysisCompleted), Payload: payload, CreatedAt: "2099-01-01T00:00:00Z"}); err != nil {
 		t.Fatal(err)
@@ -402,10 +396,7 @@ func TestRecoverLegacyFailedFirstAttemptRepeatedGoalRemainsAmbiguous(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	oldExec, err := s.CreateAnalysisExecution("research", "intent-analyst", "same goal")
-	if err != nil {
-		t.Fatal(err)
-	}
+	oldExec := insertLegacyAnalysisExecution(t, s, "research", "same goal")
 	payload := `{"intent_analysis":{"status":"analyzed","primary_intent":"failed-attempt"}}`
 	if err = s.AppendEvent(Event{ID: "earlier", SessionID: "research", ExecutionID: oldExec, Kind: string(domain.EventAnalysisCompleted), Payload: payload, CreatedAt: "2020-01-01T00:00:00Z"}); err != nil {
 		t.Fatal(err)

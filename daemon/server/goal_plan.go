@@ -3,10 +3,8 @@ package server
 import (
 	"context"
 	"encoding/json"
-	"errors"
 
 	"zbot/daemon/server/apigen"
-	"zbot/shard/engine/store"
 	"zbot/zh/domain"
 )
 
@@ -50,30 +48,5 @@ func (s *Server) loadGoalState(ctx context.Context, sessionID string, state *api
 		}
 		state.GoalProgress = payload.GoalProgress
 	}
-	attempt, err := s.db.LatestRecoverableAttempt(sessionID)
-	if err != nil || attempt == nil {
-		return err
-	}
-	// the packet's shape is still checked (a typed reason when it cannot be built); the reuse check left with the eino engine (30)
-	_, err = s.db.BuildSynthesisPacket(ctx, sessionID, attempt.ID)
-	if errors.Is(err, store.ErrSynthesisUnavailable) {
-		return nil
-	}
-	if errors.Is(err, store.ErrSynthesisContextLimit) || errors.Is(err, store.ErrSynthesisEncoding) {
-		// Expose a typed reason without claiming the evidence was authorized.
-		reason := apigen.ContextLimit
-		if errors.Is(err, store.ErrSynthesisEncoding) {
-			reason = apigen.UnsupportedEncoding
-		}
-		state.SynthesisCandidate = &apigen.SynthesisCandidate{AttemptId: attempt.ID, ExecutionId: attempt.ExecutionID, Status: apigen.SynthesisCandidateStatus(attempt.Status), UnavailableReason: &reason}
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if s.synthesis == nil {
-		return nil
-	}
-	state.SynthesisCandidate = &apigen.SynthesisCandidate{AttemptId: attempt.ID, ExecutionId: attempt.ExecutionID, Status: apigen.SynthesisCandidateStatus(attempt.Status)}
 	return nil
 }

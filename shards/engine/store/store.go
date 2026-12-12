@@ -431,7 +431,24 @@ func nullStr(s string) any {
 // parent, returning its id. The executions table's parent_id + delegation
 // columns carry the tree.
 func (s *Store) CreateChildExecution(sessionID, parentExecID, agentName string) (string, error) {
-	return s.createChildExecution(sessionID, parentExecID, agentName, false, "", "", false)
+	if sessionID == "" || parentExecID == "" || agentName == "" {
+		return "", fmt.Errorf("store: child identity is incomplete")
+	}
+	id := fmt.Sprintf("exec-child-%s-%d-%d", agentName, time.Now().UnixNano(), childSeq.Add(1))
+	res, err := s.db.Exec(`INSERT INTO executions (id, session_id, parent_id, agent, status, delegation, created_at)
+		SELECT ?, ?, id, ?, 'running', ?, ? FROM executions WHERE id = ? AND session_id = ?`,
+		id, sessionID, agentName, agentName, now(), parentExecID, sessionID)
+	if err != nil {
+		return "", fmt.Errorf("store: create child execution: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return "", fmt.Errorf("store: child execution result: %w", err)
+	}
+	if n != 1 {
+		return "", fmt.Errorf("store: child parent is unavailable in session")
+	}
+	return id, nil
 }
 
 // DB exposes the raw handle for tests that need to inject schema-level

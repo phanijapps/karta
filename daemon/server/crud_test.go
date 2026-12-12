@@ -425,7 +425,7 @@ func TestSessionState(t *testing.T) {
 	// The state carries the session's executions (root + analyst +
 	// children) with their cost — the run footer's source.
 	root, _ := db.EnsureSession(sid, "research")
-	analyst, _ := db.CreateAnalysisExecution(sid, "intent-analyst", "analyze")
+	analyst := insertLegacyAnalystRow(t, db, sid, root, "analyze")
 	child, _ := db.CreateChildExecution(sid, root, "research-agent")
 	_ = db.FinishExecution(child, "completed", "", 1102, 7961)
 	child2, _ := db.CreateChildExecution(sid, root, "builder-agent")

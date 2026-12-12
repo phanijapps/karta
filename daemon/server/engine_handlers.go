@@ -133,11 +133,6 @@ func (s *Server) refreshActiveRuns() {
 	runs, err := s.db.ActiveRuns()
 	if err == nil {
 		s.activeRuns = runs
-		if s.synthesis != nil {
-			for _, id := range s.synthesis.ActiveSessions() {
-				s.activeRuns[id] = true
-			}
-		}
 	}
 }
 
@@ -337,9 +332,6 @@ func (s *Server) LeaveWard(w http.ResponseWriter, r *http.Request, sessionId api
 
 // CancelSession stops a session's active run.
 func (s *Server) CancelSession(w http.ResponseWriter, r *http.Request, sessionId apigen.SessionId) {
-	if s.synthesis != nil {
-		s.synthesis.Cancel(string(sessionId))
-	}
 	if err := s.engine.Cancel(r.Context(), string(sessionId)); err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
 		return

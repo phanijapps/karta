@@ -44,7 +44,7 @@ func TestSSEFramesAttributed(t *testing.T) {
 	}
 	// The analyst's row, as an older daemon persisted it: retired (38c) —
 	// it stays in the database and never reaches the stream.
-	analyst, _ := db.CreateAnalysisExecution("sess-a", "intent-analyst", "analyze")
+	analyst := insertLegacyAnalystRow(t, db, "sess-a", root, "analyze")
 	an, _ := json.Marshal(map[string]any{"text": "Task Analysis: x", "agent": "intent-analyst", "intent_analysis": map[string]any{"status": "analyzed", "primary_intent": "x"}})
 	if err := db.AppendEvent(zbotstore.Event{ID: "evt-analysis", SessionID: "sess-a", ExecutionID: analyst, Kind: "analysis_completed", Payload: string(an)}); err != nil {
 		t.Fatal(err)
