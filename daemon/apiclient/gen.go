@@ -2225,22 +2225,37 @@ func (e PutUiPreferencesJSONBodyLayoutRightTab) Valid() bool {
 
 // Agent defines model for Agent.
 type Agent struct {
+	// Compaction Optional context compaction mode override (default, none, clear, input-guard).
+	Compaction *string `json:"compaction,omitempty"`
+
 	// Description The when-to-delegate hint; empty = not offered for delegation (goal-request use only).
 	Description *string `json:"description,omitempty"`
 	DisplayName *string `json:"display_name,omitempty"`
 
+	// Folder Optional dedicated local folder bound to this agent (outside ~/.zbot).
+	Folder *string `json:"folder,omitempty"`
+
 	// MaxDepth Delegation grant — the agent may spawn children while their depth stays below this (0 = never).
 	MaxDepth *int `json:"max_depth,omitempty"`
+
+	// MaxSteps Optional step budget override for this agent (0 = engine default).
+	MaxSteps *int `json:"max_steps,omitempty"`
 
 	// Model Provenance — the agent's optional provider/model-id override.
 	Model *string `json:"model,omitempty"`
 	Name  string  `json:"name"`
+
+	// PromptKind Optional prompt kind under config/prompts/kinds/<name>.yaml.
+	PromptKind *string `json:"prompt_kind,omitempty"`
 
 	// Source The definition file the registry loaded.
 	Source *string `json:"source,omitempty"`
 
 	// Tools Tool allowlist (empty array = explicit no-tools; absent = all tools).
 	Tools *[]string `json:"tools,omitempty"`
+
+	// Ward Optional dedicated ward bound to this agent.
+	Ward *string `json:"ward,omitempty"`
 }
 
 // AgentList defines model for AgentList.

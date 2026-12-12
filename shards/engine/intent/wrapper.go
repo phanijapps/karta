@@ -38,6 +38,12 @@ type Config struct {
 	// agent-named runs (the engine appends them to the agent's own body).
 	// A nil composer, or an error, fails the run loudly — no empty prompts.
 	RenderResearch func(inputs sysprompt.Inputs, dynamicOnly bool) (string, error)
+	// RenderKind optionally renders a named prompt kind when an agent
+	// definition declares `prompt_kind: <name>`.
+	RenderKind func(kind string, inputs sysprompt.Inputs, dynamicOnly bool) (string, error)
+	// EnsureWard optionally enters a ward declared on an agent definition
+	// (`ward: <name>`) before the run begins. Nil when no vault is bound.
+	EnsureWard func(ctx context.Context, sessionID, ward string) error
 	// PrepareResearchIntent binds a root research send to its durable session purpose.
 	PrepareResearchIntent func(string, string) (bool, bool, string, *domain.IntentAnalysisPayload, error)
 	// AbortResearchStart releases only a newly claimed goal when startup fails.
@@ -77,6 +83,34 @@ type Wrapper struct {
 func (w *Wrapper) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan domain.TimelineEvent, error) {
 	if err := req.Budget.Validate(); err != nil {
 		return nil, err
+	}
+	// Resolve `$<agent> <prompt>` before model binding & prompt composition so
+	// agent definitions work uniformly across /api/goals and /api/chat/send.
+	if req.Agent == "" {
+		if name, prompt, ok, perr := registry.ParseAgentCommand(req.Goal); ok {
+			if perr != nil {
+				return nil, fmt.Errorf("intent: %w", perr)
+			}
+			req.Agent = name
+			req.Goal = prompt
+		}
+	}
+	var agentSpec registry.AgentSpec
+	hasAgent := false
+	if req.Agent != "" && w.Snapshot != nil {
+		spec, aerr := registry.ResolveAgent(w.snapshot(), req.Agent)
+		if aerr != nil {
+			return nil, fmt.Errorf("intent: %w", aerr)
+		}
+		agentSpec = spec
+		hasAgent = true
+	}
+	// If the agent owns a dedicated ward, enter it before model binding so
+	// ward orchestrator & local-only rules apply cleanly.
+	if hasAgent && agentSpec.Ward != "" && req.SessionID != "" && w.Cfg.EnsureWard != nil {
+		if werr := w.Cfg.EnsureWard(ctx, req.SessionID, agentSpec.Ward); werr != nil {
+			return nil, fmt.Errorf("intent: agent %q ward %q: %w", agentSpec.Name, agentSpec.Ward, werr)
+		}
 	}
 	req.Budget = w.Cfg.ExecutionBudget.Override(req.Budget)
 	var cancelDeadline context.CancelFunc
@@ -132,11 +166,22 @@ func (w *Wrapper) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan d
 		}
 	}
 
-	// 3) Compose the run's prompt from the research kind. AGENT-NAMED
-	// runs: dynamic sections ONLY (the engine APPENDS them to the agent's
-	// body — the agent's identity is never replaced); root runs: the
-	// whole kind.
-	systemPrompt, err := w.Cfg.RenderResearch(w.promptInputs(ctx, req.SessionID, req.Goal), req.Agent != "")
+	// 3) Compose the run's prompt from the research kind (or the agent's
+	// declared prompt_kind). AGENT-NAMED runs without an explicit prompt_kind
+	// render dynamic sections ONLY (the engine appends them to the agent's
+	// body — the agent's identity is never replaced).
+	steps := w.Cfg.DefaultSteps
+	if hasAgent && agentSpec.MaxSteps > 0 {
+		steps = agentSpec.MaxSteps
+	}
+	inputs := w.promptInputsFor(ctx, req.SessionID, req.Goal, steps, hasAgent, agentSpec)
+	var systemPrompt string
+	var err error
+	if hasAgent && agentSpec.PromptKind != "" && w.Cfg.RenderKind != nil {
+		systemPrompt, err = w.Cfg.RenderKind(agentSpec.PromptKind, inputs, false)
+	} else {
+		systemPrompt, err = w.Cfg.RenderResearch(inputs, req.Agent != "")
+	}
 	if err != nil {
 		return nil, fmt.Errorf("intent: %w", err)
 	}
@@ -180,7 +225,7 @@ func (w *Wrapper) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan d
 		Agent:                req.Agent,
 		Model:                req.Model,
 		Context:              req.Context,
-		MaxSteps:             w.Cfg.DefaultSteps,
+		MaxSteps:             steps,
 		SystemPrompt:         systemPrompt,
 		ModelSource:          req.ModelSource,
 		ModelReason:          req.ModelReason,

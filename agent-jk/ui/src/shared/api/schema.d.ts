@@ -2285,6 +2285,16 @@ export interface components {
             max_depth?: number;
             /** @description The definition file the registry loaded. */
             source?: string;
+            /** @description Optional dedicated ward bound to this agent. */
+            ward?: string;
+            /** @description Optional dedicated local folder bound to this agent (outside ~/.zbot). */
+            folder?: string;
+            /** @description Optional step budget override for this agent (0 = engine default). */
+            max_steps?: number;
+            /** @description Optional prompt kind under config/prompts/kinds/<name>.yaml. */
+            prompt_kind?: string;
+            /** @description Optional context compaction mode override (default, none, clear, input-guard). */
+            compaction?: string;
         };
         AgentList: {
             agents: components["schemas"]["Agent"][];

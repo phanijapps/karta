@@ -333,7 +333,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// recipe is wiring and stays here; intentpiece owns the lifecycle.
 	intentOut, err := mounted.mountIntent(ctx, intentDeps{
 		cfg: cfg, db: db, provStore: provStore, catalog: catalog,
-		wardVault: wardVault, renderResearch: renderResearch, kit: kit, skillRows: skillRows, caps: mounted.caps,
+		wardVault: wardVault, renderResearch: renderResearch, renderKind: renderer.Render, kit: kit, skillRows: skillRows, caps: mounted.caps,
 	}, intentRecipe)
 	if err != nil {
 		return err

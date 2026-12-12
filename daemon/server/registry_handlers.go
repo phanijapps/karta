@@ -410,6 +410,12 @@ func (s *Server) ListAgents(w http.ResponseWriter, r *http.Request) {
 			Name: spec.Name, DisplayName: nilStrPtr(spec.DisplayName),
 			Description: nilStrPtr(spec.Description), Model: nilStrPtr(spec.Model),
 			MaxDepth: &spec.MaxDepth, Source: nilStrPtr(spec.Path),
+			Ward: nilStrPtr(spec.Ward), Folder: nilStrPtr(spec.Folder),
+			PromptKind: nilStrPtr(spec.PromptKind), Compaction: nilStrPtr(spec.Compaction),
+		}
+		if spec.MaxSteps > 0 {
+			ms := spec.MaxSteps
+			agent.MaxSteps = &ms
 		}
 		if spec.Tools != nil {
 			tools := spec.Tools

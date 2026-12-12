@@ -8,31 +8,28 @@ import (
 	"zbot/shard/engine/sysprompt"
 )
 
-// promptInputs supplies the research kind's dynamic inputs for one run.
+// promptInputs supplies the research kind's dynamic inputs for a root run.
 func (w *Wrapper) promptInputs(ctx context.Context, sessionID, goal string) sysprompt.Inputs {
+	return w.promptInputsFor(ctx, sessionID, goal, w.Cfg.DefaultSteps, false, registry.AgentSpec{})
+}
+
+// promptInputsFor supplies the prompt kind's dynamic inputs for one run,
+// respecting an agent definition's shared-memory recall, skills, and step budget.
+func (w *Wrapper) promptInputsFor(ctx context.Context, sessionID, goal string, steps int, hasAgent bool, spec registry.AgentSpec) sysprompt.Inputs {
 	inputs := w.emptyInputs()
-	if w.RecallFn != nil {
+	if w.RecallFn != nil && (!hasAgent || spec.WantMemoryRecall()) {
 		mem, kg := w.RecallFn(ctx, goal)
 		inputs["recall"] = func() (string, error) { return sysprompt.Context(mem, kg), nil }
 	}
-	// the skills (34, the FreeHand way): the session's rows — name,
-	// description, path; the model reads one when a task matches. None,
-	// or no index: the section is skipped.
-	if w.SkillRows != nil {
+	if w.SkillRows != nil && (!hasAgent || spec.WantSkills()) {
 		entries := w.SkillRows(sessionID)
 		inputs["skills"] = func() (string, error) { return registry.Rows(entries), nil }
 	}
-	// the MCP servers (36): the configured ones, one line each; none or
-	// no seam: the section is skipped. Read only when the kind lists the
-	// section: the roster seam is a reconcile, not a free read.
 	if w.MCPServers != nil {
 		inputs["mcp"] = func() (string, error) { return sysprompt.MCPBody(w.MCPServers()), nil }
 	}
-	// the budget the engine will apply — the engine's default (28), told
-	// to the model whenever there is one; an empty result skips the
-	// section (the input is always supplied, as every research input is)
-	if n := w.Cfg.DefaultSteps; n > 0 {
-		inputs["budget"] = func() (string, error) { return fmt.Sprintf("Step budget: %d steps.", n), nil }
+	if steps > 0 {
+		inputs["budget"] = func() (string, error) { return fmt.Sprintf("Step budget: %d steps.", steps), nil }
 	}
 	return inputs
 }

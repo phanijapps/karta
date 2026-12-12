@@ -41,6 +41,8 @@ type intentDeps struct {
 	caps *domain.CapabilityRegistry
 	// renderResearch composes a goal run's prompt from the research kind.
 	renderResearch func(inputs sysprompt.Inputs, dynamicOnly bool) (string, error)
+	// renderKind composes any named prompt kind declared on an agent definition.
+	renderKind func(kind string, inputs sysprompt.Inputs, dynamicOnly bool) (string, error)
 }
 
 // intentRecipe is the intent piece's Configure: it builds the engine goal
@@ -102,6 +104,8 @@ func intentRecipe(live intentpiece.Live, d intentDeps) (*intent.Wrapper, func(),
 		},
 		Cfg: intent.Config{
 			RenderResearch:  d.renderResearch,   // the research kind (27): a run's prompt
+			RenderKind:      d.renderKind,       // agent-declared prompt_kind
+			EnsureWard:      ensureWardFor(wardVault, d.kit.ensureWard),
 			DefaultSteps:    d.kit.defaultSteps, // the engine's default, told to the model (28)
 			LocalOnly:       modelrouting.WardLocalOnly(wardVault, db, d.kit.activeWardName),
 			ModelIsLocal:    modelrouting.ModelIsLocal(catalog, provStore),
@@ -133,4 +137,11 @@ func intentRecipe(live intentpiece.Live, d intentDeps) (*intent.Wrapper, func(),
 	}
 	// Nothing this recipe starts outlives the wrapper: it has no undo.
 	return wrapper, nil, nil
+}
+
+func ensureWardFor(vault domain.WardVault, fn func(context.Context, string, string) error) func(context.Context, string, string) error {
+	if vault == nil {
+		return nil
+	}
+	return fn
 }

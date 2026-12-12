@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"zbot/shard/engine/providers"
+	"zbot/shard/engine/registry"
 	"zbot/shard/engine/store"
 	"zbot/zh/domain"
 )
@@ -61,7 +62,7 @@ func (s *Service) SendIn(ctx context.Context, sessionID, text, providerName, mod
 	if err != nil {
 		return SendOutcome{Err: err}
 	}
-	if s.isResearch(sess) {
+	if s.isResearch(sess) || (s.researchPath != nil && registry.IsAgentCommand(text)) {
 		return s.researchLocked(ctx, sess.ID, text, providerName, model)
 	}
 	return s.runExchange(ctx, sess, text, providerName, model, epoch, nil, nil)
@@ -72,16 +73,27 @@ func (s *Service) SendIn(ctx context.Context, sessionID, text, providerName, mod
 // bus (coalesced). Persistence semantics are IDENTICAL to SendIn: rows
 // append in the same order, the assistant row persists once at
 // completion with its reasoning, and durable-before-volatile holds on
-// every emit. Research sessions complete as units (the engine pipeline
-// is not a token stream): the delta callback never fires for them.
+// every emit. Research sessions and `$<agent>` commands run through the
+// engine pipeline; for `$<agent>` sends, the final answer is also
+// delivered to onDelta so streaming CLI/HTTP callers display it live.
 func (s *Service) SendStreamIn(ctx context.Context, sessionID, text, providerName, model string, onDelta func(Delta)) SendOutcome {
 	epoch := s.clearEpoch.Load()
 	sess, err := s.resolveSession(sessionID)
 	if err != nil {
 		return SendOutcome{Err: err}
 	}
-	if s.isResearch(sess) {
-		return s.researchLocked(ctx, sess.ID, text, providerName, model)
+	isAgentCmd := s.researchPath != nil && registry.IsAgentCommand(text)
+	if s.isResearch(sess) || isAgentCmd {
+		out := s.researchLocked(ctx, sess.ID, text, providerName, model)
+		if isAgentCmd && onDelta != nil && out.Err == nil {
+			for i := len(out.Rows) - 1; i >= 0; i-- {
+				if out.Rows[i].Role == "assistant" && out.Rows[i].Content != "" {
+					onDelta(Delta{Kind: "content", Text: out.Rows[i].Content})
+					break
+				}
+			}
+		}
+		return out
 	}
 	sc, ok := s.completer.(StreamingCompleter)
 	if !ok {
