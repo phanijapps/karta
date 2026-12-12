@@ -50,25 +50,13 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 	calls := 0
 	totals := &schemaUsage{}
 	defer func() {
-		// ctx-ok: einohand-exit — the last rows and frames must outlive the run's ctx,
-		// with a budget that starts HERE, not at run start
-		termCtx, stopTerm := context.WithTimeout(context.WithoutCancel(ctx), exitBudget)
-		defer stopTerm()
 		leftover := run.steers.closeAndDrain()
 		run.grants.mu.Lock()
 		run.grants.closed = true
 		leftGrants := run.grants.entries
 		run.grants.entries = nil
 		run.grants.mu.Unlock()
-		if len(leftGrants) > 0 {
-			e.emit(termCtx, rc, domain.EventAgentStep, fmt.Sprintf("budget: %d granted step(s) arrived after the run's last step — unused", sumInts(leftGrants)))
-		}
 		e.release(rc.sessionID, run)
-		quiet := rc
-		quiet.events = nil
-		for _, en := range leftover {
-			e.steeringOutcome(termCtx, quiet, en, "undelivered")
-		}
 		// the run's `karta` bridge closes before the terminal frame: a
 		// script still holding a `karta` call gets exit 4, nothing runs late
 		e.closeBridge(rc.execID)
@@ -76,10 +64,21 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 		// cancelled and joined, and every completion precedes the terminal
 		// frame — nothing of this run outlives it
 		if rc.delegator != nil {
-			// ctx-ok: einohand-join — the children's join has a budget of its own, started HERE, so a slow child cannot starve the terminal frames
+			// ctx-ok: einohand-join — the children's join has a budget of its own, started HERE
 			joinCtx, stopJoin := context.WithTimeout(context.WithoutCancel(ctx), childJoinBudget)
 			rc.delegator.join(joinCtx)
 			stopJoin()
+		}
+		// ctx-ok: einohand-exit — the last rows and frames must outlive the run's ctx, with a budget that starts HERE — after the children's join, so a slow child cannot starve the terminal frames (40)
+		termCtx, stopTerm := context.WithTimeout(context.WithoutCancel(ctx), exitBudget)
+		defer stopTerm()
+		quiet := rc
+		quiet.events = nil
+		if len(leftGrants) > 0 {
+			e.emit(termCtx, rc, domain.EventAgentStep, fmt.Sprintf("budget: %d granted step(s) arrived after the run's last step — unused", sumInts(leftGrants)))
+		}
+		for _, en := range leftover {
+			e.steeringOutcome(termCtx, quiet, en, "undelivered")
 		}
 		if n := rc.losses.count(); n > 0 {
 			status, terminal = "failed", ""

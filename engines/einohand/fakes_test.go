@@ -74,6 +74,7 @@ func (f *fakeModel) generate(ctx context.Context, msgs []*schema.Message, offere
 		}
 		if step.stubborn {
 			<-release
+			return nil, context.Canceled // the run it belonged to is gone by now
 		} else {
 			select {
 			case <-release:
@@ -162,12 +163,14 @@ type fakeHooks struct {
 	mu        sync.Mutex
 	decisions map[string]domain.HookDecision
 	seen      []domain.HookEvent
+	ctxErrs   []error                // the context's state at each event (a hook run with an expired one)
 	onEvent   func(domain.HookEvent) // called for every event a runner sees
 }
 
-func (h *fakeHooks) Run(_ context.Context, ev domain.HookEvent) (domain.HookDecision, error) {
+func (h *fakeHooks) Run(ctx context.Context, ev domain.HookEvent) (domain.HookDecision, error) {
 	h.mu.Lock()
 	h.seen = append(h.seen, ev)
+	h.ctxErrs = append(h.ctxErrs, ctx.Err())
 	onEvent := h.onEvent
 	h.mu.Unlock()
 	if onEvent != nil {
@@ -185,6 +188,19 @@ func (h *fakeHooks) events() []domain.HookEvent {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return append([]domain.HookEvent(nil), h.seen...)
+}
+
+// lastCtxErr is the context's state when the runner last saw the event.
+func (h *fakeHooks) lastCtxErr(event domain.HookEventName) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var err error
+	for i, ev := range h.seen {
+		if ev.Event == event && i < len(h.ctxErrs) {
+			err = h.ctxErrs[i]
+		}
+	}
+	return err
 }
 
 // fakeProviders resolves any name to one inert provider.

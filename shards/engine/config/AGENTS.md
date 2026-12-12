@@ -52,11 +52,13 @@ in the dependency graph (nothing here imports registry/eventbus/engine).
   (`upgradeAgentSeedsHonesty`) and only when the user's copy is still
   byte-identical to the embedded pre-honesty seed
   (`seedassets/agents_v1/`) — edited copies are never touched.
-- `delegation.max_depth` (config, default 1) is the operator's hold on
-  nested delegation — decoded strictly, read by no engine since 30 (it
-  returns with agents, F7).
-- `delegation.max_parallel_children` bounds concurrent siblings per parent
-  (default 3, range 1–16) — as above: decoded, unread until agents return.
+- `delegation.max_depth` (config; an ABSENT key is 1, an explicit `0`
+  turns delegation off — `rawKey` tells the two apart, 40a) is the
+  operator's hold on delegation: einohand offers `karta delegate …` to a
+  research root while it is above 0.
+- `delegation.max_parallel_children` bounds the children one root has
+  running at once (default 3, range 1–16); a further launch is refused as
+  busy.
 - `execution` sets goal, child and retrieval deadlines in milliseconds,
   the per-goal per-host retrieval attempt cap, and an optional model-call
   cap. Absent or zero values use defaults: 3,600,000 ms per goal,

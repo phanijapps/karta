@@ -19,7 +19,7 @@ pass shards/engine ./store TestChildExecutionIsTiedToItsParent && echo "AC1 MET"
 ## AC2 — the verb: offered to a root under the cap, refused otherwise; the answer folds back
 
 ```bash
-pass engines/einohand . TestDelegateRunFoldsTheChildsAnswerBack TestDelegateRefusalsAreTyped TestADepthCapOfZeroOffersNoDelegation && pass shards/engine ./config TestDelegationMaxDepth && echo "AC2 MET"
+pass engines/einohand . TestDelegateRunFoldsTheChildsAnswerBack TestDelegateRefusalsAreTyped TestADepthCapOfZeroOffersNoDelegation TestDelegationPassesTheRootAgentAllowlist TestEachDelegateVerbHasItsHelp && pass shards/engine ./config TestDelegationMaxDepth && echo "AC2 MET"
 ```
 
 ## AC3 — isolation: the child sees its brief, the root sees the answer
@@ -31,7 +31,7 @@ pass engines/einohand . TestTheChildSeesOnlyItsBriefAndTheRootOnlyTheAnswer && e
 ## AC4 — one lifetime: cancel joins the children; a timed-out wait leaves them be
 
 ```bash
-pass engines/einohand . TestCancellingTheParentCancelsTheChild TestDelegateWaitTimesOutWithoutCancelling TestAStragglerChildDoesNotTakeTheParentDown TestTheChildrenCapHoldsUnderParallelLaunches && echo "AC4 MET"
+pass engines/einohand . TestCancellingTheParentCancelsTheChild TestDelegateWaitTimesOutWithoutCancelling TestAStragglerChildDoesNotTakeTheParentDown TestTheChildrenCapHoldsUnderParallelLaunches TestAChildFiresNoSessionHookAndCancelWaitsItsTime TestForwardEndsWithItsContext && echo "AC4 MET"
 ```
 
 ## AC5 — the product and the stream
@@ -79,6 +79,11 @@ grep -q 'VERIFY_EXIT=0' /tmp/ac40a-verify.log && echo "AC6 MET"
 | 40a.3 a child never closes or opens the session (round 1, P1-1) | the terminal `session` frame for a child too | `a child closed or opened the session mid-run: {… Kind:session …}` |
 | 40a.4 a straggler child cannot take the parent down (round 1, P0-1) | the completion on the stream unguarded | `panic: send on closed channel` |
 | 40a.4 the cap holds under parallel launches (round 1, P0-2) | launches in flight not counted | `children under a cap of one: [{… Task:second …}]` |
+| 40a.4 the slot is held until the child is counted (round 2, P1-2) | a window between the count's release and the insert | `children under a cap of one: [{… Task:first Status:cancelled} …]` (two) |
+| 40a.4 the exit's own budget starts after the join (round 2, P1-1) | the exit's context created before the join | `the session-end hook ran with an expired context: context deadline exceeded` |
+| 40a.4 a forward ends with its context (round 2, P0-1) | `forward` without its context's end | `forward blocked past its context's end on a full stream` |
+
+Round 2's other findings are pinned by tests without plants: the root agent's allowlist (`TestDelegationPassesTheRootAgentAllowlist`), each verb's help (`TestEachDelegateVerbHasItsHelp`), no child session hook and the cancel timeout (`TestAChildFiresNoSessionHookAndCancelWaitsItsTime`), the slideout's refused launch and bridged wait (`delegation-steps.test.ts`).
 
 Not tripping, recorded: *a child is never offered delegation* (`withoutDelegation` out of `startChild`) — the delegator gate refuses the verb to a child before its inventory matters, so the inventory filter is defence in depth, not the guard.
 

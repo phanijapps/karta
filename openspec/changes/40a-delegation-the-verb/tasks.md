@@ -5,4 +5,4 @@
 - [x] 40a.3 **The engine:** the `delegate` family on the seam (`delegateVerbs`, four capabilities), the delegator (admission, the cap, launch, supervise, join, wait/status/cancel), the child's run (`startChild`), the root's prompt note and `karta help delegate`; `Deps.Delegation` from the config.
 - [x] 40a.4 **Isolation and lifetime:** the history filtered by execution; a child's bounds; the parent's exit joins its children; the end state a delegator reads.
 - [x] 40a.5 **The chat stream:** a `karta delegate …` bash call is named by its verb; the child nests under the call that started it; wait/status/cancel read as what they do.
-- [ ] 40a.6 **Records:** eighteen plants, the `engine-delegation` and `agent-engine` deltas, the package documents, the product record; plants; the oracle; `zbot-reviewer`.
+- [ ] 40a.6 **Records:** twenty-one plants, the `engine-delegation` and `agent-engine` deltas, the package documents, the product record; plants; the oracle; `zbot-reviewer`.

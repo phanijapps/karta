@@ -46,8 +46,8 @@ var (
 	childJoinBudget = 5 * time.Second // the parent's exit waits this long for its children to close
 )
 
-// admissionHook is a test seam: called between a launch's reservation and
-// its record, where two launches at once overlap (nil in production).
+// admissionHook is a test seam: called between a launch's record and its
+// count, where two launches at once overlap (nil in production).
 var admissionHook func()
 
 // The delegation verbs' inner names: capabilities on the seam like any
@@ -218,14 +218,14 @@ func (d *delegator) start(ctx context.Context, agentName, task, callID string) d
 	}
 	d.pending++
 	d.mu.Unlock()
+	id, err := d.e.deps.Store.StartChildExecution(d.parent.sessionID, d.parent.execID, spec.Name, task)
 	if admissionHook != nil {
 		admissionHook()
 	}
-	id, err := d.e.deps.Store.StartChildExecution(d.parent.sessionID, d.parent.execID, spec.Name, task)
-	d.mu.Lock()
-	d.pending--
-	d.mu.Unlock()
 	if err != nil {
+		d.mu.Lock()
+		d.pending--
+		d.mu.Unlock()
 		return refusalText(CodeToolFailed, "the child could not be recorded: "+boundTo(err.Error(), 512))
 	}
 	// the child outlives this call (the bash step's own bound) and ends with
@@ -237,6 +237,7 @@ func (d *delegator) start(ctx context.Context, agentName, task, callID string) d
 		sessionID: d.parent.sessionID, losses: &lossLog{}, ctx: childCtx, done: make(chan struct{})}
 	c := &childRun{e: d.e, id: id, agent: spec.Name, task: task, callID: callID, run: run, settled: make(chan struct{}), startedAt: time.Now(), state: "running"}
 	d.mu.Lock()
+	d.pending--        // the slot is held until the child is counted: no window in which it is neither
 	ending := d.ending // the run's end overtook the launch: the row closes at once, nothing runs
 	if !ending {
 		d.children[id] = c
@@ -261,7 +262,7 @@ func (d *delegator) start(ctx context.Context, agentName, task, callID string) d
 	quiet.events = nil
 	d.e.emitEvent(ctx, quiet, domain.EventDelegationStarted, text, started,
 		map[string]any{"text": text, "agent": d.rc.agent, "delegation": started.Delegation})
-	d.forward(*started)
+	d.forward(ctx, *started) // the driver's own goroutine: bounded by the call's context too
 	go d.launch(c, events, started.ID, stopWatch, spec)
 	return domain.Result{Output: fmt.Sprintf("started %s (%s) — %s\nkarta delegate wait %s — its answer · karta delegate status %s — its state · karta delegate cancel %s — end it", id, spec.Name, firstLine(task), id, id, id)}
 }
@@ -294,7 +295,8 @@ func (d *delegator) closeChild(c *childRun, reason string) {
 // the child closed, records its completion on the parent's Timeline.
 func (d *delegator) supervise(c *childRun, events chan domain.TimelineEvent, stopWatch func() bool) {
 	for ev := range events {
-		d.forward(ev) // durable already (emitEvent appended it): the parent's stream carries the child's frames
+		// ctx-ok: einohand-frames — the supervisor's forwarding waits on the stream while the parent runs; the stream's closing is what ends it
+		d.forward(context.WithoutCancel(d.parent.ctx), ev) // durable already (emitEvent appended it): the parent's stream carries the child's frames
 	}
 	<-c.run.done
 	stopWatch()
@@ -313,14 +315,16 @@ func (d *delegator) supervise(c *childRun, events chan domain.TimelineEvent, sto
 	quiet := d.rc
 	quiet.events = nil // the record and the bus first, then the stream through the guard: never a send on a closed channel
 	d.e.emitEvent(ctx, quiet, domain.EventDelegationCompleted, text, evt, map[string]any{"text": text, "agent": d.rc.agent, "delegation": payload})
-	d.forward(*evt)
+	d.forward(ctx, *evt) // a draining consumer still reads a cancelled child's completion (its settle budget is fresh)
 	close(c.settled)
 }
 
 // forward carries one of the child's frames to the parent's stream —
-// never after the stream's closing began, and never blocked on it once it
-// did.
-func (d *delegator) forward(ev domain.TimelineEvent) {
+// never after the stream's closing began, never blocked on it once it
+// did, and never past its context's end (the caller's when it waits
+// synchronously: the driver's own goroutine must not block on a stream
+// nobody drains — review round 2, P0-1).
+func (d *delegator) forward(ctx context.Context, ev domain.TimelineEvent) {
 	d.streamMu.RLock()
 	defer d.streamMu.RUnlock()
 	if d.streamClosed {
@@ -329,6 +333,7 @@ func (d *delegator) forward(ev domain.TimelineEvent) {
 	select {
 	case d.rc.events <- ev:
 	case <-d.streamClosing:
+	case <-ctx.Done():
 	}
 }
 

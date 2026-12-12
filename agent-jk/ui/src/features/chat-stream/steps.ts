@@ -313,9 +313,13 @@ export function delegationGroups(rows: ChatMessage[]): DelegationGroup[] {
     if (m.role === "tool" && m.tool_name === WAIT_DELEGATE_TOOL) {
       // `karta delegate wait ID` returned (40): the child's answer is the
       // report of the group it waited on, bound by the child's id.
-      const waited = m.tool_call_id ? waits.get(m.tool_call_id) : undefined;
-      const g = waited ? groups.find((x) => x.executionId === waited) : undefined;
-      if (g && !/still running/.test(m.content ?? "")) {
+      // The child waited on: the call's argument, else the result itself
+      // (a script's bridged wait, or a page that starts after the call).
+      const waited = (m.tool_call_id ? waits.get(m.tool_call_id) : undefined) ?? /^exec-child-[\w-]+/.exec(m.content ?? "")?.[0];
+      const open = groups.filter((x) => !x.done && x.executionId === "");
+      const g = (waited ? groups.find((x) => x.executionId === waited) : undefined) ?? (open.length === 1 ? open[0] : undefined);
+      if (g && waited) g.executionId = g.executionId || waited;
+      if (g && !/^exec-child-\S+\s+\S+:\s+still running/.test(m.content ?? "")) {
         g.report = m.content ?? "";
         g.done = true;
       }
@@ -330,9 +334,8 @@ export function delegationGroups(rows: ChatMessage[]): DelegationGroup[] {
       // last tool-free row).
       const g = m.tool_call_id ? byCall.get(m.tool_call_id) : [...groups].reverse().find((x) => !x.done);
       if (g) {
-        if (m.tool_name === RUN_DELEGATE_TOOL) {
-          const child = /exec-child-[\w-]+/.exec(m.content ?? "");
-          if (child) g.executionId = child[0];
+        if (m.tool_name === RUN_DELEGATE_TOOL && /exec-child-[\w-]+/.test(m.content ?? "")) {
+          g.executionId = /exec-child-[\w-]+/.exec(m.content ?? "")![0];
         } else {
           g.report = m.content ?? "";
           g.done = true;

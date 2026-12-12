@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -459,10 +460,11 @@ func TestADepthCapOfZeroOffersNoDelegation(t *testing.T) {
 // the parent closes cleanly, and the child's completion is still recorded
 // — never a send on the closed channel.
 func TestAStragglerChildDoesNotTakeTheParentDown(t *testing.T) {
-	old := childJoinBudget
-	childJoinBudget = 150 * time.Millisecond
-	t.Cleanup(func() { childJoinBudget = old })
+	oldJoin, oldExit := childJoinBudget, exitBudget
+	childJoinBudget, exitBudget = 300*time.Millisecond, 150*time.Millisecond // the join outlasts the exit's budget: the exit's own must start only afterwards (review round 2, P1-1)
+	t.Cleanup(func() { childJoinBudget, exitBudget = oldJoin, oldExit })
 	release := make(chan struct{})
+	var releaseOnce sync.Once
 	var h *harness
 	h = delegationHarness(t, 6, Delegation{MaxDepth: 1, MaxChildren: 3},
 		[]scriptStep{toolStep("c1", "karta delegate run --agent reviewer -- a long review"), react(func([]*schema.Message) *schema.Message {
@@ -472,6 +474,7 @@ func TestAStragglerChildDoesNotTakeTheParentDown(t *testing.T) {
 			return &schema.Message{Role: schema.Assistant, Content: "not waiting"}
 		})},
 		[]scriptStep{{block: true, stubborn: true, release: release}}, reviewerAgent())
+	t.Cleanup(func() { releaseOnce.Do(func() { close(release) }) }) // never a leaked child goroutine — released before the harness's cleanups
 	events := drain(t, mustRun(t, h, "the root goal"))
 	if last := events[len(events)-1]; last.Kind != domain.EventSession || last.Text != "run completed" {
 		t.Fatalf("terminal = %s %q", last.Kind, last.Text)
@@ -481,20 +484,55 @@ func TestAStragglerChildDoesNotTakeTheParentDown(t *testing.T) {
 	if len(kids) != 1 || kids[0].Status != "running" {
 		t.Fatalf("the straggler: %+v", kids)
 	}
-	close(release) // the stubborn call returns long after the parent's stream closed
+	releaseOnce.Do(func() { close(release) }) // the stubborn call returns long after the parent's stream closed
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		kids, _ = h.st.ChildExecutions(sid, "exec-root-"+sid)
-		if kids[0].Status != "running" {
-			break
+		done, _ := h.st.LatestEventOfKind(sid, string(domain.EventDelegationCompleted))
+		if kids[0].Status != "running" && done != nil {
+			break // the row closed AND the completion is on the Timeline
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("the straggler never closed: %+v", kids[0])
+			t.Fatalf("the straggler never closed: %+v (completion recorded: %v)", kids[0], done != nil)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if n, _ := h.st.LatestEventOfKind(sid, string(domain.EventDelegationCompleted)); n == nil {
-		t.Fatal("the straggler's completion was not recorded")
+	// the exit's own budget began AFTER the join: the session-end hook ran with a live context
+	if err := h.hooks.lastCtxErr(domain.HookSessionEnd); err != nil {
+		t.Fatalf("the session-end hook ran with an expired context: %v", err)
+	}
+}
+
+// TestForwardEndsWithItsContext (review round 2, P0-1): a frame forwarded
+// on the driver's own goroutine never blocks past its context's end — a
+// stream nobody drains must not hold the driver — and stops for good once
+// the stream closed.
+func TestForwardEndsWithItsContext(t *testing.T) {
+	ch := make(chan domain.TimelineEvent, 1)
+	ch <- domain.TimelineEvent{} // full
+	d := &delegator{rc: runScope{events: ch}, streamClosing: make(chan struct{})}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	done := make(chan struct{})
+	go func() {
+		d.forward(ctx, domain.TimelineEvent{})
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("forward blocked past its context's end on a full stream")
+	}
+	d.closeStream()
+	closed := make(chan struct{})
+	go func() {
+		d.forward(context.Background(), domain.TimelineEvent{})
+		close(closed)
+	}()
+	select {
+	case <-closed:
+	case <-time.After(2 * time.Second):
+		t.Fatal("forward blocked on a closed stream with a live context")
 	}
 }
 
@@ -502,10 +540,11 @@ func TestAStragglerChildDoesNotTakeTheParentDown(t *testing.T) {
 // two launches at once through the run's bridge — a script's two `karta`
 // calls — cannot both pass a cap of one.
 func TestTheChildrenCapHoldsUnderParallelLaunches(t *testing.T) {
-	admissionHook = func() { time.Sleep(300 * time.Millisecond) } // both launches are between reservation and record at once
+	admissionHook = func() { time.Sleep(400 * time.Millisecond) } // a launch sits between its record and its count for this long
 	t.Cleanup(func() { admissionHook = nil })
 	h := delegationHarness(t, 6, Delegation{MaxDepth: 1, MaxChildren: 1},
-		[]scriptStep{toolStep("c1", "( karta delegate run --agent reviewer -- first & karta delegate run --agent reviewer -- second & wait ); echo launched"), scriptStep{text: "done"}},
+		// the second launch keeps trying while the first sits between its record and its count
+		[]scriptStep{toolStep("c1", "( karta delegate run --agent reviewer -- first & for i in $(seq 30); do karta delegate run --agent reviewer -- second && break; sleep 0.1; done; wait ); echo launched"), scriptStep{text: "done"}},
 		[]scriptStep{{block: true}}, reviewerAgent())
 	events := drain(t, mustRun(t, h, "the root goal"))
 	if last := events[len(events)-1]; last.Text != "run completed" {
@@ -518,5 +557,107 @@ func TestTheChildrenCapHoldsUnderParallelLaunches(t *testing.T) {
 	}
 	if n := len(byKind(events, domain.EventDelegationStarted)); n != 1 {
 		t.Fatalf("delegation_started events: %d", n)
+	}
+}
+
+// TestDelegationPassesTheRootAgentAllowlist (review round 2, round-1 P1-3):
+// a root agent whose `tools` names no delegate verb is offered none and
+// told nothing — the verbs are capabilities like any other.
+func TestDelegationPassesTheRootAgentAllowlist(t *testing.T) {
+	root := registry.AgentSpec{Name: "coordinator", SystemPrompt: "You coordinate.", Description: "Coordinates", Tools: []string{"read"}}
+	h := delegationHarness(t, 6, Delegation{MaxDepth: 1, MaxChildren: 3},
+		[]scriptStep{toolStep("c1", "karta help"), toolStep("c2", "karta help delegate"), toolStep("c3", "karta delegate run --agent reviewer -- x"), scriptStep{text: "done"}},
+		nil, reviewerAgent(), root)
+	h.agent = &root // the root runs AS this agent
+	drain(t, mustRun(t, h, "the root goal"))
+	sid := "s-" + t.Name()
+	rows, _ := h.st.Replay(sid, 0, 200)
+	outs := map[string]string{}
+	for _, r := range rows {
+		if r.Role == "tool" {
+			outs[r.ToolCallID] = r.Content
+		}
+	}
+	if strings.Contains(outs["c1"], "karta delegate") || strings.Contains(outs["c2"], "Agents this run may delegate to") {
+		t.Fatalf("a root agent without the verbs is shown them:\n%s\n%s", outs["c1"], outs["c2"])
+	}
+	if !strings.Contains(outs["c2"], "no karta delegate verbs are offered") || !strings.Contains(outs["c3"], "[not_offered]") {
+		t.Fatalf("the verbs must be refused as not offered: %q; %q", outs["c2"], outs["c3"])
+	}
+	if n := requestsMentioning(h.model, "`karta help delegate` lists the agents"); len(n) != 0 {
+		t.Fatal("a root agent without the verbs was told it may delegate")
+	}
+}
+
+// TestEachDelegateVerbHasItsHelp (review round 2, round-1 P1-4): the help
+// footer promises `karta help VERB` for a verb's arguments — the delegate
+// verbs keep the promise.
+func TestEachDelegateVerbHasItsHelp(t *testing.T) {
+	h := delegationHarness(t, 6, Delegation{MaxDepth: 1, MaxChildren: 3},
+		[]scriptStep{
+			toolStep("c1", "karta help delegate run"), toolStep("c2", "karta delegate wait --help"), toolStep("c3", "karta help delegate status"),
+			toolStep("c4", "karta help delegate"), scriptStep{text: "done"},
+		}, nil, reviewerAgent())
+	drain(t, mustRun(t, h, "the root goal"))
+	sid := "s-" + t.Name()
+	rows, _ := h.st.Replay(sid, 0, 200)
+	outs := map[string]string{}
+	for _, r := range rows {
+		if r.Role == "tool" {
+			outs[r.ToolCallID] = r.Content
+		}
+	}
+	for id, want := range map[string]string{"c1": "karta delegate run --agent NAME -- TASK", "c2": "karta delegate wait ID [--timeout SECONDS]", "c3": "karta delegate status ID"} {
+		if !strings.HasPrefix(outs[id], want) {
+			t.Fatalf("%s = %q (want help starting %q)", id, outs[id], want)
+		}
+	}
+	if !strings.Contains(outs["c4"], "reviewer — Reviews plans for flaws") {
+		t.Fatalf("the family help lists the agents: %q", outs["c4"])
+	}
+}
+
+// TestAChildFiresNoSessionHookAndCancelWaitsItsTime (review round 2,
+// round-1 P1-1/P1-5): the session hooks fire once for the session, never
+// for a child; a `cancel` whose child cannot stop in time says so.
+func TestAChildFiresNoSessionHookAndCancelWaitsItsTime(t *testing.T) {
+	release := make(chan struct{})
+	var once sync.Once
+	oldJoin, oldExit := childJoinBudget, exitBudget
+	childJoinBudget, exitBudget = 200*time.Millisecond, 200*time.Millisecond // the stuck child must not hold the parent's exit past the drain's patience
+	t.Cleanup(func() { childJoinBudget, exitBudget = oldJoin, oldExit })
+	var h *harness
+	h = delegationHarness(t, 6, Delegation{MaxDepth: 1, MaxChildren: 3},
+		[]scriptStep{toolStep("c1", "karta delegate run --agent reviewer -- a long review"), react(func(msgs []*schema.Message) *schema.Message {
+			for h.child.callCount() == 0 {
+				time.Sleep(5 * time.Millisecond)
+			}
+			return bashCall("c2", "karta delegate cancel "+childID(msgs))
+		}), scriptStep{text: "done"}},
+		[]scriptStep{{block: true, stubborn: true, release: release}}, reviewerAgent())
+	t.Cleanup(func() { once.Do(func() { close(release) }) }) // released before the harness's cleanups
+	drain(t, mustRun(t, h, "the root goal"))
+	sid := "s-" + t.Name()
+	rows, _ := h.st.Replay(sid, 0, 200)
+	var cancelRow string
+	for _, r := range rows {
+		if r.Role == "tool" && r.ToolCallID == "c2" {
+			cancelRow = r.Content
+		}
+	}
+	if !strings.Contains(cancelRow, "cancelling") {
+		t.Fatalf("a cancel the child did not answer in time: %q", cancelRow)
+	}
+	starts, ends := 0, 0
+	for _, he := range h.hooks.events() {
+		if he.Event == domain.HookSessionStart {
+			starts++
+		}
+		if he.Event == domain.HookSessionEnd {
+			ends++
+		}
+	}
+	if starts != 1 || ends != 1 { // the root's own, once each; the child (still running, and never) fires none
+		t.Fatalf("session hooks: %d starts, %d ends — the child fired the session's", starts, ends)
 	}
 }

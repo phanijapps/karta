@@ -51,6 +51,24 @@ test('a karta delegate command is named by its verb, with the agent, the task an
   assert.equal(delegationTarget('delegate_wait', { id: 'x' }), '');
 });
 
+test('the slideout group: a refused launch is done at once with its refusal; a wait without its call row binds by the result', () => {
+  const refused = delegationGroups([
+    { id: 'a1', role: 'assistant', content: '', tool_calls: bash('c1', 'karta delegate run --agent nobody -- x'), agent: '', execution_id: 'exec-root-s', seq: 1 },
+    { id: 't1', role: 'tool', tool_call_id: 'c1', tool_name: 'delegate_run', content: '[not_offered] no agent "nobody"', agent: '', execution_id: 'exec-root-s', seq: 2 },
+  ] as never);
+  assert.equal(refused.length, 1);
+  assert.equal(refused[0].done, true, 'a refusal never shows as working');
+  assert.match(refused[0].report, /no agent/);
+  // a wait whose call row is not in the page (a script's, or a later page): the result names the child
+  const bridged = delegationGroups([
+    rows[1],
+    { id: 'tw', role: 'tool', tool_call_id: 'script:3', tool_name: 'delegate_wait', content: `${CHILD} reviewer completed — its answer:\nthe review: three flaws`, agent: '', execution_id: 'exec-root-s', seq: 3 },
+  ] as never);
+  assert.equal(bridged.length, 1);
+  assert.equal(bridged[0].executionId, CHILD);
+  assert.equal(bridged[0].done, true);
+});
+
 test('the slideout group: the launch binds the child by id, the child\'s rows and answer join it, wait closes it', () => {
   const groups = delegationGroups(rows as never);
   assert.equal(groups.length, 1);
