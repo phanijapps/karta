@@ -342,17 +342,22 @@ export async function getSessionState(
   }
 }
 
-const SYNTHESIS_RETRY_ROUTE = "/api/sessions/{sessionId}/synthesis-retries" satisfies keyof paths;
-type RetrySynthesisOperation = operations["retrySynthesis"];
-type RetrySynthesisBody = RetrySynthesisOperation["requestBody"]["content"]["application/json"];
-type RetrySynthesisResponse = RetrySynthesisOperation["responses"][201]["content"]["application/json"];
+const CANCEL_SESSION_ROUTE = "/api/sessions/{sessionId}/cancel" as const satisfies keyof paths;
 
-/** Start a new tool-free synthesis from one saved attempt. */
-export async function retrySynthesis(sessionId: string, sourceAttemptId: string): Promise<{ ok: true; executionId: string } | { ok: false; error: string }> {
-  const body: RetrySynthesisBody = { source_attempt_id: sourceAttemptId };
-  return callOperation("retrySynthesis", SYNTHESIS_RETRY_ROUTE.replace("{sessionId}", encodeURIComponent(sessionId)),
-    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
-    (res, value) => res.status === 201 ? { ok: true, executionId: (value as RetrySynthesisResponse).execution_id } : null);
+/** Stop a session's active engine run (POST /api/sessions/{sessionId}/cancel).
+ * The daemon's mutation guard requires a JSON content type on every POST, so
+ * the body travels as `{}` with the header — the same shape `leaveWard` sends. */
+export async function cancelSession(sessionId: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${BASE}${CANCEL_SESSION_ROUTE.replace("{sessionId}", encodeURIComponent(sessionId))}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -1389,20 +1394,90 @@ export async function getDefaultModel(): Promise<string> {
   }
 }
 
-/** One configured agent (read-only roster view) — the generated type. */
+/** One configured agent (summary list view) — the generated type. */
 export type AgentEntry = components["schemas"]["Agent"];
+export type AgentDetail = components["schemas"]["AgentDetail"];
+export type AgentCreate = components["schemas"]["AgentCreate"];
+export type AgentUpdate = components["schemas"]["AgentUpdate"];
+export type AgentListResult = { agents: AgentEntry[]; loadErrors: RegistryLoadError[] };
+export type AgentMutationResult<T> = { ok: true; data: T } | { ok: false; code: string; error: string };
+
+const AGENT_ITEM_ROUTE = "/api/agents/{name}" as const satisfies keyof paths;
+
+/** List the agent roster plus per-file load errors (GET /api/agents). */
+export async function listAgentsWithErrors(): Promise<AgentListResult> {
+  try {
+    const res = await fetch(`${BASE}/api/agents`);
+    if (!res.ok) return { agents: [], loadErrors: [] };
+    const body = (await res.json().catch(() => null)) as components["schemas"]["AgentList"] | null;
+    return { agents: body?.agents ?? [], loadErrors: body?.load_errors ?? [] };
+  } catch {
+    return { agents: [], loadErrors: [] };
+  }
+}
 
 /** List the agent roster (GET /api/agents). */
 export async function listAgents(): Promise<AgentEntry[]> {
+  return (await listAgentsWithErrors()).agents;
+}
+
+/** Read one agent's full definition (GET /api/agents/{name}). */
+export async function getAgent(name: string): Promise<AgentMutationResult<AgentDetail>> {
   try {
-    const res = await fetch(`${BASE}/api/agents`);
-    if (!res.ok) return [];
-    const body = (await res.json().catch(() => null)) as {
-      agents?: AgentEntry[];
-    } | null;
-    return body?.agents ?? [];
+    const res = await fetch(`${BASE}${AGENT_ITEM_ROUTE.replace("{name}", encodeURIComponent(name))}`);
+    const body = (await res.json().catch(() => null)) as AgentDetail | { code?: string; message?: string; error?: { code?: string; message?: string } } | null;
+    if (res.ok && body && "name" in body) return { ok: true, data: body };
+    const errObj = body && "error" in body && body.error ? body.error : (body as { code?: string; message?: string } | null);
+    return { ok: false, code: errObj?.code ?? `http_${res.status}`, error: errObj?.message ?? `HTTP ${res.status}` };
   } catch {
-    return [];
+    return { ok: false, code: "network", error: "Could not reach the daemon." };
+  }
+}
+
+/** Create a declarative YAML agent (POST /api/agents). */
+export async function createAgent(payload: AgentCreate): Promise<AgentMutationResult<AgentDetail>> {
+  try {
+    const res = await fetch(`${BASE}/api/agents`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const body = (await res.json().catch(() => null)) as AgentDetail | { code?: string; message?: string; error?: { code?: string; message?: string } } | null;
+    if (res.status === 201 && body && "name" in body) return { ok: true, data: body };
+    const errObj = body && "error" in body && body.error ? body.error : (body as { code?: string; message?: string } | null);
+    return { ok: false, code: errObj?.code ?? `http_${res.status}`, error: errObj?.message ?? `HTTP ${res.status}` };
+  } catch {
+    return { ok: false, code: "network", error: "Could not reach the daemon." };
+  }
+}
+
+/** Update an existing agent definition (PATCH /api/agents/{name}, full replace, immutable name). */
+export async function updateAgent(name: string, payload: AgentUpdate): Promise<AgentMutationResult<AgentDetail>> {
+  try {
+    const res = await fetch(`${BASE}${AGENT_ITEM_ROUTE.replace("{name}", encodeURIComponent(name))}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const body = (await res.json().catch(() => null)) as AgentDetail | { code?: string; message?: string; error?: { code?: string; message?: string } } | null;
+    if (res.ok && body && "name" in body) return { ok: true, data: body };
+    const errObj = body && "error" in body && body.error ? body.error : (body as { code?: string; message?: string } | null);
+    return { ok: false, code: errObj?.code ?? `http_${res.status}`, error: errObj?.message ?? `HTTP ${res.status}` };
+  } catch {
+    return { ok: false, code: "network", error: "Could not reach the daemon." };
+  }
+}
+
+/** Delete an agent definition (DELETE /api/agents/{name}). */
+export async function deleteAgent(name: string): Promise<AgentMutationResult<void>> {
+  try {
+    const res = await fetch(`${BASE}${AGENT_ITEM_ROUTE.replace("{name}", encodeURIComponent(name))}`, { method: "DELETE" });
+    if (res.status === 204) return { ok: true, data: undefined };
+    const body = (await res.json().catch(() => null)) as { code?: string; message?: string; error?: { code?: string; message?: string } } | null;
+    const errObj = body?.error ?? body;
+    return { ok: false, code: errObj?.code ?? `http_${res.status}`, error: errObj?.message ?? `HTTP ${res.status}` };
+  } catch {
+    return { ok: false, code: "network", error: "Could not reach the daemon." };
   }
 }
 

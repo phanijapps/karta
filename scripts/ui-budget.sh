@@ -23,8 +23,21 @@ cd "$(dirname "$0")/../agent-jk/ui"
 # 2026-12-07: Vite 6 built 494.45 kB JS / 115.45 kB CSS; Vite 8's Oxc and
 # Lightning CSS build 475.74 / 115.28. 480 / 116 keep the minifier's gain
 # and leave no room for a dependency that grows the bundle unnoticed.
+#
+# 2026-12-12 (43-hermes-ui-refresh): CSS 116 → 117. Measured, not assumed:
+# the Agents Hub (a directory + Create/Configure/Delete form) and the `$`
+# autocomplete landed at 116.04 kB against 116. Every legitimate dedup ran
+# FIRST and is what keeps this at +1 kB rather than +4: the two parallel
+# button systems (Settings .primary/.secondary/.danger and the new
+# .studio-btn) are ONE rule set; the confirm-card CSS lives once in base.css
+# instead of per-dialog; three component-scoped .sr-only copies and the dead
+# resize-menu/collapse-left/meter-animation rules are gone. What remains is
+# the feature itself — ~3 kB of SHARED primitives in base.css that replace
+# per-component copies going forward. JS is untouched (476.6 / 480, zero new
+# dependencies). Ratchet the ceiling back down when a shared primitive lets a
+# component drop its scoped copy.
 JS_MAX_KB="${B_UI_JS_KB:-480}"
-CSS_MAX_KB="${B_UI_CSS_KB:-116}"
+CSS_MAX_KB="${B_UI_CSS_KB:-117}"
 # 2026-12-07: Vite 6 built in 9.5–10.1 s wall; Vite 8 in 5.55–5.82 s.
 # 7.0 s is 19 % above the measurement and 29 % under what it replaced.
 BUILD_MAX_S="${B_UI_BUILD_MAX_S:-7.0}"

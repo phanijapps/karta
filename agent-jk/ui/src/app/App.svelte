@@ -1,10 +1,11 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { clearChat, deleteWardSession } from '../shared/api/client';
+  import { clearChat, deleteWardSession, type AgentEntry } from '../shared/api/client';
   import { PanelLeft, PanelRight, Sun, Moon, Trash2 } from '@lucide/svelte';
   import Sidebar from './Sidebar.svelte';
   import ContextPanel from './ContextPanel.svelte';
   import Chat from '../features/chat-stream/Chat.svelte';
+  import AgentsHub from '../features/agents/AgentsHub.svelte';
   import Schedules from '../features/schedules/Schedules.svelte';
   import Wards from '../features/wards/Wards.svelte';
   import Memory from '../features/memory/Memory.svelte';
@@ -12,12 +13,24 @@
   import Modal from '../shared/ui/Modal.svelte';
   import SplitHandle from '../shared/ui/SplitHandle.svelte';
   import { createSessions } from '../entities/session/session.svelte';
+  import { createAgentRoster } from '../entities/agent/agents.svelte';
   import { createLayout } from './layout.svelte';
   import { createAppearance } from './appearance.svelte';
   import { createPreferences } from './preferences.svelte';
   import { gridTracks } from './layout-rules';
   import ModelPicker from '../shared/ui/ModelPicker.svelte';
   const sessions = createSessions();
+  const agentRoster = createAgentRoster();
+  let sessionAgentNames = $state<Record<string, string>>({});
+  const activeAgent = $derived.by<AgentEntry | null>(() => {
+    const name = sessionAgentNames[sessions.activeId];
+    return name ? (agentRoster.byName(name) ?? null) : null;
+  });
+  let editAgentName = $state('');
+  // The SESSION the person last chose a header model in ("" = none): an
+  // explicit choice overrides the agent's pin for THAT chat only, so a new
+  // chat with the same agent starts from its pin again.
+  let modelOverrideSession = $state('');
   // First paint at the right breakpoint: the viewport is read once
   // synchronously (no SSR), then MEASURED by the ResizeObserver below.
   const layout = createLayout();
@@ -66,7 +79,7 @@
     }
     closeRemoval();
   }
-  let view = $state<'chat' | 'schedules' | 'wards' | 'memory'>('chat');
+  let view = $state<'chat' | 'agents' | 'schedules' | 'wards' | 'memory'>('chat');
   let routeError = $state('');
   let routePending = $state(true);
   let routeReady = false;
@@ -84,10 +97,10 @@
     const generation = ++routeGeneration;
     const path = window.location.pathname;
     let id = 'default';
-    if (path === '/schedules' || path === '/wards' || path === '/memory') {
+    if (path === '/agents' || path === '/schedules' || path === '/wards' || path === '/memory') {
       routePending = false;
       routeError = '';
-      view = path.slice(1) as 'schedules' | 'wards' | 'memory';
+      view = path.slice(1) as 'agents' | 'schedules' | 'wards' | 'memory';
       return;
     }
     if (path !== '/') {
@@ -112,6 +125,7 @@
   $effect(() => {
     let cancelled = false;
     const initialGeneration = routeGeneration;
+    void agentRoster.refresh();
     void sessions.load().then(() => {
       if (cancelled) return;
       routeReady = true;
@@ -121,10 +135,16 @@
   });
   function onHistory() { if (routeReady) void restoreRoute(); }
   $effect(() => {
-    document.title = !routeError && view === 'chat' && sessions.isResearch
-      ? `${sessions.active?.title || 'Research'} | Karta` : 'Karta';
+    document.title = view === 'agents'
+      ? 'Agents | Karta'
+      : !routeError && view === 'chat' && activeAgent
+        ? `$${activeAgent.name} | Karta`
+        : !routeError && view === 'chat' && sessions.isResearch
+          ? `${sessions.active?.title || 'Research'} | Karta`
+          : 'Karta';
   });
-  const tracks = $derived(gridTracks(view === 'memory' ? { ...layout.view, effRight: 'closed', rightW: 0 } : layout.view));
+  const suppressChatChrome = $derived(view === 'memory' || view === 'agents');
+  const tracks = $derived(gridTracks(suppressChatChrome ? { ...layout.view, effRight: 'closed', rightW: 0 } : layout.view));
   // Browser-only SPA (no SSR): the appearance store reads the OS scheme
   // synchronously so the first paint matches it instead of flashing.
   const appearance = createAppearance();
@@ -178,7 +198,7 @@
     if (target?.isContentEditable) return;
     if (event.code === 'KeyB' && !event.shiftKey) { event.preventDefault(); onToggleLeft(); }
     else if (event.code === 'KeyB' && event.shiftKey) { event.preventDefault(); recoverFocus('left-sidebar', leftToggle, layout.toggleLeftHidden); }
-    else if (event.code === 'KeyJ' && !event.shiftKey && view !== 'memory') { event.preventDefault(); onToggleRight(); }
+    else if (event.code === 'KeyJ' && !event.shiftKey && !suppressChatChrome) { event.preventDefault(); onToggleRight(); }
   }
   async function showSession(id: string) { routeGeneration++; routePending = false; routeError = ''; layout.drawer = null; view = 'chat'; writePath(sessionPath(id)); await sessions.select(id); await tick(); main.focus(); }
   /** A ward row (expanded or rail): the rail expands, the entity opens
@@ -196,6 +216,21 @@
     await tick();
     main.focus();
   }
+  async function showAgents(editName = '') { routeGeneration++; routePending = false; routeError = ''; editAgentName = editName; writePath('/agents'); layout.drawer = null; view = 'agents'; void agentRoster.refresh(); await tick(); main.focus(); }
+  async function startAgentChat(agent: AgentEntry) {
+    routeGeneration++;
+    routePending = false;
+    routeError = '';
+    layout.drawer = null;
+    if (await sessions.newResearch()) {
+      sessionAgentNames = { ...sessionAgentNames, [sessions.activeId]: agent.name };
+      modelOverrideSession = '';
+      view = 'chat';
+      writePath(sessionPath(sessions.activeId));
+      await tick();
+      main.focus();
+    }
+  }
   async function showSchedules() { routeGeneration++; routePending = false; routeError = ''; writePath('/schedules'); layout.drawer = null; view = 'schedules'; await tick(); main.focus(); }
   async function showWards() { routeGeneration++; routePending = false; routeError = ''; writePath('/wards'); layout.drawer = null; view = 'wards'; await tick(); main.focus(); }
   async function showMemory() { routeGeneration++; routePending = false; routeError = ''; writePath('/memory'); layout.drawer = null; view = 'memory'; await tick(); main.focus(); }
@@ -212,7 +247,7 @@
 <div class="workspace" bind:this={workspace!} class:dragging style:grid-template-columns={tracks}>
   {#if layout.view.effLeft === 'expanded' || layout.view.effLeft === 'rail'}
     <div class="left-panel" id="left-sidebar">
-      <Sidebar {sessions} current={view} rail={layout.view.effLeft === 'rail'} resizable={layout.view.effLeft === 'expanded'} width={layout.view.leftW} onresize={layout.setLeftWidth} ontoggle={onToggleLeft} onselect={showSession} onselectWard={showWard} onsettings={() => void openSettings()} onschedules={showSchedules} onwards={showWards} onmemory={showMemory} />
+      <Sidebar {sessions} roster={agentRoster} activeAgentName={activeAgent?.name ?? ''} current={view} rail={layout.view.effLeft === 'rail'} ontoggle={onToggleLeft} onselect={showSession} onselectWard={showWard} onstartAgent={(a) => void startAgentChat(a)} onagents={() => void showAgents()} onsettings={() => void openSettings()} onschedules={showSchedules} onwards={showWards} onmemory={showMemory} />
       {#if layout.view.effLeft === 'expanded'}
         <SplitHandle side="left" label="Resize left sidebar" controls="left-sidebar" value={layout.view.leftW} min={layout.view.leftRange[0]} max={layout.view.leftRange[1]} onchange={layout.setLeftWidth} onreset={layout.resetLeftWidth} ondrag={(d) => (dragging = d)} />
       {/if}
@@ -220,22 +255,22 @@
   {/if}
   <div class="main-column">
     <header class="workspace-header">
-      <button class="icon-button" bind:this={leftToggle!} onclick={onToggleLeft} aria-label="Toggle left sidebar" title={`Toggle left sidebar (${mod}B · ${shift}B hides)`} aria-expanded={layout.leftExpanded} aria-controls={layout.view.effLeft !== 'closed' ? 'left-sidebar' : undefined}><PanelLeft size={20} strokeWidth={1.5} /></button>
-      <div class="header-model">{#if view !== 'memory'}<ModelPicker id="header-model" label="Header model" bind:value={sessions.model} />{/if}</div>
-      <div class="header-actions">{#if view === 'chat' && !routeError && !routePending}<button class="icon-button" bind:this={removeButton!} onclick={askRemoval} aria-label={canDeleteSession ? 'Delete session' : 'Clear conversation'} title={canDeleteSession ? 'Delete session' : 'Clear conversation'}><Trash2 size={18} strokeWidth={1.6} /></button>{/if}<button class="icon-button" onclick={appearance.toggleScheme} aria-label={appearance.resolved === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>{#if appearance.resolved === 'dark'}<Sun size={18} />{:else}<Moon size={18} />{/if}</button>{#if view !== 'memory' && !routeError && !routePending}<button class="icon-button" bind:this={rightToggle!} onclick={onToggleRight} aria-label="Toggle right sidebar" title={`Toggle right sidebar (${mod}J)`} aria-expanded={layout.rightExpanded} aria-controls={layout.view.effRight !== 'closed' ? 'right-sidebar' : undefined}><PanelRight size={20} strokeWidth={1.5} /></button>{/if}</div>
+      <button class="icon-button" bind:this={leftToggle!} onclick={onToggleLeft} aria-label="Toggle left sidebar" title={`Toggle left sidebar (${mod}B · ${shift}B hides)`} aria-expanded={layout.leftExpanded} aria-controls={layout.view.effLeft !== 'closed' ? 'left-sidebar' : undefined}><PanelLeft size={18} strokeWidth={1.6} /></button>
+      <div class="header-model">{#if !suppressChatChrome}<ModelPicker id="header-model" label="Header model" bind:value={sessions.model} onchoose={() => (modelOverrideSession = sessions.activeId)} />{/if}</div>
+      <div class="header-actions">{#if view === 'chat' && !routeError && !routePending}<button class="icon-button" bind:this={removeButton!} onclick={askRemoval} aria-label={canDeleteSession ? 'Delete session' : 'Clear conversation'} title={canDeleteSession ? 'Delete session' : 'Clear conversation'}><Trash2 size={17} strokeWidth={1.6} /></button>{/if}<button class="icon-button" onclick={appearance.toggleScheme} aria-label={appearance.resolved === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>{#if appearance.resolved === 'dark'}<Sun size={17} />{:else}<Moon size={17} />{/if}</button>{#if !suppressChatChrome && !routeError && !routePending}<button class="icon-button" bind:this={rightToggle!} onclick={onToggleRight} aria-label="Toggle right sidebar" title={`Toggle right sidebar (${mod}J)`} aria-expanded={layout.rightExpanded} aria-controls={layout.view.effRight !== 'closed' ? 'right-sidebar' : undefined}><PanelRight size={18} strokeWidth={1.6} /></button>{/if}</div>
     </header>
     <main id="workspace" bind:this={main!} tabindex="-1">
-      {#if routePending}<div class="route-error" role="status">Loading session…</div>{:else if routeError}<div class="route-error" role="alert"><p>{routeError}</p><button onclick={() => void showSession('default')}>Open Quick Chat</button></div>{:else if view === 'schedules'}<Schedules onopenSession={() => void showSession(sessions.activeId)} />{:else if view === 'wards'}<Wards ondeleted={wardDeleted} />{:else if view === 'memory'}<Memory onopenSession={showSession} sessionKnown={(id) => sessions.knows(id)} onregistry={() => void openSettings('Advanced')} />{:else}<Chat {sessions} onresearch={layout.openRight} />{/if}
+      {#if routePending}<div class="route-error" role="status">Loading session…</div>{:else if routeError}<div class="route-error" role="alert"><p>{routeError}</p><button onclick={() => void showSession('default')}>Open Quick Chat</button></div>{:else if view === 'agents'}<AgentsHub roster={agentRoster} initialEdit={editAgentName} onstartchat={(a) => void startAgentChat(a)} />{:else if view === 'schedules'}<Schedules onopenSession={() => void showSession(sessions.activeId)} />{:else if view === 'wards'}<Wards ondeleted={wardDeleted} />{:else if view === 'memory'}<Memory onopenSession={showSession} sessionKnown={(id) => sessions.knows(id)} onregistry={() => void openSettings('Advanced')} />{:else}<Chat {sessions} roster={agentRoster} {activeAgent} onconfigureAgent={(n) => void showAgents(n)} modelOverrideFor={modelOverrideSession} onresearch={layout.openRight} />{/if}
     </main>
   </div>
-  {#if view !== 'memory' && !routeError && !routePending && layout.view.effRight === 'docked'}
+  {#if !suppressChatChrome && !routeError && !routePending && layout.view.effRight === 'docked'}
     <div class="right-panel" id="right-sidebar">
-      <ContextPanel {sessions} {layout} resizable onclose={onToggleRight} />
+      <ContextPanel {sessions} {layout} onclose={onToggleRight} />
       <SplitHandle side="right" label="Resize right context panel" controls="right-sidebar" value={layout.view.rightW} min={layout.view.rightRange[0]} max={layout.view.rightRange[1]} onchange={layout.setRightWidth} onreset={layout.resetRightWidth} ondrag={(d) => (dragging = d)} />
     </div>
   {/if}
 </div>
-{#if layout.drawer === 'left'}<Modal label="Workspace navigation" kind="left" onclose={() => (layout.drawer = null)}><div id="left-sidebar" class="drawer-content"><Sidebar {sessions} current={view} ontoggle={() => (layout.drawer = null)} onselect={showSession} onselectWard={showWard} onsettings={() => void openSettings()} onschedules={showSchedules} onwards={showWards} onmemory={showMemory} /></div></Modal>{:else if layout.drawer === 'right' && !routeError && !routePending}<Modal label="Session context" kind="right" onclose={() => (layout.drawer = null)}><div id="right-sidebar" class="drawer-content"><ContextPanel {sessions} {layout} onclose={() => (layout.drawer = null)} /></div></Modal>{/if}
+{#if layout.drawer === 'left'}<Modal label="Workspace navigation" kind="left" onclose={() => (layout.drawer = null)}><div id="left-sidebar" class="drawer-content"><Sidebar {sessions} roster={agentRoster} activeAgentName={activeAgent?.name ?? ''} current={view} inDrawer ontoggle={() => (layout.drawer = null)} onselect={showSession} onselectWard={showWard} onstartAgent={(a) => void startAgentChat(a)} onagents={() => void showAgents()} onsettings={() => void openSettings()} onschedules={showSchedules} onwards={showWards} onmemory={showMemory} /></div></Modal>{:else if layout.drawer === 'right' && !suppressChatChrome && !routeError && !routePending}<Modal label="Session context" kind="right" onclose={() => (layout.drawer = null)}><div id="right-sidebar" class="drawer-content"><ContextPanel {sessions} {layout} inDrawer onclose={() => (layout.drawer = null)} /></div></Modal>{/if}
 {#if removal}
   <dialog bind:this={removalDialog} class="confirm-card" role="alertdialog" aria-labelledby={removal.deleteSession ? 'removal-title' : undefined} aria-label={removal.deleteSession ? undefined : 'Clear conversation'} aria-describedby="removal-description" oncancel={(event) => { event.preventDefault(); closeRemoval(); }}>
     <h3 id="removal-title">{removal.deleteSession ? 'Delete this session?' : 'Clear this conversation?'}</h3>
@@ -249,7 +284,7 @@
     </div>
   </dialog>
 {/if}
-{#if settings}<Settings {appearance} initialSection={settingsSection} onclose={() => settings = false} />{/if}
+{#if settings}<Settings {appearance} initialSection={settingsSection} onopenAgents={() => void showAgents()} onclose={() => settings = false} />{/if}
 
 <style>
   /* The tracks come from the layout store (inline): 260/48/0 left, 320/0 right, the centre minmax(0, 1fr). */
@@ -259,29 +294,11 @@
   .left-panel, .right-panel, .main-column { min-width: 0; min-height: 0; }
   .left-panel, .right-panel { position: relative; }
   .main-column { display: flex; flex-direction: column; }
-  .workspace-header { display: flex; align-items: center; gap: var(--ds-space-2); height: 56px; flex-shrink: 0; padding: 0 var(--ds-space-4); }
+  .workspace-header { display: flex; align-items: center; gap: var(--ds-space-2); height: 48px; flex-shrink: 0; padding: 0 var(--ds-space-4); border-bottom: 1px solid var(--ds-color-border-subtle); }
   .header-model { display: flex; align-items: center; gap: var(--ds-space-1); min-width: 0; }
   .header-actions { margin-left: auto; display: flex; gap: var(--ds-space-1); }
   main { flex: 1; min-height: 0; outline: none; }
   .route-error { padding: var(--ds-space-6); }
   .drawer-content { height: 100%; }
   @media (max-width: 767px) { .workspace-header { padding: 0 var(--ds-space-2); } }
-
-  .confirm-card::backdrop { background: var(--ds-color-overlay); }
-  .confirm-card { color: var(--ds-color-text); background: var(--ds-color-background); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-dialog); padding: var(--ds-space-6); width: min(24rem, 90vw); margin: auto; overflow-wrap: anywhere; }
-  /* align-content: start is load-bearing in WebKitGTK (the Karta window's engine): a modal
-     <dialog> that is itself a grid with the UA's inset-block: 0 sizes its rows to the VIEWPORT's
-     height there — the confirm card became a full-height sheet with 257px buttons — where Chromium
-     content-sizes them. Packing the rows at their content size reads the same in both. */
-  .confirm-card[open] { display: grid; gap: var(--ds-space-4); align-content: start; }
-  .confirm-card h3 { font-size: 1.05rem; font-weight: 600; }
-  .confirm-actions { display: flex; justify-content: flex-end; gap: var(--ds-space-2); }
-  .confirm-actions button { padding: var(--ds-space-2) var(--ds-space-4); min-height: 36px; border-radius: var(--ds-radius-control); font-size: var(--ds-font-nav); cursor: pointer; }
-  .cancel { border: 1px solid var(--ds-color-border); background: var(--ds-color-background); color: var(--ds-color-text); }
-  /* The default action's ring is the app's decision, not the engine's :focus-visible
-     heuristic: WebKitGTK draws it after the pointer click that opened the dialog, Chromium
-     does not. Focus lands on "Cancel" when the card opens (the alertdialog pattern) and the
-     ring is shown whenever it is focused, in both. */
-  .confirm-card .cancel:focus { outline: 2px solid var(--ds-color-focus); outline-offset: 3px; }
-  .danger { border: 1px solid var(--ds-color-danger-text); background: var(--ds-color-danger-text); color: var(--ds-color-on-danger); }
 </style>

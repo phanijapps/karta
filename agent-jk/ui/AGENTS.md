@@ -59,7 +59,7 @@ app → features → entities → shared
   Playwright steps time with `page.clock` (paused) where a delay matters —
   but axe's `analyze()` needs real timers.
 - Feature folders: `chat-stream`, `timeline-tree`, `wards`, `config-editor`,
-  `settings`, `memory` (the Memory view — READ-ONLY by construction: it
+  `settings`, `agents`, `memory` (the Memory view — READ-ONLY by construction: it
   issues only the browse endpoints' GETs and offers no edit, delete or
   decide affordance; its search debounces and ABORTS the previous request,
   and every async pane drops an answer that is not the latest —
@@ -69,6 +69,42 @@ app → features → entities → shared
   reaches its chips, Enter opens, ← / Escape returns); the registry link
   and "Open session" go through APP callbacks — never a cross-feature
   import; announcements use a short status element, not a live body. Entities: `session`, `agent`, `memory-fact`, `timeline-event`.
+
+## The shell is one control per job (43)
+
+Each panel has exactly ONE toggle (the header's; `⌘B` / `⌘J`) and ONE resize
+path (the `SplitHandle` separator — pointer drag AND keyboard, so no resize
+menu). A close button appears only inside a narrow-screen drawer, where the
+header toggle is off-screen. Nothing else may add a second way to do either:
+the sidebar's own collapse button and both resize menus were removed as
+duplicates. The confirm card (`<dialog class="confirm-card">`) and the
+button system (`.studio-btn` / Settings' `.primary` `.secondary` `.danger`)
+are ONE rule set each in `base.css` — never copy them into a component.
+
+## Agent definitions and `$<agent>` (43)
+
+An agent is a YAML file (`~/.zbot/agents/<name>.yaml`, managed by
+`42-agent-management`); `entities/agent/agents.svelte.ts` is the one roster
+store (features never import each other — the App passes the store down).
+`features/agents` is the hub at `/agents` (list + `load_errors`, Create,
+Configure, Delete over the generated client); the sidebar's collapsible
+**Agents** section and the hub's **Chat** button start a dedicated chat whose
+`Chat` instance receives `activeAgent` and dispatches every send under
+`$<name>`. The composer's `$` picker is an ARIA combobox ON the textarea
+(`role="combobox"` only while open — so the field is a `textbox` otherwise,
+and tests locate it by `#composer-input`, never by role); `dollar-autocomplete.ts`
+holds the pure matching. The pinned model (`agent.model`) wins over the header
+picker's startup default unless the person actively chose a model in this
+agent chat (`ModelPicker`'s `onchoose`, tracked by the App as
+`modelOverrideFor`). Nothing here may promise a durable per-agent thread
+across restarts — that needs a contract change, not a title heuristic.
+
+## Motion (43)
+
+No indicator an agent runs may loop forever (WCAG 2.2.2): the working dot,
+the live-narration dot and the indeterminate context meter are STATIC. A
+one-shot entry transition is fine and is disabled under
+`prefers-reduced-motion`.
 
 ## API Client Rule
 
@@ -149,7 +185,7 @@ the generated `ModelCatalog`, status included.
   imports it from `@playwright/test` skips this guard AND the hermetic
   preferences daemon below.
 - **Budgets** (17): `task check:frontend` checks the built bundle's size
-  after the build (JS ≤ 480 kB, CSS ≤ 116 kB — `scripts/ui-budget.sh
+  after the build (JS ≤ 480 kB, CSS ≤ 117 kB — `scripts/ui-budget.sh
   sizes`), so `task verify` enforces it; `task budget:frontend` builds
   three times and fails when the median wall time exceeds 7.0 s on a
   quiet machine (`scripts/ui-budget.sh time`) — wall-clock is NOT a verify

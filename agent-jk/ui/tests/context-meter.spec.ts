@@ -130,21 +130,18 @@ test.describe('context meter', () => {
     await expect(page.locator('#meter-host .figure').nth(1)).toHaveText('1K / 985K');
   });
 
-  test('slows the indeterminate segment under prefers-reduced-motion and never disables it', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await mountMeter(page);
-    await setUsage(page, [['exec-root', { context: 0, thinking: true }]]);
-    const dur = await page.locator('#meter-host .meter').first().evaluate((el) => getComputedStyle(el).getPropertyValue('--progress-bar-indeterminate-animation-duration').trim());
-    expect(dur).toBe('10s');
-    // The pseudo-element rules consume `animation: var(--progress-bar-animation)`;
-    // the <progress> resolves that var to the slowed keyframes — "slowed,
-    // never disabled" (a `none` would be the bug the guide warns about).
-    // (Chromium's getComputedStyle does not expose the pseudo directly, so
-    // the var the rule consumes is the thing to assert on.)
-    const anim = await page.locator('#meter-host progress').first().evaluate((el) => getComputedStyle(el).getPropertyValue('--progress-bar-animation').trim());
-    expect(anim).toContain('progress-bar-indeterminate');
-    expect(anim).toContain('10s');
-    expect(anim).not.toContain('none');
+  test('the indeterminate segment is STATIC (WCAG 2.2.2): no infinite animation, under any motion preference', async ({ page }) => {
+    for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+      await page.emulateMedia({ reducedMotion });
+      await mountMeter(page);
+      await setUsage(page, [['exec-root', { context: 0, thinking: true }]]);
+      await expect(page.locator('#meter-host progress').first()).toHaveClass(/indeterminate/);
+      // No infinite keyframes run: the bar carries no animation, so nothing on
+      // screen moves forever (the council's WCAG 2.2.2 finding — the old
+      // segment looped for as long as the model thought).
+      const anim = await page.locator('#meter-host progress').first().evaluate((el) => getComputedStyle(el).animationName);
+      expect(anim).toBe('none');
+    }
   });
 
   test('mirrors the indeterminate motion under :dir(rtl)', async ({ page }) => {

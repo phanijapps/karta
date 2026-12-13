@@ -6,7 +6,18 @@
   // which provider was chosen; displayed text stays the raw model id.
   import { getModels, type CatalogModel } from '../api/client';
 
-  let { value = $bindable(''), id, label = 'Model' }: { value?: string; id: string; label?: string } = $props();
+  let {
+    value = $bindable(''),
+    id,
+    label = 'Model',
+    onchoose,
+  }: {
+    value?: string;
+    id: string;
+    label?: string;
+    /** Fires when the PERSON picks a model (a real change, never a programmatic bind). */
+    onchoose?: () => void;
+  } = $props();
 
   let models = $state<CatalogModel[]>([]);
   let loading = $state(true);
@@ -78,7 +89,7 @@
   {:else if models.length === 0}
     <select id={id} disabled><option>No models yet — refresh in Settings → Providers</option></select>
   {:else}
-    <select id={id} aria-label={label} onchange={(e) => (value = e.currentTarget.value)}>
+    <select id={id} aria-label={label} onchange={(e) => { value = e.currentTarget.value; onchoose?.(); }}>
       {#if value === ''}<option value="" selected>Select a model</option>{/if}
       {#each groups() as [provider, entries] (provider)}
         <optgroup label={provider}>

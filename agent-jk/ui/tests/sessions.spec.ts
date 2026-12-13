@@ -284,11 +284,13 @@ test('sidebar groups sessions and switching swaps the transcript @scenario:sessi
   await mockStates(page);
   await page.goto('/');
 
-  // Groups: Chat / Ward Bots (ONE unique row per ward) / Research.
+  // Groups: Chat / Agents / Ward Bots (ONE unique row per ward) / Research —
+  // each located by its labelled group, never by a text filter over every li
+  // (the Agents roster sits between Chat and the wards now).
   const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
-  const chatGroup = nav.getByRole('list', { name: 'Sessions' }).locator('li', { hasText: 'Chat' }).first();
-  const wardGroup = nav.getByRole('list', { name: 'Sessions' }).locator('li', { hasText: 'Ward Bots' }).first();
-  const researchGroup = nav.getByRole('list', { name: 'Sessions' }).locator('li', { hasText: 'Research' }).first();
+  const chatGroup = nav.getByRole('list', { name: 'Sessions' }).locator('li[aria-labelledby="chat-group"]');
+  const wardGroup = nav.getByRole('list', { name: 'Sessions' }).locator('li[aria-labelledby="ward-group"]');
+  const researchGroup = nav.getByRole('list', { name: 'Sessions' }).locator('li[aria-labelledby="research-group"]');
   await expect(chatGroup.getByRole('button', { name: /Quick Chat/ })).toBeVisible();
   await expect(wardGroup.getByRole('button', { name: /stock-analysis/ })).toHaveCount(1); // UNIQUE
   await expect(wardGroup.getByRole('button', { name: /1 session ·/ })).toBeVisible();

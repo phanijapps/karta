@@ -108,5 +108,5 @@ test('sidebar shows the session navigator with the quick chat', async ({ page })
   await mockChat(page);
   await page.goto('/');
   await expect(page.getByRole('button', { name: /Quick Chat/ })).toBeVisible();
-  await expect(page.getByText('Always here · lean mode')).toBeVisible();
+  await expect(page.getByText('Generic chat · type $ for agents')).toBeVisible();
 });

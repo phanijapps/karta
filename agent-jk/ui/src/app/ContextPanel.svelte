@@ -12,17 +12,14 @@
   import type { DelegationPayload, Timeline } from '../shared/sse/timeline.svelte';
   import { fmtTokens } from '../shared/ui/format';
   import { fmtDuration } from '../entities/timeline-event/duration';
-  import { PANEL_TABS, RIGHT, type PanelTab } from './layout-rules';
+  import { PANEL_TABS, type PanelTab } from './layout-rules';
   import type { Layout } from './layout.svelte';
-  import ResizeMenu from '../shared/ui/ResizeMenu.svelte';
-  import { RESIZE_STEP } from '../shared/ui/sizing';
 
   // FSD note: the app layer composes features — importing the step view
   // here is app → features (allowed), not a cross-feature import.
-  let { sessions, layout, resizable = false, onclose }: {
+  let { sessions, layout, inDrawer = false, onclose }: {
     sessions: Sessions; layout: Layout;
-    /** Docked: the header offers the resize menu (the single-pointer alternative to dragging the separator). */
-    resizable?: boolean; onclose: () => void;
+    inDrawer?: boolean; onclose: () => void;
   } = $props();
 
   // Tabs: Work (the tool history — the live one, default for research)
@@ -380,12 +377,11 @@
         </button>
       {/each}
     </div>
-    <div class="header-actions">
-      {#if resizable}
-        <ResizeMenu label="Resize right context panel" onnarrower={() => layout.setRightWidth(layout.view.rightW - RESIZE_STEP)} onwider={() => layout.setRightWidth(layout.view.rightW + RESIZE_STEP)} onreset={layout.resetRightWidth} />
-      {/if}
-      <button class="icon-button" onclick={onclose} aria-label="Close right sidebar"><X size={18} /></button>
-    </div>
+    {#if inDrawer}
+      <div class="header-actions">
+        <button class="icon-button" onclick={onclose} aria-label="Close right sidebar"><X size={16} /></button>
+      </div>
+    {/if}
   </header>
   {#if tab === 'work'}
     <!-- The tool history: every turn's steps (friendly verbs, folded
@@ -588,6 +584,9 @@
   .run-breakdown .be-role { display: inline-block; min-width: 4.2rem; text-transform: capitalize; }
 
   .ward-line { display: flex; align-items: center; gap: .35rem; margin: 0; font-size: .76rem; color: var(--ds-color-success-text); }
+  /* The header row: tabs on the left, the drawer's Close on the right. An
+     explicit rule (none existed) so the two share one row in the drawer. */
+  header { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-2); min-height: 48px; flex-shrink: 0; padding: 0 var(--ds-space-3); border-bottom: 1px solid var(--ds-color-border-subtle); }
   .header-actions { display: inline-flex; align-items: center; gap: var(--ds-space-1); }
   .context-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--ds-space-4); display: flex; flex-direction: column; gap: var(--ds-space-6); color: var(--ds-color-muted); font-size: var(--ds-font-control); line-height: 1.7; }
   .ctx-section { display: grid; gap: var(--ds-space-2); align-content: start; }
@@ -602,5 +601,4 @@
   .muted { color: var(--ds-color-muted); }
   .small { font-size: 0.75rem; margin: 0; }
   footer { padding: var(--ds-space-4); font-size: 0.6875rem; color: var(--ds-color-muted); }
-  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 </style>

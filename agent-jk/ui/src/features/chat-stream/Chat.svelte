@@ -6,8 +6,11 @@
 
 <script lang="ts">
   import { onDestroy, tick, untrack } from 'svelte';
-  import { ArrowUp, Brain, Sparkles, Microscope, FolderOpen, RefreshCw, Info, X, Users } from '@lucide/svelte';
-  import { sendChatMessage, streamChatMessage, continueSession, steerSession, retrySynthesis } from '../../shared/api/client';
+  import { ArrowUp, Square, Brain, Sparkles, Microscope, FolderOpen, RefreshCw, Info, X, Users } from '@lucide/svelte';
+  import { sendChatMessage, streamChatMessage, continueSession, steerSession, cancelSession, type AgentEntry } from '../../shared/api/client';
+  import type { AgentRoster } from '../../entities/agent/agents.svelte';
+  import { matchDollarPrefix, applyDollarChoice, parseLeadingDollarAgent } from './dollar-autocomplete';
+  import { codeCopy } from '../../shared/markdown/code-copy';
   import DelegationSlideout from './DelegationSlideout.svelte';
   import { openDelegationTracker, parseCalls } from './steps';
   import { delegationGroups, type DelegationGroup } from './delegation-groups';
@@ -19,7 +22,15 @@
   import { steeringDelivered } from '../../shared/sse/steering-status';
   import LiveNarration from './LiveNarration.svelte';
   import { deriveLive } from './live-activity';
-  let { sessions, onresearch }: { sessions: Sessions; onresearch?: () => void } = $props();
+  let { sessions, roster, activeAgent = null, modelOverrideFor = '', onconfigureAgent, onresearch }: {
+    sessions: Sessions;
+    roster?: AgentRoster;
+    activeAgent?: AgentEntry | null;
+    /** The agent whose pin the person overrode by choosing a header model. */
+    modelOverrideFor?: string;
+    onconfigureAgent?: (name: string) => void;
+    onresearch?: () => void;
+  } = $props();
   let draft = $state('');
   let draftSession = '';
   let alive = true;
@@ -55,20 +66,45 @@
   let streaming = $state(false);
   let thinkingOpen = $state(true);
   let announced = $state('');
-  let retryingSynthesis = $state(false);
-  let retryError = $state('');
-  let retrySession = $state('');
+  let dollarDismissed = $state(false);
+  let dollarIndex = $state(0);
+  const dollarMatch = $derived.by(() => {
+    if (dollarDismissed || !roster) return null;
+    return matchDollarPrefix(draft, roster.list);
+  });
+  const dollarOpen = $derived(!!dollarMatch && dollarMatch.items.length > 0);
+  // Escape closes the picker for the text as typed; the next real edit to the
+  // draft (even one that keeps the `$`) re-arms it — otherwise the picker
+  // could never be recalled. Only a DRAFT change re-arms: writing the flag
+  // inside the effect would otherwise undo the Escape that just set it.
+  let dollarArmedFor = '';
+  $effect(() => {
+    if (dollarArmedFor !== draft) {
+      dollarArmedFor = draft;
+      dollarDismissed = false;
+    }
+  });
+  $effect(() => {
+    if (dollarMatch && dollarIndex >= dollarMatch.items.length) dollarIndex = 0;
+  });
+  function pickDollarAgent(name: string) {
+    draft = applyDollarChoice(name);
+    dollarDismissed = false;
+    dollarIndex = 0;
+    composerEl?.focus();
+  }
   function requirementStatus(status: string): string {
     return status === 'evidence_attached' ? 'Evidence attached' : status.replaceAll('_', ' ');
   }
   function modelSelection(source?: string): string {
     return ({ user: 'Selected by you', ward: 'Ward setting', agent_pin: 'Agent setting', intent: 'Task assignment', inherited: 'Inherited from parent', fallback: 'Fallback' } as Record<string, string>)[source ?? ''] ?? 'Unknown';
   }
-  $effect(() => {
-    if (retrySession && retrySession !== sessions.activeId) { retrySession = ''; retryingSynthesis = false; retryError = ''; }
-  });
   // Continue bar (research sessions near budget).
   let budgetRemaining = $state<number | null>(null);
+  let activeDollarAgent = $state('');
+  // Which agent chat the person last chose a header model for (an explicit
+  // override of that agent's pin; "" = no override in the current chat).
+
   // The session a send originated in: volatile output and the pending
   // bubble render ONLY while that session is active (switching away
   // mid-send must not leak the live exchange into another transcript).
@@ -86,22 +122,6 @@
   // shared with the right panel (workspace-panels G1 F4): this view only
   // reads it.
   const timeline = $derived(sessions.timeline);
-  $effect(() => timeline.onFrame((event) => {
-    if (retryingSynthesis && retrySession === sessions.activeId && event.kind === 'session' && /^Synthesis retry (completed|failed|cancelled|partial)/.test(event.text)) {
-      retryingSynthesis = false;
-      announced = event.text;
-    }
-  }));
-  async function startSynthesisRetry() {
-    const candidate = sessions.synthesisCandidate;
-    if (!candidate || retryingSynthesis) return;
-    const sessionId = sessions.activeId;
-    retrySession = sessionId;
-    retryingSynthesis = true;
-    retryError = '';
-    const result = await retrySynthesis(sessionId, candidate.attempt_id);
-    if (!result.ok && retrySession === sessionId) { retryingSynthesis = false; retryError = result.error; }
-  }
   const rootTelemetry = $derived.by(() => {
     const root = sessions.executions.find((execution) => execution.role === 'root');
     const id = sessions.goalPlan?.execution_id ?? root?.id;
@@ -343,43 +363,75 @@
   }
 
   async function send() {
-    const text = draft.trim();
-    if (!text || sending) return;
+    const rawText = draft.trim();
+    if (!rawText || sending) return;
     const sessionId = sessions.activeId;
     if (sessions.isRunning(sessionId)) {
-      if (await steer(sessionId, text)) return;
+      if (await steer(sessionId, rawText)) return;
     }
     if (sessions.activeId !== sessionId) return;
+    // In an explicit Agent Chat, automatically prefix `$<agent>` unless already specified.
+    const parsedDollar = parseLeadingDollarAgent(rawText);
+    const wireText = activeAgent && !parsedDollar ? `$${activeAgent.name} ${rawText}` : rawText;
+    const dollarTarget = parsedDollar?.name ?? activeAgent?.name ?? '';
+    const targetSpec = dollarTarget ? roster?.byName(dollarTarget) : undefined;
+    // Model precedence for an agent run: the agent's own pin wins unless the
+    // person actively chose a model in the header picker DURING THIS chat (an
+    // explicit override). The picker's startup default — loaded from the
+    // daemon's last-used model — is not a choice, so it must not silently
+    // override the pin. One rule for every send: an explicit choice wins, then
+    // the addressed agent's pin, then the picker.
+    const userOverride = modelOverrideFor === sessions.activeId && sessions.model !== '';
+    const sendModel = userOverride
+      ? sessions.model
+      : targetSpec?.model || sessions.model || '';
+
     sending = true;
     streaming = true;
     reasoning = '';
     content = '';
-    thinkingOpen = false; // the brain: collapsed by default, click to open
+    thinkingOpen = false;
     announced = '';
     budgetRemaining = null;
+    activeDollarAgent = dollarTarget;
     sessions.sendError = '';
     sendSessionId = sessionId;
-    sessions.beginRun(); // terminal frames stamped before now are previous runs' decisions
-    draft = ''; // clear at send start — a multi-minute run never holds the text
-    pendingText = text; // the optimistic turn's content until the row lands
+    sessions.beginRun();
+    draft = '';
+    pendingText = rawText;
     pendingAfterSeq = sessions.messages.reduce((m, x) => Math.max(m, x.seq ?? 0), 0);
+    // Lazily attach timeline SSE during active `$<agent>` runs in Quick Chat
+    // (idle EventSource stays 0). A FRESH home has no `default` row until the
+    // send creates it, so the events route answers 404 and EventSource gives
+    // up for good — retry with a bounded backoff while the send is in flight,
+    // and only while the person is still on this chat.
+    let lazySSE = false;
+    let sseTimer: ReturnType<typeof setTimeout> | null = null;
+    if (!isResearch && dollarTarget) {
+      lazySSE = true;
+      const attach = (attempt: number) => {
+        if (!sending || sessions.activeId !== sessionId || attempt > 12) return;
+        sessions.timeline.connect(sessionId);
+        // Connected once replay_done lands; otherwise the route was not ready — retry.
+        sseTimer = setTimeout(() => {
+          if (sessions.timeline.connected) return;
+          attach(attempt + 1);
+        }, Math.min(250 * (attempt + 1), 1000));
+      };
+      attach(0);
+    }
     try {
       let result: Awaited<ReturnType<typeof sendChatMessage>>;
       if (isResearch) {
-        // Research sessions complete as units — the LIVE work streams as
-        // Timeline events (steps, tools, delegations) while the run
-        // works (the stream is already connected for the session; the
-        // roster re-lists periodically so sidebar badges (● working)
-        // follow the run).
         const rosterTick = setInterval(() => void sessions.loadRoster(), 4000);
         try {
-          result = await sendChatMessage(text, sessions.model, sessionId);
+          result = await sendChatMessage(wireText, sendModel, sessionId);
         } finally {
           clearInterval(rosterTick);
         }
       } else {
         try {
-          result = await streamChatMessage(text, sessions.model, (d) => {
+          result = await streamChatMessage(wireText, sendModel, (d) => {
             if (d.kind === 'reasoning') {
               reasoning += d.text;
             } else {
@@ -387,7 +439,13 @@
             }
           }, sessionId);
         } catch {
-          result = await sendChatMessage(text, sessions.model, sessionId);
+          if (dollarTarget) {
+            // Engine-backed `$<agent>` sends must never blindly re-POST on stream drop; reconcile truth instead.
+            await sessions.reconcile(sessionId);
+            result = { ok: false, messages: [], endCursor: 0, errorMessage: 'Connection interrupted during agent run — transcript refreshed.' };
+          } else {
+            result = await sendChatMessage(wireText, sendModel, sessionId);
+          }
         }
       }
       await sessions.reconcile(sessionId);
@@ -398,12 +456,44 @@
         announced = 'Reply complete.';
       }
     } finally {
+      if (sseTimer !== null) clearTimeout(sseTimer);
+      // Close only OUR stream: if the person switched to another session the
+      // timeline is that session's now (or soon will be) — never close it.
+      if (lazySSE && sessions.activeId === sessionId) sessions.timeline.close();
       sending = false;
       streaming = false;
       pendingText = '';
+      activeDollarAgent = '';
     }
   }
+  async function stopRun() {
+    const stopped = await cancelSession(sessions.activeId);
+    announced = stopped ? 'Stop requested.' : 'Could not stop the run — the daemon did not accept the request.';
+  }
   function onkeydown(event: KeyboardEvent) {
+    if (dollarOpen && dollarMatch) {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        dollarIndex = (dollarIndex + 1) % dollarMatch.items.length;
+        return;
+      }
+      if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        dollarIndex = (dollarIndex - 1 + dollarMatch.items.length) % dollarMatch.items.length;
+        return;
+      }
+      if (event.key === 'Enter' || event.key === 'Tab') {
+        event.preventDefault();
+        const picked = dollarMatch.items[dollarIndex] ?? dollarMatch.items[0];
+        if (picked) pickDollarAgent(picked.name);
+        return;
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        dollarDismissed = true;
+        return;
+      }
+    }
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
       void send();
@@ -469,16 +559,18 @@
     {:else if rootTelemetry?.phase === 'partial'}
       <p class="chat-banner" role="status">Some work reached a limit. The result is partial and may have missing evidence.</p>
     {/if}
-    {#if isResearch && sessions.synthesisCandidate}
-      <div class="chat-banner">
-        {#if sessions.synthesisCandidate.unavailable_reason === 'context_limit'}
-          <p role="status">The saved instructions and evidence cannot be reconstructed exactly within safe limits. Start a narrower research session.</p>
-        {:else if sessions.synthesisCandidate.unavailable_reason === 'unsupported_encoding'}
-          <p role="status">Saved instructions or evidence contain text that cannot be preserved exactly. Review the saved work before retrying.</p>
-        {:else}
-          <p>Saved approved evidence is available for a synthesis retry. Research tools will not run again.</p>
-          <button type="button" onclick={() => void startSynthesisRetry()} disabled={retryingSynthesis || sessions.isRunning(sessions.activeId)}>{retryingSynthesis ? 'Synthesizing…' : 'Retry synthesis'}</button>
-          {#if retryError}<p role="alert">{retryError}</p>{/if}
+    {#if activeAgent}
+      <div class="agent-context-bar" aria-label={`Active agent $${activeAgent.name}`}>
+        <span class="agent-pill">${activeAgent.name}</span>
+        {#if activeAgent.ward}
+          <span class="badge mono">ward:{activeAgent.ward}</span>
+        {:else if activeAgent.folder}
+          <span class="badge mono">folder:{activeAgent.folder}</span>
+        {/if}
+        <span class="muted caption">Shared Alaya memory</span>
+        {#if activeAgent.model}<span class="badge mono">pin:{activeAgent.model}</span>{/if}
+        {#if onconfigureAgent}
+          <button type="button" class="link-btn" onclick={() => onconfigureAgent(activeAgent.name)}>Configure</button>
         {/if}
       </div>
     {/if}
@@ -644,7 +736,7 @@
                 <p class="muted">{m.reasoning}</p>
               </details>
             {/if}
-            {@html renderMarkdown(m.content ?? '')}
+            <div class="prose" use:codeCopy>{@html renderMarkdown(m.content ?? '')}</div>
           </article>
         {/each}
         {/if}
@@ -692,12 +784,17 @@
           <span class="sr-only" role="status">Working on your message…</span>
         </article>
       {:else if !isResearch && sending && sessions.activeId === sendSessionId}
-        <!-- Chat: tokens stream into the bubble above; until the first one
-             lands, a quiet indicator. -->
-        <!-- aria-busy on a LABELLED region: the allowed case (the guide
-             warns only against unlabeled generic divs). -->
-        <article class="bubble assistant pending" aria-label="Assistant is working" aria-busy="true">
-          <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <article class="bubble assistant working" aria-label="Assistant is working" aria-busy="true">
+          {#if activeDollarAgent && (liveActivity.lines.length || liveActivity.tools.length)}
+            <LiveNarration activity={liveActivity} agentLabel={`$${activeDollarAgent}`} compact />
+          {:else if activeDollarAgent}
+            <div class="working-line">
+              <span class="pulse" aria-hidden="true"></span>
+              <span>Running ${activeDollarAgent}…</span>
+            </div>
+          {:else}
+            <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          {/if}
           <span class="sr-only" role="status">Working on your message…</span>
         </article>
       {/if}
@@ -745,24 +842,58 @@
         </button>
       </div>
     {/if}
+      {#if dollarOpen && dollarMatch}
+      <ul id="dollar-listbox" class="dollar-popover" role="listbox" aria-label="Agent commands">
+        {#each dollarMatch.items as ag, i (ag.name)}
+          <li
+            id={`dollar-opt-${ag.name}`}
+            role="option"
+            aria-selected={i === dollarIndex}
+            class:selected={i === dollarIndex}
+            onmousedown={(e) => { e.preventDefault(); pickDollarAgent(ag.name); }}
+          >
+            <span class="agent-pill">${ag.name}</span>
+            {#if ag.ward}<span class="badge mono">ward:{ag.ward}</span>{:else if ag.folder}<span class="badge mono">folder:{ag.folder.split('/').filter(Boolean).pop() ?? ag.folder}</span>{/if}
+            {#if ag.model}<span class="badge mono">pin:{ag.model}</span>{/if}
+            {#if ag.description}<span class="muted opt-desc">{ag.description}</span>{/if}
+          </li>
+        {/each}
+      </ul>
+    {/if}
     <form class="composer" onsubmit={(e) => { e.preventDefault(); void send(); }}>
-      <label class="sr-only" for="composer-input">{isResearch ? 'Research question' : 'Message Karta'}</label>
+      <label class="sr-only" for="composer-input">{activeAgent ? `Message $${activeAgent.name}` : isResearch ? 'Research question' : 'Message Karta'}</label>
+      <!-- The ARIA combobox is the textarea itself (WAI-ARIA 1.2: role=combobox
+           on the input permits aria-expanded/controls/activedescendant), so
+           the Send and Stop buttons stay OUTSIDE the widget and the widget
+           keeps its accessible name. Only present while the listbox is open:
+           a plain textbox otherwise. -->
       <textarea
         id="composer-input"
         bind:this={composerEl}
         bind:value={draft}
         onkeydown={onkeydown}
-        placeholder={sessionPlaceholder}
-        aria-label={isResearch ? 'Research question' : 'Message Karta'}
+        placeholder={activeAgent ? `Message $${activeAgent.name}…` : sessionPlaceholder}
+        role={dollarOpen ? 'combobox' : undefined}
+        aria-autocomplete={dollarOpen ? 'list' : undefined}
+        aria-expanded={dollarOpen ? 'true' : undefined}
+        aria-controls={dollarOpen ? 'dollar-listbox' : undefined}
+        aria-haspopup={dollarOpen ? 'listbox' : undefined}
+        aria-activedescendant={dollarOpen && dollarMatch?.items[dollarIndex] ? `dollar-opt-${dollarMatch.items[dollarIndex].name}` : undefined}
+        aria-label={activeAgent ? `Message $${activeAgent.name}` : isResearch ? 'Research question' : 'Message Karta'}
         autocomplete="off"
         rows="1"></textarea>
+      {#if (isResearch && runLive) || (sending && activeDollarAgent && sessions.activeId === sendSessionId)}
+        <button type="button" class="stop-btn" onclick={() => void stopRun()} aria-label="Stop run" title="Stop run"><Square size={14} /></button>
+      {/if}
       <button type="submit" class="send" disabled={!canSend} aria-label="Send message" title="Send"><ArrowUp size={18} /></button>
     </form>
     <p class="composer-note">
-      {#if isResearch}
-        Research · full pipeline — wards, skills, delegation, the step budget.
+      {#if activeAgent}
+        <span class="mono">${activeAgent.name}</span> · {activeAgent.ward ? `ward:${activeAgent.ward}` : activeAgent.folder ? `folder:${activeAgent.folder}` : 'session run dir'} · Shared Alaya memory
+      {:else if isResearch}
+        Research · full pipeline — wards, skills, delegation, step budget.
       {:else}
-        Quick chat · lean — replies come from your selected model via your local daemon, saved locally forever.
+        Quick chat · type <code class="mono">$</code> to invoke an agent · saved locally.
       {/if}
     </p>
   </div>
@@ -772,11 +903,20 @@
   .steer-banner em { color: var(--ds-color-muted); font-style: normal; }
   .chat-region { display: grid; grid-template-rows: 1fr auto; min-height: 0; height: 100%; }
   .chat-region.research { --accent: var(--ds-color-accent); }
-  .transcript { overflow-y: auto; padding: 1rem clamp(.75rem, 3vw, 2rem); display: grid; gap: .6rem; align-content: start; }
+  /* min-height: 0 lets the 1fr transcript row shrink below its content so IT
+     scrolls (not the page): the composer region no longer clips its overflow
+     (the $ popover must escape it), so the row must constrain itself. */
+  .transcript { min-height: 0; overflow-y: auto; padding: 1.25rem clamp(.75rem, 3vw, 2rem); display: grid; gap: .75rem; align-content: start; }
+  .agent-context-bar { display: flex; align-items: center; gap: var(--ds-space-2); flex-wrap: wrap; padding: var(--ds-space-2) var(--ds-space-3); border: 1px solid var(--ds-color-border-subtle); border-radius: 8px; background: var(--ds-color-surface); max-width: var(--ds-measure-chat); }
+  .agent-context-bar .caption { font-size: var(--ds-font-caption); }
+  .agent-context-bar .link-btn { margin-left: auto; font-size: var(--ds-font-caption); color: var(--ds-color-muted); text-decoration: underline; padding: 2px 6px; }
+  .agent-context-bar .link-btn:hover { color: var(--ds-color-text); }
   .chat-empty { display: grid; gap: .5rem; justify-items: center; align-content: center; min-height: 50%; text-align: center; }
   .chat-empty h3 { margin: 0; }
   .chat-banner { margin: .5rem 1rem; padding: .6rem 1rem; border-radius: 8px; border: 1px solid var(--ds-color-danger); background: var(--ds-color-danger-soft); }
-  .bubble { max-width: min(48rem, 90%); padding: .7rem 1rem; border-radius: 14px; line-height: 1.55; overflow-wrap: break-word; }
+  .bubble { max-width: min(var(--ds-measure-chat), 92%); padding: .65rem .95rem; border-radius: 10px; font-size: var(--ds-font-chat); line-height: var(--ds-line-chat); overflow-wrap: break-word; }
+  .prose :global(.code-copy-btn) { position: absolute; top: 6px; right: 6px; font-size: 0.6875rem; padding: 2px 8px; border-radius: 4px; border: 1px solid var(--ds-color-border); background: var(--ds-color-surface); color: var(--ds-color-muted); cursor: pointer; }
+  .prose :global(.code-copy-btn:hover) { color: var(--ds-color-text); background: var(--ds-color-hover); }
   .bubble.user { white-space: pre-wrap; }
   /* The optimistic user turn: the real bubble, slightly settled, until the
      durable row replaces it (no motion of its own — the pending answer
@@ -793,13 +933,8 @@
     width: fit-content; align-self: flex-start;
   }
   .working-line { display: flex; align-items: center; gap: .5rem; color: var(--ds-color-muted); font-size: .85rem; }
-  /* The heartbeat before the first frame: opacity only, compositor-only,
-     and only when the user has not asked for reduced motion. */
-  .pulse { width: .5rem; height: .5rem; border-radius: 50%; background: var(--ds-color-success); flex: none; }
-  @media (prefers-reduced-motion: no-preference) {
-    .pulse { animation: breathe 1.6s ease-in-out infinite; }
-  }
-  @keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+  /* Static running marker (WCAG 2.2.2): no infinite breathe animation. */
+  .pulse { width: .45rem; height: .45rem; border-radius: 50%; background: var(--ds-color-success); flex: none; }
   /* Rendered markdown inside assistant bubbles */
   /* Delegation pills: one per delegation, clickable, opening the slideout. */
   .delegation-pills { display: flex; flex-wrap: wrap; gap: .4rem; align-self: flex-start; }
@@ -838,8 +973,10 @@
   .bubble.assistant :global(li) { margin: .15rem 0; }
   .bubble.assistant :global(li > p) { margin: .1rem 0; }
   .bubble.assistant :global(blockquote) { margin: .5rem 0; padding: .2rem .8rem; border-left: 3px solid var(--ds-color-border); color: var(--ds-color-muted); }
-  .bubble.assistant :global(code) { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .82em; padding: .1rem .3rem; border-radius: 4px; background: var(--ds-color-field); }
-  .bubble.assistant :global(pre) { margin: .5rem 0; padding: .6rem .8rem; border-radius: 8px; background: var(--ds-color-field); overflow-x: auto; }
+  /* Code: inline spans and fenced blocks, both from the token (one <pre> rule).
+     The Copy button (code-copy.ts) is positioned against the block. */
+  .bubble.assistant :global(code) { font-family: var(--ds-font-mono); font-size: .82em; padding: .1rem .3rem; border-radius: 4px; background: var(--ds-color-field); }
+  .bubble.assistant :global(pre) { position: relative; margin: .5rem 0; padding: .75rem 1rem; border-radius: 8px; background: var(--ds-color-field); border: 1px solid var(--ds-color-border-subtle); overflow-x: auto; font-family: var(--ds-font-mono); font-size: 0.8125rem; }
   .bubble.assistant :global(pre code) { padding: 0; background: none; font-size: .78rem; }
   .bubble.assistant :global(a) { color: var(--ds-color-accent-text); text-decoration: underline; text-underline-offset: 2px; }
   .bubble.assistant :global(a[href^="http"])::after { content: ' ↗'; font-size: .75em; text-decoration: none; }
@@ -850,7 +987,7 @@
   .stream-text { white-space: normal; }
   .bubble.user { justify-self: end; background: var(--ds-color-accent); color: var(--ds-color-on-accent); border-bottom-right-radius: 4px; }
   .bubble.assistant { justify-self: start; background: var(--ds-color-surface); border: 1px solid var(--ds-color-border); border-bottom-left-radius: 4px; }
-  .bubble.pending, .bubble.streaming { min-height: 2.5rem; display: grid; align-content: center; }
+  .bubble.streaming { min-height: 2.5rem; display: grid; align-content: center; }
   .thinking { margin-bottom: .5rem; font-size: .8rem; color: var(--ds-color-muted); }
   .thinking summary { cursor: pointer; display: inline-flex; gap: .35rem; align-items: center; list-style: none; }
   /* anywhere, not the bubble's break-word: in WebKitGTK an unbroken run in the
@@ -892,7 +1029,13 @@
 
   /* Delegation tree */
   /* The live work stream */
-  .composer-region { padding: .75rem clamp(.75rem, 3vw, 2rem) .5rem; display: grid; gap: .4rem; border-top: 1px solid var(--ds-color-border); background: var(--ds-color-sidebar); min-width: 0; max-width: 100%; overflow: hidden; }
+  .composer-region { position: relative; padding: .75rem clamp(.75rem, 3vw, 2rem) .5rem; display: grid; gap: .4rem; border-top: 1px solid var(--ds-color-border-subtle); background: var(--ds-color-background); min-width: 0; max-width: 100%; overflow: visible; }
+  .dollar-popover { position: absolute; bottom: calc(100% + 4px); left: clamp(.75rem, 3vw, 2rem); right: clamp(.75rem, 3vw, 2rem); max-width: var(--ds-measure-chat); max-height: 15rem; overflow-y: auto; list-style: none; margin: 0; padding: 4px; border-radius: 10px; border: 1px solid var(--ds-color-border); background: var(--ds-color-surface-raised); box-shadow: var(--ds-shadow-popover); z-index: 20; display: grid; gap: 2px; }
+  .dollar-popover li { display: flex; align-items: center; gap: var(--ds-space-2); padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: var(--ds-font-nav); }
+  .dollar-popover li.selected, .dollar-popover li:hover { background: var(--ds-color-hover); }
+  .dollar-popover .opt-desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--ds-font-caption); }
+  .stop-btn { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 8px; border: 1px solid var(--ds-color-border-strong); background: var(--ds-color-surface); color: var(--ds-color-danger-text); cursor: pointer; flex-shrink: 0; }
+  .stop-btn:hover { background: var(--ds-color-danger-soft); border-color: transparent; }
   .steering-recovery { color: var(--ds-color-text); font-size: .875rem; min-width: 0; }
   .steering-recovery summary { cursor: pointer; padding-block: .3rem; }
   .steering-list { max-height: min(25vh, 15rem); overflow-y: auto; overscroll-behavior: contain; }
@@ -916,5 +1059,4 @@
   .send { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 10px; border: none; background: var(--ds-color-accent); color: var(--ds-color-on-accent); cursor: pointer; }
   .send:disabled { opacity: .4; cursor: not-allowed; }
   .composer-note { margin: 0; font-size: .72rem; color: var(--ds-color-muted); text-align: center; }
-  .sr-only { position: absolute; top: 0; left: 0; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 </style>

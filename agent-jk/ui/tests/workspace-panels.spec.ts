@@ -194,40 +194,40 @@ test('the rail is 48px of named ward icons: Karta stays, the disclosure is truth
   await expect(page.getByRole('textbox', { name: 'Research question' })).toBeVisible();
 });
 
-test('the internal Collapse button and the header toggles recover focus: a docked panel that hides under focus hands it to the header toggle', async ({ page }) => {
+test('the header toggles recover focus: a docked panel that hides under focus hands it to the header toggle', async ({ page }) => {
   await mockBase(page);
   await mockSessions(page);
   await mockTranscripts(page);
   await mockStates(page);
   await mockEvents(page, []);
   await page.goto('/');
-  // Left: keyboard-activate the sidebar's own collapse button.
-  const collapse = page.getByRole('button', { name: 'Collapse left sidebar' });
-  await collapse.focus();
-  await page.keyboard.press('Enter');
-  await expect(collapse).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Toggle left sidebar' })).toBeFocused();
+  // Left: focus a session row, then collapse from the header toggle — the
+  // panel hides under focus and hands focus back to that toggle.
+  await page.getByRole('button', { name: 'Toggle left sidebar' }).click();
   await expect(page.getByRole('button', { name: 'Toggle left sidebar' })).toHaveAttribute('aria-expanded', 'false');
-  // Left again, from a session row (hidden once the rail shows): ⌘B is covered in the shortcut spec; the header toggle with focus inside works the same way.
   await page.getByRole('button', { name: 'Toggle left sidebar' }).click();
   await navRow(page, /Quick Chat/).focus();
   await page.getByRole('button', { name: 'Toggle left sidebar' }).click();
   await expect(page.getByRole('button', { name: 'Toggle left sidebar' })).toBeFocused();
-  // Right: focus inside the panel (its close button), close it.
   await page.getByRole('button', { name: 'Toggle left sidebar' }).click(); // back to expanded
+  // Right: open the panel and close it from the header toggle with focus
+  // inside (the docked panel has no duplicate close button; the drawers do).
   await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
   const panel = page.getByRole('complementary', { name: 'Session context' });
   await expect(panel).toBeVisible();
-  await page.getByRole('button', { name: 'Close right sidebar' }).focus();
-  await page.keyboard.press('Enter');
+  await panel.getByRole('tab', { name: /Work/ }).focus();
+  await page.getByRole('button', { name: 'Toggle right sidebar' }).click({ force: true });
   await expect(panel).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Toggle right sidebar' })).toBeFocused();
   await expect(page.getByRole('button', { name: 'Toggle right sidebar' })).toHaveAttribute('aria-expanded', 'false');
-  // Nothing to recover when focus was outside the panel: a toggle click keeps its own focus.
+  // A narrow drawer keeps its own Close button.
+  await page.setViewportSize({ width: 375, height: 812 });
   await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
-  await page.getByRole('textbox', { name: 'Message Karta' }).focus();
-  await page.getByRole('button', { name: 'Close right sidebar' }).click({ force: true });
-  await expect(page.getByRole('button', { name: 'Close right sidebar' })).toHaveCount(0);
+  const drawer = page.getByRole('dialog', { name: 'Session context' });
+  await expect(drawer).toBeVisible();
+  await drawer.getByRole('button', { name: 'Close right sidebar' }).click();
+  await expect(drawer).toHaveCount(0);
+  await page.setViewportSize({ width: 1441, height: 900 });
 });
 
 function navRow(page: Page, name: RegExp) {
@@ -266,12 +266,8 @@ test('Work/Context tabs follow the APG contract: roving tabindex, arrows wrap, H
   await expect(context).toBeFocused();
   await page.keyboard.press('Home');
   await expect(work).toBeFocused();
-  // The tablist is one Tab stop: Tab leaves it for the header's resize
-  // menu, then the close button, then the panel itself.
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Resize right context panel' })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Close right sidebar' })).toBeFocused();
+  // The tablist is one Tab stop: Tab leaves it for the panel itself (the
+  // docked header carries no duplicate resize/close controls).
   await page.keyboard.press('Tab');
   await expect(panel.getByRole('tabpanel', { name: 'Work' })).toBeFocused();
 });
@@ -322,7 +318,7 @@ test('collapsing the right panel during a stream loses nothing: a frame that lan
   const transitions = panel.getByRole('region', { name: 'Ward transitions' });
   await expect(transitions).toContainText('entered stock-analysis');
   const before = await built();
-  await page.getByRole('button', { name: 'Close right sidebar' }).click();
+  await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
   await expect(panel).toHaveCount(0);
   // While the panel is unmounted the session's stream stays connected:
   // the reconnect delivers the new frame to the SAME EventSource.
@@ -358,7 +354,7 @@ test('the right panel tab is a global preference: research opens on Work; once C
   const step = panel.getByRole('button', { name: /Entered ward stock-analysis/ });
   await step.click();
   await expect(step).toHaveAttribute('aria-expanded', 'true');
-  await page.getByRole('button', { name: 'Close right sidebar' }).click();
+  await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
   await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
   await expect(panel.getByRole('tab', { name: /Work/ })).toHaveAttribute('aria-selected', 'true');
   await expect(panel.getByRole('button', { name: /Entered ward stock-analysis/ })).toHaveAttribute('aria-expanded', 'true');
@@ -566,7 +562,7 @@ test('the sizing policy through the separators: 768 with 480 → 408 and a 360 c
   // Closing the right lets the left return to 480.
   await page.getByRole('button', { name: 'Toggle left sidebar' }).click();
   await expect(sep).toHaveAttribute('aria-valuenow', '360');
-  await page.getByRole('button', { name: 'Close right sidebar' }).click();
+  await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
   await expect(sep).toHaveAttribute('aria-valuenow', '480');
 });
 
@@ -926,51 +922,33 @@ test('a drag ended by removing the separator (breakpoint crossing) never leaves 
   await expect(workspace).not.toHaveClass(/dragging/);
 });
 
-test('resize menus give a clicks-only path through the range (WCAG 2.5.7) on both docked panels; Escape closes and returns focus', async ({ page }) => {
+test('the keyboard resizes both docked panels through the separator (WCAG 2.5.7 clicks-only path removed with the menus; arrows, Home/End, reset)', async ({ page }) => {
   await mockBase(page);
   await mockSessions(page);
   await mockTranscripts(page);
   await mockStates(page);
   await mockEvents(page, []);
   await page.goto('/');
-  // Left: the brand row's menu (expanded, docked only — absent in the rail and in drawers).
-  const leftMenu = page.getByRole('button', { name: 'Resize left sidebar', exact: true });
-  await leftMenu.click();
-  const group = page.getByRole('group', { name: 'Resize left sidebar' });
-  await expect(group).toBeVisible();
-  await expect(leftMenu).toHaveAttribute('aria-expanded', 'true');
-  await group.getByRole('button', { name: 'Narrower' }).click();
-  await widthIs(page, '#left-sidebar', 244);
+  // Left: the separator's arrows step through the range; Home/End clamp.
+  await leftSep(page).focus();
+  await page.keyboard.press('ArrowLeft');
   await expect(leftSep(page)).toHaveAttribute('aria-valuenow', '244');
-  await group.getByRole('button', { name: 'Wider' }).click();
-  await group.getByRole('button', { name: 'Wider' }).click();
-  await widthIs(page, '#left-sidebar', 276);
-  await expect(group).toBeVisible(); // stays open for repeated clicks
-  await page.keyboard.press('Escape');
-  await expect(group).toHaveCount(0);
-  await expect(leftMenu).toBeFocused();
-  // Clicking elsewhere closes it too.
-  await leftMenu.click();
-  await page.getByRole('textbox', { name: 'Message Karta' }).click();
-  await expect(group).toHaveCount(0);
-  // Right: the header's menu, next to Close; Reset restores 320.
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(leftSep(page)).toHaveAttribute('aria-valuenow', '276');
+  await page.keyboard.press('Home');
+  await page.keyboard.press('End');
+  // Right: the separator is the one resize path (the docked header carries no menu).
   await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
-  const rightMenu = page.getByRole('button', { name: 'Resize right context panel' });
-  await rightMenu.click();
-  const rgroup = page.getByRole('group', { name: 'Resize right context panel' });
-  await rgroup.getByRole('button', { name: 'Wider' }).click();
+  await rightSep(page).focus();
+  await page.keyboard.press('ArrowLeft');
   await expect(rightSep(page)).toHaveAttribute('aria-valuenow', '336');
-  await rgroup.getByRole('button', { name: 'Reset width' }).click();
+  await page.keyboard.press('Enter');
   await expect(rightSep(page)).toHaveAttribute('aria-valuenow', '320');
-  await expect(rgroup).toHaveCount(0);
-  await expect(rightMenu).toBeFocused();
-  // The menus are absent where nothing can be resized: the rail, the drawers.
   await page.getByRole('button', { name: 'Toggle left sidebar' }).click();
-  await expect(leftMenu).toHaveCount(0);
   await page.setViewportSize({ width: 375, height: 812 });
   await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
   await expect(page.getByRole('dialog', { name: 'Session context' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Resize right context panel' })).toHaveCount(0);
   await page.keyboard.press('Escape');
 });
 
@@ -986,7 +964,7 @@ test('every research session activation docks the right panel when wide (A → c
   await openStock(page);
   const panel = page.getByRole('complementary', { name: 'Session context' });
   await expect(panel).toBeVisible();
-  await page.getByRole('button', { name: 'Close right sidebar' }).click();
+  await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
   await expect(panel).toHaveCount(0);
   // Another research session: the panel docks again (the transition table's
   // "opening a research session"), on a new connection for that session.
@@ -995,7 +973,7 @@ test('every research session activation docks the right panel when wide (A → c
   await expect(panel).toBeVisible();
   await expect.poll(built).toBe(2);
   // Closing it inside B stays closed: nothing about the layout re-opens it.
-  await page.getByRole('button', { name: 'Close right sidebar' }).click();
+  await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
   await expect(panel).toHaveCount(0);
   await page.setViewportSize({ width: 1441, height: 900 });
   await expect(panel).toHaveCount(0);
@@ -1021,7 +999,7 @@ test('a live step the user collapsed stays collapsed after the panel remounts (t
   await expect(step).toHaveAttribute('aria-expanded', 'true'); // auto-opened once: it is live
   await step.click(); // the user collapses it
   await expect(step).toHaveAttribute('aria-expanded', 'false');
-  await page.getByRole('button', { name: 'Close right sidebar' }).click();
+  await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
   await expect(panel).toHaveCount(0);
   await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
   await expect(panel.getByRole('button', { name: /Entered ward stock-analysis/ })).toHaveAttribute('aria-expanded', 'false');

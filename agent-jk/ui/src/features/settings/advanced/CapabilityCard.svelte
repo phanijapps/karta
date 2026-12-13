@@ -22,11 +22,12 @@
     open?: boolean;
     children: Snippet;
   } = $props();
+  const Icon = $derived(icon);
 </script>
 
 <div class="capability-card">
   <button class="card-head" aria-expanded={open} onclick={() => (open = !open)}>
-    <span class="card-icon"><icon size={18} strokeWidth={1.6} /></span>
+    <span class="card-icon"><Icon size={18} strokeWidth={1.6} /></span>
     <span class="card-meta">
       <span class="card-title">
         {title}

@@ -103,9 +103,11 @@ export function resolved(themeId: ThemeId, scheme: Scheme): Record<string, strin
     '--ds-color-background': n(roles.background),
     '--ds-color-sidebar': n(roles.sidebar),
     '--ds-color-surface': n(roles.surface),
+    '--ds-color-surface-raised': theme.highContrast ? n(roles.surface) : n(scheme === 'dark' ? 270 : 1000),
     '--ds-color-hover': n(roles.hover),
     '--ds-color-field': n(roles.field),
     '--ds-color-border': n(roles.border),
+    '--ds-color-border-subtle': theme.highContrast ? n(roles.border) : n(scheme === 'dark' ? 270 : 940),
     '--ds-color-border-strong': n(roles.borderStrong),
     '--ds-color-muted': n(roles.muted),
     '--ds-color-text': n(roles.text),
@@ -148,6 +150,8 @@ export function resolved(themeId: ThemeId, scheme: Scheme): Record<string, strin
     out['--ds-color-primary-hover'] = out['--ds-color-accent-hover'];
     out['--ds-color-on-primary'] = out['--ds-color-on-accent'];
   }
+  out['--ds-color-agent-badge'] = out['--ds-color-accent-soft'];
+  out['--ds-color-agent-badge-text'] = out['--ds-color-accent-text'];
   return out;
 }
 

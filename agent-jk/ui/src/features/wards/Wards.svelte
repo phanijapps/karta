@@ -227,5 +227,4 @@
   .load-failed.small { padding: .4rem .6rem; }
   .retry { display: inline-flex; align-items: center; gap: .3rem; font-size: .8rem; padding: .25rem .7rem; border-radius: 8px; border: 1px solid var(--ds-color-border); background: transparent; color: inherit; cursor: pointer; }
   .retry:hover { background: var(--ds-color-field); }
-  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 </style>

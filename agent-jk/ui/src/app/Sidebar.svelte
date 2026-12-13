@@ -1,26 +1,26 @@
 <script lang="ts">
-  import { PanelLeftClose, MessageSquare, Folder, FolderPlus, Settings, CalendarClock, FlaskConical, Brain } from '@lucide/svelte';
-  import ResizeMenu from '../shared/ui/ResizeMenu.svelte';
-  import { RESIZE_STEP } from '../shared/ui/sizing';
-  import { LEFT } from './layout-rules';
+  import { X, Bot, Folder, Settings, CalendarClock, Brain } from '@lucide/svelte';
   import WardPeek, { type PeekEntry } from './WardPeek.svelte';
   import { PEEK, initialPeek, peekPlace, reduce, type PeekEvent, type PeekState } from './rail-peek-rules';
   import type { Sessions, SessionGroups, WardGroup } from '../entities/session/session.svelte';
+  import type { AgentRoster } from '../entities/agent/agents.svelte';
+  import type { AgentEntry } from '../shared/api/client';
 
   let {
-    sessions, rail = false, resizable = false, width = 0, onresize, ontoggle, onselect, onselectWard, onsettings, onschedules, onwards, onmemory, current = 'chat',
+    sessions, roster, activeAgentName = '', rail = false, inDrawer = false, ontoggle, onselect, onselectWard, onstartAgent, onagents, onsettings, onschedules, onwards, onmemory, current = 'chat',
   }: {
-    sessions: Sessions; rail?: boolean;
+    sessions: Sessions; roster?: AgentRoster; activeAgentName?: string; rail?: boolean; inDrawer?: boolean;
     /** The main area's view — the matching nav row is marked current (aria-current="page"). */
-    current?: 'chat' | 'schedules' | 'wards' | 'memory';
-    /** Docked and expanded: the brand row offers the resize menu (the single-pointer alternative to dragging the separator). */
-    resizable?: boolean; width?: number; onresize?: (width: number) => void;
+    current?: 'chat' | 'agents' | 'schedules' | 'wards' | 'memory';
     ontoggle: () => void;
     onselect: (id: string) => void; onselectWard: (ward: string) => void;
+    onstartAgent?: (agent: AgentEntry) => void; onagents?: () => void;
     onsettings: () => void; onschedules: () => void; onwards: () => void; onmemory: () => void;
   } = $props();
 
   let creating = $state(false);
+  // The Agents roster starts open (it is the point of the section) and folds.
+  let agentsOpen = $state(true);
 
   const groups = $derived<SessionGroups>(sessions.groups);
 
@@ -237,12 +237,9 @@
   <div class="brand-row">
     <span class="wordmark" aria-hidden="true">K<span class="brand-text">arta</span></span>
     <span class="sr-only">Karta</span>
-    <div class="brand-actions">
-      {#if resizable}
-        <ResizeMenu label="Resize left sidebar" onnarrower={() => onresize?.(width - RESIZE_STEP)} onwider={() => onresize?.(width + RESIZE_STEP)} onreset={() => onresize?.(LEFT.default)} />
-      {/if}
-      <button class="icon-button collapse-left" onclick={ontoggle} aria-label="Collapse left sidebar" title="Collapse left sidebar"><PanelLeftClose size={18} /></button>
-    </div>
+    {#if inDrawer}
+      <button class="icon-button collapse-left" onclick={ontoggle} aria-label="Close navigation" title="Close navigation"><X size={16} /></button>
+    {/if}
   </div>
 
   <ul class="sessions" aria-label="Sessions" onscroll={() => { if (peek.phase === 'open') measureTrigger(); }}>
@@ -251,13 +248,54 @@
     <ul class="group">
       {#if groups.chat}
         <li>
-          <button class="session" class:active={sessions.activeId === groups.chat.id} aria-current={sessions.activeId === groups.chat.id ? 'true' : undefined} onclick={() => onselect(groups.chat!.id)} title="Quick Chat — always here, lean mode">
-            <span class="icon chat"><MessageSquare size={16} aria-hidden="true" /></span>
-            <span class="meta"><span class="name">Quick Chat</span><span class="sub">Always here · lean mode</span></span>
+          <button class="session" class:active={current === 'chat' && !activeAgentName && sessions.activeId === groups.chat.id} aria-current={current === 'chat' && !activeAgentName && sessions.activeId === groups.chat.id ? 'true' : undefined} onclick={() => onselect(groups.chat!.id)} title="Quick Chat">
+            <span class="meta"><span class="name">Quick Chat</span><span class="sub">Generic chat · type $ for agents</span></span>
           </button>
         </li>
       {/if}
     </ul></li>
+
+    {#if !rail && roster}
+      <li class="agents-group">
+        <div class="group-label">
+          <!-- The toggle IS the heading: its name is the section's, and the
+               list is labelled by the heading text alone — never by the
+               Manage button beside it. -->
+          <button
+            type="button"
+            class="group-toggle"
+            aria-expanded={agentsOpen}
+            aria-controls={agentsOpen ? 'agents-group-list' : undefined}
+            onclick={() => (agentsOpen = !agentsOpen)}
+          ><span class="chev" aria-hidden="true">{agentsOpen ? '▾' : '▸'}</span> Agents</button>
+          {#if onagents}
+            <button type="button" class="group-action" onclick={onagents} aria-label="Manage agents" title="Manage agents">+</button>
+          {/if}
+        </div>
+        {#if agentsOpen}
+        <ul class="group" id="agents-group-list" aria-label="Agents">
+          {#each roster.list as ag (ag.name)}
+            <li>
+              <button
+                class="session"
+                class:active={current === 'chat' && activeAgentName === ag.name}
+                onclick={() => onstartAgent?.(ag)}
+                aria-label={`Start chat with $${ag.name}`}
+                title={`Start chat with $${ag.name}`}
+              >
+                <span class="meta">
+                  <span class="name mono">${ag.name}</span>
+                  <span class="sub">{ag.ward ? `ward:${ag.ward}` : ag.folder ? `folder:${ag.folder.split('/').filter(Boolean).pop() ?? ag.folder}` : (ag.display_name || 'agent')}</span>
+                </span>
+              </button>
+            </li>
+          {:else}
+            <li class="empty">No agents configured</li>
+          {/each}
+        </ul>
+        {/if}
+      </li>
+    {/if}
 
     <!-- Ward Bots: ONE unique row per ward — select to expand its
          sessions and activate the last executed. In the rail the row is
@@ -293,8 +331,8 @@
             onclick={() => onselectWard(group.ward)}
             title={rail ? undefined : group.ward + (group.sessions.length ? ` — ${group.sessions.length} session(s)` : ' — start its warden')}
           >
-            <span class="icon ward">
-              <Folder size={16} aria-hidden="true" />
+            <span class="icon ward" class:rail-only={!rail}>
+              <Folder size={15} aria-hidden="true" />
               {#if running(group) && rail}<span class="live-dot badge" role="img" aria-label="working"></span>{/if}
             </span>
             {#if !rail}
@@ -349,27 +387,29 @@
       {#each groups.research as s (s.id)}
         {#if s.id !== 'default'}
           <li>
-            <button class="session" class:active={sessions.activeId === s.id} aria-current={sessions.activeId === s.id ? 'true' : undefined} onclick={() => onselect(s.id)} title={s.title ?? 'Research session'}>
-              <span class="icon research"><FlaskConical size={16} aria-hidden="true" /></span>
-              <span class="meta"><span class="name">{s.title ?? 'Research'}</span><span class="sub">Shell — no ward yet · {timeHint(s.updated_at)}</span></span>
+            <button class="session" class:active={current === 'chat' && sessions.activeId === s.id} aria-current={current === 'chat' && sessions.activeId === s.id ? 'true' : undefined} onclick={() => onselect(s.id)} title={s.title ?? 'Session'}>
+              <span class="meta"><span class="name">{s.title ?? 'Session'}</span><span class="sub">{timeHint(s.updated_at)}</span></span>
             </button>
           </li>
         {/if}
       {:else}
-        <li class="empty">No open research</li>
+        <li class="empty">No recent sessions</li>
       {/each}
     </ul></li>
   </ul>
 
   <button {...tipAttrs('new', 'New Research')} class="new-research" onclick={() => void newResearch()} disabled={creating} aria-label="New Research" title={rail ? undefined : 'New Research'}>
-    <FolderPlus size={14} aria-hidden="true" /><span class="brand-text">New Research</span>
+    <span class="plus" aria-hidden="true">+</span><span class="brand-text">New Research</span>
   </button>
 
   <div class="nav-footer">
-    <button {...tipAttrs('wards', 'Wards — your documented-knowledge vault')} class="nav-row" onclick={onwards} aria-label="Wards" aria-current={current === 'wards' ? 'page' : undefined} title={rail ? undefined : 'Wards — your documented-knowledge vault'}><Folder size={18} aria-hidden="true" /><span>Wards</span></button>
-    <button {...tipAttrs('memory', 'Memory — what Alaya knows')} class="nav-row" onclick={onmemory} aria-label="Memory" aria-current={current === 'memory' ? 'page' : undefined} title={rail ? undefined : 'Memory — what Alaya knows'}><Brain size={18} aria-hidden="true" /><span>Memory</span></button>
-    <button {...tipAttrs('schedules', 'Schedules')} class="nav-row" onclick={onschedules} aria-label="Schedules" aria-current={current === 'schedules' ? 'page' : undefined} title={rail ? undefined : 'Schedules'}><CalendarClock size={18} aria-hidden="true" /><span>Schedules</span></button>
-    <button {...tipAttrs('settings', 'Settings')} class="nav-row" onclick={onsettings} aria-label="Settings" title={rail ? undefined : 'Settings'}><Settings size={18} aria-hidden="true" /><span>Settings</span></button>
+    {#if onagents}
+      <button {...tipAttrs('agents', 'Agents')} class="nav-row" onclick={onagents} aria-label="Agents" aria-current={current === 'agents' ? 'page' : undefined} title={rail ? undefined : 'Agents'}><Bot size={15} aria-hidden="true" /><span>Agents</span></button>
+    {/if}
+    <button {...tipAttrs('wards', 'Wards')} class="nav-row" onclick={onwards} aria-label="Wards" aria-current={current === 'wards' ? 'page' : undefined} title={rail ? undefined : 'Wards'}><Folder size={15} aria-hidden="true" /><span>Wards</span></button>
+    <button {...tipAttrs('memory', 'Memory')} class="nav-row" onclick={onmemory} aria-label="Memory" aria-current={current === 'memory' ? 'page' : undefined} title={rail ? undefined : 'Memory'}><Brain size={15} aria-hidden="true" /><span>Memory</span></button>
+    <button {...tipAttrs('schedules', 'Schedules')} class="nav-row" onclick={onschedules} aria-label="Schedules" aria-current={current === 'schedules' ? 'page' : undefined} title={rail ? undefined : 'Schedules'}><CalendarClock size={15} aria-hidden="true" /><span>Schedules</span></button>
+    <button {...tipAttrs('settings', 'Settings')} class="nav-row" onclick={onsettings} aria-label="Settings" title={rail ? undefined : 'Settings'}><Settings size={15} aria-hidden="true" /><span>Settings</span></button>
   </div>
   {#if rail && tipKey && tipAt}
     <span
@@ -386,42 +426,45 @@
 
 <style>
   .sidebar { background: var(--ds-color-sidebar); height: 100%; display: flex; flex-direction: column; padding: var(--ds-space-3) var(--ds-space-2); font-size: var(--ds-font-nav); min-height: 0; }
-  .brand-row { display: flex; justify-content: space-between; align-items: center; min-height: 40px; padding: 0 var(--ds-space-2); margin-bottom: var(--ds-space-3); }
-  .brand-actions { display: inline-flex; align-items: center; gap: var(--ds-space-1); }
-  .rail .brand-actions { display: none; }
-  .wordmark { font-size: 1.375rem; font-weight: 700; letter-spacing: -0.06em; }
+  .sidebar:not(.rail) { border-right: 1px solid var(--ds-color-border-subtle); }
+  .brand-row { display: flex; justify-content: space-between; align-items: center; min-height: 36px; padding: 0 var(--ds-space-2); margin-bottom: var(--ds-space-2); }
+  .wordmark { font-size: 1.125rem; font-weight: 600; letter-spacing: -0.03em; }
   .sessions { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: var(--ds-space-2); align-content: start; margin: 0; padding: 0; list-style: none; }
   .group { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-  .group-label { display: flex; align-items: center; padding: var(--ds-space-3) var(--ds-space-2) var(--ds-space-1); color: var(--ds-color-muted); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; margin: 0; }
-  .session { display: flex; align-items: center; gap: var(--ds-space-2); width: 100%; text-align: left; padding: var(--ds-space-2); min-height: 40px; font-weight: 400; border-radius: 8px; cursor: pointer; border: 1px solid transparent; }
-  /* The monochrome light theme darkens any primary mix past AA for
-   * the muted sub-line — the active row uses the hover surface plus an
-   * inset accent stripe instead (opaque, contrast-safe). */
+  .group-label { display: flex; align-items: center; justify-content: space-between; padding: var(--ds-space-3) var(--ds-space-2) var(--ds-space-1); color: var(--ds-color-muted); font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; margin: 0; }
+  .group-action { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 4px; color: var(--ds-color-muted); font-size: 0.95rem; line-height: 1; }
+  .group-action:hover { background: var(--ds-color-hover); color: var(--ds-color-text); }
+  /* The collapsible section heading: a text button that reads as the label. */
+  .group-toggle { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 0 var(--ds-space-2); border-radius: 4px; color: var(--ds-color-muted); font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; text-align: left; }
+  .group-toggle:hover { background: var(--ds-color-hover); color: var(--ds-color-text); }
+  .group-toggle .chev { font-size: 0.6rem; }
+  .session { display: flex; align-items: center; gap: var(--ds-space-2); width: 100%; text-align: left; padding: 6px var(--ds-space-2); min-height: 36px; font-weight: 400; border-radius: 6px; cursor: pointer; border: 1px solid transparent; }
   .session.active { background: var(--ds-color-hover); box-shadow: inset 2px 0 0 var(--ds-color-primary); }
-  .icon { position: relative; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0; background: var(--ds-color-hover); border: 1px solid var(--ds-color-border); color: var(--ds-color-muted); }
-  .icon.ward { color: var(--ds-color-success); border-color: color-mix(in oklch, var(--ds-color-success) 25%, transparent); }
-  .icon.research { color: var(--ds-color-accent); border-color: color-mix(in oklch, var(--ds-color-accent) 25%, transparent); }
+  .icon { position: relative; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; flex-shrink: 0; color: var(--ds-color-muted); }
+  .icon.rail-only { display: none; }
+  .icon.ward { color: var(--ds-color-success-text); }
   .meta { display: grid; gap: 1px; min-width: 0; flex: 1; }
-  .name { font-size: 0.82rem; font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .sub { font-size: 0.68rem; color: var(--ds-color-muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .empty { padding: var(--ds-space-1) var(--ds-space-2); font-size: 0.72rem; color: var(--ds-color-muted); margin: 0; list-style: none; }
+  .name { font-size: 0.8125rem; font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .sub { font-size: var(--ds-font-caption); color: var(--ds-color-muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .empty { padding: var(--ds-space-1) var(--ds-space-2); font-size: var(--ds-font-caption); color: var(--ds-color-muted); margin: 0; list-style: none; }
   .ward-row .chev { flex-shrink: 0; color: var(--ds-color-muted); font-size: .7rem; }
   /* A running ward: a STATIC marker (WCAG 2.2.2) — nothing blinks; the
    * name "working" is the status for assistive technology. */
-  .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ds-color-success); flex-shrink: 0; }
-  .ward-sessions { display: grid; gap: 2px; margin: 0 0 .15rem 1.05rem; padding: 0 0 0 .35rem; list-style: none; border-left: 1px solid var(--ds-color-border); }
-  .session.child { min-height: 32px; padding: .25rem .5rem; }
+  .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ds-color-success); flex-shrink: 0; }
+  .ward-sessions { display: grid; gap: 2px; margin: 0 0 .15rem .75rem; padding: 0 0 0 .5rem; list-style: none; border-left: 1px solid var(--ds-color-border-subtle); }
+  .session.child { min-height: 30px; padding: .2rem .5rem; }
   .session.child .name { font-size: .78rem; }
-  .session.child .sub { font-size: .62rem; }
-  .new-research { display: inline-flex; align-items: center; justify-content: center; gap: var(--ds-space-2); margin: var(--ds-space-2); padding: var(--ds-space-2); min-height: 36px; border-radius: 8px; border: 1px solid var(--ds-color-accent); background: var(--ds-color-accent-soft); color: var(--ds-color-accent-text); font-size: 0.8rem; font-weight: 500; cursor: pointer; }
-  .nav-footer { display: grid; gap: var(--ds-space-1); padding-top: var(--ds-space-2); border-top: 1px solid var(--ds-color-border); }
-  .nav-row { display: flex; align-items: center; gap: var(--ds-space-3); padding: var(--ds-space-2); width: 100%; text-align: left; min-height: 36px; font-weight: 500; color: var(--ds-color-muted); }
+  .session.child .sub { font-size: .68rem; }
+  .new-research { display: inline-flex; align-items: center; justify-content: center; gap: var(--ds-space-2); margin: var(--ds-space-2) 0; padding: 0 var(--ds-space-3); min-height: 34px; border-radius: 6px; border: 1px solid var(--ds-color-border); background: var(--ds-color-surface); color: var(--ds-color-text); font-size: var(--ds-font-nav); font-weight: 500; cursor: pointer; }
+  .new-research .plus { font-size: 1rem; line-height: 1; font-weight: 500; }
+  .nav-footer { display: grid; gap: 2px; padding-top: var(--ds-space-2); border-top: 1px solid var(--ds-color-border-subtle); }
+  .nav-row { display: flex; align-items: center; gap: var(--ds-space-2); padding: 6px var(--ds-space-2); width: 100%; text-align: left; min-height: 34px; border-radius: 6px; font-weight: 500; color: var(--ds-color-muted); }
+  .nav-row[aria-current='page'] { background: var(--ds-color-hover); color: var(--ds-color-text); box-shadow: inset 2px 0 0 var(--ds-color-primary); }
   .nav-row span, .session .meta { flex: 1; }
-  /* Hover styling only on hover-capable pointers (a tap would latch it). */
   @media (hover: hover) {
     .session:hover { background: var(--ds-color-hover); }
     .nav-row:hover { background: var(--ds-color-hover); color: var(--ds-color-text); }
-    .new-research:hover { background: var(--ds-color-accent); color: var(--ds-color-on-accent); }
+    .new-research:hover { background: var(--ds-color-hover); }
   }
   .new-research:disabled { opacity: 0.5; cursor: wait; }
 
@@ -433,7 +476,7 @@
   /* The peek is a DOM descendant of nav.rail (Tab order), so the rail's
    * label-hiding and centring rules stop at its edge: its rows are the
    * expanded block's rows. */
-  .rail .brand-text, .rail .collapse-left, .rail .nav-row span, .rail .group-label, .rail .session:not(:global(.ward-peek) .session) .meta, .rail .empty, .rail .chat-group, .rail .research-group { display: none; }
+  .rail .brand-text, .rail .nav-row span, .rail .group-label, .rail .session:not(:global(.ward-peek) .session) .meta, .rail .empty, .rail .chat-group, .rail .research-group, .rail .agents-group { display: none; }
   .rail .brand-row { justify-content: center; padding: 0; }
   .rail .nav-row, .rail .session:not(:global(.ward-peek) .session) { justify-content: center; padding: var(--ds-space-2) 0; }
   .rail .new-research { padding: var(--ds-space-2) 0; }

@@ -4,9 +4,9 @@
   // budget (value = context / budget); indeterminate while the execution
   // is thinking and nothing is measurable yet. Styling follows the
   // Modern Web Guidance "progress" guide: appearance none, the two
-  // engine pseudo-elements in SEPARATE rules, inline-size transition on
-  // the fill, an indeterminate segment moved with translate in track
-  // units (cqi), slowed — never disabled — under reduced motion.
+  // engine pseudo-elements in SEPARATE rules, an inline-size transition on
+  // the fill. The indeterminate state is a STATIC dimmed track (WCAG 2.2.2:
+  // nothing an agent runs may loop forever while the model thinks).
   import { contextFraction, fmtTokensShort, type ContextUsage } from './context-meter';
   import { untrack } from 'svelte';
 
@@ -65,10 +65,6 @@
     --progress-bar-radius: 1e5px;
     --progress-bar-track: var(--ds-color-hover);
     --progress-bar-fill: var(--ds-color-success);
-    --progress-bar-indeterminate-size: 35%;
-    --progress-bar-indeterminate-animation-duration: 1.4s;
-    /* lets the indeterminate fill position itself in track units (cqi) */
-    container-type: inline-size;
   }
   .meter.filling { --progress-bar-fill: var(--ds-color-warning); }
   .meter.near   { --progress-bar-fill: var(--ds-color-danger); }
@@ -93,36 +89,20 @@
     background: var(--progress-bar-fill);
     border-radius: var(--progress-bar-radius);
     transition: inline-size 0.45s cubic-bezier(0.2, 0.75, 0.25, 1);
-    animation: var(--progress-bar-animation, revert-rule);
   }
   /* Firefox — its own rule, exactly once */
   progress::-moz-progress-bar {
     background: var(--progress-bar-fill);
     border-radius: var(--progress-bar-radius);
     transition: inline-size 0.45s cubic-bezier(0.2, 0.75, 0.25, 1);
-    animation: var(--progress-bar-animation, revert-rule);
   }
 
+  /* Static indeterminate indicator (WCAG 2.2.2): a dimmed track, no motion. */
   progress.indeterminate {
-    --progress-bar-animation: var(
-      --progress-bar-indeterminate-animation,
-      progress-bar-indeterminate var(--progress-bar-indeterminate-animation-duration) infinite linear
-    );
-  }
-  /* Physical: left to right; reversed under :dir(rtl) to mirror. */
-  @keyframes progress-bar-indeterminate {
-    from, to {
-      inline-size: var(--progress-bar-indeterminate-size);
-      margin-right: auto;
-    }
-    from { translate: -100%; }
-    to   { translate: 100cqi; }
-  }
-  progress:dir(rtl).indeterminate {
-    --progress-bar-indeterminate-animation: progress-bar-indeterminate var(--progress-bar-indeterminate-animation-duration) infinite linear reverse;
+    opacity: 0.7;
+    animation: none;
   }
   @media (prefers-reduced-motion: reduce) {
-    .meter { --progress-bar-indeterminate-animation-duration: 10s; }
     progress::-webkit-progress-value { transition-duration: 0s; }
     progress::-moz-progress-bar { transition-duration: 0s; }
   }

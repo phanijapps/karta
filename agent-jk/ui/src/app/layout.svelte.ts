@@ -114,10 +114,6 @@ export function createLayout() {
     }
     setLeftMode(left.mode === 'hidden' ? left.lastShown : 'hidden');
   }
-  /** The sidebar's own "Collapse left sidebar" button: expanded → rail. */
-  function collapseLeft() {
-    setLeftMode('rail');
-  }
   /** A rail ward icon: the sidebar expands (the entity opens the ward). */
   function expandLeft() {
     setLeftMode('expanded');
@@ -221,7 +217,6 @@ export function createLayout() {
     },
     toggleLeft,
     toggleLeftHidden,
-    collapseLeft,
     expandLeft,
     setRightMode,
     setRightTab,

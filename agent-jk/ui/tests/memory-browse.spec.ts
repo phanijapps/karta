@@ -233,7 +233,7 @@ test('a stale answer never renders: the newer query owns the pane', async ({ pag
 test('the Memory row works in the rail and in the drawer, and marks itself current', async ({ page }) => {
   await mockDaemon(page);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Collapse left sidebar' }).click();
+  await page.getByRole('button', { name: 'Toggle left sidebar' }).click();
   await page.getByRole('button', { name: 'Memory', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Memory' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Memory', exact: true })).toHaveAttribute('aria-current', 'page');

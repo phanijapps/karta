@@ -16,8 +16,38 @@ h1, h2, h3, p { margin: 0; }
 svg { flex-shrink: 0; }
 .icon-button { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex-shrink: 0; border-radius: var(--ds-radius-control); }
 .muted { color: var(--ds-color-muted); }
-.badge { font-size: 0.6875rem; color: var(--ds-color-muted); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-control); padding: 2px 6px; white-space: nowrap; }
-.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.mono { font-family: var(--ds-font-mono); }
+.tabular { font-variant-numeric: tabular-nums; }
+.badge { font-size: var(--ds-font-caption); color: var(--ds-color-muted); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-control); padding: 2px 6px; white-space: nowrap; }
+.agent-pill { display: inline-flex; align-items: center; gap: var(--ds-space-1); padding: 2px 8px; border-radius: var(--ds-radius-pill); background: var(--ds-color-agent-badge); color: var(--ds-color-agent-badge-text); font-family: var(--ds-font-mono); font-size: var(--ds-font-caption); font-weight: 500; white-space: nowrap; }
+.studio-card { border: 1px solid var(--ds-color-border); border-radius: 10px; background: var(--ds-color-surface); }
+.studio-section-label { font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ds-color-muted); }
+
+/* Shared confirm dialog (the removal card, agent delete): align-content: start is
+   load-bearing in WebKitGTK — a modal <dialog> that is itself a grid sizes its
+   rows to the viewport there, where Chromium content-sizes them. The default
+   action's ring is the app's decision (WebKitGTK draws it after the opening
+   click, Chromium does not): Cancel takes focus when the card opens. */
+.confirm-card::backdrop { background: var(--ds-color-overlay); }
+.confirm-card { color: var(--ds-color-text); background: var(--ds-color-background); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-dialog); padding: var(--ds-space-6); width: min(24rem, 90vw); margin: auto; overflow-wrap: anywhere; }
+.confirm-card[open] { display: grid; gap: var(--ds-space-4); align-content: start; }
+.confirm-card h3 { font-size: 1.05rem; font-weight: 600; }
+.confirm-actions { display: flex; justify-content: flex-end; gap: var(--ds-space-2); }
+.confirm-actions button { padding: var(--ds-space-2) var(--ds-space-4); min-height: 36px; border-radius: var(--ds-radius-control); font-size: var(--ds-font-nav); cursor: pointer; }
+.confirm-card .cancel { border: 1px solid var(--ds-color-border); background: var(--ds-color-background); color: var(--ds-color-text); }
+.confirm-card .cancel:focus { outline: 2px solid var(--ds-color-focus); outline-offset: 3px; }
+.confirm-card .danger { border: 1px solid var(--ds-color-danger-text); background: var(--ds-color-danger-text); color: var(--ds-color-on-danger); }
+/* The destructive action keeps its measured pair on hover: the generic
+   `button:hover` rule (0,2,1) would otherwise repaint the fill to the hover
+   surface under the on-danger label. Dim the fill with the sanctioned dark
+   instead (a role, never a literal). */
+.confirm-card .danger:hover:not(:disabled) { background: color-mix(in oklch, var(--ds-color-danger-text) 92%, var(--ds-color-overlay)); }
+/* The visually-hidden utility. top/left: 0 anchors an absolutely-positioned
+   sr-only span at its containing block's origin — without them it lands at
+   its static position, which for a span at the END of a long scrolling grid
+   is thousands of pixels down, growing the document past the viewport (it
+   escapes the scroller's clip: its containing block is outside it). */
+.sr-only { position: absolute; top: 0; left: 0; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .skip-link { position: fixed; top: -100px; left: var(--ds-space-4); z-index: 100; padding: var(--ds-space-3); background: var(--ds-color-surface); color: var(--ds-color-text); }
 .skip-link:focus { top: var(--ds-space-4); }
 @media (prefers-reduced-motion: no-preference) { button { transition: background-color 120ms ease; } }
@@ -33,21 +63,22 @@ svg { flex-shrink: 0; }
 .settings-content input[readonly], .settings-content textarea[readonly] { color: var(--ds-color-muted); }
 .settings-content .badge { color: var(--ds-color-muted); background: var(--ds-color-hover); border: 0; border-radius: var(--ds-radius-pill); padding: 3px var(--ds-space-2); font-weight: 500; }
 
-/* Shared button system (Open WebUI idiom): inverted primary, quiet
-   bordered secondary, red-tinted danger. Sections use these instead of
-   local copies so Providers, MCP, and Skills read as one surface. */
-.settings-content .primary, .settings-content .secondary, .settings-content .danger {
+/* ONE button system for every surface. The Settings classes (.primary /
+   .secondary / .danger) and the app-wide .studio-btn classes share their
+   declarations, so Providers, MCP, Skills, the Agents Hub and the dialogs
+   read as one surface. .studio-btn alone is the quiet secondary. */
+.studio-btn, .settings-content .primary, .settings-content .secondary, .settings-content .danger {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--ds-space-2);
   padding: var(--ds-space-2) var(--ds-space-3); min-height: 36px;
   border-radius: var(--ds-radius-control); font-size: var(--ds-font-nav); font-weight: 500;
   transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
-.settings-content .primary { background: var(--ds-color-primary); color: var(--ds-color-on-primary); }
-.settings-content .primary:hover:not(:disabled) { background: var(--ds-color-primary-hover); }
-.settings-content .secondary { background: var(--ds-color-surface); border: 1px solid var(--ds-color-border); color: var(--ds-color-text); }
-.settings-content .secondary:hover:not(:disabled) { background: var(--ds-color-hover); }
-.settings-content .danger { background: transparent; border: 1px solid var(--ds-color-border-strong); color: var(--ds-color-danger-text); }
-.settings-content .danger:hover:not(:disabled) { background: var(--ds-color-danger-soft); border-color: transparent; }
+.studio-btn, .settings-content .secondary { background: var(--ds-color-surface); border: 1px solid var(--ds-color-border); color: var(--ds-color-text); }
+.studio-btn:hover:not(:disabled), .settings-content .secondary:hover:not(:disabled) { background: var(--ds-color-hover); }
+.studio-btn.primary, .settings-content .primary { border-color: transparent; background: var(--ds-color-primary); color: var(--ds-color-on-primary); }
+.studio-btn.primary:hover:not(:disabled), .settings-content .primary:hover:not(:disabled) { background: var(--ds-color-primary-hover); }
+.studio-btn.danger, .settings-content .danger { background: transparent; border: 1px solid var(--ds-color-border-strong); color: var(--ds-color-danger-text); }
+.studio-btn.danger:hover:not(:disabled), .settings-content .danger:hover:not(:disabled) { background: var(--ds-color-danger-soft); border-color: transparent; }
 .settings-content .form-error { color: var(--ds-color-danger-text); font-size: 0.8125rem; }
 
 /* Small toggle switch (Open WebUI-style) — the native checkbox stays

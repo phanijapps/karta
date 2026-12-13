@@ -77,7 +77,7 @@ test('Graphite is today: the registry reproduces the shell\'s colours in both sc
   const light = resolved('graphite', 'light');
   await expectColour(page, 'body', light['--ds-color-background']);
   await expectColour(page, 'body', light['--ds-color-text'], 'color');
-  await expectColour(page, '.icon.ward', light['--ds-color-success'], 'color');
+  await expectColour(page, '.icon.ward', light['--ds-color-success-text'], 'color');
   await expectColour(page, '.composer', light['--ds-color-border-strong'], 'borderTopColor'); // input boundaries
   await expectColour(page, 'button.send', light['--ds-color-primary']); // the filled emphasis
   expect(await page.locator('meta[name="theme-color"]').getAttribute('content')).toBe(light['--ds-color-background']);
@@ -127,7 +127,7 @@ test('selecting a theme re-colours every surface from the registry and no elemen
   await expectColour(page, 'body', violet['--ds-color-background']);
   await expectColour(page, 'nav.sidebar', violet['--ds-color-sidebar']);
   await expectColour(page, 'button.send', violet['--ds-color-accent']);
-  await expectColour(page, 'nav.sidebar .icon.ward', violet['--ds-color-success'], 'color');
+  await expectColour(page, 'nav.sidebar .icon.ward', violet['--ds-color-success-text'], 'color');
   for (const c of tracers) expect(await tracer(c)).toBe(0);
   // The dark variant of the same theme, then back to Graphite: the registry drives both.
   await dialog.getByRole('radio', { name: 'Dark', exact: true }).click();

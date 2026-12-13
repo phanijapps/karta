@@ -61,15 +61,10 @@
     background: var(--ds-color-field);
   }
   .live-head { display: flex; align-items: center; gap: 0.4rem; font-size: 0.7rem; color: var(--ds-color-muted); margin-bottom: 0.35rem; }
-  .dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--ds-color-success); }
+  /* Static active indicator (WCAG 2.2.2): status rides accessible text, no infinite pulse. */
+  .dot { width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--ds-color-success); }
   .who { color: var(--ds-color-text); font-weight: 600; }
   .live-word { text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.62rem; }
-
-  /* The "working" dot breathes; motion opts in, static under reduced motion. */
-  @media (prefers-reduced-motion: no-preference) {
-    .dot { animation: breathe 1.6s ease-in-out infinite; }
-  }
-  @keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 
   .lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
   .line {

@@ -16,10 +16,12 @@ function pairs(theme: ThemeId, scheme: 'light' | 'dark') {
   const textThreshold = theme === 'high-contrast' ? TEXT_HC : TEXT;
   return [
     // Text roles against every surface text sits on.
-    ...['background', 'sidebar', 'surface', 'field'].flatMap((bg) => [
+    ...['background', 'sidebar', 'surface', 'surface-raised', 'field'].flatMap((bg) => [
       { name: `text on ${bg}`, ratio: contrast(c('text'), c(bg)), min: textThreshold },
       { name: `muted on ${bg}`, ratio: contrast(c('muted'), c(bg)), min: textThreshold },
     ]),
+    { name: 'agent-badge-text on agent-badge', ratio: contrast(c('agent-badge-text'), c('agent-badge')), min: textThreshold },
+    { name: 'agent-badge-text on surface-raised', ratio: contrast(c('agent-badge-text'), c('surface-raised')), min: textThreshold },
     { name: 'text on bubble', ratio: contrast(c('text'), c('bubble')), min: textThreshold },
     { name: 'text on accent-soft', ratio: contrast(c('text'), c('accent-soft')), min: textThreshold },
     { name: 'text on hover', ratio: contrast(c('text'), c('hover')), min: textThreshold },
@@ -50,6 +52,12 @@ function pairs(theme: ThemeId, scheme: 'light' | 'dark') {
     // track surface — the three steps of the same intent, measured.
     ...['background', 'surface', 'sidebar'].flatMap((bg) => (['success', 'warning', 'danger'] as const).map((role) => ({ name: `${role} fill on ${bg}`, ratio: contrast(c(role), c(bg)), min: UI }))),
     ...['background', 'field', 'surface'].map((bg) => ({ name: `border-strong on ${bg}`, ratio: contrast(c('border-strong'), c(bg)), min: UI })),
+    // --ds-color-border-subtle is a DECORATIVE hairline (the rail edge, the
+    // quiet separators, card outlines), like --ds-color-border: it separates
+    // content without identifying a component or a state, so WCAG 1.4.11's
+    // 3:1 does not apply to it (the same reason `border` is not measured).
+    // Any boundary that must be PERCEIVED as a control uses border-strong
+    // (measured above) — never this role.
     ...['background', 'surface'].flatMap((bg) => [
       { name: `success (graphic) on ${bg}`, ratio: contrast(c('success'), c(bg)), min: UI },
       { name: `danger (graphic) on ${bg}`, ratio: contrast(c('danger'), c(bg)), min: UI },

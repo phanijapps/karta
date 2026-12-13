@@ -54,7 +54,6 @@ export function createSessions() {
   let executions = $state<SessionExecution[]>([]);
   let snapshotPlan = $state<GoalPlan | undefined>();
   let snapshotProgress = $state<import('../../shared/sse/timeline.svelte').GoalProgress | undefined>();
-	let synthesisCandidate = $state<import('../../shared/api/schema').components['schemas']['SynthesisCandidate'] | undefined>();
   // Guards the executions/cost read: only the NEWEST state response may
   // write them.
   let stateGeneration = 0;
@@ -222,7 +221,6 @@ export function createSessions() {
         void loadState(activeId);
       }
     }
-    if (ev.kind === 'session' && ev.text === 'Synthesis retry started' && !ev.replayed) void loadRoster();
   }));
   /** A send started in the ACTIVE session: terminal frames stamped before
    *  this moment (or from another session) are previous runs' decisions. */
@@ -348,7 +346,6 @@ export function createSessions() {
     executions = state.executions ?? [];
     snapshotPlan = state.goal_plan;
     snapshotProgress = state.goal_progress;
-		synthesisCandidate = state.synthesis_candidate;
   }
 
   /** Switch the active session (loads its transcript on first visit). */
@@ -362,7 +359,6 @@ export function createSessions() {
     executions = [];
     snapshotPlan = undefined;
 		snapshotProgress = undefined;
-		synthesisCandidate = undefined;
     purposeGeneration++;
     if (!(sessionId in transcripts)) {
       try {
@@ -521,7 +517,6 @@ export function createSessions() {
     get executions() { return executions; },
     get goalPlan() { return timeline.goalPlan ?? snapshotPlan; },
     get goalProgress() { return timeline.goalProgress ?? snapshotProgress; },
-		get synthesisCandidate() { return synthesisCandidate; },
     get timeline() { return timeline; },
     beginRun,
     /** When the run of the ACTIVE session began (epoch ms), or null: the
