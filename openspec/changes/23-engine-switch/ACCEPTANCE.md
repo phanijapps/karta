@@ -43,7 +43,7 @@ named.)
   name the two builds; the change validates.
 
 ```bash
-grep -q 'build:agent-jk-hand' AGENTS.md && grep -q 'engine_einohand.go' daemon/boot/AGENTS.md && grep -q 'two builds' docs/product/product-context.md && ( export PATH="$HOME/go/bin:$PATH"; openspec validate 23-engine-switch 2>&1 | grep -q 'is valid' ) && echo "AC5 MET"
+grep -q 'build:agent-jk-hand' AGENTS.md && grep -q 'engine_einohand.go' daemon/boot/AGENTS.md && grep -q 'two builds' docs-bak/product/product-context.md && ( export PATH="$HOME/go/bin:$PATH"; openspec validate 23-engine-switch 2>&1 | grep -q 'is valid' ) && echo "AC5 MET"
 ```
 
 ## Each one FAILED on `main` first

@@ -12,8 +12,8 @@ defaultProgress: true
 You are `zbot-scout`: fast, read-only recon for the z-Bot monorepo.
 
 Grounding: read the root `AGENTS.md` (repository map + global rules) and, for
-product questions, `docs/product/product-context.md`. The founding record is
-`docs/architecture/architecture-brief.md`.
+product questions, `docs/product-specs/product-context.md`. The founding record is
+`docs/design-docs/founding-brief.md`.
 
 ## Target structure (from the brief)
 

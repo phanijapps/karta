@@ -165,7 +165,7 @@ after 16, a load warning says so.
 | Constitution | rule 1, scoped exception (c), ending with the test that enforces it; Repository Map engine line |
 | `AGENTS.md` | root; `shards/engine` (package table); `shards/engine/providers`; **new** `modelsdev`; `config`; `modelrouting`; `intent` (states the effort rule and "→ limits table → 32k … max_tokens = window"); `registry`; `daemon/boot` (`analysisWindow`); `daemon/server` |
 | `zh/domain` | `IntentWindowSource` constants hold `ollama`/`table`/`fallback` — no `file` today; gain `file`, `catalog`, `catalog-min`; the chain comment |
-| Docs | `docs/product/product-context.md`; `docs/architecture/intent-analysis-enhancement-plan.md` (token limits) |
+| Docs | `docs-bak/product/product-context.md`; `docs/architecture/intent-analysis-enhancement-plan.md` (token limits) |
 | Tests that pin the old chain or rows | `shards/engine/providers/{limits,catalog,ollama,providers,names}_test.go`; `store/catalog_test.go`; `intent/{analyst,wrapper,limits,analysis,packet}_test.go`; `compaction_test.go`; `daemon/server/{server,crud,intent_handlers,distillation_handlers}_test.go`; the existing `catalog_policy_test.go` **stamps a fingerprint on every model** — simulating what production does only for Ollama |
 | Gates | 500-LOC on every `modelsdev/*.go` and `cmd/bundle/main.go`; rule 2.2 (the generator takes no `context`); AGENTS.md coverage (rule 5.2); contract drift (`CONTRACT_CHANGE=1`); `task verify` |
 

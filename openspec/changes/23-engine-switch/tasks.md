@@ -52,7 +52,7 @@ units green; every guard plant-falsified (one "planted:" clause per task).
 - [x] 23.6 **2026-12-07:** `daemon/boot/AGENTS.md` (the switch), the root map and Verification bullets, `product-context.md` (two builds) (`5e8135d`).`daemon/boot/AGENTS.md` (the two wiring files and what each
   carries); the root `AGENTS.md` (the map's engines lines say how each is
   built; the Verification section names the `-hand` targets and
-  `check:daemon-hand`); `docs/product/product-context.md`: the product
+  `check:daemon-hand`); `docs-bak/product/product-context.md`: the product
   ships as two builds, the window launches the eino build until the
   owner switches.
 - [x] 23.7 **2026-12-07:** two read-only rounds: round 1 — 3 P1 (a manifest entry with no client half, which the UI's coverage test would have failed; AC4 grepping output the tasks never print; ward deletion `unavailable` on the hand product but undeclared) + 8 P2; round 2 — 0 P0/P1, 7 P2, the real one being the hand product sending the unfilled roster marker to the model. Every P0/P1 fixed and re-verified by running; each new guard planted (an untagged einohand import → the closure gate names it; the eino file tagged out → the hand closure reaches eino; a failed `go list` → the gate fails closed; einohand told it renders the roster → the hand test fails). `task verify` green on `3edbe1e` (VERIFY_EXIT=0: 271 Playwright, both parity tests, gates + hygiene OK, `check:daemon-hand` OK, both conformance runs ok); the one-shot prints `ALL ACS MET`.Read-only review; every P0/P1 re-verified by running; `task

@@ -4,14 +4,14 @@ This file is the root constitution for every coding agent working in this
 repository. Scoped constitutions — `agent-jk/ui/AGENTS.md` and a short
 per-package `AGENTS.md` under zh/, shards/, daemon/, agent-jk/ — add
 rules for their subtrees. Product truth lives in
-[`docs/product/product-context.md`](docs/product/product-context.md); the
-founding record in [`docs/architecture/architecture-brief.md`](docs/architecture/architecture-brief.md). The ratified repository
+[`docs/product-specs/product-context.md`](docs/product-specs/product-context.md); the
+founding record in [`docs/design-docs/founding-brief.md`](docs/design-docs/founding-brief.md). The ratified repository
 layout — `zh/` (harness), `shards/` (capabilities), `agent-jk/` (product,
 UI embedded), no donor tree, no top-level `internal/` (a package tree's
 own Go `internal/` is fine) — and the hygiene ratchet that
 guards it live in
-[`docs/architecture/goal-repository-layout.md`](docs/architecture/goal-repository-layout.md);
-[`docs/development/go-rules.md`](docs/development/go-rules.md) rules 6–7
+[`docs/design-docs/repository-layout.md`](docs/design-docs/repository-layout.md);
+[`docs/ENGINEERING_RULES.md`](docs/ENGINEERING_RULES.md) rules 6–7
 are their mechanical enforcement.
 
 ## Product Identity
@@ -84,7 +84,7 @@ the rebrand does not authorize an API or data migration.
 The tree IS the shape below — one tree since 10 (the donor was deleted
 when both binaries passed the conformance suite; the nine changes that
 built it are archived under `openspec/changes/archive/`).
-`docs/architecture/goal-repository-layout.md` is the ratified target.
+`docs/design-docs/repository-layout.md` is the ratified target.
 
 ```
 contracts/openapi.yaml   # API source of truth
@@ -276,7 +276,7 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     NAME in `scripts/hygiene-gates.sh` (none today); a name nothing calls
     and no root will call
 is deleted, not allowlisted.
-- **The engineering rules these enforce live in [`docs/development/go-rules.md`](docs/development/go-rules.md) — every rule states its rationale and enforcement; a rule without enforcement does not belong there.
+- **The engineering rules these enforce live in [`docs/ENGINEERING_RULES.md`](docs/ENGINEERING_RULES.md) — every rule states its rationale and enforcement; a rule without enforcement does not belong there.
 
 ## Definition of Done
 

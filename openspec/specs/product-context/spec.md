@@ -2,18 +2,18 @@
 
 ## Purpose
 
-Establishes `docs/product/product-context.md` as the single maintained source of product truth that grounds agent product-level decisions, alongside the preserved founding brief in `docs/architecture/`.
+Establishes `docs-bak/product/product-context.md` as the single maintained source of product truth that grounds agent product-level decisions, alongside the preserved founding brief in `docs/architecture/`.
 
 ## Requirements
 
 ### Requirement: Product context document
 
-The repository SHALL maintain `docs/product/product-context.md` covering: what z-Bot is (a local-first, autonomous, goal-oriented multi-agent desktop system with a Go daemon and multiple lightweight clients), the target users, the core product concepts (daemon/client split, the swappable agent engine seam, compaction, the Timeline Tree, wards/the ward vault, the filesystem control plane, and local-first memory), and explicit non-goals.
+The repository SHALL maintain `docs-bak/product/product-context.md` covering: what z-Bot is (a local-first, autonomous, goal-oriented multi-agent desktop system with a Go daemon and multiple lightweight clients), the target users, the core product concepts (daemon/client split, the swappable agent engine seam, compaction, the Timeline Tree, wards/the ward vault, the filesystem control plane, and local-first memory), and explicit non-goals.
 
 #### Scenario: Product-level decision needs grounding
 
 - **WHEN** an agent makes a decision that affects product behavior or scope
-- **THEN** it consults `docs/product/product-context.md` as the source of product truth
+- **THEN** it consults `docs-bak/product/product-context.md` as the source of product truth
 
 #### Scenario: Document coverage check
 
@@ -22,7 +22,7 @@ The repository SHALL maintain `docs/product/product-context.md` covering: what z
 
 ### Requirement: Founding brief is preserved in-repo
 
-The architecture brief that founded the project SHALL be preserved verbatim at `docs/architecture/architecture-brief.md`, and `product-context.md` SHALL be coherent with it. Where later evolution makes the two disagree on a product matter, `product-context.md` SHALL win; the brief remains the historical founding record.
+The architecture brief that founded the project SHALL be preserved verbatim at `docs-bak/architecture/architecture-brief.md`, and `product-context.md` SHALL be coherent with it. Where later evolution makes the two disagree on a product matter, `product-context.md` SHALL win; the brief remains the historical founding record.
 
 #### Scenario: Disagreement between brief and product context
 
@@ -31,7 +31,7 @@ The architecture brief that founded the project SHALL be preserved verbatim at `
 
 ### Requirement: Product context is maintained with the product
 
-A change that alters product-level behavior or scope SHALL update `docs/product/product-context.md` within the same change.
+A change that alters product-level behavior or scope SHALL update `docs-bak/product/product-context.md` within the same change.
 
 #### Scenario: Capability changes product behavior
 

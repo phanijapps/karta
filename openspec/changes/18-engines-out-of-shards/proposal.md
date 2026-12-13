@@ -104,7 +104,7 @@ them.
 **Docs.** Root `AGENTS.md` (Repository Map, the Verification bullet's "eino
 isolation"); `shards/engine/AGENTS.md` (the engine leaves);
 `engines/eino/AGENTS.md` (moved, header updated);
-`docs/architecture/goal-repository-layout.md`; `docs/development/go-rules.md`
+`docs-bak/architecture/goal-repository-layout.md`; `docs/ENGINEERING_RULES.md`
 (5.1, 6.6).
 
 **Contract.** None.

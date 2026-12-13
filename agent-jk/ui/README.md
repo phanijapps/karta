@@ -38,7 +38,7 @@ Use small responsibility-focused components and colocated feature fixtures, foll
 - `src/shared/api/client.ts`: the only module that talks to the daemon; typed by the generated schema.
 - `tests/`: browser behavior, accessibility, and reproducible capture tooling.
 
-Imports flow `app → features → entities → shared`; features never import one another. Use `$state`, `$derived`, `$effect`, and `$props`, not legacy reactivity. Add focused components when responsibility grows; do not split every field into an unnecessary abstraction. Keep docs near their subject and record architecture decisions in `docs/architecture/`.
+Imports flow `app → features → entities → shared`; features never import one another. Use `$state`, `$derived`, `$effect`, and `$props`, not legacy reactivity. Add focused components when responsibility grows; do not split every field into an unnecessary abstraction. Keep docs near their subject and record architecture decisions in `docs/design-docs/`.
 
 ## Shell behavior
 
@@ -61,6 +61,6 @@ Everything resets on reload, including theme. No browser storage, telemetry, or 
 
 ## Visual evidence and provenance
 
-See [shell architecture](../docs/architecture/frontend-shell.md) and [verification evidence](../docs/architecture/frontend-shell-evidence.md). `pnpm exec playwright test` runs the regression suite. Capture tooling and screenshots are described in the evidence note.
+See [the shell architecture](../docs-bak/architecture/frontend-shell.md) and [verification evidence](../docs-bak/architecture/frontend-shell-evidence.md) (archived). `pnpm exec playwright test` runs the regression suite. Capture tooling and screenshots are described in the evidence note.
 
 The aesthetic reference is Open WebUI commit `0666e59d26a4d056e0bacee41742486badd71cf8`. Components and CSS are independently authored, with no upstream source, branding, fonts, or assets included. Icons use `@lucide/svelte` under ISC; see `THIRD_PARTY_NOTICES.md`.

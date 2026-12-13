@@ -79,15 +79,15 @@ LadybugDB driver suite), the UI checks and build, all three binaries, both
 conformance runs (each binary is built fresh and driven through the
 generated client), and the hygiene ratchet. Package installation and code
 generation need the network once; nothing else does. See
-[`docs/development/go-rules.md`](docs/development/go-rules.md) for the
+[`docs/ENGINEERING_RULES.md`](docs/ENGINEERING_RULES.md) for the
 rules and what enforces each.
 
 ## Repository guide
 
-- [Product context](docs/product/product-context.md): vision, concepts, and current delivery status.
-- [Founding architecture](docs/architecture/architecture-brief.md): daemon/client boundaries and locked stack.
-- [Goal layout](docs/architecture/goal-repository-layout.md) and [the slice plan](docs/architecture/research-zh-shards.md): why the tree is shaped this way.
-- [Go engineering rules](docs/development/go-rules.md); [CLI](docs/development/cli.md); [UI preferences contract](docs/development/ui-preferences.md).
+- Current, code-verified guides: [Architecture](ARCHITECTURE.md) · [Design](DESIGN.md) · [Reliability](RELIABILITY.md) · [Security](SECURITY.md) · [Frontend](FRONTEND.md) · [Plans](PLANS.md) · [Product sense](PRODUCT_SENSE.md) · [Quality score](QUALITY_SCORE.md)
+- [`docs/`](docs/): [design docs](docs/design-docs/index.md) (rationale + the founding record), [product specs](docs/product-specs/index.md), the [generated DB schema](docs/generated/db-schema.md), [references](docs/references/index.md)
+- [Engineering rules](docs/ENGINEERING_RULES.md) — every gate cites these.
+- [`docs-bak/`](docs-bak/): the previous documentation, archived as history (not current).
 - `openspec/specs/`: the behavior specs; `openspec/changes/`: active and archived changes (01–10 built this tree).
 - `AGENTS.md`: repository constitution; each Go package has its own short `AGENTS.md`.
 

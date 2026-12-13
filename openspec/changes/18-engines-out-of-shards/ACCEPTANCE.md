@@ -53,7 +53,7 @@ pass shards/engine ./intentpiece TestEngineSlotIsTheSeam && pass shards/engine .
   engine's document moved with it; the change validates.
 
 ```bash
-grep -q 'engines/' AGENTS.md && grep -q 'engines/' docs/architecture/goal-repository-layout.md && grep -q 'engines/' docs/development/go-rules.md && test -f engines/eino/AGENTS.md && ! grep -q 'the ONLY code that imports eino' shards/engine/AGENTS.md && ( export PATH="$HOME/go/bin:$PATH"; openspec validate 18-engines-out-of-shards 2>&1 | grep -q 'is valid' ) && echo "AC5 MET"
+grep -q 'engines/' AGENTS.md && grep -q 'engines/' docs-bak/architecture/goal-repository-layout.md && grep -q 'engines/' docs/ENGINEERING_RULES.md && test -f engines/eino/AGENTS.md && ! grep -q 'the ONLY code that imports eino' shards/engine/AGENTS.md && ( export PATH="$HOME/go/bin:$PATH"; openspec validate 18-engines-out-of-shards 2>&1 | grep -q 'is valid' ) && echo "AC5 MET"
 ```
 
 ## Each one FAILED on `main` first

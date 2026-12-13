@@ -43,7 +43,7 @@ plant-falsified (make it fail by breaking the rule it guards, restore — one
   allowances). Measures: `task gates` → `gates: OK`. Planted: an Eino import
   placed under `daemon/` (5.1 fails naming it); `zbot/engine/eino` imported
   from a shard (6.6 fails); each restored.
-- [x] 3.2 **2026-12-07:** go-rules 5.1 rewritten (Eino only under `engines/`; no shard imports an engine; every engine standalone), 5.2 names `engines/`; `newtree_dirs` covers `engines/*` so every `gofiles` rule measures them.`docs/development/go-rules.md`: 5.1 rewritten, 6.6 added, each with
+- [x] 3.2 **2026-12-07:** go-rules 5.1 rewritten (Eino only under `engines/`; no shard imports an engine; every engine standalone), 5.2 names `engines/`; `newtree_dirs` covers `engines/*` so every `gofiles` rule measures them.`docs/ENGINEERING_RULES.md`: 5.1 rewritten, 6.6 added, each with
   its rationale and enforcement.
 
 ## 4. Workspace, tasks, documents
@@ -52,11 +52,11 @@ plant-falsified (make it fail by breaking the rule it guards, restore — one
   `engines/*/`; `verify` includes them. Measures: `task test:engines` green
   on the moved suite. Planted: the engine module's tests skipped by a broken
   loop (the task must fail, not pass silently).
-- [x] 4.2 **2026-12-07:** root `AGENTS.md` (the map, DoD #4), `shards/engine/AGENTS.md`, `engines/eino/AGENTS.md`, `engines/eino/piece/AGENTS.md`, `docs/architecture/goal-repository-layout.md` (`e8fe1a7`).Documents: root `AGENTS.md` (Repository Map gains `engines/`;
+- [x] 4.2 **2026-12-07:** root `AGENTS.md` (the map, DoD #4), `shards/engine/AGENTS.md`, `engines/eino/AGENTS.md`, `engines/eino/piece/AGENTS.md`, `docs-bak/architecture/goal-repository-layout.md` (`e8fe1a7`).Documents: root `AGENTS.md` (Repository Map gains `engines/`;
   the Verification bullet says "only engines import Eino");
   `shards/engine/AGENTS.md` (the engine left; no "the ONLY code that imports
   eino"); `engines/eino/AGENTS.md` (moved, header updated);
-  `docs/architecture/goal-repository-layout.md` (the tree, the "intent is in
+  `docs-bak/architecture/goal-repository-layout.md` (the tree, the "intent is in
   the engine shard" note).
 
 ## 5. Close

@@ -28,7 +28,7 @@ Facts read in the code at `main` `8b413a5`:
   with the standalone-resolution and closure loop (`:201–218`); Taskfile
   loops over `shards/*/` for build (`:29`), test (`:122`) and lint (`:141`).
 - **The documents**: root `AGENTS.md` names `shards/engine` three times;
-  `docs/development/go-rules.md` twice (5.1 at `:145–147`);
+  `docs/ENGINEERING_RULES.md` twice (5.1 at `:145–147`);
   `shards/engine/AGENTS.md` opens with "the Eino adapter (the ONLY code that
   imports eino)".
 

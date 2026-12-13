@@ -49,7 +49,7 @@ tagged-out engine must not be reachable from the binary (`go list -tags` under e
 
 ## 0. Amendments applied after the audit
 
-1. **Rule 5.1 first.** The Eino-isolation amendment (`docs/development/go-rules.md:145–147`,
+1. **Rule 5.1 first.** The Eino-isolation amendment (`docs/ENGINEERING_RULES.md:145–147`,
    `scripts/gates.sh:80–83`, the root `AGENTS.md` map, `shards/engine/AGENTS.md`) and the new
    package's `AGENTS.md` land in **18.1**, with the first Eino-importing file — every commit
    from 18.1 on is green under `task gates`. (The draft scheduled them in 22.1.)
