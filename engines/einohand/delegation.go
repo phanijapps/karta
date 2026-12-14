@@ -154,14 +154,16 @@ func (d *delegator) eligible(name string) (registry.AgentSpec, string) {
 	switch {
 	case !ok:
 		return spec, fmt.Sprintf("no agent %q — the agents this run may delegate to: %s", name, d.agentList())
-	case strings.TrimSpace(spec.Description) == "" || registry.IsSystemAgent(name):
-		return spec, fmt.Sprintf("agent %q is not offered for delegation (no description, or a system agent) — the agents this run may delegate to: %s", name, d.agentList())
+	case !offeredCompanion(spec):
+		return spec, fmt.Sprintf("agent %q is not offered for delegation (no description, or outside the companion roster) — the agents this run may delegate to: %s", name, d.agentList())
 	case len(d.in.req.allowedSubagents) > 0 && !slices.Contains(d.in.req.allowedSubagents, name):
 		return spec, fmt.Sprintf("agent %q is not in this agent's allowed_subagents — allowed: %s", name, d.agentList())
-	case spec.Ward != "":
-		return spec, fmt.Sprintf("agent %q owns ward %q and must be run directly (`$%s ...`), not as a delegated child", name, spec.Ward, name)
 	}
 	return spec, ""
+}
+
+func offeredCompanion(spec registry.AgentSpec) bool {
+	return spec.EffectiveType() == registry.AgentCompanion && !registry.IsSystemAgent(spec.Name) && strings.TrimSpace(spec.Description) != ""
 }
 
 // agentNames names the agents a task may go to: described, not system,
@@ -169,7 +171,7 @@ func (d *delegator) eligible(name string) (registry.AgentSpec, string) {
 func (d *delegator) agentNames() []string {
 	var names []string
 	for name, spec := range d.snapshot().Agents {
-		if strings.TrimSpace(spec.Description) != "" && !registry.IsSystemAgent(name) {
+		if offeredCompanion(spec) {
 			if len(d.in.req.allowedSubagents) > 0 && !slices.Contains(d.in.req.allowedSubagents, name) {
 				continue
 			}
@@ -276,7 +278,7 @@ func (d *delegator) start(ctx context.Context, agentName, task, callID string) d
 // and its completion recorded (supervise).
 func (d *delegator) launch(c *childRun, events chan domain.TimelineEvent, startedID string, stopWatch func() bool, spec registry.AgentSpec) {
 	childScope := runScope{sessionID: d.parent.sessionID, execID: c.id, agent: spec.Name, events: events, losses: c.run.losses,
-		rundir: d.rc.rundir, localOnly: d.rc.localOnly, parentEvent: startedID}
+		rundir: d.rc.rundir, workDir: d.rc.workDir, localOnly: d.rc.localOnly, parentEvent: startedID}
 	scopeCtx := domain.WithRunScope(c.run.ctx, domain.RunScope{SessionID: d.parent.sessionID, ExecutionID: c.id, Agent: spec.Name})
 	if err := d.e.startChild(scopeCtx, childScope, c.run, d.in, spec, c.task); err != nil {
 		d.closeChild(c, err.Error()) // the row closes as failed: a lost close is the parent's to report

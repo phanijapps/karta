@@ -63,6 +63,7 @@ type SemanticWriter struct {
 	Ctx   context.Context
 	Pick  SemanticPick
 	Ask   SemanticAsk
+	Allow func(SkillEntry) bool // optional policy applied before reading or sending a skill
 
 	Timeout  time.Duration                // per skill; 0 = SemanticTimeout
 	ReadFile func(string) ([]byte, error) // 0 = os.ReadFile
@@ -89,7 +90,7 @@ func (w *SemanticWriter) Ensure(entries []SkillEntry) {
 		return
 	}
 	for _, e := range entries {
-		if e.Disabled || e.ShadowedBy != "" || e.SemanticMeaning != "" || w.asked(e.ContentHash) {
+		if e.Disabled || e.ShadowedBy != "" || e.SemanticMeaning != "" || w.asked(e.ContentHash) || (w.Allow != nil && !w.Allow(e)) {
 			continue
 		}
 		go w.Run(entries)
@@ -212,7 +213,7 @@ func (w *SemanticWriter) fill(model string, seen []SkillEntry) {
 		e := &entries[i]
 		// a person-only skill is never offered; a shadowed one is not while it
 		// is shadowed (described at the boot after it is not)
-		if e.Disabled || e.ShadowedBy != "" || e.SemanticMeaning != "" {
+		if e.Disabled || e.ShadowedBy != "" || e.SemanticMeaning != "" || (w.Allow != nil && !w.Allow(*e)) {
 			continue
 		}
 		if w.Ctx.Err() != nil {

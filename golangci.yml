@@ -1,4 +1,4 @@
-# golangci-lint v2 config — enforces go-rules.md 1.3, 2.1, 2.3.
+# golangci-lint v2 config — enforces docs/ENGINEERING_RULES.md 1.3, 2.1, 2.3.
 # Grandfathered/excluded items must carry a reason (rule 2.1).
 version: "2"
 

@@ -58,10 +58,10 @@ func TestAgentDollarCommandWorkspaceAndKartaAgentVerbs(t *testing.T) {
 
 	snap := registry.Snapshot{Agents: map[string]registry.AgentSpec{
 		"coder": {
-			Name:         "coder",
-			DisplayName:  "Coder",
-			Description:  "Writes code in its own folder",
-			Folder:       folder,
+			Name:        "coder",
+			DisplayName: "Coder",
+			Description: "Writes code for the release ward",
+			Type:        registry.AgentWard, Ward: "release",
 			MCPs:         []string{"github"},
 			MaxSteps:     4,
 			SystemPrompt: "You are the coder agent.",
@@ -82,7 +82,7 @@ func TestAgentDollarCommandWorkspaceAndKartaAgentVerbs(t *testing.T) {
 		Store:     st,
 		Tools:     staticToolList{shell, mcpGit, mcpOther},
 		Snapshot:  func() registry.Snapshot { return snap },
-		RunDir:    func(string) string { return t.TempDir() },
+		RunDir:    func(string) string { return folder },
 		NewModel: func(context.Context, providers.Provider, string, string) (model.ToolCallingChatModel, error) {
 			return fm, nil
 		},
@@ -99,8 +99,8 @@ func TestAgentDollarCommandWorkspaceAndKartaAgentVerbs(t *testing.T) {
 	for range ch {
 	}
 
-	if seenWorkDir != folder {
-		t.Fatalf("expected agent folder %q on shell ctx, got %q", folder, seenWorkDir)
+	if seenWorkDir != "" {
+		t.Fatalf("ward agent should not override the run directory with a folder: %q", seenWorkDir)
 	}
 	rows, err := st.Replay("s-agent-dollar", 0, 50)
 	if err != nil {
@@ -112,7 +112,7 @@ func TestAgentDollarCommandWorkspaceAndKartaAgentVerbs(t *testing.T) {
 			joined += "\n" + r.Content
 		}
 	}
-	if !strings.Contains(joined, "Workspace: folder:"+folder) {
+	if !strings.Contains(joined, "Workspace: ward:release") {
 		t.Fatalf("karta agent show output missing workspace:\n%s", joined)
 	}
 	if !strings.Contains(joined, "github (1 tools)") || strings.Contains(joined, "slack") {

@@ -71,11 +71,11 @@ type Server struct {
 	alaya    AlayaReader // the memory browse reads (nil = 503)
 	// home is the daemon's resolved home (SetHome, from the composition
 	// root): every home-derived path the server writes resolves under it —
-	// ui.yaml, ui.epoch, distillation.json — so the
+	// appearance.yaml, layout.yaml, ui.epoch, distillation.json — so the
 	// daemon's --home flag reaches every file (daemon-parity-2 D-N1). Unset
 	// (tests, older wiring) falls back to ZBOT_HOME → ~/.zbot.
 	home string
-	// uiPrefsDir locates config/ui.yaml (the shell's preferences); unset =
+	// uiPrefsDir locates the shell preferences home; unset =
 	// ZBOT_HOME / ~/.zbot (the distillation pattern).
 	uiPrefsDir string
 }
@@ -92,7 +92,10 @@ func (s *Server) SetV1Token(token string) { s.apiToken = token }
 
 // SetHome records the daemon's resolved home for every home-derived path
 // the server writes (D-N1). Call it before serving.
-func (s *Server) SetHome(home string) { s.home = home }
+func (s *Server) SetHome(home string) {
+	s.home = home
+	s.prepareUIPreferences()
+}
 
 // homeDir is the daemon's home as the server knows it: the resolved home
 // when SetHome ran, else the ZBOT_HOME → ~/.zbot chain (the historical
@@ -153,6 +156,8 @@ func New(store *providers.Store, client *providers.Client, catalog *providers.Ca
 // glue; this set is asserted against it by TestWardRoutesGatedByVault.
 var wardRoutes = map[string]bool{
 	"GET /api/wards":                            true,
+	"POST /api/wards":                           true,
+	"POST /api/wards/{name}/location":           true,
 	"DELETE /api/wards/{name}":                  true,
 	"GET /api/wards/{name}":                     true,
 	"POST /api/wards/{name}/warden":             true,

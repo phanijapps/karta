@@ -185,6 +185,10 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 		return fmt.Errorf("store: %w", err)
 	}
 
+	if err := db.RepairCompletedChatExchanges(); err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+
 	bus := eventbus.New()
 	// the children the sweep just closed get their completion on the record, once (40b)
 	if err := closeDelegationRecords(ctx, db, bus); err != nil {
@@ -262,9 +266,10 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 		if wardVault != nil {
 			// Resume a ward deletion a previous daemon staged before a crash
 			// (the one vault write the constitution gives the daemon).
-			if err := (warddelete.Coordinator{Store: db, Root: wardVault.Root()}).Recover(ctx); err != nil {
+			if err := warddelete.ForVault(db, wardVault).Recover(ctx); err != nil {
 				return fmt.Errorf("ward deletion recovery: %w", err)
 			}
+			migrateWardInstructions(ctx, wardVault, reg.Snapshot())
 		}
 	}
 
@@ -294,7 +299,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 		log.Printf("zbotd: config.yaml: system_prompt: is retired — the selection was translated into %s once; edit the kinds", sysprompt.KindsDir(paths.ConfigDir("prompts")))
 	}
 	renderer := sysprompt.NewRenderer(sysprompt.KindsDir(paths.ConfigDir("prompts")), reg.Snapshot, sysprompt.Inputs{})
-	semantic := newSemanticWriter(ctx, home, kit, provStore, cfg.Skills.SemanticModel)
+	semantic := newSemanticWriter(ctx, home, kit, provStore, cfg.Skills.SemanticModel, wardVault)
 	skillRows := skillRowsFor(home, kit, semantic)                                                // lazy: the engine assigns activeWardView in mountEngine, below
 	contextPolicies := contextPoliciesFor(cfg.Compaction, compaction.KnownPolicies(), log.Printf) // the one registry both planes ask (39)
 	if err := mounted.mountEngine(ctx, engineMountInputs{cfg: cfg, reg: reg, provStore: provStore, db: db, bus: bus, alayaSys: alayaSys, caps: mounted.caps, skillRows: skillRows, wardProvider: wardProvider, renderKind: renderer.Render, paths: paths,
@@ -396,7 +401,13 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// Distiller: sessions → alaya (trusted seam, source: distiller).
 	// Settings re-read each pass from the daemon-managed
 	// distillation.json (Settings → Advanced); ticker-only in v1.
-	go distiller.New(alayaSys, storeSource{db: db, localPolicy: modelrouting.WardLocalOnly(wardVault, db, kit.activeWardName)}, llmCaller{provStore, providers.NewChatClient()},
+	go distiller.New(alayaSys, storeSource{
+		db: db, localPolicy: modelrouting.WardLocalOnly(wardVault, db, kit.activeWardName),
+		alayaDisabled: func(agent string) bool {
+			spec, ok := reg.Snapshot().Agents[agent]
+			return ok && !spec.WantAlaya()
+		},
+	}, llmCaller{provStore, providers.NewChatClient()},
 		&distiller.FileSettings{Dir: paths.ConfigDir("")},
 		func(format string, args ...any) { log.Printf("%s: "+format, append([]any{prod.Name}, args...)...) }).
 		Run(ctx)

@@ -1,7 +1,7 @@
 import { test, expect, type Page } from './helpers';
 
 // The session model (add-chat-modes): the sidebar IS the navigator —
-// Chat / Ward Bots / Research groups, [+ New Research], session
+// Chat and Other chats groups, [New chat], session
 // switching, type-aware composer, and the context panel. Route-mocked
 // throughout; no daemon.
 
@@ -36,7 +36,7 @@ async function mockSessions(page: Page, extra: unknown[] = []) {
       body: JSON.stringify({
         sessions: [
           { id: 'default', type: 'chat', status: 'completed', updated_at: NOW },
-          { id: 'r-stock', type: 'research', status: 'completed', ward: 'stock-analysis', updated_at: NOW },
+          { id: 'r-stock', type: 'research', title: 'Stock analysis', status: 'completed', ward: 'stock-analysis', updated_at: NOW },
           { id: 'r-cloud', type: 'research', status: 'created', title: 'Cloud Pricing', updated_at: NOW },
           ...extra,
         ],
@@ -161,12 +161,12 @@ test('a research session outside the sidebar roster can be opened by ID', async 
   await page.goto('/research/r-older');
   await expect(page.getByLabel('Research question')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Delete session' })).toBeVisible();
+  await expect(page.getByLabel('Conversation actions')).toBeVisible();
 });
 
-test('deleting a ward session removes the run from navigation but keeps Quick Chat and the warden', async ({ page }) => {
+test('deleting a conversation preserves Quick Chat and the protected warden session @scenario:session.warden-marker', async ({ page }) => {
   await mockBase(page);
-  await mockSessions(page, [{ id: 'ward-stock-analysis', type: 'research', status: 'created', ward: 'stock-analysis', title: 'Stock warden', is_warden: true, updated_at: NOW }]);
+  await mockSessions(page, [{ id: 'ward-stock-analysis', type: 'research', status: 'created', ward: 'stock-analysis', is_warden: true, updated_at: NOW }]);
   await mockTranscripts(page);
   await mockStates(page);
   let deletes = 0;
@@ -185,31 +185,35 @@ test('deleting a ward session removes the run from navigation but keeps Quick Ch
   });
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
-  await nav.locator('.ward-row').click();
-  await expect(nav.locator('.session.child')).toHaveCount(2);
+  await nav.getByRole('button', { name: /Stock analysis/ }).click();
+  const protectedChat = nav.getByRole('button', { name: /stock-analysis/ });
+  await expect(protectedChat).toBeVisible();
+  await page.getByLabel('Conversation actions').click();
   const trash = page.getByRole('button', { name: 'Delete session', exact: true });
   await trash.click();
   const dialog = page.getByRole('alertdialog', { name: 'Delete this session?' });
   await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
-  await expect(dialog).toContainText('Ward files and other sessions will stay.');
+  await expect(dialog).toContainText('Workspace files and other conversations stay available.');
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
-  await expect(trash).toBeFocused();
+  await expect(page.getByLabel('Conversation actions')).toBeFocused();
   expect(deletes).toBe(0);
+  await page.getByLabel('Conversation actions').click();
   await trash.click();
   await dialog.getByRole('button', { name: 'Delete session' }).click();
   await expect(dialog.getByRole('alert')).toContainText('Wait for the session to finish.');
   await dialog.getByRole('button', { name: 'Delete session' }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(nav.locator('.session.child')).toHaveCount(1);
+  await expect(nav.getByRole('button', { name: /Stock analysis/ })).toHaveCount(0);
   await expect(nav.getByRole('button', { name: /Quick Chat/ })).toHaveAttribute('aria-current', 'true');
   await expect(page.getByLabel('Your message')).toContainText('quick hello');
+  await page.getByLabel('Conversation actions').click();
   await page.getByRole('button', { name: 'Clear conversation' }).click();
   await page.getByRole('alertdialog', { name: 'Clear conversation' }).getByRole('button', { name: 'Clear everything' }).click();
   await expect.poll(() => clears).toBe(1);
   await expect(nav.getByRole('button', { name: /Quick Chat/ })).toBeVisible();
-  await nav.locator('.session.child').click();
-  await expect(page.getByRole('button', { name: 'Clear conversation' })).toBeVisible();
+  await protectedChat.click();
+  await expect(page.getByLabel('Conversation actions')).toBeVisible();
   expect(deletes).toBe(2);
 });
 
@@ -236,7 +240,7 @@ test('stale roster and transcript responses do not resurrect a deleted session o
     rosterReads++;
     await held;
     await route.fulfill({ json: { sessions: [{ id: 'default', type: 'chat', is_warden: false, status: 'completed', updated_at: NOW },
-      { id: 'r-stock', type: 'research', ward: 'stock-analysis', is_warden: false, status: 'completed', updated_at: NOW }], truncated: false } });
+      { id: 'r-stock', type: 'research', title: 'Stock analysis', ward: 'stock-analysis', is_warden: false, status: 'completed', updated_at: NOW }], truncated: false } });
   });
   await page.route((url) => url.pathname === '/api/chat/messages' && url.searchParams.get('session_id') === 'r-stock', async (route) => {
     const content = after ? 'Fresh run under the same id' : 'Stale transcript';
@@ -282,18 +286,17 @@ test('sidebar groups sessions and switching swaps the transcript @scenario:sessi
   await mockSessions(page);
   await mockTranscripts(page);
   await mockStates(page);
-  await page.goto('/');
+  const wardRequests: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/api/wards')) wardRequests.push(request.url());
+  });
+  await page.goto('/wards');
+  await expect(page).toHaveURL(/\/$/);
 
-  // Groups: Chat / Agents / Ward Bots (ONE unique row per ward) / Research —
-  // each located by its labelled group, never by a text filter over every li
-  // (the Agents roster sits between Chat and the wards now).
   const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
-  const chatGroup = nav.getByRole('list', { name: 'Sessions' }).locator('li[aria-labelledby="chat-group"]');
-  const wardGroup = nav.getByRole('list', { name: 'Sessions' }).locator('li[aria-labelledby="ward-group"]');
-  const researchGroup = nav.getByRole('list', { name: 'Sessions' }).locator('li[aria-labelledby="research-group"]');
+  const chatGroup = nav.getByRole('group', { name: 'Chat shortcuts' });
+  const researchGroup = nav.getByRole('list', { name: 'Sessions' }).locator('li[aria-labelledby="other-chats"]');
   await expect(chatGroup.getByRole('button', { name: /Quick Chat/ })).toBeVisible();
-  await expect(wardGroup.getByRole('button', { name: /stock-analysis/ })).toHaveCount(1); // UNIQUE
-  await expect(wardGroup.getByRole('button', { name: /1 session ·/ })).toBeVisible();
   await expect(researchGroup.getByRole('button', { name: /Cloud Pricing/ })).toBeVisible();
   await expect(chatGroup.getByRole('button', { name: /stock-analysis/ })).toHaveCount(0);
 
@@ -302,14 +305,13 @@ test('sidebar groups sessions and switching swaps the transcript @scenario:sessi
   await expect(page.getByLabel('Your message')).toContainText('quick hello');
   await expect(page.getByLabel('Active ward')).toHaveCount(0);
 
-  // Select the WARD: it expands and its LAST EXECUTED session activates.
-  await wardGroup.locator('.ward-row').click();
-  const child = wardGroup.locator('.session.child');
-  await expect(child).toHaveCount(1); // the ward's session renders nested
-  await expect(child).toHaveAttribute('aria-current', 'true');
+  await expect(nav.getByRole('button', { name: /^(Wards|New Research)$/ })).toHaveCount(0);
+  const stock = researchGroup.getByRole('button', { name: /Stock analysis/ });
+  await stock.click();
+  await expect(stock).toHaveAttribute('aria-current', 'true');
   await expect(chatGroup.getByRole('button', { name: /Quick Chat/ })).not.toHaveAttribute('aria-current', 'true');
   await expect(page.getByLabel('Your message')).toContainText('AMD vs NVIDIA?');
-  await expect(page.getByLabel('Active ward')).toContainText('stock-analysis');
+  await expect(page.getByLabel('Active ward')).toHaveCount(0);
   // Run details: a compact chip with an (i) that opens the popover with
   // the session's telemetry — the original research purpose. Escape
   // closes and returns focus to the (i). (The Task Analysis chip left
@@ -335,9 +337,10 @@ test('sidebar groups sessions and switching swaps the transcript @scenario:sessi
   await expect(page.getByLabel('Your message')).toContainText('quick hello');
   await expect(page.getByLabel('Active ward')).toHaveCount(0);
   await expect(page.locator('.analysis-chip')).toHaveCount(0); // chat: no run-details chip
+  expect(wardRequests).toEqual([]);
 });
 
-test('new research creates a shell and activates it @scenario:sessions.create', async ({ page }) => {
+test('New chat creates a conversation and activates it @scenario:sessions.create', async ({ page }) => {
   await mockBase(page);
   await mockTranscripts(page);
   // One stateful roster route: POST creates, GET serves the roster
@@ -366,7 +369,8 @@ test('new research creates a shell and activates it @scenario:sessions.create', 
   });
   await page.goto('/');
 
-  await page.getByRole('button', { name: 'New Research' }).click();
+  await page.getByRole('button', { name: 'New chat', exact: true }).click();
+  await page.getByRole('group', { name: 'Choose an agent' }).getByRole('button', { name: 'No agent', exact: true }).click();
   await expect.poll(() => created).toBe(true);
   // The shell appears under Research and activates with an EMPTY
   // transcript; the composer adapts to the research type (no mode
@@ -377,44 +381,49 @@ test('new research creates a shell and activates it @scenario:sessions.create', 
   await expect(page.getByRole('radiogroup')).toHaveCount(0);
 });
 
-test('context tab: ward card + agents for a ward-bound session; none for chat', async ({ page }) => {
+test('a new unassigned chat keeps the destination chosen while it saves', async ({ page }) => {
+  await mockBase(page);
+  await mockSessions(page);
+  await mockTranscripts(page);
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => { finish = resolve; });
+  let started = false;
+  await page.route((url) => url.pathname === '/api/sessions', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    expect(route.request().postDataJSON()).toEqual({});
+    started = true;
+    await pending;
+    return route.fulfill({ status: 201, json: { id: 'r-delayed', type: 'research', status: 'created', is_warden: false, created_at: NOW, updated_at: NOW } });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'New chat', exact: true }).click();
+  await page.getByRole('group', { name: 'Choose an agent' }).getByRole('button', { name: 'No agent', exact: true }).click();
+  await expect.poll(() => started).toBe(true);
+  await page.getByRole('button', { name: 'Agents', exact: true }).click();
+  const refreshed = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/sessions' && response.request().method() === 'GET');
+  finish();
+  await refreshed;
+  await expect(page).toHaveURL(/\/agents$/);
+  await expect(page.getByRole('heading', { name: 'Agents', exact: true })).toBeVisible();
+});
+
+test('context keeps agents and hides ward controls', async ({ page }) => {
   await mockBase(page);
   await mockSessions(page);
   await mockTranscripts(page);
   await mockStates(page);
-  await page.route((url) => url.pathname === '/api/wards/stock-analysis', (route) =>
-    route.fulfill({
-      status: 200, contentType: 'application/json',
-      body: JSON.stringify({
-        name: 'stock-analysis', archetype: 'research', lint_status: 'clean', finding_count: 0,
-        canonical_title: 'Stock Analysis — equity research method',
-        layout: { kind: 'directory', id: 'root', children: [
-          { kind: 'file', id: 'canonical' },
-          { kind: 'directory', id: 'pages', children: [{ kind: 'file', id: 'brief' }] },
-        ] },
-      }),
-    }),
-  );
   await page.goto('/');
-  // The panel auto-opened on the research session (Work tab). Switch
-  // to Context for the ward card / skills / agents.
+  // The panel auto-opens on the existing conversation.
   const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
-  await nav.locator('.ward-row').click();
+  await nav.getByRole('button', { name: /Stock analysis/ }).click();
   const panel = page.getByRole('complementary', { name: 'Session context' });
   await panel.getByRole('tab', { name: 'Context' }).click();
   const ctx = panel.getByRole('tabpanel', { name: 'Context' });
-  await expect(ctx.getByRole('region', { name: 'Ward', exact: true })).toBeVisible();
-  await expect(ctx.getByText('Stock Analysis — equity research method')).toBeVisible();
-  // The file tree is gone: the ward card carries the canonical synthesis
-  // (asserted above) and, when the session wrote files, its deliverables.
-  const wardRegion = ctx.getByRole('region', { name: 'Ward', exact: true });
-  await expect(wardRegion).toBeVisible();
   await expect(ctx.getByRole('region', { name: 'Skills', exact: true })).toHaveCount(0); // the analyst's recommended skills left (38c)
   await expect(ctx.getByRole('region', { name: 'Agents', exact: true })).toContainText('research-agent');
 
-  // Quick chat: the panel lands on Context with no ward card, and the
-  // Work tab has nothing to show.
-  await nav.getByRole('list', { name: 'Sessions' }).locator('li', { hasText: 'Chat' }).first().getByRole('button', { name: /Quick Chat/ }).click();
+  await expect(ctx.getByRole('region', { name: 'Ward', exact: true })).toHaveCount(0);
+  await nav.getByRole('group', { name: 'Chat shortcuts' }).getByRole('button', { name: 'Quick Chat', exact: true }).click();
   await expect(ctx.getByRole('region', { name: 'Ward', exact: true })).toHaveCount(0);
 });
 
@@ -428,11 +437,11 @@ test('remounting the chat surface keeps the full history (no cursor-blanking) @s
   await page.goto('/');
   await expect(page.getByLabel('Your message')).toContainText('quick hello');
 
-  // Leave to Wards (Chat unmounts), come back: the transcript reloads
+  // Leave to Agents (Chat unmounts), come back: the transcript reloads
   // in full — a cursor-starting reload would blank it with zero new rows.
-  await page.getByRole('button', { name: 'Wards', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Wards', exact: true })).toBeVisible();
-  await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('button', { name: /Quick Chat/ }).click();
+  await page.getByRole('button', { name: 'Agents', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Agents', exact: true })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('button', { name: 'Chats', exact: true }).click();
   await expect(page.getByLabel('Your message')).toContainText('quick hello');
   await expect(page.getByLabel('Assistant message')).toContainText('quick reply');
 });
@@ -451,7 +460,7 @@ test('switching sessions mid-send does not leak live output; returning reconcile
     return new Promise(() => {}); // never resolves: the send stays live
   });
   await page.goto('/');
-  await page.getByRole('navigation', { name: 'Workspace navigation' }).locator('.ward-row').click({ force: true });
+  await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('button', { name: /Stock analysis/ }).click({ force: true });
   await page.getByLabel('Research question').fill('long question');
   await page.getByLabel('Research question').press('Enter');
   await expect.poll(() => streamStarted).toBe(true);
@@ -468,7 +477,7 @@ test('switching sessions mid-send does not leak live output; returning reconcile
   // exchange never arrived; reconciliation is the daemon's truth), AND the
   // message still in flight is on screen as the live turn it is — shown
   // as sending, never as a second copy of a landed row.
-  await page.getByRole('navigation', { name: 'Workspace navigation' }).locator('.ward-row').click({ force: true });
+  await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('button', { name: /Stock analysis/ }).click({ force: true });
   await expect(page.getByLabel('Your message', { exact: true })).toContainText('AMD vs NVIDIA?');
   await expect(page.getByRole('article', { name: 'Your message, sending' })).toHaveText('long question');
   await expect(page.getByLabel('Final answer').last()).toContainText('NVIDIA holds 90-98%');
@@ -496,77 +505,6 @@ test('the draft clears the instant a send starts (not on completion)', async ({ 
   await expect(input).toHaveValue('');
 });
 
-test('unique ward rows: expand + latest selected; empty wards ensure their warden @scenario:session.warden-marker', async ({ page }) => {
-  await mockBase(page);
-  // Two wards: stock-analysis (one bound session r-stock) and
-  // empty-ward (no sessions — selecting it must ENSURE the warden).
-  let ensured = 0;
-  await page.route('**/api/wards', (route) =>
-    route.fulfill({
-      status: 200, contentType: 'application/json',
-      body: JSON.stringify({ vault_root: '/v', wards: [
-        { name: 'stock-analysis', archetype: 'research', lint_status: 'clean', finding_count: 0 },
-        { name: 'empty-ward', archetype: 'generic', lint_status: 'clean', finding_count: 0 },
-      ] }),
-    }),
-  );
-  await page.route((url) => url.pathname === '/api/sessions', (route) => {
-    if (route.request().method() !== 'GET') return route.fallback();
-    const sessions: unknown[] = [
-      { id: 'default', type: 'chat', status: 'completed', updated_at: NOW },
-      { id: 'r-stock', type: 'research', status: 'completed', ward: 'stock-analysis', updated_at: NOW },
-    ];
-    if (ensured > 0) {
-      sessions.push({ id: 'ward-empty-ward', type: 'research', status: 'created', ward: 'empty-ward', is_warden: true, updated_at: NOW });
-    }
-    return route.fulfill({
-      status: 200, contentType: 'application/json',
-      body: JSON.stringify({ sessions, truncated: false }),
-    });
-  });
-  await page.route((url) => url.pathname === '/api/wards/empty-ward/warden', (route) => {
-    if (route.request().method() !== 'POST') return route.fallback();
-    expect(route.request().headers()['content-type']).toBe('application/json');
-    ensured++;
-    return route.fulfill({
-      status: 201, contentType: 'application/json',
-      body: JSON.stringify({ id: 'ward-empty-ward', type: 'research', status: 'created', ward: 'empty-ward', is_warden: true, created_at: NOW, updated_at: NOW }),
-    });
-  });
-  await mockTranscripts(page);
-  await mockStates(page);
-  await page.goto('/');
-
-  const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
-  const group = nav.getByRole('list', { name: 'Sessions' }).locator('li', { hasText: 'Ward Bots' }).first();
-
-  // ONE unique row per ward (both wards), sessions hidden until expanded.
-  await expect(group.locator('.ward-row')).toHaveCount(2);
-  await expect(group.locator('.session.child')).toHaveCount(0);
-
-  // Selecting a ward WITH sessions: expands, the LAST EXECUTED session
-  // (r-stock) activates — NO warden ensure.
-  await group.locator('.ward-row', { hasText: 'stock-analysis' }).click({ force: true });
-  await expect(group.locator('.session.child', { hasText: 'r-stock' })).toHaveCount(1);
-  await expect(group.locator('.session.child', { hasText: 'r-stock' })).toHaveAttribute('aria-current', 'true');
-  expect(ensured).toBe(0);
-  await expect(page.getByLabel('Your message')).toContainText('AMD vs NVIDIA?');
-
-  // Selecting a ward WITHOUT sessions: the warden is ENSURED, becomes
-  // its child, and activates.
-  await group.locator('.ward-row', { hasText: 'empty-ward' }).click({ force: true });
-  await expect.poll(() => ensured).toBe(1);
-  await expect(group.locator('.ward-row', { hasText: 'empty-ward' })).toHaveAttribute('aria-expanded', 'true');
-  await expect(group.locator('.session.child', { hasText: 'Warden' })).toHaveAttribute('aria-current', 'true');
-  await expect(page.getByLabel('Research question')).toBeVisible();
-
-  // Re-selecting the ward reuses the warden (no re-ensure).
-  await nav.getByRole('list', { name: 'Sessions' }).locator('li', { hasText: 'Chat' }).first().getByRole('button', { name: /Quick Chat/ }).click();
-  await group.locator('.ward-row', { hasText: 'empty-ward' }).click({ force: true });
-  await page.waitForTimeout(300);
-  expect(ensured).toBe(1);
-});
-
 test('a live research run shows its latest thinking in the thread; the run details open from the chip @scenario:events.opens', async ({ page }) => {
   await mockBase(page);
   await mockSessions(page);
@@ -574,7 +512,7 @@ test('a live research run shows its latest thinking in the thread; the run detai
   await mockStates(page);
   let sendStarted = false;
   await page.route((url) => url.pathname === '/api/sessions/r-stock/state', (route) => route.fulfill({ json: {
-    session: { id: 'r-stock', type: 'research', status: 'running', updated_at: NOW },
+    session: { id: 'r-stock', type: 'research', title: 'Stock analysis', status: 'running', updated_at: NOW },
     ...(sendStarted ? { original_research_intent: { goal: 'The original live question', analysis_availability: 'available' } } : {}),
   } }));
   await page.route((url) => url.pathname === '/api/chat/messages', (route) => {
@@ -596,7 +534,7 @@ test('a live research run shows its latest thinking in the thread; the run detai
     return route.fulfill({ status: 200, contentType: 'text/event-stream', body: frames.join('\n\n') + '\n\n' });
   });
   await page.goto('/');
-  await page.getByRole('navigation', { name: 'Workspace navigation' }).locator('.ward-row').click();
+  await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('button', { name: /Stock analysis/ }).click();
   await page.getByLabel('Research question').fill('live streaming check');
   await page.getByLabel('Research question').press('Enter');
   await expect.poll(() => sendStarted).toBe(true);
@@ -618,45 +556,6 @@ test('a live research run shows its latest thinking in the thread; the run detai
   await expect(page.getByText('Original research purpose')).toHaveCount(1);
 });
 
-test('leaving a ward: the strip offers Leave (non-warden), clears the binding, focus returns to the composer @scenario:wards.leave-and-delete', async ({ page }) => {
-  await mockBase(page);
-  // r-stock is bound but NOT a warden → Leave shows.
-  await mockSessions(page);
-  await mockTranscripts(page);
-  await mockStates(page);
-  let left = 0;
-  await page.route((url) => url.pathname === '/api/sessions/r-stock/leave-ward', (route) => {
-    if (route.request().method() !== 'POST') return route.fallback();
-    left++;
-    return route.fulfill({ status: 204 });
-  });
-  // After leaving, the roster reports r-stock unbound.
-  let leftOnce = false;
-  await page.route((url) => url.pathname === '/api/sessions', (route) => {
-    if (route.request().method() !== 'GET') return route.fallback();
-    return route.fulfill({
-      status: 200, contentType: 'application/json',
-      body: JSON.stringify({ sessions: [
-        { id: 'default', type: 'chat', status: 'completed', updated_at: NOW },
-        { id: 'r-stock', type: 'research', status: 'completed', ...(leftOnce ? {} : { ward: 'stock-analysis' }), updated_at: NOW },
-      ], truncated: false }),
-    });
-  });
-  await page.goto('/');
-  await page.getByRole('navigation', { name: 'Workspace navigation' }).locator('.ward-row').click();
-  await expect(page.getByLabel('Active ward')).toContainText('stock-analysis');
-  const leave = page.getByRole('button', { name: 'Leave ward stock-analysis' });
-  await expect(leave).toBeVisible();
-  leftOnce = true;
-  await leave.click();
-  await expect.poll(() => left).toBe(1);
-  await expect(page.getByLabel('Active ward')).toHaveCount(0);
-  // Focus handed to the composer; the screen reader hears why.
-  await expect(page.getByRole('textbox', { name: 'Research question' })).toBeFocused();
-  // The announcement lives in the polite live region (sr-only).
-  await expect(page.locator('[aria-live="polite"]')).toContainText('Left stock-analysis');
-});
-
 test('the thread is dialogue only; tool history with friendly verbs lives in the sidebar Work tab', async ({ page }) => {
   await mockBase(page);
   await mockSessions(page);
@@ -672,15 +571,13 @@ test('the thread is dialogue only; tool history with friendly verbs lives in the
   });
   await mockStates(page);
   await page.goto('/');
-  await page.getByRole('navigation', { name: 'Workspace navigation' }).locator('.ward-row').click();
+  await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('button', { name: /Stock analysis/ }).click();
   // MAIN THREAD: your message + the answer. Nothing else.
   const main = page.getByRole('main');
   await expect(main.getByLabel('Your message')).toHaveCount(1);
   await expect(main.getByLabel('Final answer')).toHaveCount(1);
   await expect(main.getByLabel('Final answer')).toContainText('Done — it printed hi.');
-  // The root's narration before the answer is dialogue, shown under its
-  // label (run-legibility); the model's reasoning stays collapsed.
-  await expect(main.locator('.narration')).toContainText('Announcing, then executing');
+  await expect(main.getByText('Announcing, then executing')).toHaveCount(0);
   await expect(main.getByText('Hmm — every call')).toBeHidden();
   // SIDEBAR: the turn grouped under its user message, a friendly-verb
   // step with the outcome; narration + brain folded until expanded.
@@ -729,7 +626,7 @@ test('work tab groups consecutive same-tool turns and nests a delegation\'s work
   });
   await mockStates(page);
   await page.goto('/');
-  await page.getByRole('navigation', { name: 'Workspace navigation' }).locator('.ward-row').click();
+  await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('button', { name: /Stock analysis/ }).click();
   const work = await workTab(page);
   await expect(work.getByRole('button', { name: /Entered ward stock-analysis/ })).toBeVisible();
   const searches = work.getByRole('button', { name: /Searched the web/ });
@@ -751,7 +648,7 @@ test('a legacy session shows delegation pills from the delegate_agent intents; t
   await mockTranscripts(page);
   await mockStates(page);
   await page.goto('/');
-  await page.getByRole('navigation', { name: 'Workspace navigation' }).locator('.ward-row').click();
+  await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('button', { name: /Stock analysis/ }).click();
   // The r-stock transcript predates attribution (no agent on any row)
   // but carries a delegate_agent intent → one pill, named from the args.
   const pill = page.getByRole('main').getByRole('button', { name: /research-agent/ });
@@ -806,9 +703,18 @@ test('original research purpose stays in the run details and clears on session s
   await mockStates(page);
   await page.route((url) => url.pathname === '/api/sessions/r-stock/state', (route) => route.fulfill({
     status: 200, contentType: 'application/json', body: JSON.stringify({
-      session: { id: 'r-stock', type: 'research', status: 'completed', ward: 'stock-analysis', updated_at: NOW },
+      session: { id: 'r-stock', type: 'research', title: 'Stock analysis', status: 'completed', ward: 'stock-analysis', updated_at: NOW },
       original_research_intent: { goal: 'Compare chips using the original constraints.', analysis_availability: 'available' },
     }),
+  }));
+  await page.route('**/api/sessions/r-cloud/state', (route) => route.fulfill({
+    json: {
+      session: { id: 'r-cloud', type: 'research', status: 'completed', updated_at: NOW },
+      goal_plan: {
+        execution_id: 'exec-cloud', revision: 1,
+        steps: [{ id: 'pricing', task: 'Compare cloud pricing', status: 'pending', depends_on: [], acceptance_criteria: [] }],
+      },
+    },
   }));
   await page.goto('/research/r-stock');
   // No analysis is made (38b/38c), so the dialog opens on run telemetry
@@ -824,13 +730,13 @@ test('original research purpose stays in the run details and clears on session s
   await page.reload();
   await page.getByRole('button', { name: 'Run details', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Run details' }).getByRole('region', { name: 'Original research purpose' })).toContainText('Compare chips using the original constraints.');
+  await page.getByRole('button', { name: 'Close run details' }).click();
   await page.getByRole('navigation', { name: /Workspace navigation/ }).getByText('Cloud Pricing').click();
-  await expect(page.getByRole('region', { name: 'Original research purpose' })).toHaveCount(0);
-  const after = page.getByRole('button', { name: 'Run details', exact: true });
-  if (await after.isEnabled()) {
-    await after.click();
-    await expect(page.getByRole('dialog', { name: 'Run details' }).getByRole('region', { name: 'Original research purpose' })).toHaveCount(0);
-  }
+  await expect(page).toHaveURL(/\/research\/r-cloud$/);
+  await details.click();
+  const cloudDetails = page.getByRole('dialog', { name: 'Run details' });
+  await expect(cloudDetails).toContainText('Compare cloud pricing');
+  await expect(cloudDetails.getByRole('region', { name: 'Original research purpose' })).toHaveCount(0);
 });
 
 test('a pre-clear state response cannot restore a cleared original purpose', async ({ page }) => {
@@ -838,7 +744,7 @@ test('a pre-clear state response cannot restore a cleared original purpose', asy
   await mockSessions(page);
   await mockTranscripts(page);
   await mockStates(page);
-  const response = { session: { id: 'r-stock', type: 'research', status: 'completed', ward: 'stock-analysis', updated_at: NOW },
+  const response = { session: { id: 'r-stock', type: 'research', title: 'Stock analysis', status: 'completed', ward: 'stock-analysis', updated_at: NOW },
     original_research_intent: { goal: 'A purpose that will be cleared', analysis_availability: 'unavailable' } };
   await page.route('**/api/sessions/r-stock/state', (route) => route.fulfill({ json: response }));
   await page.goto('/');

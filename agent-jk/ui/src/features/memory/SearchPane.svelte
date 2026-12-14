@@ -118,8 +118,8 @@
 <div class="pane">
   <form class="filters" aria-label="Recall filters" onsubmit={(e) => { e.preventDefault(); void run(); }}>
     <label class="query">
-      <span class="visually-hidden">Query</span>
-      <input type="search" bind:value={filters.query} oninput={schedule} placeholder="Search memory — the agent's recall" maxlength="512" aria-label="Query" />
+      <span class="query-label">Search what agents remember</span>
+      <input type="search" bind:value={filters.query} oninput={schedule} placeholder="Search records" maxlength="512" />
     </label>
     <details class="more">
       <summary>Filters{#if activeFilters} · {activeFilters}{/if}</summary>
@@ -139,7 +139,7 @@
   </form>
 
   {#if !filters.query.trim()}
-    <p class="muted hint">Type to search what Alaya knows. The ranking, filters and lanes are exactly what an agent's <code>memory_recall</code> gets.</p>
+    <p class="muted hint">Search for a fact, decision, or procedure. Results link to the source conversation when it is available.</p>
   {:else if loading && hits === null}
     <p class="muted" role="status">Searching…</p>
   {:else if transport && hits === null}
@@ -165,6 +165,8 @@
   .pane { display: grid; gap: .8rem; max-inline-size: 54rem; }
   .filters { display: grid; gap: .5rem; }
   .query input { width: 100%; font: inherit; padding: .5rem .7rem; border-radius: var(--ds-radius-control); border: 1px solid var(--ds-color-border); background: var(--ds-color-field); color: var(--ds-color-text); min-height: 2.25rem; }
+  .query-label { font-weight: var(--ds-weight-semibold); }
+  .query input::placeholder { color: var(--ds-color-muted); opacity: 1; }
   .query input:focus-visible { outline: 2px solid var(--ds-color-focus); outline-offset: 1px; }
   .more summary { cursor: pointer; color: var(--ds-color-muted); min-height: 1.5rem; display: flex; align-items: center; }
   .more fieldset { border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-control); display: grid; gap: .5rem; padding: .6rem .8rem; margin: .4rem 0 0; }
@@ -178,5 +180,4 @@
   .hint { margin: 0; }
   .refine { margin: 0; font-size: .8rem; }
   .link { background: none; border: none; color: var(--ds-color-accent-text); padding: 0; font: inherit; cursor: pointer; text-decoration: underline; }
-  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>

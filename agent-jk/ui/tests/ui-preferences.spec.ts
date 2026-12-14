@@ -32,7 +32,7 @@ async function mockPreferences(page: Page, initial: Stored = null, holdGet = fal
   await page.addInitScript(() => { (window as unknown as { __stubPreferencePuts?: boolean }).__stubPreferencePuts = false; });
   let release!: () => void;
   const held = holdGet ? new Promise<void>((resolve) => { release = resolve; }) : null;
-  await page.route((url) => url.pathname === '/api/ui/preferences', (route) => {
+  await page.route((url) => url.pathname.startsWith('/api/ui/preferences'), (route) => {
     if (route.request().method() === 'GET') {
       state.gets++;
       const respond = () => {
@@ -77,7 +77,7 @@ async function settle(state: { stored: Stored; putStatus: number }, route: impor
     return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'stale_write', message: '(epoch, seq) is not greater than the last accepted write' }) });
   }
   const { seq: _seq, epoch: _epoch, ...doc } = body;
-  state.stored = { ...doc, write_epoch: e, write_seq: q } as Stored;
+  state.stored = { ...state.stored, ...doc, write_epoch: e, write_seq: q } as Stored;
   return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...doc, epoch: e, seq: q }) });
 }
 
@@ -107,11 +107,10 @@ test('reload restores the preferred layout and appearance from the daemon @scena
   // been sent in an earlier PUT if Settings took longer than the debounce.
   await expect.poll(() => prefs.state.puts.at(-1)?.appearance?.theme).toBe('violet');
   const body = lastPut(prefs.state);
-  expect(body).toEqual({
-    epoch: 1, // this page's reserved epoch
-    seq: expect.any(Number),
-    layout: { left_mode: 'rail', left_width: 480, left_last_shown: 'rail', right_mode: 'docked', right_width: 320, right_tab: 'context' },
-    appearance: { theme: 'violet', scheme: 'dark' },
+  expect(body).toMatchObject({ epoch: 1, seq: expect.any(Number), appearance: { theme: 'violet', scheme: 'dark' } });
+  expect(body.layout).toBeUndefined();
+  await expect.poll(() => prefs.state.stored?.layout).toEqual({
+    left_mode: 'rail', left_width: 480, left_last_shown: 'rail', right_mode: 'docked', right_width: 320, right_tab: 'context',
   });
   expect(Number(body.seq)).toBeGreaterThanOrEqual(1);
   expect(JSON.stringify(body)).not.toMatch(/viewport|effective|right_range|saved_at/i);
@@ -189,8 +188,8 @@ test('an action that races the load is kept — even one returned to the default
   await expect(page.getByRole('complementary', { name: 'Session context' })).toHaveCount(0); // closed stays closed: "at default" ≠ "untouched"
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'graphite'); // the reset stays a reset
   await expect.poll(() => prefs.state.puts.length).toBeGreaterThanOrEqual(1);
-  expect(lastPut(prefs.state).layout).toMatchObject({ left_mode: 'rail', right_mode: 'closed' });
-  expect(lastPut(prefs.state).appearance).toMatchObject({ theme: 'graphite' });
+  expect(prefs.state.puts.find((put) => put.layout)?.layout).toMatchObject({ left_mode: 'rail', right_mode: 'closed' });
+  expect(prefs.state.puts.find((put) => put.appearance)?.appearance).toMatchObject({ theme: 'graphite' });
 });
 
 test('a change undone before the debounce fires is never sent; the debounce trails the LAST change', async ({ page }) => {
@@ -252,7 +251,7 @@ test('a newer page outranks an older one whatever the clock: the reload reserved
   await newPage.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {});
   await mockShell(newPage); // its own mocks (the shared fixture covers preferences)
   await newPage.addInitScript(() => { (window as unknown as { __stubPreferencePuts?: boolean }).__stubPreferencePuts = false; });
-  await newPage.route((url) => url.pathname === '/api/ui/preferences', (route) => {
+  await newPage.route((url) => url.pathname.startsWith('/api/ui/preferences'), (route) => {
     if (route.request().method() === 'GET') {
       prefs.state.gets++;
       const doc = { ...(prefs.state.stored ?? {}) };
@@ -322,7 +321,7 @@ test('a drag saves the clamped preference at most twice per gesture and never a 
   expect(prefs.state.puts.length).toBeLessThanOrEqual(2);
   expect(lastPut(prefs.state).layout.left_width).toBe(480); // the preference, not 408
   expect(Object.keys(lastPut(prefs.state).layout).sort()).toEqual(['left_last_shown', 'left_mode', 'left_width', 'right_mode', 'right_tab', 'right_width']);
-  expect(Object.keys(lastPut(prefs.state)).sort()).toEqual(['appearance', 'epoch', 'layout', 'seq']);
+  expect(Object.keys(lastPut(prefs.state)).sort()).toEqual(['epoch', 'layout', 'seq']);
 });
 
 test('a pending save is flushed when the page goes away — as keepalive, even behind a PUT still in flight; a failed save is silent', async ({ page }) => {
@@ -383,4 +382,73 @@ test('an unknown theme slug falls back to the default; a null tab clears', async
   await expect(page.locator('html')).toHaveAttribute('data-scheme', 'dark'); // the scheme is known and applies
   const panel = page.getByRole('complementary', { name: 'Session context' });
   await expect(panel.getByRole('tab', { name: 'Context' })).toHaveAttribute('aria-selected', 'true'); // null tab → the session default (Context for the quick chat)
+});
+
+test('unrelated preferences preserve an unavailable theme until the user replaces it', async ({ page }) => {
+  await mockShell(page);
+  const prefs = await mockPreferences(page, { appearance: { theme: 'retro-wave', scheme: 'dark' } });
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'graphite');
+  await expect(page.locator('html')).toHaveAttribute('data-scheme', 'dark');
+
+  await page.getByRole('button', { name: 'Toggle left sidebar' }).click();
+  await expect.poll(() => prefs.state.puts.at(-1)?.layout?.left_mode).toBe('rail');
+  expect(lastPut(prefs.state).appearance).toBeUndefined();
+
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
+  await dialog.getByRole('radio', { name: 'Light', exact: true }).click();
+  await expect.poll(() => prefs.state.puts.at(-1)?.appearance?.scheme).toBe('light');
+  expect(lastPut(prefs.state).appearance.theme).toBe('retro-wave');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'graphite');
+
+  await dialog.getByRole('radio', { name: /Violet/ }).click();
+  await expect.poll(() => prefs.state.puts.at(-1)?.appearance?.theme).toBe('violet');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'violet');
+});
+
+test('font and size save through Appearance without changing Layout', async ({ page }) => {
+  await mockShell(page);
+  const prefs = await mockPreferences(page, { appearance: { font_family: 'future-font' }, layout: { left_width: 320 } });
+  await page.setViewportSize({ width: 960, height: 640 });
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-font-family', 'inter');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
+  const size = settings.getByRole('combobox', { name: 'Font size', exact: true });
+  for (const [option, pixels] of [['small', 13], ['default', 14], ['large', 16], ['extra-large', 18]] as const) {
+    await size.selectOption(option);
+    await expect(page.locator('body')).toHaveCSS('font-size', `${pixels}px`);
+    await size.click({ trial: true });
+    await settings.getByRole('button', { name: 'Reset appearance' }).click({ trial: true });
+  }
+  await expect.poll(() => prefs.state.puts.at(-1)?.appearance?.font_family).toBe('future-font');
+  await settings.getByRole('combobox', { name: 'Font', exact: true }).selectOption('geist');
+  await expect.poll(() => page.evaluate(async () => {
+    await document.fonts.load('500 18px Geist');
+    return [...document.fonts].some((face) => face.family === 'Geist' && face.status === 'loaded');
+  })).toBe(true);
+  await expect.poll(() => prefs.state.puts.at(-1)?.appearance?.font_family).toBe('geist');
+  expect(prefs.state.puts.every((put) => put.layout === undefined)).toBe(true);
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-font-family', 'geist');
+  await expect(page.locator('body')).toHaveCSS('font-size', '18px');
+  await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('button', { name: 'Agents', exact: true }).click();
+  await page.route('**/api/agents/setup/inspect', (route) =>
+    route.fulfill({ json: { path: '/work/wards/demo', actions: ['create'], fingerprint: 'a'.repeat(64),
+      has_instructions: false, local_only: false, locality_unknown: false } }));
+  await page.getByRole('button', { name: 'Create agent', exact: true }).click();
+  const creator = page.getByRole('dialog', { name: 'New agent' });
+  await expect(creator.getByRole('radio', { name: 'Default location' })).toBeChecked();
+  await creator.getByRole('textbox', { name: 'Ward name' }).fill('release');
+  await creator.getByRole('button', { name: 'Continue' }).click();
+  await creator.getByRole('button', { name: 'Advanced', exact: true }).click();
+  await creator.getByRole('button', { name: 'Create agent', exact: true }).click({ trial: true });
+  await expect.poll(() => creator.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await creator.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await settings.getByRole('button', { name: 'Reset appearance' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-font-family', 'inter');
+  await expect(page.locator('body')).toHaveCSS('font-size', '14px');
+  await expect.poll(() => prefs.state.stored?.layout).toEqual({ left_width: 320 });
 });

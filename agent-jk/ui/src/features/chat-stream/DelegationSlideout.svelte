@@ -35,7 +35,7 @@
     group.executionId ? executions.find((e) => e.id === group.executionId) : undefined,
   );
   const current = $derived(telemetry ?? exec?.telemetry);
-  const modelSource = $derived(({ user: 'Selected by you', ward: 'Ward setting', agent_pin: 'Agent setting', intent: 'Task assignment', inherited: 'Inherited from parent', fallback: 'Fallback' } as Record<string, string>)[current?.model_source ?? ''] ?? 'Unknown');
+  const modelSource = $derived(({ user: 'Selected by you', ward: 'Workspace setting', agent_pin: 'Agent setting', intent: 'Task assignment', inherited: 'Inherited from parent', fallback: 'Fallback' } as Record<string, string>)[current?.model_source ?? ''] ?? 'Unknown');
   let clock = $state(Date.now());
   $effect(() => {
     if (!current || ['completed', 'partial', 'failed', 'cancelled'].includes(current.phase)) return;
@@ -137,7 +137,7 @@
     }}
   >
     <header class="head">
-      <span class="who"><Users size={16} aria-hidden="true" /><strong>{group.agent}</strong></span>
+      <h2 class="who"><Users size={16} aria-hidden="true" /><strong>{group.agent}</strong></h2>
       <span class="cost">{cost}</span>
       <button type="button" class="icon-button" aria-label="Close delegation" onclick={onclose}><X size={16} /></button>
     </header>
@@ -167,7 +167,7 @@
       </details>
     {/if}
     <section class="calls" aria-label="Calls">
-      <h4>Calls</h4>
+      <h3>Calls</h3>
       {#if group.rows.some((r) => r.role === 'assistant' && r.tool_calls)}
         <WorkSteps messages={group.rows} />
       {:else}
@@ -175,7 +175,7 @@
       {/if}
     </section>
     <section class="report" aria-label="Report">
-      <h4>Report</h4>
+      <h3>Report</h3>
       {#if group.done}
         <div class="report-body">{@html renderMarkdown(group.report)}</div>
       {:else}
@@ -191,7 +191,7 @@
   @keyframes slide-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .slideout { animation: none; } }
   .head { display: flex; align-items: center; gap: .6rem; padding: .8rem 1rem; border-bottom: 1px solid var(--ds-color-border); }
-  .who { display: inline-flex; align-items: center; gap: .45rem; color: var(--ds-color-accent-text); }
+  .who { margin: 0; font: inherit; display: inline-flex; align-items: center; gap: .45rem; color: var(--ds-color-accent-text); }
   .who strong { color: var(--ds-color-text); }
   .cost { margin-left: auto; color: var(--ds-color-muted); font-size: .78rem; font-variant-numeric: tabular-nums; }
   .telemetry { padding: .6rem 1rem; border-bottom: 1px solid var(--ds-color-border); color: var(--ds-color-muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
@@ -203,7 +203,7 @@
   .calls-empty { margin: 0; color: var(--ds-color-muted); font-size: .8rem; }
   .calls { flex: 0 0 auto; max-height: 45%; }
   .report { flex: 1 1 auto; border-top: 1px solid var(--ds-color-border); }
-  h4 { margin: 0 0 .4rem; font-size: .66rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ds-color-muted); }
+  h3 { margin: 0 0 .4rem; font-size: .66rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ds-color-muted); }
   .report-body { font-size: .9rem; line-height: 1.5; }
   .report-body :global(> :first-child) { margin-top: 0; }
   .muted { color: var(--ds-color-muted); }

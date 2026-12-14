@@ -60,7 +60,7 @@ func TestEinohandInnerPolicy(t *testing.T) {
 				{ID: "h2", Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs("karta memory history")}}}},
 			scriptStep{text: "done"})
 		h.tools = []domain.Tool{recall, history, &fakeTool{name: "clock.now"}, &fakeTool{name: "echo"}}
-		h.agent = &registry.AgentSpec{Name: "scout", Tools: []string{"memory_recall"}}
+		h.agent = &registry.AgentSpec{Name: "scout", Type: registry.AgentWard, Ward: "work", Tools: []string{"memory_recall"}}
 		hooks := &fakeHooks{}
 		h.hooks = hooks
 		ch, _ := h.run(context.Background(), "list")
@@ -147,4 +147,34 @@ func TestEinohandInnerPolicy(t *testing.T) {
 			t.Fatalf("inner args = %v", got)
 		}
 	})
+}
+
+func TestAlayaDisabledDropsMemoryToolsAndDistillation(t *testing.T) {
+	remember := &fakeTool{name: "memory_remember"}
+	h := newHarness(t,
+		scriptStep{calls: []schema.ToolCall{{ID: "w", Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs(`karta memory remember --json {"kind":"fact","content":"private"}`)}}}},
+		scriptStep{text: "done"})
+	enabled := false
+	h.agent = &registry.AgentSpec{Name: "scout", Type: registry.AgentWard, Ward: "work", AlayaEnabled: &enabled}
+	h.tools = []domain.Tool{remember}
+	ch, err := h.run(t.Context(), "work privately")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var denied bool
+	for event := range ch {
+		if event.ToolCall != nil && strings.Contains(event.ToolCall.Output, CodeNotOffered) {
+			denied = true
+		}
+	}
+	if !denied || len(remember.calls()) != 0 {
+		t.Fatalf("Alaya call not denied: refused=%v, calls=%v", denied, remember.calls())
+	}
+	sessionID := "s-" + t.Name()
+	if rows, err := h.st.Replay(sessionID, 0, 20); err != nil || len(rows) == 0 {
+		t.Fatalf("no persisted conversation: %v, %v", rows, err)
+	}
+	if rows, err := h.st.DistillationMessages(t.Context(), sessionID, 20); err != nil || len(rows) != 0 {
+		t.Fatalf("opted-out conversation exposed to distillation: %v, %v", rows, err)
+	}
 }

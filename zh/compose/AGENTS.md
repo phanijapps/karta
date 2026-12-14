@@ -1,10 +1,8 @@
 # compose
 
 The plate: the one place where pieces are turned on, turned off, and
-wired to each other by name. Stdlib only — `purity_test.go` fails the
-build on any other import. The proposal is
-`openspec/changes/01-compose-plane`; the record of the guarantees is
-its spec, and the tests here are that spec made executable.
+wired to each other by name. Stdlib only. `purity_test.go` checks imports,
+and the package tests cover the lifecycle and rollback guarantees.
 
 ## The model
 

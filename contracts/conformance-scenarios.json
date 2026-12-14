@@ -29,8 +29,7 @@
         "GET /api/wards"
       ],
       "clients": [
-        "cli",
-        "web"
+        "cli"
       ]
     },
     {
@@ -83,9 +82,7 @@
         "DELETE /api/wards/{name}",
         "GET /api/sessions/{sessionId}"
       ],
-      "clients": [
-        "web"
-      ]
+      "clients": []
     },
     {
       "id": "session.warden-marker",

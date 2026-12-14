@@ -37,6 +37,10 @@ func (s *Server) GetWard(w http.ResponseWriter, r *http.Request, name string) {
 	}
 	detail, err := s.wards.Detail(r.Context(), name)
 	if err != nil {
+		if errors.Is(err, domain.ErrWardOrphaned) {
+			writeError(w, http.StatusNotFound, "ward_orphaned", err.Error())
+			return
+		}
 		if errors.Is(err, domain.ErrUnknownWard) {
 			writeError(w, http.StatusNotFound, "not_found", "no ward named "+name)
 			return
@@ -46,6 +50,7 @@ func (s *Server) GetWard(w http.ResponseWriter, r *http.Request, name string) {
 	}
 	view := apigen.Ward{
 		Name:         detail.Info.Name,
+		Location:     wardLocationView(detail.Info.Location),
 		Archetype:    detail.Info.Archetype,
 		LintStatus:   apigen.WardLintStatus(detail.Info.LintStatus()),
 		FindingCount: detail.Info.FindingCount,
@@ -80,6 +85,7 @@ func (s *Server) GetWard(w http.ResponseWriter, r *http.Request, name string) {
 func wardSummaryView(info domain.WardInfo) apigen.WardSummary {
 	view := apigen.WardSummary{
 		Name:         info.Name,
+		Location:     wardLocationView(info.Location),
 		Archetype:    info.Archetype,
 		LintStatus:   apigen.WardSummaryLintStatus(info.LintStatus()),
 		FindingCount: info.FindingCount,

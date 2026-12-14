@@ -8,6 +8,7 @@ import (
 	"zbot/agent-jk/wards"
 	"zbot/agent-jk/wardtools"
 	"zbot/engine/einohand/lib/config"
+	"zbot/engine/einohand/lib/noclobber"
 	"zbot/zh/domain"
 )
 
@@ -29,7 +30,7 @@ func openWards(ctx context.Context, home string, cfg config.Config) (domain.Ward
 	if err := wards.MigrateV2(ctx, root); err != nil {
 		return nil, fmt.Errorf("ward vault v2 migration: %w", err)
 	}
-	vault, err := wards.Open(ctx, root)
+	vault, err := wards.OpenManaged(ctx, root, home, noclobber.Move)
 	if err != nil {
 		return nil, fmt.Errorf("ward vault open: %w", err)
 	}

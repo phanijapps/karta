@@ -2,6 +2,7 @@ package boot
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 
@@ -53,6 +54,9 @@ func wireResearchPath(chatSvc *chat.Service, kit *engineKit, runEngine domain.Ag
 		// exists self-heals to unbound.
 		if sess, serr := db.Session(sessionID); wardsBound && serr == nil && sess != nil && sess.Ward != "" && kit.ensureWard != nil {
 			if werr := kit.ensureWard(ctx, sessionID, sess.Ward); werr != nil {
+				if sess.Agent != "" || zbotstore.IsWardenID(sessionID) || errors.Is(werr, domain.ErrWardOrphaned) {
+					return failBeforeStart(werr)
+				}
 				log.Printf("zbotd: session %s ward %q unavailable (%v) — unbinding", sessionID, sess.Ward, werr)
 				if uerr := db.SetSessionWard(sessionID, ""); uerr != nil {
 					log.Printf("zbotd: session %s unbind failed: %v", sessionID, uerr)

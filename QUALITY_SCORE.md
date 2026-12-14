@@ -10,7 +10,7 @@ This is a qualitative 1–10 baseline for repository legibility and verification
 | `AGENTS.md` quality | 6 | The [constitution](AGENTS.md) points to enforced boundaries and scoped guidance, but it is long and repeats details that can drift from this map. |
 | Tests and gates | 8 | [Backend verification](RELIABILITY.md) runs race tests, dependency gates and real-binary conformance; UI and desktop need explicit runs. |
 | Dead-code hygiene | 8 | The [ratchet](scripts/hygiene-gates.sh) has a zero dead-code budget and treats measurement failures separately. That does not measure every kind of legacy surface. |
-| UI quality and evidence | 5 | Contrast and [workspace interaction tests](agent-jk/ui/tests/) exist; the [full-suite flake and unresolved CSS budget decision](PLANS.md) make this the weakest surface in this assessment. |
+| UI quality and evidence | 5 | Contrast and [workspace interaction tests](agent-jk/ui/tests/) cover the shell. The [CSS budget decision](PLANS.md) remains open. |
 
 Re-score when evidence changes. Carry forward the limitation alongside the
 score; a current test run is stronger evidence than a prior score.

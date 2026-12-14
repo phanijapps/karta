@@ -12,13 +12,13 @@ async function mountResearch(page: Page, running: boolean, live: { steers: Array
   await page.route('**/api/wards', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ vault_root: '/v', wards: [{ name: 'stock-analysis', archetype: 'research', lint_status: 'clean', finding_count: 0, canonical_title: 'Stock Analysis' }] }) }));
   await page.route((url) => url.pathname === '/api/sessions', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sessions: [
     { id: 'default', type: 'chat', status: 'completed', updated_at: NOW },
-    { id: 'r-stock', type: 'research', status: running ? 'running' : 'completed', ward: 'stock-analysis', updated_at: NOW, ...(running ? { run: 'running' as const } : {}) },
+    { id: 'r-stock', type: 'research', title: 'Stock analysis', status: running ? 'running' : 'completed', ward: 'stock-analysis', updated_at: NOW, ...(running ? { run: 'running' as const } : {}) },
   ], truncated: false }) }));
   await page.route((url) => url.pathname === '/api/chat/messages', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ messages: [
     { id: 'u1', seq: 1, role: 'user', content: 'AMD vs NVIDIA?', created_at: NOW },
     { id: 'a1', seq: 2, role: 'assistant', content: 'Pulling the filings first.', tool_calls: JSON.stringify([{ id: 'c1', function: { name: 'ward_use', arguments: JSON.stringify({ name: 'stock-analysis' }) } }]), created_at: NOW },
   ], next_cursor: 2, truncated: false }) }));
-  await page.route((url) => /^\/api\/sessions\/[^/]+\/state$/.test(url.pathname), (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: 'r-stock', type: 'research', status: running ? 'running' : 'completed', ward: 'stock-analysis', updated_at: NOW }, executions: [] }) }));
+  await page.route((url) => /^\/api\/sessions\/[^/]+\/state$/.test(url.pathname), (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: 'r-stock', type: 'research', title: 'Stock analysis', status: running ? 'running' : 'completed', ward: 'stock-analysis', updated_at: NOW }, executions: [] }) }));
   await page.route((url) => /\/events$/.test(url.pathname), (r) => r.fulfill({ status: 200, contentType: 'text/event-stream', body: '' }));
   await page.route((url) => /\/steer$/.test(url.pathname), (route) => {
     live.steers.push({ id: route.request().url().split('/api/sessions/')[1].split('/')[0], body: JSON.parse(route.request().postData() || '{}') });
@@ -32,7 +32,7 @@ async function mountResearch(page: Page, running: boolean, live: { steers: Array
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: 'ok', usage: { prompt_tokens: 1, completion_tokens: 1 } }) });
   });
   await page.goto('/');
-  await page.getByRole('navigation', { name: /Workspace navigation/ }).locator('.ward-row', { hasText: 'stock-analysis' }).click();
+  await page.getByRole('navigation', { name: /Workspace navigation/ }).getByRole('button', { name: /Stock analysis/ }).click();
   await expect(page.getByRole('textbox', { name: 'Research question' })).toBeVisible();
 }
 

@@ -12,6 +12,6 @@ may import an engine framework (constitution: engine isolation).
   (allowlist filtering; typed error results the model can see).
 - `contracttest/` is the reusable `domain.AgentEngine` conformance suite
   — run it against fakes AND every real adapter (rule 4.5,
-  docs/development/go-rules.md).
+  docs/ENGINEERING_RULES.md).
 - Imports registry + tools; never imports a framework, the server, or
   any client code.

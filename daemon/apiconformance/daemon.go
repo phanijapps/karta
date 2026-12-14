@@ -425,7 +425,7 @@ func seedFakeHome(fakeHome, lbdb string) error {
 // internal/{uiprefs,server} allowed to name them (rule 5.5a′): tests
 // elsewhere assert through these paths instead of writing the literals.
 func UiPrefsFiles(home string) (doc, epoch string) {
-	return filepath.Join(home, "config", "ui.yaml"), filepath.Join(home, "config", "ui.epoch")
+	return filepath.Join(home, "ui", "appearance.yaml"), filepath.Join(home, "ui", "ui.epoch")
 }
 
 // SeedFakeHome copies the operator's ~/.lbdb into fakeHome — the embedded

@@ -1,6 +1,11 @@
 package chat
 
-import "testing"
+import (
+	"errors"
+	"testing"
+
+	"zbot/engine/einohand/lib/providers"
+)
 
 func TestVaultDeletionAdmission(t *testing.T) {
 	s := &Service{}
@@ -50,5 +55,32 @@ func TestLeanClearExcludesExchangeAndInvalidatesQueuedSend(t *testing.T) {
 	release(true)
 	if outcome := s.runExchange(t.Context(), nil, "queued", "p", "m", epoch, nil, nil); outcome.Err == nil {
 		t.Fatal("queued send survived clear")
+	}
+}
+
+func TestQuickChatSharesSessionLeaseWithGoalRuns(t *testing.T) {
+	s, st := newService(t, &fakeCompleter{responses: []providers.ChatResponse{plainResp("reply")}})
+	ctx := t.Context()
+	release, ok := s.TrySessionLease(DefaultSessionID)
+	if !ok {
+		t.Fatal("could not reserve goal session")
+	}
+	out := s.SendIn(ctx, DefaultSessionID, "hello", "test", "model")
+	if !errors.Is(out.Err, ErrSessionBusy) {
+		t.Fatalf("quick chat overlapped with a goal: %v", out.Err)
+	}
+	if rows, err := st.Replay(DefaultSessionID, 0, 10); err != nil || len(rows) != 0 {
+		t.Fatalf("rejected chat wrote transcript rows: %v, %v", rows, err)
+	}
+	release()
+
+	streamCtx, endStream, err := s.AdmitStream(ctx, DefaultSessionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer endStream()
+	out = s.SendStreamIn(streamCtx, DefaultSessionID, "hello", "test", "model", nil)
+	if out.Err != nil || len(out.Rows) != 2 {
+		t.Fatalf("admitted quick chat stream failed: %+v", out)
 	}
 }

@@ -92,7 +92,7 @@ func TestAgentCRUDTriStateToolsMCPsAndSecurity(t *testing.T) {
 		Description:  "Updated description",
 		Ward:         "My Ward",
 		SystemPrompt: "Updated body",
-	})
+	}, AgentUpdateOptions{})
 	if err != nil {
 		t.Fatalf("UpdateAgent: %v", err)
 	}
@@ -142,14 +142,14 @@ func TestAgentConflictsRefuseUpdateDeleteAndPreserveLegacyOnUpdate(t *testing.T)
 		t.Fatalf("expected loud LoadError for leftover.md, got %+v", r.Errors())
 	}
 
-	if _, err := r.UpdateAgent("dup", AgentSpec{Description: "x"}); !hasMutCode(err, ErrDuplicateName) {
+	if _, err := r.UpdateAgent("dup", AgentSpec{Description: "x"}, AgentUpdateOptions{}); !hasMutCode(err, ErrDuplicateName) {
 		t.Fatalf("ambiguous update must fail ErrDuplicateName, got %v", err)
 	}
 	if err := r.DeleteAgent("dup"); !hasMutCode(err, ErrDuplicateName) {
 		t.Fatalf("ambiguous delete must fail ErrDuplicateName, got %v", err)
 	}
 
-	up, err := r.UpdateAgent("leg", AgentSpec{Description: "new", SystemPrompt: "new"})
+	up, err := r.UpdateAgent("leg", AgentSpec{Description: "new", SystemPrompt: "new"}, AgentUpdateOptions{})
 	if err != nil {
 		t.Fatalf("UpdateAgent(leg): %v", err)
 	}
@@ -205,7 +205,7 @@ func TestAgentFolderRelativeDanglingSymlinkAndConcurrentMutationRace(t *testing.
 		if _, err := r.CreateAgent(AgentSpec{Name: name, Description: "r"}); err != nil {
 			t.Fatalf("concurrent create %s: %v", name, err)
 		}
-		if _, err := r.UpdateAgent(name, AgentSpec{Description: "r2"}); err != nil {
+		if _, err := r.UpdateAgent(name, AgentSpec{Description: "r2"}, AgentUpdateOptions{}); err != nil {
 			t.Fatalf("concurrent update %s: %v", name, err)
 		}
 	}
@@ -215,4 +215,40 @@ func TestAgentFolderRelativeDanglingSymlinkAndConcurrentMutationRace(t *testing.
 func hasMutCode(err error, want MutationErrorCode) bool {
 	var me *MutationError
 	return errors.As(err, &me) && me.Code == want
+}
+
+func TestAgentRolesOnRegistryReload(t *testing.T) {
+	r, _, dir := loadedAgentReg(t)
+	old := []byte("name: reviewer\ndescription: Reviews work\nward: legacy\n")
+	if err := os.WriteFile(filepath.Join(dir, "reviewer.yaml"), old, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"owner", "second"} {
+		definition := fmt.Sprintf("name: %s\ntype: ward\nward: release\nward_default: true\n", name)
+		if err := os.WriteFile(filepath.Join(dir, name+".yaml"), []byte(definition), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	snap, loadErrors := r.LoadAll(Dirs{Agents: dir})
+	if len(loadErrors) != 2 || snap.Agents["reviewer"].EffectiveType() != AgentCompanion {
+		t.Fatalf("legacy role or default diagnostics: %+v, %+v", snap.Agents, loadErrors)
+	}
+	if _, err := snap.DefaultWardAgent("release"); !errors.Is(err, ErrAgentAssignment) {
+		t.Fatalf("ambiguous default resolved: %v", err)
+	}
+	if _, err := snap.RootAgent("reviewer", "legacy"); !errors.Is(err, ErrAgentAssignment) {
+		t.Fatalf("legacy companion root allowed: %v", err)
+	}
+	off := false
+	if _, err := r.UpdateAgent("second", AgentSpec{Ward: "release"}, AgentUpdateOptions{WardDefault: &off}); err != nil {
+		t.Fatal(err)
+	}
+	owner, err := r.Snapshot().DefaultWardAgent("release")
+	if err != nil || owner.Name != "owner" || r.Snapshot().Agents["second"].EffectiveType() != AgentWard {
+		t.Fatalf("resolved default/type: %+v %v", owner, err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "reviewer.yaml"))
+	if err != nil || string(raw) != string(old) {
+		t.Fatalf("legacy definition rewritten: %s %v", raw, err)
+	}
 }

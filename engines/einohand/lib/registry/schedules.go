@@ -24,6 +24,18 @@ type ScheduleSpec struct {
 	Path string `yaml:"-"`
 }
 
+// RequestedAgent resolves the explicit field or the goal's direct agent prefix.
+func (s ScheduleSpec) RequestedAgent() string {
+	if s.Agent != "" {
+		return s.Agent
+	}
+	name, _, command, err := ParseAgentCommand(s.Goal)
+	if command || err != nil {
+		return name
+	}
+	return ""
+}
+
 // scheduleCapacity bounds the schedules plane; overflow surfaces as load
 // errors so the API list stays complete within the bound.
 const scheduleCapacity = 128

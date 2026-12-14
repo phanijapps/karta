@@ -20,7 +20,8 @@ async function mockChat(page: Page, messages: unknown[] = []) {
 test('the removal card is a compact, centered card with the ring on its default action', async ({ page }) => {
   await mockChat(page);
   await page.goto('/');
-  const remove = page.locator('.header-actions button.icon-button[aria-label="Clear conversation"], .header-actions button.icon-button[aria-label="Delete session"]').first();
+  await page.getByLabel('Conversation actions').click();
+  const remove = page.getByRole('button', { name: 'Clear conversation', exact: true });
   await remove.click();
   const dialog = page.locator('dialog.confirm-card[open]');
   await expect(dialog).toBeVisible();

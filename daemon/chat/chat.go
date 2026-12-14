@@ -143,6 +143,15 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 		return SendOutcome{Err: fmt.Errorf("chat: session was cleared before the exchange began")}
 	}
 	sessionID := sess.ID
+	release, ok := s.sessionLease(ctx, sessionID)
+	if !ok {
+		return SendOutcome{Err: fmt.Errorf("%w: %s", ErrSessionBusy, sessionID)}
+	}
+	defer release()
+	// The session could have been deleted while this send waited for sendMu.
+	if _, err := s.resolveSession(sessionID); err != nil {
+		return SendOutcome{Err: err}
+	}
 	root, err := s.store.EnsureSession(sessionID, sess.Type)
 	if err != nil {
 		return SendOutcome{Err: err}
@@ -285,7 +294,7 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 		stray := final && len(res.Message.ToolCalls) > 0
 		if !stray && (len(res.Message.ToolCalls) == 0 || res.FinishReason != "tool_calls") {
 			// Final answer row (provenance + request usage + reasoning).
-			return s.answerRow(sessionID, root, providerName, model, res, usage, &outcome, fail)
+			return s.answerRow(ctx, sessionID, root, providerName, model, res, usage, &outcome, fail)
 		}
 		if final {
 			if told {
@@ -293,7 +302,7 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 				if strings.TrimSpace(res.Message.Content) == "" {
 					res = providers.ChatResponse{Message: providers.ChatMessage{Role: "assistant", Content: roundsSpentAnswer}, FinishReason: "stop"}
 				}
-				return s.answerRow(sessionID, root, providerName, model, res, usage, &outcome, fail)
+				return s.answerRow(ctx, sessionID, root, providerName, model, res, usage, &outcome, fail)
 			}
 			told = true
 			m := res.Message

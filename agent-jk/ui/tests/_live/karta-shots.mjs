@@ -11,10 +11,10 @@ page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 await page.goto(BASE, { waitUntil: 'networkidle' });
 // The live run's session: the local-llm-tools ward's latest research session.
 const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
-await nav.locator('.ward-row', { hasText: 'local-llm-tools' }).click({ force: true });
+await nav.getByRole('button', { name: new RegExp(process.env.CHAT_TITLE || 'local llm', 'i') }).first().click();
 await page.getByRole('textbox', { name: 'Research question' }).waitFor({ timeout: 20000 });
 await page.getByRole('article', { name: 'Final answer' }).first().waitFor({ timeout: 20000 });
-const sessionTitle = await page.locator('.ward-group .session.active, li .session[aria-current="true"]').first().innerText().catch(() => '(session)');
+const sessionTitle = await page.locator('.ward-group .session.active, .chat-shortcuts .chat-shortcut[aria-current="true"], li .session[aria-current="true"]').first().innerText().catch(() => '(session)');
 await page.getByRole('tab', { name: 'Work' }).click();
 await page.screenshot({ path: `${OUT}-1-thread-work.png` });
 const pills = page.locator('.delegation-pill');

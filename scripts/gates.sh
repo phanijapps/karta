@@ -96,7 +96,7 @@ done < <(grep -rln --include='*.go' '"zbot/daemon/uiprefs"' $(newtree_dirs) 2>/d
   | grep -v -E '^daemon/(server|uiprefs|apiclient)/' || true)
 while IFS=$'\t' read -r f l; do
   note "rule 5.5a: a preferences file name outside daemon/{uiprefs,server,apiclient,apiconformance}: $f:$l"
-done < <(grep -rn --include='*.go' -E '"[^"]*(ui\.yaml|ui\.epoch)' $(newtree_dirs) 2>/dev/null \
+done < <(grep -rn --include='*.go' -E '"[^"]*(ui\.yaml|ui\.epoch|appearance\.yaml|layout\.yaml)' $(newtree_dirs) 2>/dev/null \
   | grep -v -E '^daemon/(server|uiprefs|apiclient|apiconformance)/' | awk -F: '{print $1"\t"$2}' || true)
 
 # ─── rule 5.5b  the CLI is contract-only (09) ──────────────────────────────
@@ -165,21 +165,19 @@ fi
 
 # ─── rule 5.7  the retired names live only in their seams ─────────────────
 # "chitta"/"khosha" were renamed to Alaya (rename-chitta-khosha). The seams
-# that may still name them, by NAME: the archives and the dated records,
-# the alaya/config-plane specs' history, the rule texts, the gate itself,
+# that may still name them are the dated records, the rule texts, the gate itself,
 # and the memory shard's legacy directories + meta table (the rename's own
-# seams). A new mention needs a deliberate entry here. (10: every
-# `backend/` entry retired with the tree; 01–09 archived under archive/.)
-retired_allow='^(openspec/changes/archive/|openspec/specs/alaya/spec\.md$|openspec/specs/config-plane/spec\.md$|docs-bak/architecture/|docs/ENGINEERING_RULES\.md$|docs-bak/development/go-rules\.md$|docs-bak/SESSION-HANDOFF\.md$|docs/design-docs/(?:founding-brief|repository-layout)\.md$|scripts/gates\.sh$|shards/memory/alaya/(AGENTS\.md|recallpipe\.go|open\.go|datadir_test\.go)$|shards/memory/alaya/internal/ladybug/(AGENTS\.md|db\.go|legacy_meta(_test)?\.go)$|engines/einohand/lib/config/config(_test)?\.go$|zh/domain/memory\.go$|daemon/boot/(AGENTS\.md|boot\.go)$)'
+# seams). A new mention needs a deliberate entry here.
+retired_allow='^(docs/ENGINEERING_RULES\.md$|docs/design-docs/(founding-brief|repository-layout)\.md$|scripts/gates\.sh$|shards/memory/alaya/(AGENTS\.md|recallpipe\.go|open\.go|datadir_test\.go)$|shards/memory/alaya/internal/ladybug/(AGENTS\.md|db\.go|legacy_meta(_test)?\.go)$|engines/einohand/lib/config/config(_test)?\.go$|zh/domain/memory\.go$|daemon/boot/(AGENTS\.md|boot\.go)$)'
 retired_hits=$(git ls-files -co --exclude-standard | grep -v -E "$retired_allow" | xargs -r grep -l -i -E "chitta|khosha" 2>/dev/null | sort -u || true)
 if [[ -n "$retired_hits" ]]; then
   echo "GATE FAIL: rule 5.7: a retired name ('chitta'/'khosha') outside the renames' seams:" >&2
   printf '%s\n' "$retired_hits" | sed 's/^/    /' >&2
   fail=1
 fi
-mangled_hits=$(git ls-files -co --exclude-standard | grep -v -E '^openspec/changes/archive/|^^scripts/gates\.sh$|^docs/ENGINEERING_RULES\.md$|^docs-bak/development/go-rules\.md$|^docs-bak/SESSION-HANDOFF\.md$' | xargs -r grep -l "rename-chitta-alaya" 2>/dev/null | sort -u || true)
+mangled_hits=$(git ls-files -co --exclude-standard | grep -v -E '^scripts/gates\.sh$|^docs/ENGINEERING_RULES\.md$' | xargs -r grep -l "rename-chitta-alaya" 2>/dev/null | sort -u || true)
 if [[ -n "$mangled_hits" ]]; then
-  echo "GATE FAIL: rule 5.7: the mangled change name 'rename-chitta-alaya' (a pointer meant for a real change) outside the archives:" >&2
+  echo "GATE FAIL: rule 5.7: the mangled change name 'rename-chitta-alaya' outside the allowed records:" >&2
   printf '%s\n' "$mangled_hits" | sed 's/^/    /' >&2
   fail=1
 fi

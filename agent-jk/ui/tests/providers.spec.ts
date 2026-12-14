@@ -101,6 +101,7 @@ test('add provider succeeds and refreshes the list', async ({ page }) => {
     }
     return route.fallback();
   });
+  await page.setViewportSize({ width: 960, height: 640 });
   const dialog = await openSettings(page);
   await dialog.getByRole('button', { name: 'Add provider' }).first().click();
   const form = dialog.getByRole('form', { name: 'Add provider' });
@@ -108,7 +109,9 @@ test('add provider succeeds and refreshes the list', async ({ page }) => {
   await form.getByRole('textbox', { name: 'Base URL' }).fill('https://api.z.ai/v1');
   await form.getByLabel('Store an API key in the OS keyring').check();
   await form.getByRole('textbox', { name: 'API key' }).fill('one-shot-key');
-  await dialog.getByRole('button', { name: 'Create provider' }).click();
+  const submit = form.getByRole('button', { name: 'Create provider' });
+  await expect(submit).toBeInViewport({ ratio: 1 });
+  await submit.click();
   await expect(dialog.getByRole('button', { name: /zai-prod/ })).toBeVisible();
   await expect(dialog.getByRole('button', { name: /zai-prod/ })).toContainText('Credential set');
   // The key value is never echoed back into the UI.
@@ -231,7 +234,8 @@ test('reserved device names are blocked client-side with the rule named', async 
   await expect(form.getByRole('textbox', { name: 'Provider name' })).toHaveValue('con');
 });
 
-test('blank keyring key on create is blocked with guidance', async ({ page }) => {
+test('blank keyring key on create shows guidance next to the compact footer', async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 640 });
   await mockProviderList(page, []);
   const dialog = await openSettings(page);
   await dialog.getByRole('button', { name: 'Add provider' }).click();
@@ -240,7 +244,7 @@ test('blank keyring key on create is blocked with guidance', async ({ page }) =>
   await form.getByRole('textbox', { name: 'Base URL' }).fill('https://api.z.ai/v1');
   await form.getByLabel('Store an API key in the OS keyring').check();
   await form.getByRole('button', { name: 'Create provider' }).click();
-  await expect(form.getByText(/Enter the API key to store/i)).toBeVisible();
+  await expect(form.getByRole('alert', { name: '' }).filter({ hasText: /Enter the API key to store/i })).toBeInViewport({ ratio: 1 });
 });
 
 test('keyring-unavailable create with a key entered keeps the draft', async ({ page }) => {

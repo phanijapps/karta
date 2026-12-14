@@ -28,7 +28,7 @@ async function mockSessions(page: Page, running = false) {
     if (route.request().method() !== 'GET') return route.fallback();
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sessions: [
       { id: 'default', type: 'chat', status: 'completed', updated_at: NOW },
-      { id: 'r-stock', type: 'research', status: 'completed', ward: 'stock-analysis', updated_at: NOW, ...(running ? { run: 'running' } : {}) },
+      { id: 'r-stock', type: 'research', title: 'Stock analysis', status: 'completed', ward: 'stock-analysis', updated_at: NOW, ...(running ? { run: 'running' } : {}) },
       { id: 'r-cloud', type: 'research', status: 'created', title: 'Cloud Pricing', updated_at: NOW },
     ], truncated: false }) });
   });
@@ -102,14 +102,9 @@ async function countEventSources(page: Page) {
   return () => page.evaluate(() => (window as unknown as { __es: { built: number } }).__es.built);
 }
 
-const WARD_TRANSITIONS = [
-  'event: ward_entered\ndata: ' + JSON.stringify({ id: 'w1', kind: 'ward_entered', text: '📁 entered stock-analysis', ward: { name: 'stock-analysis', action: 'use_existing' } }),
-];
-const WARD_CREATED = 'event: ward_created\ndata: ' + JSON.stringify({ id: 'w2', kind: 'ward_created', text: '📁 created briefs', ward: { name: 'briefs', action: 'created' } });
-
 async function openStock(page: Page) {
   await page.goto('/');
-  await page.getByRole('navigation', { name: 'Workspace navigation' }).locator('.ward-row', { hasText: 'stock-analysis' }).click();
+  await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('button', { name: /Stock analysis/ }).click();
   await expect(page.getByRole('textbox', { name: 'Research question' })).toBeVisible();
 }
 
@@ -117,7 +112,7 @@ const trackWidth = (page: Page, selector: string) => page.locator(selector).eval
 /** Tracks transition (160ms unless reduced motion) — poll a measured width. */
 const widthIs = (page: Page, selector: string, px: number) => expect.poll(() => trackWidth(page, selector)).toBe(px);
 
-test('the grid follows the layout rules: 260 / 320 defaults, breakpoints, the centre takes the rest', async ({ page }) => {
+test('the grid reserves the primary navigation and preserves the chat and inspector widths', async ({ page }) => {
   await mockBase(page);
   await mockSessions(page);
   await mockTranscripts(page);
@@ -125,20 +120,20 @@ test('the grid follows the layout rules: 260 / 320 defaults, breakpoints, the ce
   await mockEvents(page, []);
   await page.goto('/');
   const workspace = page.locator('.workspace');
-  await expect(workspace).toHaveCSS('grid-template-columns', /^260px /);
+  await expect(workspace).toHaveCSS('grid-template-columns', /^418px /);
   expect(await trackWidth(page, '#left-sidebar')).toBe(260);
-  expect(await trackWidth(page, '.main-column')).toBe(1440 - 260);
+  expect(await trackWidth(page, '.main-column')).toBe(1440 - 158 - 260);
   await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
   await expect(trackWidth(page, '#right-sidebar')).resolves.toBe(320);
-  await expect(trackWidth(page, '.main-column')).resolves.toBe(1440 - 260 - 320);
+  await expect(trackWidth(page, '.main-column')).resolves.toBe(1440 - 158 - 260 - 320);
   // Below 1280 the right panel is a drawer: closed → no track at all.
   await page.setViewportSize({ width: 1024, height: 800 });
   await expect(page.getByRole('complementary', { name: 'Session context' })).toHaveCount(0);
-  await expect(trackWidth(page, '.main-column')).resolves.toBe(1024 - 260);
+  await widthIs(page, '.main-column', 1024 - 158 - 260);
   // 768 is the left docking boundary: the left still docks.
   await page.setViewportSize({ width: 768, height: 800 });
   await widthIs(page, '#left-sidebar', 260);
-  await expect(trackWidth(page, '.main-column')).resolves.toBe(768 - 260);
+  await widthIs(page, '.main-column', 768 - 260);
   // Below it, the left is a drawer: the preference (expanded) is untouched.
   await page.setViewportSize({ width: 767, height: 800 });
   await expect(page.locator('#left-sidebar')).toHaveCount(0);
@@ -150,48 +145,44 @@ test('the grid follows the layout rules: 260 / 320 defaults, breakpoints, the ce
   await expect(page.getByRole('button', { name: 'Toggle left sidebar' })).toHaveAttribute('aria-expanded', 'true');
 });
 
-test('the rail is 48px of named ward icons: Karta stays, the disclosure is truthful, a ward icon expands and opens', async ({ page }) => {
+test('the compact rail keeps named destinations and Chats reopens the conversation list', async ({ page }) => {
   await mockBase(page);
-  await mockSessions(page, true);
+  await mockSessions(page);
   await mockTranscripts(page);
   await mockStates(page);
-  await mockEvents(page, []);
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
-  await expect(nav.locator('.ward-row')).toHaveAttribute('aria-expanded', 'false');
-  await page.getByRole('button', { name: 'Toggle left sidebar' }).click();
-  await expect(page.getByRole('button', { name: 'Toggle left sidebar' })).toHaveAttribute('aria-expanded', 'false');
+  const toggle = page.getByRole('button', { name: 'Toggle left sidebar' });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await widthIs(page, '#left-sidebar', 48);
-  // Labels hidden, names explicit; no aria-expanded claim; sessions not listed.
-  const ward = nav.getByRole('button', { name: 'stock-analysis — 1 session' });
-  await expect(ward).toBeVisible();
-  await expect(ward).not.toHaveAttribute('aria-expanded');
-  await expect(nav.locator('.session.child')).toHaveCount(0);
-  await expect(nav.getByRole('button', { name: /Quick Chat/ })).toHaveCount(0);
-  await expect(nav.getByRole('button', { name: /Cloud Pricing/ })).toHaveCount(0);
-  await expect(nav.getByRole('button', { name: 'New Research' })).toBeVisible();
-  // The running dot is an overlaid badge on the 24px icon box — static, named.
-  const box = ward.locator('.icon');
-  expect(await box.evaluate((el) => Math.round(el.getBoundingClientRect().width))).toBe(24);
-  const badge = ward.locator('.live-dot.badge');
-  await expect(badge).toBeVisible();
-  await expect(badge).toHaveAttribute('role', 'img');
-  await expect(badge).toHaveAttribute('aria-label', 'working');
-  expect(await badge.evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
-  // The icon fits the rail's inner width (48 − 2×4 padding; no border) with room for the badge.
-  expect(await nav.evaluate((el) => el.clientWidth - parseFloat(getComputedStyle(el).paddingLeft) - parseFloat(getComputedStyle(el).paddingRight))).toBe(40);
-  // The wordmark keeps its K + the hidden suffix; the sr-only "Karta" names the product.
-  const wordmark = nav.locator('.wordmark');
-  await expect(wordmark).toBeVisible();
-  await expect(wordmark).toHaveText('Karta');
-  await expect(wordmark.locator('.brand-text')).toBeHidden();
-  await expect(nav.getByText('Karta', { exact: true }).last()).toBeAttached();
-  // A ward icon expands the sidebar AND opens the ward (selectWard: last session active).
-  await ward.click();
+  for (const name of ['Chats', 'Agents', 'Schedules', 'Memory', 'Settings']) {
+    await expect(nav.getByRole('button', { name, exact: true })).toBeVisible();
+  }
+  await expect(nav.getByRole('button', { name: /^(Wards|New Research|New chat)$/ })).toHaveCount(0);
+  await expect(nav.locator('.wordmark')).toBeVisible();
+  await expect(nav.locator('.wordmark .brand-text')).toBeHidden();
+  await nav.getByRole('button', { name: 'Chats', exact: true }).click();
   await widthIs(page, '#left-sidebar', 260);
-  await expect(nav.locator('.ward-row')).toHaveAttribute('aria-expanded', 'true');
-  await expect(nav.locator('.session.child')).toHaveAttribute('aria-current', 'true');
-  await expect(page.getByRole('textbox', { name: 'Research question' })).toBeVisible();
+  await expect(nav.getByRole('button', { name: 'New chat', exact: true })).toBeVisible();
+  await expect(nav.getByRole('button', { name: /Quick Chat/ })).toHaveAttribute('aria-current', 'true');
+  const shortcuts = nav.getByRole('group', { name: 'Chat shortcuts' });
+  const rowMetrics = (row: Element) => {
+    const { fontSize, paddingInlineStart, borderRadius } = getComputedStyle(row);
+    const { x, width, height } = row.getBoundingClientRect();
+    const iconHeight = row.querySelector('svg')?.getBoundingClientRect().height;
+    return { x, width, height, fontSize, paddingInlineStart, borderRadius, iconHeight };
+  };
+  const newChat = shortcuts.getByRole('button', { name: 'New chat', exact: true });
+  const quickChat = shortcuts.getByRole('button', { name: 'Quick Chat', exact: true });
+  expect(await quickChat.evaluate(rowMetrics)).toEqual(await newChat.evaluate(rowMetrics));
+
+  await page.setViewportSize({ width: 390, height: 800 });
+  await toggle.click();
+  const drawerShortcuts = page.getByRole('dialog', { name: 'Workspace navigation' }).getByRole('group', { name: 'Chat shortcuts' });
+  expect(await drawerShortcuts.getByRole('button', { name: 'Quick Chat', exact: true }).evaluate(rowMetrics)).toEqual(
+    await drawerShortcuts.getByRole('button', { name: 'New chat', exact: true }).evaluate(rowMetrics),
+  );
 });
 
 test('the header toggles recover focus: a docked panel that hides under focus hands it to the header toggle', async ({ page }) => {
@@ -239,7 +230,7 @@ test('Work/Context tabs follow the APG contract: roving tabindex, arrows wrap, H
   await mockSessions(page);
   await mockTranscripts(page);
   await mockStates(page);
-  await mockEvents(page, WARD_TRANSITIONS);
+  await mockEvents(page, []);
   await openStock(page);
   const panel = page.getByRole('complementary', { name: 'Session context' });
   await expect(panel).toBeVisible(); // research auto-docks the panel
@@ -294,7 +285,7 @@ test('ONE session stream: opening and closing the right panel never opens a seco
   // Switching to the quick chat drops the stream; back to research → one new connection for that session.
   await navRow(page, /Quick Chat/).click();
   await expect.poll(built).toBe(1);
-  await navRow(page, /stock-analysis/).click();
+  await navRow(page, /Stock analysis/).click();
   await expect.poll(built).toBe(2);
 });
 
@@ -309,14 +300,16 @@ test('collapsing the right panel during a stream loses nothing: a frame that lan
   let second = false;
   await page.route((url) => url.pathname === '/api/sessions/r-stock/events', (route) => {
     served++;
-    const frames = [...WARD_TRANSITIONS, ...(second ? [WARD_CREATED] : [])];
+    const delegation = (name: string) => 'event: delegation_started\ndata: ' + JSON.stringify({
+      id: name, kind: 'delegation_started', delegation: { child_agent: name, execution_id: name, task: 'Check the numbers', status: 'running' },
+    });
+    const frames = [delegation('researcher'), ...(second ? [delegation('reviewer')] : [])];
     return route.fulfill({ status: 200, contentType: 'text/event-stream', body: frames.join('\n\n') + '\n\n' });
   });
   const built = await countEventSources(page);
   await openStock(page);
   const panel = page.getByRole('complementary', { name: 'Session context' });
-  const transitions = panel.getByRole('region', { name: 'Ward transitions' });
-  await expect(transitions).toContainText('entered stock-analysis');
+  await expect(panel).toContainText('researcher');
   const before = await built();
   await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
   await expect(panel).toHaveCount(0);
@@ -326,8 +319,8 @@ test('collapsing the right panel during a stream loses nothing: a frame that lan
   await expect.poll(() => served, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
   expect(await built()).toBe(before);
   await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
-  await expect(transitions).toContainText('entered stock-analysis');
-  await expect(transitions).toContainText('created briefs');
+  await expect(panel).toContainText('researcher');
+  await expect(panel).toContainText('reviewer');
   expect(await built()).toBe(before);
 });
 
@@ -347,7 +340,7 @@ test('the right panel tab is a global preference: research opens on Work; once C
   await expect(page.getByRole('textbox', { name: 'Research question' })).toBeVisible();
   await expect(panel.getByRole('tab', { name: 'Context' })).toHaveAttribute('aria-selected', 'true');
   // Back on the ward's session: still Context (the preference), until Work is chosen.
-  await navRow(page, /stock-analysis/).click();
+  await navRow(page, /Stock analysis/).click();
   await expect(panel.getByRole('tab', { name: 'Context' })).toHaveAttribute('aria-selected', 'true');
   await panel.getByRole('tab', { name: /Work/ }).click();
   // Closing and reopening the panel keeps the tab and the expanded steps (state lives above the view).
@@ -368,7 +361,7 @@ test('running indicators are static (WCAG 2.2.2) and named "working"', async ({ 
   await mockEvents(page, []);
   await openStock(page);
   const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
-  const dot = nav.locator('.ward-row .live-dot:not(.badge)');
+  const dot = nav.getByRole('button', { name: /Stock analysis/ }).getByRole('img', { name: 'working' });
   await expect(dot).toBeVisible();
   await expect(dot).toHaveAttribute('role', 'img');
   await expect(dot).toHaveAttribute('aria-label', 'working');
@@ -406,15 +399,9 @@ test('open placeholder destination: an unfinished Settings section (Logging) is 
   await dialog.getByRole('button', { name: 'Logging', exact: true }).click();
   const section = dialog.getByRole('region', { name: 'Logging settings' });
   await expect(section.getByRole('heading', { name: 'Logging', exact: true })).toBeVisible(); // the destination is named
-  await expect(section.getByText('Shell preview', { exact: true })).toBeVisible();
-  await expect(section.getByText('Proposed UI-only settings. No daemon logging configuration is changed.')).toBeVisible(); // its future purpose
-  await expect(section.getByText('Logging integration is not implemented.', { exact: false })).toBeVisible(); // the explicit not-implemented label
-  const actions = section.getByRole('button', { name: /Live tail|Export|Open log/ });
-  await expect(actions).toHaveCount(3);
-  expect(await actions.evaluateAll((els) => els.map((el) => (el as HTMLButtonElement).disabled))).toEqual([true, true, true]);
-  // Changing a draft control performs no daemon, tool or filesystem operation.
+  await expect(section.getByText('Logging controls and log export are unavailable in this version.')).toBeVisible();
+  await expect(section.getByRole('combobox')).toHaveCount(0);
   const before = apiCalls;
-  await section.getByRole('combobox', { name: 'Log level' }).selectOption('Debug');
   await page.waitForTimeout(300);
   expect(apiCalls).toBe(before);
 });
@@ -683,6 +670,7 @@ test('shortcut policy: the composer keeps its draft and caret; the browser defau
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   // The clear-confirmation overlay (role=alertdialog) is modal too.
+  await page.getByLabel('Conversation actions').click();
   await page.getByRole('button', { name: 'Clear conversation' }).click();
   await expect(page.getByRole('alertdialog', { name: 'Clear conversation' })).toBeVisible();
   await page.keyboard.press('Control+b');
@@ -709,23 +697,23 @@ test('rail tooltips: hoverable (WCAG 1.4.13), shown on mouse hover and on focus,
   // this test, and the tooltip's own 120 ms grace fires exactly where the
   // test already expected it to have settled. Every "the pointer left" move
   // steps 130 ms itself; the assertions are unchanged.
-  await page.clock.install({ time: new Date('2026-11-28T12:00:00') });
+  await page.clock.install({ time: new Date('2026-11-28T11:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-11-28T12:00:00Z'));
   await page.goto('/');
-  await page.clock.pauseAt(new Date('2026-11-28T12:00:01'));
   const leave = async () => { await page.mouse.move(600, 600); await page.clock.runFor(130); };
   const toggle = page.getByRole('button', { name: 'Toggle left sidebar' });
   await toggle.click();
   const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
-  const ward = nav.getByRole('button', { name: 'stock-analysis — 1 session' });
-  await expect(ward).not.toHaveAttribute('title');
+  const chats = nav.getByRole('button', { name: 'Chats', exact: true });
+  await expect(chats).not.toHaveAttribute('title');
   const tip = page.getByRole('tooltip');
   await expect(tip).toHaveCount(0);
-  await ward.hover();
+  await chats.hover();
   await expect(tip).toBeVisible();
-  await expect(tip).toHaveText('stock-analysis — 1 session');
-  await expect(ward).toHaveAttribute('aria-describedby', 'rail-tip');
+  await expect(tip).toHaveText('Chats');
+  await expect(chats).toHaveAttribute('aria-describedby', 'rail-tip');
   // Placed to the right of the rail, vertically centred on the control, inside the viewport.
-  const [wb, tb] = await Promise.all([ward.boundingBox(), tip.boundingBox()]);
+  const [wb, tb] = await Promise.all([chats.boundingBox(), tip.boundingBox()]);
   expect(tb!.x).toBeGreaterThanOrEqual(wb!.x + wb!.width);
   expect(Math.abs(tb!.y + tb!.height / 2 - (wb!.y + wb!.height / 2))).toBeLessThan(2);
   // Hoverable: the pointer crosses the gap onto the tooltip and it stays.
@@ -736,91 +724,68 @@ test('rail tooltips: hoverable (WCAG 1.4.13), shown on mouse hover and on focus,
   await expect(tip).toHaveCount(0);
   // Keyboard: focusing a rail control shows its tooltip; the pointer leaving
   // never hides a focused control's tooltip; Escape dismisses it (focus stays).
-  await nav.getByRole('button', { name: 'New Research' }).focus();
-  await expect(tip).toHaveText('New Research');
-  await expect(nav.getByRole('button', { name: 'New Research' })).toHaveAttribute('aria-describedby', 'rail-tip');
-  await ward.hover();
+  await nav.getByRole('button', { name: 'Agents' }).focus();
+  await expect(tip).toHaveText('Agents');
+  await expect(nav.getByRole('button', { name: 'Agents' })).toHaveAttribute('aria-describedby', 'rail-tip');
+  await chats.hover();
   await leave();
-  await expect(tip).toHaveText('New Research');
+  await expect(tip).toHaveText('Agents');
   await page.keyboard.press('Escape');
   await expect(tip).toHaveCount(0);
-  await expect(nav.getByRole('button', { name: 'New Research' })).toBeFocused();
+  await expect(nav.getByRole('button', { name: 'Agents' })).toBeFocused();
   await nav.getByRole('button', { name: 'Schedules', exact: true }).focus();
   await expect(tip).toHaveText('Schedules');
   await nav.getByRole('button', { name: 'Schedules', exact: true }).blur();
   await expect(tip).toHaveCount(0);
   // Touch pointers never hover: a tap-type pointerenter shows nothing.
-  await ward.dispatchEvent('pointerenter', { pointerType: 'touch' });
+  await chats.dispatchEvent('pointerenter', { pointerType: 'touch' });
   await expect(tip).toHaveCount(0);
   // Escape dismisses a HOVERED tooltip even when focus is outside the nav
   // (the composer): the listener is not the nav's own.
   await page.getByRole('textbox', { name: 'Message Karta' }).focus();
-  await ward.hover();
+  await chats.hover();
   await expect(tip).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(tip).toHaveCount(0);
   await expect(page.getByRole('textbox', { name: 'Message Karta' })).toBeFocused();
   // When the pointer leaves a hovered control, the FOCUSED control's tooltip
   // returns — at ITS position (not the hovered one's).
-  await nav.getByRole('button', { name: 'New Research' }).focus();
-  await expect(tip).toHaveText('New Research');
-  const nrBox = (await nav.getByRole('button', { name: 'New Research' }).boundingBox())!;
-  await leave(); // leave the dismissed ward first: a fresh hover
-  await ward.hover();
-  await expect(tip).toHaveText('stock-analysis — 1 session');
+  await nav.getByRole('button', { name: 'Agents' }).focus();
+  await expect(tip).toHaveText('Agents');
+  const nrBox = (await nav.getByRole('button', { name: 'Agents' }).boundingBox())!;
+  await leave(); // leave the dismissed Chats control first: a fresh hover
+  await chats.hover();
+  await expect(tip).toHaveText('Chats');
   await leave();
-  await expect(tip).toHaveText('New Research');
+  await expect(tip).toHaveText('Agents');
   const backBox = (await tip.boundingBox())!;
   expect(Math.abs(backBox.y + backBox.height / 2 - (nrBox.y + nrBox.height / 2))).toBeLessThan(2);
   // Two different controls (hover + focus), two Escapes: the second dismisses
   // the next in line and never re-arms the first — nothing shows until the
   // pointer moves or focus changes.
   await leave();
-  await ward.hover();
+  await chats.hover();
   await page.keyboard.press('Escape');
-  await expect(tip).toHaveText('New Research');
+  await expect(tip).toHaveText('Agents');
   await page.keyboard.press('Escape');
   await expect(tip).toHaveCount(0);
   await leave();
-  await ward.hover();
-  await expect(tip).toHaveText('stock-analysis — 1 session'); // re-entering re-arms
+  await chats.hover();
+  await expect(tip).toHaveText('Chats'); // re-entering re-arms
   // Leaving rail mode drops the tooltip with its anchors — by the header
-  // toggle, and by activating the hovered ward icon itself.
-  await ward.hover();
+  // toggle, and by activating the hovered Chats icon itself.
+  await chats.hover();
   await expect(tip).toBeVisible();
   await toggle.click();
   await expect(tip).toHaveCount(0);
   await widthIs(page, '#left-sidebar', 260);
   await toggle.click();
-  await ward.hover();
+  await chats.hover();
   await expect(tip).toBeVisible();
-  await ward.click();
+  await chats.click();
   await expect(tip).toHaveCount(0);
   await widthIs(page, '#left-sidebar', 260);
-  await expect(nav.locator('.session.child')).toHaveCount(1);
-  // A ward literally named like a footer row shares nothing with it: only the active control is described.
-  // Routes registered later win (reverse registration order).
-  await page.route('**/api/wards', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ vault_root: '/v', wards: [{ name: 'settings', archetype: 'research', lint_status: 'clean', finding_count: 0 }] }) }));
-  await page.route((url) => url.pathname === '/api/sessions', (route) => {
-    if (route.request().method() !== 'GET') return route.fallback();
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sessions: [
-      { id: 'default', type: 'chat', status: 'completed', updated_at: NOW },
-      { id: 'ward-settings', type: 'research', status: 'completed', ward: 'settings', updated_at: NOW },
-    ], truncated: false }) });
-  });
-  await page.reload();
-  await page.getByRole('button', { name: 'Toggle left sidebar' }).click();
-  const wardSettings = page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('button', { name: 'settings — 1 session' });
-  const footerSettings = page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('button', { name: 'Settings', exact: true });
-  await wardSettings.hover();
-  await expect(tip).toHaveText('settings — 1 session');
-  await expect(wardSettings).toHaveAttribute('aria-describedby', 'rail-tip');
-  await expect(footerSettings).not.toHaveAttribute('aria-describedby');
-  await leave();
-  await footerSettings.focus();
-  await expect(tip).toHaveText('Settings');
-  await expect(footerSettings).toHaveAttribute('aria-describedby', 'rail-tip');
-  await expect(wardSettings).not.toHaveAttribute('aria-describedby');
+  await expect(nav.getByRole('button', { name: /Quick Chat/ })).toBeVisible();
 });
 
 test('reflow and motion: 320px and a 200%-zoom-equivalent viewport have no horizontal scroll; reduced motion removes the width transition', async ({ page }) => {
@@ -878,8 +843,8 @@ test('accessibility: the separators pass axe (both themes) and are reachable by 
     const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
     expect(audit.violations).toEqual([]);
   }
-  // Tab order reaches the left separator before the sidebar's controls? No — it is inside the panel, after the nav's controls.
-  await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('button', { name: 'Settings', exact: true }).focus();
+  // The left resize handle follows the last conversation in the navigation.
+  await navRow(page, /Cloud Pricing/).focus();
   await page.keyboard.press('Tab');
   await expect(leftSep(page)).toBeFocused();
   await expect(leftSep(page)).toHaveCSS('cursor', 'col-resize');
@@ -979,7 +944,7 @@ test('every research session activation docks the right panel when wide (A → c
   await expect(panel).toHaveCount(0);
   // Narrow (768–1279): opening a research session opens no drawer and docks nothing later.
   await page.setViewportSize({ width: 1024, height: 800 });
-  await navRow(page, /stock-analysis/).click();
+  await navRow(page, /Stock analysis/).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(panel).toHaveCount(0);
   await page.setViewportSize({ width: 1440, height: 900 });

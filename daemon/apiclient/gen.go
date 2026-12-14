@@ -18,6 +18,57 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AgentSetupAction.
+const (
+	AgentSetupActionCreate     AgentSetupAction = "create"
+	AgentSetupActionInitialize AgentSetupAction = "initialize"
+	AgentSetupActionKeep       AgentSetupAction = "keep"
+	AgentSetupActionReconnect  AgentSetupAction = "reconnect"
+	AgentSetupActionRecreate   AgentSetupAction = "recreate"
+	AgentSetupActionRelink     AgentSetupAction = "relink"
+	AgentSetupActionReplace    AgentSetupAction = "replace"
+)
+
+// Valid indicates whether the value is a known member of the AgentSetupAction enum.
+func (e AgentSetupAction) Valid() bool {
+	switch e {
+	case AgentSetupActionCreate:
+		return true
+	case AgentSetupActionInitialize:
+		return true
+	case AgentSetupActionKeep:
+		return true
+	case AgentSetupActionReconnect:
+		return true
+	case AgentSetupActionRecreate:
+		return true
+	case AgentSetupActionRelink:
+		return true
+	case AgentSetupActionReplace:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentType.
+const (
+	AgentTypeCompanion AgentType = "companion"
+	AgentTypeWard      AgentType = "ward"
+)
+
+// Valid indicates whether the value is a known member of the AgentType enum.
+func (e AgentType) Valid() bool {
+	switch e {
+	case AgentTypeCompanion:
+		return true
+	case AgentTypeWard:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AlayaToolInvokedPayloadErrorCode.
 const (
 	AlayaToolInvokedPayloadErrorCodeConflict     AlayaToolInvokedPayloadErrorCode = "conflict"
@@ -1349,15 +1400,18 @@ func (e ReplayDoneType) Valid() bool {
 
 // Defines values for ScheduleLastOutcome.
 const (
-	CatchUpFired       ScheduleLastOutcome = "catch_up_fired"
-	Fired              ScheduleLastOutcome = "fired"
-	SkippedMissed      ScheduleLastOutcome = "skipped_missed"
-	SkippedOverlapping ScheduleLastOutcome = "skipped_overlapping"
+	AgentReassignmentRequired ScheduleLastOutcome = "agent_reassignment_required"
+	CatchUpFired              ScheduleLastOutcome = "catch_up_fired"
+	Fired                     ScheduleLastOutcome = "fired"
+	SkippedMissed             ScheduleLastOutcome = "skipped_missed"
+	SkippedOverlapping        ScheduleLastOutcome = "skipped_overlapping"
 )
 
 // Valid indicates whether the value is a known member of the ScheduleLastOutcome enum.
 func (e ScheduleLastOutcome) Valid() bool {
 	switch e {
+	case AgentReassignmentRequired:
+		return true
 	case CatchUpFired:
 		return true
 	case Fired:
@@ -1824,99 +1878,123 @@ func (e ToolSupport) Valid() bool {
 	}
 }
 
-// Defines values for UiPreferencesAppearanceScheme.
+// Defines values for UiAppearanceFontSize.
 const (
-	UiPreferencesAppearanceSchemeDark   UiPreferencesAppearanceScheme = "dark"
-	UiPreferencesAppearanceSchemeLight  UiPreferencesAppearanceScheme = "light"
-	UiPreferencesAppearanceSchemeSystem UiPreferencesAppearanceScheme = "system"
+	Default    UiAppearanceFontSize = "default"
+	ExtraLarge UiAppearanceFontSize = "extra-large"
+	Large      UiAppearanceFontSize = "large"
+	Small      UiAppearanceFontSize = "small"
 )
 
-// Valid indicates whether the value is a known member of the UiPreferencesAppearanceScheme enum.
-func (e UiPreferencesAppearanceScheme) Valid() bool {
+// Valid indicates whether the value is a known member of the UiAppearanceFontSize enum.
+func (e UiAppearanceFontSize) Valid() bool {
 	switch e {
-	case UiPreferencesAppearanceSchemeDark:
+	case Default:
 		return true
-	case UiPreferencesAppearanceSchemeLight:
+	case ExtraLarge:
 		return true
-	case UiPreferencesAppearanceSchemeSystem:
+	case Large:
+		return true
+	case Small:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for UiPreferencesLayoutLeftLastShown.
+// Defines values for UiAppearanceScheme.
 const (
-	UiPreferencesLayoutLeftLastShownExpanded UiPreferencesLayoutLeftLastShown = "expanded"
-	UiPreferencesLayoutLeftLastShownRail     UiPreferencesLayoutLeftLastShown = "rail"
+	UiAppearanceSchemeDark   UiAppearanceScheme = "dark"
+	UiAppearanceSchemeLight  UiAppearanceScheme = "light"
+	UiAppearanceSchemeSystem UiAppearanceScheme = "system"
 )
 
-// Valid indicates whether the value is a known member of the UiPreferencesLayoutLeftLastShown enum.
-func (e UiPreferencesLayoutLeftLastShown) Valid() bool {
+// Valid indicates whether the value is a known member of the UiAppearanceScheme enum.
+func (e UiAppearanceScheme) Valid() bool {
 	switch e {
-	case UiPreferencesLayoutLeftLastShownExpanded:
+	case UiAppearanceSchemeDark:
 		return true
-	case UiPreferencesLayoutLeftLastShownRail:
+	case UiAppearanceSchemeLight:
+		return true
+	case UiAppearanceSchemeSystem:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for UiPreferencesLayoutLeftMode.
+// Defines values for UiLayoutLeftLastShown.
 const (
-	UiPreferencesLayoutLeftModeExpanded UiPreferencesLayoutLeftMode = "expanded"
-	UiPreferencesLayoutLeftModeHidden   UiPreferencesLayoutLeftMode = "hidden"
-	UiPreferencesLayoutLeftModeRail     UiPreferencesLayoutLeftMode = "rail"
+	UiLayoutLeftLastShownExpanded UiLayoutLeftLastShown = "expanded"
+	UiLayoutLeftLastShownRail     UiLayoutLeftLastShown = "rail"
 )
 
-// Valid indicates whether the value is a known member of the UiPreferencesLayoutLeftMode enum.
-func (e UiPreferencesLayoutLeftMode) Valid() bool {
+// Valid indicates whether the value is a known member of the UiLayoutLeftLastShown enum.
+func (e UiLayoutLeftLastShown) Valid() bool {
 	switch e {
-	case UiPreferencesLayoutLeftModeExpanded:
+	case UiLayoutLeftLastShownExpanded:
 		return true
-	case UiPreferencesLayoutLeftModeHidden:
-		return true
-	case UiPreferencesLayoutLeftModeRail:
+	case UiLayoutLeftLastShownRail:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for UiPreferencesLayoutRightMode.
+// Defines values for UiLayoutLeftMode.
 const (
-	UiPreferencesLayoutRightModeClosed UiPreferencesLayoutRightMode = "closed"
-	UiPreferencesLayoutRightModeDocked UiPreferencesLayoutRightMode = "docked"
+	UiLayoutLeftModeExpanded UiLayoutLeftMode = "expanded"
+	UiLayoutLeftModeHidden   UiLayoutLeftMode = "hidden"
+	UiLayoutLeftModeRail     UiLayoutLeftMode = "rail"
 )
 
-// Valid indicates whether the value is a known member of the UiPreferencesLayoutRightMode enum.
-func (e UiPreferencesLayoutRightMode) Valid() bool {
+// Valid indicates whether the value is a known member of the UiLayoutLeftMode enum.
+func (e UiLayoutLeftMode) Valid() bool {
 	switch e {
-	case UiPreferencesLayoutRightModeClosed:
+	case UiLayoutLeftModeExpanded:
 		return true
-	case UiPreferencesLayoutRightModeDocked:
+	case UiLayoutLeftModeHidden:
+		return true
+	case UiLayoutLeftModeRail:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for UiPreferencesLayoutRightTab.
+// Defines values for UiLayoutRightMode.
 const (
-	UiPreferencesLayoutRightTabContext     UiPreferencesLayoutRightTab = "context"
-	UiPreferencesLayoutRightTabLessThannil UiPreferencesLayoutRightTab = "<nil>"
-	UiPreferencesLayoutRightTabWork        UiPreferencesLayoutRightTab = "work"
+	Closed UiLayoutRightMode = "closed"
+	Docked UiLayoutRightMode = "docked"
 )
 
-// Valid indicates whether the value is a known member of the UiPreferencesLayoutRightTab enum.
-func (e UiPreferencesLayoutRightTab) Valid() bool {
+// Valid indicates whether the value is a known member of the UiLayoutRightMode enum.
+func (e UiLayoutRightMode) Valid() bool {
 	switch e {
-	case UiPreferencesLayoutRightTabContext:
+	case Closed:
 		return true
-	case UiPreferencesLayoutRightTabLessThannil:
+	case Docked:
 		return true
-	case UiPreferencesLayoutRightTabWork:
+	default:
+		return false
+	}
+}
+
+// Defines values for UiLayoutRightTab.
+const (
+	UiLayoutRightTabContext     UiLayoutRightTab = "context"
+	UiLayoutRightTabLessThannil UiLayoutRightTab = "<nil>"
+	UiLayoutRightTabWork        UiLayoutRightTab = "work"
+)
+
+// Valid indicates whether the value is a known member of the UiLayoutRightTab enum.
+func (e UiLayoutRightTab) Valid() bool {
+	switch e {
+	case UiLayoutRightTabContext:
+		return true
+	case UiLayoutRightTabLessThannil:
+		return true
+	case UiLayoutRightTabWork:
 		return true
 	default:
 		return false
@@ -2040,6 +2118,42 @@ func (e WardNodeKind) Valid() bool {
 	}
 }
 
+// Defines values for WardRegistrationMode.
+const (
+	WardRegistrationModeAdopt  WardRegistrationMode = "adopt"
+	WardRegistrationModeCreate WardRegistrationMode = "create"
+)
+
+// Valid indicates whether the value is a known member of the WardRegistrationMode enum.
+func (e WardRegistrationMode) Valid() bool {
+	switch e {
+	case WardRegistrationModeAdopt:
+		return true
+	case WardRegistrationModeCreate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WardRelocationMode.
+const (
+	WardRelocationModeMove   WardRelocationMode = "move"
+	WardRelocationModeRelink WardRelocationMode = "relink"
+)
+
+// Valid indicates whether the value is a known member of the WardRelocationMode enum.
+func (e WardRelocationMode) Valid() bool {
+	switch e {
+	case WardRelocationModeMove:
+		return true
+	case WardRelocationModeRelink:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WardSummaryLintStatus.
 const (
 	WardSummaryLintStatusClean      WardSummaryLintStatus = "clean"
@@ -2127,105 +2241,6 @@ func (e ListKnowledgeTypesParamsStatus) Valid() bool {
 	}
 }
 
-// Defines values for PutUiPreferencesJSONBodyAppearanceScheme.
-const (
-	PutUiPreferencesJSONBodyAppearanceSchemeDark   PutUiPreferencesJSONBodyAppearanceScheme = "dark"
-	PutUiPreferencesJSONBodyAppearanceSchemeLight  PutUiPreferencesJSONBodyAppearanceScheme = "light"
-	PutUiPreferencesJSONBodyAppearanceSchemeSystem PutUiPreferencesJSONBodyAppearanceScheme = "system"
-)
-
-// Valid indicates whether the value is a known member of the PutUiPreferencesJSONBodyAppearanceScheme enum.
-func (e PutUiPreferencesJSONBodyAppearanceScheme) Valid() bool {
-	switch e {
-	case PutUiPreferencesJSONBodyAppearanceSchemeDark:
-		return true
-	case PutUiPreferencesJSONBodyAppearanceSchemeLight:
-		return true
-	case PutUiPreferencesJSONBodyAppearanceSchemeSystem:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PutUiPreferencesJSONBodyLayoutLeftLastShown.
-const (
-	PutUiPreferencesJSONBodyLayoutLeftLastShownExpanded PutUiPreferencesJSONBodyLayoutLeftLastShown = "expanded"
-	PutUiPreferencesJSONBodyLayoutLeftLastShownRail     PutUiPreferencesJSONBodyLayoutLeftLastShown = "rail"
-)
-
-// Valid indicates whether the value is a known member of the PutUiPreferencesJSONBodyLayoutLeftLastShown enum.
-func (e PutUiPreferencesJSONBodyLayoutLeftLastShown) Valid() bool {
-	switch e {
-	case PutUiPreferencesJSONBodyLayoutLeftLastShownExpanded:
-		return true
-	case PutUiPreferencesJSONBodyLayoutLeftLastShownRail:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PutUiPreferencesJSONBodyLayoutLeftMode.
-const (
-	PutUiPreferencesJSONBodyLayoutLeftModeExpanded PutUiPreferencesJSONBodyLayoutLeftMode = "expanded"
-	PutUiPreferencesJSONBodyLayoutLeftModeHidden   PutUiPreferencesJSONBodyLayoutLeftMode = "hidden"
-	PutUiPreferencesJSONBodyLayoutLeftModeRail     PutUiPreferencesJSONBodyLayoutLeftMode = "rail"
-)
-
-// Valid indicates whether the value is a known member of the PutUiPreferencesJSONBodyLayoutLeftMode enum.
-func (e PutUiPreferencesJSONBodyLayoutLeftMode) Valid() bool {
-	switch e {
-	case PutUiPreferencesJSONBodyLayoutLeftModeExpanded:
-		return true
-	case PutUiPreferencesJSONBodyLayoutLeftModeHidden:
-		return true
-	case PutUiPreferencesJSONBodyLayoutLeftModeRail:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PutUiPreferencesJSONBodyLayoutRightMode.
-const (
-	PutUiPreferencesJSONBodyLayoutRightModeClosed PutUiPreferencesJSONBodyLayoutRightMode = "closed"
-	PutUiPreferencesJSONBodyLayoutRightModeDocked PutUiPreferencesJSONBodyLayoutRightMode = "docked"
-)
-
-// Valid indicates whether the value is a known member of the PutUiPreferencesJSONBodyLayoutRightMode enum.
-func (e PutUiPreferencesJSONBodyLayoutRightMode) Valid() bool {
-	switch e {
-	case PutUiPreferencesJSONBodyLayoutRightModeClosed:
-		return true
-	case PutUiPreferencesJSONBodyLayoutRightModeDocked:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PutUiPreferencesJSONBodyLayoutRightTab.
-const (
-	PutUiPreferencesJSONBodyLayoutRightTabContext     PutUiPreferencesJSONBodyLayoutRightTab = "context"
-	PutUiPreferencesJSONBodyLayoutRightTabLessThannil PutUiPreferencesJSONBodyLayoutRightTab = "<nil>"
-	PutUiPreferencesJSONBodyLayoutRightTabWork        PutUiPreferencesJSONBodyLayoutRightTab = "work"
-)
-
-// Valid indicates whether the value is a known member of the PutUiPreferencesJSONBodyLayoutRightTab enum.
-func (e PutUiPreferencesJSONBodyLayoutRightTab) Valid() bool {
-	switch e {
-	case PutUiPreferencesJSONBodyLayoutRightTabContext:
-		return true
-	case PutUiPreferencesJSONBodyLayoutRightTabLessThannil:
-		return true
-	case PutUiPreferencesJSONBodyLayoutRightTabWork:
-		return true
-	default:
-		return false
-	}
-}
-
 // Agent defines model for Agent.
 type Agent struct {
 	// Compaction Optional context compaction mode override (default, none, clear, input-guard).
@@ -2257,12 +2272,20 @@ type Agent struct {
 	// Tools Tool allowlist (empty array = explicit no-tools; absent = all tools).
 	Tools *[]string `json:"tools,omitempty"`
 
+	// Type Effective agent type. Untyped definitions are companions.
+	Type AgentType `json:"type"`
+
 	// Ward Optional dedicated ward bound to this agent.
 	Ward *string `json:"ward,omitempty"`
+
+	// WardDefault Whether this agent is the default for its assigned ward.
+	WardDefault *bool `json:"ward_default,omitempty"`
 }
 
 // AgentCreate defines model for AgentCreate.
 type AgentCreate struct {
+	// AlayaEnabled Enable Alaya tools, automatic recall, and distillation. Defaults to true.
+	AlayaEnabled      *bool     `json:"alaya_enabled,omitempty"`
 	AllowedSubagents  *[]string `json:"allowed_subagents,omitempty"`
 	Compaction        *string   `json:"compaction,omitempty"`
 	Description       *string   `json:"description,omitempty"`
@@ -2279,11 +2302,22 @@ type AgentCreate struct {
 	Skills            *bool     `json:"skills,omitempty"`
 	SystemPrompt      *string   `json:"system_prompt,omitempty"`
 	Tools             *[]string `json:"tools,omitempty"`
-	Ward              *string   `json:"ward,omitempty"`
+
+	// Type Omit to create a companion. Ward agents require an existing ward.
+	Type *AgentType `json:"type,omitempty"`
+	Ward *string    `json:"ward,omitempty"`
+
+	// WardDefault Whether this agent is the default for its assigned ward.
+	WardDefault *bool `json:"ward_default,omitempty"`
+
+	// WardPrompt Store approved instructions in the ward's .zbot/SYSTEM_INSTRUCTIONS.md.
+	WardPrompt *bool `json:"ward_prompt,omitempty"`
 }
 
 // AgentDetail defines model for AgentDetail.
 type AgentDetail struct {
+	// AlayaEnabled Enable Alaya tools, automatic recall, and distillation. Defaults to true.
+	AlayaEnabled     *bool     `json:"alaya_enabled,omitempty"`
 	AllowedSubagents *[]string `json:"allowed_subagents,omitempty"`
 	Compaction       *string   `json:"compaction,omitempty"`
 	Description      *string   `json:"description,omitempty"`
@@ -2309,7 +2343,36 @@ type AgentDetail struct {
 
 	// Tools Tool allowlist (empty array = zero tools; absent = all eligible tools).
 	Tools *[]string `json:"tools,omitempty"`
-	Ward  *string   `json:"ward,omitempty"`
+
+	// Type Effective agent type. Untyped definitions are companions.
+	Type AgentType `json:"type"`
+	Ward *string   `json:"ward,omitempty"`
+
+	// WardDefault Whether this agent is the default for its assigned ward.
+	WardDefault *bool `json:"ward_default,omitempty"`
+
+	// WardPrompt Instructions are stored in the ward's .zbot/SYSTEM_INSTRUCTIONS.md or its legacy agent file.
+	WardPrompt *bool `json:"ward_prompt,omitempty"`
+}
+
+// AgentDraft defines model for AgentDraft.
+type AgentDraft struct {
+	ErrorHandling string `json:"error_handling"`
+	Procedures    string `json:"procedures"`
+	Workflow      string `json:"workflow"`
+}
+
+// AgentDraftRequest defines model for AgentDraftRequest.
+type AgentDraftRequest struct {
+	// AdoptPath Existing folder being linked. Karta checks its model policy locally before sending the draft input.
+	AdoptPath        *string             `json:"adopt_path,omitempty"`
+	Goal             string              `json:"goal"`
+	Notes            *string             `json:"notes,omitempty"`
+	SetupFingerprint *string             `json:"setup_fingerprint,omitempty"`
+	SetupLocation    *AgentSetupLocation `json:"setup_location,omitempty"`
+
+	// Ward Existing ward whose local-model policy applies to this draft.
+	Ward *string `json:"ward,omitempty"`
 }
 
 // AgentList defines model for AgentList.
@@ -2318,8 +2381,49 @@ type AgentList struct {
 	LoadErrors *[]RegistryLoadError `json:"load_errors,omitempty"`
 }
 
+// AgentSetupAction defines model for AgentSetupAction.
+type AgentSetupAction string
+
+// AgentSetupCommit defines model for AgentSetupCommit.
+type AgentSetupCommit struct {
+	Action AgentSetupAction `json:"action"`
+	Agent  AgentCreate      `json:"agent"`
+
+	// AllowRemote Explicitly allow remote models only when recovering a registered ward with unknown policy.
+	AllowRemote    *bool              `json:"allow_remote,omitempty"`
+	ConfirmReplace *bool              `json:"confirm_replace,omitempty"`
+	Fingerprint    string             `json:"fingerprint"`
+	Location       AgentSetupLocation `json:"location"`
+	OperationId    string             `json:"operation_id"`
+}
+
+// AgentSetupInspection defines model for AgentSetupInspection.
+type AgentSetupInspection struct {
+	Actions         []AgentSetupAction `json:"actions"`
+	Fingerprint     string             `json:"fingerprint"`
+	HasInstructions bool               `json:"has_instructions"`
+	LocalOnly       bool               `json:"local_only"`
+	LocalityUnknown bool               `json:"locality_unknown"`
+	Message         *string            `json:"message,omitempty"`
+	Path            string             `json:"path"`
+	RegisteredPath  *string            `json:"registered_path,omitempty"`
+}
+
+// AgentSetupLocation defines model for AgentSetupLocation.
+type AgentSetupLocation struct {
+	Name string `json:"name"`
+
+	// Path Override the ward destination with an absolute path.
+	Path *string `json:"path,omitempty"`
+}
+
+// AgentType Ward agents lead ward sessions. Companions receive delegated work.
+type AgentType string
+
 // AgentUpdate defines model for AgentUpdate.
 type AgentUpdate struct {
+	// AlayaEnabled Enable Alaya tools, automatic recall, and distillation. Defaults to true.
+	AlayaEnabled      *bool     `json:"alaya_enabled,omitempty"`
 	AllowedSubagents  *[]string `json:"allowed_subagents,omitempty"`
 	Compaction        *string   `json:"compaction,omitempty"`
 	Description       *string   `json:"description,omitempty"`
@@ -2335,7 +2439,13 @@ type AgentUpdate struct {
 	Skills            *bool     `json:"skills,omitempty"`
 	SystemPrompt      *string   `json:"system_prompt,omitempty"`
 	Tools             *[]string `json:"tools,omitempty"`
-	Ward              *string   `json:"ward,omitempty"`
+
+	// Type Omit to retain the stored agent type.
+	Type *AgentType `json:"type,omitempty"`
+	Ward *string    `json:"ward,omitempty"`
+
+	// WardDefault Set or clear the ward default. Omit to retain it while the type stays ward.
+	WardDefault *bool `json:"ward_default,omitempty"`
 }
 
 // AlayaToolInvokedPayload One alaya tool invocation (memory_* / knowledge_* tools) — the observable heartbeat of the alaya capability.
@@ -2460,9 +2570,15 @@ type CompactionStats struct {
 
 // CreateSessionRequest defines model for CreateSessionRequest.
 type CreateSessionRequest struct {
+	// Agent Optional ward agent that owns the conversation.
+	Agent *string `json:"agent,omitempty"`
+
 	// Title Optional display name; when absent the session is titled
 	// later from its first exchange's intent.
 	Title *string `json:"title,omitempty"`
+
+	// Ward Optional ward name. Omit to infer the ward from an explicit agent.
+	Ward *string `json:"ward,omitempty"`
 }
 
 // CredentialInput Explicit credential intent. `none` clears; `env` requires `env_name`; `keyring` requires a one-shot `key` on create (stored in the platform keyring, never echoed) — on edit an absent `key` retains the stored key.
@@ -3964,44 +4080,69 @@ type TypeProposal struct {
 	Valid bool `json:"valid"`
 }
 
-// UiPreferences The daemon-owned `~/.zbot/config/ui.yaml` — the shell's PREFERRED layout and appearance, never a measured width. Every layout/appearance field is optional; absent means the shell's default. Replaced wholesale by PUT. Write ORDER is clock-free — `epoch` is a monotonic number the daemon reserves for a page when it loads (GET), `seq` is that page's strictly increasing write number (PUT); the daemon accepts a PUT only when (epoch, seq) is greater than the last accepted pair, so a newer page always outranks an older one and a page's own writes keep their order — whatever the clock does. Explicit `null` is accepted only for `right_tab`.
-type UiPreferences struct {
-	Appearance *struct {
-		Scheme *UiPreferencesAppearanceScheme `json:"scheme,omitempty"`
+// UiAppearance defines model for UiAppearance.
+type UiAppearance struct {
+	FontFamily *string               `json:"font_family,omitempty"`
+	FontSize   *UiAppearanceFontSize `json:"font_size,omitempty"`
+	Scheme     *UiAppearanceScheme   `json:"scheme,omitempty"`
 
-		// Theme A theme slug the shell's registry knows; an unknown slug falls back to the default theme
-		Theme *string `json:"theme,omitempty"`
-	} `json:"appearance,omitempty"`
+	// Theme A theme slug the shell's registry knows; an unknown slug falls back to the default theme
+	Theme *string `json:"theme,omitempty"`
+}
+
+// UiAppearanceFontSize defines model for UiAppearance.FontSize.
+type UiAppearanceFontSize string
+
+// UiAppearanceScheme defines model for UiAppearance.Scheme.
+type UiAppearanceScheme string
+
+// UiAppearancePreferences defines model for UiAppearancePreferences.
+type UiAppearancePreferences struct {
+	Appearance *UiAppearance `json:"appearance,omitempty"`
+	Epoch      *int          `json:"epoch,omitempty"`
+	Seq        *int          `json:"seq,omitempty"`
+}
+
+// UiLayout defines model for UiLayout.
+type UiLayout struct {
+	LeftLastShown *UiLayoutLeftLastShown `json:"left_last_shown,omitempty"`
+	LeftMode      *UiLayoutLeftMode      `json:"left_mode,omitempty"`
+	LeftWidth     *int                   `json:"left_width,omitempty"`
+	RightMode     *UiLayoutRightMode     `json:"right_mode,omitempty"`
+	RightTab      *UiLayoutRightTab      `json:"right_tab,omitempty"`
+	RightWidth    *int                   `json:"right_width,omitempty"`
+}
+
+// UiLayoutLeftLastShown defines model for UiLayout.LeftLastShown.
+type UiLayoutLeftLastShown string
+
+// UiLayoutLeftMode defines model for UiLayout.LeftMode.
+type UiLayoutLeftMode string
+
+// UiLayoutRightMode defines model for UiLayout.RightMode.
+type UiLayoutRightMode string
+
+// UiLayoutRightTab defines model for UiLayout.RightTab.
+type UiLayoutRightTab string
+
+// UiLayoutPreferences defines model for UiLayoutPreferences.
+type UiLayoutPreferences struct {
+	Epoch  *int      `json:"epoch,omitempty"`
+	Layout *UiLayout `json:"layout,omitempty"`
+	Seq    *int      `json:"seq,omitempty"`
+}
+
+// UiPreferences The daemon-owned sections under `~/.zbot/ui/` — the shell's PREFERRED layout and appearance, never a measured width. Every layout/appearance field is optional; absent means the shell's default. Replaced wholesale by PUT. Write ORDER is clock-free — `epoch` is a monotonic number the daemon reserves for a page when it loads (GET), `seq` is that page's strictly increasing write number (PUT); the daemon accepts a PUT only when (epoch, seq) is greater than the last accepted pair for each affected section, so a newer page always outranks an older one and a page's own writes keep their order — whatever the clock does. Explicit `null` is accepted only for `right_tab`.
+type UiPreferences struct {
+	Appearance *UiAppearance `json:"appearance,omitempty"`
 
 	// Epoch GET — the epoch reserved for the calling page; PUT — that page's reserved epoch (required)
-	Epoch  *int `json:"epoch,omitempty"`
-	Layout *struct {
-		LeftLastShown *UiPreferencesLayoutLeftLastShown `json:"left_last_shown,omitempty"`
-		LeftMode      *UiPreferencesLayoutLeftMode      `json:"left_mode,omitempty"`
-		LeftWidth     *int                              `json:"left_width,omitempty"`
-		RightMode     *UiPreferencesLayoutRightMode     `json:"right_mode,omitempty"`
-		RightTab      *UiPreferencesLayoutRightTab      `json:"right_tab,omitempty"`
-		RightWidth    *int                              `json:"right_width,omitempty"`
-	} `json:"layout,omitempty"`
+	Epoch  *int      `json:"epoch,omitempty"`
+	Layout *UiLayout `json:"layout,omitempty"`
 
 	// Seq PUT — the page's strictly increasing write number (required); absent on GET
 	Seq *int `json:"seq,omitempty"`
 }
-
-// UiPreferencesAppearanceScheme defines model for UiPreferences.Appearance.Scheme.
-type UiPreferencesAppearanceScheme string
-
-// UiPreferencesLayoutLeftLastShown defines model for UiPreferences.Layout.LeftLastShown.
-type UiPreferencesLayoutLeftLastShown string
-
-// UiPreferencesLayoutLeftMode defines model for UiPreferences.Layout.LeftMode.
-type UiPreferencesLayoutLeftMode string
-
-// UiPreferencesLayoutRightMode defines model for UiPreferences.Layout.RightMode.
-type UiPreferencesLayoutRightMode string
-
-// UiPreferencesLayoutRightTab defines model for UiPreferences.Layout.RightTab.
-type UiPreferencesLayoutRightTab string
 
 // UnresolvedRequirement defines model for UnresolvedRequirement.
 type UnresolvedRequirement struct {
@@ -4037,6 +4178,7 @@ type Ward struct {
 	// Layout The parsed ward-conf.yaml layout tree; absent for conf-less wards and unparseable confs.
 	Layout     *WardNode      `json:"layout,omitempty"`
 	LintStatus WardLintStatus `json:"lint_status"`
+	Location   *WardLocation  `json:"location,omitempty"`
 	Name       string         `json:"name"`
 
 	// Orchestrator The ward's orchestrator override ("provider/model" from .zbot/config.yaml) — the model that runs hosted sessions in this ward; absent when the ward inherits the daemon default.
@@ -4085,6 +4227,13 @@ type WardList struct {
 	Wards     []WardSummary `json:"wards"`
 }
 
+// WardLocation defines model for WardLocation.
+type WardLocation struct {
+	Id       string `json:"id"`
+	Orphaned bool   `json:"orphaned"`
+	Path     string `json:"path"`
+}
+
 // WardNode defines model for WardNode.
 type WardNode struct {
 	// Children Directory nodes only; the walk descends into each matched directory.
@@ -4113,6 +4262,29 @@ type WardNodeFormat string
 // WardNodeKind defines model for WardNode.Kind.
 type WardNodeKind string
 
+// WardRegistration defines model for WardRegistration.
+type WardRegistration struct {
+	Mode WardRegistrationMode `json:"mode"`
+	Name string               `json:"name"`
+
+	// Path Absolute target folder. Omit for a new ward in the default vault.
+	Path *string `json:"path,omitempty"`
+}
+
+// WardRegistrationMode defines model for WardRegistration.Mode.
+type WardRegistrationMode string
+
+// WardRelocation defines model for WardRelocation.
+type WardRelocation struct {
+	Mode WardRelocationMode `json:"mode"`
+
+	// Path Absolute path of the new destination or existing ward folder.
+	Path string `json:"path"`
+}
+
+// WardRelocationMode defines model for WardRelocation.Mode.
+type WardRelocationMode string
+
 // WardSummary defines model for WardSummary.
 type WardSummary struct {
 	// Archetype The conf's declared archetype; `generic` for conf-less freeform wards, `unknown` when the conf fails to parse. Convention: lowercase letters, digits, dashes.
@@ -4130,6 +4302,7 @@ type WardSummary struct {
 	// LastUsed Last ward entry (v2 state, best-effort).
 	LastUsed   *time.Time            `json:"last_used,omitempty"`
 	LintStatus WardSummaryLintStatus `json:"lint_status"`
+	Location   *WardLocation         `json:"location,omitempty"`
 
 	// Name The ward's directory name in the vault.
 	Name string `json:"name"`
@@ -4314,38 +4487,25 @@ type SearchSkillMarketplaceParams struct {
 
 // PutUiPreferencesJSONBody defines parameters for PutUiPreferences.
 type PutUiPreferencesJSONBody struct {
-	Appearance *struct {
-		Scheme *PutUiPreferencesJSONBodyAppearanceScheme `json:"scheme,omitempty"`
-
-		// Theme A theme slug the shell's registry knows; an unknown slug falls back to the default theme
-		Theme *string `json:"theme,omitempty"`
-	} `json:"appearance,omitempty"`
-	Epoch  int `json:"epoch"`
-	Layout *struct {
-		LeftLastShown *PutUiPreferencesJSONBodyLayoutLeftLastShown `json:"left_last_shown,omitempty"`
-		LeftMode      *PutUiPreferencesJSONBodyLayoutLeftMode      `json:"left_mode,omitempty"`
-		LeftWidth     *int                                         `json:"left_width,omitempty"`
-		RightMode     *PutUiPreferencesJSONBodyLayoutRightMode     `json:"right_mode,omitempty"`
-		RightTab      *PutUiPreferencesJSONBodyLayoutRightTab      `json:"right_tab,omitempty"`
-		RightWidth    *int                                         `json:"right_width,omitempty"`
-	} `json:"layout,omitempty"`
-	Seq int `json:"seq"`
+	Appearance *UiAppearance `json:"appearance,omitempty"`
+	Epoch      int           `json:"epoch"`
+	Layout     *UiLayout     `json:"layout,omitempty"`
+	Seq        int           `json:"seq"`
 }
 
-// PutUiPreferencesJSONBodyAppearanceScheme defines parameters for PutUiPreferences.
-type PutUiPreferencesJSONBodyAppearanceScheme string
+// PutUiAppearancePreferencesJSONBody defines parameters for PutUiAppearancePreferences.
+type PutUiAppearancePreferencesJSONBody struct {
+	Appearance UiAppearance `json:"appearance"`
+	Epoch      int          `json:"epoch"`
+	Seq        int          `json:"seq"`
+}
 
-// PutUiPreferencesJSONBodyLayoutLeftLastShown defines parameters for PutUiPreferences.
-type PutUiPreferencesJSONBodyLayoutLeftLastShown string
-
-// PutUiPreferencesJSONBodyLayoutLeftMode defines parameters for PutUiPreferences.
-type PutUiPreferencesJSONBodyLayoutLeftMode string
-
-// PutUiPreferencesJSONBodyLayoutRightMode defines parameters for PutUiPreferences.
-type PutUiPreferencesJSONBodyLayoutRightMode string
-
-// PutUiPreferencesJSONBodyLayoutRightTab defines parameters for PutUiPreferences.
-type PutUiPreferencesJSONBodyLayoutRightTab string
+// PutUiLayoutPreferencesJSONBody defines parameters for PutUiLayoutPreferences.
+type PutUiLayoutPreferencesJSONBody struct {
+	Epoch  int      `json:"epoch"`
+	Layout UiLayout `json:"layout"`
+	Seq    int      `json:"seq"`
+}
 
 // OpenAiChatCompletion200JSONResponseBody defines parameters for OpenAiChatCompletion.
 type OpenAiChatCompletion200JSONResponseBody struct {
@@ -4357,6 +4517,15 @@ type ShutdownDaemonJSONRequestBody = ShutdownDaemonJSONBody
 
 // CreateAgentJSONRequestBody defines body for CreateAgent for application/json ContentType.
 type CreateAgentJSONRequestBody = AgentCreate
+
+// DraftAgentInstructionsJSONRequestBody defines body for DraftAgentInstructions for application/json ContentType.
+type DraftAgentInstructionsJSONRequestBody = AgentDraftRequest
+
+// CommitAgentSetupJSONRequestBody defines body for CommitAgentSetup for application/json ContentType.
+type CommitAgentSetupJSONRequestBody = AgentSetupCommit
+
+// InspectAgentSetupJSONRequestBody defines body for InspectAgentSetup for application/json ContentType.
+type InspectAgentSetupJSONRequestBody = AgentSetupLocation
 
 // UpdateAgentJSONRequestBody defines body for UpdateAgent for application/json ContentType.
 type UpdateAgentJSONRequestBody = AgentUpdate
@@ -4432,6 +4601,18 @@ type UpdateSkillJSONRequestBody = SkillUpdate
 
 // PutUiPreferencesJSONRequestBody defines body for PutUiPreferences for application/json ContentType.
 type PutUiPreferencesJSONRequestBody PutUiPreferencesJSONBody
+
+// PutUiAppearancePreferencesJSONRequestBody defines body for PutUiAppearancePreferences for application/json ContentType.
+type PutUiAppearancePreferencesJSONRequestBody PutUiAppearancePreferencesJSONBody
+
+// PutUiLayoutPreferencesJSONRequestBody defines body for PutUiLayoutPreferences for application/json ContentType.
+type PutUiLayoutPreferencesJSONRequestBody PutUiLayoutPreferencesJSONBody
+
+// RegisterWardJSONRequestBody defines body for RegisterWard for application/json ContentType.
+type RegisterWardJSONRequestBody = WardRegistration
+
+// RelocateWardJSONRequestBody defines body for RelocateWard for application/json ContentType.
+type RelocateWardJSONRequestBody = WardRelocation
 
 // OpenAiChatCompletionJSONRequestBody defines body for OpenAiChatCompletion for application/json ContentType.
 type OpenAiChatCompletionJSONRequestBody = OpenAiCompletionRequest
@@ -4637,6 +4818,48 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/agents (the `CreateAgent` operationId).
 	CreateAgent(ctx context.Context, body CreateAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DraftAgentInstructionsWithBody Draft agent instructions using the configured default model
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/agents/draft (the `DraftAgentInstructions` operationId).
+	DraftAgentInstructionsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DraftAgentInstructions Draft agent instructions using the configured default model
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/agents/draft (the `DraftAgentInstructions` operationId).
+	DraftAgentInstructions(ctx context.Context, body DraftAgentInstructionsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CommitAgentSetupWithBody Create an agent with the selected ward recovery action
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/agents/setup (the `CommitAgentSetup` operationId).
+	CommitAgentSetupWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CommitAgentSetup Create an agent with the selected ward recovery action
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/agents/setup (the `CommitAgentSetup` operationId).
+	CommitAgentSetup(ctx context.Context, body CommitAgentSetupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// InspectAgentSetupWithBody Inspect the ward destination for agent setup
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/agents/setup/inspect (the `InspectAgentSetup` operationId).
+	InspectAgentSetupWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// InspectAgentSetup Inspect the ward destination for agent setup
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/agents/setup/inspect (the `InspectAgentSetup` operationId).
+	InspectAgentSetup(ctx context.Context, body InspectAgentSetupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteAgent Delete an agent definition
 	//
@@ -5249,11 +5472,10 @@ type ClientInterface interface {
 
 	// CreateSessionWithBody Create a research session
 	//
-	// Creates a NEW research session (a shell — type `research`, no
-	// ward binding) and returns it. The session model: research
-	// sessions start empty; the model moves them into wards via its
-	// own ward calls. The one chat session
-	// (`default`) always exists and is never created here.
+	// Creates a new research session. A named agent must be a ward agent.
+	// The ward is inferred from an explicit agent if omitted. A ward supplied
+	// alone selects its default agent and fails if no default is configured. The agent and ward are
+	// recorded before returning. With neither field the session is unassigned.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -5262,11 +5484,10 @@ type ClientInterface interface {
 
 	// CreateSession Create a research session
 	//
-	// Creates a NEW research session (a shell — type `research`, no
-	// ward binding) and returns it. The session model: research
-	// sessions start empty; the model moves them into wards via its
-	// own ward calls. The one chat session
-	// (`default`) always exists and is never created here.
+	// Creates a new research session. A named agent must be a ward agent.
+	// The ward is inferred from an explicit agent if omitted. A ward supplied
+	// alone selects its default agent and fails if no default is configured. The agent and ward are
+	// recorded before returning. With neither field the session is unassigned.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -5338,7 +5559,7 @@ type ClientInterface interface {
 	// Research); the engine's in-memory ward host drops the ward so
 	// the next run does not pre-load it. The transcript is untouched
 	// (history is the truth). Idempotent (204 when already unbound).
-	// The default chat session cannot leave (409).
+	// The default chat session, named agent sessions, and wardens cannot leave (409).
 	//
 	// Corresponds with POST /api/sessions/{sessionId}/leave-ward (the `LeaveWard` operationId).
 	LeaveWard(ctx context.Context, sessionId SessionId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5620,6 +5841,44 @@ type ClientInterface interface {
 	// Corresponds with PUT /api/ui/preferences (the `PutUiPreferences` operationId).
 	PutUiPreferences(ctx context.Context, body PutUiPreferencesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetUiAppearancePreferences The saved appearance preferences and the reserved write epoch
+	//
+	// Corresponds with GET /api/ui/preferences/appearance (the `GetUiAppearancePreferences` operationId).
+	GetUiAppearancePreferences(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutUiAppearancePreferencesWithBody Replace only the saved appearance preferences in write order
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/ui/preferences/appearance (the `PutUiAppearancePreferences` operationId).
+	PutUiAppearancePreferencesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutUiAppearancePreferences Replace only the saved appearance preferences in write order
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/ui/preferences/appearance (the `PutUiAppearancePreferences` operationId).
+	PutUiAppearancePreferences(ctx context.Context, body PutUiAppearancePreferencesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetUiLayoutPreferences The saved layout preferences and the reserved write epoch
+	//
+	// Corresponds with GET /api/ui/preferences/layout (the `GetUiLayoutPreferences` operationId).
+	GetUiLayoutPreferences(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutUiLayoutPreferencesWithBody Replace only the saved layout preferences in write order
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/ui/preferences/layout (the `PutUiLayoutPreferences` operationId).
+	PutUiLayoutPreferencesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutUiLayoutPreferences Replace only the saved layout preferences in write order
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/ui/preferences/layout (the `PutUiLayoutPreferences` operationId).
+	PutUiLayoutPreferences(ctx context.Context, body PutUiLayoutPreferencesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListWards List vault wards
 	//
 	// Every ward directory in the ward vault (default ~/Documents/wards,
@@ -5633,6 +5892,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/wards (the `ListWards` operationId).
 	ListWards(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RegisterWardWithBody Create or adopt a ward folder
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/wards (the `RegisterWard` operationId).
+	RegisterWardWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RegisterWard Create or adopt a ward folder
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/wards (the `RegisterWard` operationId).
+	RegisterWard(ctx context.Context, body RegisterWardJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteWard Permanently delete a ward and its sessions
 	//
@@ -5654,6 +5927,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/wards/{name} (the `GetWard` operationId).
 	GetWard(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RelocateWardWithBody Move an idle ward or relink its existing folder
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/wards/{name}/location (the `RelocateWard` operationId).
+	RelocateWardWithBody(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RelocateWard Move an idle ward or relink its existing folder
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/wards/{name}/location (the `RelocateWard` operationId).
+	RelocateWard(ctx context.Context, name string, body RelocateWardJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// EnsureWarden Ensure the ward's persistent session (the warden)
 	//
@@ -5822,6 +6109,108 @@ func (c *Client) CreateAgentWithBody(ctx context.Context, contentType string, bo
 // Corresponds with POST /api/agents (the `CreateAgent` operationId).
 func (c *Client) CreateAgent(ctx context.Context, body CreateAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateAgentRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DraftAgentInstructionsWithBody Draft agent instructions using the configured default model
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/agents/draft (the `DraftAgentInstructions` operationId).
+func (c *Client) DraftAgentInstructionsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDraftAgentInstructionsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DraftAgentInstructions Draft agent instructions using the configured default model
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/agents/draft (the `DraftAgentInstructions` operationId).
+func (c *Client) DraftAgentInstructions(ctx context.Context, body DraftAgentInstructionsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDraftAgentInstructionsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CommitAgentSetupWithBody Create an agent with the selected ward recovery action
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/agents/setup (the `CommitAgentSetup` operationId).
+func (c *Client) CommitAgentSetupWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCommitAgentSetupRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CommitAgentSetup Create an agent with the selected ward recovery action
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/agents/setup (the `CommitAgentSetup` operationId).
+func (c *Client) CommitAgentSetup(ctx context.Context, body CommitAgentSetupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCommitAgentSetupRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// InspectAgentSetupWithBody Inspect the ward destination for agent setup
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/agents/setup/inspect (the `InspectAgentSetup` operationId).
+func (c *Client) InspectAgentSetupWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInspectAgentSetupRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// InspectAgentSetup Inspect the ward destination for agent setup
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/agents/setup/inspect (the `InspectAgentSetup` operationId).
+func (c *Client) InspectAgentSetup(ctx context.Context, body InspectAgentSetupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInspectAgentSetupRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -6953,11 +7342,10 @@ func (c *Client) ListSessions(ctx context.Context, params *ListSessionsParams, r
 
 // CreateSessionWithBody Create a research session
 //
-// Creates a NEW research session (a shell — type `research`, no
-// ward binding) and returns it. The session model: research
-// sessions start empty; the model moves them into wards via its
-// own ward calls. The one chat session
-// (`default`) always exists and is never created here.
+// Creates a new research session. A named agent must be a ward agent.
+// The ward is inferred from an explicit agent if omitted. A ward supplied
+// alone selects its default agent and fails if no default is configured. The agent and ward are
+// recorded before returning. With neither field the session is unassigned.
 //
 // Takes any type of body and a specified content type.
 //
@@ -6976,11 +7364,10 @@ func (c *Client) CreateSessionWithBody(ctx context.Context, contentType string, 
 
 // CreateSession Create a research session
 //
-// Creates a NEW research session (a shell — type `research`, no
-// ward binding) and returns it. The session model: research
-// sessions start empty; the model moves them into wards via its
-// own ward calls. The one chat session
-// (`default`) always exists and is never created here.
+// Creates a new research session. A named agent must be a ward agent.
+// The ward is inferred from an explicit agent if omitted. A ward supplied
+// alone selects its default agent and fails if no default is configured. The agent and ward are
+// recorded before returning. With neither field the session is unassigned.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -7122,7 +7509,7 @@ func (c *Client) StreamSessionEvents(ctx context.Context, sessionId SessionId, r
 // Research); the engine's in-memory ward host drops the ward so
 // the next run does not pre-load it. The transcript is untouched
 // (history is the truth). Idempotent (204 when already unbound).
-// The default chat session cannot leave (409).
+// The default chat session, named agent sessions, and wardens cannot leave (409).
 //
 // Corresponds with POST /api/sessions/{sessionId}/leave-ward (the `LeaveWard` operationId).
 func (c *Client) LeaveWard(ctx context.Context, sessionId SessionId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7664,6 +8051,104 @@ func (c *Client) PutUiPreferences(ctx context.Context, body PutUiPreferencesJSON
 	return c.Client.Do(req)
 }
 
+// GetUiAppearancePreferences The saved appearance preferences and the reserved write epoch
+//
+// Corresponds with GET /api/ui/preferences/appearance (the `GetUiAppearancePreferences` operationId).
+func (c *Client) GetUiAppearancePreferences(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetUiAppearancePreferencesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutUiAppearancePreferencesWithBody Replace only the saved appearance preferences in write order
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/ui/preferences/appearance (the `PutUiAppearancePreferences` operationId).
+func (c *Client) PutUiAppearancePreferencesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutUiAppearancePreferencesRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutUiAppearancePreferences Replace only the saved appearance preferences in write order
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/ui/preferences/appearance (the `PutUiAppearancePreferences` operationId).
+func (c *Client) PutUiAppearancePreferences(ctx context.Context, body PutUiAppearancePreferencesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutUiAppearancePreferencesRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetUiLayoutPreferences The saved layout preferences and the reserved write epoch
+//
+// Corresponds with GET /api/ui/preferences/layout (the `GetUiLayoutPreferences` operationId).
+func (c *Client) GetUiLayoutPreferences(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetUiLayoutPreferencesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutUiLayoutPreferencesWithBody Replace only the saved layout preferences in write order
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/ui/preferences/layout (the `PutUiLayoutPreferences` operationId).
+func (c *Client) PutUiLayoutPreferencesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutUiLayoutPreferencesRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutUiLayoutPreferences Replace only the saved layout preferences in write order
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/ui/preferences/layout (the `PutUiLayoutPreferences` operationId).
+func (c *Client) PutUiLayoutPreferences(ctx context.Context, body PutUiLayoutPreferencesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutUiLayoutPreferencesRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListWards List vault wards
 //
 // Every ward directory in the ward vault (default ~/Documents/wards,
@@ -7678,6 +8163,40 @@ func (c *Client) PutUiPreferences(ctx context.Context, body PutUiPreferencesJSON
 // Corresponds with GET /api/wards (the `ListWards` operationId).
 func (c *Client) ListWards(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListWardsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RegisterWardWithBody Create or adopt a ward folder
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/wards (the `RegisterWard` operationId).
+func (c *Client) RegisterWardWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRegisterWardRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RegisterWard Create or adopt a ward folder
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/wards (the `RegisterWard` operationId).
+func (c *Client) RegisterWard(ctx context.Context, body RegisterWardJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRegisterWardRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -7719,6 +8238,40 @@ func (c *Client) DeleteWard(ctx context.Context, name string, reqEditors ...Requ
 // Corresponds with GET /api/wards/{name} (the `GetWard` operationId).
 func (c *Client) GetWard(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetWardRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RelocateWardWithBody Move an idle ward or relink its existing folder
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/wards/{name}/location (the `RelocateWard` operationId).
+func (c *Client) RelocateWardWithBody(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRelocateWardRequestWithBody(c.Server, name, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RelocateWard Move an idle ward or relink its existing folder
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/wards/{name}/location (the `RelocateWard` operationId).
+func (c *Client) RelocateWard(ctx context.Context, name string, body RelocateWardJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRelocateWardRequest(c.Server, name, body)
 	if err != nil {
 		return nil, err
 	}
@@ -7927,6 +8480,126 @@ func NewCreateAgentRequestWithBody(server string, contentType string, body io.Re
 	}
 
 	operationPath := fmt.Sprintf("/api/agents")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDraftAgentInstructionsRequest calls the generic DraftAgentInstructions builder with application/json body
+func NewDraftAgentInstructionsRequest(server string, body DraftAgentInstructionsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDraftAgentInstructionsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewDraftAgentInstructionsRequestWithBody constructs an http.Request for the DraftAgentInstructions method, with any body, and a specified content type
+func NewDraftAgentInstructionsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/agents/draft")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewCommitAgentSetupRequest calls the generic CommitAgentSetup builder with application/json body
+func NewCommitAgentSetupRequest(server string, body CommitAgentSetupJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCommitAgentSetupRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCommitAgentSetupRequestWithBody constructs an http.Request for the CommitAgentSetup method, with any body, and a specified content type
+func NewCommitAgentSetupRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/agents/setup")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewInspectAgentSetupRequest calls the generic InspectAgentSetup builder with application/json body
+func NewInspectAgentSetupRequest(server string, body InspectAgentSetupJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewInspectAgentSetupRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewInspectAgentSetupRequestWithBody constructs an http.Request for the InspectAgentSetup method, with any body, and a specified content type
+func NewInspectAgentSetupRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/agents/setup/inspect")
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -10575,6 +11248,140 @@ func NewPutUiPreferencesRequestWithBody(server string, contentType string, body 
 	return req, nil
 }
 
+// NewGetUiAppearancePreferencesRequest constructs an http.Request for the GetUiAppearancePreferences method
+func NewGetUiAppearancePreferencesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/ui/preferences/appearance")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutUiAppearancePreferencesRequest calls the generic PutUiAppearancePreferences builder with application/json body
+func NewPutUiAppearancePreferencesRequest(server string, body PutUiAppearancePreferencesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutUiAppearancePreferencesRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPutUiAppearancePreferencesRequestWithBody constructs an http.Request for the PutUiAppearancePreferences method, with any body, and a specified content type
+func NewPutUiAppearancePreferencesRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/ui/preferences/appearance")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetUiLayoutPreferencesRequest constructs an http.Request for the GetUiLayoutPreferences method
+func NewGetUiLayoutPreferencesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/ui/preferences/layout")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutUiLayoutPreferencesRequest calls the generic PutUiLayoutPreferences builder with application/json body
+func NewPutUiLayoutPreferencesRequest(server string, body PutUiLayoutPreferencesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutUiLayoutPreferencesRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPutUiLayoutPreferencesRequestWithBody constructs an http.Request for the PutUiLayoutPreferences method, with any body, and a specified content type
+func NewPutUiLayoutPreferencesRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/ui/preferences/layout")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListWardsRequest constructs an http.Request for the ListWards method
 func NewListWardsRequest(server string) (*http.Request, error) {
 	var err error
@@ -10598,6 +11405,46 @@ func NewListWardsRequest(server string) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewRegisterWardRequest calls the generic RegisterWard builder with application/json body
+func NewRegisterWardRequest(server string, body RegisterWardJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRegisterWardRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewRegisterWardRequestWithBody constructs an http.Request for the RegisterWard method, with any body, and a specified content type
+func NewRegisterWardRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/wards")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -10666,6 +11513,53 @@ func NewGetWardRequest(server string, name string) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewRelocateWardRequest calls the generic RelocateWard builder with application/json body
+func NewRelocateWardRequest(server string, name string, body RelocateWardJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRelocateWardRequestWithBody(server, name, "application/json", bodyReader)
+}
+
+// NewRelocateWardRequestWithBody constructs an http.Request for the RelocateWard method, with any body, and a specified content type
+func NewRelocateWardRequestWithBody(server string, name string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/wards/%s/location", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -10909,6 +11803,48 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/agents (the `CreateAgent` operationId).
 	CreateAgentWithResponse(ctx context.Context, body CreateAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAgentResponse, error)
+
+	// DraftAgentInstructionsWithBodyWithResponse Draft agent instructions using the configured default model
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/agents/draft (the `DraftAgentInstructions` operationId).
+	DraftAgentInstructionsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DraftAgentInstructionsResponse, error)
+
+	// DraftAgentInstructionsWithResponse Draft agent instructions using the configured default model
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/agents/draft (the `DraftAgentInstructions` operationId).
+	DraftAgentInstructionsWithResponse(ctx context.Context, body DraftAgentInstructionsJSONRequestBody, reqEditors ...RequestEditorFn) (*DraftAgentInstructionsResponse, error)
+
+	// CommitAgentSetupWithBodyWithResponse Create an agent with the selected ward recovery action
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/agents/setup (the `CommitAgentSetup` operationId).
+	CommitAgentSetupWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CommitAgentSetupResponse, error)
+
+	// CommitAgentSetupWithResponse Create an agent with the selected ward recovery action
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/agents/setup (the `CommitAgentSetup` operationId).
+	CommitAgentSetupWithResponse(ctx context.Context, body CommitAgentSetupJSONRequestBody, reqEditors ...RequestEditorFn) (*CommitAgentSetupResponse, error)
+
+	// InspectAgentSetupWithBodyWithResponse Inspect the ward destination for agent setup
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/agents/setup/inspect (the `InspectAgentSetup` operationId).
+	InspectAgentSetupWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InspectAgentSetupResponse, error)
+
+	// InspectAgentSetupWithResponse Inspect the ward destination for agent setup
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/agents/setup/inspect (the `InspectAgentSetup` operationId).
+	InspectAgentSetupWithResponse(ctx context.Context, body InspectAgentSetupJSONRequestBody, reqEditors ...RequestEditorFn) (*InspectAgentSetupResponse, error)
 
 	// DeleteAgentWithResponse Delete an agent definition
 	//
@@ -11571,11 +12507,10 @@ type ClientWithResponsesInterface interface {
 
 	// CreateSessionWithBodyWithResponse Create a research session
 	//
-	// Creates a NEW research session (a shell — type `research`, no
-	// ward binding) and returns it. The session model: research
-	// sessions start empty; the model moves them into wards via its
-	// own ward calls. The one chat session
-	// (`default`) always exists and is never created here.
+	// Creates a new research session. A named agent must be a ward agent.
+	// The ward is inferred from an explicit agent if omitted. A ward supplied
+	// alone selects its default agent and fails if no default is configured. The agent and ward are
+	// recorded before returning. With neither field the session is unassigned.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -11584,11 +12519,10 @@ type ClientWithResponsesInterface interface {
 
 	// CreateSessionWithResponse Create a research session
 	//
-	// Creates a NEW research session (a shell — type `research`, no
-	// ward binding) and returns it. The session model: research
-	// sessions start empty; the model moves them into wards via its
-	// own ward calls. The one chat session
-	// (`default`) always exists and is never created here.
+	// Creates a new research session. A named agent must be a ward agent.
+	// The ward is inferred from an explicit agent if omitted. A ward supplied
+	// alone selects its default agent and fails if no default is configured. The agent and ward are
+	// recorded before returning. With neither field the session is unassigned.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -11668,7 +12602,7 @@ type ClientWithResponsesInterface interface {
 	// Research); the engine's in-memory ward host drops the ward so
 	// the next run does not pre-load it. The transcript is untouched
 	// (history is the truth). Idempotent (204 when already unbound).
-	// The default chat session cannot leave (409).
+	// The default chat session, named agent sessions, and wardens cannot leave (409).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -11964,6 +12898,48 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /api/ui/preferences (the `PutUiPreferences` operationId).
 	PutUiPreferencesWithResponse(ctx context.Context, body PutUiPreferencesJSONRequestBody, reqEditors ...RequestEditorFn) (*PutUiPreferencesResponse, error)
 
+	// GetUiAppearancePreferencesWithResponse The saved appearance preferences and the reserved write epoch
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/ui/preferences/appearance (the `GetUiAppearancePreferences` operationId).
+	GetUiAppearancePreferencesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetUiAppearancePreferencesResponse, error)
+
+	// PutUiAppearancePreferencesWithBodyWithResponse Replace only the saved appearance preferences in write order
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/ui/preferences/appearance (the `PutUiAppearancePreferences` operationId).
+	PutUiAppearancePreferencesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutUiAppearancePreferencesResponse, error)
+
+	// PutUiAppearancePreferencesWithResponse Replace only the saved appearance preferences in write order
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/ui/preferences/appearance (the `PutUiAppearancePreferences` operationId).
+	PutUiAppearancePreferencesWithResponse(ctx context.Context, body PutUiAppearancePreferencesJSONRequestBody, reqEditors ...RequestEditorFn) (*PutUiAppearancePreferencesResponse, error)
+
+	// GetUiLayoutPreferencesWithResponse The saved layout preferences and the reserved write epoch
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/ui/preferences/layout (the `GetUiLayoutPreferences` operationId).
+	GetUiLayoutPreferencesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetUiLayoutPreferencesResponse, error)
+
+	// PutUiLayoutPreferencesWithBodyWithResponse Replace only the saved layout preferences in write order
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/ui/preferences/layout (the `PutUiLayoutPreferences` operationId).
+	PutUiLayoutPreferencesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutUiLayoutPreferencesResponse, error)
+
+	// PutUiLayoutPreferencesWithResponse Replace only the saved layout preferences in write order
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/ui/preferences/layout (the `PutUiLayoutPreferences` operationId).
+	PutUiLayoutPreferencesWithResponse(ctx context.Context, body PutUiLayoutPreferencesJSONRequestBody, reqEditors ...RequestEditorFn) (*PutUiLayoutPreferencesResponse, error)
+
 	// ListWardsWithResponse List vault wards
 	//
 	// Every ward directory in the ward vault (default ~/Documents/wards,
@@ -11979,6 +12955,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/wards (the `ListWards` operationId).
 	ListWardsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListWardsResponse, error)
+
+	// RegisterWardWithBodyWithResponse Create or adopt a ward folder
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/wards (the `RegisterWard` operationId).
+	RegisterWardWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RegisterWardResponse, error)
+
+	// RegisterWardWithResponse Create or adopt a ward folder
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/wards (the `RegisterWard` operationId).
+	RegisterWardWithResponse(ctx context.Context, body RegisterWardJSONRequestBody, reqEditors ...RequestEditorFn) (*RegisterWardResponse, error)
 
 	// DeleteWardWithResponse Permanently delete a ward and its sessions
 	//
@@ -12004,6 +12994,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/wards/{name} (the `GetWard` operationId).
 	GetWardWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetWardResponse, error)
+
+	// RelocateWardWithBodyWithResponse Move an idle ward or relink its existing folder
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/wards/{name}/location (the `RelocateWard` operationId).
+	RelocateWardWithBodyWithResponse(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RelocateWardResponse, error)
+
+	// RelocateWardWithResponse Move an idle ward or relink its existing folder
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/wards/{name}/location (the `RelocateWard` operationId).
+	RelocateWardWithResponse(ctx context.Context, name string, body RelocateWardJSONRequestBody, reqEditors ...RequestEditorFn) (*RelocateWardResponse, error)
 
 	// EnsureWardenWithResponse Ensure the ward's persistent session (the warden)
 	//
@@ -12237,6 +13241,192 @@ func (r CreateAgentResponse) ContentType() string {
 	return ""
 }
 
+type DraftAgentInstructionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AgentDraft
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DraftAgentInstructionsResponse) GetJSON200() *AgentDraft {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DraftAgentInstructionsResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DraftAgentInstructionsResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r DraftAgentInstructionsResponse) GetJSON502() *Error {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r DraftAgentInstructionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DraftAgentInstructionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DraftAgentInstructionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DraftAgentInstructionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CommitAgentSetupResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *AgentDetail
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CommitAgentSetupResponse) GetJSON201() *AgentDetail {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CommitAgentSetupResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CommitAgentSetupResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CommitAgentSetupResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CommitAgentSetupResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CommitAgentSetupResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CommitAgentSetupResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CommitAgentSetupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type InspectAgentSetupResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AgentSetupInspection
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r InspectAgentSetupResponse) GetJSON200() *AgentSetupInspection {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r InspectAgentSetupResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r InspectAgentSetupResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r InspectAgentSetupResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r InspectAgentSetupResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r InspectAgentSetupResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r InspectAgentSetupResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r InspectAgentSetupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type DeleteAgentResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -12292,6 +13482,10 @@ type GetAgentResponse struct {
 	JSON200 *AgentDetail
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -12302,6 +13496,16 @@ func (r GetAgentResponse) GetJSON200() *AgentDetail {
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r GetAgentResponse) GetJSON404() *NotFound {
 	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r GetAgentResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetAgentResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -14600,6 +15804,8 @@ type CreateSessionResponse struct {
 	JSON201 *Session
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *BadRequest
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
@@ -14610,6 +15816,11 @@ func (r CreateSessionResponse) GetJSON201() *Session {
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
 func (r CreateSessionResponse) GetJSON400() *BadRequest {
 	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateSessionResponse) GetJSON404() *NotFound {
+	return r.JSON404
 }
 
 // GetBody returns the raw response body bytes
@@ -15892,6 +17103,226 @@ func (r PutUiPreferencesResponse) ContentType() string {
 	return ""
 }
 
+type GetUiAppearancePreferencesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UiAppearancePreferences
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetUiAppearancePreferencesResponse) GetJSON200() *UiAppearancePreferences {
+	return r.JSON200
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetUiAppearancePreferencesResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetUiAppearancePreferencesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetUiAppearancePreferencesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetUiAppearancePreferencesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetUiAppearancePreferencesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutUiAppearancePreferencesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UiAppearancePreferences
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutUiAppearancePreferencesResponse) GetJSON200() *UiAppearancePreferences {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutUiAppearancePreferencesResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PutUiAppearancePreferencesResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PutUiAppearancePreferencesResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PutUiAppearancePreferencesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutUiAppearancePreferencesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutUiAppearancePreferencesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutUiAppearancePreferencesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetUiLayoutPreferencesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UiLayoutPreferences
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetUiLayoutPreferencesResponse) GetJSON200() *UiLayoutPreferences {
+	return r.JSON200
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetUiLayoutPreferencesResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetUiLayoutPreferencesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetUiLayoutPreferencesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetUiLayoutPreferencesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetUiLayoutPreferencesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutUiLayoutPreferencesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UiLayoutPreferences
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutUiLayoutPreferencesResponse) GetJSON200() *UiLayoutPreferences {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutUiLayoutPreferencesResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PutUiLayoutPreferencesResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PutUiLayoutPreferencesResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PutUiLayoutPreferencesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutUiLayoutPreferencesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutUiLayoutPreferencesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutUiLayoutPreferencesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListWardsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -15934,6 +17365,68 @@ func (r ListWardsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListWardsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RegisterWardResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *WardSummary
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r RegisterWardResponse) GetJSON201() *WardSummary {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RegisterWardResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RegisterWardResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RegisterWardResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RegisterWardResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RegisterWardResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RegisterWardResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RegisterWardResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -16065,6 +17558,75 @@ func (r GetWardResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetWardResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RelocateWardResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WardSummary
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RelocateWardResponse) GetJSON200() *WardSummary {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RelocateWardResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RelocateWardResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RelocateWardResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RelocateWardResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RelocateWardResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RelocateWardResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RelocateWardResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RelocateWardResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -16408,6 +17970,84 @@ func (c *ClientWithResponses) CreateAgentWithResponse(ctx context.Context, body 
 		return nil, err
 	}
 	return ParseCreateAgentResponse(rsp)
+}
+
+// DraftAgentInstructionsWithBodyWithResponse Draft agent instructions using the configured default model
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/agents/draft (the `DraftAgentInstructions` operationId).
+func (c *ClientWithResponses) DraftAgentInstructionsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DraftAgentInstructionsResponse, error) {
+	rsp, err := c.DraftAgentInstructionsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDraftAgentInstructionsResponse(rsp)
+}
+
+// DraftAgentInstructionsWithResponse Draft agent instructions using the configured default model
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/agents/draft (the `DraftAgentInstructions` operationId).
+func (c *ClientWithResponses) DraftAgentInstructionsWithResponse(ctx context.Context, body DraftAgentInstructionsJSONRequestBody, reqEditors ...RequestEditorFn) (*DraftAgentInstructionsResponse, error) {
+	rsp, err := c.DraftAgentInstructions(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDraftAgentInstructionsResponse(rsp)
+}
+
+// CommitAgentSetupWithBodyWithResponse Create an agent with the selected ward recovery action
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/agents/setup (the `CommitAgentSetup` operationId).
+func (c *ClientWithResponses) CommitAgentSetupWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CommitAgentSetupResponse, error) {
+	rsp, err := c.CommitAgentSetupWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCommitAgentSetupResponse(rsp)
+}
+
+// CommitAgentSetupWithResponse Create an agent with the selected ward recovery action
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/agents/setup (the `CommitAgentSetup` operationId).
+func (c *ClientWithResponses) CommitAgentSetupWithResponse(ctx context.Context, body CommitAgentSetupJSONRequestBody, reqEditors ...RequestEditorFn) (*CommitAgentSetupResponse, error) {
+	rsp, err := c.CommitAgentSetup(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCommitAgentSetupResponse(rsp)
+}
+
+// InspectAgentSetupWithBodyWithResponse Inspect the ward destination for agent setup
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/agents/setup/inspect (the `InspectAgentSetup` operationId).
+func (c *ClientWithResponses) InspectAgentSetupWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InspectAgentSetupResponse, error) {
+	rsp, err := c.InspectAgentSetupWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInspectAgentSetupResponse(rsp)
+}
+
+// InspectAgentSetupWithResponse Inspect the ward destination for agent setup
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/agents/setup/inspect (the `InspectAgentSetup` operationId).
+func (c *ClientWithResponses) InspectAgentSetupWithResponse(ctx context.Context, body InspectAgentSetupJSONRequestBody, reqEditors ...RequestEditorFn) (*InspectAgentSetupResponse, error) {
+	rsp, err := c.InspectAgentSetup(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInspectAgentSetupResponse(rsp)
 }
 
 // DeleteAgentWithResponse Delete an agent definition
@@ -17377,11 +19017,10 @@ func (c *ClientWithResponses) ListSessionsWithResponse(ctx context.Context, para
 
 // CreateSessionWithBodyWithResponse Create a research session
 //
-// Creates a NEW research session (a shell — type `research`, no
-// ward binding) and returns it. The session model: research
-// sessions start empty; the model moves them into wards via its
-// own ward calls. The one chat session
-// (`default`) always exists and is never created here.
+// Creates a new research session. A named agent must be a ward agent.
+// The ward is inferred from an explicit agent if omitted. A ward supplied
+// alone selects its default agent and fails if no default is configured. The agent and ward are
+// recorded before returning. With neither field the session is unassigned.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -17396,11 +19035,10 @@ func (c *ClientWithResponses) CreateSessionWithBodyWithResponse(ctx context.Cont
 
 // CreateSessionWithResponse Create a research session
 //
-// Creates a NEW research session (a shell — type `research`, no
-// ward binding) and returns it. The session model: research
-// sessions start empty; the model moves them into wards via its
-// own ward calls. The one chat session
-// (`default`) always exists and is never created here.
+// Creates a new research session. A named agent must be a ward agent.
+// The ward is inferred from an explicit agent if omitted. A ward supplied
+// alone selects its default agent and fails if no default is configured. The agent and ward are
+// recorded before returning. With neither field the session is unassigned.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -17522,7 +19160,7 @@ func (c *ClientWithResponses) StreamSessionEventsWithResponse(ctx context.Contex
 // Research); the engine's in-memory ward host drops the ward so
 // the next run does not pre-load it. The transcript is untouched
 // (history is the truth). Idempotent (204 when already unbound).
-// The default chat session cannot leave (409).
+// The default chat session, named agent sessions, and wardens cannot leave (409).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -17974,6 +19612,84 @@ func (c *ClientWithResponses) PutUiPreferencesWithResponse(ctx context.Context, 
 	return ParsePutUiPreferencesResponse(rsp)
 }
 
+// GetUiAppearancePreferencesWithResponse The saved appearance preferences and the reserved write epoch
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/ui/preferences/appearance (the `GetUiAppearancePreferences` operationId).
+func (c *ClientWithResponses) GetUiAppearancePreferencesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetUiAppearancePreferencesResponse, error) {
+	rsp, err := c.GetUiAppearancePreferences(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetUiAppearancePreferencesResponse(rsp)
+}
+
+// PutUiAppearancePreferencesWithBodyWithResponse Replace only the saved appearance preferences in write order
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/ui/preferences/appearance (the `PutUiAppearancePreferences` operationId).
+func (c *ClientWithResponses) PutUiAppearancePreferencesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutUiAppearancePreferencesResponse, error) {
+	rsp, err := c.PutUiAppearancePreferencesWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutUiAppearancePreferencesResponse(rsp)
+}
+
+// PutUiAppearancePreferencesWithResponse Replace only the saved appearance preferences in write order
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/ui/preferences/appearance (the `PutUiAppearancePreferences` operationId).
+func (c *ClientWithResponses) PutUiAppearancePreferencesWithResponse(ctx context.Context, body PutUiAppearancePreferencesJSONRequestBody, reqEditors ...RequestEditorFn) (*PutUiAppearancePreferencesResponse, error) {
+	rsp, err := c.PutUiAppearancePreferences(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutUiAppearancePreferencesResponse(rsp)
+}
+
+// GetUiLayoutPreferencesWithResponse The saved layout preferences and the reserved write epoch
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/ui/preferences/layout (the `GetUiLayoutPreferences` operationId).
+func (c *ClientWithResponses) GetUiLayoutPreferencesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetUiLayoutPreferencesResponse, error) {
+	rsp, err := c.GetUiLayoutPreferences(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetUiLayoutPreferencesResponse(rsp)
+}
+
+// PutUiLayoutPreferencesWithBodyWithResponse Replace only the saved layout preferences in write order
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/ui/preferences/layout (the `PutUiLayoutPreferences` operationId).
+func (c *ClientWithResponses) PutUiLayoutPreferencesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutUiLayoutPreferencesResponse, error) {
+	rsp, err := c.PutUiLayoutPreferencesWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutUiLayoutPreferencesResponse(rsp)
+}
+
+// PutUiLayoutPreferencesWithResponse Replace only the saved layout preferences in write order
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/ui/preferences/layout (the `PutUiLayoutPreferences` operationId).
+func (c *ClientWithResponses) PutUiLayoutPreferencesWithResponse(ctx context.Context, body PutUiLayoutPreferencesJSONRequestBody, reqEditors ...RequestEditorFn) (*PutUiLayoutPreferencesResponse, error) {
+	rsp, err := c.PutUiLayoutPreferences(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutUiLayoutPreferencesResponse(rsp)
+}
+
 // ListWardsWithResponse List vault wards
 //
 // Every ward directory in the ward vault (default ~/Documents/wards,
@@ -17994,6 +19710,32 @@ func (c *ClientWithResponses) ListWardsWithResponse(ctx context.Context, reqEdit
 		return nil, err
 	}
 	return ParseListWardsResponse(rsp)
+}
+
+// RegisterWardWithBodyWithResponse Create or adopt a ward folder
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/wards (the `RegisterWard` operationId).
+func (c *ClientWithResponses) RegisterWardWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RegisterWardResponse, error) {
+	rsp, err := c.RegisterWardWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRegisterWardResponse(rsp)
+}
+
+// RegisterWardWithResponse Create or adopt a ward folder
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/wards (the `RegisterWard` operationId).
+func (c *ClientWithResponses) RegisterWardWithResponse(ctx context.Context, body RegisterWardJSONRequestBody, reqEditors ...RequestEditorFn) (*RegisterWardResponse, error) {
+	rsp, err := c.RegisterWard(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRegisterWardResponse(rsp)
 }
 
 // DeleteWardWithResponse Permanently delete a ward and its sessions
@@ -18031,6 +19773,32 @@ func (c *ClientWithResponses) GetWardWithResponse(ctx context.Context, name stri
 		return nil, err
 	}
 	return ParseGetWardResponse(rsp)
+}
+
+// RelocateWardWithBodyWithResponse Move an idle ward or relink its existing folder
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/wards/{name}/location (the `RelocateWard` operationId).
+func (c *ClientWithResponses) RelocateWardWithBodyWithResponse(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RelocateWardResponse, error) {
+	rsp, err := c.RelocateWardWithBody(ctx, name, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRelocateWardResponse(rsp)
+}
+
+// RelocateWardWithResponse Move an idle ward or relink its existing folder
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/wards/{name}/location (the `RelocateWard` operationId).
+func (c *ClientWithResponses) RelocateWardWithResponse(ctx context.Context, name string, body RelocateWardJSONRequestBody, reqEditors ...RequestEditorFn) (*RelocateWardResponse, error) {
+	rsp, err := c.RelocateWard(ctx, name, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRelocateWardResponse(rsp)
 }
 
 // EnsureWardenWithResponse Ensure the ward's persistent session (the warden)
@@ -18249,6 +20017,147 @@ func ParseCreateAgentResponse(rsp *http.Response) (*CreateAgentResponse, error) 
 	return response, nil
 }
 
+// ParseDraftAgentInstructionsResponse parses an HTTP response from a DraftAgentInstructionsWithResponse call
+func ParseDraftAgentInstructionsResponse(rsp *http.Response) (*DraftAgentInstructionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DraftAgentInstructionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AgentDraft
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCommitAgentSetupResponse parses an HTTP response from a CommitAgentSetupWithResponse call
+func ParseCommitAgentSetupResponse(rsp *http.Response) (*CommitAgentSetupResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CommitAgentSetupResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest AgentDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseInspectAgentSetupResponse parses an HTTP response from a InspectAgentSetupWithResponse call
+func ParseInspectAgentSetupResponse(rsp *http.Response) (*InspectAgentSetupResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &InspectAgentSetupResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AgentSetupInspection
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseDeleteAgentResponse parses an HTTP response from a DeleteAgentWithResponse call
 func ParseDeleteAgentResponse(rsp *http.Response) (*DeleteAgentResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -18312,6 +20221,20 @@ func ParseGetAgentResponse(rsp *http.Response) (*GetAgentResponse, error) {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -20174,6 +22097,13 @@ func ParseCreateSessionResponse(rsp *http.Response) (*CreateSessionResponse, err
 		}
 		response.JSON400 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
 	}
 
 	return response, nil
@@ -21106,6 +23036,166 @@ func ParsePutUiPreferencesResponse(rsp *http.Response) (*PutUiPreferencesRespons
 	return response, nil
 }
 
+// ParseGetUiAppearancePreferencesResponse parses an HTTP response from a GetUiAppearancePreferencesWithResponse call
+func ParseGetUiAppearancePreferencesResponse(rsp *http.Response) (*GetUiAppearancePreferencesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetUiAppearancePreferencesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UiAppearancePreferences
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutUiAppearancePreferencesResponse parses an HTTP response from a PutUiAppearancePreferencesWithResponse call
+func ParsePutUiAppearancePreferencesResponse(rsp *http.Response) (*PutUiAppearancePreferencesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutUiAppearancePreferencesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UiAppearancePreferences
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetUiLayoutPreferencesResponse parses an HTTP response from a GetUiLayoutPreferencesWithResponse call
+func ParseGetUiLayoutPreferencesResponse(rsp *http.Response) (*GetUiLayoutPreferencesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetUiLayoutPreferencesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UiLayoutPreferences
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutUiLayoutPreferencesResponse parses an HTTP response from a PutUiLayoutPreferencesWithResponse call
+func ParsePutUiLayoutPreferencesResponse(rsp *http.Response) (*PutUiLayoutPreferencesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutUiLayoutPreferencesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UiLayoutPreferences
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListWardsResponse parses an HTTP response from a ListWardsWithResponse call
 func ParseListWardsResponse(rsp *http.Response) (*ListWardsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -21136,6 +23226,53 @@ func ParseListWardsResponse(rsp *http.Response) (*ListWardsResponse, error) {
 			return nil, err
 		}
 		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRegisterWardResponse parses an HTTP response from a RegisterWardWithResponse call
+func ParseRegisterWardResponse(rsp *http.Response) (*RegisterWardResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RegisterWardResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest WardSummary
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -21240,6 +23377,60 @@ func ParseGetWardResponse(rsp *http.Response) (*GetWardResponse, error) {
 			return nil, err
 		}
 		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRelocateWardResponse parses an HTTP response from a RelocateWardWithResponse call
+func ParseRelocateWardResponse(rsp *http.Response) (*RelocateWardResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RelocateWardResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WardSummary
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 

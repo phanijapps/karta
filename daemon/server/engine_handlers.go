@@ -11,6 +11,7 @@ import (
 	"time"
 
 	apigen "zbot/daemon/server/apigen"
+	"zbot/engine/einohand/lib/registry"
 	zbotstore "zbot/engine/einohand/lib/store"
 	"zbot/zh/domain"
 )
@@ -67,6 +68,10 @@ func (s *Server) CreateGoal(w http.ResponseWriter, r *http.Request) {
 		release()
 		if strings.Contains(err.Error(), "no model selected") || strings.Contains(err.Error(), "invalid model") {
 			writeError(w, http.StatusBadRequest, "model_required", err.Error())
+			return
+		}
+		if errors.Is(err, registry.ErrAgentAssignment) {
+			writeError(w, http.StatusBadRequest, "agent_assignment", err.Error())
 			return
 		}
 		if strings.Contains(err.Error(), "unknown agent") {
@@ -130,8 +135,8 @@ func (s *Server) refreshActiveRuns() {
 		// engine whose IsLive is not usable must not break listing). The
 		// next read retries; the boot sweep is the final backstop.
 		func() {
-			defer func() { _ = recover() }()                                                                                               //nolint:errcheck // the row stays 'running'; the next read retries
-			_, _ = s.db.ReconcileGhostRuns(s.engine.IsLive, "interrupted: no live run in this daemon lifetime (reconciled by the roster)") //nolint:errcheck // best effort
+			defer func() { _ = recover() }()                                             //nolint:errcheck // the row stays 'running'; the next read retries
+			_, _ = s.db.ReconcileGhostRuns(s.engine.IsLive, zbotstore.RosterGhostReason) //nolint:errcheck // best effort
 		}()
 	}
 	runs, err := s.db.ActiveRuns()
@@ -188,7 +193,7 @@ func (s *Server) ListSessions(w http.ResponseWriter, r *http.Request, params api
 		summary := apigen.SessionSummary{
 			Id: apigen.Id(info.ID), Type: apigen.SessionSummaryType(info.Type),
 			Status: sessionStatus(info.HasMessages, info.ExecutionStatus),
-			Title:  nilStrPtr(info.Title), Ward: nilStrPtr(info.Ward),
+			Title:  nilStrPtr(info.Title), Ward: nilStrPtr(info.Ward), Agent: nilStrPtr(info.Agent),
 			IsWarden:  zbotstore.IsWardenID(info.ID),
 			UpdatedAt: parseTime(info.UpdatedAt),
 		}
@@ -210,7 +215,7 @@ func (s *Server) ListSessions(w http.ResponseWriter, r *http.Request, params api
 // no ward binding) ready for its first exchange.
 func (s *Server) CreateSession(w http.ResponseWriter, r *http.Request) {
 	var req apigen.CreateSessionRequest
-	if r.ContentLength > 0 {
+	if r.Body != nil && r.Body != http.NoBody {
 		if err := decodeJSON(w, r, &req); err != nil {
 			return
 		}
@@ -227,16 +232,45 @@ func (s *Server) CreateSession(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "unavailable", "session store not wired")
 		return
 	}
-	id := fmt.Sprintf("research-%d-%d", time.Now().UnixNano(), sessionCounter.Add(1))
-	if _, err := s.db.EnsureSession(id, string(domain.SessionTypeResearch)); err != nil {
-		writeError(w, http.StatusInternalServerError, "internal", err.Error())
+	agent, ward := strings.TrimSpace(derefStr(req.Agent)), strings.TrimSpace(derefStr(req.Ward))
+	if (req.Agent != nil && (agent == "" || len(agent) > 128)) || (req.Ward != nil && !domain.ValidWardName(ward)) {
+		writeError(w, http.StatusBadRequest, "invalid_request", "Invalid agent or ward name.")
 		return
 	}
-	if title != "" {
-		if err := s.db.SetSessionTitle(id, title); err != nil {
-			writeError(w, http.StatusInternalServerError, "internal", err.Error())
+	if agent != "" || ward != "" {
+		var snap registry.Snapshot
+		if s.reg != nil {
+			snap = s.reg.Snapshot()
+		}
+		var spec registry.AgentSpec
+		var err error
+		if agent != "" {
+			if _, ok := snap.Agents[agent]; !ok {
+				writeError(w, http.StatusNotFound, "not_found", "no such agent")
+				return
+			}
+			spec, err = snap.RootAgent(agent, ward)
+		} else {
+			spec, err = snap.DefaultWardAgent(ward)
+			if err == nil && spec.Name == "" {
+				err = fmt.Errorf("ward %q has no default agent", ward)
+			}
+		}
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "agent_assignment", err.Error())
 			return
 		}
+		if spec.Name != "" {
+			agent, ward = spec.Name, spec.Ward
+		}
+		if !s.validateWardAssignment(w, r, ward) {
+			return
+		}
+	}
+	id := fmt.Sprintf("research-%d-%d", time.Now().UnixNano(), sessionCounter.Add(1))
+	if err := s.db.CreateResearchSession(id, title, agent, ward); err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", err.Error())
+		return
 	}
 	sess, err := s.db.Session(id)
 	if err != nil || sess == nil {
@@ -256,7 +290,7 @@ func (s *Server) sessionView(sess *zbotstore.Session, hasMessages bool, updatedA
 	view := apigen.Session{
 		Id: apigen.Id(sess.ID), Type: apigen.SessionType(sess.Type),
 		Status: s.sessionStatusForView(sess.ID, hasMessages),
-		Title:  nilStrPtr(sess.Title), Ward: nilStrPtr(sess.Ward),
+		Title:  nilStrPtr(sess.Title), Ward: nilStrPtr(sess.Ward), Agent: nilStrPtr(sess.Agent),
 		IsWarden:  zbotstore.IsWardenID(sess.ID),
 		CreatedAt: sess.CreatedAt, UpdatedAt: updatedAt,
 	}
@@ -322,6 +356,10 @@ func (s *Server) LeaveWard(w http.ResponseWriter, r *http.Request, sessionId api
 	}
 	if sess == nil {
 		writeError(w, http.StatusNotFound, "not_found", "no such session")
+		return
+	}
+	if sess.Agent != "" || zbotstore.IsWardenID(sid) {
+		writeError(w, http.StatusConflict, "ward_assignment", "This conversation is assigned to its ward.")
 		return
 	}
 	if err := s.db.SetSessionWard(sid, ""); err != nil {

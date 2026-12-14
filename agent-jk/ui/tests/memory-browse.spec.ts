@@ -70,7 +70,7 @@ test('@scenario:memory.search the Search pane shows the agent\'s recall as cards
   await mockDaemon(page);
   const view = await openMemory(page);
   await expect(view.getByTestId('recall-state')).toContainText('semantic recall: on');
-  await page.getByRole('searchbox', { name: 'Query' }).fill('package manager');
+  await page.getByRole('searchbox', { name: 'Search what agents remember' }).fill('package manager');
   const cards = view.getByRole('article');
   await expect(cards).toHaveCount(2);
   await expect(cards.first()).toContainText('fact');
@@ -100,7 +100,7 @@ test('@scenario:memory.search filters narrow the recall and a full page says so'
     params.push(new URL(route.request().url()).search);
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: Array.from({ length: 20 }, (_, i) => ({ ...HIT, record: record({ id: `mem_${i}` }) })) }) });
   });
-  await view.getByRole('searchbox', { name: 'Query' }).fill('package manager');
+  await view.getByRole('searchbox', { name: 'Search what agents remember' }).fill('package manager');
   await view.locator('summary', { hasText: 'Filters' }).click();
   await view.getByRole('checkbox', { name: 'fact' }).check();
   await view.getByRole('checkbox', { name: 'preference' }).check();
@@ -151,7 +151,7 @@ test('@scenario:knowledge.entities the Graph pane browses, filters by root, cent
 test('@scenario:knowledge.entities a record\'s entity chip centres the Graph pane on it', async ({ page }) => {
   await mockDaemon(page);
   const view = await openMemory(page);
-  await page.getByRole('searchbox', { name: 'Query' }).fill('package manager');
+  await page.getByRole('searchbox', { name: 'Search what agents remember' }).fill('package manager');
   await view.getByRole('article').first().getByRole('button', { name: 'ent_1' }).click();
   await expect(view.getByRole('tab', { name: 'Connections' })).toHaveAttribute('aria-selected', 'true');
   await expect(view.getByRole('heading', { name: 'pnpm', exact: true })).toBeVisible();
@@ -161,7 +161,7 @@ test('the Memory view states are explicit: no match, daemon unreachable, an HTTP
   await mockDaemon(page, { records: 'empty', health: 'off' });
   let view = await openMemory(page);
   await expect(view.getByTestId('recall-state')).toContainText('semantic recall off (cold_cache)');
-  await page.getByRole('searchbox', { name: 'Query' }).fill('nothing here');
+  await page.getByRole('searchbox', { name: 'Search what agents remember' }).fill('nothing here');
   await expect(view.getByText(/No memories match “nothing here”/)).toBeVisible();
   await view.locator('summary', { hasText: 'Filters' }).click();
   await view.getByRole('checkbox', { name: 'fact' }).check();
@@ -173,7 +173,7 @@ test('the Memory view states are explicit: no match, daemon unreachable, an HTTP
   await mockDaemon(page, { records: 'down', health: 'down' });
   view = await openMemory(page);
   await expect(view.getByTestId('recall-state')).toHaveText('semantic recall: unknown');
-  await page.getByRole('searchbox', { name: 'Query' }).fill('package manager');
+  await page.getByRole('searchbox', { name: 'Search what agents remember' }).fill('package manager');
   await expect(view.getByRole('alert')).toContainText('daemon unreachable');
   await expect(view.getByRole('button', { name: 'retry' })).toBeVisible();
   // a health answer WITHOUT an embeddings status is unknown too — never "off"
@@ -183,9 +183,9 @@ test('the Memory view states are explicit: no match, daemon unreachable, an HTTP
   view = await openMemory(page);
   await expect(view.getByTestId('recall-state')).toHaveText('semantic recall: unknown');
   // a failed refresh keeps the previous results and says so; the stamp did not move
-  await page.getByRole('searchbox', { name: 'Query' }).fill('package manager');
+  await page.getByRole('searchbox', { name: 'Search what agents remember' }).fill('package manager');
   await expect(view.getByRole('article')).toHaveCount(2);
-  const stamp = await view.getByTestId('as-of').innerText();
+  const stamp = (await view.getByTestId('as-of').textContent()) ?? '';
   await page.route((url) => url.pathname === '/api/memory/records', (route) => route.abort('failed'));
   await view.getByRole('button', { name: 'Refresh' }).click();
   await expect(view.getByRole('alert')).toContainText('Could not refresh — showing the previous results');
@@ -195,7 +195,7 @@ test('the Memory view states are explicit: no match, daemon unreachable, an HTTP
   await page.unrouteAll({ behavior: 'wait' });
   await mockDaemon(page, { records: 'error' });
   view = await openMemory(page);
-  await page.getByRole('searchbox', { name: 'Query' }).fill('package manager');
+  await page.getByRole('searchbox', { name: 'Search what agents remember' }).fill('package manager');
   await expect(view.getByRole('alert')).toContainText('parameter q must be 1–512 characters');
   await expect(view.getByRole('alert')).not.toContainText('unreachable');
 });
@@ -220,9 +220,9 @@ test('a stale answer never renders: the newer query owns the pane', async ({ pag
     if (calls === 1) { firstStarted(); await first; } // the slow earlier answer — started, held
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [{ ...HIT, record: record({ id: `mem_${q}`, content: `result for ${q}` }) }] }) });
   });
-  await page.getByRole('searchbox', { name: 'Query' }).fill('pack');
+  await page.getByRole('searchbox', { name: 'Search what agents remember' }).fill('pack');
   await started; // the first request is in flight before the second exists
-  await page.getByRole('searchbox', { name: 'Query' }).fill('package');
+  await page.getByRole('searchbox', { name: 'Search what agents remember' }).fill('package');
   await expect(view.getByRole('article')).toContainText('result for package');
   releaseFirst();
   await page.waitForTimeout(300);
@@ -237,8 +237,10 @@ test('the Memory row works in the rail and in the drawer, and marks itself curre
   await page.getByRole('button', { name: 'Memory', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Memory' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Memory', exact: true })).toHaveAttribute('aria-current', 'page');
-  // a session pick returns to the conversation
+  // Conversations are reached through Chats from a standalone destination.
   await page.getByRole('button', { name: 'Toggle left sidebar' }).click();
+  await expect(page.getByRole('list', { name: 'Sessions' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Chats', exact: true }).click();
   await page.getByRole('button', { name: /Tooling notes/ }).click();
   await expect(page.getByRole('region', { name: 'Memory' })).toHaveCount(0);
 });
@@ -272,7 +274,7 @@ test('the Memory view passes axe (both panes, centred) in light and dark', async
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     let view = await openMemory(page);
-    await page.getByRole('searchbox', { name: 'Query' }).fill('package manager');
+    await page.getByRole('searchbox', { name: 'Search what agents remember' }).fill('package manager');
     await expect(view.getByRole('article')).toHaveCount(2);
     let audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
     expect(audit.violations.map((v) => v.id), scheme + ' search').toEqual([]);
@@ -300,12 +302,12 @@ test('the search debounces 200 ms and stamps freshness only after the answer lan
       return orig(input, init);
     };
   });
-  await page.clock.install({ time: new Date('2026-11-30T12:00:00Z') });
+  await page.clock.install({ time: new Date('2026-11-30T11:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-11-30T12:00:00Z'));
   await page.goto('/');
   await page.getByRole('button', { name: 'Memory', exact: true }).click();
-  await page.clock.pauseAt(new Date('2026-11-30T12:00:01Z'));
   const view = page.getByRole('region', { name: 'Memory' });
-  const box = view.getByRole('searchbox', { name: 'Query' });
+  const box = view.getByRole('searchbox', { name: 'Search what agents remember' });
   await box.fill('p');
   await box.pressSequentially('ackage', { delay: 0 }); // two inputs within the window
   await page.clock.runFor(199);
@@ -333,7 +335,7 @@ test('an in-flight search is cancelled when its mode becomes inactive; a body-re
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [HIT] }) }).catch(() => undefined);
   });
   const view = await openMemory(page);
-  await page.getByRole('searchbox', { name: 'Query' }).fill('package');
+  await page.getByRole('searchbox', { name: 'Search what agents remember' }).fill('package');
   await inFlight;
   await view.getByRole('tab', { name: 'Connections' }).click(); // Records is hidden mid-flight
   release();
@@ -351,7 +353,7 @@ test('an in-flight search is cancelled when its mode becomes inactive; a body-re
   await view.getByRole('tab', { name: 'Records' }).click();
   await page.reload();
   const view2 = await openMemory(page);
-  await page.getByRole('searchbox', { name: 'Query' }).fill('package');
+  await page.getByRole('searchbox', { name: 'Search what agents remember' }).fill('package');
   await page.waitForTimeout(400);
   await expect(view2.getByRole('alert')).toHaveCount(0);
   await expect(view2.getByRole('article')).toHaveCount(0);
@@ -428,7 +430,7 @@ test('Graph: a failed Back never shows the wrong entity; a late chip lookup neve
   });
   await page.route((url) => url.pathname === '/api/memory/records', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [{ ...HIT, record: record({ entities: ['Acme'] }) }] }) }));
   await view.getByRole('tab', { name: 'Records' }).click();
-  await page.getByRole('searchbox', { name: 'Query' }).fill('package');
+  await page.getByRole('searchbox', { name: 'Search what agents remember' }).fill('package');
   await view.getByRole('article').first().getByRole('button', { name: 'Acme' }).click(); // the chip → Graph, lookup held
   await inFlight;
   await expect(view.getByRole('tab', { name: 'Connections' })).toHaveAttribute('aria-selected', 'true');
@@ -460,7 +462,7 @@ test('a new name-chip target hides the old dossier and an empty lookup does not 
   const evidence = view.getByRole('region', { name: 'Relationship evidence' });
   await expect(evidence).toContainText('Acme → pnpm');
   await view.getByRole('tab', { name: 'Records' }).click();
-  await view.getByRole('searchbox', { name: 'Query' }).fill('package');
+  await view.getByRole('searchbox', { name: 'Search what agents remember' }).fill('package');
   await view.getByRole('button', { name: 'Missing', exact: true }).click();
   try {
     await expect.poll(() => requests).toBe(1);
@@ -512,7 +514,7 @@ test('workspace request budget: local paging, known ID navigation, lazy evidence
   await expect(page.getByRole('button', { name: 'Toggle right sidebar' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Clear conversation' })).toHaveCount(0);
   await expect.poll(() => page.locator('#workspace').evaluate((el) => Math.round(el.getBoundingClientRect().right))).toBe(page.viewportSize()!.width);
-  const query = view.getByRole('searchbox', { name: 'Query' });
+  const query = view.getByRole('searchbox', { name: 'Search what agents remember' });
   await query.fill('package');
   const cards = view.getByRole('article');
   await expect(cards).toHaveCount(12);
@@ -634,7 +636,7 @@ test('retrying a failed record history does not refresh recall', async ({ page }
     return route.fulfill({ json: { items: [record()], truncated: false } });
   });
   const view = await openMemory(page);
-  await view.getByRole('searchbox', { name: 'Query' }).fill('package');
+  await view.getByRole('searchbox', { name: 'Search what agents remember' }).fill('package');
   await view.getByRole('button', { name: /history/ }).click();
   await view.getByRole('alert').getByRole('button', { name: 'Retry history' }).click();
   await expect(view.getByText('No corrections', { exact: false })).toBeVisible();

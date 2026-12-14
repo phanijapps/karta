@@ -35,7 +35,8 @@ test('offline shell, composer basics, no persistence', async ({ page, context })
     return route.continue();
   });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'A conversation that stays yours' })).toBeAttached();
+  await page.getByRole('combobox', { name: 'Header model' }).click();
+  await page.getByRole('listbox', { name: 'Header model' }).getByRole('option', { name: 'glm-4.7' }).click();
   // Composer basics: blank Send disabled, text enables it.
   const input = page.getByRole('textbox', { name: 'Message Karta' });
   await input.fill('  ');
@@ -49,7 +50,7 @@ test('offline shell, composer basics, no persistence', async ({ page, context })
   expect(unexpected).toEqual([]);
 });
 
-test('settings sections, drafts, reset, dismissal and keyboard trap', async ({ page }) => {
+test('settings sections, diagnostics, dismissal and keyboard trap', async ({ page }) => {
   // Deterministic offline daemon: the live Providers view shows its
   // daemon-connection state regardless of what is running locally.
   // Match by path only — a `**/api/*` glob would also swallow Vite's own
@@ -60,29 +61,17 @@ test('settings sections, drafts, reset, dismissal and keyboard trap', async ({ p
   const dialog = await settings(page);
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('heading', { name: 'Appearance', exact: true })).toBeVisible(); // the default section
-  // Providers is a live read-only view; drafts live in the fixture sections.
-  await dialog.getByRole('button', { name: 'Providers', exact: true }).click();
-  await expect(page.getByText('Daemon unreachable.')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Advanced', exact: true }).click();
-  const draftField = page.getByRole('textbox', { name: 'Server address' });
-  await draftField.fill('Draft only');
-  for (const section of ['MCP', 'Skills', 'Logging', 'Advanced', 'Providers']) {
+  for (const section of ['MCP', 'Logging', 'Advanced', 'Providers']) {
     await dialog.getByRole('button', { name: section, exact: true }).click();
     await expect(dialog.getByRole('heading', { name: section, exact: true })).toBeVisible();
   }
-  await expect(draftField).not.toBeVisible();
-  await dialog.getByRole('button', { name: 'Advanced', exact: true }).click();
-  await expect(draftField).toHaveValue('Draft only');
-  await page.getByRole('button', { name: 'Reset preview' }).click();
-  await expect(draftField).toHaveValue('127.0.0.1:9246');
   for (let i = 0; i < 30; i++) { await page.keyboard.press('Tab'); expect(await dialog.evaluate(el => el.contains(document.activeElement))).toBe(true); }
-  await draftField.fill('Discard me');
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeFocused();
   await settings(page);
   await dialog.getByRole('button', { name: 'Advanced', exact: true }).click();
-  await expect(draftField).toHaveValue('127.0.0.1:9246');
+  await expect(dialog.getByText(/Runtime configuration is managed/)).toBeVisible();
   await page.mouse.click(2, 2);
   await expect(dialog).toHaveCount(0);
 });

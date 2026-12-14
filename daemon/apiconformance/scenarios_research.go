@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -451,6 +452,18 @@ func scenarioChatOneSchema(ctx context.Context, d *Driver) error {
 			return fmt.Errorf("the chat exchange failed: %s", r.JSON502.Error.Message)
 		}
 		return fmt.Errorf("status %s", status(r.HTTPResponse))
+	}
+	state, err := d.Client.GetSessionStateWithResponse(ctx, "default")
+	if err != nil {
+		return fmt.Errorf("quick chat state: %w", err)
+	}
+	if state.JSON200 == nil || state.JSON200.Executions == nil {
+		return fmt.Errorf("quick chat state is missing execution metadata: %s", status(state.HTTPResponse))
+	}
+	if !slices.ContainsFunc(*state.JSON200.Executions, func(execution c.SessionExecution) bool {
+		return execution.Id == "exec-root-default" && execution.Status == "completed" && execution.FinishedAt != nil
+	}) {
+		return fmt.Errorf("quick chat state has no completed root after the final answer")
 	}
 	counts, bashCalls := seen.snapshot()
 	if len(counts) == 0 {

@@ -1,15 +1,9 @@
-// The session model (add-chat-modes): the session roster (Chat /
-// Ward Bots / Research shells), the ACTIVE session, and per-session
-// transcript state. The session's type IS the mode — there is no
-// toggle anywhere; switching sessions switches the conversation.
+// The conversation roster and the active session’s transcript.
 import {
   createSession,
-  ensureWarden,
-  leaveWard,
   getDefaultModel,
-  getSessionState,
+  getSessionState, lookupSessionState,
   listSessions,
-  listWards,
   syncChatMessages,
   type ChatMessage,
   type SessionExecution,
@@ -18,21 +12,10 @@ import {
 import { createTimeline, type Timeline, type GoalPlan } from '../../shared/sse/timeline.svelte';
 import { parseStamp, stampBefore, type Stamp } from '../timeline-event/stamps';
 
-/** One UNIQUE ward row: the ward plus its sessions (recency-ordered —
- * index 0 is the last executed). The warden (ward-<name>) is tagged. */
-export type WardGroup = {
-  ward: string;
-  title: string;
-  sessions: { session: SessionView; isWarden: boolean }[];
-  /** The session to activate when the ward is selected (the last
-   * executed; the warden when it is the only one). */
-  latestId: string;
-};
-
 export type SessionGroups = {
   chat: SessionView | null;
-  wardBots: WardGroup[];
-  research: SessionView[];
+  unassigned: SessionView[];
+  byAgent: Map<string, SessionView[]>;
 };
 
 export function createSessions() {
@@ -43,11 +26,6 @@ export function createSessions() {
   let model = $state(''); // catalog-backed picker sets this
   let loading = $state(true);
   let rosterError = $state('');
-  // The ward roster (v2): wards WITHOUT a live session still render as
-  // rows — selecting one ensures the ward's warden session.
-  let wards = $state<{ name: string; title?: string }[]>([]);
-  // The EXPANDED ward (its sessions render under it). Null = collapsed.
-  let expandedWard = $state<string | null>(null);
   let originalResearchIntent = $state<import('../../shared/api/schema').components['schemas']['OriginalResearchIntent'] | undefined>();
   // The session's execution rows (root, analyst, children) with their
   // cost — the Work tab's run footer (run-legibility).
@@ -61,51 +39,22 @@ export function createSessions() {
   let sendError = $state('');
 
   const groups = $derived.by<SessionGroups>(() => {
-    // Ward name → its bound sessions, RECENCY-ORDERED (the roster is
-    // recency-sorted globally, so insertion preserves that order —
-    // index 0 is the ward's last-executed session).
-    const byWard = new Map<string, SessionView[]>();
-    const g: SessionGroups = { chat: null, wardBots: [], research: [] };
+    const g: SessionGroups = { chat: null, unassigned: [], byAgent: new Map() };
     for (const s of sessions) {
       if (s.id === 'default') g.chat = s; // the ONE quick chat
       else if (s.type === 'research') {
-        if (s.ward) byWard.set(s.ward, [...(byWard.get(s.ward) ?? []), s]);
-        else g.research.push(s);
+        if (s.agent) g.byAgent.set(s.agent, [...(g.byAgent.get(s.agent) ?? []), s]);
+        else g.unassigned.push(s);
       }
       // Legacy chat-typed engine sessions (pre-migration goal runs)
       // stay out of the navigator until run-state surfacing lands.
     }
-    // ONE row per ward (unique): the ward + its sessions nested; the
-    // latest session is the selection target. Wards absent from the
-    // roster but holding sessions still group (deleted vault entries).
-    const rosterNames = new Set(wards.map((w) => w.name));
-    const names = new Set<string>([...rosterNames, ...byWard.keys()]);
-    for (const name of names) {
-      const bound = byWard.get(name) ?? [];
-      const meta = wards.find((w) => w.name === name);
-      g.wardBots.push({
-        ward: name,
-        title: meta?.title ?? name,
-        sessions: bound.map((s) => ({ session: s, isWarden: s.is_warden })),
-        latestId: bound[0]?.id ?? '',
-      });
-    }
-    // Most recently used ward first (its newest session's timestamp).
-    const at = (w: WardGroup) => w.sessions[0]?.session.updated_at ?? '';
-    g.wardBots.sort((a, b) => (at(b) ?? '').localeCompare(at(a) ?? ''));
     return g;
   });
   const active = $derived.by<SessionView | null>(
     () => sessions.find((s) => s.id === activeId) ?? null,
   );
-  // A bound active session auto-expands its ward (selecting any
-  // session of a ward reveals its siblings) — an EFFECT, never a
-  // state write inside the derived.
-  $effect(() => {
-    if (active?.ward) expandedWard = active.ward;
-  });
   const isResearch = $derived.by(() => active?.type === 'research');
-  const activeWard = $derived.by(() => active?.ward ?? '');
   // The active session's Timeline stream — ONE EventSource per active
   // research session, owned here above the views (workspace-panels G1
   // F4): Chat's live narration and the right panel's Work tab read the
@@ -237,8 +186,10 @@ export function createSessions() {
 
   let deletionEpoch = 0;
   const deletedAt = new Map<string, number>();
+  let rosterGeneration = 0;
 
   async function loadRoster() {
+    const generation = ++rosterGeneration;
     const epoch = deletionEpoch;
     let all: SessionView[] | null = null;
     // Page the roster until complete (bounded: 5 pages x 100 — beyond
@@ -256,24 +207,14 @@ export function createSessions() {
       if (!res.truncated || !res.nextCursor) break;
       cursor = res.nextCursor;
     }
-    if (epoch !== deletionEpoch) return; // a stale roster could resurrect a deleted session
+    if (generation !== rosterGeneration || epoch !== deletionEpoch) return;
     if (all !== null) {
       const active = sessions.find((s) => s.id === activeId);
-      if (incomplete && active && !all.some((s) => s.id === active.id)) all.push(active);
+      if (active && (incomplete || active.agent) && !all.some((s) => s.id === active.id)) all.push(active);
       sessions = all;
       rosterError = '';
     } else {
       rosterError = 'daemon';
-    }
-    // The ward roster rides along (fail-soft: wards are enrichment).
-    try {
-      const roster = await listWards();
-      if (roster) {
-        wards = roster.wards
-          .map((w) => ({ name: w.name, title: w.canonical_title ?? undefined }));
-      }
-    } catch {
-      /* wards are enrichment; sessions stand alone */
     }
     // The quick chat is ALWAYS there — locally injected when the daemon
     // omits it or the roster call fails (it is created on first send).
@@ -370,53 +311,32 @@ export function createSessions() {
     void loadState(sessionId);
   }
 
-  /** Select a WARD (its unique row): expand it and activate its LAST
-   * EXECUTED session — the warden is ensured only when the ward has
-   * no sessions at all. Selecting a session row picks that one. */
-  async function selectWard(ward: string, isCurrent: () => boolean = () => true) {
-    expandedWard = ward;
-    const group = groups.wardBots.find((g) => g.ward === ward);
-    if (group && group.latestId) {
-      await select(group.latestId);
-      return;
-    }
-    const res = await ensureWarden(ward);
-    if (!isCurrent()) return;
-    if (res.ok) {
-      await loadRoster();
-      if (!isCurrent()) return;
-      expandedWard = ward;
-      await select(res.sessionId);
-    } else {
-      sendError = res.error;
-    }
-  }
-
   /** Resolve an older session that is outside the bounded sidebar roster. */
   async function findResearch(id: string, isCurrent: () => boolean) {
     if (sessions.some((s) => s.id === id && s.type === 'research')) return 'found';
-    const state = await getSessionState(id);
+    const result = await lookupSessionState(id);
     if (!isCurrent()) return 'cancelled';
-    if (!state?.session || state.session.type !== 'research') return 'missing';
-    sessions = [...sessions, state.session];
+    if (result.status !== 'found') return result.status;
+    if (result.state.session.type !== 'research') return 'missing';
+    sessions = [...sessions, result.state.session];
     return 'found';
   }
 
-  /** [+ New Research]: create a shell session and activate it. */
-  async function newResearch(title?: string) {
-    const res = await createSession(title);
+  async function newChat(agent?: string, isCurrent = () => true, ward?: string) {
+    sendError = '';
+    const res = await createSession(undefined, agent, ward);
     if (res.ok) {
       await loadRoster();
+      if (!sessions.some((session) => session.id === res.session.id)) sessions = [res.session, ...sessions];
+      if (!isCurrent()) return false;
       await select(res.session.id);
-      return true;
+      return isCurrent();
     }
-    sendError = res.error;
+    if (isCurrent()) sendError = res.error;
     return false;
   }
 
-  /** Reconcile after every send outcome, failures included: the
-   * transcript re-syncs and the roster re-lists (a ward binding may
-   * have changed — the sidebar re-groups). */
+  /** Refresh the transcript and roster after every send outcome. */
   async function reconcile(sessionId = activeId) {
     const deletion = deletedAt.get(sessionId);
     if (deletion !== undefined && !sessions.some((s) => s.id === sessionId)) return;
@@ -440,17 +360,6 @@ export function createSessions() {
     }
   }
 
-  /** Leave the active session's ward (clears the binding; the session
-   * re-groups under Research; the roster refreshes). */
-  async function leaveActiveWard() {
-    const res = await leaveWard(activeId);
-    if (res.ok) {
-      await loadRoster();
-    } else {
-      sendError = res.error;
-    }
-  }
-
   /** Clear the ACTIVE session's transcript locally after a daemon clear. */
   function clearedLocally(sessionId: string) {
     transcripts = { ...transcripts, [sessionId]: [] };
@@ -471,31 +380,15 @@ export function createSessions() {
     if (activeId === sessionId) await select('default');
   }
 
-  async function deletedWardLocally(ward: string) {
-    const removed = sessions.filter((s) => s.ward === ward || (s.id === `ward-${ward}` && !s.ward));
-    const activeRemoved = removed.some((s) => s.id === activeId);
-    for (const s of removed) deletedAt.set(s.id, ++deletionEpoch);
-    sessions = sessions.filter((s) => !removed.some((r) => r.id === s.id));
-    wards = wards.filter((w) => w.name !== ward);
-    if (expandedWard === ward) expandedWard = null;
-    for (const s of removed) { delete transcripts[s.id]; delete cursors[s.id]; }
-    if (activeRemoved) await select('default');
-    await loadRoster();
-    return activeRemoved;
-  }
-
   return {
     load,
     loadRoster,
     select,
-    selectWard,
     findResearch,
-    leaveActiveWard,
-    newResearch,
+    newChat,
     reconcile,
     clearedLocally,
     deletedLocally,
-    deletedWardLocally,
     get groups() { return groups; },
     get sessions() { return sessions; },
     /** Whether a session id is in the client's roster — the Memory view
@@ -506,7 +399,6 @@ export function createSessions() {
     get activeId() { return activeId; },
     get active() { return active; },
     get isResearch() { return isResearch; },
-    get activeWard() { return activeWard; },
     get messages() { return transcripts[activeId] ?? []; },
     get cursor() { return cursors[activeId] ?? 0; },
     get model() { return model; },
@@ -525,11 +417,9 @@ export function createSessions() {
      *  never pass for the new one's). */
     get runSince() { return run && run.session === activeId ? run.at.ms : null; },
     get transcriptEpoch() { return transcriptEpoch; },
-    get expandedWard() { return expandedWard; },
     isRunning(id: string) {
       return sessions.some((s) => s.id === id && s.run === 'running');
     },
-    set expandedWard(value: string | null) { expandedWard = value; },
     get sendError() { return sendError; },
     set sendError(value: string) { sendError = value; },
   };

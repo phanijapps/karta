@@ -73,9 +73,16 @@ starter (copied under the ward's name on creation).
 - Imports stdlib, `zbot/zh/domain` and `gopkg.in/yaml.v3` only (no `agent-jk/` deps today) —
   sits in the `compaction/hooks/memory/tools/wards` tier of the dependency graph;
   NEVER imports `engine/*`, `server`, or client code.
-- The vault is USER DATA: after bootstrap this package reads it except
-  for an explicit, user-confirmed ward deletion through the daemon API.
-  Ward creation and other mutation belong to ward tools or the user.
+- The vault is user-owned. The management API explicitly creates, adopts,
+  moves, and relinks folders. The location registry lives in the daemon
+  home, and `.zbot/ward-id` carries the portable identity. Recovery checks
+  that marker before relinking. Agent setup may replace only the selected
+  ward’s `.zbot/` directory after explicit confirmation. The ward identity
+  and known model policy survive replacement.
+- Runtime file paths are ward-relative. The engine reads `.zbot/SYSTEM_INSTRUCTIONS.md`, legacy agent prompts,
+  and shared guidance through `domain.WardRuntimeFiles`. The daemon writes
+  approved prompts on agent save and projects completed work into daily
+  history without a model call.
 - Like `agent-jk/registry`, the package owns plain filesystem scans;
   I/O entry points still take `ctx` first (go-rules 2.2) and check
   cancellation between entries — individual os calls are not
@@ -89,3 +96,5 @@ starter (copied under the ward's name on creation).
 
 - `Conf.Raw` (yaml:"-") carries the parsed conf's source text — the
   hosting digest fingerprints it so any external edit is detectable.
+
+`setup_inspection.go` checks destinations without writing. `setup_transaction.go` stages runtime changes, journals them under the daemon home, and rolls back interrupted setup before legacy registration. The daemon holds the ward mutation gate through setup and manifest publication.

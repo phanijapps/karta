@@ -14,7 +14,7 @@ the product importable; the constitution forbids both (rules 6.3/6.4).
 
 - `main.go` — the Wails app (behind `//go:build !nogui`): flags `-home`,
   `-daemon`, `-address`, `-timeout` parsed before anything GUI; one
-  window (Karta, 1440×900); readiness via the sidecar, then `SetURL`.
+  window (Karta, 1280×800); readiness via the sidecar, then `SetURL`.
 - `main_nogui.go` — the `-tags nogui` stub, so vet/test/lint run without
   the webkit headers. The GUI file is linted WITH the real tag.
 - `pages.go` — the shell's whole UI: the "starting" and "did not start"
@@ -26,7 +26,9 @@ the product importable; the constitution forbids both (rules 6.3/6.4).
 - `webkitprobe/` (tag `webkit`) — cgo over the system WebKitGTK, the window's
   own engine, driven from Go; `TestWindowParity` uses it to hold the
   product's UI to its design in the real engine (Xvfb-backed, self-falsifying
-  with `KARTA_PARITY_PLANT=1`); `TestWindowModelMetadata` holds Settings →
+  with `KARTA_PARITY_PLANT=1`). It checks the removal card and verifies
+  that the agent creation fields and action can receive pointer input.
+  `TestWindowModelMetadata` holds Settings →
   Providers' Model metadata block to the bundled snapshot's provenance.
   **One session per process**: a second `New` after a session has quit
   aborts inside GTK, so each parity test is its own `go test` in
@@ -40,9 +42,8 @@ with `-tags gtk3` (`DESKTOP_TAGS`): Wails v3 defaults to GTK4/WebKitGTK-6.0
 and keeps the GTK3/WebKitGTK-4.1 stack (`libgtk-3-dev`,
 `libwebkit2gtk-4.1-dev`) behind that tag. **Run:** `./desktop/bin/karta`
 (closing the window ends the product; a SIGTERM to the shell does the
-same, product first). The window opens maximized (13) — the product's
-layout matches a maximized browser tab's on first run; the minimum stays
-1024×700.
+same, product first). The window opens centered at 1280×800 logical pixels, with native chrome
+and a 960×640 minimum. Smaller work areas cap the launch size and minimum.
 
 Thin means thin: no tray, no menus, no updater, no packaging, no UI of its
 own beyond the two pages.

@@ -15,7 +15,7 @@ test('Karta identity is consistent without changing compatibility paths', async 
   await mockChat(page);
   await page.goto('/');
   await expect(page).toHaveTitle('Karta');
-  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', 'Karta — local-first research. Wards, sessions, and your agents.');
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', 'Karta — local-first chats and agents.');
   const wordmark = page.locator('.wordmark');
   await expect(wordmark).toHaveText('Karta');
   await expect(page.getByRole('textbox', { name: 'Message Karta' })).toBeVisible();
@@ -27,7 +27,7 @@ test('Karta identity is consistent without changing compatibility paths', async 
   await page.route((url) => url.pathname.startsWith('/api/'), (route) => route.abort());
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
-  await expect(dialog.getByText('Karta', { exact: true })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
   // Compatibility-path labeling: config-origin providers name their source file.
   await dialog.getByRole('button', { name: 'Advanced', exact: true }).click();
   await expect(dialog.getByText('~/.zbot/config.yaml', { exact: false }).first()).toBeVisible();

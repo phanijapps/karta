@@ -23,6 +23,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 
 	"zbot/zh/domain"
 )
@@ -30,7 +31,9 @@ import (
 // Vault is an opened ward vault root. All operations scan on demand (v1
 // vaults are small; hot-reload lands with slice 3's sticky ward).
 type Vault struct {
-	root string
+	root      string
+	locations *locationRegistry
+	historyMu sync.Mutex
 }
 
 // ErrUnknownWard is returned by Detail for a name that is not a ward in
@@ -57,15 +60,34 @@ func (v *Vault) Root() string { return v.root }
 // WardDir names a ward's directory when the ward exists (a directory
 // under the root); the path is the vault's own to build.
 func (v *Vault) WardDir(name string) (string, bool) {
-	if name == "" || strings.HasPrefix(name, ".") || strings.ContainsAny(name, "/\\") {
+	if !validWardName(name) {
 		return "", false
+	}
+	if loc := v.location(name); loc != nil {
+		return loc.Path, !loc.Orphaned
 	}
 	dir := filepath.Join(v.root, name)
-	// Lstat: a symlink is not a member ward (Detail's rule)
-	if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
-		return "", false
+	info, err := os.Lstat(dir)
+	return dir, err == nil && info.IsDir() && !v.isRelocatedWard(dir)
+}
+
+func (v *Vault) isRelocatedWard(dir string) bool {
+	r := v.locations
+	if r == nil {
+		return false
 	}
-	return dir, true
+	id, err := readWardID(dir)
+	if err != nil {
+		return false
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	for _, entry := range r.entries {
+		if entry.ID == id {
+			return true
+		}
+	}
+	return false
 }
 
 // Index scans the vault and returns every ward ordered by name. Hidden
@@ -79,18 +101,38 @@ func (v *Vault) Index(ctx context.Context) ([]WardInfo, error) {
 	if err != nil {
 		return nil, fmt.Errorf("wards: index %s: %w", v.root, err)
 	}
-	infos := make([]WardInfo, 0, len(entries))
+	names := make(map[string]bool, len(entries))
 	for _, e := range entries {
-		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
-			continue
+		if e.IsDir() && validWardName(e.Name()) {
+			names[e.Name()] = true
 		}
+	}
+	if r := v.locations; r != nil {
+		r.mu.RLock()
+		for name := range r.entries {
+			names[name] = true
+		}
+		r.mu.RUnlock()
+	}
+	infos := make([]WardInfo, 0, len(names))
+	for name := range names {
 		if err := ctx.Err(); err != nil {
 			return nil, fmt.Errorf("wards: index: %w", err)
 		}
-		info, err := v.indexWard(ctx, e.Name())
+		location := v.location(name)
+		if location != nil && location.Orphaned {
+			infos = append(infos, WardInfo{Name: name, Archetype: "generic", Location: location})
+			continue
+		}
+		dir, ok := v.WardDir(name)
+		if !ok {
+			continue
+		}
+		info, err := v.indexWard(ctx, name, dir)
 		if err != nil {
 			return nil, err
 		}
+		info.Location = location
 		infos = append(infos, info)
 	}
 	sort.Slice(infos, func(i, j int) bool { return infos[i].Name < infos[j].Name })
@@ -100,8 +142,7 @@ func (v *Vault) Index(ctx context.Context) ([]WardInfo, error) {
 // indexWard builds one ward's summary: conf parse (or the failure
 // finding), lint, and canonical title. Lint I/O failures propagate —
 // an unreadable ward is an environment error, not a lint result.
-func (v *Vault) indexWard(ctx context.Context, name string) (WardInfo, error) {
-	dir := filepath.Join(v.root, name)
+func (v *Vault) indexWard(ctx context.Context, name, dir string) (WardInfo, error) {
 	info := WardInfo{Name: name, Archetype: "generic"}
 	// v2 identity rides every index (absent .zbot = zero defaults).
 	zc := ReadZbotConfig(dir)
@@ -141,22 +182,15 @@ func (v *Vault) indexWard(ctx context.Context, name string) (WardInfo, error) {
 // matches Index's rules, so Detail never escapes the vault through a
 // link.
 func (v *Vault) Detail(ctx context.Context, name string) (WardDetail, error) {
-	if !validWardName(name) {
+	location := v.location(name)
+	if location != nil && location.Orphaned {
+		return WardDetail{}, fmt.Errorf("ward %q: %w", name, domain.ErrWardOrphaned)
+	}
+	dir, ok := v.WardDir(name)
+	if !ok {
 		return WardDetail{}, fmt.Errorf("wards: detail %q: %w", name, ErrUnknownWard)
 	}
-	dir := filepath.Join(v.root, name)
-	// Lstat: a symlink (even to a directory) is not a member ward.
-	info, err := os.Lstat(dir)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return WardDetail{}, fmt.Errorf("wards: detail %q: %w", name, ErrUnknownWard)
-		}
-		return WardDetail{}, fmt.Errorf("wards: detail %q: %w", name, err)
-	}
-	if !info.IsDir() {
-		return WardDetail{}, fmt.Errorf("wards: detail %q: %w", name, ErrUnknownWard)
-	}
-	detail := WardDetail{Info: WardInfo{Name: name, Archetype: "generic"}, Findings: []Finding{}}
+	detail := WardDetail{Info: WardInfo{Name: name, Archetype: "generic", Location: location}, Findings: []Finding{}}
 	// v2 identity rides the detail too (conf-less wards included).
 	zc := ReadZbotConfig(dir)
 	detail.Info.Description, detail.Info.LastUsed = zc.Description, zc.LastUsed

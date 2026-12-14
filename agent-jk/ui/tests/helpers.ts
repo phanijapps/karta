@@ -4,7 +4,7 @@ import { test as base, expect } from '@playwright/test';
 // daemon. The shell now loads and saves its layout/appearance over
 // GET/PUT /api/ui/preferences; a spec that does not mock those paths would
 // otherwise reach the LIVE daemon through the dev proxy and write test
-// residue into the operator's ~/.zbot/config/ui.yaml. The auto fixture
+// residue into the operator's ~/.zbot/ui/. The auto fixture
 // answers {} to every GET and swallows every PUT unless the spec installs
 // its own route for the path (routes registered later win).
 export type PreferencesDaemon = { stored: Record<string, unknown> | null; puts: Record<string, any>[] };
@@ -40,7 +40,7 @@ export const test = base.extend<{ preferencesDaemon: PreferencesDaemon; pageErro
     // network-level interception (page.route and context.route alike), and
     // a spec that unroutes its mocks mid-test (or reloads within the 400 ms
     // debounce) would otherwise reach the live daemon through the dev proxy
-    // and write test residue into the operator's ~/.zbot/config/ui.yaml —
+    // and write test residue into the operator's ~/.zbot/ui/ —
     // observed, timing-dependent under parallel workers. Installed at the
     // CONTEXT level so every page of a test (auxiliary pages included) gets
     // it; a spec that needs the network path (ui-preferences.spec's
@@ -69,7 +69,7 @@ export const test = base.extend<{ preferencesDaemon: PreferencesDaemon; pageErro
     // The fallback daemon for the GET (and any PUT a spec lets through at
     // the network level): context-wide, so auxiliary pages are hermetic
     // too; a spec's own page route for the path wins over it.
-    await context.route((url) => url.pathname === '/api/ui/preferences', (route) => {
+    await context.route((url) => url.pathname.startsWith('/api/ui/preferences'), (route) => {
       if (route.request().method() === 'GET') {
         return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(state.stored ?? {}) });
       }

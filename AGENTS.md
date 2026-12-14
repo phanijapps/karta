@@ -37,8 +37,8 @@ the rebrand does not authorize an API or data migration.
    `~/.zbot/config/{prompts,mcps,providers,schedules}/**` — the system
    prompts are **prompt kinds**: one YAML array per kind under
    `config/prompts/kinds/`, each entry rendered as a tag (27) — and the
-   daemon-owned shell preferences `~/.zbot/config/ui.yaml` + `ui.epoch`
-   (behind `GET/PUT /api/ui/preferences`; written only by the daemon, read
+   daemon-owned shell preferences `~/.zbot/ui/{appearance.yaml,layout.yaml,ui.epoch}`
+   (behind `GET/PUT /api/ui/preferences` and its section endpoints; written only by the daemon, read
    by every client through the contract, never by the agent — go-rules
    5.5a). Also under the home: `data/indexes/skills.json` — the
   derived skill index, rewritten at boot (34). Two scoped
@@ -50,10 +50,14 @@ the rebrand does not authorize an API or data migration.
    OUTSIDE `~/.zbot` (default OS-aware `~/Documents/wards`, overridable
    via `wards.vault_root` in config.yaml; absolute paths only, and the
    resolver REJECTS roots inside `~/.zbot` — wards are documented
-   knowledge the user owns, not daemon state). The daemon only reads
-   and lints the vault, except for explicit user-confirmed ward deletion
-   through the daemon API (which removes that ward and its sessions);
-   bootstrap creates it and seeds the archetype
+   knowledge the user owns, not daemon state). The daemon reads and lints the vault. User-confirmed adoption, creation,
+   relocation, deletion, and explicit replacement of a ward’s runtime directory may modify ward folders through the daemon API. Setup recovery records live in `~/.zbot/config/ward-setup/`. A confirmed replacement preserves the ward identity and known model policy.
+   `~/.zbot/config/wards.yaml` maps stable ward IDs and existing session-facing
+   names to registered locations outside the daemon home. Ward metadata may
+   carry the portable ID, shared SYSTEM_INSTRUCTIONS.md and MEMORY.md,
+   ward-owned skills under .zbot/skills/, and a
+   local daily history derived from completed executions. Deletion removes
+   the ward and its sessions. Bootstrap creates the vault and seeds the archetype
    templates plus a `.gitignore` starter write-once, never overwriting
    user files. (c) the **model-metadata catalog refresh** — an explicit
    operator action (a Settings control, or the API) issuing ONE GET of the
@@ -83,7 +87,7 @@ the rebrand does not authorize an API or data migration.
 
 The tree IS the shape below — one tree since 10 (the donor was deleted
 when both binaries passed the conformance suite; the nine changes that
-built it are archived under `openspec/changes/archive/`).
+built it are recorded in Git history).
 `docs/design-docs/repository-layout.md` is the ratified target.
 
 ```
@@ -120,8 +124,8 @@ desktop/                 # THE WINDOW — module zbot/desktop (rule 6.5): a Wail
                          #   client, then the UI the product serves, and takes the product down with the window. A CLIENT:
                          #   its closure is exactly itself + zbot/daemon/apiclient; nothing imports it. sidecar/ (the
                          #   process manager, plain Go, tested headless) is the substance; main.go (behind !nogui) is thin.
-docs/product/            # product truth
-docs/architecture/       # founding brief, the layout goal, research
+docs/product-specs/      # product context and contract index
+docs/design-docs/        # founding brief, design rationale and layout
 third_party/            # gitignored: the vendored LadybugDB driver + engine + extensions (made by `task setup:alaya`, pinned)
 golangci.yml             # the one lint config, every module lints with it
 scripts/gates.sh         # the engineering gates (rule 6.x here); scripts/hygiene-gates.sh the ratchet (rule 7)
@@ -175,8 +179,9 @@ imports it.
 
 ## Working Rules
 
-- Planning changes: use OpenSpec (`openspec/`). Specs live in
-  `openspec/specs/`, in-flight changes in `openspec/changes/`.
+- Record proposed cross-cutting work in [PLANS.md](PLANS.md) and durable design
+  decisions in [docs/design-docs/](docs/design-docs/). Update the relevant
+  product documentation, contract and tests when behavior changes.
 - This constitution is the authoritative statement of the brief's rules. A
   change that alters any rule encoded here updates the corresponding AGENTS.md
   file in the same change.
@@ -282,7 +287,7 @@ is deleted, not allowlisted.
 
 A task is **not** done until every applicable box is true:
 
-1. **Spec & Constitution Aligned:** Implementation matches the active `openspec/changes/` spec. If any architectural rule changed, the corresponding `AGENTS.md` was updated in the same change.
+1. **Scope & Constitution Aligned:** Implementation matches the agreed scope and current [product documentation](docs/product-specs/index.md). If any architectural rule changed, the corresponding `AGENTS.md` was updated in the same change.
 2. **Contract Synced:** Any API/SSE change started in `contracts/openapi.yaml`, regenerated via `task codegen`, and has matching handler + client usage.
 3. **Observable:** New agent steps, tool calls, delegations, hook decisions, or compaction runs emit structured events to `zh/eventbus` and have test coverage proving emission.
 4. **Package Docs Updated:** Every new Go package under zh/, shards/, engines/, daemon/ or agent-jk/ has a short, plain-English `AGENTS.md` explaining its responsibility, boundaries, and key entrypoints.

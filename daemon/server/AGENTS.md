@@ -101,8 +101,8 @@ shard. Never imports clients or UI code. `agent_handlers.go` exposes
   JSON-mutation rule, protected instead by trusted-Host plus Origin
   enforcement; every other route keeps the JSON rule.
 - Shell preferences (ui_preferences_handlers.go over daemon/uiprefs):
-  `GET /api/ui/preferences` reads `config/ui.yaml` fresh and reserves the
-  calling page the next write `epoch` (the counter file `config/ui.epoch`;
+  `GET /api/ui/preferences` reads the appearance and layout sections and reserves the
+  calling page the next write `epoch` (the counter file `ui/ui.epoch`;
   a missing or unparseable document yields no stored fields, only the
   epoch — logged, never an error; an unreadable or malformed counter is a
   500, never a silent reset; the document is never written on a read, and
@@ -199,3 +199,5 @@ shard. Never imports clients or UI code. `agent_handlers.go` exposes
 **Continue (33).** `POST /api/sessions/{id}/continue` reaches the engine through `SetEngineExtender` (boot wires the intent wrapper's `ExtendSteps`): a grant extends a live run's step bound — the model decides at the bound itself (a tool-free checkpoint, `engines/einohand/budget.go`) — and answers 409 `not_active` with no live run.
 
 **An update keeps the manifest's `description:` (36).** `keepMCPDescription` (in `registry_handlers.go`) carries the current line through `PATCH /api/mcps/{name}` — a toggle, an edit, a rename — and the edit-as-JSON replace: the contract has no `description` field, so a PATCH body cannot hold one, and the paste mapper drops the key with a warning; the manifest would otherwise be re-rendered without it. `TestMcpUpdateKeepsTheDescription`.
+
+`agent_setup.go` coordinates the model policy check, ward mutation gate, and agent manifest writer for New Agent. Recovery choices come from the product’s ward setup seam.

@@ -7,6 +7,7 @@ package registry
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"os"
@@ -21,6 +22,8 @@ import (
 // explicit empty slices (`tools: []`, `mcps: []`) serialize explicitly instead
 // of being omitted and widening to "all" on reload.
 type agentFileSpec struct {
+	Type               AgentType  `yaml:"type,omitempty"`
+	WardDefault        bool       `yaml:"ward_default,omitempty"`
 	Name               string     `yaml:"name"`
 	DisplayName        string     `yaml:"display_name,omitempty"`
 	Description        string     `yaml:"description,omitempty"`
@@ -38,6 +41,8 @@ type agentFileSpec struct {
 	MaxParallel        int        `yaml:"max_parallel,omitempty"`
 	AllowedSubagents   []string   `yaml:"allowed_subagents,omitempty"`
 	SystemPrompt       string     `yaml:"system_prompt,omitempty"`
+	WardPrompt         bool       `yaml:"ward_prompt,omitempty"`
+	AlayaEnabled       *bool      `yaml:"alaya_enabled,omitempty"`
 	Prompt             string     `yaml:"prompt,omitempty"`
 	MaxDepth           int        `yaml:"max_depth,omitempty"`
 	RequireToolUse     bool       `yaml:"require_tool_use,omitempty"`
@@ -48,6 +53,7 @@ type agentFileSpec struct {
 
 func marshalAgentYAML(spec AgentSpec) ([]byte, error) {
 	f := agentFileSpec{
+		Type: spec.Type, WardDefault: spec.WardDefault,
 		Name:               spec.Name,
 		DisplayName:        spec.DisplayName,
 		Description:        spec.Description,
@@ -63,6 +69,8 @@ func marshalAgentYAML(spec AgentSpec) ([]byte, error) {
 		MaxParallel:        spec.MaxParallel,
 		AllowedSubagents:   spec.AllowedSubagents,
 		SystemPrompt:       spec.SystemPrompt,
+		WardPrompt:         spec.WardPrompt,
+		AlayaEnabled:       spec.AlayaEnabled,
 		Prompt:             spec.Prompt,
 		MaxDepth:           spec.MaxDepth,
 		RequireToolUse:     spec.RequireToolUse,
@@ -97,9 +105,28 @@ func marshalAgentYAML(spec AgentSpec) ([]byte, error) {
 	return raw, nil
 }
 
+// AgentSetupManifestDigest binds a ward setup journal to the exact manifest
+// the registry will publish. Call inside the validated prompt writer.
+func AgentSetupManifestDigest(spec AgentSpec) (string, error) {
+	spec.SystemPrompt = ""
+	raw, err := marshalAgentYAML(spec)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x", sha256.Sum256(raw)), nil
+}
+
 // CreateAgent writes ~/.zbot/agents/<name>.yaml atomically with no-clobber
 // semantics and publishes it immediately to the registry snapshot.
 func (r *Registry) CreateAgent(spec AgentSpec) (AgentSpec, error) {
+	return r.CreateAgentWithPrompt(spec, nil)
+}
+
+// AgentPromptWriter saves the instructions and returns a rollback for a failed manifest write.
+type AgentPromptWriter func(AgentSpec) (func() error, error)
+
+// CreateAgentWithPrompt persists ward-owned instructions before publishing the manifest.
+func (r *Registry) CreateAgentWithPrompt(spec AgentSpec, writePrompt AgentPromptWriter) (AgentSpec, error) {
 	if IsSystemAgent(spec.Name) {
 		return AgentSpec{}, mutationErr(ErrProtected, "agent %q is a reserved system agent", spec.Name)
 	}
@@ -116,15 +143,17 @@ func (r *Registry) CreateAgent(spec AgentSpec) (AgentSpec, error) {
 	if err := validateAgentSpec(&spec, filepath.Dir(dir)); err != nil {
 		return AgentSpec{}, mutationErr(ErrInvalidManifest, "%v", err)
 	}
-	raw, err := marshalAgentYAML(spec)
-	if err != nil {
-		var me *MutationError
-		if errors.As(err, &me) {
-			return AgentSpec{}, me
-		}
-		return AgentSpec{}, mutationErr(ErrInvalidManifest, "encode: %v", err)
-	}
 	curSnap := r.snap.Load()
+	if err := curSnap.checkAgentDefault(spec); err != nil {
+		return AgentSpec{}, err
+	}
+	if spec.WardPrompt {
+		for _, agent := range curSnap.Agents {
+			if agent.Name != spec.Name && agent.Ward == spec.Ward && agent.WardPrompt {
+				return AgentSpec{}, mutationErr(ErrInvalidManifest, "ward %q already has an agent using its system instructions", spec.Ward)
+			}
+		}
+	}
 	if len(curSnap.Agents) >= agentCapacity {
 		return AgentSpec{}, mutationErr(ErrCapacity, "the agent list is full (%d)", agentCapacity)
 	}
@@ -134,12 +163,27 @@ func (r *Registry) CreateAgent(spec AgentSpec) (AgentSpec, error) {
 	if paths := curSnap.AgentConflicts[spec.Name]; len(paths) > 0 {
 		return AgentSpec{}, mutationErr(ErrDuplicateName, "agent %q has conflicting definitions on disk (%s)", spec.Name, strings.Join(paths, ", "))
 	}
+	var rollback func() error
+	if spec.WardPrompt {
+		rollback, err = prepareWardPrompt(&spec, writePrompt)
+		if err != nil {
+			return AgentSpec{}, err
+		}
+	}
+	raw, err := marshalAgentYAML(spec)
+	if err != nil {
+		var me *MutationError
+		if errors.As(err, &me) {
+			return AgentSpec{}, undoAgentPrompt(rollback, me)
+		}
+		return AgentSpec{}, undoAgentPrompt(rollback, mutationErr(ErrInvalidManifest, "encode: %v", err))
+	}
 	target, err := installNoClobber(dir, spec.Name+".yaml", raw)
 	if err != nil {
 		if errors.Is(err, errFileExists) {
-			return AgentSpec{}, mutationErr(ErrDuplicateName, "the target file %s already exists", target)
+			return AgentSpec{}, undoAgentPrompt(rollback, mutationErr(ErrDuplicateName, "the target file %s already exists", target))
 		}
-		return AgentSpec{}, r.ioFail(KindAgent, err)
+		return AgentSpec{}, undoAgentPrompt(rollback, r.ioFail(KindAgent, err))
 	}
 	newSnap := r.reloadKindLocked(KindAgent)
 	created, ok := newSnap.Agents[spec.Name]
@@ -149,10 +193,18 @@ func (r *Registry) CreateAgent(spec AgentSpec) (AgentSpec, error) {
 	return created, nil
 }
 
+// AgentUpdateOptions controls fields that must be resolved under the mutation lock.
+type AgentUpdateOptions struct {
+	WardDefault        *bool
+	ValidateAssignment func(AgentSpec) error
+	WritePrompt        AgentPromptWriter
+	KeepPrompt         bool
+}
+
 // UpdateAgent replaces the named agent's runtime-enforced fields wholesale at
 // its existing YAML path while preserving any legacy read-only keys on disk.
 // Agent names are immutable.
-func (r *Registry) UpdateAgent(name string, next AgentSpec) (AgentSpec, error) {
+func (r *Registry) UpdateAgent(name string, next AgentSpec, options AgentUpdateOptions) (AgentSpec, error) {
 	if IsSystemAgent(name) {
 		return AgentSpec{}, mutationErr(ErrProtected, "agent %q is a protected system agent", name)
 	}
@@ -173,7 +225,22 @@ func (r *Registry) UpdateAgent(name string, next AgentSpec) (AgentSpec, error) {
 	}
 	// Preserve immutable name and any legacy read-only keys not exposed on AgentUpdate.
 	next.Name = cur.Name
+	if next.Type == "" {
+		next.Type = cur.Type
+	}
+	if options.WardDefault != nil {
+		next.WardDefault = *options.WardDefault
+	} else {
+		next.WardDefault = next.EffectiveType() == AgentWard && cur.WardDefault
+	}
 	next.Prompt = cur.Prompt
+	next.WardPrompt = cur.WardPrompt
+	if next.AlayaEnabled == nil {
+		next.AlayaEnabled = cur.AlayaEnabled
+	}
+	if next.WardPrompt && next.Ward != cur.Ward {
+		return AgentSpec{}, fmt.Errorf("%w: move the ward to change this agent's folder location", ErrAgentAssignment)
+	}
 	next.MaxDepth = cur.MaxDepth
 	next.RequireToolUse = cur.RequireToolUse
 	next.RequiredToolGroups = cur.RequiredToolGroups
@@ -183,16 +250,31 @@ func (r *Registry) UpdateAgent(name string, next AgentSpec) (AgentSpec, error) {
 	if err := validateAgentSpec(&next, filepath.Dir(dir)); err != nil {
 		return AgentSpec{}, mutationErr(ErrInvalidManifest, "%v", err)
 	}
+	if options.ValidateAssignment != nil {
+		if err := options.ValidateAssignment(next); err != nil {
+			return AgentSpec{}, err
+		}
+	}
+	if err := curSnap.checkAgentDefault(next); err != nil {
+		return AgentSpec{}, err
+	}
+	var rollback func() error
+	if next.WardPrompt && !options.KeepPrompt {
+		rollback, err = prepareWardPrompt(&next, options.WritePrompt)
+		if err != nil {
+			return AgentSpec{}, err
+		}
+	}
 	raw, err := marshalAgentYAML(next)
 	if err != nil {
 		var me *MutationError
 		if errors.As(err, &me) {
-			return AgentSpec{}, me
+			return AgentSpec{}, undoAgentPrompt(rollback, me)
 		}
-		return AgentSpec{}, mutationErr(ErrInvalidManifest, "encode: %v", err)
+		return AgentSpec{}, undoAgentPrompt(rollback, mutationErr(ErrInvalidManifest, "encode: %v", err))
 	}
 	if err := replaceFile(cur.Path, raw); err != nil {
-		return AgentSpec{}, r.ioFail(KindAgent, err)
+		return AgentSpec{}, undoAgentPrompt(rollback, r.ioFail(KindAgent, err))
 	}
 	newSnap := r.reloadKindLocked(KindAgent)
 	updated, ok := newSnap.Agents[name]
@@ -231,4 +313,23 @@ func (r *Registry) DeleteAgent(name string) error {
 	}
 	r.reloadKindLocked(KindAgent)
 	return nil
+}
+
+func prepareWardPrompt(spec *AgentSpec, writer AgentPromptWriter) (func() error, error) {
+	if writer == nil {
+		return nil, mutationErr(ErrInvalidManifest, "ward prompt storage is unavailable")
+	}
+	rollback, err := writer(*spec)
+	if err != nil {
+		return nil, mutationErr(ErrIO, "save ward prompt: %v", err)
+	}
+	spec.SystemPrompt = ""
+	return rollback, nil
+}
+
+func undoAgentPrompt(rollback func() error, err error) error {
+	if rollback != nil {
+		return errors.Join(err, rollback())
+	}
+	return err
 }

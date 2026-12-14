@@ -1,8 +1,12 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { deleteAgent, getAgent, listWards, type AgentDetail, type AgentEntry } from '../../shared/api/client';
+  import { ChevronLeft, ChevronRight } from '@lucide/svelte';
+  import AgentMark from '../../shared/ui/AgentMark.svelte';
+  import { deleteAgent, getAgent, type AgentDetail, type AgentEntry } from '../../shared/api/client';
   import type { AgentRoster } from '../../entities/agent/agents.svelte';
   import AgentForm from './AgentForm.svelte';
+  import WardLocations from './WardLocations.svelte';
+  let showLocations = $state(false);
 
   let {
     roster,
@@ -14,10 +18,14 @@
     onstartchat: (agent: AgentEntry) => void;
   } = $props();
 
-  let mode = $state<'list' | 'create' | 'edit'>('list');
+  let mode = $state<'list' | 'edit'>('list');
+  let creating = $state(false);
+  let selectedName = $state('');
+  const selected = $derived(roster.wardAgents.find((agent) => agent.name === selectedName));
+  let rosterList = $state<HTMLUListElement>();
+  let detailHeading = $state<HTMLHeadingElement>();
   let editing = $state<AgentDetail | null>(null);
   let loadErr = $state('');
-  let wards = $state<string[]>([]);
   let deleting = $state<AgentEntry | null>(null);
   let deleteDialog = $state<HTMLDialogElement>();
   // The Delete button that opened the card: focus returns to it on close
@@ -32,7 +40,6 @@
 
   $effect(() => {
     void roster.refresh();
-    void listWards().then((r) => { wards = r?.wards.map((w) => w.name) ?? []; });
   });
   $effect(() => {
     if (initialEdit && initialEdit !== handledInitial) {
@@ -47,10 +54,13 @@
   function openCreate() {
     loadErr = '';
     editing = null;
-    mode = 'create';
+    newAgentButton?.focus();
+    creating = true;
   }
 
   async function openEdit(name: string) {
+    await roster.refresh();
+    if (!roster.wardAgents.some((agent) => agent.name === name)) return;
     loadErr = '';
     const res = await getAgent(name);
     if (!res.ok) {
@@ -61,10 +71,33 @@
     mode = 'edit';
   }
 
-  async function onSaved() {
+  async function onSaved(saved: AgentDetail) {
+    const wasCreating = creating;
+    creating = false;
+    if (wasCreating) selectedName = '';
     mode = 'list';
     editing = null;
     await roster.refresh();
+    if (wasCreating) await focusRow(saved.name);
+  }
+
+  async function focusRow(name: string) {
+    await tick();
+    const row = Array.from(rosterList?.querySelectorAll<HTMLButtonElement>('button[data-agent]') ?? [])
+      .find((button) => button.dataset.agent === name);
+    (row ?? newAgentButton)?.focus();
+  }
+
+  async function openDetails(agent: AgentEntry) {
+    selectedName = agent.name;
+    await tick();
+    detailHeading?.focus();
+  }
+
+  function closeDetails() {
+    const name = selectedName;
+    selectedName = '';
+    void focusRow(name);
   }
 
   function askDelete(agent: AgentEntry, trigger: HTMLButtonElement) {
@@ -92,34 +125,37 @@
     }
     deleteDialog?.close();
     deleting = null;
+    selectedName = '';
     await roster.refresh();
     await tick();
     newAgentButton?.focus();
   }
 
   function workspaceLabel(a: AgentEntry): string {
-    if (a.ward) return `ward:${a.ward}`;
     if (a.folder) return `folder:${a.folder}`;
     return 'run dir';
   }
 </script>
 
-<section class="agents-hub" aria-label="Agents">
-  {#if mode === 'create' || mode === 'edit'}
-    <AgentForm initial={editing} {wards} onsaved={() => void onSaved()} oncancel={() => { mode = 'list'; editing = null; }} />
+<section class="workspace-page" aria-label="Agents">
+  {#if mode === 'edit'}
+    <AgentForm initial={editing} onsaved={(agent) => void onSaved(agent)} oncancel={() => { mode = 'list'; editing = null; }} />
   {:else}
-    <header class="hub-head">
-      <div>
-        <h1>Agents</h1>
-        <p class="muted sub">Declarative YAML agents under <code>~/.zbot/agents/</code>. Each owns its folder or ward while sharing common Alaya memory.</p>
+    <header class="workspace-page-head">
+      <h1>Agents</h1>
+      <div class="header-actions">
+        <button type="button" class="studio-btn" onclick={() => { showLocations = true; }}>Ward locations</button>
+        <button type="button" class="studio-btn primary" bind:this={newAgentButton} onclick={openCreate}>Create agent</button>
       </div>
-      <button type="button" class="studio-btn primary" bind:this={newAgentButton} onclick={openCreate}>New agent</button>
     </header>
 
     {#if loadErr}
       <p class="banner err" role="alert">{loadErr}</p>
     {/if}
 
+    {#if roster.unavailable}
+      <div class="banner err"><p role="alert">Could not load agents.</p><button class="studio-btn" type="button" disabled={roster.loading} onclick={() => void roster.refresh()}>Retry</button></div>
+    {/if}
     {#if roster.loadErrors.length > 0}
       <div class="banner warn" role="status" aria-label="Agent load errors">
         <strong>{roster.loadErrors.length} agent file{roster.loadErrors.length === 1 ? '' : 's'} failed to load</strong>
@@ -131,40 +167,47 @@
       </div>
     {/if}
 
-    {#if !roster.loaded}
+    {#if selected}
+      <section class="detail studio-card" aria-labelledby="agent-details-title">
+        <button type="button" class="directory-back" onclick={closeDetails}><ChevronLeft size={16} /> All agents</button>
+        <div class="detail-title">
+          <AgentMark label={selected.display_name || selected.name} />
+          <div><h2 id="agent-details-title" tabindex="-1" bind:this={detailHeading!}>{selected.display_name || selected.name}</h2>
+            <p class="mono muted">${selected.name}</p>
+          </div>
+        </div>
+        {#if selected.description}<p>{selected.description}</p>{/if}
+        <p class="muted detail-meta">{workspaceLabel(selected)}
+          {#if selected.model} · <span class="mono">{selected.model}</span>{/if}
+        </p>
+        <div class="row-actions">
+          <button type="button" class="studio-btn primary" onclick={() => selected && onstartchat(selected)}>Chat</button>
+          <button type="button" class="studio-btn" onclick={() => void openEdit(selectedName)}>Configure</button>
+          <button type="button" class="studio-btn danger" onclick={(e) => selected && askDelete(selected, e.currentTarget)}>Delete</button>
+        </div>
+      </section>
+    {:else if !roster.loaded && !roster.unavailable}
       <p class="muted">Loading agents…</p>
-    {:else if roster.list.length === 0}
+    {:else if roster.wardAgents.length === 0 && !roster.unavailable}
       <div class="empty studio-card">
         <h3>No agents yet</h3>
-        <p class="muted">Create your first YAML agent with its own local folder or ward.</p>
-        <button type="button" class="studio-btn primary" onclick={openCreate}>New agent</button>
       </div>
-    {:else}
-      <ul class="roster" aria-label="Configured agents">
-        {#each roster.list as agent (agent.name)}
-          <li class="studio-card row">
-            <div class="row-main">
-              <div class="row-title">
-                <span class="agent-pill">${agent.name}</span>
-                {#if agent.display_name && agent.display_name !== agent.name}
-                  <strong>{agent.display_name}</strong>
-                {/if}
-                <span class="badge mono">{workspaceLabel(agent)}</span>
-                {#if agent.model}<span class="badge mono">{agent.model}</span>{/if}
-                {#if agent.max_steps}<span class="badge tabular">{agent.max_steps} steps</span>{/if}
-              </div>
-              {#if agent.description}
-                <p class="muted desc">{agent.description}</p>
-              {/if}
-              <p class="meta muted">
-                Tools: {agent.tools === undefined ? 'all' : agent.tools.length === 0 ? 'none' : agent.tools.join(', ')}
-                {#if agent.compaction} · Compaction: {agent.compaction}{/if}
-              </p>
-            </div>
+    {:else if roster.wardAgents.length > 0}
+      <ul class="directory-list" aria-label="Configured agents" bind:this={rosterList!}>
+        {#each roster.wardAgents as agent (agent.name)}
+          <li class="directory-line">
+            <button type="button" class="directory-row" data-agent={agent.name} aria-labelledby={`agent-name-${agent.name}${agent.description ? ` agent-purpose-${agent.name}` : ''}`} aria-describedby={`agent-meta-${agent.name}`} onclick={() => void openDetails(agent)}>
+              <AgentMark label={agent.display_name || agent.name} />
+              <span class="directory-label">
+                <strong id={`agent-name-${agent.name}`}>{agent.display_name || agent.name}</strong>
+                {#if agent.description}<span class="directory-description" id={`agent-purpose-${agent.name}`}>{agent.description}</span>{/if}
+                <span class="directory-meta muted" id={`agent-meta-${agent.name}`}><code>${agent.name}</code>{#if agent.ward} · {agent.ward}{/if}{#if agent.model} · {agent.model}{/if}</span>
+              </span>
+              <ChevronRight size={16} />
+            </button>
             <div class="row-actions">
-              <button type="button" class="studio-btn primary" onclick={() => onstartchat(agent)}>Chat</button>
-              <button type="button" class="studio-btn" onclick={() => void openEdit(agent.name)}>Configure</button>
-              <button type="button" class="studio-btn danger" onclick={(e) => askDelete(agent, e.currentTarget)}>Delete</button>
+              <button type="button" class="studio-btn" aria-label={`Chat with ${agent.display_name || agent.name}`} onclick={() => onstartchat(agent)}>Chat</button>
+              <button type="button" class="studio-btn" aria-label={`Configure ${agent.display_name || agent.name}`} onclick={() => void openEdit(agent.name)}>Configure</button>
             </div>
           </li>
         {/each}
@@ -173,10 +216,14 @@
   {/if}
 </section>
 
+{#if creating}
+  <AgentForm onsaved={(agent) => void onSaved(agent)} oncancel={() => (creating = false)} />
+{/if}
+
 {#if deleting}
   <dialog bind:this={deleteDialog} class="confirm-card" role="alertdialog" aria-labelledby="del-agent-title" aria-describedby="del-agent-desc" oncancel={(e) => { e.preventDefault(); closeDelete(); }}>
     <h3 id="del-agent-title">Delete ${deleting.name}?</h3>
-    <p id="del-agent-desc" class="muted">This removes <code>{deleting.name}.yaml</code> from disk. Existing sessions and ward/folder files stay untouched.</p>
+    <p id="del-agent-desc" class="muted">This removes <code>{deleting.name}.yaml</code> from disk. Existing sessions and workspace files stay untouched.</p>
     {#if deleteErr}<p role="alert">{deleteErr}</p>{/if}
     <div class="confirm-actions">
       <button type="button" class="cancel" disabled={deletingBusy} onclick={closeDelete}>Cancel</button>
@@ -185,21 +232,24 @@
   </dialog>
 {/if}
 
+{#if showLocations}<WardLocations onclose={() => { showLocations = false; }} />{/if}
+
 <style>
-  .agents-hub { height: 100%; overflow-y: auto; padding: var(--ds-space-6) clamp(1rem, 4vw, 2.5rem); display: grid; gap: var(--ds-space-4); align-content: start; max-width: 60rem; margin: 0 auto; width: 100%; }
-  .hub-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--ds-space-4); padding-bottom: var(--ds-space-3); border-bottom: 1px solid var(--ds-color-border-subtle); }
-  .hub-head h1 { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; }
-  .sub { font-size: var(--ds-font-nav); margin-top: 2px; }
+  .header-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--ds-space-2); }
   .banner { padding: var(--ds-space-3) var(--ds-space-4); border-radius: 8px; font-size: var(--ds-font-nav); display: grid; gap: var(--ds-space-1); }
   .banner.err { background: var(--ds-color-danger-soft); color: var(--ds-color-danger-text); }
   .banner.warn { border: 1px solid var(--ds-color-warning); background: var(--ds-color-surface); }
   .banner ul { margin: 0; padding-left: 1.2rem; display: grid; gap: 2px; }
   .empty { padding: var(--ds-space-8) var(--ds-space-4); text-align: center; display: grid; gap: var(--ds-space-3); justify-items: center; }
-  .roster { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ds-space-3); }
-  .row { padding: var(--ds-space-4); display: flex; align-items: flex-start; justify-content: space-between; gap: var(--ds-space-4); flex-wrap: wrap; }
-  .row-main { display: grid; gap: 6px; min-width: 0; flex: 1; }
-  .row-title { display: flex; align-items: center; gap: var(--ds-space-2); flex-wrap: wrap; }
-  .desc { font-size: var(--ds-font-nav); line-height: 1.45; }
-  .meta { font-size: var(--ds-font-caption); }
+  .directory-line .row-actions { padding-inline-end: var(--ds-space-2); }
+  .directory-line .row-actions button { background: transparent; border-color: transparent; }
+  .directory-line .row-actions button:hover { background: var(--ds-color-hover); }
+  .detail { padding: var(--ds-space-4); display: grid; gap: var(--ds-space-3); overflow-wrap: anywhere; }
+  .detail-title { display: flex; align-items: center; gap: var(--ds-space-3); }
+  .detail-meta { font-size: var(--ds-font-caption); }
+  @media (max-width: 43rem) {
+    .directory-line { display: grid; gap: 0; padding-block-end: var(--ds-space-2); }
+    .directory-line .row-actions { padding-inline-start: var(--ds-space-2); }
+  }
   .row-actions { display: flex; gap: var(--ds-space-2); flex-shrink: 0; }
 </style>

@@ -63,6 +63,11 @@ func ScanSkillDir(dir, source string) ([]SkillEntry, []error) {
 			}
 		}
 		skillMD := filepath.Join(dir, e.Name(), "SKILL.md")
+		if strings.HasPrefix(source, "ward:") {
+			if info, err := os.Lstat(skillMD); err != nil || !info.Mode().IsRegular() {
+				continue
+			}
+		}
 		raw, err := os.ReadFile(skillMD)
 		if err != nil {
 			if os.IsNotExist(err) {
@@ -87,6 +92,32 @@ func ScanSkillDir(dir, source string) ([]SkillEntry, []error) {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, errs
+}
+
+// ScanWardSkills reads ward-owned skills, preferring .zbot/skills over the legacy location.
+func ScanWardSkills(dir, ward string) ([]SkillEntry, []error) {
+	source := "ward:" + ward
+	var entries []SkillEntry
+	var errs []error
+	metadata := filepath.Join(dir, ".zbot")
+	primary := filepath.Join(metadata, "skills")
+	metaInfo, metaErr := os.Lstat(metadata)
+	skillInfo, skillErr := os.Lstat(primary)
+	if metaErr == nil && metaInfo.IsDir() && skillErr == nil && skillInfo.IsDir() {
+		entries, errs = ScanSkillDir(primary, source)
+	}
+	legacy, legacyErrs := ScanSkillDir(filepath.Join(dir, ".agents", "skills"), source)
+	seen := make(map[string]bool, len(entries))
+	for _, entry := range entries {
+		seen[entry.Name] = true
+	}
+	for _, entry := range legacy {
+		if !seen[entry.Name] {
+			entries = append(entries, entry)
+		}
+	}
+	sort.Slice(entries, func(i, j int) bool { return entries[i].Name < entries[j].Name })
+	return entries, append(errs, legacyErrs...)
 }
 
 // WithUserPrecedence merges the user's skills with a ward's: a ward skill

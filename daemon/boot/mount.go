@@ -6,9 +6,7 @@ package boot
 // itself into five places can never be removed).
 //
 // Adoption is incremental by design. Registry and memory are mounted here; the
-// hand-written wiring in boot.go for everything else is strangled one piece
-// at a time as each gets its jacket under their shard. See
-// openspec/changes/add-composition-runtime.
+// remaining wiring lives in boot.go. Additional pieces belong to their shard.
 
 import (
 	"context"

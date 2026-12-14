@@ -73,6 +73,9 @@ func (s *Server) CreateSchedule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	spec := scheduleFromCreate(req)
+	if !s.validateScheduleAgent(w, r, spec.RequestedAgent()) {
+		return
+	}
 	if err := scheduler.ValidExpression(spec.Schedule); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_schedule", err.Error())
 		return
@@ -103,6 +106,9 @@ func (s *Server) UpdateSchedule(w http.ResponseWriter, r *http.Request, name str
 		return
 	}
 	spec := scheduleFromCreate(req)
+	if !s.validateScheduleAgent(w, r, spec.RequestedAgent()) {
+		return
+	}
 	if err := scheduler.ValidExpression(spec.Schedule); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_schedule", err.Error())
 		return
@@ -143,4 +149,16 @@ func strOr(p *string) string {
 		return ""
 	}
 	return *p
+}
+
+func (s *Server) validateScheduleAgent(w http.ResponseWriter, r *http.Request, agent string) bool {
+	if agent == "" {
+		return true
+	}
+	spec, err := s.reg.Snapshot().RootAgent(agent, "")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "agent_assignment", err.Error())
+		return false
+	}
+	return s.validateWardAssignment(w, r, spec.Ward)
 }

@@ -43,7 +43,8 @@ await page.addInitScript(() => {
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 log('open', BASE);
 await page.goto(BASE, { waitUntil: 'networkidle' });
-await page.getByRole('button', { name: 'New Research' }).click();
+await page.getByRole('button', { name: 'New chat' }).click();
+await page.getByRole('group', { name: 'Choose an agent' }).getByRole('button', { name: 'No agent', exact: true }).click();
 const composer = page.getByRole('textbox', { name: 'Research question' });
 await composer.waitFor({ timeout: 20000 });
 const streamUrl = await page.evaluate(() => window.__kartaStreams.at(-1) ?? '');

@@ -1,11 +1,11 @@
 // workspace-panels 2.5 evidence: screenshots of the rail, a resized layout
 // and a drawer against the dev server with route mocks (no daemon, no
 // tokens). Run from agent-jk/ui/: `node tests/_live/workspace-shots.mjs`.
-// Output: ../openspec/changes/workspace-panels/evidence/*.png
+// Output: test-results/workspace-panels/*.png
 import { chromium } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 
-const OUT = new URL('../../../../openspec/changes/workspace-panels/evidence/', import.meta.url).pathname;
+const OUT = new URL('../../test-results/workspace-panels/', import.meta.url).pathname;
 await mkdir(OUT, { recursive: true });
 const NOW = '2026-11-28T09:00:00Z';
 const base = 'http://127.0.0.1:9245';
@@ -22,7 +22,7 @@ async function mock(page) {
   ] }) }));
   await page.route((url) => url.pathname === '/api/sessions', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sessions: [
     { id: 'default', type: 'chat', status: 'completed', updated_at: NOW },
-    { id: 'r-stock', type: 'research', status: 'running', ward: 'stock-analysis', updated_at: NOW, run: 'running' },
+    { id: 'r-stock', type: 'research', title: 'Stock analysis', status: 'running', ward: 'stock-analysis', updated_at: NOW, run: 'running' },
     { id: 'r-briefs', type: 'research', status: 'completed', ward: 'briefs', updated_at: NOW },
     { id: 'r-cloud', type: 'research', status: 'created', title: 'Cloud Pricing', updated_at: NOW },
   ], truncated: false }) }));
@@ -32,7 +32,7 @@ async function mock(page) {
     { id: 't1', seq: 3, role: 'tool', tool_name: 'ward_use', tool_call_id: 'c1', content: 'ACTIVE WARD: stock-analysis', created_at: NOW },
     { id: 'a2', seq: 4, role: 'assistant', content: 'NVIDIA holds 90–98% of datacenter share; AMD gains in inference.', created_at: NOW },
   ], next_cursor: 4, truncated: false }) }));
-  await page.route((url) => /^\/api\/sessions\/[^/]+\/state$/.test(url.pathname), (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: 'r-stock', type: 'research', status: 'running', ward: 'stock-analysis', updated_at: NOW }, executions: [], intent_analysis: { status: 'analyzed', primary_intent: 'comparative-research', complexity: 'M', step_budget: 8, approach: 'graph', ward_name: 'stock-analysis', recommended_skills: ['pdf'] } }) }));
+  await page.route((url) => /^\/api\/sessions\/[^/]+\/state$/.test(url.pathname), (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: 'r-stock', type: 'research', title: 'Stock analysis', status: 'running', ward: 'stock-analysis', updated_at: NOW }, executions: [], intent_analysis: { status: 'analyzed', primary_intent: 'comparative-research', complexity: 'M', step_budget: 8, approach: 'graph', ward_name: 'stock-analysis', recommended_skills: ['pdf'] } }) }));
   await page.route((url) => url.pathname === '/api/sessions/r-stock/events', (r) => r.fulfill({ status: 200, contentType: 'text/event-stream', body: [
     'event: ward_entered\ndata: ' + JSON.stringify({ id: 'w1', kind: 'ward_entered', text: '📁 entered stock-analysis', ward: { name: 'stock-analysis', action: 'use_existing' } }),
     'event: delegation_started\ndata: ' + JSON.stringify({ id: 'd1', kind: 'delegation_started', text: 'research-agent: market share estimates', delegation: { child_agent: 'research-agent', task: 'market share estimates', execution_id: 'x1' } }),
@@ -43,7 +43,7 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
 await mock(page);
 await page.goto(base + '/');
-await page.getByRole('navigation', { name: 'Workspace navigation' }).locator('.ward-row', { hasText: 'stock-analysis' }).click();
+await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('button', { name: /Stock analysis/ }).click();
 await page.getByRole('complementary', { name: 'Session context' }).waitFor();
 await page.waitForTimeout(400);
 

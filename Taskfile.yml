@@ -55,7 +55,7 @@ tasks:
       - task: lint:desktop
 
   gates:
-    desc: Mechanical go-rules.md gates over the one tree (LOC budget, names, ctx, test floor, docs, unit boundaries 6.1–6.6, contract drift, retired names, all enforced)
+    desc: Mechanical docs/ENGINEERING_RULES.md gates over the one tree (LOC budget, names, ctx, test floor, docs, unit boundaries 6.1–6.6, contract drift, retired names, all enforced)
     cmds:
       - scripts/gates.sh
 
@@ -324,13 +324,11 @@ tasks:
         wait
 
   check:frontend:
-    desc: Check Svelte and TypeScript, build the static SPA (agent-jk/ui — the product's UI since 09), and check the bundle's size against its budget (17)
+    desc: Check Svelte and TypeScript, build the static SPA, and report bundle sizes
     dir: agent-jk/ui
     cmds:
       - pnpm check
       - pnpm build
-      # The bundle's size budget: bytes on disk, so deterministic — task verify
-      # enforces it through this task (scripts/ui-budget.sh, 17).
       - ../../scripts/ui-budget.sh sizes
 
   budget:frontend:

@@ -11,3 +11,5 @@ their five inner `domain.Tool` wrappers over a `Runner` seam.
 
 ## Boundaries
 Imports `zbot/zh/domain`, `zbot/engine/einohand/bashtool`, and stdlib only.
+
+The engine offers only eligible companions with delegation descriptions. A child uses the calling session and its effective work scope. Its result and lifecycle are recorded in the parent’s Timeline.

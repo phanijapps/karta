@@ -59,14 +59,10 @@
 </script>
 
 <article class="card" class:superseded={model.superseded} aria-label={`${model.kindLabel}: ${preview.title || preview.text}`}>
-  <div class="row">
-    <span class="chip kind">{model.kindLabel}</span>
-    <span class="chip band {model.band}" title={model.bandLabel}>{model.bandLabel}</span>
-    {#if model.superseded}<span class="chip status">superseded</span>{/if}
-  </div>
   {#if preview.title}<h3>{preview.title}</h3>{/if}
   <p class="content">{preview.text}</p>
   <p class="meta muted">
+    {model.kindLabel}{#if model.superseded} · superseded{/if} ·
     {#if hit.record.tags?.length}{#each hit.record.tags as t (t)}<span class="tag">#{t}</span>{/each} · {/if}
     {model.provenance}{#if learned} · {learned}{/if} · confirmed {model.confirmed}×
     {#if model.sourceSession && onopenSession}
@@ -87,7 +83,7 @@
     <details bind:open={fullOpen}><summary>{preview.structured ? 'View raw record' : 'Read full record'}</summary>{#if fullOpen}<p class="content">{hit.record.content}</p>{/if}</details>
   {/if}
   <details><summary>Why this matched</summary>
-    <span class="score" title="recall score">score {hit.score.toFixed(2)}</span>
+    <span class="score" title="Recall score">Match score {hit.score.toFixed(2)} · {model.bandLabel}</span>
     <span class="lanes" aria-label="lanes">{#each hit.lanes as lane (lane)}<span class="chip lane">{lane}</span>{/each}</span>
   </details>
   <button class="expander" onclick={() => (open = !open)} aria-expanded={open ? 'true' : 'false'}>
@@ -116,12 +112,9 @@
 </article>
 
 <style>
-  .card { border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-control); padding: .7rem .9rem; display: grid; gap: .35rem; background: var(--ds-color-surface); }
-  .card.superseded { opacity: .8; border-style: dashed; }
-  .row { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+  .card { border-block-start: 1px solid var(--ds-color-border); padding: var(--ds-space-3) 0; display: grid; gap: var(--ds-space-1); }
+  .card.superseded { border-block-start-style: dashed; }
   .chip { font-size: .72rem; padding: .1rem .5rem; border-radius: var(--ds-radius-pill); border: 1px solid var(--ds-color-border); background: var(--ds-color-field); color: var(--ds-color-text); }
-  .chip.band.high { color: var(--ds-color-success-text); }
-  .chip.band.low { color: var(--ds-color-danger-text); }
   .chip.entity { cursor: pointer; }
   .chip.entity:hover, .chip.entity:focus-visible { border-color: var(--ds-color-accent); }
   .score, .lanes { font-size: .75rem; color: var(--ds-color-muted); }

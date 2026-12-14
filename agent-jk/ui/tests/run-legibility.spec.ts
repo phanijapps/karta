@@ -94,7 +94,7 @@ export async function openInrSession(page: Page) {
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
   // Selecting the ward activates its LAST EXECUTED session — the INR run.
-  await nav.locator('.ward-row', { hasText: 'stock-analysis' }).click({ force: true });
+  await nav.getByRole('button', { name: /INR vs USD pressures/ }).click({ force: true });
   await expect(page.locator('.analysis-chip')).toContainText('Run details');
 }
 
@@ -378,15 +378,13 @@ test('delegations are pills; the slideout shows the agent\'s calls and report; t
   await expect(pills).toHaveCount(2);
   await expect(pills.nth(0)).toContainText('research-agent');
   await expect(pills.nth(1)).toContainText('builder-agent');
-  // Exactly ONE answer-styled root block, tagged as the answer, with the
-  // narration before it labelled as narration.
+  // The single root answer is readable directly in the conversation.
   const answers = page.getByRole('article', { name: 'Final answer' });
   await expect(answers).toHaveCount(1);
-  await expect(answers).toContainText('The answer');
+  await expect(answers).not.toContainText('The answer');
   await expect(answers).toContainText('Pressures on the Indian Rupee');
   await expect(page.getByRole('article', { name: 'Assistant message' })).toHaveCount(0);
-  await expect(page.locator('.narration')).toContainText('Narration');
-  await expect(page.locator('.narration')).toContainText('Verified the intervention figures');
+  await expect(page.getByRole('button', { name: 'View work' })).toBeVisible();
   // A pill opens the slideout: agent, task, cost from the executions,
   // the calls, and the report. Escape closes it with focus back on the pill.
   const research = pills.nth(0);
@@ -504,9 +502,9 @@ test('a stale state response never overwrites newer run totals', async ({ page }
   });
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
-  await nav.locator('.ward-row', { hasText: 'stock-analysis' }).click({ force: true }); // selects INR → stale fetch #1 pending
-  await nav.locator('.session.child', { hasText: 'Older run' }).click();
-  await nav.locator('.session.child', { hasText: 'INR vs USD' }).click(); // fetch #2 (fresh) lands before #1
+  await nav.getByRole('button', { name: /INR vs USD pressures/ }).click({ force: true }); // selects INR → stale fetch #1 pending
+  await nav.getByRole('button', { name: /Older run/ }).click();
+  await nav.getByRole('button', { name: /INR vs USD/ }).click(); // fetch #2 (fresh) lands before #1
   await expect(page.locator('.analysis-chip')).toContainText('Run details');
   if ((await page.getByRole('complementary', { name: 'Session context' }).count()) === 0) {
     await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
@@ -554,8 +552,7 @@ test('interleaved children nest under their own delegation by execution, not by 
   });
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
-  await nav.locator('.ward-row', { hasText: 'stock-analysis' }).click({ force: true });
-  await nav.locator('.session.child', { hasText: 'Interleaved children' }).click();
+  await nav.getByRole('button', { name: /Interleaved children/ }).click({ force: true });
   await expect(page.locator('.analysis-chip')).toContainText('Run details');
   if ((await page.getByRole('complementary', { name: 'Session context' }).count()) === 0) {
     await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
@@ -624,7 +621,7 @@ test('a legacy run with two delegations in one step and a report between intent 
     { id: SID, type: 'research', status: 'completed', ward: 'stock-analysis', title: 'Legacy shape', updated_at: '2026-11-26T20:14:00Z' },
   ], truncated: false }) }));
   await page.goto('/');
-  await page.getByRole('navigation', { name: 'Workspace navigation' }).locator('.ward-row', { hasText: 'stock-analysis' }).click({ force: true });
+  await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('button', { name: /Legacy shape/ }).click({ force: true });
   await expect(page.locator('.analysis-chip')).toContainText('Run details');
   const main = page.getByRole('main');
   // ONE turn: one user bubble, both pills resolved, one answer.
@@ -685,7 +682,7 @@ test('a mixed id / id-less result sequence never strands a turn open', async ({ 
     { id: SID, type: 'research', status: 'completed', ward: 'stock-analysis', title: 'Mixed ids', updated_at: '2026-11-27T20:14:00Z' },
   ], truncated: false }) }));
   await page.goto('/');
-  await page.getByRole('navigation', { name: 'Workspace navigation' }).locator('.ward-row', { hasText: 'stock-analysis' }).click({ force: true });
+  await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('button', { name: /Mixed ids/ }).click({ force: true });
   await expect(page.locator('.analysis-chip')).toContainText('Run details');
   const main = page.getByRole('main');
   await expect(main.getByLabel('Your message')).toHaveCount(2);

@@ -16,7 +16,7 @@ func (s *Store) DistillationMessages(ctx context.Context, sessionID string, limi
 	}
 	defer func() { _ = tx.Rollback() }() //nolint:errcheck // snapshot cleanup
 	var tainted int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM session_local_policy WHERE session_id = ?`, sessionID).Scan(&tainted); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM session_local_policy WHERE session_id = ?) OR EXISTS(SELECT 1 FROM session_distillation_exclusions WHERE session_id = ?)`, sessionID, sessionID).Scan(&tainted); err != nil {
 		return nil, err
 	}
 	if tainted != 0 {
@@ -35,7 +35,17 @@ func (s *Store) DistillationMessages(ctx context.Context, sessionID string, limi
 const localPolicySQL = `
 CREATE TABLE IF NOT EXISTS session_local_policy (
     session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS session_distillation_exclusions (
+    session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE
 );`
+
+// ExcludeSessionFromDistillation prevents opt-out messages from entering later distillation.
+// Distillation consumes a full transcript, so a mixed session stays excluded until cleared.
+func (s *Store) ExcludeSessionFromDistillation(sessionID string) error {
+	_, err := s.db.Exec(`INSERT OR IGNORE INTO session_distillation_exclusions(session_id) VALUES (?)`, sessionID)
+	return err
+}
 
 // MarkSessionLocalOnly persists a restriction until this session is cleared.
 func (s *Store) MarkSessionLocalOnly(sessionID string) error {
@@ -104,6 +114,7 @@ func (s *Store) ClearSession(sessionID string) error {
 		`DELETE FROM messages WHERE session_id = ?`,
 		`DELETE FROM timeline_events WHERE session_id = ?`,
 		`DELETE FROM session_local_policy WHERE session_id = ?`,
+		`DELETE FROM session_distillation_exclusions WHERE session_id = ?`,
 		`DELETE FROM research_intents WHERE session_id = ?`,
 	} {
 		if _, err := tx.Exec(query, sessionID); err != nil {

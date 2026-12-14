@@ -9,6 +9,7 @@ package chat
 // call.
 
 import (
+	"context"
 	"strings"
 
 	"zbot/engine/einohand/lib/providers"
@@ -44,8 +45,8 @@ const roundsSpentAnswer = "I used up this message's tool rounds without reaching
 
 // answerRow closes the exchange with the model's text (the usage of
 // every call behind it).
-func (s *Service) answerRow(sessionID, root, providerName, model string, res providers.ChatResponse, usage providers.ChatUsage, outcome *SendOutcome, fail func(error) SendOutcome) SendOutcome {
-	assistant, err := s.store.Append(store.Message{
+func (s *Service) answerRow(ctx context.Context, sessionID, root, providerName, model string, res providers.ChatResponse, usage providers.ChatUsage, outcome *SendOutcome, fail func(error) SendOutcome) SendOutcome {
+	assistant, err := s.store.CompleteChatExchange(context.WithoutCancel(ctx), store.Message{
 		ID: s.idGen(), SessionID: sessionID, ExecutionID: root, Role: "assistant",
 		Content: res.Message.Content, Reasoning: res.Message.Reasoning,
 		Provider: providerName, Model: model,

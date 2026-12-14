@@ -178,6 +178,17 @@ func (s *Scheduler) tick(ctx context.Context, now time.Time) {
 
 // fire starts one scheduled run unless one is already in flight.
 func (s *Scheduler) fire(ctx context.Context, spec registry.ScheduleSpec, now time.Time, status string) {
+	if agent := spec.RequestedAgent(); agent != "" {
+		if _, err := s.reg.Snapshot().RootAgent(agent, ""); err != nil {
+			s.mu.Lock()
+			s.last[spec.Name] = Outcome{At: now, Status: "agent_reassignment_required"}
+			s.lastFire[spec.Name] = now
+			s.mu.Unlock()
+			s.persistState()
+			s.emit(spec.Name, fmt.Sprintf("schedule %s: reassign its agent: %v", spec.Name, err))
+			return
+		}
+	}
 	s.mu.Lock()
 	if s.inFlight[spec.Name] {
 		s.last[spec.Name] = Outcome{At: now, Status: "skipped_overlapping"}

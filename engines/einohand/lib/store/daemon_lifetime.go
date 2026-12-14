@@ -16,6 +16,9 @@ import (
 // tests pass a fixed value). Empty disables stamping and sweeping.
 type DaemonID string
 
+// RosterGhostReason is the interruption message recorded by the session roster.
+const RosterGhostReason = "interrupted: no live run in this daemon lifetime (reconciled by the roster)"
+
 // daemonID is the lifetime stamp for executions created through this
 // Store handle. Set once at Open; read on every insert.
 var daemonID DaemonID
@@ -105,7 +108,7 @@ func (s *Store) AbandonExecution(execID, reason string) error {
 	return nil
 }
 
-// ReconcileGhostRuns closes root executions of THIS daemon lifetime that
+// ReconcileGhostRuns closes research root executions of THIS daemon lifetime that
 // are still 'running' while nothing is in flight for their session. The
 // root row is opened optimistically by the SENDER before anything runs;
 // the engine takes ownership only when RunGoal is entered, after intent
@@ -130,7 +133,7 @@ func (s *Store) ReconcileGhostRuns(isLive func(sessionID string) bool, reason st
 	rows, err := s.db.Query(`
 		SELECT e.session_id FROM executions e
 		JOIN sessions s ON s.id = e.session_id
-		WHERE e.id = 'exec-root-' || e.session_id AND e.status = 'running'
+		WHERE s.type = 'research' AND e.id = 'exec-root-' || e.session_id AND e.status = 'running'
 		  AND COALESCE(e.daemon_id, '') = ?
 		  AND e.created_at <= strftime('%Y-%m-%dT%H:%M:%fZ','now', ?)
 		  AND NOT EXISTS (

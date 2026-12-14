@@ -130,22 +130,21 @@ func scenarioAgentsCRUD(ctx context.Context, d *Driver) error {
 }
 
 // scenarioAgentsDollarLifecycle proves end-to-end against the product binary:
-// POST /api/agents (with dedicated folder) -> immediate `$<agent>` execution
-// running `pwd` in that folder via loopback scripted model -> DELETE /api/agents.
+// POST /api/agents creates a ward agent; a named ward chat runs it through
+// the loopback model, and direct commands in Quick Chat are refused.
 func scenarioAgentsDollarLifecycle(ctx context.Context, d *Driver) error {
 	defer func() { _ = os.Remove(filepath.Join(d.daemon.home, "config", "providers", "fake.yaml")) }()
-	name := "conf-folder-agent"
+	name := "conf-ward-agent"
 	defer func() {
 		if _, err := d.Client.DeleteAgentWithResponse(ctx, name); err != nil {
 			_ = err
 		}
 	}()
 
-	agentFolder, err := os.MkdirTemp("", "apiconf-agent-folder-")
-	if err != nil {
+	ward := "agent-lifecycle"
+	if err := os.Mkdir(filepath.Join(d.daemon.root, "vault", ward), 0o700); err != nil {
 		return err
 	}
-	defer func() { _ = os.RemoveAll(agentFolder) }()
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -208,22 +207,41 @@ func scenarioAgentsDollarLifecycle(ctx context.Context, d *Driver) error {
 		return err
 	}
 
-	prompt := "Check your folder."
+	prompt := "Check this ward."
+	typ := c.AgentType("ward")
 	created, err := d.Client.CreateAgentWithResponse(ctx, c.AgentCreate{
-		Name:         name,
-		Folder:       &agentFolder,
+		Name: name,
+		Type: &typ, Ward: &ward,
 		SystemPrompt: &prompt,
 	})
 	if err != nil {
-		return fmt.Errorf("create folder agent: %w", err)
+		return fmt.Errorf("create ward agent: %w", err)
 	}
 	if created.JSON201 == nil {
-		return fmt.Errorf("create folder agent: status %s %s", status(created.HTTPResponse), string(created.Body))
+		return fmt.Errorf("create ward agent: status %s %s", status(created.HTTPResponse), string(created.Body))
 	}
 
+	refused, err := d.Client.SendChatMessageWithResponse(ctx, c.SendChatMessageJSONRequestBody{Model: "fake/m", Text: "$" + name + " check pwd"})
+	if err != nil {
+		return fmt.Errorf("refuse direct command in Quick Chat: %w", err)
+	}
+	if refused.StatusCode() != http.StatusBadRequest {
+		return fmt.Errorf("direct command in Quick Chat was not refused: %s", status(refused.HTTPResponse))
+	}
+	createdSession, err := d.Client.CreateSessionWithResponse(ctx, c.CreateSessionJSONRequestBody{Agent: &name})
+	if err != nil {
+		return fmt.Errorf("create ward session: %w", err)
+	}
+	if createdSession.JSON201 == nil {
+		return fmt.Errorf("create ward session: %s", status(createdSession.HTTPResponse))
+	}
+	if createdSession.JSON201.Ward == nil || *createdSession.JSON201.Ward != ward {
+		return fmt.Errorf("wrong ward association: %+v", createdSession.JSON201)
+	}
+	sessionID := string(createdSession.JSON201.Id)
 	sendRes, err := d.Client.SendChatMessageWithResponse(ctx, c.SendChatMessageJSONRequestBody{
-		Model: "fake/m",
-		Text:  "$" + name + " check pwd",
+		Model: "fake/m", SessionId: &sessionID,
+		Text: "$" + name + " check pwd",
 	})
 	if err != nil {
 		return fmt.Errorf("send $%s: %w", name, err)
@@ -231,19 +249,15 @@ func scenarioAgentsDollarLifecycle(ctx context.Context, d *Driver) error {
 	if sendRes.JSON200 == nil {
 		return fmt.Errorf("send $%s: status %s %s", name, status(sendRes.HTTPResponse), string(sendRes.Body))
 	}
-	resolvedFolder := agentFolder
-	if rf, rerr := filepath.EvalSymlinks(agentFolder); rerr == nil && rf != "" {
-		resolvedFolder = rf
-	}
 	matched := false
 	for _, m := range sendRes.JSON200.Messages {
-		if strings.Contains(m.Content, "FOLDER_VERIFIED") && (strings.Contains(m.Content, agentFolder) || strings.Contains(m.Content, resolvedFolder)) {
+		if strings.Contains(m.Content, "FOLDER_VERIFIED") && m.Agent != nil && *m.Agent == name {
 			matched = true
 			break
 		}
 	}
 	if !matched {
-		return fmt.Errorf("$%s did not run in %s: %+v", name, agentFolder, sendRes.JSON200.Messages)
+		return fmt.Errorf("ward agent %q did not run: %+v", name, sendRes.JSON200.Messages)
 	}
 
 	// Explicitly delete the agent and verify subsequent $<agent> fails cleanly.
@@ -255,8 +269,8 @@ func scenarioAgentsDollarLifecycle(ctx context.Context, d *Driver) error {
 		return fmt.Errorf("delete folder agent: want 204, got %s", status(delRes.HTTPResponse))
 	}
 	afterDel, err := d.Client.SendChatMessageWithResponse(ctx, c.SendChatMessageJSONRequestBody{
-		Model: "fake/m",
-		Text:  "$" + name + " should fail",
+		Model: "fake/m", SessionId: &sessionID,
+		Text: "$" + name + " should fail",
 	})
 	if err != nil {
 		return fmt.Errorf("post-delete send: %w", err)

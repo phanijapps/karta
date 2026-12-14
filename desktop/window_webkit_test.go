@@ -44,6 +44,15 @@ func TestWindowParity(t *testing.T) {
 	home, vault := t.TempDir(), filepath.Join(t.TempDir(), "wards")
 	addr := freePort(t)
 	writeFixtureConfig(t, home, addr, vault)
+	if err := os.MkdirAll(filepath.Join(vault, "release"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(home, "agents"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, "agents", "legacy-review.yaml"), []byte("name: legacy-review\ndisplay_name: Legacy Reviewer\ndescription: Reviews a release\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	repo, _ := filepath.Abs("..")
 	sc, err := sidecar.Start(sidecar.Spec{Bin: bin, Home: home, Address: addr, Dir: repo, Timeout: 180 * time.Second})
 	if err != nil {
@@ -57,7 +66,7 @@ func TestWindowParity(t *testing.T) {
 	}
 
 	ctx := context.Background()
-	sess, err := webkitprobe.New(ctx, 1440, 900)
+	sess, err := webkitprobe.New(ctx, 960, 640)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,14 +74,14 @@ func TestWindowParity(t *testing.T) {
 	if err := sess.Load(ctx, "http://"+addr+"/"); err != nil {
 		t.Fatal(err)
 	}
-	const removeButton = `.header-actions button.icon-button[aria-label="Delete session"], .header-actions button.icon-button[aria-label="Clear conversation"]`
+	const removeButton = `.header-actions .chat-action`
 	waitForJS(t, ctx, sess, fmt.Sprintf(`!!document.querySelector(%q)`, removeButton), 30*time.Second)
 
 	plant := os.Getenv("KARTA_PARITY_PLANT") == "1"
 	if plant {
 		_, _ = sess.Eval(ctx, `(function(){var s=document.createElement('style'); s.textContent='.confirm-card[open]{align-content:stretch !important}'; document.head.appendChild(s); return 'planted';})()`)
 	}
-	clicked, err := sess.Eval(ctx, fmt.Sprintf(`(function(){var b=document.querySelector(%q); if(!b) return 'no button'; b.click(); return b.getAttribute('aria-label');})()`, removeButton))
+	clicked, err := sess.Eval(ctx, fmt.Sprintf(`(function(){var b=document.querySelector(%q); if(!b) return 'no button'; b.closest("details").open = true; b.click(); return b.getAttribute('aria-label');})()`, removeButton))
 	if err != nil || clicked == "no button" {
 		t.Fatalf("clicking the removal button: %v %q", err, clicked)
 	}
@@ -136,6 +145,92 @@ func TestWindowParity(t *testing.T) {
 	if m.Cancel.OutlineStyle != "solid" || m.Cancel.OutlineWidth != "2px" || m.Cancel.OutlineOffset != "3px" {
 		t.Errorf("the default action's ring is %s %s %s, want the app's: solid 2px 3px", m.Cancel.OutlineStyle, m.Cancel.OutlineWidth, m.Cancel.OutlineOffset)
 	}
+	t.Run("agent creation controls are visible", func(t *testing.T) {
+		if err := sess.Load(ctx, "http://"+addr+"/agents"); err != nil {
+			t.Fatal(err)
+		}
+		const opener = `.workspace-page-head button.primary`
+		waitForJS(t, ctx, sess, fmt.Sprintf(`!!document.querySelector(%q)`, opener), 10*time.Second)
+		if _, err := sess.Eval(ctx, fmt.Sprintf(`document.querySelector(%q).click()`, opener)); err != nil {
+			t.Fatal(err)
+		}
+		waitForJS(t, ctx, sess, `!!document.querySelector('dialog[open] input[placeholder="personal-wiki"]')`, 5*time.Second)
+		if _, err := sess.Eval(ctx, `(() => {
+			const dialog = document.querySelector('dialog[open]');
+			const ward = dialog.querySelector('input[placeholder="personal-wiki"]');
+			ward.value = 'window-work';
+			ward.dispatchEvent(new Event('input', { bubbles: true }));
+			dialog.querySelector('button[type="submit"]').click();
+			return true;
+		})()`); err != nil {
+			t.Fatal(err)
+		}
+		// Both the focused input and the footer action must be hit-testable.
+		waitForJS(t, ctx, sess, `(() => {
+			const dialog = document.querySelector('dialog[open][aria-label="New agent"]');
+			const name = dialog?.querySelector('input[placeholder="Release Reviewer"]');
+			const submit = dialog?.querySelector('button[type="submit"]');
+			return name && document.activeElement === name && [name, submit].every((element) => {
+				const box = element.getBoundingClientRect();
+				const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+				return element.contains(hit);
+			});
+		})()`, 5*time.Second)
+		if _, err := sess.Eval(ctx, `(() => {
+			document.documentElement.dataset.fontSize = 'extra-large';
+			document.querySelector('dialog[open] .advanced-toggle').click();
+			return true;
+		})()`); err != nil {
+			t.Fatal(err)
+		}
+		waitForJS(t, ctx, sess, `(() => {
+			const dialog = document.querySelector('dialog[open][aria-label="New agent"]');
+			const body = dialog.querySelector('.workspace-dialog-content');
+			const submit = dialog.querySelector('button[type="submit"]');
+			const box = submit.getBoundingClientRect();
+			return body.scrollHeight > body.clientHeight &&
+				submit.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+		})()`, 5*time.Second)
+		if _, err := sess.Eval(ctx, `(() => {
+			const dialog = document.querySelector('dialog[open]');
+			const name = dialog.querySelector('input[placeholder="Release Reviewer"]');
+			const goal = dialog.querySelector('textarea[placeholder="What should this agent achieve?"]');
+			name.value = 'Window Keeper';
+			name.dispatchEvent(new Event('input', { bubbles: true }));
+			goal.value = 'Keep the window controls usable.';
+			goal.dispatchEvent(new Event('input', { bubbles: true }));
+			return true;
+		})()`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := sess.Eval(ctx, `document.querySelector('dialog[open] button[type="submit"]').click()`); err != nil {
+			t.Fatal(err)
+		}
+		waitForJS(t, ctx, sess, `!!document.querySelector('[data-agent="window-keeper"]') && !document.querySelector('[data-agent="legacy-review"]')`, 10*time.Second)
+		if err := sess.Load(ctx, "http://"+addr+"/"); err != nil {
+			t.Fatal(err)
+		}
+		waitForJS(t, ctx, sess, `!!document.querySelector('.new-chat-button') && !!document.querySelector('[aria-label="Chats with Window Keeper"]')`, 10*time.Second)
+		waitForJS(t, ctx, sess, `(() => {
+			const buttons = document.querySelectorAll('.chat-shortcuts > button, .chat-shortcuts .new-chat-button');
+			if (buttons.length !== 2) return false;
+			const [a, b] = Array.from(buttons, button => button.getBoundingClientRect());
+			const transcript = document.querySelector('.transcript');
+			return a.width === b.width && a.height === b.height && !!transcript &&
+				transcript.scrollWidth <= transcript.clientWidth;
+		})()`, 5*time.Second)
+		if _, err := sess.Eval(ctx, `document.querySelector('.new-chat-button').click()`); err != nil {
+			t.Fatal(err)
+		}
+		waitForJS(t, ctx, sess, `(() => {
+			const options = document.querySelector('[aria-label="Choose an agent"]');
+			return !!options?.textContent.includes('Window Keeper') && !options.textContent.includes('Legacy Reviewer');
+		})()`, 5*time.Second)
+		if _, err := sess.Eval(ctx, `Array.from(document.querySelectorAll('[aria-label="Choose an agent"] button')).find((button) => button.textContent.includes('Window Keeper')).click()`); err != nil {
+			t.Fatal(err)
+		}
+		waitForJS(t, ctx, sess, `location.pathname.startsWith('/research/') && !!document.querySelector('ul[aria-label="Chats with Window Keeper"] button[aria-current="true"]')`, 10*time.Second)
+	})
 }
 
 // ensureDisplay makes sure GTK has a screen: an existing one, or Xvfb started

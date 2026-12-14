@@ -903,6 +903,85 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /api/agents/setup/inspect:
+    post:
+      operationId: inspectAgentSetup
+      tags: [agents]
+      summary: Inspect the ward destination for agent setup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentSetupLocation'
+      responses:
+        '200':
+          description: Destination and supported recovery actions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentSetupInspection'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/agents/setup:
+    post:
+      operationId: commitAgentSetup
+      tags: [agents]
+      summary: Create an agent with the selected ward recovery action
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentSetupCommit'
+      responses:
+        '201':
+          description: The committed agent, including an already completed retry
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/agents/draft:
+    post:
+      operationId: draftAgentInstructions
+      tags: [agents]
+      summary: Draft agent instructions using the configured default model
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentDraftRequest'
+      responses:
+        '200':
+          description: Editable instruction sections
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentDraft'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '502':
+          description: Model unavailable or returned an invalid draft
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /api/agents/{name}:
     parameters:
       - $ref: '#/components/parameters/AgentName'
@@ -921,6 +1000,14 @@ paths:
                 $ref: '#/components/schemas/AgentDetail'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: The ward prompt file or its folder is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
     patch:
       operationId: updateAgent
       summary: Update an agent definition (full replace, immutable name)
@@ -1004,6 +1091,62 @@ paths:
             routes are not mounted — a product without wards does not
             advertise them. The body is the router's plain 404, not an
             Error envelope.
+
+    post:
+      operationId: registerWard
+      summary: Create or adopt a ward folder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WardRegistration'
+      responses:
+        '201':
+          description: Registered ward.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WardSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/wards/{name}/location:
+    post:
+      operationId: relocateWard
+      summary: Move an idle ward or relink its existing folder
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 255
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WardRelocation'
+      responses:
+        '200':
+          description: Updated ward location.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WardSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /api/wards/{name}:
     get:
@@ -1956,11 +2099,10 @@ paths:
       operationId: createSession
       summary: Create a research session
       description: |
-        Creates a NEW research session (a shell — type `research`, no
-        ward binding) and returns it. The session model: research
-        sessions start empty; the model moves them into wards via its
-        own ward calls. The one chat session
-        (`default`) always exists and is never created here.
+        Creates a new research session. A named agent must be a ward agent.
+        The ward is inferred from an explicit agent if omitted. A ward supplied
+        alone selects its default agent and fails if no default is configured. The agent and ward are
+        recorded before returning. With neither field the session is unassigned.
       requestBody:
         content:
           application/json:
@@ -1975,6 +2117,8 @@ paths:
                 $ref: '#/components/schemas/Session'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
     get:
       operationId: listSessions
       summary: List sessions (bounded, explicit truncation)
@@ -2099,7 +2243,7 @@ paths:
         Research); the engine's in-memory ward host drops the ward so
         the next run does not pre-load it. The transcript is untouched
         (history is the truth). Idempotent (204 when already unbound).
-        The default chat session cannot leave (409).
+        The default chat session, named agent sessions, and wardens cannot leave (409).
       parameters:
         - $ref: '#/components/parameters/SessionId'
       responses:
@@ -2110,7 +2254,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: The default chat session has no ward binding, or the session or vault is busy.
+          description: The session has a fixed or absent ward binding, or the session or vault is busy.
           content:
             application/json:
               schema:
@@ -2385,6 +2529,130 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UiPreferences'
+        "400":
+          description: A field outside its range or vocabulary, or `epoch`/`seq` missing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "409":
+          description: "stale_write — (epoch, seq) is not greater than the last accepted write"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: io_error — the document could not be written
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/ui/preferences/appearance:
+    get:
+      operationId: getUiAppearancePreferences
+      summary: The saved appearance preferences and the reserved write epoch
+      responses:
+        "200":
+          description: The stored preferences and the reserved `epoch`; every layout/appearance field absent means the shell's default
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiAppearancePreferences'
+        "500":
+          description: "io_error — the epoch counter is unreadable or malformed (never a silent reset), or could not be written"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: putUiAppearancePreferences
+      summary: Replace only the saved appearance preferences in write order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/UiAppearancePreferences'
+                - type: object
+                  required: [epoch, seq, appearance]
+                  properties:
+                    epoch:
+                      type: integer
+                      minimum: 1
+                    seq:
+                      type: integer
+                      minimum: 1
+      responses:
+        "200":
+          description: The stored document
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiAppearancePreferences'
+        "400":
+          description: A field outside its range or vocabulary, or `epoch`/`seq` missing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "409":
+          description: "stale_write — (epoch, seq) is not greater than the last accepted write"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: io_error — the document could not be written
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/ui/preferences/layout:
+    get:
+      operationId: getUiLayoutPreferences
+      summary: The saved layout preferences and the reserved write epoch
+      responses:
+        "200":
+          description: The stored preferences and the reserved `epoch`; every layout/appearance field absent means the shell's default
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiLayoutPreferences'
+        "500":
+          description: "io_error — the epoch counter is unreadable or malformed (never a silent reset), or could not be written"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: putUiLayoutPreferences
+      summary: Replace only the saved layout preferences in write order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/UiLayoutPreferences'
+                - type: object
+                  required: [epoch, seq, layout]
+                  properties:
+                    epoch:
+                      type: integer
+                      minimum: 1
+                    seq:
+                      type: integer
+                      minimum: 1
+      responses:
+        "200":
+          description: The stored document
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiLayoutPreferences'
         "400":
           description: A field outside its range or vocabulary, or `epoch`/`seq` missing
           content:
@@ -3815,6 +4083,16 @@ components:
           description: |
             Optional display name; when absent the session is titled
             later from its first exchange's intent.
+        agent:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: Optional ward agent that owns the conversation.
+        ward:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Optional ward name. Omit to infer the ward from an explicit agent.
     SessionSummary:
       type: object
       additionalProperties: false
@@ -3991,14 +4269,14 @@ components:
     UiPreferences:
       type: object
       additionalProperties: false
-      description: The daemon-owned `~/.zbot/config/ui.yaml` — the shell's
+      description: The daemon-owned sections under `~/.zbot/ui/` — the shell's
         PREFERRED layout and appearance, never a measured width. Every
         layout/appearance field is optional; absent means the shell's
         default. Replaced wholesale by PUT. Write ORDER is clock-free —
         `epoch` is a monotonic number the daemon reserves for a page when
         it loads (GET), `seq` is that page's strictly increasing write
         number (PUT); the daemon accepts a PUT only when (epoch, seq) is
-        greater than the last accepted pair, so a newer page always
+        greater than the last accepted pair for each affected section, so a newer page always
         outranks an older one and a page's own writes keep their order —
         whatever the clock does. Explicit `null` is accepted only for
         `right_tab`.
@@ -4012,40 +4290,78 @@ components:
           minimum: 1
           description: PUT — the page's strictly increasing write number (required); absent on GET
         layout:
-          type: object
-          additionalProperties: false
-          properties:
-            left_mode:
-              type: string
-              enum: [expanded, rail, hidden]
-            left_width:
-              type: integer
-              minimum: 200
-              maximum: 480
-            left_last_shown:
-              type: string
-              enum: [expanded, rail]
-            right_mode:
-              type: string
-              enum: [docked, closed]
-            right_width:
-              type: integer
-              minimum: 280
-              maximum: 560
-            right_tab:
-              type: [string, "null"]
-              enum: [work, context, null]
+          $ref: '#/components/schemas/UiLayout'
         appearance:
-          type: object
-          additionalProperties: false
-          properties:
-            theme:
-              type: string
-              pattern: '^[a-z][a-z0-9-]{0,40}$'
-              description: A theme slug the shell's registry knows; an unknown slug falls back to the default theme
-            scheme:
-              type: string
-              enum: [system, light, dark]
+          $ref: '#/components/schemas/UiAppearance'
+
+    UiLayout:
+      type: object
+      additionalProperties: false
+      properties:
+        left_mode:
+          type: string
+          enum: [expanded, rail, hidden]
+        left_width:
+          type: integer
+          minimum: 200
+          maximum: 480
+        left_last_shown:
+          type: string
+          enum: [expanded, rail]
+        right_mode:
+          type: string
+          enum: [docked, closed]
+        right_width:
+          type: integer
+          minimum: 280
+          maximum: 560
+        right_tab:
+          type: [string, "null"]
+          enum: [work, context, null]
+
+    UiAppearance:
+      type: object
+      additionalProperties: false
+      properties:
+        theme:
+          type: string
+          pattern: '^[a-z][a-z0-9-]{0,40}$'
+          description: A theme slug the shell's registry knows; an unknown slug falls back to the default theme
+        scheme:
+          type: string
+          enum: [system, light, dark]
+        font_family:
+          type: string
+          pattern: '^[a-z][a-z0-9-]{0,40}$'
+        font_size:
+          type: string
+          enum: [small, default, large, extra-large]
+
+    UiAppearancePreferences:
+      type: object
+      additionalProperties: false
+      properties:
+        epoch:
+          type: integer
+          minimum: 1
+        seq:
+          type: integer
+          minimum: 1
+        appearance:
+          $ref: '#/components/schemas/UiAppearance'
+
+    UiLayoutPreferences:
+      type: object
+      additionalProperties: false
+      properties:
+        epoch:
+          type: integer
+          minimum: 1
+        seq:
+          type: integer
+          minimum: 1
+        layout:
+          $ref: '#/components/schemas/UiLayout'
 
     ModelMetadataScope:
       type: string
@@ -4679,7 +4995,7 @@ components:
           description: The next fire time after now.
         last_outcome:
           type: string
-          enum: [fired, skipped_overlapping, skipped_missed, catch_up_fired]
+          enum: [fired, skipped_overlapping, skipped_missed, catch_up_fired, agent_reassignment_required]
           description: The scheduler's most recent decision.
         last_outcome_at:
           type: string
@@ -4731,14 +5047,26 @@ components:
         deleted:
           type: string
 
+    AgentType:
+      type: string
+      enum: [ward, companion]
+      description: Ward agents lead ward sessions. Companions receive delegated work.
+
     Agent:
       type: object
       additionalProperties: false
-      required: [name]
+      required: [name, type]
       properties:
         name:
           type: string
           maxLength: 128
+        type:
+          allOf:
+            - $ref: '#/components/schemas/AgentType'
+          description: Effective agent type. Untyped definitions are companions.
+        ward_default:
+          type: boolean
+          description: Whether this agent is the default for its assigned ward.
         display_name:
           type: string
           maxLength: 256
@@ -4805,14 +5133,119 @@ components:
           items:
             $ref: '#/components/schemas/RegistryLoadError'
 
+    AgentSetupLocation:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          pattern: '^[a-z][a-z0-9-]{1,63}$'
+        path:
+          type: string
+          maxLength: 4096
+          description: Override the ward destination with an absolute path.
+    AgentSetupAction:
+      type: string
+      enum: [create, recreate, reconnect, relink, initialize, keep, replace]
+    AgentSetupInspection:
+      type: object
+      required: [path, fingerprint, actions, local_only, locality_unknown, has_instructions]
+      properties:
+        path:
+          type: string
+        fingerprint:
+          type: string
+        actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentSetupAction'
+        local_only:
+          type: boolean
+        locality_unknown:
+          type: boolean
+        has_instructions:
+          type: boolean
+        message:
+          type: string
+        registered_path:
+          type: string
+    AgentSetupCommit:
+      type: object
+      additionalProperties: false
+      required: [location, fingerprint, action, operation_id, agent]
+      properties:
+        location:
+          $ref: '#/components/schemas/AgentSetupLocation'
+        fingerprint:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+        action:
+          $ref: '#/components/schemas/AgentSetupAction'
+        operation_id:
+          type: string
+          pattern: '^[a-f0-9-]{36}$'
+        confirm_replace:
+          type: boolean
+        allow_remote:
+          type: boolean
+          description: Explicitly allow remote models only when recovering a registered ward with unknown policy.
+        agent:
+          $ref: '#/components/schemas/AgentCreate'
+
+    AgentDraftRequest:
+      type: object
+      required: [goal]
+      properties:
+        goal:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        notes:
+          type: string
+          maxLength: 8192
+        ward:
+          type: string
+          description: Existing ward whose local-model policy applies to this draft.
+          maxLength: 255
+        adopt_path:
+          type: string
+          minLength: 1
+          maxLength: 4096
+          description: Existing folder being linked. Karta checks its model policy locally before sending the draft input.
+        setup_location:
+          $ref: '#/components/schemas/AgentSetupLocation'
+        setup_fingerprint:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+    AgentDraft:
+      type: object
+      required: [procedures, workflow, error_handling]
+      properties:
+        procedures:
+          type: string
+          maxLength: 8192
+        workflow:
+          type: string
+          maxLength: 8192
+        error_handling:
+          type: string
+          maxLength: 8192
     AgentDetail:
       type: object
       additionalProperties: false
-      required: [name, system_prompt, memory_recall, memory_recall_limit, skills]
+      required: [name, type, system_prompt, memory_recall, memory_recall_limit, skills]
       properties:
         name:
           type: string
           maxLength: 128
+        type:
+          allOf:
+            - $ref: '#/components/schemas/AgentType'
+          description: Effective agent type. Untyped definitions are companions.
+        ward_default:
+          type: boolean
+          description: Whether this agent is the default for its assigned ward.
         display_name:
           type: string
           maxLength: 256
@@ -4851,6 +5284,12 @@ components:
         skills:
           type: boolean
           description: Whether `karta skill list/search` are offered.
+        alaya_enabled:
+          type: boolean
+          description: Enable Alaya tools, automatic recall, and distillation. Defaults to true.
+        ward_prompt:
+          type: boolean
+          description: Instructions are stored in the ward's .zbot/SYSTEM_INSTRUCTIONS.md or its legacy agent file.
         memory_recall:
           type: boolean
           description: Whether shared Alaya memory recall runs on root invocations.
@@ -4889,6 +5328,13 @@ components:
           minLength: 1
           maxLength: 64
           pattern: '^[a-z][a-z0-9-]{0,63}$'
+        type:
+          allOf:
+            - $ref: '#/components/schemas/AgentType'
+          description: Omit to create a companion. Ward agents require an existing ward.
+        ward_default:
+          type: boolean
+          description: Whether this agent is the default for its assigned ward.
         display_name:
           type: string
           maxLength: 256
@@ -4924,6 +5370,12 @@ components:
             maxLength: 128
         skills:
           type: boolean
+        alaya_enabled:
+          type: boolean
+          description: Enable Alaya tools, automatic recall, and distillation. Defaults to true.
+        ward_prompt:
+          type: boolean
+          description: Store approved instructions in the ward's .zbot/SYSTEM_INSTRUCTIONS.md.
         memory_recall:
           type: boolean
         memory_recall_limit:
@@ -4952,6 +5404,13 @@ components:
       type: object
       additionalProperties: false
       properties:
+        type:
+          allOf:
+            - $ref: '#/components/schemas/AgentType'
+          description: Omit to retain the stored agent type.
+        ward_default:
+          type: boolean
+          description: Set or clear the ward default. Omit to retain it while the type stays ward.
         display_name:
           type: string
           maxLength: 256
@@ -4987,6 +5446,9 @@ components:
             maxLength: 128
         skills:
           type: boolean
+        alaya_enabled:
+          type: boolean
+          description: Enable Alaya tools, automatic recall, and distillation. Defaults to true.
         memory_recall:
           type: boolean
         memory_recall_limit:
@@ -5027,11 +5489,51 @@ components:
           items:
             $ref: '#/components/schemas/WardSummary'
 
+    WardRegistration:
+      type: object
+      additionalProperties: false
+      required: [name, mode]
+      properties:
+        name:
+          type: string
+          pattern: '^[a-z][a-z0-9-]{1,63}$'
+          maxLength: 64
+        path:
+          type: string
+          description: Absolute target folder. Omit for a new ward in the default vault.
+        mode:
+          type: string
+          enum: [create, adopt]
+    WardRelocation:
+      type: object
+      additionalProperties: false
+      required: [path, mode]
+      properties:
+        path:
+          type: string
+          description: Absolute path of the new destination or existing ward folder.
+        mode:
+          type: string
+          enum: [move, relink]
+    WardLocation:
+      type: object
+      additionalProperties: false
+      required: [id, path, orphaned]
+      properties:
+        id:
+          type: string
+        path:
+          type: string
+        orphaned:
+          type: boolean
+
     WardSummary:
       type: object
       additionalProperties: false
       required: [name, archetype, lint_status, finding_count]
       properties:
+        location:
+          $ref: '#/components/schemas/WardLocation'
         name:
           type: string
           minLength: 1
@@ -5078,6 +5580,8 @@ components:
       additionalProperties: false
       required: [name, archetype, lint_status, finding_count, findings]
       properties:
+        location:
+          $ref: '#/components/schemas/WardLocation'
         name:
           type: string
           minLength: 1

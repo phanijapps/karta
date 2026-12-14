@@ -114,10 +114,6 @@ export function createLayout() {
     }
     setLeftMode(left.mode === 'hidden' ? left.lastShown : 'hidden');
   }
-  /** A rail ward icon: the sidebar expands (the entity opens the ward). */
-  function expandLeft() {
-    setLeftMode('expanded');
-  }
   /** Header "Toggle right sidebar" / ⌘J / the panel's close button:
    *  docked ↔ closed; below 1280 the drawer opens ↔ closes. */
   function toggleRight() {
@@ -217,7 +213,6 @@ export function createLayout() {
     },
     toggleLeft,
     toggleLeftHidden,
-    expandLeft,
     setRightMode,
     setRightTab,
     toggleRight,

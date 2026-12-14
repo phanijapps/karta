@@ -152,7 +152,10 @@ func (h *Host) enterKind(ctx context.Context, name string, created bool) (*wardS
 	if _, err := h.vault.Detail(ctx, name); err != nil {
 		return nil, err
 	}
-	dir := filepath.Join(h.vault.Root(), name)
+	dir, ok := h.vault.WardDir(name)
+	if !ok {
+		return nil, domain.ErrUnknownWard
+	}
 	constitution := readConstitution(dir)
 	// Reparse the conf so the view carries the full Conf (archetype +
 	// layout), not just the root node the Detail API returns.

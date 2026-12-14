@@ -10,7 +10,6 @@ import { contrast, hueDistance, oklch, type Oklch } from './palette.ts';
 export type Scheme = 'light' | 'dark';
 /** The user's scheme preference: follow the OS, or an explicit variant. */
 export type SchemeChoice = 'system' | Scheme;
-export type ThemeId = 'graphite' | 'violet' | 'amber' | 'teal' | 'high-contrast';
 
 /** Neutral ramp steps by lightness (OKLCH L); the names are the L × 1000. */
 const NEUTRAL_L = { 0: 0, 160: 0.16, 200: 0.2, 240: 0.24, 270: 0.27, 320: 0.32, 510: 0.51, 580: 0.58, 700: 0.7, 770: 0.77, 940: 0.94, 980: 0.98, 1000: 1 } as const;
@@ -30,7 +29,7 @@ const ROLES_HIGH_CONTRAST = {
 
 type AccentVariant = { primary: Oklch; hover: Oklch; soft: Oklch; text: Oklch; on: 'ink' | 'paper' };
 export type Theme = {
-  id: ThemeId;
+  id: string;
   label: string;
   description: string;
   neutral: { hue: number; chroma: number };
@@ -64,8 +63,10 @@ const STATUS_HIGH_CONTRAST: Record<Scheme, StatusSet> = {
 /** OKLCH hues of the status colours — a theme's accent stays ≥ 15° from each. */
 export const STATUS_HUES = { success: 152, warning: 70, danger: 27, focus: 262 } as const;
 
-export const THEMES: readonly Theme[] = [
-  { id: 'graphite', label: 'Graphite', description: "Today's monochrome look.", neutral: { hue: 0, chroma: 0 }, accent: 'ink' },
+const graphiteTheme = { id: 'graphite', label: 'Graphite', description: "Today's monochrome look.", neutral: { hue: 0, chroma: 0 }, accent: 'ink' } as const;
+
+const themeRegistry = [
+  graphiteTheme,
   { id: 'violet', label: 'Violet', description: 'Cool neutrals, a violet accent.', neutral: { hue: 290, chroma: 0.015 }, accent: {
     light: { primary: { L: 0.5, C: 0.17, H: 295 }, hover: { L: 0.44, C: 0.17, H: 295 }, soft: { L: 0.95, C: 0.03, H: 295 }, text: { L: 0.44, C: 0.17, H: 295 }, on: 'paper' },
     dark: { primary: { L: 0.72, C: 0.14, H: 295 }, hover: { L: 0.78, C: 0.13, H: 295 }, soft: { L: 0.3, C: 0.06, H: 295 }, text: { L: 0.8, C: 0.12, H: 295 }, on: 'ink' },
@@ -79,11 +80,23 @@ export const THEMES: readonly Theme[] = [
     light: { primary: { L: 0.48, C: 0.1, H: 185 }, hover: { L: 0.42, C: 0.1, H: 185 }, soft: { L: 0.95, C: 0.03, H: 185 }, text: { L: 0.42, C: 0.1, H: 185 }, on: 'paper' },
     dark: { primary: { L: 0.78, C: 0.1, H: 185 }, hover: { L: 0.84, C: 0.09, H: 185 }, soft: { L: 0.28, C: 0.04, H: 185 }, text: { L: 0.85, C: 0.09, H: 185 }, on: 'ink' },
   } },
+  { id: 'midnight-indigo', label: 'Midnight Indigo', description: 'Blue-gray surfaces with a periwinkle accent.', neutral: { hue: 270, chroma: 0.025 }, accent: {
+    light: { primary: { L: 0.49, C: 0.17, H: 279 }, hover: { L: 0.43, C: 0.17, H: 279 }, soft: { L: 0.95, C: 0.03, H: 279 }, text: { L: 0.43, C: 0.17, H: 279 }, on: 'paper' },
+    dark: { primary: { L: 0.79, C: 0.11, H: 279 }, hover: { L: 0.85, C: 0.09, H: 279 }, soft: { L: 0.31, C: 0.06, H: 279 }, text: { L: 0.84, C: 0.09, H: 279 }, on: 'ink' },
+  } },
+  { id: 'warm-paper', label: 'Warm Paper', description: 'Warm neutral surfaces with an evergreen accent.', neutral: { hue: 80, chroma: 0.017 }, accent: {
+    light: { primary: { L: 0.48, C: 0.085, H: 181 }, hover: { L: 0.42, C: 0.08, H: 181 }, soft: { L: 0.95, C: 0.03, H: 173 }, text: { L: 0.39, C: 0.07, H: 173 }, on: 'paper' },
+    dark: { primary: { L: 0.80, C: 0.125, H: 168 }, hover: { L: 0.85, C: 0.11, H: 168 }, soft: { L: 0.29, C: 0.04, H: 173 }, text: { L: 0.82, C: 0.08, H: 173 }, on: 'ink' },
+  } },
   { id: 'high-contrast', label: 'High Contrast', description: 'Pure black and white, strong boundaries.', neutral: { hue: 0, chroma: 0 }, accent: 'ink', highContrast: true },
-];
+] as const satisfies readonly Theme[];
 
-export const DEFAULT_THEME: ThemeId = 'graphite';
-export const themeById = (id: ThemeId): Theme => THEMES.find((t) => t.id === id) ?? THEMES[0];
+export type ThemeId = (typeof themeRegistry)[number]['id'];
+type RegisteredTheme = Theme & { id: ThemeId };
+export const THEMES: readonly RegisteredTheme[] = themeRegistry;
+export const DEFAULT_THEME = graphiteTheme.id;
+export const themeById = (id: string): RegisteredTheme =>
+  THEMES.find((theme) => theme.id === id) ?? graphiteTheme;
 
 function neutralStep(theme: Theme, step: Step): string {
   return oklch({ L: NEUTRAL_L[step], C: theme.neutral.chroma, H: theme.neutral.hue });

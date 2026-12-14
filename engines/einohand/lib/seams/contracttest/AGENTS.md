@@ -12,4 +12,4 @@ Cancel idempotence, no silent failures, and goroutine hygiene.
 - Runs against fakes (engine package tests) and the real engine
   (engines/einohand's tests) — never imports any engine framework itself.
 - Adding an engine? Implement `domain.AgentEngine`, then instantiate
-  this suite in your package's tests (rule 4.5, go-rules.md).
+  this suite in your package's tests (rule 4.5, docs/ENGINEERING_RULES.md).

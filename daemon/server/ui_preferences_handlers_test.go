@@ -43,32 +43,35 @@ func TestUIPreferencesHandlers(t *testing.T) {
 		if code, body = get(); code != 200 || body != `{"epoch":2}` {
 			t.Fatalf("a second page gets the next epoch: %d %s", code, body)
 		}
-		if _, err := os.Stat(filepath.Join(home, "config", "ui.yaml")); !os.IsNotExist(err) {
+		if _, err := os.Stat(filepath.Join(home, "ui", "appearance.yaml")); !os.IsNotExist(err) {
 			t.Fatalf("a GET must not create the document: %v", err)
 		}
-		if raw, err := os.ReadFile(filepath.Join(home, "config", "ui.epoch")); err != nil || strings.TrimSpace(string(raw)) != "2" {
+		if raw, err := os.ReadFile(filepath.Join(home, "ui", "ui.epoch")); err != nil || strings.TrimSpace(string(raw)) != "2" {
 			t.Fatalf("the counter file holds the last reservation: %q %v", raw, err)
 		}
 	})
 
 	t.Run("an unreadable or malformed counter is a 500 io_error, never a silent reset", func(t *testing.T) {
-		if err := os.WriteFile(filepath.Join(home, "config", "ui.epoch"), []byte("two"), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(home, "ui", "ui.epoch"), []byte("two"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		code, body := get()
 		if code != 500 || !strings.Contains(body, "io_error") || !strings.Contains(body, "epoch counter") {
 			t.Fatalf("malformed counter: %d %s", code, body)
 		}
-		if raw, _ := os.ReadFile(filepath.Join(home, "config", "ui.epoch")); strings.TrimSpace(string(raw)) != "two" {
+		if raw, _ := os.ReadFile(filepath.Join(home, "ui", "ui.epoch")); strings.TrimSpace(string(raw)) != "two" {
 			t.Errorf("the counter must be left as found: %q", raw)
 		}
 		// Repair the counter (what an operator would do) so the later subtests continue the epoch sequence.
-		if err := os.WriteFile(filepath.Join(home, "config", "ui.epoch"), []byte("2\n"), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(home, "ui", "ui.epoch"), []byte("2\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	})
 
 	t.Run("GET leaves a hand-edited or broken document exactly as the user left it", func(t *testing.T) {
+		if err := os.MkdirAll(filepath.Join(home, "config"), 0o700); err != nil {
+			t.Fatal(err)
+		}
 		hand := "# my notes\nlayout:\n  left_mode: rail   # pinned\n  future_key: x\nappearance:\n  theme: teal\n"
 		if err := os.WriteFile(filepath.Join(home, "config", "ui.yaml"), []byte(hand), 0o600); err != nil {
 			t.Fatal(err)
@@ -80,13 +83,13 @@ func TestUIPreferencesHandlers(t *testing.T) {
 		if raw, _ := os.ReadFile(filepath.Join(home, "config", "ui.yaml")); string(raw) != hand {
 			t.Errorf("GET rewrote the hand-edited document:\n%s", raw)
 		}
-		if err := os.WriteFile(filepath.Join(home, "config", "ui.yaml"), []byte("layout: [unclosed # my comment"), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(home, "ui", "layout.yaml"), []byte("layout: [unclosed # my comment"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if code, body = get(); code != 200 || body != `{"epoch":4}` {
+		if code, body = get(); code != 200 || body != `{"appearance":{"theme":"teal"},"epoch":4}` {
 			t.Fatalf("broken document: %d %q", code, body)
 		}
-		if raw, _ := os.ReadFile(filepath.Join(home, "config", "ui.yaml")); string(raw) != "layout: [unclosed # my comment" {
+		if raw, _ := os.ReadFile(filepath.Join(home, "ui", "layout.yaml")); string(raw) != "layout: [unclosed # my comment" {
 			t.Errorf("GET replaced the broken document before any save: %q", raw)
 		}
 		// The first PUT after that replaces it (the scenario's "next save replaces the file").
@@ -107,7 +110,7 @@ func TestUIPreferencesHandlers(t *testing.T) {
 		if stored["layout"].(map[string]any)["left_mode"] != "rail" || stored["appearance"].(map[string]any)["theme"] != "violet" || stored["epoch"] != float64(5) || stored["seq"] != float64(1) || strings.Contains(body, "write_") {
 			t.Errorf("stored document: %s", body)
 		}
-		raw, err := os.ReadFile(filepath.Join(home, "config", "ui.yaml"))
+		raw, err := os.ReadFile(filepath.Join(home, "ui", "layout.yaml"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -134,7 +137,7 @@ func TestUIPreferencesHandlers(t *testing.T) {
 		if code != 409 || !strings.Contains(body, "stale_write") {
 			t.Fatalf("an older seq must be 409 stale_write: %d %s", code, body)
 		}
-		raw, _ := os.ReadFile(filepath.Join(home, "config", "ui.yaml"))
+		raw, _ := os.ReadFile(filepath.Join(home, "ui", "appearance.yaml"))
 		if strings.Contains(string(raw), "amber") || !strings.Contains(string(raw), "teal") {
 			t.Errorf("the older write overwrote the newer one:\n%s", raw)
 		}
@@ -219,18 +222,18 @@ func TestUIPreferencesHandlers(t *testing.T) {
 	})
 
 	t.Run("GET on a broken file is a fresh epoch only, and the next PUT replaces it", func(t *testing.T) {
-		if err := os.WriteFile(filepath.Join(home, "config", "ui.yaml"), []byte("layout: [unclosed"), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(home, "ui", "layout.yaml"), []byte("layout: [unclosed"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		code, body := get()
-		if code != 200 || !strings.HasPrefix(strings.TrimSpace(body), `{"epoch":`) {
+		if code != 200 || !strings.Contains(body, `"epoch":`) || strings.Contains(body, `"layout":`) {
 			t.Fatalf("broken file: got %d %q", code, body)
 		}
 		code, body = put(`{"epoch":9,"seq":1,"appearance":{"theme":"amber"}}`)
 		if code != 200 || !strings.Contains(body, "amber") {
 			t.Fatalf("PUT after broken: got %d %s", code, body)
 		}
-		raw, _ := os.ReadFile(filepath.Join(home, "config", "ui.yaml"))
+		raw, _ := os.ReadFile(filepath.Join(home, "ui", "appearance.yaml"))
 		if strings.Contains(string(raw), "unclosed") {
 			t.Errorf("broken content survived:\n%s", raw)
 		}
@@ -262,7 +265,8 @@ func TestUIPreferencesConcurrentPutsKeepTheNewest(t *testing.T) {
 			}(i)
 		}
 		wg.Wait()
-		got, err := uiprefs.Load(home)
+		sections, err := uiprefs.LoadSections(home)
+		got := sections.Layout
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -340,11 +344,44 @@ func TestUIPreferencesConcurrentGetsAndPuts(t *testing.T) {
 	if len(epochs) != 50 {
 		t.Errorf("distinct epochs: %d", len(epochs))
 	}
-	got, err := uiprefs.Load(home)
+	sections, err := uiprefs.LoadSections(home)
+	got := sections.Layout
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.WriteEpoch != 109 || got.WriteSeq != 1 || *got.Layout.LeftWidth != 209 {
 		t.Errorf("the document must hold the greatest accepted pair: write=(%d,%d) left_width=%d", got.WriteEpoch, got.WriteSeq, *got.Layout.LeftWidth)
 	}
+}
+
+func TestUISectionsAcceptIndependentWrites(t *testing.T) {
+	s := &Server{}
+	s.SetUiPrefsDir(t.TempDir())
+	router := s.Routes()
+	call := func(method, section, body string) *httptest.ResponseRecorder {
+		t.Helper()
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(method, "/api/ui/preferences"+section, strings.NewReader(body))
+		req.Host = "127.0.0.1"
+		req.Header.Set("Content-Type", "application/json")
+		router.ServeHTTP(w, req)
+		return w
+	}
+	assertCall := func(method, section, body string, status int, fragment string) {
+		t.Helper()
+		got := call(method, section, body)
+		if got.Code != status || !strings.Contains(got.Body.String(), fragment) {
+			t.Fatalf("%s %s: got %d %s, want %d with %s", method, section, got.Code, got.Body, status, fragment)
+		}
+	}
+	assertCall("GET", "/appearance", "", 200, `"epoch":1`)
+	assertCall("GET", "/layout", "", 200, `"epoch":2`)
+	assertCall("PUT", "/layout", `{"epoch":2,"seq":1,"layout":{"left_mode":"rail"}}`, 200, `"left_mode":"rail"`)
+	assertCall("PUT", "/appearance", `{"epoch":1,"seq":1,"appearance":{"font_family":"geist","font_size":"large"}}`, 200, `"font_size":"large"`)
+	assertCall("PUT", "/appearance", `{"epoch":1,"seq":1,"appearance":{}}`, 409, "stale_write")
+	assertCall("PUT", "/appearance", `{"epoch":1,"seq":2,"appearance":{"font_size":"tiny"}}`, 400, "font_size")
+	assertCall("PUT", "/appearance", `{"epoch":1,"seq":2,"layout":{}}`, 400, "appearance")
+	assertCall("PUT", "", `{"epoch":3,"seq":1,"appearance":{"theme":"violet"},"layout":{"left_mode":"rail"}}`, 200, `"font_family":"geist"`)
+	assertCall("GET", "/appearance", "", 200, `"font_size":"large"`)
+	assertCall("GET", "/layout", "", 200, `"left_mode":"rail"`)
 }

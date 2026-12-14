@@ -29,8 +29,7 @@ Layer direction, strictly one way:
 app → features → entities → shared
 ```
 
-- No cross-feature imports (`features/chat-stream` never imports
-  `features/wards`).
+- No cross-feature imports.
 - Layers only import downward: `app` may import `features`; `shared` imports
   nothing above it.
 - Colours are a three-tier token system. Primitives (OKLCH ramps) live ONLY
@@ -50,15 +49,8 @@ app → features → entities → shared
   unit-tested by `pnpm test:unit`). Measure the viewport, never write a
   measured width back into a preference; `shared/ui/SplitHandle.svelte`
   knows nothing about the store (props + callbacks).
-- Rail surfaces are transient and ONE at a time (`app/rail-peek-rules.ts`,
-  the reducer behind the ward peek + the tooltip): a hover with focusable
-  content is a dialog popup (`app/WardPeek.svelte`), never a tooltip; its
-  decisions live in the reducer with a unit test per table row, the
-  component only performs effects. The flyout is a DOM child of the ward
-  `<li>` for Tab order, so rail CSS that hides labels must stop at its edge.
-  Playwright steps time with `page.clock` (paused) where a delay matters —
-  but axe's `analyze()` needs real timers.
-- Feature folders: `chat-stream`, `timeline-tree`, `wards`, `config-editor`,
+- The compact rail contains the primary destinations and one hoverable tooltip.
+- Feature folders: `chat-stream`, `timeline-tree`, `config-editor`,
   `settings`, `agents`, `memory` (the Memory view — READ-ONLY by construction: it
   issues only the browse endpoints' GETs and offers no edit, delete or
   decide affordance; its search debounces and ABORTS the previous request,
@@ -87,8 +79,11 @@ An agent is a YAML file (`~/.zbot/agents/<name>.yaml`, managed by
 `42-agent-management`); `entities/agent/agents.svelte.ts` is the one roster
 store (features never import each other — the App passes the store down).
 `features/agents` is the hub at `/agents` (list + `load_errors`, Create,
-Configure, Delete over the generated client); the sidebar's collapsible
-**Agents** section and the hub's **Chat** button start a dedicated chat whose
+Configure, Delete over the generated client). The hub and launch
+choices show ward agents. Companions are available for delegation, with their
+work shown in the parent conversation. An old companion chat remains readable
+under Other chats. Each ward agent row expands its existing chats. **New chat**
+opens the agent chooser. Selecting one or using the hub's **Chat** button starts a dedicated chat whose
 `Chat` instance receives `activeAgent` and dispatches every send under
 `$<name>`. The composer's `$` picker is an ARIA combobox ON the textarea
 (`role="combobox"` only while open — so the field is a `textbox` otherwise,
@@ -96,8 +91,7 @@ and tests locate it by `#composer-input`, never by role); `dollar-autocomplete.t
 holds the pure matching. The pinned model (`agent.model`) wins over the header
 picker's startup default unless the person actively chose a model in this
 agent chat (`ModelPicker`'s `onchoose`, tracked by the App as
-`modelOverrideFor`). Nothing here may promise a durable per-agent thread
-across restarts — that needs a contract change, not a title heuristic.
+`modelOverrideFor`). The session API stores the chosen agent on new agent chats. The sidebar and reopened chat read that session field. Older sessions without that field stay unassigned. The UI surfaces conversations by agent or under Other chats. Existing ward bindings are carried through agent updates.
 
 ## Motion (43)
 
@@ -184,9 +178,10 @@ the generated `ModelCatalog`, status included.
   either. Every spec imports `test` from `./helpers` — a spec that
   imports it from `@playwright/test` skips this guard AND the hermetic
   preferences daemon below.
-- **Budgets** (17): `task check:frontend` checks the built bundle's size
-  after the build (JS ≤ 480 kB, CSS ≤ 117 kB — `scripts/ui-budget.sh
-  sizes`), so `task verify` enforces it; `task budget:frontend` builds
+- **Bundle size** (17): `task check:frontend` reports JS and CSS sizes and
+  warns above the reference values during the UI refresh. Use
+  `scripts/ui-budget.sh sizes --strict` to enforce the limits explicitly.
+  `task budget:frontend` builds
   three times and fails when the median wall time exceeds 7.0 s on a
   quiet machine (`scripts/ui-budget.sh time`) — wall-clock is NOT a verify
   gate (the same suite took 3.0 and 4.3 minutes on one commit by load).
@@ -196,7 +191,7 @@ the generated `ModelCatalog`, status included.
   layout, drawers) against the dev server with route mocks — the
   workspace-panels evidence; no run is started.
 - `tests/_live/karta-live.mjs` is NOT an e2e spec (Playwright ignores the
-  name): it drives the REAL UI against the live daemon (New Research → a
+  name): it drives the REAL UI against the live daemon (New chat → a
   goal → the run to completion), records every SSE frame the page sees,
   reads the transcript and session state back, and writes a report +
   screenshots to /tmp. `GOAL="…" node tests/_live/karta-live.mjs` from

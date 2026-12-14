@@ -24,7 +24,7 @@ async function mockPanelSession(page: Page) {
     { id: 'new-user', seq: 92, role: 'user', agent: 'root', content: 'Follow-up research', created_at: newer },
     { id: 'new-answer', seq: 93, role: 'assistant', agent: 'root', content: 'Completed answer', created_at: newer },
   ];
-  const session = { id: sid, type: 'research', status: 'completed', ward: 'india-econ-factcheck', updated_at: newer };
+  const session = { id: sid, type: 'research', title: 'India economy fact check', status: 'completed', ward: 'india-econ-factcheck', updated_at: newer };
   await page.route((url) => url.pathname === '/api/models', (route) => route.fulfill({ json: { models: [], refreshed_at: {} } }));
   await page.route((url) => url.pathname === '/api/chat/default-model', (route) => route.fulfill({ json: { model: '' } }));
   await page.route((url) => url.pathname === '/api/wards', (route) => route.fulfill({ json: { wards: [{ name: 'india-econ-factcheck', archetype: 'research', lint_status: 'clean', finding_count: 0 }] } }));
@@ -49,8 +49,8 @@ async function mockPanelSession(page: Page) {
 async function openPanel(page: Page, tab: 'work' | 'context') {
   await mockPanelSession(page);
   await page.goto('/');
-  // Wait for the fixture-backed ward list before selecting its session.
-  const row = page.getByRole('navigation', { name: /Workspace navigation/ }).locator('.ward-row', { hasText: 'india-econ-factcheck' });
+  // Wait for the conversation list before selecting its session.
+  const row = page.getByRole('navigation', { name: /Workspace navigation/ }).getByRole('button', { name: /India economy fact check/ });
   await row.waitFor({ state: 'visible', timeout: 30000 });
   await row.click();
   // Wait for the fixture transcript before measuring the panel.
@@ -82,7 +82,7 @@ test.describe('Work tab', () => {
   test('leads with the last result when idle, opens the latest turn, and collapses earlier turns to one line', async ({ page }, info) => {
     const panel = await openPanel(page, 'work');
     await expect(panel.locator('.now-card')).toContainText('completed');
-    await expect(panel.locator('.now-card')).toContainText('Send a message to continue');
+    await expect(panel.locator('.now-card')).not.toContainText('0 prompt');
     const turns = panel.locator('details.work-turn');
     await expect(turns).toHaveCount(2);
     // The latest turn is open; the earlier 88-step one is a single summary line.
@@ -134,10 +134,10 @@ test.describe('Work tab', () => {
 });
 
 test.describe('Session (Context) tab', () => {
-  test('shows the ward as a link, the files it wrote, and deduped agents — no dead tree', async ({ page }, info) => {
+  test('shows deliverables and deduplicated agents', async ({ page }, info) => {
     const panel = await openPanel(page, 'context');
-    await expect(panel.getByRole('link', { name: 'india-econ-factcheck' })).toBeVisible();
-    await expect(panel.locator('.ward-files')).toHaveCount(0); // the file tree is gone
+    await expect(panel.getByRole('region', { name: 'Deliverables' })).toBeVisible();
+    await expect(panel.getByRole('region', { name: 'Ward' })).toHaveCount(0);
     const dels = panel.locator('.del-file');
     await expect(dels.filter({ hasText: 'outputs/report-upa-nda-factcheck' })).toHaveCount(1);
     await expect(dels.filter({ hasText: 'outputs/chart-' })).toHaveCount(1);

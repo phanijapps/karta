@@ -44,7 +44,6 @@
   let history = $state<{ id: string; name: string }[]>([]);
   let cursor = $state(-1);
   let listEls: HTMLButtonElement[] = [];
-  let chipEls: HTMLButtonElement[][] = []; // per neighbour row, its relationship chips
   let selected: string | null = $state(null); // the selected relationship id (the inspector)
   let invokingRowId: string | undefined;
   let headerEl = $state<HTMLElement>();
@@ -235,6 +234,10 @@
     onloaded(listStamp);
   }
 
+  function relationshipButtons(rowIndex: number) {
+    return Array.from(listEls[rowIndex]?.parentElement?.querySelectorAll<HTMLButtonElement>('.chip.rel') ?? []);
+  }
+
   function onListKey(event: KeyboardEvent, index: number) {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
@@ -245,7 +248,7 @@
       void centre(rows[index].id);
     } else if (event.key === 'ArrowRight') { // → on a row: its relationship chips (the evidence)
       event.preventDefault();
-      chipEls[index]?.[0]?.focus();
+      relationshipButtons(index)[0]?.focus();
     } else if (event.key === 'Backspace' || (event.altKey && event.key === 'ArrowLeft')) {
       event.preventDefault();
       back();
@@ -256,7 +259,7 @@
    *  to the row; ↑/↓ move between the row's chips (wrapping) — and a newer
    *  selection cancels the inspector's pending request (its latest guard). */
   function onChipKey(event: KeyboardEvent, rowIndex: number, chipIndex: number, rel: NeighbourRel) {
-    const chips = chipEls[rowIndex] ?? [];
+    const chips = relationshipButtons(rowIndex);
     switch (event.key) {
       case 'Enter':
       case ' ':
@@ -395,58 +398,63 @@
     </div>
     {#if dossierError}<p class="state inline" role="alert">Could not refresh — showing the previous view. {dossierError} <button class="link" onclick={() => centreId && centre(centreId, false)}>retry</button></p>{/if}
     <div class="connection-workspace" class:split={wide && selected !== null}>
-    <div class="neighbourhood">
-      {#if rows.length && !wide}
-        <button class="link map-toggle" aria-expanded={showMap} onclick={() => (showMap = !showMap)}>{showMap ? 'Hide map' : 'Show map'}</button>
-      {/if}
+      <div class="neighbourhood">
+        <div class="entity-data">
+          {#if rows.length && !wide}
+            <button class="link map-toggle" aria-expanded={showMap} onclick={() => (showMap = !showMap)}>{showMap ? 'Hide map' : 'Show map'}</button>
+          {/if}
 
-      {#if rows.length === 0}
-        <p class="muted">No relationships link this entity yet.</p>
-      {:else}
-        <ul class="neighbours" aria-label="Neighbours">
-          {#each rows as row, i (row.id)}
-            <li class="neighbour-row">
-              <button class="neighbour" bind:this={listEls[i]} onclick={() => centre(row.id)} onkeydown={(e) => onListKey(e, i)} aria-describedby={row.rels.length ? `chips-${i}` : undefined}>
-                <span class="dir" aria-label={row.rels.every((r) => r.direction === 'out') ? 'to' : row.rels.every((r) => r.direction === 'in') ? 'from' : 'both'}>{row.rels.every((r) => r.direction === 'out') ? '→' : row.rels.every((r) => r.direction === 'in') ? '←' : '↔'}</span>
-                <span class="name">{row.name}</span>
-                <span class="verb">{row.rels.map((r) => r.verb).join(', ')}</span>
-                <span class="muted">confidence {Math.max(...row.rels.map((r) => r.confidence)).toFixed(2)}</span>
-              </button>
-              {#if row.rels.length}
-                <span class="chips" id={`chips-${i}`} aria-label="Relationships — press → on the row to reach them">
-                  {#each row.rels as rel, j (rel.id)}
-                    {@const chips = (chipEls[i] = chipEls[i] ?? [])}
-                    <button
-                      class="chip rel"
-                      bind:this={chips[j]}
-                      aria-pressed={selected === rel.id ? 'true' : 'false'}
-                      aria-label={`${rel.verb} ${rel.direction === 'out' ? 'to' : 'from'} ${row.name} — evidence`}
-                      onclick={() => activateEvidence(row.id, rel.id)}
-                      onkeydown={(e) => onChipKey(e, i, j, rel)}
-                      title="Inspect the evidence">{rel.verb}</button>
-                  {/each}
-                </span>
-              {/if}
-            </li>
-          {/each}
-        </ul>
-        {#if wide || showMap}<Neighbourhood anchorName={header.name} {rows} selectedId={selected} />{/if}
+          {#if rows.length === 0}
+            <p class="muted">No relationships link this entity yet.</p>
+          {:else}
+            <ul class="neighbours" aria-label="Neighbours">
+              {#each rows as row, i (row.id)}
+                <li class="neighbour-row">
+                  <button class="neighbour" bind:this={listEls[i]} onclick={() => centre(row.id)} onkeydown={(e) => onListKey(e, i)} aria-describedby={row.rels.length ? `chips-${i}` : undefined}>
+                    <span class="dir" aria-label={row.rels.every((r) => r.direction === 'out') ? 'to' : row.rels.every((r) => r.direction === 'in') ? 'from' : 'both'}>{row.rels.every((r) => r.direction === 'out') ? '→' : row.rels.every((r) => r.direction === 'in') ? '←' : '↔'}</span>
+                    <span class="name">{row.name}</span>
+                    <span class="verb">{row.rels.map((r) => r.verb).join(', ')}</span>
+                    <span class="muted">confidence {Math.max(...row.rels.map((r) => r.confidence)).toFixed(2)}</span>
+                  </button>
+                  {#if row.rels.length}
+                    <span class="chips" id={`chips-${i}`} aria-label="Relationships — press → on the row to reach them">
+                      {#each row.rels as rel, j (rel.id)}
+                        <button
+                          class="chip rel"
+                          aria-pressed={selected === rel.id ? 'true' : 'false'}
+                          aria-label={`${rel.verb} ${rel.direction === 'out' ? 'to' : 'from'} ${row.name} — evidence`}
+                          onclick={() => activateEvidence(row.id, rel.id)}
+                          onkeydown={(e) => onChipKey(e, i, j, rel)}
+                          title="Inspect the evidence">{rel.verb}</button>
+                      {/each}
+                    </span>
+                  {/if}
+                </li>
+              {/each}
+            </ul>
+          {/if}
+          <section class="records" aria-label="Records referencing {header.name}">
+            <h3>Records referencing {header.name} ({records.length})</h3>
+            {#if records.length === 0}<p class="muted">None.</p>{/if}
+            <ul>
+              {#each records.slice(recordPage * PAGE_SIZE, (recordPage + 1) * PAGE_SIZE) as rec (rec.id)}
+                <li><span class="chip">{rec.kind}</span> {rec.content} <span class="muted">· confidence {rec.confidence.toFixed(2)}</span></li>
+              {/each}
+            </ul>
+            <LoadedPages total={records.length} page={recordPage} onchange={(next) => (recordPage = next)} />
+          </section>
+        </div>
+        {#if rows.length && (wide || showMap)}
+          <figure class="graph">
+            <figcaption class="studio-section-label">Entity graph</figcaption>
+            <Neighbourhood anchorName={header.name} {rows} selectedId={selected} />
+          </figure>
+        {/if}
+      </div>
+      {#if selected !== null && active}
+        <RelationshipEvidence {reads} {revision} relationshipId={selected} {names} {wide} {onopenSession} {sessionKnown} {onregistry} onclose={closeInspector} />
       {/if}
     </div>
-    {#if selected !== null && active}
-      <RelationshipEvidence {reads} {revision} relationshipId={selected} {names} {wide} {onopenSession} {sessionKnown} {onregistry} onclose={closeInspector} />
-    {/if}
-    </div>
-    <section class="records" aria-label="Records referencing {header.name}">
-      <h3>Records referencing {header.name} ({records.length})</h3>
-      {#if records.length === 0}<p class="muted">None.</p>{/if}
-      <ul>
-        {#each records.slice(recordPage * PAGE_SIZE, (recordPage + 1) * PAGE_SIZE) as rec (rec.id)}
-          <li><span class="chip">{rec.kind}</span> {rec.content} <span class="muted">· confidence {rec.confidence.toFixed(2)}</span></li>
-        {/each}
-      </ul>
-      <LoadedPages total={records.length} page={recordPage} onchange={(next) => (recordPage = next)} />
-    </section>
   {/if}
 </div>
 
@@ -462,30 +470,35 @@
   .entity-row:hover, .entity-row:focus-visible { border-color: var(--ds-color-accent); }
   .entity-row:focus-visible { outline: 2px solid var(--ds-color-focus); outline-offset: 1px; }
   .centre:focus { outline: none; }
-  .centre h2 { margin: .3rem 0 .1rem; font-size: 1.2rem; }
+  .centre h2 { margin: var(--ds-space-2) 0 var(--ds-space-1); font-size: var(--ds-font-dialog); font-weight: var(--ds-weight-heading); overflow-wrap: anywhere; }
+  .centre { min-width: 0; overflow-wrap: anywhere; }
   .crumbs { display: flex; gap: .8rem; align-items: center; font-size: .8rem; flex-wrap: wrap; }
   .crumb .link, .link { background: none; border: none; color: var(--ds-color-accent-text); padding: 0; font: inherit; cursor: pointer; }
   .status { font-size: .8rem; margin: .2rem 0 0; }
-  .connection-workspace, .neighbourhood { display: grid; gap: 1rem; align-items: start; min-width: 0; }
+  .connection-workspace, .neighbourhood, .entity-data { display: grid; gap: var(--ds-space-4); align-items: start; min-width: 0; }
+  .graph { min-width: 0; margin: 0; padding: var(--ds-space-3); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-control); background: var(--ds-color-surface); }
   .connection-workspace.split { grid-template-columns: minmax(0, 1fr) minmax(0, 22rem); }
   .pane { container-type: inline-size; }
   @container (min-width: 48rem) { .neighbourhood { grid-template-columns: minmax(0, 1fr) minmax(0, 20rem); } }
   @container (max-width: 64rem) { .split .neighbourhood { grid-template-columns: minmax(0, 1fr); } }
   .map-toggle { justify-self: start; }
-  .neighbours { list-style: none; margin: 0; padding: 0; display: grid; gap: .25rem; }
-  .neighbour { display: grid; grid-template-columns: 1.2rem 1fr auto auto; gap: .5rem; align-items: baseline; width: 100%; text-align: left; background: var(--ds-color-surface); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-control); padding: .35rem .6rem; color: var(--ds-color-text); font: inherit; cursor: pointer; min-height: 2.25rem; }
+  .neighbours { list-style: none; margin: 0; padding: 0; border-block-start: 1px solid var(--ds-color-border); }
+  .neighbour { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--ds-space-2); align-items: baseline; width: 100%; text-align: left; border-radius: var(--ds-radius-control); padding: var(--ds-space-2); color: var(--ds-color-text); font: inherit; cursor: pointer; min-height: 2.25rem; }
+  .neighbour:hover { background: var(--ds-color-hover); }
   .neighbour:focus-visible { outline: 2px solid var(--ds-color-focus); outline-offset: 1px; }
   .dir { color: var(--ds-color-muted); }
-  .verb { font-family: var(--ds-font-control); font-size: .78rem; color: var(--ds-color-muted); overflow-wrap: anywhere; }
+  .verb { font-size: var(--ds-font-caption); color: var(--ds-color-muted); overflow-wrap: anywhere; }
   .name { min-width: 0; overflow-wrap: anywhere; }
   @container (max-width: 28rem) { .neighbour { grid-template-columns: 1rem minmax(0, 1fr); } .neighbour .verb, .neighbour .muted { grid-column: 2; } }
-  .neighbour-row { display: grid; grid-template-columns: 1fr; gap: .2rem; }
+  .neighbour-row { display: grid; grid-template-columns: minmax(0, 1fr); border-block-end: 1px solid var(--ds-color-border); padding-block: var(--ds-space-1); }
   .chips { display: flex; flex-wrap: wrap; gap: .3rem; padding-left: 1.7rem; }
   .chip.rel { font: inherit; font-size: .72rem; font-family: var(--ds-font-control); padding: .1rem .5rem; border-radius: var(--ds-radius-pill); border: 1px solid var(--ds-color-border); background: var(--ds-color-field); color: var(--ds-color-text); cursor: pointer; min-height: 1.5rem; }
   .chip.rel[aria-pressed='true'] { border-color: var(--ds-color-accent); background: var(--ds-color-accent-soft); }
   .chip.rel:focus-visible { outline: 2px solid var(--ds-color-focus); outline-offset: 1px; }
-  .records h3 { margin: 0 0 .3rem; font-size: .95rem; }
-  .records ul { margin: 0; padding-left: 1.1rem; display: grid; gap: .3rem; font-size: .88rem; }
+  .records { margin-block-start: var(--ds-space-2); overflow-wrap: anywhere; }
+  .records h3 { margin: 0 0 var(--ds-space-2); font-size: var(--ds-font-control); font-weight: var(--ds-weight-semibold); }
+  .records ul { margin: 0; padding: 0; list-style: none; font-size: var(--ds-font-nav); }
+  .records li { padding-block: var(--ds-space-2); border-block-start: 1px solid var(--ds-color-border); }
   .chip { font-size: .72rem; padding: .05rem .45rem; border-radius: var(--ds-radius-pill); border: 1px solid var(--ds-color-border); background: var(--ds-color-field); }
   .state { border: 1px dashed var(--ds-color-border); border-radius: var(--ds-radius-control); padding: .8rem 1rem; margin: 0; background: var(--ds-color-surface); }
   .state.inline { font-size: .82rem; }

@@ -38,7 +38,7 @@ func TestScheduleCRUDRoundTrip(t *testing.T) {
 	defer daemon.Close()
 
 	// Create with a valid expression.
-	body, _ := json.Marshal(map[string]any{"name": "digest", "schedule": "0 7 * * *", "goal": "Summarize the day.", "agent": "research-agent"})
+	body, _ := json.Marshal(map[string]any{"name": "digest", "schedule": "0 7 * * *", "goal": "Summarize the day."})
 	res, err := http.Post(daemon.URL+"/api/schedules", "application/json", bytes.NewReader(body))
 	if err != nil {
 		t.Fatal(err)

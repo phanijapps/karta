@@ -15,6 +15,57 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AgentSetupAction.
+const (
+	AgentSetupActionCreate     AgentSetupAction = "create"
+	AgentSetupActionInitialize AgentSetupAction = "initialize"
+	AgentSetupActionKeep       AgentSetupAction = "keep"
+	AgentSetupActionReconnect  AgentSetupAction = "reconnect"
+	AgentSetupActionRecreate   AgentSetupAction = "recreate"
+	AgentSetupActionRelink     AgentSetupAction = "relink"
+	AgentSetupActionReplace    AgentSetupAction = "replace"
+)
+
+// Valid indicates whether the value is a known member of the AgentSetupAction enum.
+func (e AgentSetupAction) Valid() bool {
+	switch e {
+	case AgentSetupActionCreate:
+		return true
+	case AgentSetupActionInitialize:
+		return true
+	case AgentSetupActionKeep:
+		return true
+	case AgentSetupActionReconnect:
+		return true
+	case AgentSetupActionRecreate:
+		return true
+	case AgentSetupActionRelink:
+		return true
+	case AgentSetupActionReplace:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentType.
+const (
+	AgentTypeCompanion AgentType = "companion"
+	AgentTypeWard      AgentType = "ward"
+)
+
+// Valid indicates whether the value is a known member of the AgentType enum.
+func (e AgentType) Valid() bool {
+	switch e {
+	case AgentTypeCompanion:
+		return true
+	case AgentTypeWard:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AlayaToolInvokedPayloadErrorCode.
 const (
 	AlayaToolInvokedPayloadErrorCodeConflict     AlayaToolInvokedPayloadErrorCode = "conflict"
@@ -1346,15 +1397,18 @@ func (e ReplayDoneType) Valid() bool {
 
 // Defines values for ScheduleLastOutcome.
 const (
-	CatchUpFired       ScheduleLastOutcome = "catch_up_fired"
-	Fired              ScheduleLastOutcome = "fired"
-	SkippedMissed      ScheduleLastOutcome = "skipped_missed"
-	SkippedOverlapping ScheduleLastOutcome = "skipped_overlapping"
+	AgentReassignmentRequired ScheduleLastOutcome = "agent_reassignment_required"
+	CatchUpFired              ScheduleLastOutcome = "catch_up_fired"
+	Fired                     ScheduleLastOutcome = "fired"
+	SkippedMissed             ScheduleLastOutcome = "skipped_missed"
+	SkippedOverlapping        ScheduleLastOutcome = "skipped_overlapping"
 )
 
 // Valid indicates whether the value is a known member of the ScheduleLastOutcome enum.
 func (e ScheduleLastOutcome) Valid() bool {
 	switch e {
+	case AgentReassignmentRequired:
+		return true
 	case CatchUpFired:
 		return true
 	case Fired:
@@ -1821,99 +1875,123 @@ func (e ToolSupport) Valid() bool {
 	}
 }
 
-// Defines values for UiPreferencesAppearanceScheme.
+// Defines values for UiAppearanceFontSize.
 const (
-	UiPreferencesAppearanceSchemeDark   UiPreferencesAppearanceScheme = "dark"
-	UiPreferencesAppearanceSchemeLight  UiPreferencesAppearanceScheme = "light"
-	UiPreferencesAppearanceSchemeSystem UiPreferencesAppearanceScheme = "system"
+	Default    UiAppearanceFontSize = "default"
+	ExtraLarge UiAppearanceFontSize = "extra-large"
+	Large      UiAppearanceFontSize = "large"
+	Small      UiAppearanceFontSize = "small"
 )
 
-// Valid indicates whether the value is a known member of the UiPreferencesAppearanceScheme enum.
-func (e UiPreferencesAppearanceScheme) Valid() bool {
+// Valid indicates whether the value is a known member of the UiAppearanceFontSize enum.
+func (e UiAppearanceFontSize) Valid() bool {
 	switch e {
-	case UiPreferencesAppearanceSchemeDark:
+	case Default:
 		return true
-	case UiPreferencesAppearanceSchemeLight:
+	case ExtraLarge:
 		return true
-	case UiPreferencesAppearanceSchemeSystem:
+	case Large:
+		return true
+	case Small:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for UiPreferencesLayoutLeftLastShown.
+// Defines values for UiAppearanceScheme.
 const (
-	UiPreferencesLayoutLeftLastShownExpanded UiPreferencesLayoutLeftLastShown = "expanded"
-	UiPreferencesLayoutLeftLastShownRail     UiPreferencesLayoutLeftLastShown = "rail"
+	UiAppearanceSchemeDark   UiAppearanceScheme = "dark"
+	UiAppearanceSchemeLight  UiAppearanceScheme = "light"
+	UiAppearanceSchemeSystem UiAppearanceScheme = "system"
 )
 
-// Valid indicates whether the value is a known member of the UiPreferencesLayoutLeftLastShown enum.
-func (e UiPreferencesLayoutLeftLastShown) Valid() bool {
+// Valid indicates whether the value is a known member of the UiAppearanceScheme enum.
+func (e UiAppearanceScheme) Valid() bool {
 	switch e {
-	case UiPreferencesLayoutLeftLastShownExpanded:
+	case UiAppearanceSchemeDark:
 		return true
-	case UiPreferencesLayoutLeftLastShownRail:
+	case UiAppearanceSchemeLight:
+		return true
+	case UiAppearanceSchemeSystem:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for UiPreferencesLayoutLeftMode.
+// Defines values for UiLayoutLeftLastShown.
 const (
-	UiPreferencesLayoutLeftModeExpanded UiPreferencesLayoutLeftMode = "expanded"
-	UiPreferencesLayoutLeftModeHidden   UiPreferencesLayoutLeftMode = "hidden"
-	UiPreferencesLayoutLeftModeRail     UiPreferencesLayoutLeftMode = "rail"
+	UiLayoutLeftLastShownExpanded UiLayoutLeftLastShown = "expanded"
+	UiLayoutLeftLastShownRail     UiLayoutLeftLastShown = "rail"
 )
 
-// Valid indicates whether the value is a known member of the UiPreferencesLayoutLeftMode enum.
-func (e UiPreferencesLayoutLeftMode) Valid() bool {
+// Valid indicates whether the value is a known member of the UiLayoutLeftLastShown enum.
+func (e UiLayoutLeftLastShown) Valid() bool {
 	switch e {
-	case UiPreferencesLayoutLeftModeExpanded:
+	case UiLayoutLeftLastShownExpanded:
 		return true
-	case UiPreferencesLayoutLeftModeHidden:
-		return true
-	case UiPreferencesLayoutLeftModeRail:
+	case UiLayoutLeftLastShownRail:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for UiPreferencesLayoutRightMode.
+// Defines values for UiLayoutLeftMode.
 const (
-	UiPreferencesLayoutRightModeClosed UiPreferencesLayoutRightMode = "closed"
-	UiPreferencesLayoutRightModeDocked UiPreferencesLayoutRightMode = "docked"
+	UiLayoutLeftModeExpanded UiLayoutLeftMode = "expanded"
+	UiLayoutLeftModeHidden   UiLayoutLeftMode = "hidden"
+	UiLayoutLeftModeRail     UiLayoutLeftMode = "rail"
 )
 
-// Valid indicates whether the value is a known member of the UiPreferencesLayoutRightMode enum.
-func (e UiPreferencesLayoutRightMode) Valid() bool {
+// Valid indicates whether the value is a known member of the UiLayoutLeftMode enum.
+func (e UiLayoutLeftMode) Valid() bool {
 	switch e {
-	case UiPreferencesLayoutRightModeClosed:
+	case UiLayoutLeftModeExpanded:
 		return true
-	case UiPreferencesLayoutRightModeDocked:
+	case UiLayoutLeftModeHidden:
+		return true
+	case UiLayoutLeftModeRail:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for UiPreferencesLayoutRightTab.
+// Defines values for UiLayoutRightMode.
 const (
-	UiPreferencesLayoutRightTabContext     UiPreferencesLayoutRightTab = "context"
-	UiPreferencesLayoutRightTabLessThannil UiPreferencesLayoutRightTab = "<nil>"
-	UiPreferencesLayoutRightTabWork        UiPreferencesLayoutRightTab = "work"
+	Closed UiLayoutRightMode = "closed"
+	Docked UiLayoutRightMode = "docked"
 )
 
-// Valid indicates whether the value is a known member of the UiPreferencesLayoutRightTab enum.
-func (e UiPreferencesLayoutRightTab) Valid() bool {
+// Valid indicates whether the value is a known member of the UiLayoutRightMode enum.
+func (e UiLayoutRightMode) Valid() bool {
 	switch e {
-	case UiPreferencesLayoutRightTabContext:
+	case Closed:
 		return true
-	case UiPreferencesLayoutRightTabLessThannil:
+	case Docked:
 		return true
-	case UiPreferencesLayoutRightTabWork:
+	default:
+		return false
+	}
+}
+
+// Defines values for UiLayoutRightTab.
+const (
+	UiLayoutRightTabContext     UiLayoutRightTab = "context"
+	UiLayoutRightTabLessThannil UiLayoutRightTab = "<nil>"
+	UiLayoutRightTabWork        UiLayoutRightTab = "work"
+)
+
+// Valid indicates whether the value is a known member of the UiLayoutRightTab enum.
+func (e UiLayoutRightTab) Valid() bool {
+	switch e {
+	case UiLayoutRightTabContext:
+		return true
+	case UiLayoutRightTabLessThannil:
+		return true
+	case UiLayoutRightTabWork:
 		return true
 	default:
 		return false
@@ -2037,6 +2115,42 @@ func (e WardNodeKind) Valid() bool {
 	}
 }
 
+// Defines values for WardRegistrationMode.
+const (
+	WardRegistrationModeAdopt  WardRegistrationMode = "adopt"
+	WardRegistrationModeCreate WardRegistrationMode = "create"
+)
+
+// Valid indicates whether the value is a known member of the WardRegistrationMode enum.
+func (e WardRegistrationMode) Valid() bool {
+	switch e {
+	case WardRegistrationModeAdopt:
+		return true
+	case WardRegistrationModeCreate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WardRelocationMode.
+const (
+	WardRelocationModeMove   WardRelocationMode = "move"
+	WardRelocationModeRelink WardRelocationMode = "relink"
+)
+
+// Valid indicates whether the value is a known member of the WardRelocationMode enum.
+func (e WardRelocationMode) Valid() bool {
+	switch e {
+	case WardRelocationModeMove:
+		return true
+	case WardRelocationModeRelink:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WardSummaryLintStatus.
 const (
 	WardSummaryLintStatusClean      WardSummaryLintStatus = "clean"
@@ -2124,105 +2238,6 @@ func (e ListKnowledgeTypesParamsStatus) Valid() bool {
 	}
 }
 
-// Defines values for PutUiPreferencesJSONBodyAppearanceScheme.
-const (
-	PutUiPreferencesJSONBodyAppearanceSchemeDark   PutUiPreferencesJSONBodyAppearanceScheme = "dark"
-	PutUiPreferencesJSONBodyAppearanceSchemeLight  PutUiPreferencesJSONBodyAppearanceScheme = "light"
-	PutUiPreferencesJSONBodyAppearanceSchemeSystem PutUiPreferencesJSONBodyAppearanceScheme = "system"
-)
-
-// Valid indicates whether the value is a known member of the PutUiPreferencesJSONBodyAppearanceScheme enum.
-func (e PutUiPreferencesJSONBodyAppearanceScheme) Valid() bool {
-	switch e {
-	case PutUiPreferencesJSONBodyAppearanceSchemeDark:
-		return true
-	case PutUiPreferencesJSONBodyAppearanceSchemeLight:
-		return true
-	case PutUiPreferencesJSONBodyAppearanceSchemeSystem:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PutUiPreferencesJSONBodyLayoutLeftLastShown.
-const (
-	PutUiPreferencesJSONBodyLayoutLeftLastShownExpanded PutUiPreferencesJSONBodyLayoutLeftLastShown = "expanded"
-	PutUiPreferencesJSONBodyLayoutLeftLastShownRail     PutUiPreferencesJSONBodyLayoutLeftLastShown = "rail"
-)
-
-// Valid indicates whether the value is a known member of the PutUiPreferencesJSONBodyLayoutLeftLastShown enum.
-func (e PutUiPreferencesJSONBodyLayoutLeftLastShown) Valid() bool {
-	switch e {
-	case PutUiPreferencesJSONBodyLayoutLeftLastShownExpanded:
-		return true
-	case PutUiPreferencesJSONBodyLayoutLeftLastShownRail:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PutUiPreferencesJSONBodyLayoutLeftMode.
-const (
-	PutUiPreferencesJSONBodyLayoutLeftModeExpanded PutUiPreferencesJSONBodyLayoutLeftMode = "expanded"
-	PutUiPreferencesJSONBodyLayoutLeftModeHidden   PutUiPreferencesJSONBodyLayoutLeftMode = "hidden"
-	PutUiPreferencesJSONBodyLayoutLeftModeRail     PutUiPreferencesJSONBodyLayoutLeftMode = "rail"
-)
-
-// Valid indicates whether the value is a known member of the PutUiPreferencesJSONBodyLayoutLeftMode enum.
-func (e PutUiPreferencesJSONBodyLayoutLeftMode) Valid() bool {
-	switch e {
-	case PutUiPreferencesJSONBodyLayoutLeftModeExpanded:
-		return true
-	case PutUiPreferencesJSONBodyLayoutLeftModeHidden:
-		return true
-	case PutUiPreferencesJSONBodyLayoutLeftModeRail:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PutUiPreferencesJSONBodyLayoutRightMode.
-const (
-	PutUiPreferencesJSONBodyLayoutRightModeClosed PutUiPreferencesJSONBodyLayoutRightMode = "closed"
-	PutUiPreferencesJSONBodyLayoutRightModeDocked PutUiPreferencesJSONBodyLayoutRightMode = "docked"
-)
-
-// Valid indicates whether the value is a known member of the PutUiPreferencesJSONBodyLayoutRightMode enum.
-func (e PutUiPreferencesJSONBodyLayoutRightMode) Valid() bool {
-	switch e {
-	case PutUiPreferencesJSONBodyLayoutRightModeClosed:
-		return true
-	case PutUiPreferencesJSONBodyLayoutRightModeDocked:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PutUiPreferencesJSONBodyLayoutRightTab.
-const (
-	PutUiPreferencesJSONBodyLayoutRightTabContext     PutUiPreferencesJSONBodyLayoutRightTab = "context"
-	PutUiPreferencesJSONBodyLayoutRightTabLessThannil PutUiPreferencesJSONBodyLayoutRightTab = "<nil>"
-	PutUiPreferencesJSONBodyLayoutRightTabWork        PutUiPreferencesJSONBodyLayoutRightTab = "work"
-)
-
-// Valid indicates whether the value is a known member of the PutUiPreferencesJSONBodyLayoutRightTab enum.
-func (e PutUiPreferencesJSONBodyLayoutRightTab) Valid() bool {
-	switch e {
-	case PutUiPreferencesJSONBodyLayoutRightTabContext:
-		return true
-	case PutUiPreferencesJSONBodyLayoutRightTabLessThannil:
-		return true
-	case PutUiPreferencesJSONBodyLayoutRightTabWork:
-		return true
-	default:
-		return false
-	}
-}
-
 // Agent defines model for Agent.
 type Agent struct {
 	// Compaction Optional context compaction mode override (default, none, clear, input-guard).
@@ -2254,12 +2269,20 @@ type Agent struct {
 	// Tools Tool allowlist (empty array = explicit no-tools; absent = all tools).
 	Tools *[]string `json:"tools,omitempty"`
 
+	// Type Effective agent type. Untyped definitions are companions.
+	Type AgentType `json:"type"`
+
 	// Ward Optional dedicated ward bound to this agent.
 	Ward *string `json:"ward,omitempty"`
+
+	// WardDefault Whether this agent is the default for its assigned ward.
+	WardDefault *bool `json:"ward_default,omitempty"`
 }
 
 // AgentCreate defines model for AgentCreate.
 type AgentCreate struct {
+	// AlayaEnabled Enable Alaya tools, automatic recall, and distillation. Defaults to true.
+	AlayaEnabled      *bool     `json:"alaya_enabled,omitempty"`
 	AllowedSubagents  *[]string `json:"allowed_subagents,omitempty"`
 	Compaction        *string   `json:"compaction,omitempty"`
 	Description       *string   `json:"description,omitempty"`
@@ -2276,11 +2299,22 @@ type AgentCreate struct {
 	Skills            *bool     `json:"skills,omitempty"`
 	SystemPrompt      *string   `json:"system_prompt,omitempty"`
 	Tools             *[]string `json:"tools,omitempty"`
-	Ward              *string   `json:"ward,omitempty"`
+
+	// Type Omit to create a companion. Ward agents require an existing ward.
+	Type *AgentType `json:"type,omitempty"`
+	Ward *string    `json:"ward,omitempty"`
+
+	// WardDefault Whether this agent is the default for its assigned ward.
+	WardDefault *bool `json:"ward_default,omitempty"`
+
+	// WardPrompt Store approved instructions in the ward's .zbot/SYSTEM_INSTRUCTIONS.md.
+	WardPrompt *bool `json:"ward_prompt,omitempty"`
 }
 
 // AgentDetail defines model for AgentDetail.
 type AgentDetail struct {
+	// AlayaEnabled Enable Alaya tools, automatic recall, and distillation. Defaults to true.
+	AlayaEnabled     *bool     `json:"alaya_enabled,omitempty"`
 	AllowedSubagents *[]string `json:"allowed_subagents,omitempty"`
 	Compaction       *string   `json:"compaction,omitempty"`
 	Description      *string   `json:"description,omitempty"`
@@ -2306,7 +2340,36 @@ type AgentDetail struct {
 
 	// Tools Tool allowlist (empty array = zero tools; absent = all eligible tools).
 	Tools *[]string `json:"tools,omitempty"`
-	Ward  *string   `json:"ward,omitempty"`
+
+	// Type Effective agent type. Untyped definitions are companions.
+	Type AgentType `json:"type"`
+	Ward *string   `json:"ward,omitempty"`
+
+	// WardDefault Whether this agent is the default for its assigned ward.
+	WardDefault *bool `json:"ward_default,omitempty"`
+
+	// WardPrompt Instructions are stored in the ward's .zbot/SYSTEM_INSTRUCTIONS.md or its legacy agent file.
+	WardPrompt *bool `json:"ward_prompt,omitempty"`
+}
+
+// AgentDraft defines model for AgentDraft.
+type AgentDraft struct {
+	ErrorHandling string `json:"error_handling"`
+	Procedures    string `json:"procedures"`
+	Workflow      string `json:"workflow"`
+}
+
+// AgentDraftRequest defines model for AgentDraftRequest.
+type AgentDraftRequest struct {
+	// AdoptPath Existing folder being linked. Karta checks its model policy locally before sending the draft input.
+	AdoptPath        *string             `json:"adopt_path,omitempty"`
+	Goal             string              `json:"goal"`
+	Notes            *string             `json:"notes,omitempty"`
+	SetupFingerprint *string             `json:"setup_fingerprint,omitempty"`
+	SetupLocation    *AgentSetupLocation `json:"setup_location,omitempty"`
+
+	// Ward Existing ward whose local-model policy applies to this draft.
+	Ward *string `json:"ward,omitempty"`
 }
 
 // AgentList defines model for AgentList.
@@ -2315,8 +2378,49 @@ type AgentList struct {
 	LoadErrors *[]RegistryLoadError `json:"load_errors,omitempty"`
 }
 
+// AgentSetupAction defines model for AgentSetupAction.
+type AgentSetupAction string
+
+// AgentSetupCommit defines model for AgentSetupCommit.
+type AgentSetupCommit struct {
+	Action AgentSetupAction `json:"action"`
+	Agent  AgentCreate      `json:"agent"`
+
+	// AllowRemote Explicitly allow remote models only when recovering a registered ward with unknown policy.
+	AllowRemote    *bool              `json:"allow_remote,omitempty"`
+	ConfirmReplace *bool              `json:"confirm_replace,omitempty"`
+	Fingerprint    string             `json:"fingerprint"`
+	Location       AgentSetupLocation `json:"location"`
+	OperationId    string             `json:"operation_id"`
+}
+
+// AgentSetupInspection defines model for AgentSetupInspection.
+type AgentSetupInspection struct {
+	Actions         []AgentSetupAction `json:"actions"`
+	Fingerprint     string             `json:"fingerprint"`
+	HasInstructions bool               `json:"has_instructions"`
+	LocalOnly       bool               `json:"local_only"`
+	LocalityUnknown bool               `json:"locality_unknown"`
+	Message         *string            `json:"message,omitempty"`
+	Path            string             `json:"path"`
+	RegisteredPath  *string            `json:"registered_path,omitempty"`
+}
+
+// AgentSetupLocation defines model for AgentSetupLocation.
+type AgentSetupLocation struct {
+	Name string `json:"name"`
+
+	// Path Override the ward destination with an absolute path.
+	Path *string `json:"path,omitempty"`
+}
+
+// AgentType Ward agents lead ward sessions. Companions receive delegated work.
+type AgentType string
+
 // AgentUpdate defines model for AgentUpdate.
 type AgentUpdate struct {
+	// AlayaEnabled Enable Alaya tools, automatic recall, and distillation. Defaults to true.
+	AlayaEnabled      *bool     `json:"alaya_enabled,omitempty"`
 	AllowedSubagents  *[]string `json:"allowed_subagents,omitempty"`
 	Compaction        *string   `json:"compaction,omitempty"`
 	Description       *string   `json:"description,omitempty"`
@@ -2332,7 +2436,13 @@ type AgentUpdate struct {
 	Skills            *bool     `json:"skills,omitempty"`
 	SystemPrompt      *string   `json:"system_prompt,omitempty"`
 	Tools             *[]string `json:"tools,omitempty"`
-	Ward              *string   `json:"ward,omitempty"`
+
+	// Type Omit to retain the stored agent type.
+	Type *AgentType `json:"type,omitempty"`
+	Ward *string    `json:"ward,omitempty"`
+
+	// WardDefault Set or clear the ward default. Omit to retain it while the type stays ward.
+	WardDefault *bool `json:"ward_default,omitempty"`
 }
 
 // AlayaToolInvokedPayload One alaya tool invocation (memory_* / knowledge_* tools) — the observable heartbeat of the alaya capability.
@@ -2457,9 +2567,15 @@ type CompactionStats struct {
 
 // CreateSessionRequest defines model for CreateSessionRequest.
 type CreateSessionRequest struct {
+	// Agent Optional ward agent that owns the conversation.
+	Agent *string `json:"agent,omitempty"`
+
 	// Title Optional display name; when absent the session is titled
 	// later from its first exchange's intent.
 	Title *string `json:"title,omitempty"`
+
+	// Ward Optional ward name. Omit to infer the ward from an explicit agent.
+	Ward *string `json:"ward,omitempty"`
 }
 
 // CredentialInput Explicit credential intent. `none` clears; `env` requires `env_name`; `keyring` requires a one-shot `key` on create (stored in the platform keyring, never echoed) — on edit an absent `key` retains the stored key.
@@ -3961,44 +4077,69 @@ type TypeProposal struct {
 	Valid bool `json:"valid"`
 }
 
-// UiPreferences The daemon-owned `~/.zbot/config/ui.yaml` — the shell's PREFERRED layout and appearance, never a measured width. Every layout/appearance field is optional; absent means the shell's default. Replaced wholesale by PUT. Write ORDER is clock-free — `epoch` is a monotonic number the daemon reserves for a page when it loads (GET), `seq` is that page's strictly increasing write number (PUT); the daemon accepts a PUT only when (epoch, seq) is greater than the last accepted pair, so a newer page always outranks an older one and a page's own writes keep their order — whatever the clock does. Explicit `null` is accepted only for `right_tab`.
-type UiPreferences struct {
-	Appearance *struct {
-		Scheme *UiPreferencesAppearanceScheme `json:"scheme,omitempty"`
+// UiAppearance defines model for UiAppearance.
+type UiAppearance struct {
+	FontFamily *string               `json:"font_family,omitempty"`
+	FontSize   *UiAppearanceFontSize `json:"font_size,omitempty"`
+	Scheme     *UiAppearanceScheme   `json:"scheme,omitempty"`
 
-		// Theme A theme slug the shell's registry knows; an unknown slug falls back to the default theme
-		Theme *string `json:"theme,omitempty"`
-	} `json:"appearance,omitempty"`
+	// Theme A theme slug the shell's registry knows; an unknown slug falls back to the default theme
+	Theme *string `json:"theme,omitempty"`
+}
+
+// UiAppearanceFontSize defines model for UiAppearance.FontSize.
+type UiAppearanceFontSize string
+
+// UiAppearanceScheme defines model for UiAppearance.Scheme.
+type UiAppearanceScheme string
+
+// UiAppearancePreferences defines model for UiAppearancePreferences.
+type UiAppearancePreferences struct {
+	Appearance *UiAppearance `json:"appearance,omitempty"`
+	Epoch      *int          `json:"epoch,omitempty"`
+	Seq        *int          `json:"seq,omitempty"`
+}
+
+// UiLayout defines model for UiLayout.
+type UiLayout struct {
+	LeftLastShown *UiLayoutLeftLastShown `json:"left_last_shown,omitempty"`
+	LeftMode      *UiLayoutLeftMode      `json:"left_mode,omitempty"`
+	LeftWidth     *int                   `json:"left_width,omitempty"`
+	RightMode     *UiLayoutRightMode     `json:"right_mode,omitempty"`
+	RightTab      *UiLayoutRightTab      `json:"right_tab,omitempty"`
+	RightWidth    *int                   `json:"right_width,omitempty"`
+}
+
+// UiLayoutLeftLastShown defines model for UiLayout.LeftLastShown.
+type UiLayoutLeftLastShown string
+
+// UiLayoutLeftMode defines model for UiLayout.LeftMode.
+type UiLayoutLeftMode string
+
+// UiLayoutRightMode defines model for UiLayout.RightMode.
+type UiLayoutRightMode string
+
+// UiLayoutRightTab defines model for UiLayout.RightTab.
+type UiLayoutRightTab string
+
+// UiLayoutPreferences defines model for UiLayoutPreferences.
+type UiLayoutPreferences struct {
+	Epoch  *int      `json:"epoch,omitempty"`
+	Layout *UiLayout `json:"layout,omitempty"`
+	Seq    *int      `json:"seq,omitempty"`
+}
+
+// UiPreferences The daemon-owned sections under `~/.zbot/ui/` — the shell's PREFERRED layout and appearance, never a measured width. Every layout/appearance field is optional; absent means the shell's default. Replaced wholesale by PUT. Write ORDER is clock-free — `epoch` is a monotonic number the daemon reserves for a page when it loads (GET), `seq` is that page's strictly increasing write number (PUT); the daemon accepts a PUT only when (epoch, seq) is greater than the last accepted pair for each affected section, so a newer page always outranks an older one and a page's own writes keep their order — whatever the clock does. Explicit `null` is accepted only for `right_tab`.
+type UiPreferences struct {
+	Appearance *UiAppearance `json:"appearance,omitempty"`
 
 	// Epoch GET — the epoch reserved for the calling page; PUT — that page's reserved epoch (required)
-	Epoch  *int `json:"epoch,omitempty"`
-	Layout *struct {
-		LeftLastShown *UiPreferencesLayoutLeftLastShown `json:"left_last_shown,omitempty"`
-		LeftMode      *UiPreferencesLayoutLeftMode      `json:"left_mode,omitempty"`
-		LeftWidth     *int                              `json:"left_width,omitempty"`
-		RightMode     *UiPreferencesLayoutRightMode     `json:"right_mode,omitempty"`
-		RightTab      *UiPreferencesLayoutRightTab      `json:"right_tab,omitempty"`
-		RightWidth    *int                              `json:"right_width,omitempty"`
-	} `json:"layout,omitempty"`
+	Epoch  *int      `json:"epoch,omitempty"`
+	Layout *UiLayout `json:"layout,omitempty"`
 
 	// Seq PUT — the page's strictly increasing write number (required); absent on GET
 	Seq *int `json:"seq,omitempty"`
 }
-
-// UiPreferencesAppearanceScheme defines model for UiPreferences.Appearance.Scheme.
-type UiPreferencesAppearanceScheme string
-
-// UiPreferencesLayoutLeftLastShown defines model for UiPreferences.Layout.LeftLastShown.
-type UiPreferencesLayoutLeftLastShown string
-
-// UiPreferencesLayoutLeftMode defines model for UiPreferences.Layout.LeftMode.
-type UiPreferencesLayoutLeftMode string
-
-// UiPreferencesLayoutRightMode defines model for UiPreferences.Layout.RightMode.
-type UiPreferencesLayoutRightMode string
-
-// UiPreferencesLayoutRightTab defines model for UiPreferences.Layout.RightTab.
-type UiPreferencesLayoutRightTab string
 
 // UnresolvedRequirement defines model for UnresolvedRequirement.
 type UnresolvedRequirement struct {
@@ -4034,6 +4175,7 @@ type Ward struct {
 	// Layout The parsed ward-conf.yaml layout tree; absent for conf-less wards and unparseable confs.
 	Layout     *WardNode      `json:"layout,omitempty"`
 	LintStatus WardLintStatus `json:"lint_status"`
+	Location   *WardLocation  `json:"location,omitempty"`
 	Name       string         `json:"name"`
 
 	// Orchestrator The ward's orchestrator override ("provider/model" from .zbot/config.yaml) — the model that runs hosted sessions in this ward; absent when the ward inherits the daemon default.
@@ -4082,6 +4224,13 @@ type WardList struct {
 	Wards     []WardSummary `json:"wards"`
 }
 
+// WardLocation defines model for WardLocation.
+type WardLocation struct {
+	Id       string `json:"id"`
+	Orphaned bool   `json:"orphaned"`
+	Path     string `json:"path"`
+}
+
 // WardNode defines model for WardNode.
 type WardNode struct {
 	// Children Directory nodes only; the walk descends into each matched directory.
@@ -4110,6 +4259,29 @@ type WardNodeFormat string
 // WardNodeKind defines model for WardNode.Kind.
 type WardNodeKind string
 
+// WardRegistration defines model for WardRegistration.
+type WardRegistration struct {
+	Mode WardRegistrationMode `json:"mode"`
+	Name string               `json:"name"`
+
+	// Path Absolute target folder. Omit for a new ward in the default vault.
+	Path *string `json:"path,omitempty"`
+}
+
+// WardRegistrationMode defines model for WardRegistration.Mode.
+type WardRegistrationMode string
+
+// WardRelocation defines model for WardRelocation.
+type WardRelocation struct {
+	Mode WardRelocationMode `json:"mode"`
+
+	// Path Absolute path of the new destination or existing ward folder.
+	Path string `json:"path"`
+}
+
+// WardRelocationMode defines model for WardRelocation.Mode.
+type WardRelocationMode string
+
 // WardSummary defines model for WardSummary.
 type WardSummary struct {
 	// Archetype The conf's declared archetype; `generic` for conf-less freeform wards, `unknown` when the conf fails to parse. Convention: lowercase letters, digits, dashes.
@@ -4127,6 +4299,7 @@ type WardSummary struct {
 	// LastUsed Last ward entry (v2 state, best-effort).
 	LastUsed   *time.Time            `json:"last_used,omitempty"`
 	LintStatus WardSummaryLintStatus `json:"lint_status"`
+	Location   *WardLocation         `json:"location,omitempty"`
 
 	// Name The ward's directory name in the vault.
 	Name string `json:"name"`
@@ -4311,38 +4484,25 @@ type SearchSkillMarketplaceParams struct {
 
 // PutUiPreferencesJSONBody defines parameters for PutUiPreferences.
 type PutUiPreferencesJSONBody struct {
-	Appearance *struct {
-		Scheme *PutUiPreferencesJSONBodyAppearanceScheme `json:"scheme,omitempty"`
-
-		// Theme A theme slug the shell's registry knows; an unknown slug falls back to the default theme
-		Theme *string `json:"theme,omitempty"`
-	} `json:"appearance,omitempty"`
-	Epoch  int `json:"epoch"`
-	Layout *struct {
-		LeftLastShown *PutUiPreferencesJSONBodyLayoutLeftLastShown `json:"left_last_shown,omitempty"`
-		LeftMode      *PutUiPreferencesJSONBodyLayoutLeftMode      `json:"left_mode,omitempty"`
-		LeftWidth     *int                                         `json:"left_width,omitempty"`
-		RightMode     *PutUiPreferencesJSONBodyLayoutRightMode     `json:"right_mode,omitempty"`
-		RightTab      *PutUiPreferencesJSONBodyLayoutRightTab      `json:"right_tab,omitempty"`
-		RightWidth    *int                                         `json:"right_width,omitempty"`
-	} `json:"layout,omitempty"`
-	Seq int `json:"seq"`
+	Appearance *UiAppearance `json:"appearance,omitempty"`
+	Epoch      int           `json:"epoch"`
+	Layout     *UiLayout     `json:"layout,omitempty"`
+	Seq        int           `json:"seq"`
 }
 
-// PutUiPreferencesJSONBodyAppearanceScheme defines parameters for PutUiPreferences.
-type PutUiPreferencesJSONBodyAppearanceScheme string
+// PutUiAppearancePreferencesJSONBody defines parameters for PutUiAppearancePreferences.
+type PutUiAppearancePreferencesJSONBody struct {
+	Appearance UiAppearance `json:"appearance"`
+	Epoch      int          `json:"epoch"`
+	Seq        int          `json:"seq"`
+}
 
-// PutUiPreferencesJSONBodyLayoutLeftLastShown defines parameters for PutUiPreferences.
-type PutUiPreferencesJSONBodyLayoutLeftLastShown string
-
-// PutUiPreferencesJSONBodyLayoutLeftMode defines parameters for PutUiPreferences.
-type PutUiPreferencesJSONBodyLayoutLeftMode string
-
-// PutUiPreferencesJSONBodyLayoutRightMode defines parameters for PutUiPreferences.
-type PutUiPreferencesJSONBodyLayoutRightMode string
-
-// PutUiPreferencesJSONBodyLayoutRightTab defines parameters for PutUiPreferences.
-type PutUiPreferencesJSONBodyLayoutRightTab string
+// PutUiLayoutPreferencesJSONBody defines parameters for PutUiLayoutPreferences.
+type PutUiLayoutPreferencesJSONBody struct {
+	Epoch  int      `json:"epoch"`
+	Layout UiLayout `json:"layout"`
+	Seq    int      `json:"seq"`
+}
 
 // OpenAiChatCompletion200JSONResponseBody defines parameters for OpenAiChatCompletion.
 type OpenAiChatCompletion200JSONResponseBody struct {
@@ -4354,6 +4514,15 @@ type ShutdownDaemonJSONRequestBody = ShutdownDaemonJSONBody
 
 // CreateAgentJSONRequestBody defines body for CreateAgent for application/json ContentType.
 type CreateAgentJSONRequestBody = AgentCreate
+
+// DraftAgentInstructionsJSONRequestBody defines body for DraftAgentInstructions for application/json ContentType.
+type DraftAgentInstructionsJSONRequestBody = AgentDraftRequest
+
+// CommitAgentSetupJSONRequestBody defines body for CommitAgentSetup for application/json ContentType.
+type CommitAgentSetupJSONRequestBody = AgentSetupCommit
+
+// InspectAgentSetupJSONRequestBody defines body for InspectAgentSetup for application/json ContentType.
+type InspectAgentSetupJSONRequestBody = AgentSetupLocation
 
 // UpdateAgentJSONRequestBody defines body for UpdateAgent for application/json ContentType.
 type UpdateAgentJSONRequestBody = AgentUpdate
@@ -4429,6 +4598,18 @@ type UpdateSkillJSONRequestBody = SkillUpdate
 
 // PutUiPreferencesJSONRequestBody defines body for PutUiPreferences for application/json ContentType.
 type PutUiPreferencesJSONRequestBody PutUiPreferencesJSONBody
+
+// PutUiAppearancePreferencesJSONRequestBody defines body for PutUiAppearancePreferences for application/json ContentType.
+type PutUiAppearancePreferencesJSONRequestBody PutUiAppearancePreferencesJSONBody
+
+// PutUiLayoutPreferencesJSONRequestBody defines body for PutUiLayoutPreferences for application/json ContentType.
+type PutUiLayoutPreferencesJSONRequestBody PutUiLayoutPreferencesJSONBody
+
+// RegisterWardJSONRequestBody defines body for RegisterWard for application/json ContentType.
+type RegisterWardJSONRequestBody = WardRegistration
+
+// RelocateWardJSONRequestBody defines body for RelocateWard for application/json ContentType.
+type RelocateWardJSONRequestBody = WardRelocation
 
 // OpenAiChatCompletionJSONRequestBody defines body for OpenAiChatCompletion for application/json ContentType.
 type OpenAiChatCompletionJSONRequestBody = OpenAiCompletionRequest
@@ -4506,6 +4687,15 @@ type ServerInterface interface {
 	// CreateAgent Create an agent definition (~/.zbot/agents/<name>.yaml)
 	// (POST /api/agents)
 	CreateAgent(w http.ResponseWriter, r *http.Request)
+	// DraftAgentInstructions Draft agent instructions using the configured default model
+	// (POST /api/agents/draft)
+	DraftAgentInstructions(w http.ResponseWriter, r *http.Request)
+	// CommitAgentSetup Create an agent with the selected ward recovery action
+	// (POST /api/agents/setup)
+	CommitAgentSetup(w http.ResponseWriter, r *http.Request)
+	// InspectAgentSetup Inspect the ward destination for agent setup
+	// (POST /api/agents/setup/inspect)
+	InspectAgentSetup(w http.ResponseWriter, r *http.Request)
 	// DeleteAgent Delete an agent definition
 	// (DELETE /api/agents/{name})
 	DeleteAgent(w http.ResponseWriter, r *http.Request, name AgentName)
@@ -4689,15 +4879,33 @@ type ServerInterface interface {
 	// PutUiPreferences Replace the shell's layout and appearance preferences (written atomically; accepted only if (epoch, seq) beats the last accepted write)
 	// (PUT /api/ui/preferences)
 	PutUiPreferences(w http.ResponseWriter, r *http.Request)
+	// GetUiAppearancePreferences The saved appearance preferences and the reserved write epoch
+	// (GET /api/ui/preferences/appearance)
+	GetUiAppearancePreferences(w http.ResponseWriter, r *http.Request)
+	// PutUiAppearancePreferences Replace only the saved appearance preferences in write order
+	// (PUT /api/ui/preferences/appearance)
+	PutUiAppearancePreferences(w http.ResponseWriter, r *http.Request)
+	// GetUiLayoutPreferences The saved layout preferences and the reserved write epoch
+	// (GET /api/ui/preferences/layout)
+	GetUiLayoutPreferences(w http.ResponseWriter, r *http.Request)
+	// PutUiLayoutPreferences Replace only the saved layout preferences in write order
+	// (PUT /api/ui/preferences/layout)
+	PutUiLayoutPreferences(w http.ResponseWriter, r *http.Request)
 	// ListWards List vault wards
 	// (GET /api/wards)
 	ListWards(w http.ResponseWriter, r *http.Request)
+	// RegisterWard Create or adopt a ward folder
+	// (POST /api/wards)
+	RegisterWard(w http.ResponseWriter, r *http.Request)
 	// DeleteWard Permanently delete a ward and its sessions
 	// (DELETE /api/wards/{name})
 	DeleteWard(w http.ResponseWriter, r *http.Request, name string)
 	// GetWard Read one ward (layout tree + lint findings)
 	// (GET /api/wards/{name})
 	GetWard(w http.ResponseWriter, r *http.Request, name string)
+	// RelocateWard Move an idle ward or relink its existing folder
+	// (POST /api/wards/{name}/location)
+	RelocateWard(w http.ResponseWriter, r *http.Request, name string)
 	// EnsureWarden Ensure the ward's persistent session (the warden)
 	// (POST /api/wards/{name}/warden)
 	EnsureWarden(w http.ResponseWriter, r *http.Request, name string)
@@ -4731,6 +4939,24 @@ func (_ Unimplemented) ListAgents(w http.ResponseWriter, r *http.Request) {
 // CreateAgent Create an agent definition (~/.zbot/agents/<name>.yaml)
 // (POST /api/agents)
 func (_ Unimplemented) CreateAgent(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DraftAgentInstructions Draft agent instructions using the configured default model
+// (POST /api/agents/draft)
+func (_ Unimplemented) DraftAgentInstructions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CommitAgentSetup Create an agent with the selected ward recovery action
+// (POST /api/agents/setup)
+func (_ Unimplemented) CommitAgentSetup(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// InspectAgentSetup Inspect the ward destination for agent setup
+// (POST /api/agents/setup/inspect)
+func (_ Unimplemented) InspectAgentSetup(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -5100,9 +5326,39 @@ func (_ Unimplemented) PutUiPreferences(w http.ResponseWriter, r *http.Request) 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetUiAppearancePreferences The saved appearance preferences and the reserved write epoch
+// (GET /api/ui/preferences/appearance)
+func (_ Unimplemented) GetUiAppearancePreferences(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutUiAppearancePreferences Replace only the saved appearance preferences in write order
+// (PUT /api/ui/preferences/appearance)
+func (_ Unimplemented) PutUiAppearancePreferences(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetUiLayoutPreferences The saved layout preferences and the reserved write epoch
+// (GET /api/ui/preferences/layout)
+func (_ Unimplemented) GetUiLayoutPreferences(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutUiLayoutPreferences Replace only the saved layout preferences in write order
+// (PUT /api/ui/preferences/layout)
+func (_ Unimplemented) PutUiLayoutPreferences(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListWards List vault wards
 // (GET /api/wards)
 func (_ Unimplemented) ListWards(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RegisterWard Create or adopt a ward folder
+// (POST /api/wards)
+func (_ Unimplemented) RegisterWard(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -5115,6 +5371,12 @@ func (_ Unimplemented) DeleteWard(w http.ResponseWriter, r *http.Request, name s
 // GetWard Read one ward (layout tree + lint findings)
 // (GET /api/wards/{name})
 func (_ Unimplemented) GetWard(w http.ResponseWriter, r *http.Request, name string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RelocateWard Move an idle ward or relink its existing folder
+// (POST /api/wards/{name}/location)
+func (_ Unimplemented) RelocateWard(w http.ResponseWriter, r *http.Request, name string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -5184,6 +5446,48 @@ func (siw *ServerInterfaceWrapper) CreateAgent(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateAgent(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DraftAgentInstructions operation middleware
+func (siw *ServerInterfaceWrapper) DraftAgentInstructions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DraftAgentInstructions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CommitAgentSetup operation middleware
+func (siw *ServerInterfaceWrapper) CommitAgentSetup(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CommitAgentSetup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// InspectAgentSetup operation middleware
+func (siw *ServerInterfaceWrapper) InspectAgentSetup(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.InspectAgentSetup(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6818,11 +7122,81 @@ func (siw *ServerInterfaceWrapper) PutUiPreferences(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// GetUiAppearancePreferences operation middleware
+func (siw *ServerInterfaceWrapper) GetUiAppearancePreferences(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUiAppearancePreferences(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutUiAppearancePreferences operation middleware
+func (siw *ServerInterfaceWrapper) PutUiAppearancePreferences(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutUiAppearancePreferences(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetUiLayoutPreferences operation middleware
+func (siw *ServerInterfaceWrapper) GetUiLayoutPreferences(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUiLayoutPreferences(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutUiLayoutPreferences operation middleware
+func (siw *ServerInterfaceWrapper) PutUiLayoutPreferences(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutUiLayoutPreferences(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListWards operation middleware
 func (siw *ServerInterfaceWrapper) ListWards(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListWards(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RegisterWard operation middleware
+func (siw *ServerInterfaceWrapper) RegisterWard(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RegisterWard(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6875,6 +7249,32 @@ func (siw *ServerInterfaceWrapper) GetWard(w http.ResponseWriter, r *http.Reques
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetWard(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RelocateWard operation middleware
+func (siw *ServerInterfaceWrapper) RelocateWard(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RelocateWard(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7138,6 +7538,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/agents", wrapper.CreateAgent)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/agents/setup/inspect", wrapper.InspectAgentSetup)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/agents/setup", wrapper.CommitAgentSetup)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/agents/draft", wrapper.DraftAgentInstructions)
+	})
+	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/api/agents/{name}", wrapper.DeleteAgent)
 	})
 	r.Group(func(r chi.Router) {
@@ -7148,6 +7557,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/wards", wrapper.ListWards)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/wards", wrapper.RegisterWard)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/wards/{name}/location", wrapper.RelocateWard)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/api/wards/{name}", wrapper.DeleteWard)
@@ -7277,6 +7692,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/ui/preferences", wrapper.PutUiPreferences)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/ui/preferences/appearance", wrapper.GetUiAppearancePreferences)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/ui/preferences/appearance", wrapper.PutUiAppearancePreferences)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/ui/preferences/layout", wrapper.GetUiLayoutPreferences)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/ui/preferences/layout", wrapper.PutUiLayoutPreferences)
 	})
 
 	return r

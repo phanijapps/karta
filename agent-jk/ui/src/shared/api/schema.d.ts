@@ -452,6 +452,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agents/setup/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Inspect the ward destination for agent setup */
+        post: operations["inspectAgentSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agents/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create an agent with the selected ward recovery action */
+        post: operations["commitAgentSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agents/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Draft agent instructions using the configured default model */
+        post: operations["draftAgentInstructions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agents/{name}": {
         parameters: {
             query?: never;
@@ -509,7 +560,25 @@ export interface paths {
          */
         get: operations["listWards"];
         put?: never;
-        post?: never;
+        /** Create or adopt a ward folder */
+        post: operations["registerWard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wards/{name}/location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move an idle ward or relink its existing folder */
+        post: operations["relocateWard"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1088,11 +1157,10 @@ export interface paths {
         put?: never;
         /**
          * Create a research session
-         * @description Creates a NEW research session (a shell — type `research`, no
-         *     ward binding) and returns it. The session model: research
-         *     sessions start empty; the model moves them into wards via its
-         *     own ward calls. The one chat session
-         *     (`default`) always exists and is never created here.
+         * @description Creates a new research session. A named agent must be a ward agent.
+         *     The ward is inferred from an explicit agent if omitted. A ward supplied
+         *     alone selects its default agent and fails if no default is configured. The agent and ward are
+         *     recorded before returning. With neither field the session is unassigned.
          */
         post: operations["createSession"];
         delete?: never;
@@ -1164,7 +1232,7 @@ export interface paths {
          *     Research); the engine's in-memory ward host drops the ward so
          *     the next run does not pre-load it. The transcript is untouched
          *     (history is the truth). Idempotent (204 when already unbound).
-         *     The default chat session cannot leave (409).
+         *     The default chat session, named agent sessions, and wardens cannot leave (409).
          */
         post: operations["leaveWard"];
         delete?: never;
@@ -1328,6 +1396,42 @@ export interface paths {
         get: operations["getUiPreferences"];
         /** Replace the shell's layout and appearance preferences (written atomically; accepted only if (epoch, seq) beats the last accepted write) */
         put: operations["putUiPreferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ui/preferences/appearance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The saved appearance preferences and the reserved write epoch */
+        get: operations["getUiAppearancePreferences"];
+        /** Replace only the saved appearance preferences in write order */
+        put: operations["putUiAppearancePreferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ui/preferences/layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The saved layout preferences and the reserved write epoch */
+        get: operations["getUiLayoutPreferences"];
+        /** Replace only the saved layout preferences in write order */
+        put: operations["putUiLayoutPreferences"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1922,6 +2026,10 @@ export interface components {
              *     later from its first exchange's intent.
              */
             title?: string;
+            /** @description Optional ward agent that owns the conversation. */
+            agent?: string;
+            /** @description Optional ward name. Omit to infer the ward from an explicit agent. */
+            ward?: string;
         };
         SessionSummary: {
             id: components["schemas"]["Id"];
@@ -1989,30 +2097,45 @@ export interface components {
             model?: string;
             prompt?: string;
         };
-        /** @description The daemon-owned `~/.zbot/config/ui.yaml` — the shell's PREFERRED layout and appearance, never a measured width. Every layout/appearance field is optional; absent means the shell's default. Replaced wholesale by PUT. Write ORDER is clock-free — `epoch` is a monotonic number the daemon reserves for a page when it loads (GET), `seq` is that page's strictly increasing write number (PUT); the daemon accepts a PUT only when (epoch, seq) is greater than the last accepted pair, so a newer page always outranks an older one and a page's own writes keep their order — whatever the clock does. Explicit `null` is accepted only for `right_tab`. */
+        /** @description The daemon-owned sections under `~/.zbot/ui/` — the shell's PREFERRED layout and appearance, never a measured width. Every layout/appearance field is optional; absent means the shell's default. Replaced wholesale by PUT. Write ORDER is clock-free — `epoch` is a monotonic number the daemon reserves for a page when it loads (GET), `seq` is that page's strictly increasing write number (PUT); the daemon accepts a PUT only when (epoch, seq) is greater than the last accepted pair for each affected section, so a newer page always outranks an older one and a page's own writes keep their order — whatever the clock does. Explicit `null` is accepted only for `right_tab`. */
         UiPreferences: {
             /** @description GET — the epoch reserved for the calling page; PUT — that page's reserved epoch (required) */
             epoch?: number;
             /** @description PUT — the page's strictly increasing write number (required); absent on GET */
             seq?: number;
-            layout?: {
-                /** @enum {string} */
-                left_mode?: "expanded" | "rail" | "hidden";
-                left_width?: number;
-                /** @enum {string} */
-                left_last_shown?: "expanded" | "rail";
-                /** @enum {string} */
-                right_mode?: "docked" | "closed";
-                right_width?: number;
-                /** @enum {string|null} */
-                right_tab?: "work" | "context" | null;
-            };
-            appearance?: {
-                /** @description A theme slug the shell's registry knows; an unknown slug falls back to the default theme */
-                theme?: string;
-                /** @enum {string} */
-                scheme?: "system" | "light" | "dark";
-            };
+            layout?: components["schemas"]["UiLayout"];
+            appearance?: components["schemas"]["UiAppearance"];
+        };
+        UiLayout: {
+            /** @enum {string} */
+            left_mode?: "expanded" | "rail" | "hidden";
+            left_width?: number;
+            /** @enum {string} */
+            left_last_shown?: "expanded" | "rail";
+            /** @enum {string} */
+            right_mode?: "docked" | "closed";
+            right_width?: number;
+            /** @enum {string|null} */
+            right_tab?: "work" | "context" | null;
+        };
+        UiAppearance: {
+            /** @description A theme slug the shell's registry knows; an unknown slug falls back to the default theme */
+            theme?: string;
+            /** @enum {string} */
+            scheme?: "system" | "light" | "dark";
+            font_family?: string;
+            /** @enum {string} */
+            font_size?: "small" | "default" | "large" | "extra-large";
+        };
+        UiAppearancePreferences: {
+            epoch?: number;
+            seq?: number;
+            appearance?: components["schemas"]["UiAppearance"];
+        };
+        UiLayoutPreferences: {
+            epoch?: number;
+            seq?: number;
+            layout?: components["schemas"]["UiLayout"];
         };
         /**
          * @description How a model's metadata was found in the model-metadata catalog — through the configured provider's binding (`bound`, the vendor's own declaration, full metadata) or across vendors (`cross`, the smallest limits anyone publishes for this exact id, no tool support). Absent when nothing matched.
@@ -2293,7 +2416,7 @@ export interface components {
              * @description The scheduler's most recent decision.
              * @enum {string}
              */
-            last_outcome?: "fired" | "skipped_overlapping" | "skipped_missed" | "catch_up_fired";
+            last_outcome?: "fired" | "skipped_overlapping" | "skipped_missed" | "catch_up_fired" | "agent_reassignment_required";
             /** Format: date-time */
             last_outcome_at?: string;
         };
@@ -2312,8 +2435,17 @@ export interface components {
         ScheduleDeleted: {
             deleted: string;
         };
+        /**
+         * @description Ward agents lead ward sessions. Companions receive delegated work.
+         * @enum {string}
+         */
+        AgentType: "ward" | "companion";
         Agent: {
             name: string;
+            /** @description Effective agent type. Untyped definitions are companions. */
+            type: components["schemas"]["AgentType"];
+            /** @description Whether this agent is the default for its assigned ward. */
+            ward_default?: boolean;
             display_name?: string;
             /** @description The when-to-delegate hint; empty = not offered for delegation (goal-request use only). */
             description?: string;
@@ -2340,8 +2472,54 @@ export interface components {
             agents: components["schemas"]["Agent"][];
             load_errors?: components["schemas"]["RegistryLoadError"][];
         };
+        AgentSetupLocation: {
+            name: string;
+            /** @description Override the ward destination with an absolute path. */
+            path?: string;
+        };
+        /** @enum {string} */
+        AgentSetupAction: "create" | "recreate" | "reconnect" | "relink" | "initialize" | "keep" | "replace";
+        AgentSetupInspection: {
+            path: string;
+            fingerprint: string;
+            actions: components["schemas"]["AgentSetupAction"][];
+            local_only: boolean;
+            locality_unknown: boolean;
+            has_instructions: boolean;
+            message?: string;
+            registered_path?: string;
+        };
+        AgentSetupCommit: {
+            location: components["schemas"]["AgentSetupLocation"];
+            fingerprint: string;
+            action: components["schemas"]["AgentSetupAction"];
+            operation_id: string;
+            confirm_replace?: boolean;
+            /** @description Explicitly allow remote models only when recovering a registered ward with unknown policy. */
+            allow_remote?: boolean;
+            agent: components["schemas"]["AgentCreate"];
+        };
+        AgentDraftRequest: {
+            goal: string;
+            notes?: string;
+            /** @description Existing ward whose local-model policy applies to this draft. */
+            ward?: string;
+            /** @description Existing folder being linked. Karta checks its model policy locally before sending the draft input. */
+            adopt_path?: string;
+            setup_location?: components["schemas"]["AgentSetupLocation"];
+            setup_fingerprint?: string;
+        };
+        AgentDraft: {
+            procedures: string;
+            workflow: string;
+            error_handling: string;
+        };
         AgentDetail: {
             name: string;
+            /** @description Effective agent type. Untyped definitions are companions. */
+            type: components["schemas"]["AgentType"];
+            /** @description Whether this agent is the default for its assigned ward. */
+            ward_default?: boolean;
             display_name?: string;
             description?: string;
             system_prompt: string;
@@ -2355,6 +2533,10 @@ export interface components {
             mcps?: string[];
             /** @description Whether `karta skill list/search` are offered. */
             skills: boolean;
+            /** @description Enable Alaya tools, automatic recall, and distillation. Defaults to true. */
+            alaya_enabled?: boolean;
+            /** @description Instructions are stored in the ward's .zbot/SYSTEM_INSTRUCTIONS.md or its legacy agent file. */
+            ward_prompt?: boolean;
             /** @description Whether shared Alaya memory recall runs on root invocations. */
             memory_recall: boolean;
             memory_recall_limit: number;
@@ -2366,6 +2548,10 @@ export interface components {
         };
         AgentCreate: {
             name: string;
+            /** @description Omit to create a companion. Ward agents require an existing ward. */
+            type?: components["schemas"]["AgentType"];
+            /** @description Whether this agent is the default for its assigned ward. */
+            ward_default?: boolean;
             display_name?: string;
             description?: string;
             system_prompt?: string;
@@ -2376,6 +2562,10 @@ export interface components {
             tools?: string[];
             mcps?: string[];
             skills?: boolean;
+            /** @description Enable Alaya tools, automatic recall, and distillation. Defaults to true. */
+            alaya_enabled?: boolean;
+            /** @description Store approved instructions in the ward's .zbot/SYSTEM_INSTRUCTIONS.md. */
+            ward_prompt?: boolean;
             memory_recall?: boolean;
             memory_recall_limit?: number;
             compaction?: string;
@@ -2384,6 +2574,10 @@ export interface components {
             allowed_subagents?: string[];
         };
         AgentUpdate: {
+            /** @description Omit to retain the stored agent type. */
+            type?: components["schemas"]["AgentType"];
+            /** @description Set or clear the ward default. Omit to retain it while the type stays ward. */
+            ward_default?: boolean;
             display_name?: string;
             description?: string;
             system_prompt?: string;
@@ -2394,6 +2588,8 @@ export interface components {
             tools?: string[];
             mcps?: string[];
             skills?: boolean;
+            /** @description Enable Alaya tools, automatic recall, and distillation. Defaults to true. */
+            alaya_enabled?: boolean;
             memory_recall?: boolean;
             memory_recall_limit?: number;
             compaction?: string;
@@ -2406,7 +2602,26 @@ export interface components {
             vault_root: string;
             wards: components["schemas"]["WardSummary"][];
         };
+        WardRegistration: {
+            name: string;
+            /** @description Absolute target folder. Omit for a new ward in the default vault. */
+            path?: string;
+            /** @enum {string} */
+            mode: "create" | "adopt";
+        };
+        WardRelocation: {
+            /** @description Absolute path of the new destination or existing ward folder. */
+            path: string;
+            /** @enum {string} */
+            mode: "move" | "relink";
+        };
+        WardLocation: {
+            id: string;
+            path: string;
+            orphaned: boolean;
+        };
         WardSummary: {
+            location?: components["schemas"]["WardLocation"];
             /** @description The ward's directory name in the vault. */
             name: string;
             /** @description The conf's declared archetype; `generic` for conf-less freeform wards, `unknown` when the conf fails to parse. Convention: lowercase letters, digits, dashes. */
@@ -2428,6 +2643,7 @@ export interface components {
             canonical_title?: string;
         };
         Ward: {
+            location?: components["schemas"]["WardLocation"];
             name: string;
             archetype: string;
             /** @enum {string} */
@@ -3802,6 +4018,95 @@ export interface operations {
             };
         };
     };
+    inspectAgentSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentSetupLocation"];
+            };
+        };
+        responses: {
+            /** @description Destination and supported recovery actions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSetupInspection"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    commitAgentSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentSetupCommit"];
+            };
+        };
+        responses: {
+            /** @description The committed agent, including an already completed retry */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    draftAgentInstructions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description Editable instruction sections */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentDraft"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            409: components["responses"]["Conflict"];
+            /** @description Model unavailable or returned an invalid draft */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getAgent: {
         parameters: {
             query?: never;
@@ -3824,6 +4129,16 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+            /** @description The ward prompt file or its folder is unavailable. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     deleteAgent: {
@@ -3929,6 +4244,63 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    registerWard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WardRegistration"];
+            };
+        };
+        responses: {
+            /** @description Registered ward. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WardSummary"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    relocateWard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WardRelocation"];
+            };
+        };
+        responses: {
+            /** @description Updated ward location. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WardSummary"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     getWard: {
@@ -4972,6 +5344,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
         };
     };
     getSession: {
@@ -5083,7 +5456,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
-            /** @description The default chat session has no ward binding, or the session or vault is busy. */
+            /** @description The session has a fixed or absent ward binding, or the session or vault is busy. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5380,6 +5753,172 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UiPreferences"];
+                };
+            };
+            /** @description A field outside its range or vocabulary, or `epoch`/`seq` missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description stale_write — (epoch, seq) is not greater than the last accepted write */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description io_error — the document could not be written */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getUiAppearancePreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored preferences and the reserved `epoch`; every layout/appearance field absent means the shell's default */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UiAppearancePreferences"];
+                };
+            };
+            /** @description io_error — the epoch counter is unreadable or malformed (never a silent reset), or could not be written */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putUiAppearancePreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UiAppearancePreferences"] & {
+                    epoch: number;
+                    seq: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The stored document */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UiAppearancePreferences"];
+                };
+            };
+            /** @description A field outside its range or vocabulary, or `epoch`/`seq` missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description stale_write — (epoch, seq) is not greater than the last accepted write */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description io_error — the document could not be written */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getUiLayoutPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored preferences and the reserved `epoch`; every layout/appearance field absent means the shell's default */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UiLayoutPreferences"];
+                };
+            };
+            /** @description io_error — the epoch counter is unreadable or malformed (never a silent reset), or could not be written */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putUiLayoutPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UiLayoutPreferences"] & {
+                    epoch: number;
+                    seq: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The stored document */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UiLayoutPreferences"];
                 };
             };
             /** @description A field outside its range or vocabulary, or `epoch`/`seq` missing */

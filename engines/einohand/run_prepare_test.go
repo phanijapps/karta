@@ -2,9 +2,11 @@ package einohand
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/cloudwego/eino/components/model"
 
@@ -31,7 +33,8 @@ func TestRootPrepWardOrderLocalPolicyAndPromptFiltering(t *testing.T) {
 
 	snap := registry.Snapshot{Agents: map[string]registry.AgentSpec{
 		"markets": {
-			Name:              "markets",
+			Name: "markets",
+			Type: registry.AgentWard, WardDefault: true,
 			Ward:              "equities",
 			MaxSteps:          12,
 			MemoryRecallLimit: 5,
@@ -108,5 +111,97 @@ func TestRootPrepWardOrderLocalPolicyAndPromptFiltering(t *testing.T) {
 	}
 	if mcpReads != 1 {
 		t.Fatalf("expected MCPServers called once (lazily), got %d", mcpReads)
+	}
+}
+
+type wardPromptFixture struct {
+	domain.WardRuntimeFiles
+}
+
+func (wardPromptFixture) ReadRunInstructions(ward, agent string) (string, string, error) {
+	if ward != "notes" || (agent != "" && agent != "archivist") {
+		return "", "", fmt.Errorf("unexpected prompt lookup: %s/%s", ward, agent)
+	}
+	return "Approved instructions from disk.", "", nil
+}
+
+func (wardPromptFixture) ReadWardMemory(ward string) (string, error) {
+	if ward != "notes" {
+		return "", fmt.Errorf("unexpected memory lookup: %s", ward)
+	}
+	return "Retain original links.", nil
+}
+
+func TestWardPromptAndGuidanceWithAlayaDisabled(t *testing.T) {
+	h := newHarness(t, scriptStep{text: "done"})
+	enabled := false
+	h.agent = &registry.AgentSpec{Name: "archivist", Type: registry.AgentWard, Ward: "notes",
+		WardPrompt: true, SystemPrompt: "Stale inline prompt.", AlayaEnabled: &enabled}
+	engine := h.start()
+	engine.deps.RunPrep = &RootPrep{
+		EnsureWard: func(context.Context, string, string) error { return nil },
+		WardFiles:  wardPromptFixture{},
+		Recall: func(context.Context, string, int) ([]string, []string) {
+			t.Error("automatic Alaya recall was called")
+			return nil, nil
+		},
+		RenderKind: func(string, sysprompt.Inputs, bool) (string, error) { return "Runtime instructions.", nil },
+	}
+	var recorded bool
+	engine.deps.WardRunCompleted = func(sessionID, outcome string, _ time.Time) error {
+		status, _, err := h.st.ExecutionResult("exec-root-" + sessionID)
+		recorded = err == nil && status == "completed" && outcome == status
+		return err
+	}
+	ch, err := h.run(t.Context(), "Sort my notes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	drain(t, ch)
+	if !recorded {
+		t.Fatal("ward completion was not projected after durable execution completion")
+	}
+	prompt := h.model.requests[0][0].Content
+	for _, part := range []string{"Approved instructions from disk.", "Retain original links.", "Runtime instructions."} {
+		if !strings.Contains(prompt, part) {
+			t.Errorf("missing %q in system prompt %q", part, prompt)
+		}
+	}
+	if strings.Contains(prompt, "Stale inline prompt.") {
+		t.Fatalf("inline instructions superseded ward prompt.md: %q", prompt)
+	}
+}
+
+type fixedWardProvider struct{ cfg providers.Provider }
+
+func (p fixedWardProvider) ResolvedLookup(context.Context, string) (providers.Provider, string, error) {
+	return p.cfg, "test-token", nil
+}
+
+func TestLocalWardProviderCannotChangeBetweenBindingAndDispatch(t *testing.T) {
+	local := providers.Provider{Name: "fake", Type: "openai-compatible", BaseURL: "http://127.0.0.1:8080", Locality: "local"}
+	remote := local
+	remote.BaseURL, remote.Locality = "https://remote.invalid", "cloud"
+	h := newHarness(t)
+	engine := h.start()
+	engine.deps.Providers = fixedWardProvider{cfg: remote}
+	engine.deps.NewModel = func(context.Context, providers.Provider, string, string) (model.ToolCallingChatModel, error) {
+		t.Error("a changed provider received a local-only binding")
+		return nil, fmt.Errorf("unexpected model binding")
+	}
+	engine.deps.RunPrep = &RootPrep{
+		LocalOnly: func(string) (bool, error) { return true, nil },
+		BindModel: func(context.Context, string) (string, string, error) {
+			return providers.RoutingFingerprint(local), "local", nil
+		},
+		RenderKind: func(string, sysprompt.Inputs, bool) (string, error) { return "private instructions", nil },
+	}
+	if _, err := h.run(t.Context(), "private task"); err == nil || !strings.Contains(err.Error(), "provider changed before dispatch") {
+		t.Fatalf("expected startup to reject the endpoint change, got %v", err)
+	}
+	parent := driveInput{provider: local, req: resolvedRequest{provider: "fake", modelID: "test", localOnly: true, wardRules: "private ward instructions"}}
+	err := engine.startChild(t.Context(), runScope{}, nil, parent, registry.AgentSpec{Name: "reviewer"}, "private task")
+	if err == nil || !strings.Contains(err.Error(), "provider changed before delegation") {
+		t.Fatalf("expected delegation to reject the endpoint change, got %v", err)
 	}
 }

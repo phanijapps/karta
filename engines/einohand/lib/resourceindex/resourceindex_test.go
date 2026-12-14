@@ -326,3 +326,15 @@ func TestIndexToolsRevival(t *testing.T) {
 		t.Fatalf("revived tool must recall: %+v", hits)
 	}
 }
+
+func TestOptedOutAgentIsNotIndexed(t *testing.T) {
+	disabled := false
+	snap := registry.Snapshot{Agents: map[string]registry.AgentSpec{
+		"private": {Name: "private", Description: "Summarize my private notes", AlayaEnabled: &disabled},
+		"shared":  {Name: "shared", Description: "Summarize shared notes"},
+	}}
+	entries := wantEntries(snap)
+	if len(entries) != 1 || entries[0].name != "shared" {
+		t.Fatalf("resource index entries: %+v", entries)
+	}
+}

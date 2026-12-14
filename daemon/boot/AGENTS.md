@@ -62,7 +62,7 @@ one-time rename — the ONLY sanctioned resolver) and the `--seed-memory`
 fresh-home check. The engine's wiring stays in `boot.go` and
 `engine_einohand.go` (wiring belongs to the root); the engine has no
 piece (30). Further capabilities become pieces under their shard and
-get one line in `mount.go`; see `openspec/changes/add-composition-runtime`. `version` is stamped via `-ldflags "-X zbot/daemon/boot.version=..."` (no Taskfile task does yet).
+get one line in `mount.go`. `version` is stamped via `-ldflags "-X zbot/daemon/boot.version=..."` (no Taskfile task does yet).
 
 ## `--setup` (setup.go)
 

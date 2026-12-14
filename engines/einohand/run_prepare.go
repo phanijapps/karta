@@ -27,6 +27,7 @@ type RootPrep struct {
 	ModelIsLocal          func(model string) bool
 	BindModel             func(ctx context.Context, model string) (fingerprint, tier string, err error)
 	EnsureWard            func(ctx context.Context, sessionID, ward string) error
+	WardFiles             domain.WardRuntimeFiles
 	RenderKind            func(kind string, inputs sysprompt.Inputs, dynamicOnly bool) (string, error)
 	Recall                func(ctx context.Context, goal string, limit int) (memory, knowledge []string)
 	MCPServers            func() []sysprompt.MCPServer
@@ -89,6 +90,17 @@ func (e *Engine) prepareRoot(ctx context.Context, req *domain.GoalRequest, pinne
 			return func() {}, fmt.Errorf("einohand: agent %q ward %q: %w", agentSpec.Name, agentSpec.Ward, werr)
 		}
 	}
+	if hasAgent && req.SessionID != "" && !strings.HasPrefix(req.SessionID, "sched-") {
+		session, err := e.deps.Store.Session(req.SessionID)
+		if err != nil {
+			return func() {}, err
+		}
+		if session == nil {
+			if err := e.deps.Store.CreateResearchSession(req.SessionID, "", agentSpec.Name, agentSpec.Ward); err != nil {
+				return func() {}, err
+			}
+		}
+	}
 	prepared := false
 	abortFn := func() {
 		if prepared && p.AbortResearchStart != nil {
@@ -139,6 +151,23 @@ func (e *Engine) prepareRoot(ctx context.Context, req *domain.GoalRequest, pinne
 	if req.Model != "" && req.ModelSource == "" {
 		req.ModelSource = "user"
 	}
+	if p.WardFiles != nil {
+		ward, err := e.promptWard(req.SessionID, targetWard)
+		if err != nil {
+			abortFn()
+			return func() {}, err
+		}
+		if ward != "" {
+			memory, err := p.WardFiles.ReadWardMemory(ward)
+			if err != nil {
+				abortFn()
+				return func() {}, fmt.Errorf("ward %q MEMORY.md: %w", ward, err)
+			}
+			if strings.TrimSpace(memory) != "" {
+				systemPrompt += "\n\n## Shared ward guidance (MEMORY.md)\n\n" + memory
+			}
+		}
+	}
 	req.SystemPrompt = systemPrompt
 	return abortFn, nil
 }
@@ -176,13 +205,16 @@ func (e *Engine) bindRootModel(ctx context.Context, p *RootPrep, req *domain.Goa
 		local = v
 	}
 	req.LocalOnly = local
-	if local && req.Model != "" && (p.ModelIsLocal == nil || !p.ModelIsLocal(req.Model)) {
+	if local && req.Model != "" && p.BindModel == nil && (p.ModelIsLocal == nil || !p.ModelIsLocal(req.Model)) {
 		return fmt.Errorf("session's local-only history requires a known local model; clear the session before using a cloud model")
 	}
 	if req.Model != "" && p.BindModel != nil {
 		fp, tier, err := p.BindModel(ctx, req.Model)
 		if err != nil {
 			return fmt.Errorf("einohand: bind selected model: %w", err)
+		}
+		if local && tier != "local" {
+			return fmt.Errorf("session's local-only history requires a known local model")
 		}
 		req.ProviderFingerprint, req.BoundModelTier = fp, tier
 	}
@@ -284,4 +316,97 @@ func slugTitle(text string) string {
 		}
 	}
 	return strings.TrimSpace(b.String())
+}
+
+func (e *Engine) wardRunRules(sessionID string, spec *registry.AgentSpec) (string, error) {
+	ward, legacyAgent := "", ""
+	if spec != nil {
+		ward = spec.Ward
+		if spec.WardPrompt {
+			legacyAgent = spec.Name
+		}
+	}
+	prep := e.deps.RunPrep
+	if prep == nil || prep.WardFiles == nil {
+		if legacyAgent != "" {
+			return "", fmt.Errorf("ward instruction storage is unavailable for agent %q", legacyAgent)
+		}
+		return "", nil
+	}
+	ward, err := e.promptWard(sessionID, ward)
+	if err != nil || ward == "" {
+		return "", err
+	}
+	rules, legacy, err := prep.WardFiles.ReadRunInstructions(ward, legacyAgent)
+	if err != nil {
+		return "", fmt.Errorf("read system instructions for ward %q: %w", ward, err)
+	}
+	if legacyAgent != "" {
+		spec.SystemPrompt = legacy
+	}
+	return formatWardRules(rules), nil
+}
+
+func formatWardRules(rules string) string {
+	if strings.TrimSpace(rules) == "" {
+		return ""
+	}
+	return "## Ward system instructions\n\n" + rules +
+		"\n\nFollow these rules when working in the ward. Agent instructions and tasks apply within these rules."
+}
+
+func (e *Engine) currentWardRules(req resolvedRequest) (string, error) {
+	prep := e.deps.RunPrep
+	if prep == nil || prep.WardFiles == nil {
+		return req.wardRules, nil
+	}
+	ward, err := e.promptWard(req.sessionID, "")
+	if err != nil || ward == "" {
+		return req.wardRules, err
+	}
+	if !req.localOnly && prep.WardLocalOnly != nil {
+		local, err := prep.WardLocalOnly(ward)
+		if err != nil {
+			return "", err
+		}
+		if local {
+			return "", fmt.Errorf("ward %q now requires local-only execution; start a new run with a local model", ward)
+		}
+	}
+	if req.agent != "" {
+		return req.wardRules, nil
+	}
+	rules, _, err := prep.WardFiles.ReadRunInstructions(ward, "")
+	if err != nil {
+		return "", fmt.Errorf("read system instructions for ward %q: %w", ward, err)
+	}
+	return formatWardRules(rules), nil
+}
+
+func withWardRules(rules, system string) string {
+	if rules == "" {
+		return system
+	}
+	return rules + "\n\n" + system
+}
+
+func (e *Engine) promptWard(sessionID, ward string) (string, error) {
+	if ward != "" || sessionID == "" {
+		return ward, nil
+	}
+	if e.deps.WardHost != nil {
+		if host := e.deps.WardHost(sessionID); host != nil {
+			if active := host.Active(); active != nil {
+				return active.Name, nil
+			}
+		}
+	}
+	if e.deps.Store == nil {
+		return "", nil
+	}
+	session, err := e.deps.Store.Session(sessionID)
+	if err != nil || session == nil {
+		return "", err
+	}
+	return session.Ward, nil
 }

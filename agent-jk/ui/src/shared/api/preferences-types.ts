@@ -1,12 +1,8 @@
-// Compile-time check (svelte-check) of the PUT body type: the contract
-// requires `epoch` and `seq` on PUT, and the wrapper's parameter is the
-// generated operation request body — so a write-ordered document is accepted
-// and the GET shape (no pair) is rejected at compile time.
-import { putUiPreferences, type UiPreferences, type UiPreferencesPut } from './client';
+// Compile-time checks of the generated section request types.
+import { putUiSection, type UiPreferences } from './client';
 
-declare const stamped: UiPreferencesPut;
 declare const document: UiPreferences;
-putUiPreferences(stamped);
-// @ts-expect-error — the GET shape has no write pair; PUT requires it
-putUiPreferences(document);
-void stamped; void document;
+putUiSection('appearance', { appearance: { font_size: 'large' }, epoch: 1, seq: 1 });
+putUiSection('layout', { layout: { left_mode: 'rail' }, epoch: 1, seq: 2 });
+// @ts-expect-error — the request must carry a write pair and section body.
+putUiSection('layout', document);

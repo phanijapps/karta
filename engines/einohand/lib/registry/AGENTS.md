@@ -81,6 +81,15 @@ imports config.
   declared value with the bound model-metadata vendor's levels and
   reports a warning — the agent loads, the value is sent as declared.
 
+## Agent roles
+
+Agent YAML can declare `type: ward` or `type: companion`. Omitted types resolve
+as companions without a file rewrite. Ward agents need a ward name and can mark
+themselves `ward_default: true`. Mutations reject a second default. A duplicate
+from an external edit is diagnosed and makes default resolution fail until
+corrected. The daemon validates ward existence through its vault, and reserved
+system names stay outside root and delegation eligibility.
+
 ## The skill index (34)
 
 `skillindex.go`: `SkillEntry` (name, description, location, source, content hash, the person-only flag, shadowing, and the two semantic fields 35b's writer fills), `ScanSkillDir` (a directory of skill directories — a missing SKILL.md is not a skill, a malformed one is reported), `WithUserPrecedence` (a user skill shadows a ward skill of the same name), `Rows` (the FreeHand `<skills>` body: a first line that names `karta skill search` whatever the row count (35c), at most `RowsMax` rows, the ward's first, a footer for the rest), `WriteSkillIndex` (crash-atomic, 0600). The loader records `DisableModelInvocation` from the Agent Skills `disable-model-invocation` flag.

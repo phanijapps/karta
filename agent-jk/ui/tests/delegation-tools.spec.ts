@@ -94,7 +94,7 @@ async function mockDaemon(page: Page, laterWork = 0) {
 async function openSession(page: Page) {
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
-  await nav.locator('.ward-row', { hasText: 'stock-analysis' }).click({ force: true });
+  await nav.getByRole('button', { name: /Spine delegations/ }).click({ force: true });
   await expect(page.locator('.analysis-chip')).toContainText('Run details');
 }
 

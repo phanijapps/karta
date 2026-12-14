@@ -292,7 +292,7 @@ export async function syncChatMessages(
 }
 
 /** One session row — the generated contract shape (type + ward
- * binding drive the sidebar's Chat / Ward Bots / Research groups). */
+ * ownership drive the conversation sidebar). */
 export type SessionView = components["schemas"]["SessionSummary"];
 
 /** List sessions (GET /api/sessions), most recently active first. */
@@ -328,25 +328,32 @@ export const SESSION_STATE_ROUTE = "/api/sessions/{sessionId}/state" as const sa
 /** One execution row on the state surface (root, analyst, or a delegated child) — run-legibility. */
 export type SessionExecution = components["schemas"]["SessionExecution"];
 
-export async function getSessionState(
+export async function lookupSessionState(
   sessionId: string,
-): Promise<SessionStateResponse | null> {
+): Promise<{ status: 'found'; state: SessionStateResponse } | { status: 'missing' | 'unavailable' }> {
   try {
     const route = SESSION_STATE_ROUTE.replace(
       "{sessionId}",
       encodeURIComponent(sessionId),
     );
-    return (await getJSON(route)) as SessionStateResponse;
-  } catch {
-    return null; // state is best-effort surface; the transcript stands alone
+    const state = (await getJSON(route)) as SessionStateResponse | null;
+    if (!state?.session) return { status: 'missing' };
+    return { status: 'found', state };
+  } catch (error) {
+    return { status: error instanceof ApiError && error.status === 404 ? 'missing' : 'unavailable' };
   }
+}
+
+export async function getSessionState(sessionId: string): Promise<SessionStateResponse | null> {
+  const result = await lookupSessionState(sessionId);
+  return result.status === 'found' ? result.state : null;
 }
 
 const CANCEL_SESSION_ROUTE = "/api/sessions/{sessionId}/cancel" as const satisfies keyof paths;
 
 /** Stop a session's active engine run (POST /api/sessions/{sessionId}/cancel).
  * The daemon's mutation guard requires a JSON content type on every POST, so
- * the body travels as `{}` with the header — the same shape `leaveWard` sends. */
+ * the body travels as `{}` with the header. */
 export async function cancelSession(sessionId: string): Promise<boolean> {
   try {
     const res = await fetch(`${BASE}${CANCEL_SESSION_ROUTE.replace("{sessionId}", encodeURIComponent(sessionId))}`, {
@@ -360,45 +367,12 @@ export async function cancelSession(sessionId: string): Promise<boolean> {
   }
 }
 
-/**
- * Leave the session's ward — a GENERATED-operation call (the
- * OpenAPI-typed transport in this module; no hand-rolled binding).
- * operationId: leaveWard; the mutation guard needs a JSON body.
- */
-export type LeaveWardOperation = operations["leaveWard"];
-export type LeaveWardError =
-  LeaveWardOperation["responses"][409]["content"]["application/json"];
-
-export async function leaveWard(
-  sessionId: string,
-): Promise<{ ok: true } | { ok: false; error: string }> {
-  return callOperation(
-    "leaveWard",
-    `/api/sessions/${encodeURIComponent(sessionId)}/leave-ward`,
-    { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" },
-    (res) => (res.status === 204 ? { ok: true } : null),
-  );
-}
-
 const DELETE_WARD_SESSION = "/api/sessions/{sessionId}" as const satisfies keyof paths;
 const DELETE_WARD_SESSION_METHOD = "delete" as const satisfies keyof paths[typeof DELETE_WARD_SESSION];
 type DeleteWardSession = paths[typeof DELETE_WARD_SESSION][typeof DELETE_WARD_SESSION_METHOD];
 const WARD_SESSION_DELETED = 204 satisfies keyof DeleteWardSession["responses"];
 
-const DELETE_WARD = "/api/wards/{name}" as const satisfies keyof paths;
-type DeleteWard = paths[typeof DELETE_WARD]["delete"];
-const WARD_DELETED = 204 satisfies keyof DeleteWard["responses"];
-
-/** Delete a ward and its bound sessions after user confirmation. */
-export async function deleteWard(name: DeleteWard["parameters"]["path"]["name"]) {
-  return callOperation<{ ok: true }>(
-    "deleteWard", DELETE_WARD.replace("{name}", encodeURIComponent(name)),
-    { method: "DELETE" },
-    (res) => res.status === WARD_DELETED ? { ok: true } : null,
-  );
-}
-
-/** Delete an ordinary ward research session and its execution tree. */
+/** Delete an ordinary conversation and its execution tree. */
 export async function deleteWardSession(sessionId: DeleteWardSession["parameters"]["path"]["sessionId"]) {
   return callOperation<{ ok: true }, DeleteWardSession["responses"][409]["content"]["application/json"]>(
     "deleteWardSession",
@@ -441,38 +415,14 @@ async function callOperation<T, E extends { message?: string } = components["sch
   }
 }
 
-/** Ensure the ward's persistent warden session (POST
- * /api/wards/{name}/warden) — every ward's selectable bot. */
-export const WARDEN_ROUTE = "/api/wards/{name}/warden" as const satisfies keyof paths;
-
-type EnsureWardenResponse =
-  operations["ensureWarden"]["responses"][200]["content"]["application/json"];
-
-export async function ensureWarden(
-  ward: string,
-): Promise<{ ok: true; sessionId: string } | { ok: false; error: string }> {
-  try {
-    const res = await fetch(
-      `${BASE}${WARDEN_ROUTE.replace("{name}", encodeURIComponent(ward))}`,
-      { method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json" } },
-    );
-    if (!res.ok) {
-      const body = (await res.json().catch(() => null)) as { message?: string } | null;
-      return { ok: false, error: body?.message ?? `daemon answered ${res.status}` };
-    }
-    const session = (await res.json()) as EnsureWardenResponse;
-    return { ok: true, sessionId: session.id };
-  } catch (err) {
-    return { ok: false, error: `daemon unreachable (${String(err)})` };
-  }
-}
-
 /** Create a research session (POST /api/sessions) — a shell ready for
- * its first exchange. Optional title. */
+ * its first exchange. Optional title and agent. */
 export async function createSession(
   title?: string,
+  agent?: string,
+  ward?: string,
 ): Promise<{ ok: true; session: components["schemas"]["Session"] } | { ok: false; error: string }> {
-  const reqBody: CreateSessionRequestBody = title ? { title } : {};
+  const reqBody: CreateSessionRequestBody = { title, agent, ward };
   try {
     const res = await fetch(`${BASE}${SESSION_ROUTES.create}`, {
       method: "POST",
@@ -1014,13 +964,23 @@ export async function getUiPreferences(): Promise<UiPreferences | null> {
   }
 }
 
-export async function putUiPreferences(
-  body: UiPreferencesPut,
+type UiSection = 'appearance' | 'layout';
+type UiSectionRequest<K extends UiSection> = K extends 'appearance'
+  ? operations['putUiAppearancePreferences']['requestBody']['content']['application/json']
+  : operations['putUiLayoutPreferences']['requestBody']['content']['application/json'];
+const UI_SECTION_ROUTES = {
+  appearance: '/api/ui/preferences/appearance',
+  layout: '/api/ui/preferences/layout',
+} as const satisfies Record<UiSection, keyof paths>;
+
+export async function putUiSection<K extends UiSection>(
+  section: K,
+  body: UiSectionRequest<K>,
   keepalive = false,
   signal?: AbortSignal,
 ): Promise<UiPreferences | null> {
   try {
-    const res = await fetch(`${BASE}/api/ui/preferences`, {
+    const res = await fetch(`${BASE}${UI_SECTION_ROUTES[section]}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -1399,7 +1359,7 @@ export type AgentEntry = components["schemas"]["Agent"];
 export type AgentDetail = components["schemas"]["AgentDetail"];
 export type AgentCreate = components["schemas"]["AgentCreate"];
 export type AgentUpdate = components["schemas"]["AgentUpdate"];
-export type AgentListResult = { agents: AgentEntry[]; loadErrors: RegistryLoadError[] };
+export type AgentListResult = { agents: AgentEntry[]; loadErrors: RegistryLoadError[]; unavailable?: true };
 export type AgentMutationResult<T> = { ok: true; data: T } | { ok: false; code: string; error: string };
 
 const AGENT_ITEM_ROUTE = "/api/agents/{name}" as const satisfies keyof paths;
@@ -1408,11 +1368,12 @@ const AGENT_ITEM_ROUTE = "/api/agents/{name}" as const satisfies keyof paths;
 export async function listAgentsWithErrors(): Promise<AgentListResult> {
   try {
     const res = await fetch(`${BASE}/api/agents`);
-    if (!res.ok) return { agents: [], loadErrors: [] };
+    if (!res.ok) return { agents: [], loadErrors: [], unavailable: true };
     const body = (await res.json().catch(() => null)) as components["schemas"]["AgentList"] | null;
-    return { agents: body?.agents ?? [], loadErrors: body?.load_errors ?? [] };
+    if (!Array.isArray(body?.agents)) return { agents: [], loadErrors: [], unavailable: true };
+    return { agents: body.agents, loadErrors: body.load_errors ?? [] };
   } catch {
-    return { agents: [], loadErrors: [] };
+    return { agents: [], loadErrors: [], unavailable: true };
   }
 }
 
@@ -1493,53 +1454,14 @@ export interface ScheduleInput {
   missed_policy?: "skip" | "catch_up";
 }
 
-export async function listSchedules(): Promise<Schedule[]> {
+export async function listSchedules(): Promise<{ ok: true; data: Schedule[] } | { ok: false }> {
   try {
     const res = await fetch(`${BASE}/api/schedules`);
-    if (!res.ok) return [];
-    const body = (await res.json().catch(() => null)) as {
-      schedules?: Schedule[];
-    } | null;
-    return body?.schedules ?? [];
+    if (!res.ok) return { ok: false };
+    const body = (await res.json()) as components["schemas"]["ScheduleList"];
+    return Array.isArray(body?.schedules) ? { ok: true, data: body.schedules } : { ok: false };
   } catch {
-    return [];
-  }
-}
-
-// --- Wards (read-only vault surface; getWard feeds the detail panel) ---
-
-export type WardSummary = components["schemas"]["WardSummary"];
-export type Ward = components["schemas"]["Ward"];
-export type WardNode = components["schemas"]["WardNode"];
-export type WardFinding = components["schemas"]["WardFinding"];
-
-export type WardRoster = { vaultRoot: string; wards: WardSummary[] };
-
-/** List the vault: roster + the resolved vault root (empty-state hint).
- * Returns null on any failure — an unreachable vault is NOT an empty
- * roster, and the UI must say which happened. */
-export async function listWards(): Promise<WardRoster | null> {
-  try {
-    const res = await fetch(`${BASE}/api/wards`);
-    if (!res.ok) return null;
-    const body = (await res.json().catch(() => null)) as {
-      vault_root?: string;
-      wards?: WardSummary[];
-    } | null;
-    return { vaultRoot: body?.vault_root ?? "", wards: body?.wards ?? [] };
-  } catch {
-    return null;
-  }
-}
-
-/** Read one ward's detail (layout tree + findings); null when unknown. */
-export async function getWard(name: string): Promise<Ward | null> {
-  try {
-    const res = await fetch(`${BASE}/api/wards/${encodeURIComponent(name)}`);
-    if (!res.ok) return null;
-    return (await res.json().catch(() => null)) as Ward | null;
-  } catch {
-    return null;
+    return { ok: false };
   }
 }
 
@@ -1723,4 +1645,58 @@ export async function steerSession(
     throw err;
   }
   return (await res.json()) as components["schemas"]["SteerResult"];
+}
+
+const WARD_ROSTER = "/api/wards" as const satisfies keyof paths;
+
+export type WardWorkspace = components["schemas"]["WardList"];
+export type WardSummary = components["schemas"]["WardSummary"];
+
+export async function listWardWorkspace(): Promise<WardWorkspace> {
+  return await getJSON(WARD_ROSTER) as WardWorkspace;
+}
+
+async function postWorkspace<T>(path: string, payload: object): Promise<AgentMutationResult<T>> {
+  try {
+    const response = await fetch(`${BASE}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json().catch(() => null);
+    if (response.ok && data) return { ok: true, data: data as T };
+    const error = data?.error ?? data;
+    return { ok: false, code: error?.code ?? `http_${response.status}`, error: error?.message ?? `HTTP ${response.status}` };
+  } catch {
+    return { ok: false, code: "network", error: "Could not reach the daemon." };
+  }
+}
+
+const WARD_LOCATION = "/api/wards/{name}/location" as const satisfies keyof paths;
+const AGENT_DRAFT = "/api/agents/draft" as const satisfies keyof paths;
+const AGENT_SETUP_INSPECT = "/api/agents/setup/inspect" as const satisfies keyof paths;
+const AGENT_SETUP = "/api/agents/setup" as const satisfies keyof paths;
+export type AgentSetupLocation = components["schemas"]["AgentSetupLocation"];
+export type AgentSetupAction = components["schemas"]["AgentSetupAction"];
+export type AgentSetupInspection = components["schemas"]["AgentSetupInspection"];
+
+export function inspectAgentSetup(payload: AgentSetupLocation) {
+  return postWorkspace<AgentSetupInspection>(AGENT_SETUP_INSPECT, payload);
+}
+
+export function commitAgentSetup(payload: components["schemas"]["AgentSetupCommit"]) {
+  return postWorkspace<AgentDetail>(AGENT_SETUP, payload);
+}
+
+
+export function registerWard(payload: components["schemas"]["WardRegistration"]) {
+  return postWorkspace<WardSummary>(WARD_ROSTER, payload);
+}
+
+export function relocateWard(name: string, payload: components["schemas"]["WardRelocation"]) {
+  return postWorkspace<WardSummary>(WARD_LOCATION.replace("{name}", encodeURIComponent(name)), payload);
+}
+
+export function draftAgentInstructions(payload: components["schemas"]["AgentDraftRequest"]) {
+  return postWorkspace<components["schemas"]["AgentDraft"]>(AGENT_DRAFT, payload);
 }

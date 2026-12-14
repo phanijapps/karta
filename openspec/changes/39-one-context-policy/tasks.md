@@ -1,7 +1,0 @@
-# 39 — tasks
-
-- [x] 39.1 **Tests first:** `compaction.TestClearingPlan`, `einohand.TestJunkIsClearedBeforeTheBound`, `chat.TestChatClearsOldToolResults`, `boot.TestChatContextPolicyIsWired` — FAIL on `alpha-hand 36d467c` recorded (and on the base's behaviour: the guard's refusal); the rounds added `TestJunkIsClearedAtTheCheckpoint`, `TestJunkInAResumedHistoryIsClearedOnce`, `chat.TestChatClearsBetweenRounds`, `chat.TestAModelOnTheBareGuardClearsNothing`, `chat.TestClearContextLeavesTheCallersRowsAlone`.
-- [x] 39.2 **The policy:** `compaction.Clearing` (`Message` with `StubBytes`/`Cleared`, `Cleaner`, `Plan`, `Stub`, `EstimateTokens`), `One` as the default behind the seam; unread results stay, stubs never clear again, a row that would not shrink is left.
-- [x] 39.3 **The engine:** `clearContext` before the guard at the three send sites (the meter and the guard see the cleared request); the history built once per run; the event with the stats.
-- [x] 39.4 **Quick Chat:** the seams, `ClearingPolicy(policyFor)` (the one registry; a cloned request), asked before every round; the event durable-first with text and stats; boot's `wireChatContextPolicy`.
-- [x] 39.5 **Records:** the `agent-engine` and `chat-modes` deltas, four package documents, the product record; sixteen plants; the oracle (`/tmp/ac39-verify.log`); `zbot-reviewer` — round 1: 7 P1 + 4 P2; round 2: 1 P1 + 6 P2; round 3: 0 P0/P1 + 2 P2; round 4: 0 P0/P1 + 1 P2 (one stale clause) — all fixed (the supersession of 37's wording in `design.md` D6).

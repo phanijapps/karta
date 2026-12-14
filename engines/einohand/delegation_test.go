@@ -16,6 +16,7 @@ import (
 
 	"zbot/engine/einohand/lib/providers"
 	"zbot/engine/einohand/lib/registry"
+	"zbot/engine/einohand/lib/sysprompt"
 	"zbot/zh/domain"
 )
 
@@ -578,7 +579,7 @@ func TestTheChildrenCapHoldsUnderParallelLaunches(t *testing.T) {
 // a root agent whose `tools` names no delegate verb is offered none and
 // told nothing — the verbs are capabilities like any other.
 func TestDelegationPassesTheRootAgentAllowlist(t *testing.T) {
-	root := registry.AgentSpec{Name: "coordinator", SystemPrompt: "You coordinate.", Description: "Coordinates", Tools: []string{"read"}}
+	root := registry.AgentSpec{Name: "coordinator", Type: registry.AgentWard, Ward: "work", SystemPrompt: "You coordinate.", Description: "Coordinates", Tools: []string{"read"}}
 	h := delegationHarness(t, 6, Delegation{MaxDepth: 1, MaxChildren: 3},
 		[]scriptStep{toolStep("c1", "karta help"), toolStep("c2", "karta help delegate"), toolStep("c3", "karta delegate run --agent reviewer -- x"), scriptStep{text: "done"}},
 		nil, reviewerAgent(), root)
@@ -817,5 +818,73 @@ func TestAPageNeverLoopsOnInvalidBytes(t *testing.T) {
 	}
 	if res := pagedAnswer("exec-child-x", "abc", 3); !strings.Contains(res.Output, "bytes 3–3 of 3] (the end") {
 		t.Fatalf("at the end: %q", res.Output)
+	}
+}
+
+func TestWardAgentsReuseCompanionInTheirOwnSessions(t *testing.T) {
+	for _, ward := range []string{"release", "platform"} {
+		t.Run(ward, func(t *testing.T) {
+			owner := registry.AgentSpec{Name: "owner", Type: registry.AgentWard, Ward: ward, WardDefault: true}
+			reviewer := reviewerAgent()
+			reviewer.Ward = "legacy-review"
+			h := delegationHarness(t, 6, Delegation{MaxDepth: 1, MaxChildren: 1}, []scriptStep{
+				toolStep("declined", "karta delegate run --agent owner -- return"),
+				toolStep("review", "karta delegate run --agent reviewer -- review the plan"),
+				waitStep("wait", 10),
+				react(func(msgs []*schema.Message) *schema.Message {
+					return &schema.Message{Role: schema.Assistant, Content: "review returned: " + lastToolResult(msgs)}
+				}),
+			}, []scriptStep{{text: "one issue found"}}, owner, reviewer)
+			id, _, err := h.st.EnsureWardenSession(ward)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ch, err := h.engine.RunGoal(t.Context(), domain.GoalRequest{SessionID: id, Model: "fake/m", Goal: "review this ward"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			events := drain(t, ch)
+			start := byKind(events, domain.EventDelegationStarted)
+			end := byKind(events, domain.EventDelegationCompleted)
+			if len(start) != 1 || len(end) != 1 || start[0].SessionID != id || start[0].Agent != owner.Name || start[0].Delegation.ChildAgent != reviewer.Name || end[0].Delegation.Status != "completed" {
+				t.Fatalf("unexpected delegation: start=%+v end=%+v", start, end)
+			}
+			rows, err := h.st.Replay(id, 0, 100)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, row := range rows {
+				if row.Agent == owner.Name && strings.Contains(row.Content, "review returned:") && strings.Contains(row.Content, "one issue found") {
+					return
+				}
+			}
+			t.Fatal("companion result did not reach the ward agent")
+		})
+	}
+}
+
+func TestWardRulesReachCompanionAlongsideItsRole(t *testing.T) {
+	parent := []scriptStep{
+		toolStep("c1", "karta delegate run --agent reviewer -- check the notes"),
+		waitStep("c2", 5),
+		{text: "done"},
+	}
+	h := delegationHarness(t, 6, Delegation{MaxDepth: 1, MaxChildren: 2},
+		parent, []scriptStep{{text: "review complete"}}, reviewerAgent())
+	if err := h.st.CreateResearchSession("s-"+t.Name(), "Notes", "", "notes"); err != nil {
+		t.Fatal(err)
+	}
+	h.engine.deps.RunPrep = &RootPrep{
+		WardFiles:  wardPromptFixture{},
+		RenderKind: func(string, sysprompt.Inputs, bool) (string, error) { return "Runtime instructions.", nil },
+	}
+	drain(t, mustRun(t, h, "Inspect the ward"))
+	for _, text := range []string{"Approved instructions from disk.", "You are a reviewer.", "check the notes"} {
+		if len(requestsMentioning(h.child, text)) == 0 {
+			t.Errorf("companion request missing %q", text)
+		}
+	}
+	if len(requestsMentioning(h.child, "Retain original links.")) != 0 {
+		t.Error("the companion received the parent's shared memory along with its rules")
 	}
 }

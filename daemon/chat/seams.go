@@ -233,6 +233,14 @@ func (s *Service) researchLocked(ctx context.Context, sessionID, text, providerN
 	return s.researchPath(ctx, sessionID, text, providerName, model)
 }
 
+// A stream already owns its lease before committing the response headers.
+func (s *Service) sessionLease(ctx context.Context, sessionID string) (func(), bool) {
+	if lease, ok := ctx.Value(streamLeaseKey{}).(streamLease); ok && lease.service == s && lease.id == sessionID {
+		return func() {}, true
+	}
+	return s.TrySessionLease(sessionID)
+}
+
 // TrySessionLease excludes overlapping named runs and deletion until the
 // caller releases it. Release exactly once after the operation drains.
 func (s *Service) TrySessionLease(sessionID string) (release func(), ok bool) {
@@ -306,7 +314,7 @@ func (s *Service) resolveSession(sessionID string) (*store.Session, error) {
 		if sessionID != DefaultSessionID {
 			return nil, fmt.Errorf("%w: %s", ErrUnknownSession, sessionID)
 		}
-		if _, err := s.store.EnsureSession(sessionID, string(domain.SessionTypeChat)); err != nil {
+		if err := s.store.EnsureSessionShell(sessionID, string(domain.SessionTypeChat)); err != nil {
 			return nil, err
 		}
 		sess, err = s.store.Session(sessionID)

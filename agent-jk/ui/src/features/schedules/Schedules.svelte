@@ -1,196 +1,274 @@
 <script lang="ts">
-  import { CalendarClock, CalendarPlus, Pencil, Trash2, PlayCircle, AlertTriangle } from '@lucide/svelte';
-  import { listSchedules, createSchedule, updateSchedule, deleteSchedule, type Schedule, type ScheduleInput } from '../../shared/api/client';
+  import { CalendarPlus } from '@lucide/svelte';
+  import { createSchedule, deleteSchedule, getModels, listSchedules, updateSchedule, type Schedule, type ScheduleInput } from '../../shared/api/client';
+  import type { AgentRoster } from '../../entities/agent/agents.svelte';
+  import Modal from '../../shared/ui/Modal.svelte';
   import { tick } from 'svelte';
 
-  let { onopenSession }: { onopenSession: (sessionID: string) => void } = $props();
+  let { roster, onopenSession }: {
+    roster: AgentRoster;
+    onopenSession: (id: string) => Promise<'found' | 'missing' | 'unavailable' | 'cancelled'>;
+  } = $props();
+
+  const intervals = [['@hourly', 'Every hour'], ['@daily', 'Every day'], ['@weekly', 'Every week'], ['@monthly', 'Every month']] as const;
+  const timeFormat = new Intl.DateTimeFormat(undefined, {
+    month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+  });
+  const outcomes = {
+    fired: 'Ran',
+    skipped_overlapping: 'Skipped while a run was active',
+    catch_up_fired: 'Ran after wake',
+    agent_reassignment_required: 'Reassign agent',
+    skipped_missed: 'Missed and skipped',
+  };
 
   let schedules = $state<Schedule[]>([]);
-  let loaded = $state(false);
-  let showForm = $state(false);
-  let editing = $state<Schedule | null>(null);
-  let confirmDelete = $state<string | null>(null);
+  let listState = $state<'loading' | 'ready' | 'failed'>('loading');
+  let openingHistory = $state(false);
+  let historyMessage = $state('');
+  let dialog = $state<'form' | 'delete'>();
+  let editing = $state<Schedule>();
+  let busy = $state(false);
   let error = $state('');
+  let newSchedule = $state<HTMLButtonElement>();
+  let models = $state<string[]>([]);
+  let modelsUnavailable = $state(false);
+  let modelRequest = 0;
 
   let name = $state('');
-  let scheduleExpr = $state('');
+  let interval = $state('@daily');
+  let expression = $state('');
   let goal = $state('');
   let agent = $state('');
   let model = $state('');
   let missedPolicy = $state<'skip' | 'catch_up'>('skip');
 
   async function refresh() {
-    schedules = await listSchedules();
-    loaded = true;
+    listState = 'loading';
+    const result = await listSchedules();
+    if (result.ok) schedules = result.data;
+    listState = result.ok ? 'ready' : 'failed';
   }
 
   $effect(() => { void refresh(); });
 
-  function openCreate() {
-    editing = null; name = ''; scheduleExpr = '@daily'; goal = ''; agent = ''; model = ''; missedPolicy = 'skip';
-    error = ''; showForm = true;
+  async function loadModels() {
+    const request = ++modelRequest;
+    try {
+      const available = await getModels();
+      if (request !== modelRequest) return;
+      models = available.map((item) => `${item.provider}/${item.id}`);
+      modelsUnavailable = false;
+    } catch {
+      if (request === modelRequest) modelsUnavailable = true;
+    }
   }
 
-  function openEdit(s: Schedule) {
-    editing = s; name = s.name; scheduleExpr = s.schedule; goal = s.goal;
-    agent = s.agent ?? ''; model = s.model ?? ''; missedPolicy = s.missed_policy ?? 'skip';
-    error = ''; showForm = true;
-  }
-
-  async function submit() {
+  function openForm(schedule?: Schedule) {
+    editing = schedule;
+    name = schedule?.name ?? '';
+    expression = schedule?.schedule ?? '@daily';
+    interval = intervals.some(([value]) => value === expression) ? expression : 'custom';
+    goal = schedule?.goal ?? '';
+    agent = schedule?.agent ?? '';
+    model = schedule?.model ?? '';
+    missedPolicy = schedule?.missed_policy ?? 'skip';
     error = '';
-    const input: ScheduleInput = { name: name.trim(), schedule: scheduleExpr.trim(), goal: goal.trim() };
-    if (input.agent) input.agent = agent.trim();
-    if (input.model) input.model = model.trim();
-    input.missed_policy = missedPolicy;
-    const res = editing ? await updateSchedule(editing.name, input) : await createSchedule(input);
-    if (!res.ok) { error = res.error ?? 'failed'; return; }
-    showForm = false;
+    dialog = 'form';
+    void roster.refresh();
+    void loadModels();
+  }
+
+  function close() {
+    if (busy) return;
+    dialog = undefined;
+    error = '';
+  }
+
+  async function submit(event: SubmitEvent) {
+    event.preventDefault();
+    if (busy) return;
+    const input: ScheduleInput = {
+      name: name.trim(), schedule: interval === 'custom' ? expression.trim() : interval,
+      goal: goal.trim(), missed_policy: missedPolicy,
+    };
+    if (agent) input.agent = agent;
+    if (model) input.model = model;
+    error = '';
+    busy = true;
+    const result = editing ? await updateSchedule(editing.name, input) : await createSchedule(input);
+    busy = false;
+    if (!result.ok) { error = result.error ?? 'Could not save this schedule.'; return; }
+    close();
     await refresh();
   }
 
-  async function remove(name: string) {
-    if (await deleteSchedule(name)) { confirmDelete = null; await refresh(); }
+  async function remove() {
+    if (!editing || busy) return;
+    busy = true;
+    error = '';
+    const removed = await deleteSchedule(editing.name);
+    busy = false;
+    if (!removed) { error = 'Could not delete this schedule. Try again.'; return; }
+    close();
+    await refresh();
+    await tick();
+    newSchedule?.focus();
   }
 
-  function nextFireLabel(s: Schedule): string {
-    if (!s.next_fire) return '—';
-    const next = new Date(s.next_fire);
-    const diff = next.getTime() - Date.now();
-    if (diff <= 0) return 'due now';
-    const mins = Math.round(diff / 60000);
-    if (mins < 60) return `in ${mins}m`;
-    const hours = Math.round(mins / 60);
-    if (hours < 48) return `in ${hours}h`;
-    return next.toLocaleDateString();
+  async function history(schedule: Schedule) {
+    if (openingHistory) return;
+    historyMessage = '';
+    openingHistory = true;
+    const result = await onopenSession(`sched-${schedule.name}`);
+    openingHistory = false;
+    if (result === 'missing') historyMessage = `${schedule.name} has no run history yet.`;
+    if (result === 'unavailable') historyMessage = 'Could not load schedule history. Try again.';
   }
 
-  function outcomeLabel(s: Schedule): string {
-    switch (s.last_outcome) {
-      case 'fired': return 'last run fired';
-      case 'skipped_overlapping': return 'last fire skipped (run active)';
-      case 'catch_up_fired': return 'caught up after wake';
-      case 'skipped_missed': return 'missed (skipped)';
-      default: return 'never fired';
-    }
-  }
-
-  function describe(expr: string): string {
-    switch (expr.trim()) {
-      case '@hourly': return 'Every hour';
-      case '@daily': case '0 0 * * *': return 'Every day at midnight';
-      case '@weekly': return 'Every week';
-      case '@monthly': return 'Every month';
-      default: return expr;
-    }
+  function cadence(expr: string) {
+    return intervals.find(([value]) => value === expr)?.[1] ?? expr;
   }
 </script>
 
-<div class="schedules-page">
-  <header class="page-head">
-    <div><h1>Schedules</h1><p class="muted">Goals Karta runs on its own calendar.</p></div>
-    <button class="primary" onclick={openCreate}><CalendarPlus size={16} /> New schedule</button>
+<section class="workspace-page" aria-label="Schedules">
+  <header class="workspace-page-head">
+    <h1>Schedules</h1>
+    <button class="studio-btn primary" bind:this={newSchedule} onclick={() => openForm()}><CalendarPlus size={16} aria-hidden="true" /> New schedule</button>
   </header>
-
-  {#if !loaded}
-    <p class="muted">Loading schedules…</p>
+  {#if listState === 'failed'}
+    <div class="workspace-inline-status"><p role="alert">Could not load schedules.</p><button class="studio-btn" onclick={() => void refresh()}>Retry</button></div>
+  {:else if listState === 'loading'}
+    <p class="muted" role="status">Loading schedules…</p>
   {:else if schedules.length === 0}
     <div class="empty">
-      <CalendarClock size={32} strokeWidth={1.2} />
-      <h3>No schedules</h3>
-      <p class="muted">Create one and Karta will work toward its goal on the cadence you set — even while you're away.</p>
+      <h2>No schedules</h2>
+      <p class="muted">Schedule a goal for an agent to run on a recurring basis.</p>
     </div>
-  {:else}
-    <ul class="sched-list" aria-label="Schedules">
-      {#each schedules as s (s.name)}
-        <li class="sched-card">
-          <div class="sched-head">
-            <CalendarClock size={16} aria-hidden="true" />
-            <strong>{s.name}</strong>
-            <code class="expr" title={s.schedule}>{describe(s.schedule)}</code>
+  {/if}
+  {#if historyMessage}<p role="status">{historyMessage}</p>{/if}
+  {#if schedules.length}
+    <ul class="schedules" aria-label="Schedules">
+      {#each schedules as schedule (schedule.name)}
+        <li class="schedule">
+          <div class="identity">
+            <h2>{schedule.name}</h2>
+            <p class="muted">{schedule.goal}</p>
+            <p class="muted caption">{cadence(schedule.schedule)}{#if schedule.agent} · {roster.byName(schedule.agent)?.display_name || schedule.agent}{/if}{#if schedule.model} · {schedule.model}{/if}</p>
+            {#if schedule.agent && roster.loaded && !roster.wardAgents.some((agent) => agent.name === schedule.agent)}
+              <p class="muted caption">This schedule needs a ward agent. Edit it to reassign.</p>
+            {/if}
           </div>
-          <p class="goal">{s.goal}</p>
-          <dl class="sched-meta">
-            {#if s.agent}<div><dt>Agent</dt><dd>{s.agent}</dd></div>{/if}
-            {#if s.model}<div><dt>Model</dt><dd><code>{s.model}</code></dd></div>{/if}
-            <div><dt>Next fire</dt><dd>{nextFireLabel(s)}</dd></div>
-            <div><dt>Status</dt><dd>{outcomeLabel(s)}</dd></div>
+          <dl class="timing">
+            <div>
+              <dt>Next run</dt>
+              <dd>{#if schedule.next_fire}<time datetime={schedule.next_fire}>{timeFormat.format(new Date(schedule.next_fire))}</time>{:else}Unavailable{/if}</dd>
+            </div>
+            <div>
+              <dt>Last outcome</dt>
+              <dd data-outcome={schedule.last_outcome}>{schedule.last_outcome ? (outcomes[schedule.last_outcome] ?? 'Outcome unavailable') : 'No runs yet'}</dd>
+            </div>
           </dl>
-          <div class="sched-actions">
-            <button class="icon-button" aria-label={`Open ${s.name} timeline`} title="Open timeline" onclick={() => onopenSession(`sched-${s.name}`)}><PlayCircle size={16} /></button>
-            <button class="icon-button" aria-label={`Edit ${s.name}`} title="Edit" onclick={() => openEdit(s)}><Pencil size={15} /></button>
-            <button class="icon-button danger" aria-label={`Delete ${s.name}`} title="Delete" onclick={() => (confirmDelete = s.name)}><Trash2 size={15} /></button>
+          <div class="actions">
+            <button class="studio-btn" aria-label={`History for ${schedule.name}`} disabled={openingHistory} onclick={() => void history(schedule)}>History</button>
+            <button class="studio-btn" aria-label={`Edit ${schedule.name}`} onclick={() => openForm(schedule)}>Edit</button>
+            <button class="studio-btn danger" aria-label={`Delete ${schedule.name}`} onclick={() => { editing = schedule; error = ''; dialog = 'delete'; }}>Delete</button>
           </div>
         </li>
       {/each}
     </ul>
   {/if}
+</section>
 
-  {#if showForm}
-    <div class="modal-backdrop" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) showForm = false; }}>
-      <div class="modal" role="dialog" aria-modal="true" aria-label={editing ? 'Edit schedule' : 'New schedule'}>
-        <h2>{editing ? 'Edit schedule' : 'New schedule'}</h2>
-        {#if error}<p class="form-error" role="alert"><AlertTriangle size={14} /> {error}</p>{/if}
-        <form onsubmit={(e) => { e.preventDefault(); void submit(); }}>
-          <label>Name<input bind:value={name} placeholder="morning-digest" required pattern="[a-z0-9][a-z0-9-]*" /></label>
-          <label>Schedule (cron)<input bind:value={scheduleExpr} placeholder="@daily or 0 7 * * *" required aria-describedby="expr-help" /></label>
-          <p id="expr-help" class="muted help">5-field cron or @hourly/@daily/@weekly/@monthly. The daemon validates it.</p>
-          <label>Goal<textarea bind:value={goal} rows="3" placeholder="Summarize yesterday's timeline and list today's priorities." required></textarea></label>
-          <div class="row">
-            <label>Agent (optional)<input bind:value={agent} placeholder="research-agent" /></label>
-            <label>Model (optional)<input bind:value={model} placeholder="provider/model-id" /></label>
-          </div>
-          <label>Missed fires
-            <select bind:value={missedPolicy}>
-              <option value="skip">Skip (default) — forget fires missed while offline</option>
-              <option value="catch_up">Catch up — fire once on wake</option>
-            </select>
+{#if dialog === 'form'}
+  <Modal label={editing ? 'Edit schedule' : 'New schedule'} kind="dialog" compact onclose={close}>
+    <form class="schedule-form" onsubmit={submit}>
+      <header><h2>{editing ? 'Edit schedule' : 'New schedule'}</h2></header>
+      <div class="fields">
+        {#if error}<p role="alert" class="error">{error}</p>{/if}
+        <label>Name<input bind:value={name} placeholder="morning-digest" required pattern="[a-z0-9][a-z0-9-]*" /></label>
+        <label>Goal<textarea bind:value={goal} rows="3" placeholder="Summarize yesterday’s work and list today’s priorities." required></textarea></label>
+        <label>Repeat
+          <select bind:value={interval}>
+            {#each intervals as [value, label] (value)}<option {value}>{label}</option>{/each}
+            <option value="custom">Custom cron</option>
+          </select>
+        </label>
+        {#if interval === 'custom'}
+          <label>Schedule (cron)<input bind:value={expression} required aria-describedby="expr-help" /></label>
+          <p id="expr-help" class="muted caption">Enter a five-field cron expression or a supported descriptor.</p>
+        {/if}
+        <label>Agent (optional)
+          <select bind:value={agent}>
+            <option value="">Default agent</option>
+            {#if agent && !roster.wardAgents.some((item) => item.name === agent)}<option value={agent}>{agent} (choose a ward agent)</option>{/if}
+            {#each roster.wardAgents as item (item.name)}<option value={item.name}>{item.display_name || item.name}</option>{/each}
+          </select>
+        </label>
+        {#if roster.unavailable}<p class="muted caption">Could not load agents. <button class="retry-link" type="button" onclick={() => void roster.refresh()}>Retry</button></p>{/if}
+        <label>Model (optional)
+          <select bind:value={model}>
+            <option value="">Default model</option>
+            {#if model && !models.includes(model)}<option value={model}>{model} (saved)</option>{/if}
+            {#each models as item (item)}<option value={item}>{item}</option>{/each}
+          </select>
+        </label>
+        {#if modelsUnavailable}<p class="muted caption">Could not load models. <button class="retry-link" type="button" onclick={() => void loadModels()}>Retry</button></p>{/if}
+        <details>
+          <summary>Advanced</summary>
+          <label>Missed runs
+            <select bind:value={missedPolicy}><option value="skip">Skip missed runs</option><option value="catch_up">Run once on wake</option></select>
           </label>
-          <div class="form-actions">
-            <button type="button" class="secondary" onclick={() => (showForm = false)}>Cancel</button>
-            <button type="submit" class="primary">{editing ? 'Save' : 'Create'}</button>
-          </div>
-        </form>
+        </details>
       </div>
-    </div>
-  {/if}
-
-  {#if confirmDelete}
-    <div class="modal-backdrop" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) confirmDelete = null; }}>
-      <div class="modal" role="alertdialog" aria-modal="true" aria-label="Delete schedule">
-        <h2>Delete “{confirmDelete}”?</h2>
-        <p class="muted">The schedule file is removed. Past runs stay in the timeline.</p>
-        <div class="form-actions">
-          <button class="secondary" onclick={() => (confirmDelete = null)}>Cancel</button>
-          <button class="danger" onclick={() => void remove(confirmDelete!)}>Delete</button>
-        </div>
+      <footer class="actions">
+        <button type="button" class="studio-btn" disabled={busy} onclick={close}>Cancel</button>
+        <button type="submit" class="studio-btn primary" disabled={busy}>{busy ? 'Saving…' : editing ? 'Save changes' : 'Create'}</button>
+      </footer>
+    </form>
+  </Modal>
+{:else if dialog === 'delete' && editing}
+  <Modal label="Delete schedule" kind="dialog" compact onclose={close}>
+    <div class="schedule-form">
+      <header><h2>Delete {editing.name}?</h2></header>
+      <div class="fields"><p>Future runs of this schedule will stop.</p>
+        {#if error}<p role="alert" class="error">{error}</p>{/if}
       </div>
+      <footer class="actions">
+        <button class="studio-btn" disabled={busy} onclick={close}>Cancel</button>
+        <button class="studio-btn danger" disabled={busy} onclick={() => void remove()}>Delete schedule</button>
+      </footer>
     </div>
-  {/if}
-</div>
+  </Modal>
+{/if}
 
 <style>
-  .schedules-page { max-width: 56rem; margin: 0 auto; padding: 1.5rem 1rem; display: grid; gap: 1rem; }
-  .page-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .75rem; }
-  .page-head h1 { margin: 0; font-size: 1.4rem; }
-  .empty { text-align: center; padding: 3rem 1rem; display: grid; gap: .5rem; justify-items: center; }
-  .sched-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
-  .sched-card { border: 1px solid var(--ds-color-border); border-radius: 10px; padding: .9rem 1rem; display: grid; gap: .45rem; position: relative; }
-  .sched-head { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
-  .expr { font-size: .78rem; padding: .1rem .45rem; border-radius: 6px; background: var(--ds-color-field); }
-  .goal { margin: 0; }
-  .sched-meta { display: flex; gap: 1.5rem; flex-wrap: wrap; margin: 0; font-size: .85rem; }
-  .sched-meta div { display: grid; gap: .1rem; }
-  .sched-meta dt { color: var(--ds-color-muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; }
-  .sched-meta dd { margin: 0; }
-  .sched-actions { position: absolute; top: .6rem; right: .7rem; display: flex; gap: .25rem; }
-  .modal-backdrop { position: fixed; inset: 0; background: var(--ds-color-overlay); display: grid; place-items: center; z-index: 50; }
-  .modal { background: var(--ds-color-surface); border: 1px solid var(--ds-color-border); border-radius: 12px; padding: 1.25rem 1.5rem; width: min(34rem, 92vw); max-height: 88vh; overflow-y: auto; display: grid; gap: .75rem; }
-  .modal h2 { margin: 0; font-size: 1.1rem; }
-  .modal form { display: grid; gap: .6rem; }
-  .modal label { display: grid; gap: .25rem; font-size: .85rem; }
-  .row { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
-  .help { font-size: .75rem; margin: -.3rem 0 0; }
-  .form-error { display: flex; gap: .4rem; align-items: center; color: var(--ds-color-danger-text); margin: 0; font-size: .85rem; }
-  .form-actions { display: flex; justify-content: flex-end; gap: .5rem; }
+  .schedules { list-style: none; padding: 0; margin: 0; border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-control); background: var(--ds-color-surface); container-type: inline-size; }
+  .schedule { display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 38%) auto; align-items: center; gap: var(--ds-space-4); padding: var(--ds-space-3) var(--ds-space-4); }
+  .schedule + .schedule { border-block-start: 1px solid var(--ds-color-border); }
+  .identity { min-width: 0; overflow-wrap: anywhere; display: grid; gap: var(--ds-space-1); }
+  .identity h2, .empty h2 { font-size: var(--ds-font-control); }
+  .caption, .timing { font-size: var(--ds-font-caption); }
+  .timing { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--ds-space-3); margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .timing dt { color: var(--ds-color-muted); margin-block-end: var(--ds-space-1); }
+  .timing dd { margin: 0; font-size: var(--ds-font-nav); }
+  .timing dd[data-outcome='agent_reassignment_required'], .timing dd[data-outcome='skipped_missed'] { color: var(--ds-color-warning-text); }
+  .actions { display: flex; gap: var(--ds-space-2); flex-wrap: wrap; }
+  .schedule-form { display: flex; flex-direction: column; max-height: calc(100dvh - var(--ds-space-6)); }
+  .schedule-form header, .schedule-form footer { padding: var(--ds-space-3) var(--ds-space-6); flex: none; }
+  .schedule-form h2 { font-size: var(--ds-font-dialog); overflow-wrap: anywhere; }
+  .fields { display: grid; gap: var(--ds-space-3); padding: var(--ds-space-3) var(--ds-space-6); overflow: auto; min-height: 0; }
+  .fields input, .fields textarea, .fields select { background: var(--ds-color-field); }
+  .fields textarea { padding: var(--ds-space-2) var(--ds-space-3); border: 1px solid var(--ds-color-border-strong); border-radius: var(--ds-radius-control); }
+  .fields summary, .retry-link { cursor: pointer; }
+  .retry-link { text-decoration: underline; }
+  .schedule-form footer { justify-content: flex-end; border-block-start: 1px solid var(--ds-color-border); }
+  .error { color: var(--ds-color-danger-text); overflow-wrap: anywhere; }
+  @container (max-width: 53rem) {
+    .schedule { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .actions { grid-column: 1 / -1; }
+  }
+  @container (max-width: 36rem) {
+    .schedule { grid-template-columns: minmax(0, 1fr); }
+  }
 </style>

@@ -65,17 +65,15 @@ func run() error {
 		Mac:         application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 	})
 	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:     "Karta",
-		Width:     1440,
-		Height:    900,
-		MinWidth:  1024,
-		MinHeight: 700,
-		Linux:     application.LinuxWindow{Icon: icon},
+		Title:           "Karta",
+		Width:           1280,
+		Height:          800,
+		MinWidth:        960,
+		MinHeight:       640,
+		InitialPosition: application.WindowCentered,
+		Hidden:          true,
+		Linux:           application.LinuxWindow{Icon: icon},
 	})
-	// Maximized: the product's layout matches a maximized browser tab's on
-	// first run (13). The minimum stays 1024×700 for when the operator
-	// un-maximizes.
-	window.Maximise()
 	window.SetHTML(startingPage(*home, *address, *timeout))
 
 	// The product's lifetime, owned from here (lifecycle.go): started when
@@ -94,6 +92,15 @@ func run() error {
 	window.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) { app.Quit() })
 
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+		if screen := app.Screen.GetPrimary(); screen != nil && screen.WorkArea.Width > 0 && screen.WorkArea.Height > 0 {
+			// Leave room for the platform's decorations on smaller displays.
+			width := min(1280, max(1, screen.WorkArea.Width-24))
+			height := min(800, max(1, screen.WorkArea.Height-48))
+			window.SetMinSize(min(960, width), min(640, height))
+			window.SetSize(width, height)
+			window.Center()
+		}
+		window.Show()
 		addr, err := sh.launch(ctx, spec)
 		if errors.Is(err, errClosed) {
 			return // the window is gone; the product was stopped

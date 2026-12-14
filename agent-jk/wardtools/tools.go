@@ -66,7 +66,7 @@ func (h *Host) wardSkills(view *wardState) string {
 	if view == nil || view.Dir == "" {
 		return ""
 	}
-	entries, errs := registry.ScanSkillDir(filepath.Join(view.Dir, ".agents", "skills"), "ward:"+view.Name)
+	entries, errs := registry.ScanWardSkills(view.Dir, view.Name)
 	var user []registry.SkillEntry
 	if h.userSkills != "" {
 		var uerrs []error
@@ -143,6 +143,9 @@ func (t CreateTool) Exec(ctx context.Context, argsJSON string) Result {
 // already refused). Post-create lint must be clean.
 func (t CreateTool) instantiate(ctx context.Context, name, archetype string) error {
 	dest := filepath.Join(t.Vault.Root(), name)
+	if _, err := t.Vault.Detail(ctx, name); err == nil {
+		return fmt.Errorf("ward %q already exists", name)
+	}
 	if _, err := os.Lstat(dest); err == nil {
 		return fmt.Errorf("ward %q already exists", name)
 	}
@@ -187,7 +190,7 @@ func (t CreateTool) instantiate(ctx context.Context, name, archetype string) err
 	if len(findings) > 0 {
 		return fmt.Errorf("created ward does not lint clean: %+v", findings)
 	}
-	return nil
+	return t.Vault.RegisterCreatedWard(ctx, name)
 }
 
 // copyTreeIfAbsent recursively copies a template directory (write-once

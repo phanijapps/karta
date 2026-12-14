@@ -125,8 +125,14 @@ func (s *Server) OpenAiChatCompletion(w http.ResponseWriter, r *http.Request) {
 		openAiError(w, http.StatusBadRequest, "messages must carry at least one user message", "invalid_request_error", "")
 		return
 	}
-	if _, err := s.db.EnsureSession(sessionID, typ); err != nil {
-		openAiError(w, http.StatusInternalServerError, "session ensure failed: "+err.Error(), "server_error", "")
+	var ensureErr error
+	if typ == "chat" {
+		ensureErr = s.db.EnsureSessionShell(sessionID, typ)
+	} else {
+		_, ensureErr = s.db.EnsureSession(sessionID, typ)
+	}
+	if ensureErr != nil {
+		openAiError(w, http.StatusInternalServerError, "session ensure failed: "+ensureErr.Error(), "server_error", "")
 		return
 	}
 	// The LAST user message is this turn's send (history is the

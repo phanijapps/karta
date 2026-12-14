@@ -94,10 +94,25 @@ func TestSendPlainRoundTrip(t *testing.T) {
 	if out.EndCursor != out.Rows[1].Seq {
 		t.Fatalf("cursor: %d", out.EndCursor)
 	}
+	executions, err := st.SessionExecutions(DefaultSessionID)
+	if err != nil || len(executions) != 1 || executions[0].Status != "completed" ||
+		!executions[0].FinishedAt.Equal(out.Rows[1].CreatedAt) {
+		t.Fatalf("saved reply did not complete the execution: %+v, %v", executions, err)
+	}
 	// Durable events: session events per row, in order.
 	events, _ := st.Events(DefaultSessionID, "", 100)
 	if len(events) != 2 || events[0].Kind != "session" {
 		t.Fatalf("events: %+v", events)
+	}
+}
+
+func TestSyncEmptyQuickChatDoesNotOpenExecution(t *testing.T) {
+	svc, st := newService(t, &fakeCompleter{})
+	if _, _, _, err := svc.SyncIn(DefaultSessionID, 0, 10); err != nil {
+		t.Fatal(err)
+	}
+	if executions, err := st.SessionExecutions(DefaultSessionID); err != nil || len(executions) != 0 {
+		t.Fatalf("sync opened a quick chat execution: %+v, %v", executions, err)
 	}
 }
 

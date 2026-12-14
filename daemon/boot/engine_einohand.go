@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log"
 	"sync"
+	"time"
 
 	"zbot/engine/einohand"
 	"zbot/engine/einohand/lib/hooks"
@@ -49,6 +50,7 @@ func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *eng
 	if in.wardProvider != nil {
 		wardVault = in.wardProvider.Vault()
 	}
+	wardFiles, _ := wardVault.(domain.WardRuntimeFiles)
 	var rootPrep *einohand.RootPrep
 	if in.renderKind != nil {
 		rootPrep = &einohand.RootPrep{
@@ -60,6 +62,7 @@ func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *eng
 			ModelIsLocal:          modelrouting.ModelIsLocal(kit.catalog, in.provStore),
 			BindModel:             modelrouting.BindRoutingModel(kit.catalog, in.provStore),
 			EnsureWard:            ensureWardFor(wardVault, kit.ensureWard),
+			WardFiles:             wardFiles,
 			RenderKind:            in.renderKind,
 			Recall:                alayaRecallFn(in.alayaSys),
 			MCPServers: func() []sysprompt.MCPServer {
@@ -86,10 +89,28 @@ func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *eng
 			},
 		}
 	}
+	var onCompletion func(string, string, time.Time) error
+	if wardFiles != nil {
+		onCompletion = func(sessionID, outcome string, completedAt time.Time) error {
+			session, err := in.db.Session(sessionID)
+			if err != nil || session == nil {
+				return err
+			}
+			ward := kit.activeWardName(sessionID)
+			if ward == "" {
+				ward = session.Ward
+			}
+			if ward == "" {
+				return nil
+			}
+			return wardFiles.RecordWardCompletion(ward, session.ID, session.Title, outcome, completedAt)
+		}
+	}
 	eng := einohand.New(einohand.Deps{
-		Providers: in.provStore,
-		Store:     in.db,
-		Bus:       in.bus,
+		WardRunCompleted: onCompletion,
+		Providers:        in.provStore,
+		Store:            in.db,
+		Bus:              in.bus,
 		// the research plane, read per run: builtins never (einohand's
 		// rule), memory and knowledge through it, the live MCP executor's
 		// tools once the tool plane has mounted

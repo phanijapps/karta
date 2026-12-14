@@ -15,7 +15,10 @@
 
 package domain
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // WardView is the engine's read of the active ward: the name (sticky-ward
 // checks, the parallel scheduler's path prefix) and, since 34, the
@@ -122,8 +125,8 @@ type WardTools struct {
 	Shell Tool
 }
 
-// WardVault is the product's surface over its vault — read-only except
-// for the one write the constitution sanctions (ward deletion, rule 1).
+// WardVault is the product's policy and read surface. Management and runtime
+// writes are exposed through separate optional interfaces.
 // The engine's local-only / orchestrator-model rules ask it by ward name;
 // the daemon's ward handlers read the roster, a ward's detail and lint
 // findings through it (06), and its deletion coordinator is the ONLY
@@ -141,9 +144,15 @@ type WardVault interface {
 	// GET /api/wards/{name}. An unknown name returns ErrUnknownWard.
 	Detail(ctx context.Context, name string) (WardDetail, error)
 	// Root is the vault root — for the daemon's ward-DELETION coordinator
-	// (constitution rule 1: the one vault write the daemon performs) and
+	// (constitution rule 1) and
 	// the roster's VaultRoot field. Nothing else may build a path from it.
 	Root() string
+}
+
+// WardLifecycle is the optional user-confirmed workspace management surface.
+type WardLifecycle interface {
+	RegisterWard(ctx context.Context, name, path, mode string) (WardInfo, error)
+	RelocateWard(ctx context.Context, name, path, mode string) (WardInfo, error)
 }
 
 // WardProvider is what the engine Needs on the "wards" slot: a factory
@@ -186,4 +195,38 @@ func (p wardToolsProvider) Tools() []Tool {
 	}
 	out = append(out, w.Read...)
 	return out
+}
+
+// WardRuntimeFiles lets the product manage portable files without exposing its paths to the engine.
+type WardRuntimeFiles interface {
+	ReadAgentPrompt(ward, agent string) (string, error)
+	ReadRunInstructions(ward, legacyAgent string) (wardRules, agentPrompt string, err error)
+	SaveAgentPrompt(ward, agent, prompt string, create bool) (func() error, error)
+	ReadWardMemory(ward string) (string, error)
+	RecordWardCompletion(ward, sessionID, title, status string, completedAt time.Time) error
+}
+
+// WardLinkPolicy checks the model policy of an existing folder before it is linked.
+type WardLinkPolicy interface {
+	LocalOnlyFolder(path string) (bool, error)
+}
+
+// WardSetupInspection describes the recovery choices for a prospective ward.
+type WardSetupInspection struct {
+	Path, RegisteredPath, Fingerprint, Message  string
+	Actions                                     []string
+	LocalOnly, LocalityUnknown, HasInstructions bool
+}
+
+// WardSetupRequest binds a confirmed setup to the inspected ward and destination.
+type WardSetupRequest struct {
+	Ward, Path, Fingerprint, Action, OperationID, Agent, Prompt, ManifestDigest string
+	ConfirmReplace, AllowRemote                                                 bool
+}
+
+// WardAgentSetup is the optional product seam used by the New Agent wizard.
+type WardAgentSetup interface {
+	InspectWardSetup(ctx context.Context, name, path string) (WardSetupInspection, error)
+	CompletedWardSetup(ctx context.Context, req WardSetupRequest) (bool, error)
+	PrepareWardSetup(ctx context.Context, req WardSetupRequest) (func(commit bool) error, error)
 }

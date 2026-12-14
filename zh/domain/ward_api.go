@@ -57,6 +57,8 @@ type WardDetail struct {
 // WardInfo is one indexed ward: identity, archetype, lint summary, and
 // the canonical page title when a canonical page exists.
 type WardInfo struct {
+	Location *WardLocation
+
 	Name           string
 	Archetype      string // conf archetype; "generic" when conf-less, "unknown" when unparseable
 	HasConf        bool
@@ -68,6 +70,13 @@ type WardInfo struct {
 	// Orchestrator is the ward's "provider/model" override ("" =
 	// inherit the daemon default).
 	Orchestrator string
+}
+
+// WardLocation identifies a registered ward independently of its directory.
+type WardLocation struct {
+	ID       string
+	Path     string
+	Orphaned bool
 }
 
 // LintStatus classifies a ward for the API surface.

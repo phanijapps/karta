@@ -94,6 +94,10 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 				// the execution row would stay "running" forever: say so, last
 				terminal = ""
 				e.emit(termCtx, rc, domain.EventAgentStep, "engine: finish execution failed: "+boundTo(err.Error(), 512))
+			} else if !in.req.child && e.deps.WardRunCompleted != nil {
+				if err := e.deps.WardRunCompleted(rc.sessionID, status, time.Now()); err != nil {
+					e.emit(termCtx, rc, domain.EventAgentStep, "engine: could not update ward history: "+boundTo(err.Error(), 512))
+				}
 			}
 		}
 		if terminal != "" && !in.req.child {
@@ -181,7 +185,17 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 			errText, terminal = "model call limit reached", "run stopped: model call limit reached"
 			return
 		}
-		msgs := compose(in.req.system, history, in.req.goal, live)
+		system := in.req.system
+		if !in.req.child {
+			rules, err := e.currentWardRules(in.req)
+			if err != nil {
+				errText = err.Error()
+				e.emit(ctx, rc, domain.EventAgentStep, "engine: "+errText)
+				return
+			}
+			system = withWardRules(rules, system)
+		}
+		msgs := compose(system, history, in.req.goal, live)
 		limit := e.inputLimit(in.provider.Name, in.req.modelID)
 		tools, err := (bashTool{}).Info(ctx)
 		if err != nil {

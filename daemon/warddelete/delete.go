@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"zbot/engine/einohand/lib/store"
+	"zbot/zh/domain"
 )
 
 // ErrMissing means the requested name is not a real ward directory.
@@ -19,8 +20,23 @@ var ErrMissing = errors.New("ward not found")
 
 // Coordinator must be called with agent work excluded by the caller.
 type Coordinator struct {
-	Store *store.Store
-	Root  string
+	Store  *store.Store
+	Root   string
+	forget func(string) error
+	verify func(string, string) error
+}
+
+// ForVault coordinates journal recovery and registry cleanup for an attached vault.
+func ForVault(db *store.Store, vault domain.WardVault) Coordinator {
+	c := Coordinator{Store: db, Root: vault.Root()}
+	if managed, ok := vault.(interface {
+		ForgetDeletedWard(string) error
+		VerifyStagedWard(string, string) error
+	}); ok {
+		c.forget = managed.ForgetDeletedWard
+		c.verify = managed.VerifyStagedWard
+	}
+	return c
 }
 
 func validName(s string) bool {
@@ -128,6 +144,11 @@ func (c Coordinator) delete(ctx context.Context, name string, committed *bool) (
 	if err := syncRoot(c.Root); err != nil {
 		return nil, fmt.Errorf("sync staged ward: %w", err)
 	}
+	if c.verify != nil {
+		if err := c.verify(name, filepath.Join(c.Root, staged, "ward")); err != nil {
+			return nil, fmt.Errorf("verify staged ward before deletion: %w", err)
+		}
+	}
 	ids, err := c.Store.CommitWardDeletion(name)
 	if err != nil {
 		return nil, err
@@ -139,7 +160,7 @@ func (c Coordinator) delete(ctx context.Context, name string, committed *bool) (
 	if err := syncRoot(c.Root); err != nil {
 		return ids, fmt.Errorf("ward deleted; cleanup sync pending: %w", err)
 	}
-	if err := c.Store.FinishWardDeletion(name); err != nil {
+	if err := c.finish(name, true); err != nil {
 		return ids, fmt.Errorf("ward deleted; cleanup journal pending: %w", err)
 	}
 	return ids, nil
@@ -271,5 +292,14 @@ func (c Coordinator) recoverOne(d store.WardDeletion) error {
 	if err := syncRoot(c.Root); err != nil {
 		return err
 	}
-	return c.Store.FinishWardDeletion(d.Ward)
+	return c.finish(d.Ward, d.Committed)
+}
+
+func (c Coordinator) finish(name string, committed bool) error {
+	if committed && c.forget != nil {
+		if err := c.forget(name); err != nil {
+			return err
+		}
+	}
+	return c.Store.FinishWardDeletion(name)
 }

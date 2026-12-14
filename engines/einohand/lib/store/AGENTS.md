@@ -4,7 +4,7 @@ Karta's local SQLite database at `~/.zbot/data/zbot.db` (WAL mode,
 `modernc.org/sqlite`, `foreign_keys = ON`). Core tables:
 
 - `sessions` — conversation sessions (`chat` default + `research` sessions,
-  optional title and sticky ward binding).
+  optional title, agent ownership and sticky ward binding).
 - `executions` — execution tree (root runs and delegated child runs linked by
   `parent_id`, stamped with daemon lifetime for crash orphan recovery).
 - `messages` — append-only conversation transcript with atomic per-session

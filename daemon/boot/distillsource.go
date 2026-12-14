@@ -14,8 +14,9 @@ import (
 // storeSource adapts the conversation store to the distiller's
 // SessionSource (kernel seam read; newest sessions first).
 type storeSource struct {
-	db          *zbotstore.Store
-	localPolicy func(string) (bool, error)
+	db            *zbotstore.Store
+	localPolicy   func(string) (bool, error)
+	alayaDisabled func(string) bool
 }
 
 func (s storeSource) FinishedSessions(ctx context.Context, limit int) ([]distiller.Session, error) {
@@ -25,6 +26,9 @@ func (s storeSource) FinishedSessions(ctx context.Context, limit int) ([]distill
 	}
 	var out []distiller.Session
 	for _, sess := range sessions {
+		if s.alayaDisabled != nil && s.alayaDisabled(sess.Agent) {
+			continue
+		}
 		if s.localPolicy != nil {
 			local, err := s.localPolicy(sess.ID)
 			if err != nil || local {

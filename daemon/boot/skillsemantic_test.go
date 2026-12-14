@@ -151,7 +151,7 @@ func TestSkillSemanticWriterAsksTheCheapestModel(t *testing.T) {
 	}
 	// the bundled snapshot is loaded, but a loopback address binds to no
 	// vendor — nothing publishes a price; the override names the model
-	w := newSemanticWriter(ctx, f.home, f.kit, f.store, "p/m")
+	w := newSemanticWriter(ctx, f.home, f.kit, f.store, "p/m", nil)
 	rows := skillRowsFor(f.home, f.kit, w)
 	rows("s") // a run starts the writer in the background; nothing waits
 	waitIndex(t, f, 2)
@@ -188,7 +188,7 @@ func TestSkillSemanticWriterWithoutAModelAsksNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	// no override and no published price: no model, no request
-	w := newSemanticWriter(ctx, f.home, f.kit, f.store, "")
+	w := newSemanticWriter(ctx, f.home, f.kit, f.store, "", nil)
 	skillRowsFor(f.home, f.kit, w)("s")
 	time.Sleep(50 * time.Millisecond)
 	if f.trip.hits.Load() != 0 {
@@ -199,7 +199,7 @@ func TestSkillSemanticWriterWithoutAModelAsksNothing(t *testing.T) {
 	}
 	// a run starts a drain that finds no model and ends (nothing is asked)
 	// an override naming no configured provider is no model either
-	w = newSemanticWriter(ctx, f.home, f.kit, f.store, "nope/m")
+	w = newSemanticWriter(ctx, f.home, f.kit, f.store, "nope/m", nil)
 	skillRowsFor(f.home, f.kit, w)("s")
 	time.Sleep(50 * time.Millisecond)
 	if f.trip.hits.Load() != 0 {

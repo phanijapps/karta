@@ -1,13 +1,13 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { clearChat, deleteWardSession, type AgentEntry } from '../shared/api/client';
-  import { PanelLeft, PanelRight, Sun, Moon, Trash2 } from '@lucide/svelte';
+  import { PanelLeft, PanelRight, Ellipsis } from '@lucide/svelte';
   import Sidebar from './Sidebar.svelte';
   import ContextPanel from './ContextPanel.svelte';
   import Chat from '../features/chat-stream/Chat.svelte';
   import AgentsHub from '../features/agents/AgentsHub.svelte';
+  import Skills from '../features/skills/Skills.svelte';
   import Schedules from '../features/schedules/Schedules.svelte';
-  import Wards from '../features/wards/Wards.svelte';
   import Memory from '../features/memory/Memory.svelte';
   import Settings from '../features/settings/Settings.svelte';
   import Modal from '../shared/ui/Modal.svelte';
@@ -21,10 +21,9 @@
   import ModelPicker from '../shared/ui/ModelPicker.svelte';
   const sessions = createSessions();
   const agentRoster = createAgentRoster();
-  let sessionAgentNames = $state<Record<string, string>>({});
   const activeAgent = $derived.by<AgentEntry | null>(() => {
-    const name = sessionAgentNames[sessions.activeId];
-    return name ? (agentRoster.byName(name) ?? null) : null;
+    const name = sessions.active?.agent;
+    return agentRoster.wardAgents.find((agent) => agent.name === name) ?? null;
   });
   let editAgentName = $state('');
   // The SESSION the person last chose a header model in ("" = none): an
@@ -41,17 +40,20 @@
   let settings = $state(false);
   let removal = $state<{ id: string; title: string; deleteSession: boolean } | null>(null);
   let removalDialog = $state<HTMLDialogElement>();
-  let removeButton = $state<HTMLButtonElement>();
+  let removeButton = $state<HTMLElement>();
+  let chatActions = $state<HTMLDetailsElement>();
+  let workRequest = $state<{ key: string; trigger: HTMLButtonElement }>();
+  let modelStatus = $state<'loading' | 'failed' | 'empty' | 'ready'>('loading');
   let removalError = $state('');
   let removing = $state(false);
-  // Any ordinary research session — bound or not. A New Research shell that
-  // never entered a ward used to fall back to "clear the conversation",
-  // which left the session itself behind forever (the daemon protected
-  // unbound sessions too; corrected in delete-ward-sessions, 2026-12-01).
   const canDeleteSession = $derived(sessions.isResearch && !sessions.active?.is_warden);
   $effect(() => { removalDialog?.showModal(); });
 
+  function dismissChatActions(event: FocusEvent) {
+    if (chatActions && event.relatedTarget instanceof Node && !chatActions.contains(event.relatedTarget)) chatActions.open = false;
+  }
   function askRemoval() {
+    if (chatActions) chatActions.open = false;
     removalError = '';
     removal = { id: sessions.activeId, title: sessions.active?.title ?? 'Untitled session', deleteSession: canDeleteSession };
   }
@@ -79,7 +81,9 @@
     }
     closeRemoval();
   }
-  let view = $state<'chat' | 'agents' | 'schedules' | 'wards' | 'memory'>('chat');
+  const workspaceViews = { '/agents': 'agents', '/skills': 'skills', '/schedules': 'schedules', '/memory': 'memory' } as const;
+  type WorkspaceView = (typeof workspaceViews)[keyof typeof workspaceViews];
+  let view = $state<'chat' | WorkspaceView>('chat');
   let routeError = $state('');
   let routePending = $state(true);
   let routeReady = false;
@@ -94,13 +98,15 @@
     else history.pushState(null, '', path);
   }
   async function restoreRoute() {
+    workRequest = undefined;
     const generation = ++routeGeneration;
-    const path = window.location.pathname;
+    const path = window.location.pathname.replace(/^\/wards\/?$/, '/');
+    if (path !== window.location.pathname) writePath(path, true);
     let id = 'default';
-    if (path === '/agents' || path === '/schedules' || path === '/wards' || path === '/memory') {
+    if (Object.hasOwn(workspaceViews, path)) {
       routePending = false;
       routeError = '';
-      view = path.slice(1) as 'agents' | 'schedules' | 'wards' | 'memory';
+      view = workspaceViews[path as keyof typeof workspaceViews];
       return;
     }
     if (path !== '/') {
@@ -111,7 +117,7 @@
       if (generation !== routeGeneration) return;
       if (result !== 'found') {
         routePending = false;
-        routeError = sessions.rosterError ? 'Could not load sessions. Check that the daemon is running and reload.' : 'Research session not found.';
+        routeError = result === 'unavailable' || sessions.rosterError ? 'Could not load sessions. Check that the daemon is running and reload.' : 'Research session not found.';
         view = 'chat';
         return;
       }
@@ -137,14 +143,23 @@
   $effect(() => {
     document.title = view === 'agents'
       ? 'Agents | Karta'
+      : view === 'skills' ? 'Skills | Karta'
       : !routeError && view === 'chat' && activeAgent
         ? `$${activeAgent.name} | Karta`
         : !routeError && view === 'chat' && sessions.isResearch
           ? `${sessions.active?.title || 'Research'} | Karta`
           : 'Karta';
   });
-  const suppressChatChrome = $derived(view === 'memory' || view === 'agents');
-  const tracks = $derived(gridTracks(suppressChatChrome ? { ...layout.view, effRight: 'closed', rightW: 0 } : layout.view));
+  const suppressChatChrome = $derived(view !== 'chat');
+  const navigationWidth = 158;
+  const standaloneNav = $derived(view !== 'chat' && layout.view.effLeft === 'expanded');
+  const splitNav = $derived(view === 'chat' && layout.view.effLeft === 'expanded'
+    && layout.view.leftMax >= layout.view.leftW + navigationWidth);
+  const tracks = $derived(gridTracks({
+    ...layout.view,
+    leftW: standaloneNav ? navigationWidth : layout.view.leftW + (splitNav ? navigationWidth : 0),
+    rightW: suppressChatChrome ? 0 : layout.view.rightW,
+  }));
   // Browser-only SPA (no SSR): the appearance store reads the OS scheme
   // synchronously so the first paint matches it instead of flashing.
   const appearance = createAppearance();
@@ -164,12 +179,20 @@
   $effect(() => {
     const root = workspace;
     layout.setViewport(root.clientWidth);
+    let resizeFrame = 0;
     const observer = new ResizeObserver((entries) => {
       const entry = entries.at(-1);
-      if (entry) layout.setViewport(entry.contentRect.width);
+      if (!entry) return;
+      // Apply track changes outside the observer delivery. WebKit can
+      // report a resize loop when docking changes another observed box.
+      cancelAnimationFrame(resizeFrame);
+      resizeFrame = requestAnimationFrame(() => layout.setViewport(entry.contentRect.width));
     });
     observer.observe(root);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(resizeFrame);
+    };
   });
   /** Focus recovery (design.md): when a user action collapses or closes
    *  a docked panel that holds focus, focus moves to its header toggle
@@ -179,8 +202,28 @@
     change();
     if (inside) void tick().then(() => toggle?.focus());
   }
-  function onToggleLeft() { recoverFocus('left-sidebar', leftToggle, layout.toggleLeft); }
-  function onToggleRight() { recoverFocus('right-sidebar', rightToggle, layout.toggleRight); }
+  function onToggleLeft() { recoverFocus('left-panel-frame', leftToggle, layout.toggleLeft); }
+  function closeWork() {
+    const trigger = workRequest?.trigger;
+    if (layout.drawer === 'right') layout.drawer = null;
+    else if (layout.view.effRight === 'docked') layout.toggleRight();
+    workRequest = undefined;
+    if (trigger) void tick().then(() => trigger.focus({ preventScroll: true }));
+  }
+  function onToggleRight() {
+    if (workRequest && layout.rightExpanded) closeWork();
+    else recoverFocus('right-sidebar', rightToggle, layout.toggleRight);
+  }
+  function viewWork(key: string, trigger: HTMLButtonElement) {
+    workRequest = { key, trigger };
+    if (layout.view.wideR) layout.openRight();
+    else layout.drawer = 'right';
+  }
+  function modelSetup() {
+    if (modelStatus === 'failed') window.dispatchEvent(new Event('karta:models-refreshed'));
+    else if (modelStatus === 'empty') void openSettings('Providers');
+    else if (modelStatus === 'ready') document.getElementById('header-model')?.click();
+  }
   /** Shortcuts (design.md "Shortcuts", G1 F6): exact chords — ⌘/Ctrl+B
    *  left expanded ↔ rail, ⇧⌘/Ctrl+Shift+B hide ↔ show, ⌘/Ctrl+J right
    *  docked ↔ closed. Exactly ONE of ⌘/Ctrl (never both); skipped for an
@@ -192,90 +235,114 @@
    *  (Ctrl+J is "downloads" in browsers). */
   function onShortcut(event: KeyboardEvent) {
     if (event.defaultPrevented || event.isComposing || event.repeat || event.altKey) return;
+    if (event.key === 'Escape' && chatActions?.open && chatActions.contains(document.activeElement)) {
+      event.preventDefault();
+      chatActions.open = false;
+      removeButton?.focus();
+      return;
+    }
+    if (event.key === 'Escape' && workRequest && layout.view.effRight === 'docked'
+        && document.getElementById('right-sidebar')?.contains(document.activeElement)) {
+      event.preventDefault();
+      closeWork();
+      return;
+    }
     if (event.metaKey === event.ctrlKey) return; // neither, or both
     if (removal || document.querySelector('dialog[open]')) return;
     const target = event.target as HTMLElement | null;
     if (target?.isContentEditable) return;
     if (event.code === 'KeyB' && !event.shiftKey) { event.preventDefault(); onToggleLeft(); }
-    else if (event.code === 'KeyB' && event.shiftKey) { event.preventDefault(); recoverFocus('left-sidebar', leftToggle, layout.toggleLeftHidden); }
+    else if (event.code === 'KeyB' && event.shiftKey) { event.preventDefault(); recoverFocus('left-panel-frame', leftToggle, layout.toggleLeftHidden); }
     else if (event.code === 'KeyJ' && !event.shiftKey && !suppressChatChrome) { event.preventDefault(); onToggleRight(); }
   }
-  async function showSession(id: string) { routeGeneration++; routePending = false; routeError = ''; layout.drawer = null; view = 'chat'; writePath(sessionPath(id)); await sessions.select(id); await tick(); main.focus(); }
-  /** A ward row (expanded or rail): the rail expands, the entity opens
-   *  the ward and activates its last session. */
-  async function showWard(ward: string) {
+  async function showSession(id: string) { workRequest = undefined; routeGeneration++; routePending = false; routeError = ''; layout.drawer = null; view = 'chat'; writePath(sessionPath(id)); await sessions.select(id); await tick(); main.focus(); }
+  async function showAgents(editName = '') { chatLaunchError = ''; routeGeneration++; routePending = false; routeError = ''; editAgentName = editName; writePath('/agents'); layout.drawer = null; view = 'agents'; void agentRoster.refresh(); await tick(); main.focus(); }
+  let startingConversation = false;
+  let chatLaunchError = $state('');
+  async function startConversation(agent?: AgentEntry, ward?: string) {
+    if (startingConversation) return;
+    startingConversation = true;
+    chatLaunchError = '';
     const generation = ++routeGeneration;
-    if (layout.view.effLeft === 'rail') layout.expandLeft();
-    layout.drawer = null;
-    view = 'chat';
-    await sessions.selectWard(ward, () => generation === routeGeneration);
-    if (generation !== routeGeneration) return;
-    routePending = false;
-    routeError = '';
-    writePath(sessionPath(sessions.activeId));
-    await tick();
-    main.focus();
-  }
-  async function showAgents(editName = '') { routeGeneration++; routePending = false; routeError = ''; editAgentName = editName; writePath('/agents'); layout.drawer = null; view = 'agents'; void agentRoster.refresh(); await tick(); main.focus(); }
-  async function startAgentChat(agent: AgentEntry) {
-    routeGeneration++;
-    routePending = false;
-    routeError = '';
-    layout.drawer = null;
-    if (await sessions.newResearch()) {
-      sessionAgentNames = { ...sessionAgentNames, [sessions.activeId]: agent.name };
-      modelOverrideSession = '';
-      view = 'chat';
-      writePath(sessionPath(sessions.activeId));
-      await tick();
-      main.focus();
+    try {
+      if (await sessions.newChat(agent?.name, () => generation === routeGeneration, ward)) {
+        routePending = false;
+        routeError = '';
+        layout.drawer = null;
+        modelOverrideSession = '';
+        workRequest = undefined;
+        view = 'chat';
+        writePath(sessionPath(sessions.activeId));
+        await tick();
+        main.focus();
+        return sessions.active?.agent;
+      } else if (generation === routeGeneration) {
+        chatLaunchError = sessions.sendError;
+      }
+    } finally {
+      startingConversation = false;
     }
   }
-  async function showSchedules() { routeGeneration++; routePending = false; routeError = ''; writePath('/schedules'); layout.drawer = null; view = 'schedules'; await tick(); main.focus(); }
-  async function showWards() { routeGeneration++; routePending = false; routeError = ''; writePath('/wards'); layout.drawer = null; view = 'wards'; await tick(); main.focus(); }
-  async function showMemory() { routeGeneration++; routePending = false; routeError = ''; writePath('/memory'); layout.drawer = null; view = 'memory'; await tick(); main.focus(); }
-  async function wardDeleted(name: string) {
-    const activeRemoved = await sessions.deletedWardLocally(name);
-    if (activeRemoved) await showSession('default');
+  async function openScheduleHistory(id: string) {
+    const generation = ++routeGeneration;
+    const result = await sessions.findResearch(id, () => generation === routeGeneration);
+    if (generation !== routeGeneration) return 'cancelled' as const;
+    if (result === 'found') { await showSession(id); return 'found' as const; }
+    return result;
   }
-  let settingsSection = $state<'Appearance' | 'Advanced'>('Appearance');
-  async function openSettings(section: 'Appearance' | 'Advanced' = 'Appearance') { settingsSection = section; layout.drawer = null; await tick(); settings = true; }
+  async function showSkills() { routeGeneration++; routePending = false; routeError = ''; writePath('/skills'); layout.drawer = null; view = 'skills'; await tick(); main.focus(); }
+  async function showSchedules() { routeGeneration++; routePending = false; routeError = ''; writePath('/schedules'); layout.drawer = null; view = 'schedules'; await tick(); main.focus(); }
+  async function showMemory() { routeGeneration++; routePending = false; routeError = ''; writePath('/memory'); layout.drawer = null; view = 'memory'; await tick(); main.focus(); }
+  let settingsSection = $state<'Appearance' | 'Advanced' | 'Providers'>('Appearance');
+  async function openSettings(section: 'Appearance' | 'Advanced' | 'Providers' = 'Appearance') { settingsSection = section; layout.drawer = null; await tick(); settings = true; }
 </script>
 
 <svelte:window onkeydown={onShortcut} onpopstate={onHistory} />
-<a class="skip-link" href="#workspace">{view === 'memory' ? 'Skip to Memory' : 'Skip to conversation'}</a>
+<a class="skip-link" href="#workspace">{view === 'memory' ? 'Skip to Memory' : view === 'skills' ? 'Skip to Skills' : 'Skip to conversation'}</a>
 <div class="workspace" bind:this={workspace!} class:dragging style:grid-template-columns={tracks}>
   {#if layout.view.effLeft === 'expanded' || layout.view.effLeft === 'rail'}
-    <div class="left-panel" id="left-sidebar">
-      <Sidebar {sessions} roster={agentRoster} activeAgentName={activeAgent?.name ?? ''} current={view} rail={layout.view.effLeft === 'rail'} ontoggle={onToggleLeft} onselect={showSession} onselectWard={showWard} onstartAgent={(a) => void startAgentChat(a)} onagents={() => void showAgents()} onsettings={() => void openSettings()} onschedules={showSchedules} onwards={showWards} onmemory={showMemory} />
-      {#if layout.view.effLeft === 'expanded'}
+    <div class="left-panel" id="left-panel-frame">
+      <div class="sidebar-region" id={splitNav ? undefined : 'left-sidebar'}>
+      <Sidebar {sessions} roster={agentRoster} activeAgentName={activeAgent?.name ?? ''} current={view} rail={layout.view.effLeft === 'rail'} splitWidth={splitNav ? navigationWidth : 0} ontoggle={onToggleLeft} onselect={showSession} onstartAgent={startConversation} onnewchat={(ward) => startConversation(undefined, ward)} onagents={() => void showAgents()} onsettings={() => void openSettings()} onskills={showSkills} onschedules={showSchedules} onmemory={showMemory} />
+      </div>
+      {#if layout.view.effLeft === 'expanded' && !standaloneNav}
         <SplitHandle side="left" label="Resize left sidebar" controls="left-sidebar" value={layout.view.leftW} min={layout.view.leftRange[0]} max={layout.view.leftRange[1]} onchange={layout.setLeftWidth} onreset={layout.resetLeftWidth} ondrag={(d) => (dragging = d)} />
       {/if}
     </div>
   {/if}
   <div class="main-column">
-    <header class="workspace-header">
+    <header class="workspace-header" class:thread-header={view === 'chat' && !routePending && !routeError}>
       <button class="icon-button" bind:this={leftToggle!} onclick={onToggleLeft} aria-label="Toggle left sidebar" title={`Toggle left sidebar (${mod}B · ${shift}B hides)`} aria-expanded={layout.leftExpanded} aria-controls={layout.view.effLeft !== 'closed' ? 'left-sidebar' : undefined}><PanelLeft size={18} strokeWidth={1.6} /></button>
-      <div class="header-model">{#if !suppressChatChrome}<ModelPicker id="header-model" label="Header model" bind:value={sessions.model} onchoose={() => (modelOverrideSession = sessions.activeId)} />{/if}</div>
-      <div class="header-actions">{#if view === 'chat' && !routeError && !routePending}<button class="icon-button" bind:this={removeButton!} onclick={askRemoval} aria-label={canDeleteSession ? 'Delete session' : 'Clear conversation'} title={canDeleteSession ? 'Delete session' : 'Clear conversation'}><Trash2 size={17} strokeWidth={1.6} /></button>{/if}<button class="icon-button" onclick={appearance.toggleScheme} aria-label={appearance.resolved === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>{#if appearance.resolved === 'dark'}<Sun size={17} />{:else}<Moon size={17} />{/if}</button>{#if !suppressChatChrome && !routeError && !routePending}<button class="icon-button" bind:this={rightToggle!} onclick={onToggleRight} aria-label="Toggle right sidebar" title={`Toggle right sidebar (${mod}J)`} aria-expanded={layout.rightExpanded} aria-controls={layout.view.effRight !== 'closed' ? 'right-sidebar' : undefined}><PanelRight size={18} strokeWidth={1.6} /></button>{/if}</div>
+      {#if view === 'chat' && !routePending && !routeError}
+        <div class="thread-heading">
+          <strong>{sessions.activeId === 'default' ? 'Quick Chat' : sessions.active?.title || 'New chat'}</strong>
+          {#if activeAgent}<span>{activeAgent.display_name || activeAgent.name}</span>{/if}
+        </div>
+      {/if}
+      <div class="header-model">{#if !suppressChatChrome}<ModelPicker id="header-model" label="Header model" bind:value={sessions.model} onchoose={() => (modelOverrideSession = sessions.activeId)} onstatus={(status) => (modelStatus = status)} />{/if}</div>
+      <div class="header-actions">{#if view === 'chat' && !routeError && !routePending}<details class="chat-actions" bind:this={chatActions} onfocusout={dismissChatActions}>
+        <summary class="icon-button" bind:this={removeButton} aria-label="Conversation actions"><Ellipsis size={18} /></summary>
+        <button class="chat-action" onclick={askRemoval}>{canDeleteSession ? 'Delete session' : 'Clear conversation'}</button>
+      </details>{/if}{#if !suppressChatChrome && !routeError && !routePending}<button class="icon-button" bind:this={rightToggle!} onclick={onToggleRight} aria-label="Toggle right sidebar" title={`Toggle right sidebar (${mod}J)`} aria-expanded={layout.rightExpanded} aria-controls={layout.view.effRight !== 'closed' ? 'right-sidebar' : undefined}><PanelRight size={18} strokeWidth={1.6} /></button>{/if}</div>
     </header>
     <main id="workspace" bind:this={main!} tabindex="-1">
-      {#if routePending}<div class="route-error" role="status">Loading session…</div>{:else if routeError}<div class="route-error" role="alert"><p>{routeError}</p><button onclick={() => void showSession('default')}>Open Quick Chat</button></div>{:else if view === 'agents'}<AgentsHub roster={agentRoster} initialEdit={editAgentName} onstartchat={(a) => void startAgentChat(a)} />{:else if view === 'schedules'}<Schedules onopenSession={() => void showSession(sessions.activeId)} />{:else if view === 'wards'}<Wards ondeleted={wardDeleted} />{:else if view === 'memory'}<Memory onopenSession={showSession} sessionKnown={(id) => sessions.knows(id)} onregistry={() => void openSettings('Advanced')} />{:else}<Chat {sessions} roster={agentRoster} {activeAgent} onconfigureAgent={(n) => void showAgents(n)} modelOverrideFor={modelOverrideSession} onresearch={layout.openRight} />{/if}
+      {#if view === 'agents' && chatLaunchError}<p class="route-error" role="alert">{chatLaunchError}</p>{/if}
+      {#if routePending}<div class="route-error" role="status">Loading session…</div>{:else if routeError}<div class="route-error" role="alert"><p>{routeError}</p><button onclick={() => void showSession('default')}>Open Quick Chat</button></div>{:else if view === 'agents'}<AgentsHub roster={agentRoster} initialEdit={editAgentName} onstartchat={(a) => void startConversation(a)} />{:else if view === 'skills'}<Skills />{:else if view === 'schedules'}<Schedules roster={agentRoster} onopenSession={openScheduleHistory} />{:else if view === 'memory'}<Memory onopenSession={showSession} sessionKnown={(id) => sessions.knows(id)} onregistry={() => void openSettings('Advanced')} />{:else}<Chat {sessions} roster={agentRoster} {activeAgent} onopenQuickChat={() => void showSession('default')} onconfigureAgent={(n) => void showAgents(n)} modelOverrideFor={modelOverrideSession} onresearch={layout.openRight} onviewwork={viewWork} {modelStatus} onmodelsetup={modelSetup} />{/if}
     </main>
   </div>
   {#if !suppressChatChrome && !routeError && !routePending && layout.view.effRight === 'docked'}
     <div class="right-panel" id="right-sidebar">
-      <ContextPanel {sessions} {layout} onclose={onToggleRight} />
+      <ContextPanel {sessions} {layout} {workRequest} onclose={onToggleRight} />
       <SplitHandle side="right" label="Resize right context panel" controls="right-sidebar" value={layout.view.rightW} min={layout.view.rightRange[0]} max={layout.view.rightRange[1]} onchange={layout.setRightWidth} onreset={layout.resetRightWidth} ondrag={(d) => (dragging = d)} />
     </div>
   {/if}
 </div>
-{#if layout.drawer === 'left'}<Modal label="Workspace navigation" kind="left" onclose={() => (layout.drawer = null)}><div id="left-sidebar" class="drawer-content"><Sidebar {sessions} roster={agentRoster} activeAgentName={activeAgent?.name ?? ''} current={view} inDrawer ontoggle={() => (layout.drawer = null)} onselect={showSession} onselectWard={showWard} onstartAgent={(a) => void startAgentChat(a)} onagents={() => void showAgents()} onsettings={() => void openSettings()} onschedules={showSchedules} onwards={showWards} onmemory={showMemory} /></div></Modal>{:else if layout.drawer === 'right' && !suppressChatChrome && !routeError && !routePending}<Modal label="Session context" kind="right" onclose={() => (layout.drawer = null)}><div id="right-sidebar" class="drawer-content"><ContextPanel {sessions} {layout} inDrawer onclose={() => (layout.drawer = null)} /></div></Modal>{/if}
+{#if layout.drawer === 'left'}<Modal label="Workspace navigation" kind="left" onclose={() => (layout.drawer = null)}><div id="left-sidebar" class="drawer-content"><Sidebar {sessions} roster={agentRoster} activeAgentName={activeAgent?.name ?? ''} current={view} inDrawer ontoggle={() => (layout.drawer = null)} onselect={showSession} onstartAgent={startConversation} onnewchat={(ward) => startConversation(undefined, ward)} onagents={() => void showAgents()} onsettings={() => void openSettings()} onskills={showSkills} onschedules={showSchedules} onmemory={showMemory} /></div></Modal>{:else if layout.drawer === 'right' && !suppressChatChrome && !routeError && !routePending}<Modal label="Session context" kind="right" onclose={closeWork}><div id="right-sidebar" class="drawer-content"><ContextPanel {sessions} {layout} {workRequest} inDrawer onclose={closeWork} /></div></Modal>{/if}
 {#if removal}
   <dialog bind:this={removalDialog} class="confirm-card" role="alertdialog" aria-labelledby={removal.deleteSession ? 'removal-title' : undefined} aria-label={removal.deleteSession ? undefined : 'Clear conversation'} aria-describedby="removal-description" oncancel={(event) => { event.preventDefault(); closeRemoval(); }}>
     <h3 id="removal-title">{removal.deleteSession ? 'Delete this session?' : 'Clear this conversation?'}</h3>
     <p id="removal-description" class="muted">{removal.deleteSession
-      ? `“${removal.title}”, its messages, and all its execution history will be permanently deleted. Ward files and other sessions will stay.`
+      ? `“${removal.title}”, its messages, and all its execution history will be permanently deleted. Workspace files and other conversations stay available.`
       : 'All messages in this session will be permanently deleted from your local database. This cannot be undone.'}</p>
     {#if removalError}<p role="alert">{removalError}</p>{/if}
     <div class="confirm-actions">
@@ -284,21 +351,47 @@
     </div>
   </dialog>
 {/if}
-{#if settings}<Settings {appearance} initialSection={settingsSection} onopenAgents={() => void showAgents()} onclose={() => settings = false} />{/if}
+{#if settings}<Settings {appearance} initialSection={settingsSection} onclose={() => settings = false} />{/if}
 
 <style>
   /* The tracks come from the layout store (inline): 260/48/0 left, 320/0 right, the centre minmax(0, 1fr). */
-  .workspace { height: 100dvh; display: grid; background: var(--ds-color-background); color: var(--ds-color-text); }
+  .workspace { height: 100dvh; overflow: clip; display: grid; background: var(--ds-color-background); color: var(--ds-color-text); }
   @media (prefers-reduced-motion: no-preference) { .workspace:not(.dragging) { transition: grid-template-columns 160ms ease-out; } }
   .workspace.dragging { cursor: col-resize; user-select: none; }
   .left-panel, .right-panel, .main-column { min-width: 0; min-height: 0; }
   .left-panel, .right-panel { position: relative; }
-  .main-column { display: flex; flex-direction: column; }
+  .sidebar-region { height: 100%; }
+  .main-column {
+    --chat-leading-inset: max(3.25rem, calc((100% - var(--ds-measure-chat)) / 2));
+    --chat-trailing-inset: max(var(--ds-space-4), calc((100% - var(--ds-measure-chat)) / 2));
+    display: flex; flex-direction: column;
+  }
   .workspace-header { display: flex; align-items: center; gap: var(--ds-space-2); height: 48px; flex-shrink: 0; padding: 0 var(--ds-space-4); border-bottom: 1px solid var(--ds-color-border-subtle); }
+  .chat-actions { position: relative; }
+  .chat-actions summary { list-style: none; cursor: pointer; }
+  .chat-actions summary::-webkit-details-marker { display: none; }
+  .chat-action { position: absolute; z-index: 25; inset-block-start: calc(100% + 4px); inset-inline-end: 0; padding: var(--ds-space-2) var(--ds-space-3); white-space: nowrap; border-radius: var(--ds-radius-control); background: var(--ds-color-surface-raised); box-shadow: var(--ds-shadow-popover); color: var(--ds-color-danger-text); }
+  .chat-action:hover { background: var(--ds-color-danger-soft); }
   .header-model { display: flex; align-items: center; gap: var(--ds-space-1); min-width: 0; }
-  .header-actions { margin-left: auto; display: flex; gap: var(--ds-space-1); }
+  .header-actions { margin-inline-start: auto; display: flex; gap: var(--ds-space-1); }
+  .thread-heading { display: grid; gap: 2px; min-width: 0; flex: 1; }
+  .thread-heading > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .thread-heading strong { font-size: var(--ds-font-control); font-weight: 650; }
+  .thread-heading span { color: var(--ds-color-muted); font-size: var(--ds-font-caption); }
+  .workspace-header.thread-header {
+    display: grid; grid-template-columns: var(--chat-leading-inset) minmax(0, 1fr) auto auto;
+    gap: 0; padding: 0;
+  }
+  .thread-header > .icon-button { justify-self: center; }
+  .thread-header .header-model { margin-inline: var(--ds-space-1); }
+  .thread-header .header-actions { margin-inline: 0 var(--ds-space-4); }
   main { flex: 1; min-height: 0; outline: none; }
   .route-error { padding: var(--ds-space-6); }
   .drawer-content { height: 100%; }
-  @media (max-width: 767px) { .workspace-header { padding: 0 var(--ds-space-2); } }
+  @media (max-width: 767px) {
+    .workspace-header { padding: 0 var(--ds-space-2); gap: var(--ds-space-1); }
+    .workspace-header .icon-button { width: var(--ds-control-compact); }
+    .thread-heading span { display: none; }
+    .thread-header .header-actions { margin-inline-end: var(--ds-space-2); }
+  }
 </style>

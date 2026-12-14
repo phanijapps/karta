@@ -10,7 +10,7 @@ async function mockChat(page: import('@playwright/test').Page, messages: unknown
   });
 }
 
-// Route-mocked MCP + skills planes: no live daemon, no processes.
+// Route-mocked MCP plane: no live daemon, no processes.
 
 const dualServer = {
   name: 'github',
@@ -35,22 +35,13 @@ async function mockMcpList(page: Page, servers: unknown[], loadErrors: unknown[]
   });
 }
 
-async function mockSkillList(page: Page, skills: unknown[], loadErrors: unknown[] = []) {
-  await page.route('**/api/skills', (route) => {
-    if (route.request().method() === 'GET') {
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ skills, ...(loadErrors.length ? { load_errors: loadErrors } : {}) }) });
-    }
-    return route.fallback();
-  });
-}
-
 async function openAddDialog(page: Page) {
   const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
   await settings.getByRole('button', { name: 'Add server' }).click();
   return page.getByRole('dialog', { name: 'Add MCP server' });
 }
 
-async function openSettings(page: Page, section: 'MCP' | 'Skills') {
+async function openSettings(page: Page, section: 'MCP') {
   await page.goto('/');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
@@ -524,91 +515,4 @@ test('paste JSON shows document-level rejections from the daemon', async ({ page
   await area.fill('{"mcpServers": {"too-many": {"command": "x"}}}');
   await addDialog.getByRole('button', { name: 'Import', exact: true }).click();
   await expect(addDialog.getByText('the import cap is 32')).toBeVisible();
-});
-
-test('skills list, body round-trip, and load errors', async ({ page }) => {
-  await mockChat(page);
-  await mockSkillList(page, [
-    { name: 'Code review', description: 'Review a change.', directory: '/home/u/.zbot/config/skills/code-review' },
-  ], [
-    { path: '/home/u/.zbot/config/skills/broken/SKILL.md', kind: 'skill', message: 'frontmatter requires name and description' },
-  ]);
-  await page.route('**/api/skills/Code%20review', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Code review', description: 'Review a change.', directory: '/home/u/.zbot/config/skills/code-review', body: '# Code review\n\n- [ ] tests' }) }),
-  );
-  const dialog = await openSettings(page, 'Skills');
-  await expect(dialog.getByRole('button', { name: /Code review/ })).toContainText('Review a change.');
-  await dialog.getByRole('button', { name: /Code review/ }).click();
-  await expect(dialog.getByRole('textbox', { name: 'SKILL.md body' })).toHaveValue('# Code review\n\n- [ ] tests');
-  await expect(dialog.getByText('broken/SKILL.md')).toBeVisible();
-});
-
-test('skill edit and rename via PATCH (round-trips the body)', async ({ page }) => {
-  await mockChat(page);
-  const skill = { name: 'Project planning', description: 'Break it down.', directory: '/home/u/.zbot/config/skills/project-planning', origin: 'local' };
-  const skills = [skill];
-  await page.route('**/api/skills', (route) => {
-    if (route.request().method() === 'GET') {
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ skills }) });
-    }
-    return route.fallback();
-  });
-  await page.route('**/api/skills/Project%20planning', (route) => {
-    if (route.request().method() === 'GET') {
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...skill, body: '# Plan', origin: 'local' }) });
-    }
-    if (route.request().method() === 'PATCH') {
-      const body = route.request().postDataJSON() as { name?: string; description: string; body: string };
-      const renamed = body.name ?? skill.name;
-      skills[0] = { ...skill, name: renamed, description: body.description, directory: `/home/u/.zbot/config/skills/${renamed.toLowerCase().replace(/\s+/g, '-')}` };
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...skills[0], body: body.body }) });
-    }
-    return route.fallback();
-  });
-  const dialog = await openSettings(page, 'Skills');
-  // Manual creation is gone: the Installed view offers Import skill only.
-  await expect(dialog.getByRole('button', { name: 'Import skill' })).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Add skill', exact: true })).toHaveCount(0);
-  await expect(dialog.getByRole('button', { name: 'Browse marketplace' })).toHaveCount(0);
-  await dialog.getByRole('button', { name: /Project planning/ }).click();
-  await dialog.getByRole('button', { name: 'Edit', exact: true }).click();
-  const editForm = page.getByRole('form', { name: 'Edit Project planning' });
-  await expect(editForm.getByRole('textbox', { name: 'Body (markdown)' })).toHaveValue('# Plan');
-  await editForm.getByRole('textbox', { name: 'Description' }).fill('Scope it down.');
-  await editForm.getByRole('textbox', { name: 'Name' }).fill('Project scoping');
-  await editForm.getByRole('button', { name: 'Save changes' }).click();
-  await expect(editForm).toHaveCount(0);
-  await expect(dialog.getByRole('button', { name: /Project scoping/ })).toBeVisible();
-});
-
-test('skill delete confirmation names the directory and bundle', async ({ page }) => {
-  await mockChat(page);
-  const skills: unknown[] = [{ name: 'pdf tools', description: 'PDF helpers.', directory: '/home/u/.zbot/config/skills/pdf-tools' }];
-  await page.route('**/api/skills', (route) => {
-    if (route.request().method() === 'GET') {
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ skills }) });
-    }
-    return route.fallback();
-  });
-  await page.route('**/api/skills/pdf%20tools', (route) => {
-    if (route.request().method() === 'DELETE') {
-      skills.length = 0;
-      return route.fulfill({ status: 204, body: '' });
-    }
-    return route.fallback();
-  });
-  const dialog = await openSettings(page, 'Skills');
-  await dialog.getByRole('button', { name: /pdf tools/ }).click();
-  await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(dialog.getByText('including any bundled files')).toBeVisible();
-  await expect(dialog.getByText('/home/u/.zbot/config/skills/pdf-tools')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Delete skill and bundle' }).click();
-  await expect(dialog.getByText('No skills installed.')).toBeVisible();
-});
-
-test('skills daemon unreachable is explicit', async ({ page }) => {
-  await mockChat(page);
-  await page.route('**/api/skills', (route) => route.abort());
-  const dialog = await openSettings(page, 'Skills');
-  await expect(dialog.getByText('Daemon unreachable.')).toBeVisible();
 });

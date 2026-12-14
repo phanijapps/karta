@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Server } from '@lucide/svelte';
+  import Modal from '../../shared/ui/Modal.svelte';
   import {
     listProviders,
     listProviderModels,
@@ -121,6 +122,7 @@
     formCredEnv = '';
     formCredKey = '';
     formError = null;
+    credError = '';
     showForm = true;
   }
 
@@ -136,6 +138,7 @@
     formCredEnv = p.api_key_env ?? '';
     formCredKey = '';
     formError = null;
+    credError = '';
     showForm = true;
   }
 
@@ -386,30 +389,35 @@
   {/if}
 
   {#if showForm}
-    <div class="form-backdrop" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) showForm = false; }}>
-      <form class="provider-form" aria-label={editing ? 'Edit provider' : 'Add provider'} onsubmit={(e) => { e.preventDefault(); void save(); }}>
-        <h3>{editing ? `Edit ${editing.name}` : 'Add provider'}</h3>
-        {#if editing}<p class="muted">Changes apply to new model calls. Calls already admitted may finish with their previous settings.</p>{/if}
-        <label>Provider name<input bind:value={formName} placeholder="lowercase-kebab" spellcheck="false" />{#if !validManagedName(formName) && formName !== ''}<small class="muted">Lowercase letters, digits, dashes; 1–64 chars; not a reserved device name (e.g. con). The name becomes the file name — use "zai", not "z.ai".</small>{/if}</label>
-        <label>Base URL<input bind:value={formUrl} oninput={(event) => { if (editing && event.currentTarget.value !== editing.base_url) { formLocality = 'unknown'; localityTouched = false; } else if (editing && !localityTouched) { formLocality = editing.locality ?? 'unknown'; } }} placeholder="http://localhost:11434/v1" spellcheck="false" />{#if formUrl !== '' && !/^https?:\/\/.+/.test(formUrl.trim())}<small class="muted">Absolute http(s) URL including the API root — did the https:// prefix get lost?</small>{/if}</label>
-        <label>Default model locality<select bind:value={formLocality} onchange={() => { localityTouched = true; }}><option value="unknown">Unknown</option><option value="local">Local to this device</option><option value="cloud">Cloud or remote service</option></select><small class="muted">For models that do not report locality. Cloud may send goal content to other cloud models; choose local only when the model runs on this device.</small></label>
-        <label>Catalog vendor<input bind:value={formCatalog} placeholder="zai-coding-plan" spellcheck="false" /><small class="muted">Optional. The models.dev vendor this provider's models qualify against first; usually found from the provider's endpoint. Leave empty to match by address.</small></label>
-        <fieldset>
-          <legend>Credential</legend>
-          <label class="radio"><input type="radio" name="cred" value="none" bind:group={formCredKind} />None (e.g. local ollama)</label>
-          <label class="radio"><input type="radio" name="cred" value="env" bind:group={formCredKind} />Environment variable</label>
-          {#if formCredKind === 'env'}<label>Variable name<input bind:value={formCredEnv} placeholder="ZAI_API_KEY" spellcheck="false" /></label>{/if}
-          <label class="radio"><input type="radio" name="cred" value="keyring" bind:group={formCredKind} />Store an API key in the OS keyring</label>
-          {#if formCredKind === 'keyring'}<label>API key<input type="password" bind:value={formCredKey} autocomplete="off" /><small class="muted">{editing && editing.credential === 'keyring' ? 'Leave blank to keep the stored key.' : 'Stored once in your OS keyring; never shown again.'}</small></label>{/if}
-          {#if credError}<small class="form-error">{credError}</small>{/if}
-        </fieldset>
-        {#if formError}<p class="form-error" role="alert">{mutationGuidance[formError.code]}{#if formError.code === 'invalid_provider' && formError.message} — {formError.message}{/if}</p>{/if}
-        <div class="form-actions">
+    <Modal label={editing ? 'Edit provider' : 'Add provider'} kind="dialog" compact onclose={() => (showForm = false)}>
+      <form class="provider-edit" aria-label={editing ? 'Edit provider' : 'Add provider'} onsubmit={(e) => { e.preventDefault(); void save(); }}>
+        <header class="provider-head"><h3>{editing ? `Edit ${editing.name}` : 'Add provider'}</h3></header>
+        <div class="provider-fields">
+          {#if editing}<p class="muted">Changes apply to new model calls. Calls already admitted may finish with their previous settings.</p>{/if}
+          <label>Provider name<input bind:value={formName} placeholder="lowercase-kebab" spellcheck="false" />{#if !validManagedName(formName) && formName !== ''}<small class="muted">Lowercase letters, digits, dashes; 1–64 chars; not a reserved device name (e.g. con). The name becomes the file name — use "zai", not "z.ai".</small>{/if}</label>
+          <label>Base URL<input bind:value={formUrl} oninput={(event) => { if (editing && event.currentTarget.value !== editing.base_url) { formLocality = 'unknown'; localityTouched = false; } else if (editing && !localityTouched) { formLocality = editing.locality ?? 'unknown'; } }} placeholder="http://localhost:11434/v1" spellcheck="false" />{#if formUrl !== '' && !/^https?:\/\/.+/.test(formUrl.trim())}<small class="muted">Absolute http(s) URL including the API root — did the https:// prefix get lost?</small>{/if}</label>
+          <label>Default model locality<select bind:value={formLocality} onchange={() => { localityTouched = true; }}><option value="unknown">Unknown</option><option value="local">Local to this device</option><option value="cloud">Cloud or remote service</option></select><small class="muted">For models that do not report locality. Cloud may send goal content to other cloud models; choose local only when the model runs on this device.</small></label>
+          <label>Catalog vendor<input bind:value={formCatalog} placeholder="zai-coding-plan" spellcheck="false" /><small class="muted">Optional. The models.dev vendor this provider's models qualify against first; usually found from the provider's endpoint. Leave empty to match by address.</small></label>
+          <fieldset>
+            <legend>Credential</legend>
+            <label class="radio"><input type="radio" name="cred" value="none" bind:group={formCredKind} />None (e.g. local ollama)</label>
+            <label class="radio"><input type="radio" name="cred" value="env" bind:group={formCredKind} />Environment variable</label>
+            {#if formCredKind === 'env'}<label>Variable name<input bind:value={formCredEnv} placeholder="ZAI_API_KEY" spellcheck="false" /></label>{/if}
+            <label class="radio"><input type="radio" name="cred" value="keyring" bind:group={formCredKind} />Store an API key in the OS keyring</label>
+            {#if formCredKind === 'keyring'}<label>API key<input type="password" bind:value={formCredKey} autocomplete="off" /><small class="muted">{editing && editing.credential === 'keyring' ? 'Leave blank to keep the stored key.' : 'Stored once in your OS keyring; never shown again.'}</small></label>{/if}
+          </fieldset>
+        </div>
+        <footer class="provider-actions form-actions">
+          {#if credError}
+            <p class="form-error" role="alert">{credError}</p>
+          {:else if formError}
+            <p class="form-error" role="alert">{mutationGuidance[formError.code]}{#if formError.code === 'invalid_provider' && formError.message} — {formError.message}{/if}</p>
+          {/if}
           <button type="button" class="secondary" onclick={() => (showForm = false)}>Cancel</button>
           <button type="submit" class="primary" disabled={saving}>{saving ? 'Saving…' : editing ? 'Save changes' : 'Create provider'}</button>
-        </div>
+        </footer>
       </form>
-    </div>
+    </Modal>
   {/if}
 
   {#if confirmingDelete}
@@ -454,10 +462,19 @@
   .form-backdrop { position: fixed; inset: 0; background: var(--ds-color-overlay); display: grid; place-items: center; z-index: 5; padding: var(--ds-space-4); }
   .provider-form { background: var(--ds-color-background); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-dialog); padding: var(--ds-space-6); width: min(28rem, 100%); display: grid; gap: var(--ds-space-4); max-height: 90vh; overflow-y: auto; }
   .provider-form h3 { font-size: 1rem; font-weight: 600; }
-  .provider-form label { display: grid; gap: var(--ds-space-1); font-size: 0.8125rem; color: var(--ds-color-muted); }
-  fieldset { display: grid; gap: var(--ds-space-2); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-control); padding: var(--ds-space-3); }
+  .provider-edit { display: flex; flex-direction: column; max-block-size: calc(100dvh - var(--ds-space-6)); }
+  .provider-head, .provider-actions { flex: none; padding: var(--ds-space-3) var(--ds-space-6); }
+  .provider-head { border-block-end: 1px solid var(--ds-color-border); }
+  .provider-head h3 { font-size: var(--ds-font-dialog); font-weight: var(--ds-weight-heading); overflow-wrap: anywhere; }
+  .provider-fields { display: grid; gap: var(--ds-space-3); padding: var(--ds-space-4) var(--ds-space-6); min-height: 0; overflow: auto; overscroll-behavior: contain; }
+  .provider-fields label { gap: var(--ds-space-1); font-size: var(--ds-font-nav); }
+  .provider-fields select { min-inline-size: 0; }
+  .provider-actions { flex-wrap: wrap; border-block-start: 1px solid var(--ds-color-border); }
+  .provider-actions .form-error { flex-basis: 100%; overflow-wrap: anywhere; }
+  fieldset { min-inline-size: 0; display: grid; gap: var(--ds-space-2); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-control); padding: var(--ds-space-3); }
   legend { font-size: 0.75rem; color: var(--ds-color-muted); padding: 0 var(--ds-space-2); }
-  .radio { display: flex; align-items: center; gap: var(--ds-space-2); }
-  .radio input { width: 16px; height: 16px; }
+  .provider-fields .radio { display: flex; align-items: center; gap: var(--ds-space-2); padding: var(--ds-space-2); border-radius: var(--ds-radius-control); }
+  .radio:has(input:checked) { background: var(--ds-color-accent-soft); font-weight: var(--ds-weight-semibold); }
+  .radio input { flex: none; inline-size: 16px; block-size: 16px; min-block-size: 0; padding: 0; }
   .form-actions { display: flex; justify-content: flex-end; gap: var(--ds-space-2); }
 </style>

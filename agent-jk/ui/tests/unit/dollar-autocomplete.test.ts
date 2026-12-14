@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { applyDollarChoice, matchDollarPrefix, parseLeadingDollarAgent } from '../../src/features/chat-stream/dollar-autocomplete.ts';
 
 const roster = [
-  { name: 'coder', display_name: 'Go Coder', folder: '/work/app' },
-  { name: 'researcher', display_name: 'Deep Researcher', ward: 'markets' },
+  { type: 'ward' as const, name: 'coder', display_name: 'Go Coder', folder: '/work/app' },
+  { type: 'ward' as const, name: 'researcher', display_name: 'Deep Researcher', ward: 'markets' },
 ];
 
 test('matchDollarPrefix triggers on bare $ and filters by name or display name', () => {

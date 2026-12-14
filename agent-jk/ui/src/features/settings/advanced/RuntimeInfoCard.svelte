@@ -12,7 +12,6 @@
     'Server address': '0.0.0.0:8787',
     'Max context tokens': '128,000',
     'Reserved output tokens': '8,192',
-    'Wards root': 'wards',
   };
 </script>
 

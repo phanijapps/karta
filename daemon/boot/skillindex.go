@@ -13,7 +13,7 @@ import (
 
 // The skill index (34, the FreeHand way): ~/.zbot/data/indexes/skills.json
 // lists every skill — the user's (~/.zbot/skills) and each ward's
-// (.agents/skills) — with name, description, location, source and content
+// (.zbot/skills and legacy .agents/skills) — with name, description, location, source and content
 // hash; a ward skill named like a user skill is shadowed and said so once
 // at boot. A run's prompt lists the rows for the session (the user's and
 // the session's active ward's), read fresh per run; the model reads a
@@ -44,7 +44,7 @@ func writeSkillIndex(ctx context.Context, home string, provider domain.WardProvi
 					if !ok {
 						continue
 					}
-					ward, werrs := registry.ScanSkillDir(filepath.Join(dir, ".agents", "skills"), "ward:"+info.Name)
+					ward, werrs := registry.ScanWardSkills(dir, info.Name)
 					for _, e := range werrs {
 						log.Printf("zbotd: skills: %v", e)
 					}
@@ -102,7 +102,7 @@ func skillRowsFor(home string, kit *engineKit, semantic *registry.SemanticWriter
 			view = kit.activeWardView(sessionID)
 		}
 		if view != nil && view.Name != "" && view.Dir != "" {
-			ward, werrs := registry.ScanSkillDir(filepath.Join(view.Dir, ".agents", "skills"), "ward:"+view.Name)
+			ward, werrs := registry.ScanWardSkills(view.Dir, view.Name)
 			for _, e := range werrs {
 				log.Printf("zbotd: skills: %v", e)
 			}

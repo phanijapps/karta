@@ -17,8 +17,12 @@ var agentPromptKindRe = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
 // AgentSpec is a declarative agent definition loaded from ~/.zbot/agents/*.yaml.
 type AgentSpec struct {
+	Type               AgentType  `yaml:"type,omitempty"`
+	WardDefault        bool       `yaml:"ward_default,omitempty"`
 	Name               string     `yaml:"name"`
-	SystemPrompt       string     `yaml:"system_prompt"`
+	SystemPrompt       string     `yaml:"system_prompt,omitempty"`
+	WardPrompt         bool       `yaml:"ward_prompt,omitempty"`
+	AlayaEnabled       *bool      `yaml:"alaya_enabled,omitempty"`
 	Prompt             string     `yaml:"prompt,omitempty"`
 	Model              string     `yaml:"model,omitempty"`
 	Tools              []string   `yaml:"tools,omitempty"`
@@ -50,9 +54,14 @@ type AgentSpec struct {
 	Path string `yaml:"-"`
 }
 
+// WantAlaya reports whether the agent may use shared Alaya memory and knowledge.
+func (a AgentSpec) WantAlaya() bool {
+	return a.AlayaEnabled == nil || *a.AlayaEnabled
+}
+
 // WantMemoryRecall reports whether shared Alaya recall should run for this agent.
 func (a AgentSpec) WantMemoryRecall() bool {
-	return a.MemoryRecall == nil || *a.MemoryRecall
+	return a.WantAlaya() && (a.MemoryRecall == nil || *a.MemoryRecall)
 }
 
 // EffectiveMemoryRecallLimit returns the recall limit (default 8).
@@ -217,6 +226,9 @@ func validateAgentSpec(spec *AgentSpec, homeDir string) error {
 	if len(spec.Model) > 384 {
 		return fmt.Errorf("model exceeds 384 characters")
 	}
+	if spec.WardPrompt && (spec.EffectiveType() != AgentWard || spec.Ward == "" || !validManagedAgentName(spec.Name)) {
+		return fmt.Errorf("ward_prompt requires a ward agent with a valid name")
+	}
 	if len(spec.SystemPrompt) > agentBodyLimit {
 		return fmt.Errorf("system_prompt exceeds %d bytes", agentBodyLimit)
 	}
@@ -240,6 +252,18 @@ func validateAgentSpec(spec *AgentSpec, homeDir string) error {
 		return fmt.Errorf("max_depth must be non-negative")
 	}
 	ward := strings.TrimSpace(spec.Ward)
+	switch spec.Type {
+	case "", AgentCompanion:
+		if spec.WardDefault {
+			return fmt.Errorf("ward_default requires a ward agent")
+		}
+	case AgentWard:
+		if ward == "" {
+			return fmt.Errorf("a ward agent requires a ward")
+		}
+	default:
+		return fmt.Errorf("agent type must be ward or companion")
+	}
 	folder := strings.TrimSpace(spec.Folder)
 	if ward != "" && folder != "" {
 		return fmt.Errorf("ward and folder are mutually exclusive")
@@ -387,4 +411,12 @@ func loadAgents(snap *Snapshot, dir string, errs *[]LoadError) {
 		}
 		snap.Agents[spec.Name] = spec
 	}
+	for _, agent := range snap.Agents {
+		if agent.WardDefault {
+			if _, err := snap.DefaultWardAgent(agent.Ward); err != nil {
+				addErr(errs, agent.Path, KindAgent, err)
+			}
+		}
+	}
+
 }

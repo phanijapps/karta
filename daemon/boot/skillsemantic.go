@@ -15,13 +15,25 @@ import (
 	"zbot/engine/einohand/lib/modelrouting"
 	"zbot/engine/einohand/lib/providers"
 	"zbot/engine/einohand/lib/registry"
+	"zbot/zh/domain"
 )
 
-func newSemanticWriter(ctx context.Context, home string, kit *engineKit, store *providers.Store, override string) *registry.SemanticWriter {
+func newSemanticWriter(ctx context.Context, home string, kit *engineKit, store *providers.Store, override string, vault domain.WardVault) *registry.SemanticWriter {
 	completer := providers.NewChatClient()
 	return &registry.SemanticWriter{
 		Index: SkillIndexPath(home),
 		Ctx:   ctx,
+		Allow: func(entry registry.SkillEntry) bool {
+			ward, isWard := strings.CutPrefix(entry.Source, "ward:")
+			if !isWard {
+				return true
+			}
+			if vault == nil {
+				return false
+			}
+			local, err := vault.LocalOnlyWard(ward)
+			return err == nil && !local
+		},
 		Pick: func() (string, string) {
 			return modelrouting.CheapestConfigured(kit.catalog, store, override)
 		},

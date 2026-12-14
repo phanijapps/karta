@@ -37,7 +37,7 @@ test('the semantic recall card follows the producer, not its first reading', asy
   producer = 'off';
   reason = 'cold_cache';
   const before = reads;
-  await page.getByRole('button', { name: /Back to workspace/ }).click();
+  await page.getByRole('button', { name: 'Close Settings' }).click();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: /^Advanced/ }).click();
   await expect(card.locator('.badge')).toHaveText('off', { timeout: 10_000 });

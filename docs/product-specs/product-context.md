@@ -13,16 +13,25 @@ local or remote; local ownership is not the same as air-gapped operation.
 
 | Surface | Workflow |
 | --- | --- |
-| Quick Chat | Ask a question and see the answer stream. Address a named agent with `$<agent>` when its instructions or workspace matter. |
-| Agents Hub | Create, configure or delete a named agent. Definitions are YAML files in `~/.zbot/agents/`. A model pin and a ward **or** folder can be set per agent. Launching an agent starts a new chat; it does not open a durable canonical thread for that agent. |
-| Research and Work | Start goal-driven work, inspect its Timeline, see tool calls and delegated work, and stop a live run when needed. |
-| Wards | Organize user-owned knowledge in the local ward vault. A ward can host sessions; it is not a cloud workspace or the daemon’s data directory. |
-| Memory | Browse and search Alaya’s local memory records and knowledge graph. Agents share the service; what a run can recall is subject to configuration and policy. |
+| Quick Chat | Ask a question and see the answer stream with the selected model. In a ward conversation, direct agent commands are limited to eligible ward agents. |
+| Agents Hub | Create, configure or delete an agent assigned to a ward, and optionally make it that ward’s default. Launching an agent starts a separate chat. Definitions without an explicit type are companions, available for delegation and hidden from the directory and new-chat choices. |
+| Research and Work | Start goal-driven work, inspect plans, progress, tool calls and delegated work, and steer or stop a live run. The Timeline persists with the conversation. |
+| Wards | Organize user-owned knowledge in a local vault outside the daemon home. A ward can host sessions. Deleting a ward requires confirmation and removes the ward and its sessions. |
+| Memory | Browse and search Alaya’s local memory records and knowledge graph. The browser view is read-only. Agents share the service, with recall and writes subject to runtime policy. |
+| Schedules | Configure recurring goal runs. Each schedule keeps its own conversation, with at most one run in flight. |
+| Skills and MCP | Manage local skills and configure or test MCP servers. Preview a skill import before installing it. The active run exposes available capabilities through `karta help`. |
+| Providers | Configure providers, test connections and inspect model limits and their sources. Daemon-managed credentials live in the OS keyring. Refreshing public model metadata requires an explicit action. |
+| Shell preferences | The daemon stores layout and appearance choices. Clients read and update them through the preferences API. |
 
 The embedded browser UI and Wails window expose the same app. The `zbot` CLI
 uses the same generated daemon contract. A headless daemon can run without a
-ward vault. Skill and hook files remain local, user-owned configuration; no
-content refresh is implied by enabling agent management.
+ward vault. Skill and hook files are local, user-owned configuration.
+
+Quick Chat and research share the engine's command tool. The model receives
+one `bash` tool and discovers the capabilities available to the run through
+the `karta` bridge. Hooks can govern run actions. Tool calls, hook decisions,
+delegations and compactions appear on the Timeline. See
+[Hooks](../development/hooks.md) and the [CLI guide](../development/cli.md).
 
 ## Product boundaries
 
@@ -31,5 +40,5 @@ content refresh is implied by enabling agent management.
 - Work should be visible and controllable, not described as guaranteed or
   completely isolated. See [Security](../../SECURITY.md) for the trust boundary.
 
-[Architecture](../../ARCHITECTURE.md) explains ownership and state; the
-[product-spec index](index.md) points to the detailed behavior contracts.
+[Architecture](../../ARCHITECTURE.md) explains ownership and state. The
+[product-spec index](index.md) links to the contracts and conformance checks.

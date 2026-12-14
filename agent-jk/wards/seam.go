@@ -16,13 +16,24 @@ var _ domain.WardVault = (*Vault)(nil)
 
 // LocalOnlyWard reports whether the named ward requires local models.
 func (v *Vault) LocalOnlyWard(name string) (bool, error) {
-	return ReadLocalOnly(filepath.Join(v.root, name))
+	if loc := v.location(name); loc != nil && loc.Orphaned {
+		return false, domain.ErrWardOrphaned
+	}
+	dir, ok := v.WardDir(name)
+	if !ok {
+		return ReadLocalOnly(filepath.Join(v.root, name))
+	}
+	return ReadLocalOnly(dir)
 }
 
 // OrchestratorModel is the named ward's "provider/model" override ("" =
 // inherit), from its hashed config.
 func (v *Vault) OrchestratorModel(name string) string {
-	return ReadZbotConfig(filepath.Join(v.root, name)).OrchestratorModel()
+	dir, ok := v.WardDir(name)
+	if !ok {
+		return ""
+	}
+	return ReadZbotConfig(dir).OrchestratorModel()
 }
 
 // LocalOnlyTemplate is LocalOnlyWard for a ward about to be created from

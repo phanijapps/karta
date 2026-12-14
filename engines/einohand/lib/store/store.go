@@ -50,6 +50,7 @@ type Session struct {
 	Title     string
 	Type      string
 	Ward      string
+	Agent     string
 	CreatedAt time.Time
 }
 
@@ -59,6 +60,7 @@ CREATE TABLE IF NOT EXISTS sessions (
     title       TEXT,
     type        TEXT NOT NULL DEFAULT 'chat',
     ward        TEXT,
+    agent       TEXT,
     created_at  TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS executions (
@@ -170,6 +172,11 @@ func migrateSessionType(db schemaExecutor) error {
 	if _, hasWard := cols["ward"]; !hasWard {
 		if _, err := db.Exec(`ALTER TABLE sessions ADD COLUMN ward TEXT`); err != nil {
 			return fmt.Errorf("store: migrate session ward: %w", err)
+		}
+	}
+	if _, hasAgent := cols["agent"]; !hasAgent {
+		if _, err := db.Exec(`ALTER TABLE sessions ADD COLUMN agent TEXT`); err != nil {
+			return fmt.Errorf("store: migrate session agent: %w", err)
 		}
 	}
 	return nil
@@ -312,11 +319,20 @@ func (s *Store) Close() error { return s.db.Close() }
 // Append inserts one message with its per-session seq assigned ATOMICALLY
 // inside the INSERT (the agentzero trick — no next-seq race).
 func (s *Store) Append(m Message) (Message, error) {
+	return appendMessage(s.db, m)
+}
+
+type messageWriter interface {
+	Exec(string, ...any) (sql.Result, error)
+	QueryRow(string, ...any) *sql.Row
+}
+
+func appendMessage(db messageWriter, m Message) (Message, error) {
 	if m.SessionID == "" || m.ExecutionID == "" || m.Role == "" {
 		return m, fmt.Errorf("store: append requires session, execution, and role")
 	}
 	m.CreatedAt = time.Now().UTC()
-	res, err := s.db.Exec(`INSERT INTO messages
+	_, err := db.Exec(`INSERT INTO messages
 		(id, session_id, execution_id, seq, role, agent, content, reasoning, tool_calls, tool_call_id, tool_name,
 		 provider, model, prompt_tokens, completion_tokens, created_at)
 		VALUES (?, ?, ?, (SELECT COALESCE(MAX(seq), 0) + 1 FROM messages WHERE session_id = ?),
@@ -328,11 +344,10 @@ func (s *Store) Append(m Message) (Message, error) {
 		return m, fmt.Errorf("store: append: %w", err)
 	}
 	// Read back the assigned seq (single-writer: safe).
-	row := s.db.QueryRow(`SELECT seq FROM messages WHERE id = ?`, m.ID)
+	row := db.QueryRow(`SELECT seq FROM messages WHERE id = ?`, m.ID)
 	if err := row.Scan(&m.Seq); err != nil {
 		return m, fmt.Errorf("store: append readback: %w", err)
 	}
-	_ = res
 	return m, nil
 }
 
@@ -381,8 +396,8 @@ func (s *Store) LatestSeq(sessionID string) (int64, error) {
 func (s *Store) Session(sessionID string) (*Session, error) {
 	var sess Session
 	var created string
-	err := s.db.QueryRow(`SELECT id, COALESCE(title,''), COALESCE(type,'chat'), COALESCE(ward,''), created_at FROM sessions WHERE id = ?`, sessionID).
-		Scan(&sess.ID, &sess.Title, &sess.Type, &sess.Ward, &created)
+	err := s.db.QueryRow(`SELECT id, COALESCE(title,''), COALESCE(type,'chat'), COALESCE(ward,''), COALESCE(agent,''), created_at FROM sessions WHERE id = ?`, sessionID).
+		Scan(&sess.ID, &sess.Title, &sess.Type, &sess.Ward, &sess.Agent, &created)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}

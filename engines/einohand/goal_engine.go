@@ -10,6 +10,7 @@ package einohand
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -43,9 +44,10 @@ type NewModelFunc func(ctx context.Context, prov providers.Provider, token, mode
 
 // Deps is everything the composition root hands the engine.
 type Deps struct {
-	Providers ProviderStore
-	Store     *store.Store
-	Bus       *eventbus.Bus
+	WardRunCompleted func(sessionID, outcome string, completedAt time.Time) error
+	Providers        ProviderStore
+	Store            *store.Store
+	Bus              *eventbus.Bus
 	// Tools is the capability provider (nil = no capabilities: only help).
 	Tools domain.Provider
 	// ToolsForSession resolves a run's capabilities for its session (the
@@ -125,7 +127,13 @@ type liveRun struct {
 func New(d Deps) *Engine {
 	if d.NewModel == nil {
 		d.NewModel = func(ctx context.Context, prov providers.Provider, token, modelID string) (model.ToolCallingChatModel, error) {
-			return einoopenai.NewChatModel(ctx, &einoopenai.ChatModelConfig{BaseURL: prov.BaseURL, APIKey: token, Model: modelID})
+			cfg := &einoopenai.ChatModelConfig{BaseURL: prov.BaseURL, APIKey: token, Model: modelID}
+			if local, _ := ctx.Value(localModelContextKey{}).(bool); local {
+				cfg.HTTPClient = &http.Client{
+					CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+				}
+			}
+			return einoopenai.NewChatModel(ctx, cfg)
 		}
 	}
 	e := &Engine{deps: d, runs: map[string]*liveRun{}}
@@ -142,6 +150,15 @@ func New(d Deps) *Engine {
 		return e.deps.Bus.Publish(ctx, evt)
 	}
 	return e
+}
+
+type localModelContextKey struct{}
+
+func (e *Engine) newModel(ctx context.Context, provider providers.Provider, token, modelID string, localOnly bool) (model.ToolCallingChatModel, error) {
+	if localOnly {
+		ctx = context.WithValue(ctx, localModelContextKey{}, true)
+	}
+	return e.deps.NewModel(ctx, provider, token, modelID)
 }
 
 // Name identifies the engine.
@@ -199,11 +216,13 @@ type resolvedRequest struct {
 	compaction       string
 	mcps             []string
 	wantSkills       bool
+	alayaDisabled    bool
 	maxParallel      int
 	allowedSubagents []string
 	// child: a delegated specialist's run (40) — no checkpoint at its
 	// bound, no delegation, no session event of its own.
-	child bool
+	child     bool
+	wardRules string
 }
 
 // resolvePinned resolves `$<agent>` on req.Goal and pins ONE AgentSpec
@@ -218,15 +237,47 @@ func (e *Engine) resolvePinned(req *domain.GoalRequest) (*registry.AgentSpec, er
 			req.Goal = prompt
 		}
 	}
-	if req.Agent == "" {
+	var ward string
+	var exists bool
+	if req.SessionID != "" && e.deps.Store != nil {
+		sess, err := e.deps.Store.Session(req.SessionID)
+		if err != nil {
+			return nil, err
+		}
+		if sess != nil {
+			exists, ward = true, sess.Ward
+			if sess.Agent != "" {
+				if req.Agent != "" && req.Agent != sess.Agent {
+					return nil, fmt.Errorf("%w: this session belongs to %q", registry.ErrAgentAssignment, sess.Agent)
+				}
+				req.Agent = sess.Agent
+			}
+		}
+	}
+	if req.Agent == "" && (!store.IsWardenID(req.SessionID) || ward == "" || e.deps.Snapshot == nil) {
 		return nil, nil
 	}
 	if e.deps.Snapshot == nil {
 		return nil, fmt.Errorf("einohand: unknown agent %q (no agent roster)", req.Agent)
 	}
-	spec, err := handagents.Resolve(e.deps.Snapshot(), req.Agent)
-	if err != nil {
+	snap := e.deps.Snapshot()
+	if req.Agent == "" {
+		spec, err := snap.DefaultWardAgent(ward)
+		if err != nil || spec.Name == "" {
+			return nil, err
+		}
+		req.Agent = spec.Name
+		return &spec, nil
+	}
+	if _, err := handagents.Resolve(snap, req.Agent); err != nil {
 		return nil, fmt.Errorf("einohand: %w", err)
+	}
+	spec, err := snap.RootAgent(req.Agent, ward)
+	if err != nil {
+		return nil, err
+	}
+	if exists && ward == "" && !strings.HasPrefix(req.SessionID, "sched-") {
+		return nil, fmt.Errorf("%w: start a session in ward %q to use %q", registry.ErrAgentAssignment, spec.Ward, spec.Name)
 	}
 	return &spec, nil
 }
@@ -261,6 +312,7 @@ func (e *Engine) resolve(req domain.GoalRequest, pinned *registry.AgentSpec) (re
 		r.compaction = spec.Compaction
 		r.mcps = spec.MCPs
 		r.wantSkills = spec.WantSkills()
+		r.alayaDisabled = !spec.WantAlaya()
 		r.maxParallel = spec.MaxParallel
 		r.allowedSubagents = spec.AllowedSubagents
 		if r.maxSteps <= 0 && spec.MaxSteps > 0 {
@@ -312,19 +364,32 @@ func (e *Engine) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan do
 			abortPrep()
 		}
 	}()
+	wardRules, err := e.wardRunRules(req.SessionID, pinned)
+	if err != nil {
+		return nil, err
+	}
 	r, err := e.resolve(req, pinned)
 	if err != nil {
 		return nil, err
 	}
+	r.wardRules = wardRules
 	prov, token, err := e.deps.Providers.ResolvedLookup(ctx, r.provider)
 	if err != nil {
 		return nil, fmt.Errorf("einohand: provider %q: %w", r.provider, err)
+	}
+	if r.localOnly && req.ProviderFingerprint != "" && req.ProviderFingerprint != providers.RoutingFingerprint(prov) {
+		return nil, fmt.Errorf("local-only provider changed before dispatch")
 	}
 	execID, err := e.deps.Store.EnsureSession(r.sessionID, string(domain.SessionTypeResearch))
 	if err != nil {
 		return nil, err
 	}
-	chat, err := e.deps.NewModel(ctx, prov, token, r.modelID)
+	if r.alayaDisabled {
+		if err := e.deps.Store.ExcludeSessionFromDistillation(r.sessionID); err != nil {
+			return nil, err
+		}
+	}
+	chat, err := e.newModel(ctx, prov, token, r.modelID, r.localOnly)
 	if err != nil {
 		return nil, fmt.Errorf("einohand: chat model: %w", err)
 	}
@@ -358,6 +423,12 @@ func (e *Engine) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan do
 	run := &liveRun{cancel: cancel, steers: newSteerQueue(), grants: newGrantQueue(r.maxSteps), agent: r.agent, execID: execID, sessionID: r.sessionID, losses: &lossLog{}, ctx: runCtx, done: make(chan struct{})}
 	e.register(r.sessionID, run)
 	baseTools := handmcp.FilterByServers(toolList(e.toolsFor(r.sessionID)), r.mcps)
+	if pinned != nil || store.IsWardenID(r.sessionID) {
+		baseTools = withoutWardTransitions(baseTools)
+	}
+	if r.alayaDisabled {
+		baseTools = withoutAlaya(baseTools)
+	}
 	if r.wantSkills {
 		baseTools = withSkillList(baseTools, e.deps.SkillsForSession, r.sessionID)
 	}

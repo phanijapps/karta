@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { X, FolderOpen, Users, ListTree, FileText } from '@lucide/svelte';
-  import { getWard, type Ward } from '../shared/api/client';
+  import { tick } from 'svelte';
+  import { X, Users, ListTree, FileText } from '@lucide/svelte';
   import type { Sessions } from '../entities/session/session.svelte';
+  import { conversationTurns, type ConversationTurn } from '../features/chat-stream/conversation-turns';
   import WorkSteps from '../features/chat-stream/WorkSteps.svelte';
   import DelegationHandoff from '../features/chat-stream/DelegationHandoff.svelte';
-  import { openDelegationTracker, parseCalls, taskGist } from '../features/chat-stream/steps';
+  import { parseCalls, taskGist } from '../features/chat-stream/steps';
   import { isDelegationLaunch, delegationTarget, normalizeDelegation } from '../features/chat-stream/delegation';
   import { deriveContextUsage } from '../features/chat-stream/context-meter';
   import { deriveLive } from '../features/chat-stream/live-activity';
@@ -17,20 +18,37 @@
 
   // FSD note: the app layer composes features — importing the step view
   // here is app → features (allowed), not a cross-feature import.
-  let { sessions, layout, inDrawer = false, onclose }: {
+  let { sessions, layout, inDrawer = false, workRequest, onclose }: {
     sessions: Sessions; layout: Layout;
-    inDrawer?: boolean; onclose: () => void;
+    inDrawer?: boolean; workRequest?: { key: string; trigger: HTMLButtonElement }; onclose: () => void;
   } = $props();
 
   // Tabs: Work (the tool history — the live one, default for research)
-  // and Context (ward, skills, agents). The user's tab choice is a GLOBAL
+  // and Context (deliverables and agents). The user's tab choice is a GLOBAL
   // preference in the layout store (G1 F7); the effective tab is the
   // preference, else the session-type default.
-  const tab = $derived<PanelTab>(layout.tabFor(sessions.isResearch));
+  let overriddenRequest = $state<typeof workRequest>();
+  const tab = $derived<PanelTab>(workRequest && workRequest !== overriddenRequest ? 'work' : layout.tabFor(sessions.isResearch));
+  let workBody = $state<HTMLDivElement>();
+  $effect(() => {
+    const request = workRequest;
+    const body = workBody;
+    if (!request || !body) return;
+    void tick().then(() => {
+      if (workRequest !== request || workBody !== body) return;
+      const turn = Array.from(body.querySelectorAll<HTMLDetailsElement>('details[data-work-key]')).find((item) => item.dataset.workKey === request.key);
+      if (turn) {
+        turn.open = true;
+        body.scrollTop += turn.getBoundingClientRect().top - body.getBoundingClientRect().top;
+        turn.querySelector('summary')?.focus({ preventScroll: true });
+      } else body.focus({ preventScroll: true });
+    });
+  });
   function selectTab(next: PanelTab) {
+    overriddenRequest = workRequest;
     layout.setRightTab(next);
   }
-  const tabEls: Record<PanelTab, HTMLButtonElement | undefined> = {} as Record<PanelTab, HTMLButtonElement | undefined>;
+  const tabEls = $state<Partial<Record<PanelTab, HTMLButtonElement>>>({});
   /** APG tabs: ←/→ wrap, Home/End jump; activation follows focus. */
   function onTabKey(event: KeyboardEvent) {
     const idx = PANEL_TABS.indexOf(tab);
@@ -44,20 +62,7 @@
     selectTab(next);
     tabEls[next]?.focus();
   }
-  // The session's Timeline (SSE with durable replay): the Work tab
-  // renders ward transitions (📁 entered / created / switched) —
-  // hosting changes are events, not transcript rows, so they live only
-  // here. ONE stream per active session, owned by the session entity and
-  // shared with Chat (design G1 F4): closing this panel changes nothing
-  // about the connection, reopening loses nothing.
   const live = $derived<Timeline>(sessions.timeline);
-  const wardLines = $derived.by(() => {
-    const out: { id: string; text: string }[] = [];
-    for (const ev of live.events) {
-      if (ev.kind === 'ward_entered' || ev.kind === 'ward_created') out.push({ id: ev.id, text: ev.text });
-    }
-    return out;
-  });
   // Delegations as cards, live from the stream: one per child execution
   // (started carries agent + task; completed adds tokens, time, status).
   const delegations = $derived.by<DelegationCard[]>(() => {
@@ -105,6 +110,16 @@
     return rendered;
   });
   // The run footer: every execution's cost (root, analyst, children).
+  function tokenTotals(input: number, output: number) {
+    return [input ? `${fmtTokens(input)} prompt tokens` : '', output ? `${fmtTokens(output)} completion tokens` : ''].filter(Boolean).join(' · ');
+  }
+
+  function executionTokens(input: number, output: number) {
+    if (input && output) return `${fmtTokens(input)} → ${fmtTokens(output)}`;
+    if (input) return `${fmtTokens(input)} in`;
+    return output ? `${fmtTokens(output)} out` : '';
+  }
+
   const runCost = $derived.by(() => {
     const ex = sessions.executions;
     const sum = (k: 'tokens_in' | 'tokens_out') => ex.reduce((n, e) => n + (e[k] ?? 0), 0);
@@ -143,32 +158,6 @@
       if (m.role === 'assistant' && m.tool_calls) return m.id;
     }
     return undefined;
-  });
-
-  let wardDetail = $state<Ward | null>(null);
-  let wardLoadError = $state('');
-  let wardGeneration = 0;
-
-  // The active session's ward binding drives the ward card.
-  const ward = $derived(sessions.activeWard);
-  $effect(() => {
-    const name = ward;
-    wardDetail = null;
-    wardLoadError = '';
-    if (!name) return;
-    // Generation guard: only the LATEST ward's response may land — a
-    // slow earlier fetch must not overwrite the active card.
-    const mine = ++wardGeneration;
-    getWard(name)
-      .then((w) => {
-        if (mine !== wardGeneration) return;
-        if (w) wardDetail = w;
-        else wardLoadError = `Ward ${name} is no longer in the vault.`;
-      })
-      .catch(() => {
-        if (mine !== wardGeneration) return;
-        wardLoadError = 'Ward detail unavailable.';
-      });
   });
 
   // Deliverables: the files the session's delegations actually wrote, from
@@ -230,31 +219,9 @@
 
   // Work turns: rows split at USER rows; a user row right after a
   // delegate intent is the child's injected context (absorbed).
-  type WorkTurn = { key: string; user: import('../shared/api/client').ChatMessage | null; rows: import('../shared/api/client').ChatMessage[]; live: boolean; liveTurnId?: string };
+  type WorkTurn = ConversationTurn & { liveTurnId?: string };
   const workTurns = $derived.by<WorkTurn[]>(() => {
-    const out: WorkTurn[] = [];
-    let cur: WorkTurn | null = null;
-    // Same open-delegation rule as the thread: a child's context row and
-    // a mid-delegation report never break the turn.
-    let open = openDelegationTracker();
-    for (const m of sessions.messages) {
-      if (m.role === 'user') {
-        const isChildContext = (!!m.agent && m.agent !== 'root') || open.size > 0;
-        if (cur && isChildContext) {
-          cur.rows.push(m);
-          continue;
-        }
-        cur = { key: m.id, user: m, rows: [], live: false };
-        open = openDelegationTracker();
-        out.push(cur);
-        continue;
-      }
-      if (!cur) continue;
-      if (m.role === 'assistant' && m.tool_calls) open.openIntent(parseCalls(m));
-      if (m.role === 'tool' && isDelegationLaunch(m.tool_name)) open.closeResult(m);
-      if (m.role === 'assistant' && !m.tool_calls && (m.content || '').trim() !== '' && open.size === 0) continue; // the ANSWER stays in the chat
-      cur.rows.push(m);
-    }
+    const out: WorkTurn[] = conversationTurns(sessions.messages, sessions.executions, sessions.activeId, sessions.active?.agent);
     if (out.length) out[out.length - 1].live = running;
     // The FIRST model call of a live turn can run for a minute with no
     // assistant row persisted yet — the transcript has nothing to show, so
@@ -308,36 +275,24 @@
 
   // Newest turn first: "now" leads, the past follows and collapses.
   const turnsNewestFirst = $derived([...workTurns].reverse());
+  const inspectingEarlierTurn = $derived(!!workRequest && workRequest.key !== turnsNewestFirst[0]?.key);
   // A turn's step count for its collapsed summary (from its rows).
   function turnStepCount(rows: import('../shared/api/client').ChatMessage[]): number {
     let n = 0;
-    for (const m of rows) if (m.role === 'assistant' && m.tool_calls) n += JSON.parse(m.tool_calls).length;
+    for (const m of rows) if (m.role === 'assistant' && m.tool_calls) n += parseCalls(m).length;
     return n;
   }
   // The session's last outcome, for the idle "Now" card: the most recent
   // terminal root execution + what it produced.
-  const lastResult = $derived.by<null | { status: string; at: string; tokensIn: number; tokensOut: number; delegations: number }>(() => {
+  const lastResult = $derived.by<null | { status: string; at: string; duration: number; tokensIn: number; tokensOut: number; delegations: number }>(() => {
     const roots = sessions.executions.filter((e) => e.role === 'root' && e.finished_at);
     if (!roots.length) return null;
     const r = roots[roots.length - 1];
     const delegated = sessions.executions.filter((e) => e.role === 'delegated').length;
-    return { status: r.status, at: r.finished_at ?? '', tokensIn: r.tokens_in ?? 0, tokensOut: r.tokens_out ?? 0, delegations: delegated };
+    const duration = Date.parse(r.finished_at ?? '') - Date.parse(r.started_at);
+    return { status: r.status, at: r.finished_at ?? '', duration: duration > 0 ? duration : 0, tokensIn: r.tokens_in ?? 0, tokensOut: r.tokens_out ?? 0, delegations: delegated };
   });
 
-  /** Render the ward's layout node ids as a compact tree list. */
-  function layoutLines(node: unknown, depth: number, out: string[]): void {
-    if (!node || typeof node !== 'object' || out.length > 24) return;
-    const n = node as { id?: string; kind?: string; children?: unknown[] };
-    const label = n.id ?? (n.kind === 'directory' ? '·' : 'file');
-    out.push(`${'  '.repeat(depth)}${n.kind === 'directory' ? '▸' : '·'} ${label}`);
-    for (const child of n.children ?? []) layoutLines(child, depth + 1, out);
-  }
-  const wardLayout = $derived.by(() => {
-    if (!wardDetail?.layout) return [];
-    const out: string[] = [];
-    layoutLines(wardDetail.layout, 0, out);
-    return out;
-  });
 </script>
 
 <aside class="context" aria-label="Session context">
@@ -388,17 +343,27 @@
          detail), grouped under the user message that started them. The
          expanded-step keys live in the layout store (right above this
          view), so a remount loses nothing. -->
-    <div class="context-body work" id="right-panel-work" role="tabpanel" aria-label="Work" tabindex="0">
+    <div class="context-body work" id="right-panel-work" bind:this={workBody} role="tabpanel" aria-label="Work" tabindex="0">
+      {#if workRequest && !workTurns.some((turn) => turn.key === workRequest.key)}<p class="muted small" role="status">Work details for this turn are unavailable.</p>{/if}
       {#if running}<LiveNarration activity={liveActivity} agentLabel={liveAgentLabel} />{/if}
       {#if sessions.messages.length === 0 && !running}
         <p class="muted small">No work yet — send a research question and the steps appear here as the run works.</p>
       {:else}
         <!-- IDLE: the last outcome leads, with the way forward. -->
-        {#if !running && lastResult}
+        {#if !running && lastResult && !inspectingEarlierTurn}
           <section class="now-card" aria-label="Last result">
-            <p class="now-head"><span class="now-dot done" aria-hidden="true"></span> <strong>{lastResult.status}</strong> <span class="muted">· {new Date(lastResult.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></p>
-            <p class="now-fig">{fmtTokens(lastResult.tokensIn)} prompt · {fmtTokens(lastResult.tokensOut)} completion{lastResult.delegations ? ` · ${lastResult.delegations} delegation${lastResult.delegations > 1 ? 's' : ''}` : ''}</p>
-            <p class="now-hint muted">Send a message to continue from here — the ward keeps every result.</p>
+            <p class="now-head">
+              <span class="now-dot" class:done={lastResult.status === 'completed'} class:failed={['failed', 'cancelled', 'interrupted'].includes(lastResult.status)} aria-hidden="true"></span>
+              <strong>{lastResult.status}</strong>
+              <time class="muted" datetime={lastResult.at}>{new Date(lastResult.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
+              {#if lastResult.duration}<span class="now-duration" aria-label="Session elapsed time">{fmtDuration(lastResult.duration)}</span>{/if}
+            </p>
+            {#if lastResult.tokensIn || lastResult.tokensOut || lastResult.delegations}
+              <p class="now-fig" aria-label="Session totals">
+                {tokenTotals(lastResult.tokensIn, lastResult.tokensOut)}
+                {#if lastResult.delegations}{lastResult.tokensIn || lastResult.tokensOut ? ' · ' : ''}{lastResult.delegations} delegation{lastResult.delegations > 1 ? 's' : ''}{/if}
+              </p>
+            {/if}
           </section>
         {/if}
         {#each turnsNewestFirst as turn, i (turn.key)}
@@ -407,13 +372,18 @@
           <!-- Every turn is a native disclosure: the live / latest one open,
                earlier ones one line. Its analysis, steps and delegations
                live INSIDE it, so the past collapses as a unit. -->
-          <details class="work-turn" name="session-turns" open={isOpen} aria-label={turn.live ? 'Current turn' : 'Turn'}>
+          <details class="work-turn" data-work-key={turn.key} name="session-turns" open={isOpen} aria-label={turn.live ? 'Current turn' : 'Turn'}>
             <summary>
               {#if turn.live}<span class="live-dot" aria-hidden="true"></span>{/if}
               <span class="turn-gist" title={turn.user?.content ?? ''}>{(turn.user?.content ?? 'Turn').replace(/\s+/g, ' ').slice(0, 80)}</span>
-              <span class="turn-meta muted">{turnStepCount(turn.rows)} steps{dCards.length ? ` · ${dCards.length} delegation${dCards.length > 1 ? 's' : ''}` : ''}</span>
+              <span class="turn-meta muted">{#if turn.user?.created_at}<time datetime={turn.user.created_at}>{new Date(turn.user.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time> · {/if}{turnStepCount(turn.rows)} steps{dCards.length ? ` · ${dCards.length} delegation${dCards.length > 1 ? 's' : ''}` : ''}</span>
             </summary>
             <div class="turn-body">
+              {#if turn.live}
+                <p class="turn-status">Running</p>
+              {:else if (i > 0 || !lastResult) && turn.answers.length}
+                <p class="turn-status">Answered</p>
+              {/if}
               <WorkSteps messages={turn.rows} liveTurnId={turn.live ? (turn.liveTurnId ?? liveTurnId) : undefined} usage={contextUsage} bind:open={layout.right.expandedSteps} bind:autoOpened={layout.right.autoOpened} />
               {#if dCards.length}
                 <section class="delegations" aria-label="Delegations">
@@ -424,7 +394,7 @@
                       <span class="del-cost">
                         {#if d.status === 'running'}<span class="pulse" aria-hidden="true"></span>{/if}
                         <span role="status" aria-live="polite">{d.status}</span>
-                        {#if d.tokensIn || d.tokensOut} · {fmtTokens(d.tokensIn)} → {fmtTokens(d.tokensOut)}{/if}
+                        {#if d.tokensIn || d.tokensOut} · {executionTokens(d.tokensIn, d.tokensOut)}{/if}
                         {#if d.durationMs} · {fmtDuration(d.durationMs)}{/if}
                       </span>
                       {#if toolMix.get(d.execId)}<span class="del-tools">{toolMix.get(d.execId)}</span>{/if}
@@ -433,26 +403,23 @@
                   {/each}
                 </section>
               {/if}
-              {#if wardLines.length && i === 0}
-                <section class="ward-lines" aria-label="Ward transitions">
-                  {#each wardLines as w (w.id)}
-                    <p class="ward-line"><FolderOpen size={12} aria-hidden="true" /> {w.text}</p>
-                  {/each}
-                </section>
-              {/if}
             </div>
           </details>
         {/each}
-        {#if runCost.count > 1 || runCost.tokensIn}
+        {#if runCost.count > 1 || runCost.tokensIn || runCost.tokensOut}
           <footer class="run-foot" aria-label="Run cost">
             <!-- Totals are per SESSION: the root execution is one per session
                  and accumulates tokens across its runs. -->
-            <span>Session: {fmtTokens(runCost.tokensIn)} prompt · {fmtTokens(runCost.tokensOut)} completion tokens{runCost.delegations ? ` · ${runCost.delegations} delegation${runCost.delegations > 1 ? 's' : ''}` : ''}{runCost.elapsedMs ? ` · ${fmtDuration(runCost.elapsedMs)}` : ''}</span>
+            <span>Session: {[
+              tokenTotals(runCost.tokensIn, runCost.tokensOut),
+              runCost.delegations ? `${runCost.delegations} delegation${runCost.delegations > 1 ? 's' : ''}` : '',
+              runCost.elapsedMs ? fmtDuration(runCost.elapsedMs) : '',
+            ].filter(Boolean).join(' · ')}</span>
             <details class="run-breakdown">
               <summary>Per execution</summary>
               <ul>
                 {#each sessions.executions as e (e.id)}
-                  <li><span class="be-role">{e.role}</span> {e.agent} · {fmtTokens(e.tokens_in)} → {fmtTokens(e.tokens_out)}{e.started_at && e.finished_at ? ` · ${fmtDuration(Date.parse(e.finished_at) - Date.parse(e.started_at))}` : ''} · {e.status}</li>
+                  <li><span class="be-role">{e.role}</span> {e.agent} · {e.tokens_in || e.tokens_out ? `${executionTokens(e.tokens_in, e.tokens_out)} · ` : ''}{e.started_at && e.finished_at ? `${fmtDuration(Date.parse(e.finished_at) - Date.parse(e.started_at))} · ` : ''}{e.status}</li>
                 {/each}
               </ul>
             </details>
@@ -465,34 +432,12 @@
     <!-- SESSION: what this session is working in, who worked on it, and
          what it produced. Every row answers a question the user has; the
          old file tree and repeated briefs answered none. -->
-    {#if ward}
-      <section class="ctx-section" aria-label="Ward">
-        <p class="ctx-title"><FolderOpen size={12} aria-hidden="true" /> Ward</p>
-        {#if wardDetail}
-          <div class="ward-card">
-            <p class="name"><a class="ward-link" href="/?view=memory&ward={encodeURIComponent(wardDetail.name)}" title="Open this ward">{wardDetail.name}</a></p>
-            <p class="type">{wardDetail.archetype} archetype · lint {wardDetail.lint_status}{wardDetail.last_used ? ` · used ${new Date(wardDetail.last_used).toLocaleDateString([], { month: 'short', day: 'numeric' })}` : ''}</p>
-            {#if wardDetail.description}<p class="desc">{wardDetail.description}</p>{/if}
-            {#if wardDetail.canonical_title}<p class="canonical">{wardDetail.canonical_title}</p>{/if}
-            {#if deliverables.length}
-              <div class="deliverables" aria-label="Deliverables">
-                <p class="del-title muted">Deliverables <span class="del-note">· files this session wrote</span></p>
-                {#each deliverables as d (d.path)}
-                  <p class="del-file" class:missing={d.state === 'MISSING'} title={d.state === 'WRITE_OBSERVED' ? 'Written by this session' : d.state === 'PRESENT' ? 'Present in the ward' : d.state}><FileText size={11} aria-hidden="true" /> {d.path}</p>
-                {/each}
-              </div>
-            {/if}
-          </div>
-        {:else if wardLoadError}
-          <p class="muted small">{wardLoadError}</p>
-        {:else}
-          <p class="muted small">Loading ward…</p>
-        {/if}
-      </section>
-    {:else if sessions.isResearch}
-      <section class="ctx-section" aria-label="Ward">
-        <p class="ctx-title"><FolderOpen size={12} aria-hidden="true" /> Ward</p>
-        <p class="muted small">No ward yet — the agent enters one when the research calls for it.</p>
+    {#if deliverables.length}
+      <section class="ctx-section" aria-label="Deliverables">
+        <p class="ctx-title"><FileText size={12} aria-hidden="true" /> Deliverables</p>
+        {#each deliverables as d (d.path)}
+          <p class="del-file" class:missing={d.state === 'MISSING'} title={d.state === 'WRITE_OBSERVED' ? 'Written by this session' : d.state === 'PRESENT' ? 'Available' : d.state}>{d.path}</p>
+        {/each}
       </section>
     {/if}
     <section class="ctx-section" aria-label="Agents">
@@ -510,7 +455,7 @@
     </section>
   </div>
   {/if}
-  <footer>Local by design. Yours to control.</footer>
+
 </aside>
 
 <style>
@@ -530,20 +475,15 @@
   /* Every turn is a native <details>: summary is one line, the body holds
      analysis + steps + delegations, so the past collapses as a unit. */
   .work-turn { display: block; border-top: 1px solid var(--ds-color-border); }
-  .work-turn > summary { display: flex; align-items: center; gap: .45rem; padding: .45rem .2rem; cursor: pointer; list-style: none; font-size: .78rem; min-width: 0; }
+  .work-turn > summary { display: flex; align-items: center; gap: var(--ds-space-2); padding: var(--ds-space-2) var(--ds-space-1); cursor: pointer; list-style: none; font-size: var(--ds-font-nav); min-width: 0; }
   .work-turn > summary::-webkit-details-marker { display: none; }
   .work-turn > summary::before { content: '▸'; color: var(--ds-color-muted); flex-shrink: 0; }
   .work-turn[open] > summary::before { content: '▾'; }
   .work-turn > summary:focus-visible { outline: 2px solid var(--ds-color-focus); outline-offset: -2px; border-radius: 6px; }
   .turn-body { display: grid; gap: .35rem; padding: .1rem 0 .5rem .9rem; }
 
-  .delegations { display: grid; }
-  /* Session tab: ward link, deliverables, grouped agents. */
-  .ward-link { color: var(--ds-color-text); text-decoration: underline; text-decoration-color: var(--ds-color-border-strong); text-underline-offset: 2px; }
-  .ward-link:hover { text-decoration-color: var(--ds-color-accent); }
-  .deliverables { margin-top: var(--ds-space-2); border-top: 1px solid var(--ds-color-border); padding-top: var(--ds-space-2); display: grid; gap: .2rem; }
-  .del-title { margin: 0 0 .1rem; font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; }
-  .del-note { text-transform: none; letter-spacing: 0; font-size: .68rem; }
+  .turn-status { color: var(--ds-color-muted); font-size: var(--ds-font-caption); font-weight: var(--ds-weight-semibold); }
+  .delegations { display: grid; container-type: inline-size; }
   .del-file { margin: 0; font-size: .74rem; display: flex; align-items: center; gap: .35rem; min-width: 0; overflow-wrap: anywhere; }
   .del-file.missing { color: var(--ds-color-danger-text); text-decoration: line-through; }
   .agent-row summary { display: flex; align-items: center; gap: .4rem; padding: .25rem .1rem; cursor: pointer; list-style: none; font-size: .78rem; }
@@ -553,18 +493,23 @@
   /* "Now" card: the session's last outcome when idle — what happened and
      the way forward, instead of an empty panel. */
   .now-card { margin: 0 0 .6rem; padding: .55rem .7rem; border: 1px solid var(--ds-color-border); border-radius: 8px; background: var(--ds-color-surface); display: grid; gap: .25rem; }
-  .now-head { display: flex; align-items: baseline; gap: .4rem; font-size: .8rem; margin: 0; }
-  .now-dot { width: .5rem; height: .5rem; border-radius: 50%; display: inline-block; }
+  .now-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); font-size: var(--ds-font-nav); margin: 0; }
+  .now-head strong { color: var(--ds-color-text); text-transform: capitalize; }
+  .now-head time { font-size: var(--ds-font-caption); }
+  .now-dot { width: .5rem; height: .5rem; border-radius: 50%; display: inline-block; background: var(--ds-color-muted); }
   .now-dot.done { background: var(--ds-color-success); }
   .now-fig { margin: 0; font-size: .74rem; color: var(--ds-color-muted); font-variant-numeric: tabular-nums; }
-  .now-hint { margin: 0; font-size: .72rem; }
+  .now-dot.failed { background: var(--ds-color-danger-text); }
+  .now-duration { margin-inline-start: auto; color: var(--ds-color-muted); font-variant-numeric: tabular-nums; }
   /* Earlier turns collapse to one line; the native summary keeps them
      findable and keyboard-operable, and the exclusive group keeps the
      panel short. */
+  .work-turn[open] .turn-gist { font-weight: var(--ds-weight-semibold); }
   .turn-gist { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ds-color-text); }
-  .turn-meta { flex-shrink: 0; font-size: .68rem; }
-  .delegation-card { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: .15rem .6rem; align-items: baseline; padding: .4rem .6rem; margin: .2rem 0; border: 1px solid color-mix(in oklab, var(--ds-color-accent) 45%, transparent); border-radius: 8px; background: var(--ds-color-surface); font-size: .78rem; min-width: 0; container-type: inline-size; }
-  .delegation-card .del-agent { font-weight: 600; }
+  .turn-meta { max-width: 46%; text-align: end; font-size: var(--ds-font-caption); font-variant-numeric: tabular-nums; }
+  .work-turn:not([open]) .turn-meta { max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .delegation-card { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: .15rem .6rem; align-items: baseline; padding: .4rem .6rem; margin: .2rem 0; border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-control); background: var(--ds-color-surface); font-size: .78rem; min-width: 0; }
+  .delegation-card .del-agent { font-weight: var(--ds-weight-semibold); color: var(--ds-color-text); overflow-wrap: anywhere; }
   .delegation-card .del-task { color: var(--ds-color-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .delegation-card .del-cost { color: var(--ds-color-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
   @container (max-width: 30rem) {
@@ -583,7 +528,6 @@
   .run-breakdown ul { margin: .3rem 0 0; padding-left: 1.1rem; display: grid; gap: .1rem; }
   .run-breakdown .be-role { display: inline-block; min-width: 4.2rem; text-transform: capitalize; }
 
-  .ward-line { display: flex; align-items: center; gap: .35rem; margin: 0; font-size: .76rem; color: var(--ds-color-success-text); }
   /* The header row: tabs on the left, the drawer's Close on the right. An
      explicit rule (none existed) so the two share one row in the drawer. */
   header { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-2); min-height: 48px; flex-shrink: 0; padding: 0 var(--ds-space-3); border-bottom: 1px solid var(--ds-color-border-subtle); }
@@ -591,10 +535,6 @@
   .context-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--ds-space-4); display: flex; flex-direction: column; gap: var(--ds-space-6); color: var(--ds-color-muted); font-size: var(--ds-font-control); line-height: 1.7; }
   .ctx-section { display: grid; gap: var(--ds-space-2); align-content: start; }
   .ctx-title { display: flex; align-items: center; gap: var(--ds-space-2); margin: 0; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--ds-color-muted); }
-  .ward-card { border: 1px solid color-mix(in oklch, var(--ds-color-success) 25%, transparent); border-radius: 10px; padding: var(--ds-space-3); background: var(--ds-color-surface); display: grid; gap: var(--ds-space-2); }
-  .ward-card .name { margin: 0; font-weight: 600; color: var(--ds-color-success-text); }
-  .ward-card .type { margin: 0; font-size: 0.72rem; color: var(--ds-color-muted); }
-  .ward-card .desc { margin: 0; font-size: 0.76rem; color: var(--ds-color-text); }
 
   .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
   .dot.agent { background: var(--ds-color-success); }

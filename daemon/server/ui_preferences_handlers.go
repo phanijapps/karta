@@ -14,17 +14,6 @@ import (
 	"zbot/daemon/uiprefs"
 )
 
-// Shell preferences (ui-preferences): daemon-owned ~/.zbot/config/ui.yaml
-// over GET/PUT /api/ui/preferences — the distillation-settings pattern.
-// GET reads the file fresh and RESERVES the next write epoch for the
-// calling page (persisted): a missing file is just that epoch (no
-// preferences); an unparseable file is the same, logged, never an error —
-// a broken file must not block the shell's start. PUT validates (400
-// invalid_body naming the field), is accepted only when its (epoch, seq)
-// beats the last accepted write (409 stale_write otherwise), writes
-// atomically, and returns the stored document with the accepted pair. No
-// clock anywhere in the ordering.
-
 // uiPrefsHome resolves the home root the file lives under (unset test
 // override → ZBOT_HOME → ~/.zbot, like the other settings files).
 func (s *Server) uiPrefsHome() string {
@@ -37,94 +26,180 @@ func (s *Server) uiPrefsHome() string {
 // SetUiPrefsDir points the handlers at a home root (tests).
 func (s *Server) SetUiPrefsDir(dir string) { s.uiPrefsDir = dir }
 
-// GetUiPreferences serves the stored preferences and reserves this page's
-// write epoch (contract GET). The whole read → reserve → respond runs
-// under the lock so two loading pages never share an epoch and a GET can
-// never overwrite an accepted write; the DOCUMENT is never written here —
-// only the counter file — so a hand-edited or broken ui.yaml survives a
-// read exactly as the user left it.
-func (s *Server) GetUiPreferences(w http.ResponseWriter, r *http.Request) {
+func (s *Server) prepareUIPreferences() {
 	uiPrefsMu.Lock()
 	defer uiPrefsMu.Unlock()
-	prefs, err := uiprefs.Load(s.uiPrefsHome())
-	if err != nil {
-		log.Printf("zbotd: ui preferences unreadable, using defaults: %v", err)
-		prefs = uiprefs.Preferences{}
+	if _, err := uiprefs.LoadSections(s.uiPrefsHome()); err != nil {
+		log.Printf("zbotd: UI preferences setup: %v", err)
 	}
-	epoch, err := uiprefs.NextEpoch(s.uiPrefsHome())
+}
+
+type preferenceSection int
+
+const (
+	allPreferences preferenceSection = iota
+	appearancePreferences
+	layoutPreferences
+)
+
+// GetUiPreferences serves both sections for existing clients.
+func (s *Server) GetUiPreferences(w http.ResponseWriter, _ *http.Request) {
+	s.getPreferences(w, allPreferences)
+}
+
+// GetUiAppearancePreferences serves the appearance section.
+func (s *Server) GetUiAppearancePreferences(w http.ResponseWriter, _ *http.Request) {
+	s.getPreferences(w, appearancePreferences)
+}
+
+// GetUiLayoutPreferences serves the layout section.
+func (s *Server) GetUiLayoutPreferences(w http.ResponseWriter, _ *http.Request) {
+	s.getPreferences(w, layoutPreferences)
+}
+
+func (s *Server) getPreferences(w http.ResponseWriter, section preferenceSection) {
+	uiPrefsMu.Lock()
+	defer uiPrefsMu.Unlock()
+	home := s.uiPrefsHome()
+	prefs, err := uiprefs.LoadSections(home)
+	if !preferencesReadable(w, err) {
+		return
+	}
+	epoch, err := uiprefs.ReserveSectionEpoch(home, prefs)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "io_error", err.Error())
 		return
 	}
-	resp := toAPI(prefs)
-	e := int(epoch)
-	resp.Epoch = &e
+	p := uiprefs.Preferences{}
+	if section != layoutPreferences {
+		p.Appearance = prefs.Appearance.Appearance
+	}
+	if section != appearancePreferences {
+		p.Layout = prefs.Layout.Layout
+	}
+	resp := toAPI(p)
+	resp.Epoch = intptr(int(epoch))
 	writeJSON(w, http.StatusOK, resp)
 }
 
-// PutUiPreferences replaces the stored preferences (contract PUT).
+func preferencesReadable(w http.ResponseWriter, err error) bool {
+	if err == nil {
+		return true
+	}
+	var unreadable *uiprefs.ErrUnparseable
+	if errors.As(err, &unreadable) {
+		log.Printf("zbotd: UI preferences unreadable, using defaults for missing values: %v", err)
+		return true
+	}
+	writeError(w, http.StatusInternalServerError, "io_error", err.Error())
+	return false
+}
+
+// PutUiPreferences replaces both sections for existing clients.
 func (s *Server) PutUiPreferences(w http.ResponseWriter, r *http.Request) {
+	s.putPreferences(w, r, allPreferences)
+}
+
+// PutUiAppearancePreferences replaces only the appearance section.
+func (s *Server) PutUiAppearancePreferences(w http.ResponseWriter, r *http.Request) {
+	s.putPreferences(w, r, appearancePreferences)
+}
+
+// PutUiLayoutPreferences replaces only the layout section.
+func (s *Server) PutUiLayoutPreferences(w http.ResponseWriter, r *http.Request) {
+	s.putPreferences(w, r, layoutPreferences)
+}
+
+func preferenceBody(r *http.Request, section preferenceSection) (apigen.UiPreferences, error) {
+	var ui apigen.UiPreferences
 	body, err := readJSONobject(r.Body, 64<<10)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_body", err.Error())
-		return
+		return ui, err
 	}
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(body, &fields); err != nil || fields == nil {
-		writeError(w, http.StatusBadRequest, "invalid_body", "malformed JSON body: an object")
-		return
+		return ui, errors.New("malformed JSON body: an object")
 	}
-	// Explicit null is outside the contract for every field but right_tab.
 	if err := rejectNulls(fields); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_body", err.Error())
-		return
+		return ui, err
 	}
-	// The PUT body type is the contract's UiPreferences with epoch and seq
-	// REQUIRED (an allOf in the contract); decoded strictly (no unknown keys
-	// at any depth), then mapped onto the shared type through its own JSON so
-	// one mapping serves GET and PUT.
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.DisallowUnknownFields()
-	var put apigen.PutUiPreferencesJSONBody
-	if err := dec.Decode(&put); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_body", "malformed JSON body: "+err.Error())
-		return
+	if err := dec.Decode(&ui); err != nil {
+		return ui, fmt.Errorf("malformed JSON body: %w", err)
 	}
-	if put.Epoch < 1 || put.Seq < 1 { // the contract requires both; zero means absent
-		writeError(w, http.StatusBadRequest, "invalid_body", "epoch, seq: required (the page's reserved epoch from GET and its write number)")
-		return
+	if section == appearancePreferences && (ui.Appearance == nil || ui.Layout != nil) {
+		return ui, errors.New("appearance: required and must be the only section")
 	}
-	write := uiprefs.Write{Epoch: int64(put.Epoch), Seq: int64(put.Seq)}
-	asUI, _ := json.Marshal(put)
-	var ui apigen.UiPreferences
-	_ = json.Unmarshal(asUI, &ui)
-	prefs := fromAPI(ui)
-	if err := uiprefs.Validate(prefs, write); err != nil {
+	if section == layoutPreferences && (ui.Layout == nil || ui.Appearance != nil) {
+		return ui, errors.New("layout: required and must be the only section")
+	}
+	return ui, nil
+}
+
+func (s *Server) putPreferences(w http.ResponseWriter, r *http.Request, section preferenceSection) {
+	ui, err := preferenceBody(r, section)
+	if err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_body", err.Error())
 		return
 	}
-	// One critical section per daemon for load → compare → save: two
-	// overlapping PUTs cannot both pass the stale check and then commit
-	// out of order (the pagehide flush pre-empting an ordinary PUT).
+	var write uiprefs.Write
+	if ui.Epoch != nil {
+		write.Epoch = int64(*ui.Epoch)
+	}
+	if ui.Seq != nil {
+		write.Seq = int64(*ui.Seq)
+	}
+	p := fromAPI(ui)
+	if err := uiprefs.Validate(p, write); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_body", err.Error())
+		return
+	}
+
 	uiPrefsMu.Lock()
 	defer uiPrefsMu.Unlock()
-	current, err := uiprefs.Load(s.uiPrefsHome())
-	if err != nil {
-		current = uiprefs.Preferences{}
+	home := s.uiPrefsHome()
+	current, err := uiprefs.LoadSections(home)
+	if !preferencesReadable(w, err) {
+		return
 	}
-	if current.IsStale(write) {
+	if (section != layoutPreferences && current.Appearance.IsStale(write)) ||
+		(section != appearancePreferences && current.Layout.IsStale(write)) {
 		writeError(w, http.StatusConflict, "stale_write", "(epoch, seq) is not greater than the last accepted write")
 		return
 	}
-	prefs.Accept(write)
-	if err := uiprefs.Save(s.uiPrefsHome(), prefs); err != nil {
+	p.Accept(write)
+	switch section {
+	case appearancePreferences:
+		err = uiprefs.SaveAppearance(home, p)
+	case layoutPreferences:
+		err = uiprefs.SaveLayout(home, p)
+	default:
+		preserveAggregateFonts(&p, current.Appearance.Appearance)
+		err = uiprefs.SaveAggregate(home, p)
+	}
+	if err != nil {
 		writeError(w, http.StatusInternalServerError, "io_error", err.Error())
 		return
 	}
-	resp := toAPI(prefs)
-	e, q := int(write.Epoch), int(write.Seq)
-	resp.Epoch, resp.Seq = &e, &q
+	resp := toAPI(p)
+	resp.Epoch, resp.Seq = ui.Epoch, ui.Seq
 	writeJSON(w, http.StatusOK, resp)
+}
+
+func preserveAggregateFonts(p *uiprefs.Preferences, current *uiprefs.Appearance) {
+	if current == nil || (current.FontFamily == nil && current.FontSize == nil) {
+		return
+	}
+	if p.Appearance == nil {
+		p.Appearance = &uiprefs.Appearance{}
+	}
+	if p.Appearance.FontFamily == nil {
+		p.Appearance.FontFamily = current.FontFamily
+	}
+	if p.Appearance.FontSize == nil {
+		p.Appearance.FontSize = current.FontSize
+	}
 }
 
 // uiPrefsMu serializes the preferences file's load → compare → save.
@@ -179,82 +254,37 @@ func readJSONobject(body io.Reader, limit int64) ([]byte, error) {
 	return raw, nil
 }
 
-// fromAPI maps the contract type onto the file struct (nil stays nil:
-// absent = the shell's default).
+// fromAPI maps the generated request to the daemon's file schema.
 func fromAPI(body apigen.UiPreferences) uiprefs.Preferences {
 	var p uiprefs.Preferences
-	if body.Layout != nil {
-		l := body.Layout
-		p.Layout = &uiprefs.Layout{}
-		if l.LeftMode != nil {
-			p.Layout.LeftMode = strptr(string(*l.LeftMode))
-		}
-		if l.LeftWidth != nil {
-			p.Layout.LeftWidth = intptr(*l.LeftWidth)
-		}
-		if l.LeftLastShown != nil {
-			p.Layout.LeftLastShown = strptr(string(*l.LeftLastShown))
-		}
-		if l.RightMode != nil {
-			p.Layout.RightMode = strptr(string(*l.RightMode))
-		}
-		if l.RightWidth != nil {
-			p.Layout.RightWidth = intptr(*l.RightWidth)
-		}
-		if l.RightTab != nil {
-			p.Layout.RightTab = strptr(string(*l.RightTab))
+	if l := body.Layout; l != nil {
+		p.Layout = &uiprefs.Layout{
+			LeftMode: enumString(l.LeftMode), LeftLastShown: enumString(l.LeftLastShown),
+			LeftWidth: l.LeftWidth, RightWidth: l.RightWidth,
+			RightMode: enumString(l.RightMode), RightTab: enumString(l.RightTab),
 		}
 	}
-	if body.Appearance != nil {
-		a := body.Appearance
-		p.Appearance = &uiprefs.Appearance{}
-		if a.Theme != nil {
-			p.Appearance.Theme = strptr(*a.Theme)
-		}
-		if a.Scheme != nil {
-			p.Appearance.Scheme = strptr(string(*a.Scheme))
+	if a := body.Appearance; a != nil {
+		p.Appearance = &uiprefs.Appearance{
+			Theme: a.Theme, Scheme: enumString(a.Scheme), FontFamily: a.FontFamily, FontSize: enumString(a.FontSize),
 		}
 	}
 	return p
 }
 
-// toAPI maps the file struct back onto the contract type.
 func toAPI(p uiprefs.Preferences) apigen.UiPreferences {
 	var out apigen.UiPreferences
-	if p.Layout != nil {
-		l := p.Layout
-		out.Layout = &struct {
-			LeftLastShown *apigen.UiPreferencesLayoutLeftLastShown `json:"left_last_shown,omitempty"`
-			LeftMode      *apigen.UiPreferencesLayoutLeftMode      `json:"left_mode,omitempty"`
-			LeftWidth     *int                                     `json:"left_width,omitempty"`
-			RightMode     *apigen.UiPreferencesLayoutRightMode     `json:"right_mode,omitempty"`
-			RightTab      *apigen.UiPreferencesLayoutRightTab      `json:"right_tab,omitempty"`
-			RightWidth    *int                                     `json:"right_width,omitempty"`
-		}{}
-		if l.LeftMode != nil {
-			out.Layout.LeftMode = enumptr(*l.LeftMode, func(v apigen.UiPreferencesLayoutLeftMode) *apigen.UiPreferencesLayoutLeftMode { return &v })
+	if l := p.Layout; l != nil {
+		out.Layout = &apigen.UiLayout{
+			LeftMode: enumPointer[apigen.UiLayoutLeftMode](l.LeftMode), LeftLastShown: enumPointer[apigen.UiLayoutLeftLastShown](l.LeftLastShown),
+			LeftWidth: l.LeftWidth, RightWidth: l.RightWidth,
+			RightMode: enumPointer[apigen.UiLayoutRightMode](l.RightMode), RightTab: enumPointer[apigen.UiLayoutRightTab](l.RightTab),
 		}
-		if l.LeftLastShown != nil {
-			out.Layout.LeftLastShown = enumptr(*l.LeftLastShown, func(v apigen.UiPreferencesLayoutLeftLastShown) *apigen.UiPreferencesLayoutLeftLastShown { return &v })
-		}
-		if l.RightMode != nil {
-			out.Layout.RightMode = enumptr(*l.RightMode, func(v apigen.UiPreferencesLayoutRightMode) *apigen.UiPreferencesLayoutRightMode { return &v })
-		}
-		if l.RightTab != nil {
-			out.Layout.RightTab = enumptr(*l.RightTab, func(v apigen.UiPreferencesLayoutRightTab) *apigen.UiPreferencesLayoutRightTab { return &v })
-		}
-		out.Layout.LeftWidth = l.LeftWidth
-		out.Layout.RightWidth = l.RightWidth
 	}
-	if p.Appearance != nil {
-		a := p.Appearance
-		out.Appearance = &struct {
-			Scheme *apigen.UiPreferencesAppearanceScheme `json:"scheme,omitempty"`
-			Theme  *string                               `json:"theme,omitempty"`
-		}{}
-		out.Appearance.Theme = a.Theme
-		if a.Scheme != nil {
-			out.Appearance.Scheme = enumptr(*a.Scheme, func(v apigen.UiPreferencesAppearanceScheme) *apigen.UiPreferencesAppearanceScheme { return &v })
+	if a := p.Appearance; a != nil {
+		out.Appearance = &apigen.UiAppearance{
+			Theme: a.Theme, Scheme: enumPointer[apigen.UiAppearanceScheme](a.Scheme),
+			FontFamily: a.FontFamily, FontSize: enumPointer[apigen.UiAppearanceFontSize](a.FontSize),
 		}
 	}
 	return out
@@ -263,5 +293,17 @@ func toAPI(p uiprefs.Preferences) apigen.UiPreferences {
 func strptr(s string) *string { return &s }
 func intptr(n int) *int       { return &n }
 
-// enumptr converts a string into a pointer to a generated string-enum type.
-func enumptr[T ~string](s string, mk func(T) *T) *T { return mk(T(s)) }
+func enumString[T ~string](v *T) *string {
+	if v == nil {
+		return nil
+	}
+	return strptr(string(*v))
+}
+
+func enumPointer[T ~string](v *string) *T {
+	if v == nil {
+		return nil
+	}
+	value := T(*v)
+	return &value
+}

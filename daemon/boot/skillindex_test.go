@@ -174,9 +174,10 @@ func TestSkillRowsFollowTheActiveWard(t *testing.T) {
 		t.Fatalf("ward session = %+v", got)
 	}
 	// fresh: a skill added after the first call is in the next
-	writeSkillMD(t, filepath.Join(vault.root, "thesis", ".agents", "skills", "late", "SKILL.md"), "late", "arrived later")
-	if got := rows("in-thesis"); len(got) != 3 {
-		t.Fatalf("rows are not read fresh: %+v", got)
+	writeSkillMD(t, filepath.Join(vault.root, "thesis", ".zbot", "skills", "late", "SKILL.md"), "late", "arrived later")
+	writeSkillMD(t, filepath.Join(vault.root, "thesis", ".zbot", "skills", "beta", "SKILL.md"), "beta", "the current ward beta")
+	if got := rows("in-thesis"); len(got) != 3 || got[1].Description != "the current ward beta" {
+		t.Fatalf("current ward skills should refresh and shadow legacy names: %+v", got)
 	}
 	// the index's semantic fields ride along (35): the rows are what search
 	// ranks, so they must carry them (reviewer round 1, P1-1)

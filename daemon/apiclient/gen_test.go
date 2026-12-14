@@ -68,7 +68,7 @@ func TestClientDrivesTheContract(t *testing.T) {
 	if g.JSON200.Epoch == nil || *g.JSON200.Epoch != 7 || g.JSON200.Seq != nil {
 		t.Fatalf("GET = epoch %v seq %v, want epoch 7 and no seq", g.JSON200.Epoch, g.JSON200.Seq)
 	}
-	if g.JSON200.Layout == nil || g.JSON200.Layout.LeftMode == nil || *g.JSON200.Layout.LeftMode != UiPreferencesLayoutLeftModeRail {
+	if g.JSON200.Layout == nil || g.JSON200.Layout.LeftMode == nil || *g.JSON200.Layout.LeftMode != UiLayoutLeftModeRail {
 		t.Fatalf("layout.left_mode = %+v, want rail", g.JSON200.Layout)
 	}
 

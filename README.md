@@ -2,23 +2,24 @@
 
 A local-first agent workspace. A daemon owns `~/.zbot/` (SQLite sessions
 with the Timeline Tree, the LadybugDB memory + knowledge graph, the config
-tree) and exposes one HTTP/SSE contract; every client — the embedded web
-UI, the terminal client — talks to it through the generated client and
-nothing else. Nothing leaves the device.
+tree) and exposes one HTTP/SSE contract. The embedded web UI, terminal
+client and desktop window use generated bindings. See [Security](SECURITY.md)
+for how configured providers and tools interact with local data.
 
 ## The tree
 
-One tree, four kinds of unit plus the product (the repository constitution
-is [`AGENTS.md`](AGENTS.md); the ratified layout is
-[`docs/architecture/goal-repository-layout.md](docs/architecture/goal-repository-layout.md)):
+See [Architecture](ARCHITECTURE.md) for the current runtime map and
+[Repository layout](docs/design-docs/repository-layout.md) for the
+original boundary decisions.
 
 | path | module | what it is |
 |---|---|---|
 | `zh/` | `zbot/zh` | the harness: `compose` (the plate), `domain` (pure contracts), `eventbus`, `progress`. Stdlib-only by constitution. |
-| `shards/tools`, `shards/memory`, `shards/engine` | `zbot/shard/*` | capabilities, each its own module: builtins + MCP executor; alaya (memory + graph) + distiller; the (engine's) Eino engine adapter and the kernel (store, registry, providers, config). A package that needs a third-party import lives in the shard that names it. |
-| `engines/eino` | `zbot/engine/eino` | the engine — not a capability: the CloudWeGo Eino adapter behind the `domain.AgentEngine` seam, its own module; only engines import Eino (18) |
+| `shards/tools`, `shards/memory` | `zbot/shard/*` | Built-in tools and MCP execution, plus Alaya memory, knowledge graph and distillation. Each shard is its own module. |
+| `engines/einohand` | `zbot/engine/einohand` | Eino-backed engine and framework-free runtime libraries for storage, configuration, registry and model routing. |
 | `daemon/` | `zbot/daemon` | the composer above zh + shards + engines: the contract's handlers (`server/`), chat, scheduler, skill hub, UI preferences, ward deletion, the generated client (`apiclient/`), the conformance suite, and `boot/` — the one recipe both binaries run. |
 | `agent-jk/` | `zbot/agent-jk` | the product: wards (documented knowledge the user owns, in `~/Documents/wards`), ward tools, the Svelte 5 web UI (`ui/`, embedded), the terminal client (`cmd/zbot`). Nothing imports it. |
+| `desktop/` | `zbot/desktop` | Wails window that launches the product and displays its embedded UI. |
 | `contracts/openapi.yaml` | — | the single source of truth for the HTTP/SSE API; `task codegen` regenerates the Go server types and every client from it. |
 
 ## Run it
@@ -26,10 +27,9 @@ is [`AGENTS.md`](AGENTS.md); the ratified layout is
 Prerequisites: Go 1.26+, [Task](https://taskfile.dev/installation/),
 golangci-lint v2, Node.js 22.12+ and pnpm 9.15.9 for the UI (Vite 8 —
 Rolldown — builds it), and, on
-Linux, the window's webkit stack (`libgtk-3-dev`, `libwebkit2gtk-4.1-dev` —
-`task verify` lints and builds the GUI code with `-tags gtk3`) and a C
-compiler; `Xvfb` if you want `task verify` to also drive the window's real
-engine (the parity test skips, saying so, without it); plus a few free inotify instances: the engine shard's hot-reload tests
+Linux, a C compiler and the window's WebKit stack (`libgtk-3-dev`,
+`libwebkit2gtk-4.1-dev`). Install `Xvfb` for the WebKit tests in
+`task test:desktop`. The engine's hot-reload tests
 open a handful of watchers, and a desktop that keeps chrome, an IDE and a
 chat app open can leave fewer than that of the kernel's default 128
 (`couldn't initialize inotify: too many open files`). The standard fix is
@@ -69,26 +69,24 @@ All take `-home <dir>`. The first run bootstraps `~/.zbot/` and the vault.
 ## Verify the repository
 
 ```sh
-cd agent-jk/ui && pnpm exec playwright install chromium && cd ../..
 task verify
+task check:frontend
+task test:frontend
+task test:desktop
 ```
 
-`task verify` runs the engineering gates (`scripts/gates.sh`), codegen with
-a drift check, lint, every module's tests with `-race` (including the real
-LadybugDB driver suite), the UI checks and build, all three binaries, both
-conformance runs (each binary is built fresh and driven through the
-generated client), and the hygiene ratchet. Package installation and code
-generation need the network once; nothing else does. See
-[`docs/ENGINEERING_RULES.md`](docs/ENGINEERING_RULES.md) for the
-rules and what enforces each.
+`task verify` runs the engineering gates, code generation and drift
+checks, backend lint, race tests, CLI checks, hygiene and both backend
+conformance runs. The frontend and desktop tasks cover the bundle, the
+Chromium suite and WebKitGTK. Install Chromium with
+`pnpm exec playwright install chromium` from `agent-jk/ui/`.
+See [Reliability](RELIABILITY.md) for the scope of each check.
 
 ## Repository guide
 
 - Current, code-verified guides: [Architecture](ARCHITECTURE.md) · [Design](DESIGN.md) · [Reliability](RELIABILITY.md) · [Security](SECURITY.md) · [Frontend](FRONTEND.md) · [Plans](PLANS.md) · [Product sense](PRODUCT_SENSE.md) · [Quality score](QUALITY_SCORE.md)
 - [`docs/`](docs/): [design docs](docs/design-docs/index.md) (rationale + the founding record), [product specs](docs/product-specs/index.md), the [generated DB schema](docs/generated/db-schema.md), [references](docs/references/index.md)
 - [Engineering rules](docs/ENGINEERING_RULES.md) — every gate cites these.
-- [`docs-bak/`](docs-bak/): the previous documentation, archived as history (not current).
-- `openspec/specs/`: the behavior specs; `openspec/changes/`: active and archived changes (01–10 built this tree).
 - `AGENTS.md`: repository constitution; each Go package has its own short `AGENTS.md`.
 
 Karta is the user-facing product name. Internal `zbot` identifiers, daemon

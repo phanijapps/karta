@@ -91,7 +91,11 @@ func (s *Server) SendChatMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	outcome := s.chat.SendIn(r.Context(), sessionIDOf(req.SessionId), req.Text, providerName, modelID)
+	sessionID := sessionIDOf(req.SessionId)
+	if !s.validateChatAgent(w, sessionID, req.Text) {
+		return
+	}
+	outcome := s.chat.SendIn(r.Context(), sessionID, req.Text, providerName, modelID)
 	if errors.Is(outcome.Err, chat.ErrUnknownSession) {
 		writeError(w, http.StatusNotFound, "not_found", outcome.Err.Error())
 		return
@@ -157,6 +161,9 @@ func (s *Server) StreamChatMessage(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusNotFound, "not_found", "no such session: "+sessionID)
 			return
 		}
+	}
+	if !s.validateChatAgent(w, sessionID, req.Text) {
+		return
 	}
 	flusher, ok := w.(http.Flusher)
 	if !ok {

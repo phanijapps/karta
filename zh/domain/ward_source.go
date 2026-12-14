@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"errors"
 	"regexp"
 )
 
@@ -45,6 +46,12 @@ const (
 	// WardCreateNew instantiates a ward from an archetype.
 	WardCreateNew WardAction = "create_new"
 )
+
+// ErrWardOrphaned reports that a known ward must be relinked before use.
+var ErrWardOrphaned = errors.New("ward folder needs to be relinked")
+
+// ErrWardLocationConflict reports an occupied destination or mismatched identity.
+var ErrWardLocationConflict = errors.New("ward location conflicts with existing data")
 
 // ValidWardName reports whether a ward name has the reusable-domain
 // shape.

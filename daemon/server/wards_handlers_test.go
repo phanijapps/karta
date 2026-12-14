@@ -242,7 +242,7 @@ func TestWardsDetailViolationsAnd404(t *testing.T) {
 // the mounting is conditional.
 func TestWardRoutesGatedByVault(t *testing.T) {
 	t.Parallel()
-	wardPatterns := []string{"/api/wards", "/api/wards/{name}", "/api/wards/{name}/warden", "/api/sessions/{sessionId}/leave-ward"}
+	wardPatterns := []string{"/api/wards", "/api/wards/{name}", "/api/wards/{name}/warden", "/api/wards/{name}/location", "/api/sessions/{sessionId}/leave-ward"}
 	present := func(h http.Handler) map[string]bool {
 		found := map[string]bool{}
 		_ = chi.Walk(h.(chi.Routes), func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
@@ -285,9 +285,9 @@ func TestWardRoutesGatedByVault(t *testing.T) {
 		}
 	})
 
-	t.Run("tree equivalence: exactly the five, nothing else lost", func(t *testing.T) {
+	t.Run("tree equivalence: exactly the ward routes, nothing else lost", func(t *testing.T) {
 		// The gate's core invariant (reviewer P2): the unbound tree is the
-		// bound tree minus EXACTLY the five ward routes — no inline
+		// bound tree minus exactly the ward routes — no inline
 		// middleware, base-router route or future Mount silently dropped,
 		// and no sixth ward operation mounted without a vault. Both trees
 		// are built from the same server; only the vault differs.
@@ -314,9 +314,9 @@ func TestWardRoutesGatedByVault(t *testing.T) {
 			}
 		}
 		sort.Strings(lost)
-		want := []string{"DELETE /api/wards/{name}", "GET /api/wards", "GET /api/wards/{name}", "POST /api/sessions/{sessionId}/leave-ward", "POST /api/wards/{name}/warden"}
+		want := []string{"DELETE /api/wards/{name}", "GET /api/wards", "GET /api/wards/{name}", "POST /api/sessions/{sessionId}/leave-ward", "POST /api/wards", "POST /api/wards/{name}/location", "POST /api/wards/{name}/warden"}
 		if strings.Join(lost, "|") != strings.Join(want, "|") {
-			t.Fatalf("the unbound tree must lose EXACTLY the five ward routes; lost: %v", lost)
+			t.Fatalf("the unbound tree must lose exactly the ward routes; lost: %v", lost)
 		}
 		for k := range gatedTree {
 			route := strings.TrimPrefix(strings.SplitN(k, " ", 2)[1], "")
@@ -341,7 +341,7 @@ func TestWardRoutesGatedByVault(t *testing.T) {
 		srv := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, vault, "test")
 		got := present(srv.tree())
 		h := srv.Routes()
-		for _, want := range []string{"GET /api/wards", "GET /api/wards/{name}", "DELETE /api/wards/{name}", "POST /api/wards/{name}/warden", "POST /api/sessions/{sessionId}/leave-ward"} {
+		for _, want := range []string{"GET /api/wards", "GET /api/wards/{name}", "DELETE /api/wards/{name}", "POST /api/wards", "POST /api/wards/{name}/location", "POST /api/wards/{name}/warden", "POST /api/sessions/{sessionId}/leave-ward"} {
 			if !got[want] {
 				t.Fatalf("ward route %q not mounted with a vault; found %v", want, got)
 			}

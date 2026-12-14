@@ -10,6 +10,6 @@ This is the index of Karta’s design rationale and historical decisions.
 
 Use [Architecture](../../ARCHITECTURE.md) for the tree that ships and
 [Engineering Rules](../ENGINEERING_RULES.md) for the rules behind the gates.
-Read current product behavior in the [product specs](../product-specs/index.md)
-and change decisions in [OpenSpec](../../openspec/changes/). The
-[docs backup](../../docs-bak/) preserves historical material, not current guidance.
+Read current behavior in the [product docs](../product-specs/index.md) and
+proposed work in [Plans](../../PLANS.md). Git history holds the earlier
+documentation and OpenSpec files.

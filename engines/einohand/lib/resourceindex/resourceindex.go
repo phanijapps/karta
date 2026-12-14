@@ -298,14 +298,14 @@ func (ix *Indexer) activeResourceRecords(ctx context.Context, kinds []domain.Mem
 
 // wantEntries derives the want-state from the registry snapshot:
 // skills (name+description) and agents (description only — agents
-// without one are not delegatable and not offered).
+// without one are not offered, and agents with Alaya disabled are not indexed).
 func wantEntries(snap registry.Snapshot) []entry {
 	var out []entry
 	for name, s := range snap.Skills {
 		out = append(out, entry{kind: KindSkill, subject: SubjectPfx + "skill:" + name, name: name, description: s.Description})
 	}
 	for name, a := range snap.Agents {
-		if a.Description == "" {
+		if a.Description == "" || !a.WantAlaya() {
 			continue
 		}
 		out = append(out, entry{kind: KindAgent, subject: SubjectPfx + "agent:" + name, name: name, description: a.Description})

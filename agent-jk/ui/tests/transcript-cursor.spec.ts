@@ -55,6 +55,7 @@ async function mockDaemon(page: Page) {
 
 test('quick chat: the reconcile after a send does not duplicate a turn when the server re-serves the transcript', async ({ page }) => {
   const { syncs } = await mockDaemon(page);
+  await page.route('**/api/chat/default-model', (route) => route.fulfill({ json: { model: 'ollama/glm-5.3:cloud' } }));
   // reconcile sets the transcript and THEN asks for the roster: a roster
   // hit after the sync is the barrier that the append has happened — not
   // a timer (a 400 ms wait let the unfixed code pass under load).
@@ -91,7 +92,7 @@ test('research session: a frame-driven refresh does not duplicate a turn when th
   await page.route('**/api/wards', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ vault_root: '/v', wards: [{ name: 'stock-analysis', archetype: 'research', lint_status: 'clean', finding_count: 0 }] }) }));
   await page.route((url) => url.pathname === '/api/sessions', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sessions: [
     { id: 'default', type: 'chat', status: 'completed', updated_at: NOW },
-    { id: 'r-stock', type: 'research', status: 'completed', ward: 'stock-analysis', updated_at: NOW },
+    { id: 'r-stock', type: 'research', title: 'Stock analysis', status: 'completed', ward: 'stock-analysis', updated_at: NOW },
   ], truncated: false }) }));
   const syncs: { after: string }[] = [];
   // The misbehaving server for the research session: the same rows forever.
@@ -99,7 +100,7 @@ test('research session: a frame-driven refresh does not duplicate a turn when th
     syncs.push({ after: new URL(route.request().url()).searchParams.get('after_seq') ?? '' });
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ messages: before, next_cursor: 2, truncated: false }) });
   });
-  await page.route((url) => /^\/api\/sessions\/[^/]+\/state$/.test(url.pathname), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: 'r-stock', type: 'research', status: 'completed', ward: 'stock-analysis', updated_at: NOW }, executions: [] }) }));
+  await page.route((url) => /^\/api\/sessions\/[^/]+\/state$/.test(url.pathname), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: 'r-stock', type: 'research', title: 'Stock analysis', status: 'completed', ward: 'stock-analysis', updated_at: NOW }, executions: [] }) }));
   // The quick chat's stream (if any) says nothing; the research stream
   // opens at once but says nothing until released — after the load.
   await page.route((url) => url.pathname === '/api/sessions/default/events', (route) => route.fulfill({ status: 200, contentType: 'text/event-stream', body: '' }));
@@ -112,7 +113,7 @@ test('research session: a frame-driven refresh does not duplicate a turn when th
   });
 
   await page.goto('/');
-  await page.getByRole('navigation', { name: /Workspace navigation/ }).locator('.ward-row', { hasText: 'stock-analysis' }).click();
+  await page.getByRole('navigation', { name: /Workspace navigation/ }).getByRole('button', { name: /Stock analysis/ }).click();
   // The transcript's own rows (the Context tab also shows the turn's gist).
   const yours = page.getByRole('article', { name: 'Your message' });
   const theirs = page.locator('article', { hasText: 'Pulling the filings first.' });

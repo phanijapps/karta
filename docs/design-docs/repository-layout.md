@@ -1,12 +1,9 @@
 # Goal: the Karta repository layout
 
 Status: **reached** (2026-12-06, change 10 — the donor `backend/` was
-deleted after both binaries passed the conformance suite; the plan below
-said slice 7, the operator retired it at 10 on the suites' evidence —
-recorded in `openspec/changes/10-retire-the-donor/`). The verifier in
+deleted after both binaries passed the conformance suite). The checks in
 `scripts/gates.sh` (rules 1.1, 5.x, 6.x) and `scripts/hygiene-gates.sh`
-(rule 7) keep measuring the tree against it;
-the slice plan that got here is `research-zh-shards.md`.
+(rule 7) enforce the layout.
 
 ## The layout
 
@@ -20,8 +17,8 @@ karta/
 ├── agent-jk/        ← module zbot/agent-jk    — a product; composes the daemon with the embedded UI
 ├── desktop/         ← module zbot/desktop     — the window: a Wails v3 client that launches the product (rule 6.5)
 ├── contracts/       ← the daemon's OpenAPI contract
-├── docs/  openspec/  scripts/
-└── Taskfile.yml     ← task verify runs everything, end to end
+├── docs/  scripts/
+└── Taskfile.yml     ← task verify runs the backend verification suite
 ```
 
 Five kinds of unit (zh, shards, engines, daemon, the product — and the window as the product's client), six rules. **Where a package lives is decided by

@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"path/filepath"
 	"time"
 
 	"zbot/daemon/warddelete"
+	"zbot/zh/domain"
 )
 
 type vaultDeletionGate interface {
@@ -32,7 +34,20 @@ func (s *Server) DeleteWard(w http.ResponseWriter, r *http.Request, name string)
 			release()
 		}
 	}()
-	c := warddelete.Coordinator{Store: s.db, Root: s.wards.Root()}
+	if locations, ok := s.wards.(interface {
+		RegisteredWardLocation(string) *domain.WardLocation
+	}); ok {
+		location := locations.RegisteredWardLocation(name)
+		if location != nil && location.Orphaned {
+			writeError(w, http.StatusConflict, "ward_orphaned", "relink the ward before deleting it")
+			return
+		}
+		if location != nil && location.Path != filepath.Join(s.wards.Root(), name) {
+			writeError(w, http.StatusConflict, "external_ward", "move the ward back to the default vault before deleting it")
+			return
+		}
+	}
+	c := warddelete.ForVault(s.db, s.wards)
 	if err := c.Recover(r.Context()); err != nil {
 		writeError(w, http.StatusConflict, "recovery_required", "a previous ward deletion needs recovery")
 		return

@@ -3,16 +3,26 @@
 // the resolved scheme (System follows the OS), and the effect that writes
 // the registry's colours onto <html> before first paint. The daemon remembers
 // the preference (ui-preferences); the shell writes no browser storage.
-import { applyColours, DEFAULT_THEME, THEMES, type Scheme, type SchemeChoice, type ThemeId } from '../shared/styles/themes.ts';
+import { applyColours, DEFAULT_THEME, themeById, type Scheme, type SchemeChoice, type ThemeId } from '../shared/styles/themes.ts';
+
+import { DEFAULT_FONT, DEFAULT_FONT_SIZE, resolveFont, type FontFamily, type FontSize } from '../shared/styles/fonts';
 
 export type { Scheme, SchemeChoice, ThemeId };
 /** The persisted appearance — the contract's `appearance` block. */
-export type AppearanceSnapshot = { theme: ThemeId; scheme: SchemeChoice };
+export type AppearanceSnapshot = { theme: string; scheme: SchemeChoice; fontFamily: string; fontSize: FontSize };
 
 export function createAppearance() {
   const media = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
-  let theme = $state<ThemeId>(DEFAULT_THEME);
+  let savedTheme = $state<string>(DEFAULT_THEME);
+  const theme = $derived(themeById(savedTheme).id);
   let scheme = $state<SchemeChoice>('system');
+  let savedFont = $state<string>(DEFAULT_FONT);
+  const fontFamily = $derived(resolveFont(savedFont));
+  let fontSize = $state<FontSize>(DEFAULT_FONT_SIZE);
+  $effect(() => {
+    document.documentElement.dataset.fontFamily = fontFamily;
+    document.documentElement.dataset.fontSize = fontSize;
+  });
   // Fields changed by the user since this store was created — the load's
   // restore() never writes these, whatever their current value.
   const touched = new Set<keyof AppearanceSnapshot>();
@@ -40,20 +50,23 @@ export function createAppearance() {
   });
 
   // --- Persistence (ui-preferences) -----------------------------------
-  const snapshot = $derived.by<AppearanceSnapshot>(() => ({ theme, scheme }));
-  /** Apply stored preferences ONCE at start: a value the user already
-   *  changed from its default is left alone; a theme slug the registry
-   *  does not know falls back to the default (D-P3). */
+  const snapshot = $derived.by<AppearanceSnapshot>(() => ({ theme: savedTheme, scheme, fontFamily: savedFont, fontSize }));
+  // Preserve newer theme IDs in preferences while the rendered theme uses
+  // the local fallback. Only an explicit theme choice replaces the saved ID.
   function normalized(stored: Partial<AppearanceSnapshot> | undefined): AppearanceSnapshot {
     return {
-      theme: stored?.theme && THEMES.some((t) => t.id === stored.theme) ? stored.theme : DEFAULT_THEME,
+      theme: stored?.theme ?? DEFAULT_THEME,
       scheme: stored?.scheme ?? 'system',
+      fontFamily: stored?.fontFamily ?? DEFAULT_FONT,
+      fontSize: stored?.fontSize ?? DEFAULT_FONT_SIZE,
     };
   }
   function restore(stored: Partial<AppearanceSnapshot> | undefined): void {
     const want = normalized(stored);
-    if (!touched.has('theme')) theme = want.theme;
+    if (!touched.has('theme')) savedTheme = want.theme;
     if (!touched.has('scheme')) scheme = want.scheme;
+    if (!touched.has('fontFamily')) savedFont = want.fontFamily;
+    if (!touched.has('fontSize')) fontSize = want.fontSize;
   }
 
   return {
@@ -61,14 +74,24 @@ export function createAppearance() {
     normalized,
     restore,
     get theme() { return theme; },
-    set theme(value: ThemeId) { theme = value; touched.add('theme'); },
+    set theme(value: ThemeId) { savedTheme = value; touched.add('theme'); },
     get scheme() { return scheme; },
     set scheme(value: SchemeChoice) { scheme = value; touched.add('scheme'); },
     /** The variant actually shown (light/dark). */
     get resolved() { return schemeResolved; },
     /** The header toggle: flip the shown variant and make it the explicit choice. */
     toggleScheme() { scheme = schemeResolved === 'dark' ? 'light' : 'dark'; touched.add('scheme'); },
-    reset() { theme = DEFAULT_THEME; scheme = 'system'; touched.add('theme'); touched.add('scheme'); },
+    get fontFamily() { return fontFamily; },
+    set fontFamily(value: FontFamily) { savedFont = value; touched.add('fontFamily'); },
+    get fontSize() { return fontSize; },
+    set fontSize(value: FontSize) { fontSize = value; touched.add('fontSize'); },
+    reset() {
+      savedTheme = DEFAULT_THEME;
+      scheme = 'system';
+      savedFont = DEFAULT_FONT;
+      fontSize = DEFAULT_FONT_SIZE;
+      for (const key of ['theme', 'scheme', 'fontFamily', 'fontSize'] as const) touched.add(key);
+    },
   };
 }
 

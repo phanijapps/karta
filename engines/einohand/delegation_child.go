@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"zbot/engine/einohand/lib/providers"
 	"zbot/engine/einohand/lib/registry"
 	handmcp "zbot/engine/einohand/mcp"
 	"zbot/zh/domain"
@@ -27,7 +28,10 @@ func (e *Engine) startChild(ctx context.Context, scope runScope, run *liveRun, p
 	if err != nil {
 		return fmt.Errorf("provider %q: %w", parent.provider.Name, err)
 	}
-	chat, err := e.deps.NewModel(ctx, prov, token, parent.req.modelID)
+	if parent.req.localOnly && providers.RoutingFingerprint(parent.provider) != providers.RoutingFingerprint(prov) {
+		return fmt.Errorf("local-only provider changed before delegation")
+	}
+	chat, err := e.newModel(ctx, prov, token, parent.req.modelID, parent.req.localOnly)
 	if err != nil {
 		return fmt.Errorf("chat model: %w", err)
 	}
@@ -43,18 +47,38 @@ func (e *Engine) startChild(ctx context.Context, scope runScope, run *liveRun, p
 	if system == "" {
 		system = "You are " + spec.Name + "."
 	}
+	rules, err := e.currentWardRules(parent.req)
+	if err != nil {
+		return err
+	}
+	system = withWardRules(rules, system)
 	steps := effectiveChildSteps(spec)
-	if spec.Folder != "" {
-		scope.workDir = spec.Folder
+	if scope.workDir == "" {
+		hosted := false
+		if e.deps.WardHost != nil {
+			host := e.deps.WardHost(scope.sessionID)
+			hosted = host != nil && host.Active() != nil
+		}
+		if !hosted {
+			scope.workDir = spec.Folder
+		}
 	}
 	req := resolvedRequest{
 		sessionID: run.sessionID, goal: task, system: system + childFooter,
 		provider: parent.req.provider, modelID: parent.req.modelID, agent: spec.Name, allow: spec.Tools,
 		localOnly: parent.req.localOnly, maxSteps: steps, maxCalls: childCalls,
-		modelTimeout: parent.req.modelTimeout, workDir: spec.Folder, compaction: spec.Compaction,
+		modelTimeout: parent.req.modelTimeout, workDir: scope.workDir, compaction: spec.Compaction,
 		mcps: spec.MCPs, wantSkills: spec.WantSkills(), child: true,
 	}
-	childTools := handmcp.FilterByServers(withoutDelegation(parent.tools), spec.MCPs)
+	if !spec.WantAlaya() && e.deps.Store != nil {
+		if err := e.deps.Store.ExcludeSessionFromDistillation(run.sessionID); err != nil {
+			return err
+		}
+	}
+	childTools := handmcp.FilterByServers(withoutWardTransitions(withoutDelegation(parent.tools)), spec.MCPs)
+	if !spec.WantAlaya() {
+		childTools = withoutAlaya(childTools)
+	}
 	if !spec.WantSkills() {
 		childTools = withoutSkills(childTools)
 	}
@@ -81,6 +105,28 @@ func withoutDelegation(tools []domain.Tool) []domain.Tool {
 	for _, t := range tools {
 		if !isDelegationTool(t.Def().Name) {
 			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// Conversation owners and delegated workers stay in the session's ward.
+func withoutWardTransitions(tools []domain.Tool) []domain.Tool {
+	var allowed []domain.Tool
+	for _, tool := range tools {
+		if name := tool.Def().Name; name != "ward_use" && name != "ward_create" {
+			allowed = append(allowed, tool)
+		}
+	}
+	return allowed
+}
+
+func withoutAlaya(tools []domain.Tool) []domain.Tool {
+	var out []domain.Tool
+	for _, tool := range tools {
+		name := tool.Def().Name
+		if name != "memory" && name != "knowledge" && !strings.HasPrefix(name, "memory_") && !strings.HasPrefix(name, "knowledge_") {
+			out = append(out, tool)
 		}
 	}
 	return out

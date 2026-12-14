@@ -163,9 +163,10 @@ func TestReconcileGhostRunsClosesOnlyGhostsOfThisLifetime(t *testing.T) {
 	live, _ := s.EnsureSession("live", "research")
 	preEngine, _ := s.EnsureSession("pre-engine", "research")
 	young, _ := s.EnsureSession("young", "research")
+	chat, _ := s.EnsureSession("busy-chat", "chat")
 	// Age the rows that should be eligible; leave 'young' as-is (just opened).
 	if _, err := s.db.Exec(`UPDATE executions SET created_at = strftime('%Y-%m-%dT%H:%M:%fZ','now','-60 seconds')
-		WHERE id IN (?, ?, ?, ?)`, ghost, live, preEngine, "exec-root-old"); err != nil {
+		WHERE id IN (?, ?, ?, ?)`, ghost, live, preEngine, chat); err != nil {
 		t.Fatal(err)
 	}
 	// The pre-engine phase: intent analysis running, RunGoal not yet called.
@@ -198,6 +199,9 @@ func TestReconcileGhostRunsClosesOnlyGhostsOfThisLifetime(t *testing.T) {
 	}
 	if st, _, _ := s.ExecutionResult(young); st != "running" {
 		t.Fatalf("JUST-OPENED row (inside the grace window) was closed: %q", st)
+	}
+	if st, _, _ := s.ExecutionResult(chat); st != "running" {
+		t.Fatalf("quick chat was closed by research reconciliation: %q", st)
 	}
 	// Once the intent finishes without the engine going live, the same
 	// row IS a ghost and the next reconcile closes it.

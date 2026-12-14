@@ -67,7 +67,12 @@ func TestWindowModelMetadata(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("model metadata block in WebKitGTK:\n%s", text)
-	for _, want := range []string{"Model metadata", "9,915 models from 328 vendors", "bundled with this version", "https://models.dev/api.json", "Refresh is off"} {
+	// Format the pinned counts with the same locale WebKit uses for the UI.
+	counts, err := sess.Eval(ctx, `(9915).toLocaleString() + ' models from ' + (328).toLocaleString() + ' vendors'`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Model metadata", counts, "bundled with this version", "https://models.dev/api.json", "Refresh is off"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the block lacks %q", want)
 		}

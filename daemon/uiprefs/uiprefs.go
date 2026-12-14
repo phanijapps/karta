@@ -30,6 +30,7 @@ var (
 	rightModes      = set("docked", "closed")
 	rightTabs       = set("work", "context")
 	schemes         = set("system", "light", "dark")
+	fontSizes       = set("small", "default", "large", "extra-large")
 	leftWidthRange  = [2]int{200, 480}
 	rightWidthRange = [2]int{280, 560}
 	themeSlug       = regexp.MustCompile(`^[a-z][a-z0-9-]{0,40}$`)
@@ -55,8 +56,10 @@ type Layout struct {
 
 // Appearance mirrors UiPreferences.appearance.
 type Appearance struct {
-	Theme  *string `yaml:"theme,omitempty" json:"theme,omitempty"`
-	Scheme *string `yaml:"scheme,omitempty" json:"scheme,omitempty"`
+	Theme      *string `yaml:"theme,omitempty" json:"theme,omitempty"`
+	Scheme     *string `yaml:"scheme,omitempty" json:"scheme,omitempty"`
+	FontFamily *string `yaml:"font_family,omitempty" json:"font_family,omitempty"`
+	FontSize   *string `yaml:"font_size,omitempty" json:"font_size,omitempty"`
 }
 
 // Preferences mirrors UiPreferences' stored form. Write ORDER is
@@ -204,6 +207,12 @@ func Validate(p Preferences, w Write) error {
 		if a.Scheme != nil && !schemes[*a.Scheme] {
 			return fmt.Errorf("appearance.scheme: %q is not one of system, light, dark", *a.Scheme)
 		}
+		if a.FontFamily != nil && !themeSlug.MatchString(*a.FontFamily) {
+			return fmt.Errorf("appearance.font_family: %q is not a font slug", *a.FontFamily)
+		}
+		if a.FontSize != nil && !fontSizes[*a.FontSize] {
+			return fmt.Errorf("appearance.font_size: %q is not one of small, default, large, extra-large", *a.FontSize)
+		}
 	}
 	return nil
 }
@@ -227,7 +236,11 @@ func Save(home string, p Preferences) error {
 // readCounter reads ui.epoch: missing → (0, nil); anything else that is
 // not one non-negative integer → an error.
 func readCounter(home string) (int64, error) {
-	raw, err := os.ReadFile(EpochPath(home))
+	return readCounterAt(EpochPath(home))
+}
+
+func readCounterAt(path string) (int64, error) {
+	raw, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return 0, nil
 	}
@@ -236,7 +249,7 @@ func readCounter(home string) (int64, error) {
 	}
 	n, err := strconv.ParseInt(strings.TrimSpace(string(raw)), 10, 64)
 	if err != nil || n < 0 {
-		return 0, fmt.Errorf("uiprefs: epoch counter %s: malformed %q", EpochPath(home), strings.TrimSpace(string(raw)))
+		return 0, fmt.Errorf("uiprefs: epoch counter %s: malformed %q", path, strings.TrimSpace(string(raw)))
 	}
 	return n, nil
 }

@@ -6,6 +6,7 @@ type SessionInfo struct {
 	Title           string
 	Type            string
 	Ward            string
+	Agent           string
 	CreatedAt       string
 	UpdatedAt       string
 	HasMessages     bool
@@ -14,7 +15,7 @@ type SessionInfo struct {
 
 // ListSessions returns up to limit sessions, most recently active first.
 func (s *Store) ListSessions(limit int) ([]SessionInfo, error) {
-	rows, err := s.db.Query(`SELECT id, COALESCE(title,''), COALESCE(type,'chat'), COALESCE(ward,''), created_at,
+	rows, err := s.db.Query(`SELECT id, COALESCE(title,''), COALESCE(type,'chat'), COALESCE(ward,''), COALESCE(agent,''), created_at,
 		COALESCE((SELECT MAX(created_at) FROM messages WHERE session_id = sessions.id), created_at) AS updated_at,
 		EXISTS(SELECT 1 FROM messages WHERE session_id = sessions.id) AS has_messages,
 		COALESCE((SELECT status FROM executions WHERE id = 'exec-root-' || sessions.id), '')
@@ -26,7 +27,7 @@ func (s *Store) ListSessions(limit int) ([]SessionInfo, error) {
 	var out []SessionInfo
 	for rows.Next() {
 		var info SessionInfo
-		if err := rows.Scan(&info.ID, &info.Title, &info.Type, &info.Ward, &info.CreatedAt, &info.UpdatedAt, &info.HasMessages, &info.ExecutionStatus); err != nil {
+		if err := rows.Scan(&info.ID, &info.Title, &info.Type, &info.Ward, &info.Agent, &info.CreatedAt, &info.UpdatedAt, &info.HasMessages, &info.ExecutionStatus); err != nil {
 			return nil, err
 		}
 		out = append(out, info)

@@ -497,3 +497,17 @@ func TestSemanticWriterWriteFailureKeepsNoFields(t *testing.T) {
 		t.Fatalf("the file holds a field a failed write left: %+v %v", after, err)
 	}
 }
+
+func TestSemanticWriterChecksPersistedWardSkillPolicy(t *testing.T) {
+	protected := SkillEntry{Name: "private-skill", Source: "ward:private", ContentHash: "private", Location: "/private/SKILL.md"}
+	f := newFakeWriter(t, protected)
+	f.w.Allow = func(e SkillEntry) bool { return e.Source != "ward:private" }
+	f.w.ReadFile = func(string) ([]byte, error) {
+		t.Error("the persisted skill body was read despite policy")
+		return nil, fmt.Errorf("unexpected read")
+	}
+	f.w.Run(nil)
+	if len(f.asks) != 0 {
+		t.Fatalf("protected skill reached the background model: %v", f.asks)
+	}
+}

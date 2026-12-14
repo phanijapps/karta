@@ -84,15 +84,20 @@
   );
 </script>
 
-<section class="memory-page" aria-label="Memory">
-  <header class="page-head">
+<section class="workspace-page" aria-label="Memory">
+  <header class="workspace-page-head">
     <div>
       <h1>Memory</h1>
-      <p class="muted">What Alaya knows — the records it distilled and the entities it linked. Read-only.</p>
+      <p class="muted">Browse the records and connections your agents have saved.</p>
     </div>
     <div class="head-actions">
-      <span class="muted recall-state" data-testid="recall-state">{recallNotice}</span>
-      <span class="muted as-of" data-testid="as-of">{asOf ? `as of ${asOf}` : ''}</span>
+      <details class="search-status">
+        <summary>Search status</summary>
+        <div class="search-status-body">
+          <p class="muted recall-state" data-testid="recall-state">{recallNotice}</p>
+          <p class="muted as-of" data-testid="as-of">{asOf ? `as of ${asOf}` : ''}</p>
+        </div>
+      </details>
       <button class="icon-button" onclick={refresh} aria-label="Refresh" title="Refresh"><RefreshCw size={16} aria-hidden="true"></RefreshCw></button>
     </div>
   </header>
@@ -122,11 +127,12 @@
 </section>
 
 <style>
-  .memory-page { max-width: 92rem; margin: 0 auto; padding: 1.5rem 1rem; display: grid; gap: 1rem; }
-  .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
-  .page-head h1 { margin: 0; font-size: 1.4rem; }
+  .workspace-page-head { position: relative; }
+  .search-status { font-size: var(--ds-font-nav); }
+  .search-status summary { cursor: pointer; }
+  .search-status-body { position: absolute; z-index: 2; inset-block-start: calc(100% + 6px); inset-inline-end: 0; width: min(17rem, 68vw); padding: var(--ds-space-2); background: var(--ds-color-surface-raised); box-shadow: var(--ds-shadow-popover); border-radius: var(--ds-radius-control); }
   .head-actions { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
-  .recall-state, .as-of { font-size: .8rem; }
+  .recall-state, .as-of { font-size: var(--ds-font-nav); }
   .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--ds-color-border); }
   .tab { background: none; border: none; border-bottom: 2px solid transparent; color: var(--ds-color-muted); padding: .5rem .9rem; font: inherit; cursor: pointer; min-height: 2.25rem; }
   .tab.active { color: var(--ds-color-text); border-bottom-color: var(--ds-color-accent); }

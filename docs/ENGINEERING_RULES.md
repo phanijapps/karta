@@ -1,10 +1,7 @@
 # Go Engineering Rules — the one tree (zh, shards, daemon, agent-jk)
 
-These rules govern the one tree's Go code (zh/, shards/, daemon/, agent-jk/). Each rule is one sentence, carries its
-rationale, and names its enforcement — a rule without enforcement is dead paper
-and does not belong here. The rules codify the review that produced change
-`openspec/changes/archive/` (findings ledgers + GPT↔GLM
-debate); the debate log there is the rationale archive.
+These rules govern the repository's Go code. Each rule gives its rationale
+and names the check that enforces it.
 
 Enforcement keys: **[gate]** = script wired into `task verify`; **[lint]** =
 golangci rule in `golangci.yml` (the repo root); **[test]** = pinned by a test;
@@ -175,8 +172,8 @@ reviewer-only rules than that is aspiration).
    shell's preferences are a server-only leaf — `daemon/uiprefs` is
    imported only under `daemon/{server,uiprefs,apiclient}` — today only
    `daemon/server` does (`daemon/cmd/zbotd` and the product's root are in
-   the ban), and the file names `ui.yaml` /
-   `ui.epoch` appear in no Go file outside
+   the ban), and preferences filenames `appearance.yaml`, `layout.yaml`, `ui.epoch`
+   and the legacy `ui.yaml` appear in no Go file outside
    `daemon/{uiprefs,server,apiclient,apiconformance}`
    (the generated client's doc comments carry the contract's text; the
    conformance suite may NAME the file to assert it was not written — a
@@ -222,13 +219,12 @@ reviewer-only rules than that is aspiration).
    Alaya — rename-chitta-khosha, rename-khosha-alaya) live only in the
    renames' own seams: the legacy directories, the legacy meta table and
    the former config keys they migrate, their tests, the rule texts, the
-   archives and the dated records, and the comments that point at
-   archived change names. **[gate]**
+   dated design records. **[gate]**
    (`scripts/gates.sh` rule 5.7 greps tracked AND untracked files
    for either name minus an explicit allow-list — a new mention needs a
    deliberate entry — and also fails on the mangled change name a blanket
    replace leaves behind, `rename-chitta-alaya`, anywhere outside the
-   archives, the renaming change, the rule texts and the handoff.)
+   rule text and the gate itself.)
    *Why:* a rename that silently leaves the old name in a user-facing
    string, a config key or a doc is not a rename; the allow-list keeps the
    exceptions visible instead of scattering them.
@@ -241,8 +237,8 @@ reviewer-only rules than that is aspiration).
    pnpm store's mercy). The repo needs no tracked symlinks. **[gate]**
    (`scripts/gates.sh` rule 5.8 fails on any index entry of mode 120000.)
 
-6. Unit boundaries (the zh + shards + engines + daemon + agent-jk taxonomy —
-   `docs/architecture/goal-repository-layout.md`). `zh/` imports nothing
+6. Unit boundaries (see [Repository layout](design-docs/repository-layout.md)).
+   `zh/` imports nothing
    outside itself; a shard imports `zh/` and itself, never another shard,
    never an engine (`zbot/engine/…`), never `agent-jk/`; nothing imports
    `agent-jk/`; an engine is not a capability (18) and lives under

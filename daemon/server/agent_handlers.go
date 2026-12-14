@@ -1,15 +1,19 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"sort"
 	"strings"
 
+	"zbot/daemon/chat"
 	apigen "zbot/daemon/server/apigen"
 	"zbot/engine/einohand/lib/registry"
+	"zbot/zh/domain"
 )
 
 const (
@@ -33,7 +37,7 @@ func (s *Server) ListAgents(w http.ResponseWriter, _ *http.Request) {
 	for _, name := range names {
 		spec := snap.Agents[name]
 		agent := apigen.Agent{
-			Name: spec.Name, DisplayName: nilStrPtr(spec.DisplayName),
+			Name: spec.Name, Type: apigen.AgentType(spec.EffectiveType()), WardDefault: &spec.WardDefault, DisplayName: nilStrPtr(spec.DisplayName),
 			Description: nilStrPtr(spec.Description), Model: nilStrPtr(spec.Model),
 			MaxDepth: &spec.MaxDepth, Source: nilStrPtr(spec.Path),
 			Ward: nilStrPtr(spec.Ward), Folder: nilStrPtr(spec.Folder),
@@ -62,11 +66,28 @@ func (s *Server) CreateAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	spec := agentSpecFromCreate(req)
-	created, err := s.reg.CreateAgent(spec)
+	if !s.validateAgentWard(w, r, spec) {
+		return
+	}
+	if spec.WardPrompt {
+		_, release := s.wardMutation(w)
+		if release == nil {
+			return
+		}
+		defer release()
+	}
+	var created registry.AgentSpec
+	var err error
+	if spec.WardPrompt {
+		created, err = s.reg.CreateAgentWithPrompt(spec, s.wardPromptWriter(true))
+	} else {
+		created, err = s.reg.CreateAgent(spec)
+	}
 	if err != nil {
 		writeRegistryError(w, err, registry.KindAgent)
 		return
 	}
+	created.SystemPrompt = spec.SystemPrompt
 	writeJSON(w, http.StatusCreated, agentDetailView(created))
 }
 
@@ -81,6 +102,19 @@ func (s *Server) GetAgent(w http.ResponseWriter, _ *http.Request, name apigen.Ag
 	if !ok {
 		writeError(w, http.StatusNotFound, "not_found", "agent "+key+" does not exist")
 		return
+	}
+	if spec.WardPrompt {
+		files, ok := s.wards.(domain.WardRuntimeFiles)
+		if !ok {
+			writeError(w, http.StatusServiceUnavailable, "wards_unavailable", "Ward prompt storage is unavailable.")
+			return
+		}
+		prompt, err := files.ReadAgentPrompt(spec.Ward, key)
+		if err != nil {
+			writeError(w, http.StatusConflict, "ward_prompt_unavailable", "Check the ward location and its system instructions.")
+			return
+		}
+		spec.SystemPrompt = prompt
 	}
 	writeJSON(w, http.StatusOK, agentDetailView(spec))
 }
@@ -98,10 +132,41 @@ func (s *Server) UpdateAgent(w http.ResponseWriter, r *http.Request, name apigen
 		return
 	}
 	spec := agentSpecFromUpdate(key, req)
-	updated, err := s.reg.UpdateAgent(key, spec)
+	if current, ok := s.reg.Snapshot().Agents[key]; ok && current.WardPrompt {
+		_, release := s.wardMutation(w)
+		if release == nil {
+			return
+		}
+		defer release()
+	}
+	updated, err := s.reg.UpdateAgent(key, spec, registry.AgentUpdateOptions{
+		WardDefault: req.WardDefault,
+		WritePrompt: s.wardPromptWriter(false),
+		KeepPrompt:  req.SystemPrompt == nil,
+		ValidateAssignment: func(merged registry.AgentSpec) error {
+			if merged.Type == registry.AgentWard {
+				return s.checkWardAssignment(r.Context(), merged.Ward)
+			}
+			return nil
+		},
+	})
 	if err != nil {
+		if errors.Is(err, registry.ErrAgentAssignment) {
+			writeError(w, http.StatusBadRequest, "agent_assignment", err.Error())
+			return
+		}
 		writeRegistryError(w, err, registry.KindAgent)
 		return
+	}
+	updated.SystemPrompt = spec.SystemPrompt
+	if updated.WardPrompt && req.SystemPrompt == nil {
+		if files, ok := s.wards.(domain.WardRuntimeFiles); ok {
+			// The metadata update succeeded. Include the prompt when its
+			// file is available, without rewriting or recreating it.
+			if prompt, err := files.ReadAgentPrompt(updated.Ward, key); err == nil {
+				updated.SystemPrompt = prompt
+			}
+		}
 	}
 	writeJSON(w, http.StatusOK, agentDetailView(updated))
 }
@@ -170,7 +235,9 @@ func cloneStrSlicePtr(p *[]string) []string {
 
 func agentSpecFromCreate(req apigen.AgentCreate) registry.AgentSpec {
 	return registry.AgentSpec{
-		Name:              req.Name,
+		Name:       req.Name,
+		WardPrompt: req.WardPrompt != nil && *req.WardPrompt,
+		Type:       agentType(req.Type), WardDefault: req.WardDefault != nil && *req.WardDefault,
 		DisplayName:       derefStr(req.DisplayName),
 		Description:       derefStr(req.Description),
 		SystemPrompt:      derefStr(req.SystemPrompt),
@@ -181,6 +248,7 @@ func agentSpecFromCreate(req apigen.AgentCreate) registry.AgentSpec {
 		Tools:             cloneStrSlicePtr(req.Tools),
 		MCPs:              cloneStrSlicePtr(req.Mcps),
 		Skills:            req.Skills,
+		AlayaEnabled:      req.AlayaEnabled,
 		MemoryRecall:      req.MemoryRecall,
 		MemoryRecallLimit: derefInt(req.MemoryRecallLimit),
 		Compaction:        derefStr(req.Compaction),
@@ -193,6 +261,7 @@ func agentSpecFromCreate(req apigen.AgentCreate) registry.AgentSpec {
 func agentSpecFromUpdate(name string, req apigen.AgentUpdate) registry.AgentSpec {
 	return registry.AgentSpec{
 		Name:              name,
+		Type:              agentType(req.Type),
 		DisplayName:       derefStr(req.DisplayName),
 		Description:       derefStr(req.Description),
 		SystemPrompt:      derefStr(req.SystemPrompt),
@@ -203,6 +272,7 @@ func agentSpecFromUpdate(name string, req apigen.AgentUpdate) registry.AgentSpec
 		Tools:             cloneStrSlicePtr(req.Tools),
 		MCPs:              cloneStrSlicePtr(req.Mcps),
 		Skills:            req.Skills,
+		AlayaEnabled:      req.AlayaEnabled,
 		MemoryRecall:      req.MemoryRecall,
 		MemoryRecallLimit: derefInt(req.MemoryRecallLimit),
 		Compaction:        derefStr(req.Compaction),
@@ -213,8 +283,10 @@ func agentSpecFromUpdate(name string, req apigen.AgentUpdate) registry.AgentSpec
 }
 
 func agentDetailView(spec registry.AgentSpec) apigen.AgentDetail {
+	alayaEnabled, wardPrompt := spec.WantAlaya(), spec.WardPrompt
 	d := apigen.AgentDetail{
-		Name:              spec.Name,
+		Name: spec.Name,
+		Type: apigen.AgentType(spec.EffectiveType()), WardDefault: &spec.WardDefault,
 		DisplayName:       nilStrPtr(spec.DisplayName),
 		Description:       nilStrPtr(spec.Description),
 		SystemPrompt:      spec.SystemPrompt,
@@ -223,7 +295,9 @@ func agentDetailView(spec registry.AgentSpec) apigen.AgentDetail {
 		Folder:            nilStrPtr(spec.Folder),
 		PromptKind:        nilStrPtr(spec.PromptKind),
 		Skills:            spec.WantSkills(),
-		MemoryRecall:      spec.WantMemoryRecall(),
+		MemoryRecall:      spec.MemoryRecall == nil || *spec.MemoryRecall,
+		AlayaEnabled:      &alayaEnabled,
+		WardPrompt:        &wardPrompt,
 		MemoryRecallLimit: spec.EffectiveMemoryRecallLimit(),
 		Compaction:        nilStrPtr(spec.Compaction),
 		Source:            nilStrPtr(spec.Path),
@@ -249,4 +323,67 @@ func agentDetailView(spec registry.AgentSpec) apigen.AgentDetail {
 		d.AllowedSubagents = &v
 	}
 	return d
+}
+
+func agentType(value *apigen.AgentType) registry.AgentType {
+	if value == nil {
+		return ""
+	}
+	return registry.AgentType(*value)
+}
+
+func (s *Server) validateAgentWard(w http.ResponseWriter, r *http.Request, spec registry.AgentSpec) bool {
+	if spec.Type != registry.AgentWard || registry.IsSystemAgent(spec.Name) {
+		return true
+	}
+	return s.validateWardAssignment(w, r, strings.TrimSpace(spec.Ward))
+}
+
+func (s *Server) validateWardAssignment(w http.ResponseWriter, r *http.Request, ward string) bool {
+	if err := s.checkWardAssignment(r.Context(), ward); err != nil {
+		writeError(w, http.StatusBadRequest, "agent_assignment", err.Error())
+		return false
+	}
+	return true
+}
+
+func (s *Server) checkWardAssignment(ctx context.Context, ward string) error {
+	if ward != "" && s.wards != nil {
+		if detail, err := s.wards.Detail(ctx, ward); err == nil && (detail.Info.Location == nil || !detail.Info.Location.Orphaned) {
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: choose an existing ward for this agent or session", registry.ErrAgentAssignment)
+}
+
+// Check explicit commands before Quick Chat can lazily create a session.
+func (s *Server) validateChatAgent(w http.ResponseWriter, sessionID, text string) bool {
+	name, _, command, err := registry.ParseAgentCommand(text)
+	if !command || s.reg == nil {
+		return true
+	}
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "agent_assignment", err.Error())
+		return false
+	}
+	if sessionID == chat.DefaultSessionID {
+		writeError(w, http.StatusBadRequest, "agent_assignment", "Start a ward chat to address an agent.")
+		return false
+	}
+	// The engine checks the pinned ward and any stored agent under the run lease.
+	if _, err := s.reg.Snapshot().RootAgent(name, ""); err != nil {
+		writeError(w, http.StatusBadRequest, "agent_assignment", err.Error())
+		return false
+	}
+	return true
+}
+
+func (s *Server) wardPromptWriter(create bool) registry.AgentPromptWriter {
+	files, ok := s.wards.(domain.WardRuntimeFiles)
+	if !ok {
+		return nil
+	}
+	return func(spec registry.AgentSpec) (func() error, error) {
+		return files.SaveAgentPrompt(spec.Ward, spec.Name, spec.SystemPrompt, create)
+	}
 }

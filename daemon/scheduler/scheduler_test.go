@@ -254,3 +254,22 @@ func TestStatePersistsAcrossRestart(t *testing.T) {
 		t.Fatalf("outcome: %+v", o)
 	}
 }
+
+func TestCompanionScheduleRequiresReassignment(t *testing.T) {
+	t.Parallel()
+	now := time.Now()
+	eng := &fakeEngine{}
+	s := New(registry.New(), eng, eventbus.New(), fixedID, func() time.Time { return now }, "")
+	for _, spec := range []registry.ScheduleSpec{
+		{Name: "explicit", Agent: "reviewer", Goal: "Review this."},
+		{Name: "prefix", Goal: "$reviewer review this."},
+	} {
+		s.fire(t.Context(), spec, now, "fired")
+		if outcome, ok := s.LastOutcome(spec.Name); !ok || outcome.Status != "agent_reassignment_required" {
+			t.Fatalf("%s: %+v", spec.Name, outcome)
+		}
+	}
+	if got := eng.count(); got != 0 {
+		t.Fatalf("ran %d incompatible schedules", got)
+	}
+}
